@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Crossover &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Crossover &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -521,7 +521,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">Diagnostics and observation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -651,8 +650,9 @@ Groups that fail the gate simply duplicate the parents as children, so both meth
 <p>For problems with only continuous variables, pick one of these and pass it to <code class="docutils literal notranslate"><span class="pre">GA(crossover=...,</span> <span class="pre">...)</span></code>.
 The basic decision is: <code class="docutils literal notranslate"><span class="pre">CrossoverBLXAlpha</span></code>/<code class="docutils literal notranslate"><span class="pre">CrossoverUniform</span></code> work well for unconstrained problems, and <code class="docutils literal notranslate"><span class="pre">CrossoverSBX</span></code> when you need crossover that takes advantage of the bounds.</p>
 <p>For problems where design variables mix integer and categorical variables, <code class="docutils literal notranslate"><span class="pre">GA</span></code> uses a different <code class="docutils literal notranslate"><span class="pre">Crossover</span></code> instance per variable type.
-If the <code class="docutils literal notranslate"><span class="pre">GA</span></code> constructor’s <code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_crossover</span></code> arguments are omitted, <code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code>/<code class="docutils literal notranslate"><span class="pre">CrossoverCategorical</span></code> are supplied automatically (with <code class="docutils literal notranslate"><span class="pre">eta</span></code>/<code class="docutils literal notranslate"><span class="pre">prob</span></code> inherited from the continuous-variable <code class="docutils literal notranslate"><span class="pre">crossover</span></code>).
-<code class="docutils literal notranslate"><span class="pre">GA.ask()</span></code> splits parent individuals into columns by variable type, applies each <code class="docutils literal notranslate"><span class="pre">Crossover</span></code> only to its corresponding columns, and then reassembles the results.
+When you omit <code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code> or <code class="docutils literal notranslate"><span class="pre">categorical_crossover</span></code>, <code class="docutils literal notranslate"><span class="pre">GA</span></code> supplies <code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code> or <code class="docutils literal notranslate"><span class="pre">CrossoverCategorical</span></code>, respectively. Each default operator copies <code class="docutils literal notranslate"><span class="pre">crossover.prob</span></code> at construction. Later assignments and <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> calls leave these copies unchanged.</p>
+<p>For each parent pair, <code class="docutils literal notranslate"><span class="pre">GA</span></code> uses the current <code class="docutils literal notranslate"><span class="pre">crossover.prob</span></code> to make one crossover decision for all variable types. Changing <code class="docutils literal notranslate"><span class="pre">prob</span></code> on a built-in integer or categorical crossover has no effect on that decision. To control the per-variable probability for integer crossover, pass <code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code> with an explicit <code class="docutils literal notranslate"><span class="pre">prob_var</span></code> as <code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">GA.ask()</span></code> splits parent individuals into columns by variable type, applies each <code class="docutils literal notranslate"><span class="pre">Crossover</span></code> only to its corresponding columns, and then reassembles the results.
 The default batch mode calls each type’s <code class="docutils literal notranslate"><span class="pre">crossover_batch()</span></code> on its columns; sequential mode calls each type’s <code class="docutils literal notranslate"><span class="pre">crossover()</span></code> and preserves the earlier per-pair routing and random-number sequence.
 Because of this mechanism, if you pass a custom class to <code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_crossover</span></code>, its <code class="docutils literal notranslate"><span class="pre">n_children</span></code>/<code class="docutils literal notranslate"><span class="pre">n_parents</span></code> must match the continuous-variable <code class="docutils literal notranslate"><span class="pre">crossover</span></code>.
 A mismatch raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>.</p>

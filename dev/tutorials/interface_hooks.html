@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Choose a Hook, Stage, or Callback &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Choose a Hook, Controller, or Callback &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -495,7 +495,7 @@
 <ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="component_swap.html">Choose and swap built-in components</a></li>
 <li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">Assembling an Optimizer with the Low-Level API</a></li>
-<li class="toctree-l1 current active"><a class="current reference internal" href="#">Choose a Hook, Stage, or Callback</a></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">Choose a Hook, Controller, or Callback</a></li>
 <li class="toctree-l1"><a class="reference internal" href="highlevel_api.html">Run an optimization with the high-level API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="custom_components.html">Add a custom component to an existing contract</a></li>
 </ul>
@@ -541,7 +541,7 @@
     
     <li class="breadcrumb-item"><a href="index.html" class="nav-link">Tutorials</a></li>
     
-    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Choose a Hook, Stage, or Callback</span></li>
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Choose a Hook, Controller, or Callback</span></li>
   </ul>
 </nav>
 </div>
@@ -558,14 +558,14 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <section class="tex2jax_ignore mathjax_ignore" id="choose-a-hook-stage-or-callback">
-<h1>Choose a Hook, Stage, or Callback<a class="headerlink" href="#choose-a-hook-stage-or-callback" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>The prerequisite is wanting to add observation or post-processing to an existing execution path.</p>
+  <section class="tex2jax_ignore mathjax_ignore" id="choose-a-hook-controller-or-callback">
+<h1>Choose a Hook, Controller, or Callback<a class="headerlink" href="#choose-a-hook-controller-or-callback" title="Link to this heading">#</a></h1>
+<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>The prerequisite is wanting to add observation, post-processing, or configuration changes to an existing execution path.</p>
 <div class="tip admonition">
 <p class="admonition-title">What you’ll be able to do</p>
-<p>By the end of this page, you’ll be able to distinguish Hooks that change data, Stages that replace execution units, and Callbacks that observe events.</p>
+<p>By the end of this page, you’ll be able to distinguish Hooks that change data, Controllers that change configuration at commit points, and Callbacks that observe events.</p>
 </div>
-<p>See the <a class="reference internal" href="../concepts/index.html"><span class="std std-doc">optimization components</span></a> index; for a custom contract, continue to <a class="reference internal" href="custom_components.html"><span class="std std-doc">Custom components</span></a>.</p>
+<p>See the <a class="reference internal" href="../concepts/index.html"><span class="std std-doc">optimization components</span></a> index; for a custom role, continue to <a class="reference internal" href="custom_components.html"><span class="std std-doc">Custom components</span></a>.</p>
 <section id="compare-the-boundaries">
 <h2>Compare the boundaries<a class="headerlink" href="#compare-the-boundaries" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="table">
@@ -590,16 +590,22 @@
 <td><p>Can update the model or external state in the Hook</p></td>
 <td><p>Fit records and model post-processing</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Stage</span></code></p></td>
-<td><p>Implement or replace a compatibility execution unit</p></td>
-<td><p>At a Stage position in the Pipeline</p></td>
-<td><p>Can update state by returning an <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code></p></td>
-<td><p>Add generation processing and swap a Stage</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Controller</span></code> / <code class="docutils literal notranslate"><span class="pre">runtime.request</span></code></p></td>
+<td><p>Change a parameter or component from an observation</p></td>
+<td><p>At the next commit point</p></td>
+<td><p>Applies validated <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> / <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code> commands</p></td>
+<td><p>Switching components or parameters mid-run</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Transition</span></code></p></td>
+<td><p>Add work to a replacement</p></td>
+<td><p>At a replacement commit point</p></td>
+<td><p>Can stage collection columns and request true evaluations</p></td>
+<td><p>Column alignment and replacement-time evaluation</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code></p></td>
 <td><p>Observe events</p></td>
 <td><p>When a registered Event fires</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">event.ctx</span></code> is read-only; do not use it to replace Pipeline input</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">event.ctx</span></code> is read-only; do not use it to replace run input</p></td>
 <td><p>Logging, history, and condition checks</p></td>
 </tr>
 </tbody>
@@ -611,7 +617,7 @@
 <p>To change an Operator’s candidate array, use <code class="docutils literal notranslate"><span class="pre">with_post()</span></code> rather than <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>.
 <code class="docutils literal notranslate"><span class="pre">with_post()</span></code> returns a copy with the Hook added without modifying the original instance.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">snap_to_grid</span><span class="p">(</span><span class="n">offspring</span><span class="p">,</span> <span class="n">parents</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
@@ -621,36 +627,61 @@
 <span class="n">mutation</span> <span class="o">=</span> <span class="n">MutationUniform</span><span class="p">(</span><span class="mf">0.3</span><span class="p">)</span><span class="o">.</span><span class="n">with_post</span><span class="p">(</span><span class="n">snap_to_grid</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>For post-processing after a Surrogate fit, pass <code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">ctx)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code> to <code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code>.
+<p>For post-processing after a Surrogate fit, pass <code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code> to <code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code>.
 See the <a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogate concept</span></a> for the contract used by this Hook.</p>
-<p>The context-dependent component hooks themselves — <code class="docutils literal notranslate"><span class="pre">ParentSelection.select</span></code>, <code class="docutils literal notranslate"><span class="pre">SurvivorSelection.select</span></code>, <code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code>, <code class="docutils literal notranslate"><span class="pre">FeedbackBuilder.build</span></code>, <code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code>, <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.prepare</span></code>/<code class="docutils literal notranslate"><span class="pre">evaluate</span></code>, and <code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code> — share one argument rule: a trailing, keyword-only, required <code class="docutils literal notranslate"><span class="pre">ctx</span></code> annotated <code class="docutils literal notranslate"><span class="pre">OptimizationState</span> <span class="pre">|</span> <span class="pre">None</span></code>.
+<p>The selections take a trailing, keyword-only, required <code class="docutils literal notranslate"><span class="pre">comparator</span></code> they borrow, and an <code class="docutils literal notranslate"><span class="pre">rng</span></code> that defaults to the generator the run bound to them.
+The acquisition functions take an <code class="docutils literal notranslate"><span class="pre">rng</span></code> that defaults to the generator the run bound to them and a keyword-only, required <code class="docutils literal notranslate"><span class="pre">progress</span></code> carrying the counters of the decision being made.
+The feedback builders borrow the population and comparator of the run as keyword-only, required arguments.
+The context-dependent component arguments — <code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code>, <code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code>, and <code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code> — have their own named keyword arguments; check the base-class signature before overriding.
 See <a class="reference internal" href="../concepts/extension_guidelines.html"><span class="std std-doc">Extension guidelines</span></a> for the rule and how custom implementations declare it.</p>
 </section>
-<section id="replace-an-execution-unit-with-a-stage">
-<h2>Replace an execution unit with a Stage<a class="headerlink" href="#replace-an-execution-unit-with-a-stage" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Stage</span></code> is the compatibility boundary <code class="docutils literal notranslate"><span class="pre">execute(state)</span> <span class="pre">-&gt;</span> <span class="pre">state</span></code>.
-Return a new State with <code class="docutils literal notranslate"><span class="pre">state.replace()</span></code> when updating state.
-It is not the boundary for implementing a structured Framework Component or Compiler directly; for that, see <a class="reference internal" href="../framework/extensions.html"><span class="std std-doc">Framework extensions</span></a>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Stage</span>
+<section id="change-configuration-at-a-commit-point">
+<h2>Change configuration at a commit point<a class="headerlink" href="#change-configuration-at-a-commit-point" title="Link to this heading">#</a></h2>
+<p>Use a <code class="docutils literal notranslate"><span class="pre">Controller</span></code> or <code class="docutils literal notranslate"><span class="pre">runtime.request()</span></code> to change a parameter or component.
+The change is queued and applied at the next commit point; direct writes to a bound component’s attributes are refused.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">FixedSchedule</span><span class="p">,</span>
+    <span class="n">LHSInitializer</span><span class="p">,</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
+    <span class="n">PSO</span><span class="p">,</span>
+    <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">ReplaceComponent</span><span class="p">,</span>
+    <span class="n">max_fe</span><span class="p">,</span>
+<span class="p">)</span>
 
-
-<span class="k">class</span><span class="w"> </span><span class="nc">LogGenerationStage</span><span class="p">(</span><span class="n">Stage</span><span class="p">):</span>
-    <span class="n">name</span> <span class="o">=</span> <span class="s2">&quot;log_generation&quot;</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">execute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">):</span>
-        <span class="nb">print</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">gen</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">state</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">add_controller</span><span class="p">(</span>
+        <span class="n">FixedSchedule</span><span class="p">({</span><span class="mi">1</span><span class="p">:</span> <span class="p">[</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">&quot;strategy.algorithm&quot;</span><span class="p">,</span> <span class="n">PSO</span><span class="p">())]})</span>
+    <span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>See the <a class="reference internal" href="../concepts/observation_and_state/stage.html"><span class="std std-doc">Stage concept</span></a> for Pipeline composition and the Stage contract.</p>
+<p>Controllers return <code class="docutils literal notranslate"><span class="pre">SetParameter(position,</span> <span class="pre">name,</span> <span class="pre">value)</span></code> or <code class="docutils literal notranslate"><span class="pre">ReplaceComponent(position,</span> <span class="pre">component,</span> <span class="pre">transition=None)</span></code> commands.
+Use <code class="docutils literal notranslate"><span class="pre">Optimizer.describe()</span></code> to see component positions.
+Replacement-time column changes and true-evaluation requests belong in a <code class="docutils literal notranslate"><span class="pre">Transition</span></code>; see <a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a> and <a class="reference internal" href="../concepts/extension_guidelines.html"><span class="std std-doc">Extension guidelines</span></a>.</p>
 </section>
 <section id="observe-with-a-callback">
 <h2>Observe with a Callback<a class="headerlink" href="#observe-with-a-callback" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">CallbackManager.register()</span></code> registers a function that receives an Event type and <code class="docutils literal notranslate"><span class="pre">event</span></code>.
+<p><code class="docutils literal notranslate"><span class="pre">runtime.callbacks.register()</span></code> registers a function that receives an Event type and <code class="docutils literal notranslate"><span class="pre">event</span></code>.
 The <code class="docutils literal notranslate"><span class="pre">event.ctx</span></code> read by the handler is the public read boundary for generation and evaluation counts.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationEndEvent</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">LHSInitializer</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">objective</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
@@ -665,7 +696,11 @@ The <code class="docutils literal notranslate"><span class="pre">event.ctx</span
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+<span class="p">)</span>
 
 <span class="n">history</span> <span class="o">=</span> <span class="p">[]</span>
 
@@ -674,19 +709,22 @@ The <code class="docutils literal notranslate"><span class="pre">event.ctx</span
     <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">event</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="p">,</span> <span class="n">event</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">))</span>
 
 
-<span class="n">optimizer</span><span class="o">.</span><span class="n">cbmanager</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">record</span><span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">record</span><span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">history</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Replacing candidate arrays or rewriting state is outside a Callback’s responsibility.
 Use Callbacks for event observation, logging, and recording history.</p>
-<p>Use <a class="reference internal" href="custom_components.html"><span class="std std-doc">Custom components</span></a> when you need to implement a component contract, and see <a class="reference internal" href="../framework/extensions.html"><span class="std std-doc">Framework extensions</span></a> when changing the contract or Runtime itself.</p>
+<p>Use <a class="reference internal" href="custom_components.html"><span class="std std-doc">Custom components</span></a> when you need to implement a component role, and see <a class="reference internal" href="../framework/extensions.html"><span class="std std-doc">Framework extensions</span></a> when adding a controller or transition.</p>
 </section>
 <section id="related-concepts-and-reference">
 <h2>Related concepts and reference<a class="headerlink" href="#related-concepts-and-reference" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../concepts/observation_and_state/callbacks.html"><span class="std std-doc">Callback concept</span></a></p></li>
 <li><p><a class="reference internal" href="../concepts/extension_guidelines.html"><span class="std std-doc">Extension guidelines</span></a></p></li>
-<li><p><a class="reference internal" href="../api/stages.html"><span class="std std-doc">Stage reference</span></a></p></li>
+<li><p><a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a></p></li>
 <li><p><a class="reference internal" href="../api/callbacks.html"><span class="std std-doc">Callback reference</span></a></p></li>
 </ul>
 </section>
@@ -741,7 +779,7 @@ Use Callbacks for event observation, logging, and recording history.</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#compare-the-boundaries">Compare the boundaries</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#change-data-with-a-hook">Change data with a Hook</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#replace-an-execution-unit-with-a-stage">Replace an execution unit with a Stage</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#change-configuration-at-a-commit-point">Change configuration at a commit point</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#observe-with-a-callback">Observe with a Callback</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#related-concepts-and-reference">Related concepts and reference</a></li>
 </ul>

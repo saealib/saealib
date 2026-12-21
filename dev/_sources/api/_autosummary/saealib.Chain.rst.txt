@@ -1,0 +1,39 @@
+﻿saealib.Chain
+=============
+
+.. currentmodule:: saealib
+
+.. autoclass:: Chain
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Chain.__init__
+   ~Chain.apply
+   ~Chain.from_function
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.Chain.__init__
+
+
+.. automethod:: saealib.Chain.apply
+
+
+.. automethod:: saealib.Chain.from_function
+
+
+

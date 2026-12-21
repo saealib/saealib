@@ -16,11 +16,15 @@
 
 
    ~PymooMutation.__init__
-   ~PymooMutation.contract
+   ~PymooMutation.branch
+   ~PymooMutation.check_problem
    ~PymooMutation.mutate
    ~PymooMutation.mutate_batch
    ~PymooMutation.post_mutation
    ~PymooMutation.post_mutation_batch
+   ~PymooMutation.set_params
+   ~PymooMutation.solve
+   ~PymooMutation.take
    ~PymooMutation.with_post
 
 
@@ -34,7 +38,10 @@
 .. automethod:: saealib.PymooMutation.__init__
 
 
-.. automethod:: saealib.PymooMutation.contract
+.. automethod:: saealib.PymooMutation.branch
+
+
+.. automethod:: saealib.PymooMutation.check_problem
 
 
 .. automethod:: saealib.PymooMutation.mutate
@@ -47,6 +54,15 @@
 
 
 .. automethod:: saealib.PymooMutation.post_mutation_batch
+
+
+.. automethod:: saealib.PymooMutation.set_params
+
+
+.. automethod:: saealib.PymooMutation.solve
+
+
+.. automethod:: saealib.PymooMutation.take
 
 
 .. automethod:: saealib.PymooMutation.with_post

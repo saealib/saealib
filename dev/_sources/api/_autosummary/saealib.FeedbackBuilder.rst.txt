@@ -16,8 +16,12 @@
 
 
    ~FeedbackBuilder.__init__
+   ~FeedbackBuilder.branch
    ~FeedbackBuilder.build
-   ~FeedbackBuilder.contract
+   ~FeedbackBuilder.check_problem
+   ~FeedbackBuilder.set_params
+   ~FeedbackBuilder.solve
+   ~FeedbackBuilder.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.FeedbackBuilder.__init__
 
 
+.. automethod:: saealib.FeedbackBuilder.branch
+
+
 .. automethod:: saealib.FeedbackBuilder.build
 
 
-.. automethod:: saealib.FeedbackBuilder.contract
+.. automethod:: saealib.FeedbackBuilder.check_problem
+
+
+.. automethod:: saealib.FeedbackBuilder.set_params
+
+
+.. automethod:: saealib.FeedbackBuilder.solve
+
+
+.. automethod:: saealib.FeedbackBuilder.take
 
 
 

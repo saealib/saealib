@@ -16,8 +16,12 @@
 
 
    ~FeasibilityClassificationSet.__init__
+   ~FeasibilityClassificationSet.branch
    ~FeasibilityClassificationSet.build
-   ~FeasibilityClassificationSet.contract
+   ~FeasibilityClassificationSet.check_problem
+   ~FeasibilityClassificationSet.set_params
+   ~FeasibilityClassificationSet.solve
+   ~FeasibilityClassificationSet.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.FeasibilityClassificationSet.__init__
 
 
+.. automethod:: saealib.FeasibilityClassificationSet.branch
+
+
 .. automethod:: saealib.FeasibilityClassificationSet.build
 
 
-.. automethod:: saealib.FeasibilityClassificationSet.contract
+.. automethod:: saealib.FeasibilityClassificationSet.check_problem
+
+
+.. automethod:: saealib.FeasibilityClassificationSet.set_params
+
+
+.. automethod:: saealib.FeasibilityClassificationSet.solve
+
+
+.. automethod:: saealib.FeasibilityClassificationSet.take
 
 
 

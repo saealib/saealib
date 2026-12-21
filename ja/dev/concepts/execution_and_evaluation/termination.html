@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Termination &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>Termination &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -508,7 +508,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html">サロゲート管理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/acquisition_functions.html">AcquisitionFunction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 current active has-children"><a class="reference internal" href="../execution_and_evaluation.html">実行と評価</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
@@ -522,7 +522,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">診断と観測</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">フィードバック</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -592,10 +591,13 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="termination">
 <h1>Termination<a class="headerlink" href="#termination" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>は、交換可能なトップレベルコンポーネントである<code class="docutils literal notranslate"><span class="pre">Termination</span></code>に、最適化をいつ停止するかの判断を委譲します。<code class="docutils literal notranslate"><span class="pre">Optimizer.set_termination(termination)</span></code>で渡します。Stage互換経路（同期パイプライン）では、各世代の終了時に<code class="docutils literal notranslate"><span class="pre">is_terminated(ctx)</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>が呼び出されます。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>は、交換可能なトップレベルコンポーネントである<code class="docutils literal notranslate"><span class="pre">Termination</span></code>に、最適化をいつ停止するかの判断を委譲します。
+<code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">termination=...)</span></code>または<code class="docutils literal notranslate"><span class="pre">minimize(...,</span> <span class="pre">termination=...)</span></code>で渡します。
+プレーンなcallableはスロットに入るときに<code class="docutils literal notranslate"><span class="pre">Termination</span></code>でラップされます。Runtimeは実行がまだ提案できる間、公開された各観測で条件を評価します。</p>
 <section id="id1">
 <h2>Terminationの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Termination(*conditions)</span></code>は1つ以上の条件を受け取り、そのいずれか1つでも真になった時点で終了します（OR結合）。 コンストラクタに複数条件を渡す書き方は、後述する<code class="docutils literal notranslate"><span class="pre">any_of</span></code>と同じ意味になります。</p>
+<p><code class="docutils literal notranslate"><span class="pre">Termination(*conditions)</span></code>は1つ以上の条件を受け取り、そのいずれか1つでも真になった時点で終了します（OR結合）。
+コンストラクタに複数条件を渡す書き方は、後述する<code class="docutils literal notranslate"><span class="pre">any_of</span></code>と同じ意味になります。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">max_fe</span><span class="p">,</span> <span class="n">max_gen</span>
 
 <span class="n">termination</span> <span class="o">=</span> <span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">2000</span><span class="p">),</span> <span class="n">max_gen</span><span class="p">(</span><span class="mi">100</span><span class="p">))</span>
@@ -621,10 +623,14 @@
 </tbody>
 </table>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">Termination</span></code>と各条件はいずれもコンポーネントです。
+条件は役割メソッド<code class="docutils literal notranslate"><span class="pre">is_terminated(state)</span></code>で現在の<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>を読み、runが呼ぶのはこのメソッドです。<code class="docutils literal notranslate"><span class="pre">condition(ctx)</span></code>という呼び出し形は同じstateをそのまま渡す通常の入口として残っています。
+<code class="docutils literal notranslate"><span class="pre">Termination.conditions</span></code>は渡された順に子を保持し、runは左から順に評価して、最初に成り立った条件で停止します。
+読み取り専用の<code class="docutils literal notranslate"><span class="pre">condition</span></code>プロパティは、条件が1つならその子を、複数なら読み出しのたびに組み立てる左結合のORビューを返します。値と型は変わりませんが、複数条件では読み出すたびに別のビューになります。</p>
 </section>
 <section id="id2">
 <h2>組み込み終了条件<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Termination</span></code>に渡す各条件は、<code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>という薄いラッパーです。 組み込みのファクトリ関数はいずれも<code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>を返します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">Termination</span></code>に渡す各条件は、<code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>を基底とするコンポーネントです。組み込みのファクトリ関数はいずれもそのコンポーネントを返します。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>関数</p></th>
@@ -633,16 +639,16 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_fe(value)</span></code></p></td>
-<td><p>評価回数が<code class="docutils literal notranslate"><span class="pre">value</span></code>に到達（<code class="docutils literal notranslate"><span class="pre">ctx.fe</span> <span class="pre">&gt;=</span> <span class="pre">value</span></code>）</p></td>
+<td><p>評価回数が<code class="docutils literal notranslate"><span class="pre">value</span></code>に到達（<code class="docutils literal notranslate"><span class="pre">state.fe</span> <span class="pre">&gt;=</span> <span class="pre">value</span></code>）</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">max_gen(value)</span></code></p></td>
-<td><p>世代数が<code class="docutils literal notranslate"><span class="pre">value</span></code>に到達（<code class="docutils literal notranslate"><span class="pre">ctx.gen</span> <span class="pre">&gt;=</span> <span class="pre">value</span></code>）</p></td>
+<td><p>世代数が<code class="docutils literal notranslate"><span class="pre">value</span></code>に到達（<code class="docutils literal notranslate"><span class="pre">state.gen</span> <span class="pre">&gt;=</span> <span class="pre">value</span></code>）</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_steps(value)</span></code></p></td>
-<td><p>完了したフロー実行数が<code class="docutils literal notranslate"><span class="pre">value</span></code>に到達（<code class="docutils literal notranslate"><span class="pre">ctx.step</span> <span class="pre">&gt;=</span> <span class="pre">value</span></code>）</p></td>
+<td><p>完了したステップ数が<code class="docutils literal notranslate"><span class="pre">value</span></code>に到達（<code class="docutils literal notranslate"><span class="pre">state.step</span> <span class="pre">&gt;=</span> <span class="pre">value</span></code>）</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">f_target(value)</span></code></p></td>
-<td><p>アーカイブの最良目的値が<code class="docutils literal notranslate"><span class="pre">value</span></code>に到達。単目的向けで、<code class="docutils literal notranslate"><span class="pre">ctx.direction</span></code>から最小化/最大化を自動判定する。アーカイブが空の間は終了しない</p></td>
+<td><p>アーカイブの最良目的値が<code class="docutils literal notranslate"><span class="pre">value</span></code>に到達。単目的向けで、<code class="docutils literal notranslate"><span class="pre">state.direction</span></code>から最小化/最大化を扱う。アーカイブが空の間は終了しない</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">stalled(window,</span> <span class="pre">tol=1e-8)</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">window</span></code>世代連続で改善が<code class="docutils literal notranslate"><span class="pre">tol</span></code>を超えなければ終了</p></td>
@@ -650,11 +656,27 @@
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">stalled</span></code>が返す<code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>は、内部に「これまでの最良スコア」をクロージャで保持する状態付きの条件です。 1回の<code class="docutils literal notranslate"><span class="pre">run</span></code>につき1つのインスタンスを使う想定であり、複数の<code class="docutils literal notranslate"><span class="pre">run</span></code>で使い回すと前回の状態が残ってしまいます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">stalled</span></code>は唯一の状態付きの組み込み条件であり、これまでの最良スコアと、それを観測した世代を自身の属性に保持します。
+1回の実行につき1つのインスタンスを使う想定であり、複数の実行で使い回すと前回の状態が残ってしまいます。
+履歴は内部の状態であってruntime parameterではないため、parameterの書き込みで公開もリセットもされません。<code class="docutils literal notranslate"><span class="pre">window</span></code>や<code class="docutils literal notranslate"><span class="pre">tol</span></code>を変更した後の判断は、すでに持っている履歴を使います。</p>
 </section>
 <section id="id3">
-<h2>Terminationの拡張<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>は抽象基底クラスではなく、任意のcallableを受け取って<code class="docutils literal notranslate"><span class="pre">|</span></code>(OR)/<code class="docutils literal notranslate"><span class="pre">&amp;</span></code>(AND)/<code class="docutils literal notranslate"><span class="pre">~</span></code>(NOT)という演算子オーバーロードを提供する合成用のラッパーです。 <code class="docutils literal notranslate"><span class="pre">OptimizationState</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>を返すプレーンな関数はどこでも自動的に<code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>へ変換されるため、独自の終了条件を追加するのに基底クラスを継承する必要はありません。</p>
+<h2>実行中のしきい値の変更<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">max_fe</span></code>、<code class="docutils literal notranslate"><span class="pre">max_gen</span></code>、<code class="docutils literal notranslate"><span class="pre">max_steps</span></code>、<code class="docutils literal notranslate"><span class="pre">f_target</span></code>の<code class="docutils literal notranslate"><span class="pre">value</span></code>と、<code class="docutils literal notranslate"><span class="pre">stalled</span></code>の<code class="docutils literal notranslate"><span class="pre">window</span></code>/<code class="docutils literal notranslate"><span class="pre">tol</span></code>はruntime parameterです。コントローラーや<code class="docutils literal notranslate"><span class="pre">runtime.request</span></code>が確定点で変更でき、変更はrunが次に参照する観測から適用されます。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">SetParameter</span>
+
+<span class="c1"># Termination(max_fe(100) | stalled(10)) placed on the root optimizer</span>
+<span class="n">SetParameter</span><span class="p">(</span><span class="s2">&quot;termination.conditions[0].left&quot;</span><span class="p">,</span> <span class="s2">&quot;value&quot;</span><span class="p">,</span> <span class="mi">200</span><span class="p">)</span>
+<span class="n">SetParameter</span><span class="p">(</span><span class="s2">&quot;termination.conditions[0].right&quot;</span><span class="p">,</span> <span class="s2">&quot;window&quot;</span><span class="p">,</span> <span class="mi">20</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>コマンドは<code class="docutils literal notranslate"><span class="pre">runtime.request(...)</span></code>で予約するか、<code class="docutils literal notranslate"><span class="pre">Controller.decide()</span></code>メソッドから返します。構築時のconfigurationと条件のregistry specは変更に追随します。それ以外の名前への書き込みは拒否され、値も履歴も変わりません。
+ルートのterminationを置き換えるには、<code class="docutils literal notranslate"><span class="pre">ReplaceComponent(&quot;termination&quot;,</span> <span class="pre">Termination(...))</span></code>または<code class="docutils literal notranslate"><span class="pre">runtime.optimizer.pending.termination</span> <span class="pre">=</span> <span class="pre">Termination(...)</span></code>を使います。</p>
+</section>
+<section id="id4">
+<h2>Terminationの拡張<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>は抽象基底クラスではなく、任意のcallableを受け取って<code class="docutils literal notranslate"><span class="pre">|</span></code>(OR)/<code class="docutils literal notranslate"><span class="pre">&amp;</span></code>(AND)/<code class="docutils literal notranslate"><span class="pre">~</span></code>(NOT)という演算子オーバーロードを提供する合成用のラッパーです。
+<code class="docutils literal notranslate"><span class="pre">OptimizationState</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>を返すプレーンな関数はどこでも自動的に<code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>へ変換されるため、独自の終了条件を追加するのに基底クラスを継承する必要はありません。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">max_fe</span>
 
 
@@ -666,8 +688,11 @@
 <span class="n">termination</span> <span class="o">=</span> <span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">2000</span><span class="p">),</span> <span class="n">my_condition</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>名前や説明文を明示的に持たせたい場合だけ、<code class="docutils literal notranslate"><span class="pre">TerminationCondition(func,</span> <span class="pre">name=...,</span> <span class="pre">doc=...)</span></code>で明示的にラップします。</p>
-<p>複数の条件は演算子で宣言的に組み合わせられます。</p>
+<p>名前や説明文を明示的に持たせたい場合や、構築時のconfigurationを出力する場合は、<code class="docutils literal notranslate"><span class="pre">TerminationCondition(func,</span> <span class="pre">name=...,</span> <span class="pre">doc=...)</span></code>で明示的にラップします。
+<code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>のサブクラスが独自の<code class="docutils literal notranslate"><span class="pre">is_terminated(self,</span> <span class="pre">state)</span></code>を定義すると、そのメソッドが判定を引き継ぎ、ラップしたcallableは使われません。callableに判定させたい場合は、そのメソッドの名前を変えるか、<code class="docutils literal notranslate"><span class="pre">TerminationCondition(func)</span></code>で関数を直接ラップします。
+<code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>と<code class="docutils literal notranslate"><span class="pre">Termination</span></code>はコンポーネントなので、他のコンポーネントと同じく<code class="docutils literal notranslate"><span class="pre">rng</span></code>、<code class="docutils literal notranslate"><span class="pre">problem</span></code>、<code class="docutils literal notranslate"><span class="pre">pending</span></code>を予約します。サブクラスが独自に持つ値は別の名前で保持します。</p>
+<p>複数の条件は演算子で宣言的に組み合わせられます。
+演算子の結果も、書いた順にoperandを子として保持するコンポーネントです。平坦化は行わず、2か所で共有されたoperandを複製することもありません。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">max_fe</span><span class="p">,</span> <span class="n">max_gen</span><span class="p">,</span> <span class="n">stalled</span>
 
 <span class="n">both</span> <span class="o">=</span> <span class="n">max_fe</span><span class="p">(</span><span class="mi">2000</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">max_gen</span><span class="p">(</span><span class="mi">100</span><span class="p">)</span>  <span class="c1"># continues until both are met</span>
@@ -675,20 +700,33 @@
 <span class="n">not_stalled</span> <span class="o">=</span> <span class="o">~</span><span class="n">stalled</span><span class="p">(</span><span class="mi">20</span><span class="p">)</span>  <span class="c1"># while not stalled</span>
 </pre></div>
 </div>
+<p>ORは左が偽のときに右のoperandを評価し、ANDは左が真のときに評価します。そのため2か所で共有されたoperand（たとえば<code class="docutils literal notranslate"><span class="pre">condition</span> <span class="pre">|</span> <span class="pre">condition</span></code>）は、まず左の位置で評価され、右の位置にはORなら左が偽のとき、ANDなら左が真のときに届きます。
+コンポーネントツリーは1つのコンポーネントが2か所を占めることになるため、そのような木を構築時に拒否し、registry specも拒否します。</p>
+</section>
+<section id="registry-specpickle">
+<h2>コピー、registry spec、pickle<a class="headerlink" href="#registry-specpickle" title="Link to this heading">#</a></h2>
+<p>条件はコンポーネントの通常の規則に従います。</p>
+<ul class="simple">
+<li><p>deepcopyは子と<code class="docutils literal notranslate"><span class="pre">stalled</span></code>の履歴を複製します。<code class="docutils literal notranslate"><span class="pre">Termination</span></code>の浅いコピーは子を共有します。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">max_fe</span></code>、<code class="docutils literal notranslate"><span class="pre">max_gen</span></code>、<code class="docutils literal notranslate"><span class="pre">max_steps</span></code>、<code class="docutils literal notranslate"><span class="pre">f_target</span></code>、<code class="docutils literal notranslate"><span class="pre">stalled</span></code>はregistry spec（<code class="docutils literal notranslate"><span class="pre">to_spec</span></code>/<code class="docutils literal notranslate"><span class="pre">build</span></code>）として書けます。しきい値のspecは変更に追随します。</p></li>
+<li><p>これらの条件の組み合わせもregistry specとして書けます。operandを共有する組み合わせと、プレーンな関数やlambdaから作った条件は、忠実に再構築できないspecとしてregistryが拒否するため書けません。</p></li>
+<li><p>組み込みの条件は<code class="docutils literal notranslate"><span class="pre">f_target</span></code>と<code class="docutils literal notranslate"><span class="pre">stalled</span></code>を含めてpickleでき、組み合わせもpickleできます。pickleした<code class="docutils literal notranslate"><span class="pre">stalled</span></code>は履歴を保ち、次に同じ判断を返します。</p></li>
+<li><p>プレーンな関数から作った<code class="docutils literal notranslate"><span class="pre">Termination</span></code>はコンストラクタの中でラッパーを作るため、その形だけはコンポーネントのconfiguration出力（<code class="docutils literal notranslate"><span class="pre">Configuration.to_spec</span></code>）で表せません。configurationの出力が必要な場合は<code class="docutils literal notranslate"><span class="pre">Termination(TerminationCondition(func))</span></code>のようにラッパーを自分で作ります。</p></li>
+</ul>
 <div class="admonition note">
 <p class="admonition-title">注釈</p>
-<p><code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code> のコンストラクタの <code class="docutils literal notranslate"><span class="pre">spec</span></code> 引数は、<a class="reference internal" href="../extension_guidelines.html"><span class="std std-doc">Registry</span></a> がプリセットへシリアライズするときに使う内部フィールドであり、通常のユーザーコードで意識する必要はありません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>のコンストラクタの<code class="docutils literal notranslate"><span class="pre">spec</span></code>引数は、<a class="reference internal" href="../extension_guidelines.html"><span class="std std-doc">Registry</span></a>がラップしたcallableをプリセットへシリアライズするときに使う内部フィールドであり、通常のユーザーコードで意識する必要はありません。</p>
 </div>
 </section>
-<section id="id4">
-<h2>関連コンポーネント<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<section id="id5">
+<h2>関連コンポーネント<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../observation_and_state/optimization_state.html"><span class="std std-doc">OptimizationState</span></a>：各終了条件が受け取る<code class="docutils literal notranslate"><span class="pre">ctx</span></code></p></li>
+<li><p><a class="reference internal" href="../observation_and_state/optimization_state.html"><span class="std std-doc">OptimizationState</span></a>：各終了条件が受け取るstate</p></li>
 <li><p><a class="reference internal" href="../extension_guidelines.html"><span class="std std-doc">拡張ガイドライン</span></a>：<code class="docutils literal notranslate"><span class="pre">Registry</span></code>による設定駆動の構築</p></li>
 </ul>
 </section>
-<section id="id5">
-<h2>参照<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<section id="id6">
+<h2>参照<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.Termination.html#saealib.Termination" title="saealib.Termination"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Termination</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.TerminationCondition.html#saealib.TerminationCondition" title="saealib.TerminationCondition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.TerminationCondition</span></code></a></p></li>
@@ -750,9 +788,11 @@
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">Terminationの役割</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">組み込み終了条件</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">Terminationの拡張</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">関連コンポーネント</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">参照</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">実行中のしきい値の変更</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">Terminationの拡張</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#registry-specpickle">コピー、registry spec、pickle</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">関連コンポーネント</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">参照</a></li>
 </ul>
   </nav></div>
 

@@ -16,11 +16,15 @@
 
 
    ~CrossoverBLXAlpha.__init__
-   ~CrossoverBLXAlpha.contract
+   ~CrossoverBLXAlpha.branch
+   ~CrossoverBLXAlpha.check_problem
    ~CrossoverBLXAlpha.crossover
    ~CrossoverBLXAlpha.crossover_batch
    ~CrossoverBLXAlpha.post_crossover
    ~CrossoverBLXAlpha.post_crossover_batch
+   ~CrossoverBLXAlpha.set_params
+   ~CrossoverBLXAlpha.solve
+   ~CrossoverBLXAlpha.take
    ~CrossoverBLXAlpha.with_post
 
 
@@ -34,7 +38,10 @@
 .. automethod:: saealib.CrossoverBLXAlpha.__init__
 
 
-.. automethod:: saealib.CrossoverBLXAlpha.contract
+.. automethod:: saealib.CrossoverBLXAlpha.branch
+
+
+.. automethod:: saealib.CrossoverBLXAlpha.check_problem
 
 
 .. automethod:: saealib.CrossoverBLXAlpha.crossover
@@ -47,6 +54,15 @@
 
 
 .. automethod:: saealib.CrossoverBLXAlpha.post_crossover_batch
+
+
+.. automethod:: saealib.CrossoverBLXAlpha.set_params
+
+
+.. automethod:: saealib.CrossoverBLXAlpha.solve
+
+
+.. automethod:: saealib.CrossoverBLXAlpha.take
 
 
 .. automethod:: saealib.CrossoverBLXAlpha.with_post

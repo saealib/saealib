@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithms.base &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>saealib.algorithms.base &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -960,298 +960,159 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">ABC</span><span class="p">,</span> <span class="n">abstractmethod</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Protocol</span><span class="p">,</span> <span class="n">cast</span><span class="p">,</span> <span class="n">runtime_checkable</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">cast</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.contracts</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">MANY</span><span class="p">,</span>
-    <span class="n">TRUE</span><span class="p">,</span>
-    <span class="n">ComponentContract</span><span class="p">,</span>
-    <span class="n">DataSpec</span><span class="p">,</span>
-    <span class="n">FeedbackBatch</span><span class="p">,</span>
-    <span class="n">FeedbackContract</span><span class="p">,</span>
-    <span class="n">LifecycleContract</span><span class="p">,</span>
-    <span class="n">PortContract</span><span class="p">,</span>
-    <span class="n">PortDirection</span><span class="p">,</span>
-    <span class="n">PortSpec</span><span class="p">,</span>
-    <span class="n">ProposalBatch</span><span class="p">,</span>
-    <span class="n">ServiceRequirement</span><span class="p">,</span>
-    <span class="n">StateContract</span><span class="p">,</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.roles</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">ParameterKind</span><span class="p">,</span>
+    <span class="n">ParameterSpec</span><span class="p">,</span>
+    <span class="n">Role</span><span class="p">,</span>
+    <span class="n">RoleMethod</span><span class="p">,</span>
+    <span class="n">register_role</span><span class="p">,</span>
+    <span class="n">roles_of</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.state</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">POPULATIONS_MAIN</span><span class="p">,</span>
-    <span class="n">PROPOSALS_ID_ALLOCATOR</span><span class="p">,</span>
-    <span class="n">PROPOSALS_OFFSPRING</span><span class="p">,</span>
-    <span class="n">RUNTIME_RNG</span><span class="p">,</span>
-    <span class="n">ExecutionContext</span><span class="p">,</span>
-    <span class="n">StatePatch</span><span class="p">,</span>
-    <span class="n">StateView</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span><span class="p">,</span> <span class="n">ParetoArchive</span><span class="p">,</span> <span class="n">Population</span><span class="p">,</span> <span class="n">PopulationAttribute</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span><span class="p">,</span> <span class="n">Population</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">Problem</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space</span><span class="w"> </span><span class="kn">import</span> <span class="n">DenseNumericView</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space</span><span class="w"> </span><span class="kn">import</span> <span class="n">BoundsService</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.transition</span><span class="w"> </span><span class="kn">import</span> <span class="n">Transition</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.feedback</span><span class="w"> </span><span class="kn">import</span> <span class="n">FeedbackResult</span>
 
 
 <div class="viewcode-block" id="Algorithm">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Algorithm.html#saealib.Algorithm">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">Algorithm</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Base class for evolutionary algorithms.&quot;&quot;&quot;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Algorithm</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;The candidate generation and survivor selection of a driven run.</span>
 
-<div class="viewcode-block" id="Algorithm.contract">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.Algorithm.html#saealib.Algorithm.contract">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the evolutionary-algorithm family contract.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="n">ComponentContract</span><span class="p">(</span>
-            <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;proposer&quot;</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
-                    <span class="n">outputs</span><span class="o">=</span><span class="p">(</span>
-                        <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;genomes&quot;</span><span class="p">,</span>
-                            <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">OUTPUT</span><span class="p">,</span>
-                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;Population&quot;</span><span class="p">),</span>
-                            <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
-                            <span class="n">required_services</span><span class="o">=</span><span class="p">(</span>
-                                <span class="n">ServiceRequirement</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;BoundsService&quot;</span><span class="p">),</span>
-                            <span class="p">),</span>
-                        <span class="p">),</span>
-                    <span class="p">),</span>
-                <span class="p">),</span>
-                <span class="s2">&quot;feedback_consumer&quot;</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
-                    <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
-                        <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;feedback&quot;</span><span class="p">,</span>
-                            <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">INPUT</span><span class="p">,</span>
-                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;FeedbackBatch&quot;</span><span class="p">),</span>
-                            <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
-                        <span class="p">),</span>
-                    <span class="p">),</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="n">state</span><span class="o">=</span><span class="n">StateContract</span><span class="p">(</span>
-                <span class="n">reads</span><span class="o">=</span><span class="p">(</span>
-                    <span class="n">POPULATIONS_MAIN</span><span class="p">,</span>
-                    <span class="n">PROPOSALS_OFFSPRING</span><span class="p">,</span>
-                    <span class="n">PROPOSALS_ID_ALLOCATOR</span><span class="p">,</span>
-                    <span class="n">RUNTIME_RNG</span><span class="p">,</span>
-                <span class="p">),</span>
-                <span class="n">writes</span><span class="o">=</span><span class="p">(</span>
-                    <span class="n">POPULATIONS_MAIN</span><span class="p">,</span>
-                    <span class="n">PROPOSALS_ID_ALLOCATOR</span><span class="p">,</span>
-                    <span class="n">RUNTIME_RNG</span><span class="p">,</span>
-                <span class="p">),</span>
-            <span class="p">),</span>
-            <span class="n">lifecycle</span><span class="o">=</span><span class="n">LifecycleContract</span><span class="p">(</span>
-                <span class="n">feedback</span><span class="o">=</span><span class="n">FeedbackContract</span><span class="p">(</span><span class="n">accepted_channels</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">({</span><span class="n">TRUE</span><span class="p">}))</span>
-            <span class="p">),</span>
-        <span class="p">)</span></div>
+<span class="sd">    ``ask`` borrows the parent population and the archive for reading and</span>
+<span class="sd">    returns new candidates; ``tell`` rewrites the working population in place.</span>
+<span class="sd">    ``_allows_concurrent_asks`` says whether a second ``ask`` may run while an</span>
+<span class="sd">    earlier proposal is still in flight.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
 
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_replacement_transition</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Transition</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the transition that restores this component&#39;s construction state.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        Transition or None</span>
-<span class="sd">            A transition the commit point runs after the default column</span>
-<span class="sd">            alignment when this component enters its slot, or ``None`` when</span>
-<span class="sd">            the component keeps no construction-time state to restore.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="kc">None</span>
-
-<div class="viewcode-block" id="Algorithm.get_required_attrs">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.Algorithm.html#saealib.Algorithm.get_required_attrs">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">get_required_attrs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Return population attributes required beyond the standard schema.</span>
-
-<span class="sd">        The initializer builds the standard ``x``/``f``/``g``/``cv``/``id``</span>
-<span class="sd">        schema itself; return additional attributes only when the algorithm</span>
-<span class="sd">        stores algorithm-specific state in the population.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        problem : Problem</span>
-<span class="sd">            The problem the population is initialized for.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        list[PopulationAttribute]</span>
-<span class="sd">            Algorithm-specific attributes; empty by default.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="p">[]</span></div>
-
-
-    <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">population_class</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">type</span><span class="p">[</span><span class="n">Population</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the population collection used for the main population.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="n">Population</span>
-
-    <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">archive_class</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">type</span><span class="p">[</span><span class="n">Archive</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the population collection used for the archive.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="n">Archive</span>
-
-    <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">pareto_archive_class</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">type</span><span class="p">[</span><span class="n">ParetoArchive</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the Pareto archive class.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="n">ParetoArchive</span>
-
-<div class="viewcode-block" id="Algorithm.create_pareto_archive">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.Algorithm.html#saealib.Algorithm.create_pareto_archive">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">create_pareto_archive</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">attrs</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">],</span>
-        <span class="n">init_capacity</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-        <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ParetoArchive</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a ParetoArchive with the correct direction for the problem.&quot;&quot;&quot;</span>
-        <span class="n">kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-            <span class="s2">&quot;attrs&quot;</span><span class="p">:</span> <span class="n">attrs</span><span class="p">,</span>
-            <span class="s2">&quot;init_capacity&quot;</span><span class="p">:</span> <span class="n">init_capacity</span><span class="p">,</span>
-            <span class="s2">&quot;direction&quot;</span><span class="p">:</span> <span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span>
-        <span class="p">}</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">attr</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;x&quot;</span> <span class="k">for</span> <span class="n">attr</span> <span class="ow">in</span> <span class="n">attrs</span><span class="p">):</span>
-            <span class="n">kwargs</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
-                <span class="p">{</span>
-                    <span class="s2">&quot;key_attr&quot;</span><span class="p">:</span> <span class="s2">&quot;id&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;space&quot;</span><span class="p">:</span> <span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span>
-                    <span class="s2">&quot;genomes&quot;</span><span class="p">:</span> <span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">sample</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
-                    <span class="s2">&quot;dense_numeric_view&quot;</span><span class="p">:</span> <span class="n">cast</span><span class="p">(</span>
-                        <span class="n">DenseNumericView</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-                        <span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">services</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;DenseNumericView&quot;</span><span class="p">),</span>
-                    <span class="p">),</span>
-                <span class="p">}</span>
-            <span class="p">)</span>
-        <span class="n">archive</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pareto_archive_class</span><span class="p">(</span>
-            <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="n">bind</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;_rebind_constraints&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">bind</span><span class="p">):</span>
-            <span class="n">bind</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">archive</span><span class="o">.</span><span class="n">constraints</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="nb">list</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span><span class="p">)</span> <span class="k">if</span> <span class="n">problem</span><span class="o">.</span><span class="n">constraints</span> <span class="k">else</span> <span class="kc">None</span>
-            <span class="p">)</span>
-        <span class="k">return</span> <span class="n">archive</span></div>
-
-
-    <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">ask_notation</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;LaTeX notation lines describing the internal steps of :meth:`ask`.</span>
-
-<span class="sd">        Returns ``None`` by default; :class:`~saealib.stages.AskStage` then</span>
-<span class="sd">        renders a single collapsed ``\\State`` line.  Override to return a list</span>
-<span class="sd">        of LaTeX math strings (one per logical step) so that</span>
-<span class="sd">        ``AskStage.to_pseudocode(expand=True)`` expands them inside a</span>
-<span class="sd">        ``\\Comment`` block.</span>
-
-<span class="sd">        Example (GA)::</span>
-
-<span class="sd">            return [</span>
-<span class="sd">                r&quot;$I_m \\leftarrow \\mathrm{select}(P,\\, n_{pair})$&quot;,</span>
-<span class="sd">                r&quot;$\\mathcal{Q} \\leftarrow \\mathrm{crossover}(P[I_m])$&quot;,</span>
-<span class="sd">                r&quot;$\\mathcal{Q} \\leftarrow \\mathrm{mutate}(\\mathcal{Q})$&quot;,</span>
-<span class="sd">            ]</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">_allows_concurrent_asks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
 
 <div class="viewcode-block" id="Algorithm.ask">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Algorithm.html#saealib.Algorithm.ask">[docs]</a>
-    <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">request</span><span class="p">:</span> <span class="n">ProposalRequest</span><span class="p">,</span>
-        <span class="n">state</span><span class="p">:</span> <span class="n">StateView</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ProposalBatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Generate one proposal batch from a read-only state view.&quot;&quot;&quot;</span>
-        <span class="k">pass</span></div>
+        <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
+        <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">n_offspring</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the new candidates of one generation.</span>
 
-
-    <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">tell_notation</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;LaTeX notation lines describing the internal steps of :meth:`tell`.</span>
-
-<span class="sd">        Returns ``None`` by default; :class:`~saealib.stages.TellStage` then</span>
-<span class="sd">        renders a single collapsed ``\State`` line.  Override to return a list</span>
-<span class="sd">        of LaTeX math strings so that ``TellStage.to_pseudocode(expand=True)``</span>
-<span class="sd">        expands them inside a ``\Comment`` block.</span>
+<span class="sd">        ``n_offspring`` is the count the run asks for, or ``None`` for the</span>
+<span class="sd">        component&#39;s own count.  The returned rows carry the schema of the</span>
+<span class="sd">        parent population and no candidate IDs; the role boundary assigns them.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span></div>
+
 
 <div class="viewcode-block" id="Algorithm.tell">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Algorithm.html#saealib.Algorithm.tell">[docs]</a>
-    <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">tell</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">feedback</span><span class="p">:</span> <span class="n">FeedbackBatch</span><span class="p">,</span>
-        <span class="n">state</span><span class="p">:</span> <span class="n">StateView</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">StatePatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Consume feedback and return the state changes it produced.&quot;&quot;&quot;</span>
-        <span class="k">pass</span></div>
+        <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
+        <span class="n">offspring</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
+        <span class="n">feedback</span><span class="p">:</span> <span class="n">FeedbackResult</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Write the next population into the working population.</span>
+
+<span class="sd">        ``offspring`` holds the evaluated rows in the order the feedback</span>
+<span class="sd">        builder returned them, and ``feedback`` the values fed back with the</span>
+<span class="sd">        same candidate IDs.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span></div>
 </div>
 
 
 
-<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">ProposalRequest</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The request-specific part of the proposer interface.&quot;&quot;&quot;</span>
-
-    <span class="n">n_offspring</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_offspring</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_offspring</span><span class="p">,</span> <span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">bool_</span><span class="p">))</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">n_offspring</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">)</span>
-        <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;n_offspring must be a non-negative integer or None&quot;</span><span class="p">)</span>
-        <span class="n">n_offspring</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_offspring</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">n_offspring</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;n_offspring must be a non-negative integer or None&quot;</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;n_offspring&quot;</span><span class="p">,</span> <span class="n">n_offspring</span><span class="p">)</span>
-
-
-<span class="nd">@runtime_checkable</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">Proposer</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Generate proposals without owning the feedback lifecycle.&quot;&quot;&quot;</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">ProposalRequest</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">StateView</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ProposalBatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a batch of candidates and its feedback requirement.&quot;&quot;&quot;</span>
-        <span class="o">...</span>
-
-
-<span class="nd">@runtime_checkable</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">FeedbackConsumer</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Consume feedback independently from proposal generation.&quot;&quot;&quot;</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">tell</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">feedback</span><span class="p">:</span> <span class="n">FeedbackBatch</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">StateView</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">StatePatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return state changes caused by a feedback batch.&quot;&quot;&quot;</span>
-        <span class="o">...</span>
+<span class="n">register_role</span><span class="p">(</span>
+    <span class="n">Algorithm</span><span class="p">,</span>
+    <span class="n">Role</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;algorithm&quot;</span><span class="p">,</span>
+        <span class="n">methods</span><span class="o">=</span><span class="p">(</span>
+            <span class="n">RoleMethod</span><span class="p">(</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;ask&quot;</span><span class="p">,</span>
+                <span class="n">parameters</span><span class="o">=</span><span class="p">(</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;archive&quot;</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;n_offspring&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;comparator&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
+                <span class="p">),</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the new candidates of one generation&quot;</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">RoleMethod</span><span class="p">(</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;tell&quot;</span><span class="p">,</span>
+                <span class="n">parameters</span><span class="o">=</span><span class="p">(</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;offspring&quot;</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;feedback&quot;</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;comparator&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
+                <span class="p">),</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;nothing; the working population holds the survivors&quot;</span><span class="p">,</span>
+            <span class="p">),</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">AskTellAlgorithm</span><span class="p">(</span><span class="n">Algorithm</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Stable combined proposer and feedback-consumer API.&quot;&quot;&quot;</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_require_role</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``component`` when it carries the role ``name``.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ConfigurationError</span>
+<span class="sd">        If ``component`` does not carry that role.  ``owner`` names the position</span>
+<span class="sd">        family in the message, for example ``&quot;a driven GenomeGA&quot;``.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">role</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">name</span> <span class="k">for</span> <span class="n">role</span> <span class="ow">in</span> <span class="n">roles_of</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">))):</span>
+        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> cannot take the </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> position of &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">: it does not carry that role&quot;</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">component</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">algorithm_context</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">StateView</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ExecutionContext</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the execution context bound to a built-in algorithm call.&quot;&quot;&quot;</span>
-    <span class="k">return</span> <span class="n">state</span><span class="o">.</span><span class="n">context</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_driver_bounds</span><span class="p">(</span><span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BoundsService</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the bounds service a driven algorithm varies against.</span>
 
+<span class="sd">    Resolves the problem&#39;s named ``BoundsService`` and ``DenseNumericView`` and</span>
+<span class="sd">    checks one bound per variable and the dense view contract.</span>
 
-<span class="k">def</span><span class="w"> </span><span class="nf">algorithm_state</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">ExecutionContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OptimizationState</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the optimization state behind a built-in algorithm context.&quot;&quot;&quot;</span>
-    <span class="n">state</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="s2">&quot;_state&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">OptimizationState</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">state</span>
-    <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="n">OptimizationState</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValidationError</span>
+<span class="sd">        If the problem&#39;s search space offers no bounds service or no dense</span>
+<span class="sd">        numeric view; ``ServiceRegistry.require`` raises it.</span>
+<span class="sd">    ConfigurationError</span>
+<span class="sd">        If the bounds service does not report a ``(problem.dim,)`` pair, or the</span>
+<span class="sd">        dense numeric view does not provide ``get_view``.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">services</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">services</span>
+    <span class="n">bounds</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">BoundsService</span><span class="p">,</span> <span class="n">services</span><span class="o">.</span><span class="n">require</span><span class="p">(</span><span class="s2">&quot;BoundsService&quot;</span><span class="p">))</span>
+    <span class="n">dense</span> <span class="o">=</span> <span class="n">services</span><span class="o">.</span><span class="n">require</span><span class="p">(</span><span class="s2">&quot;DenseNumericView&quot;</span><span class="p">)</span>
+    <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">bounds</span><span class="o">.</span><span class="n">bounds</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">lb</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,)</span> <span class="ow">or</span> <span class="n">ub</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,):</span>
+        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+            <span class="s2">&quot;the bounds service must report one lower bound and one upper bound &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;for each of the </span><span class="si">{</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="si">}</span><span class="s2"> variables, and it reports &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">lb</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">ub</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">dense</span><span class="p">,</span> <span class="s2">&quot;get_view&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+            <span class="s2">&quot;the dense numeric view must provide a get_view(genomes) method&quot;</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">bounds</span>
 </pre></div>
 
                 </article>

@@ -16,8 +16,12 @@
 
 
    ~FidelityEvaluation.__init__
-   ~FidelityEvaluation.contract
+   ~FidelityEvaluation.branch
+   ~FidelityEvaluation.check_problem
    ~FidelityEvaluation.plan
+   ~FidelityEvaluation.set_params
+   ~FidelityEvaluation.solve
+   ~FidelityEvaluation.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.FidelityEvaluation.__init__
 
 
-.. automethod:: saealib.FidelityEvaluation.contract
+.. automethod:: saealib.FidelityEvaluation.branch
+
+
+.. automethod:: saealib.FidelityEvaluation.check_problem
 
 
 .. automethod:: saealib.FidelityEvaluation.plan
+
+
+.. automethod:: saealib.FidelityEvaluation.set_params
+
+
+.. automethod:: saealib.FidelityEvaluation.solve
+
+
+.. automethod:: saealib.FidelityEvaluation.take
 
 
 

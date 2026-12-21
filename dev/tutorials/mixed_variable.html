@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Mixed-Variable Optimization &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Mixed-Variable Optimization &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -495,7 +495,7 @@
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="component_swap.html">Choose and swap built-in components</a></li>
 <li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">Assembling an Optimizer with the Low-Level API</a></li>
-<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Stage, or Callback</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Controller, or Callback</a></li>
 <li class="toctree-l1"><a class="reference internal" href="highlevel_api.html">Run an optimization with the high-level API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="custom_components.html">Add a custom component to an existing contract</a></li>
 </ul>
@@ -629,7 +629,9 @@ This page defines variable types in a <code class="docutils literal notranslate"
 <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">GA</span></code> comes with dedicated crossover and mutation operators for each variable type by default (<code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code>/<code class="docutils literal notranslate"><span class="pre">MutationIntegerUniform</span></code> for integers, <code class="docutils literal notranslate"><span class="pre">CrossoverCategorical</span></code>/<code class="docutils literal notranslate"><span class="pre">MutationCategorical</span></code> for categorical variables), so passing <code class="docutils literal notranslate"><span class="pre">variables</span></code> alone gives you type-aware search.</p>
+<p><code class="docutils literal notranslate"><span class="pre">GA</span></code> comes with dedicated crossover and mutation operators for each variable type by default (<code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code>/<code class="docutils literal notranslate"><span class="pre">MutationIntegerUniform</span></code> for integers, <code class="docutils literal notranslate"><span class="pre">CrossoverCategorical</span></code>/<code class="docutils literal notranslate"><span class="pre">MutationCategorical</span></code> for categorical variables), so passing <code class="docutils literal notranslate"><span class="pre">variables</span></code> alone gives you type-aware search.
+At construction, <code class="docutils literal notranslate"><span class="pre">GA</span></code> copies <code class="docutils literal notranslate"><span class="pre">crossover.prob</span></code> and <code class="docutils literal notranslate"><span class="pre">mutation.prob_var</span></code> into the default integer and categorical operators. It does not copy <code class="docutils literal notranslate"><span class="pre">mutation.prob</span></code>. Later assignments and <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> calls leave the copied attributes unchanged.</p>
+<p>For each parent pair, <code class="docutils literal notranslate"><span class="pre">GA</span></code> uses the current <code class="docutils literal notranslate"><span class="pre">crossover.prob</span></code> to make one crossover decision for all variable types. Changing <code class="docutils literal notranslate"><span class="pre">prob</span></code> on a built-in integer or categorical crossover has no effect on that decision. To set mutation rates by type, pass <code class="docutils literal notranslate"><span class="pre">integer_mutation</span></code> or <code class="docutils literal notranslate"><span class="pre">categorical_mutation</span></code>. To change the per-variable probability for integer crossover, set <code class="docutils literal notranslate"><span class="pre">prob_var</span></code> on <code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">PSO</span></code> is a velocity-based update scheme and cannot correctly handle integer and categorical variables.</p>
 <p>For mixed-variable problems, stick with <code class="docutils literal notranslate"><span class="pre">algorithm='GA'</span></code> (the default).</p>
 </section>

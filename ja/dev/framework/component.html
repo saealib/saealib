@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Component &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>Component &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../_static/documentation_options.js?v=b586e378"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -65,7 +65,7 @@
     <link rel="icon" href="../_static/icon.svg"/>
     <link rel="index" title="索引" href="../genindex.html" />
     <link rel="search" title="検索" href="../search.html" />
-    <link rel="next" title="ComponentContract" href="contract.html" />
+    <link rel="next" title="Runtime" href="runtime.html" />
     <link rel="prev" title="Framework" href="index.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="ja"/>
@@ -485,10 +485,6 @@
   <p class="bd-links__title" role="heading" aria-level="1">セクションナビゲーション</p>
   <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">Component</a></li>
-<li class="toctree-l1"><a class="reference internal" href="contract.html">ComponentContract</a></li>
-<li class="toctree-l1"><a class="reference internal" href="specs.html">Specs</a></li>
-<li class="toctree-l1"><a class="reference internal" href="graph.html">Graph</a></li>
-<li class="toctree-l1"><a class="reference internal" href="compiler.html">Compiler</a></li>
 <li class="toctree-l1"><a class="reference internal" href="runtime.html">Runtime</a></li>
 <li class="toctree-l1"><a class="reference internal" href="extensions.html">フレームワークを拡張する</a></li>
 </ul>
@@ -553,53 +549,71 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="component">
 <h1>Component<a class="headerlink" href="#component" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>最適化の処理を実行するコンポーネントは、実行内容と静的な契約を分けて扱います。 <code class="docutils literal notranslate"><span class="pre">Component</span></code> Protocolは、そのコンポーネントが<code class="docutils literal notranslate"><span class="pre">ComponentContract</span></code>を返す境界だけを定めます。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>コンポーネントは通常のPythonオブジェクトで、実行時の振る舞いを、それを結び付ける実行から分けます。
+<code class="docutils literal notranslate"><span class="pre">Component</span></code>基底クラスは予約済みの実行時属性を定義し、インスタンスがどのように構築されたかを記録します。</p>
 <section id="id1">
 <h2>Componentの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p>Componentは、実行内容と静的な契約の境界を所有します。 <code class="docutils literal notranslate"><span class="pre">Component</span></code> Protocolが定めるのは、コンパイル時に<code class="docutils literal notranslate"><span class="pre">ComponentContract</span></code>を返す責務だけであり、ポート互換性や状態ストアの更新は担当しません。</p>
-</section>
-<section id="component-protocolcontract">
-<h2>Component Protocolと<code class="docutils literal notranslate"><span class="pre">contract()</span></code><a class="headerlink" href="#component-protocolcontract" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Component</span></code>は<code class="docutils literal notranslate"><span class="pre">contract()</span> <span class="pre">-&gt;</span> <span class="pre">ComponentContract</span></code>を提供します。 <code class="docutils literal notranslate"><span class="pre">contract()</span></code>はコンパイル時に読み取る純粋な契約のスナップショットを返し、実行中の可変状態を返す場所ではありません。</p>
-<p><code class="docutils literal notranslate"><span class="pre">Component</span></code> Protocol自体は<code class="docutils literal notranslate"><span class="pre">execute()</span></code>を定義しません。 Graph-nativeの実行コンポーネントが<code class="docutils literal notranslate"><span class="pre">execute(StateView)</span></code>を提供することは、Runtimeが利用する別の実行境界です。</p>
-<p>ComponentContractはComponentの基底クラスでも派生型でもありません。 Componentがコンポーネントを保持する場合、各コンポーネントの契約を<code class="docutils literal notranslate"><span class="pre">PartSpec</span></code>として親契約に包含します。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span><span class="p">,</span> <span class="n">ComponentContract</span>
-
-
-<span class="k">class</span><span class="w"> </span><span class="nc">Normalize</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">ComponentContract</span><span class="p">()</span>
-</pre></div>
-</div>
-<p>この例はProtocolの最小境界だけを示します。実際の入力、出力、状態、サービスは<a class="reference internal" href="contract.html"><span class="std std-doc">ComponentContract</span></a>と<a class="reference internal" href="specs.html"><span class="std std-doc">Specs</span></a>で宣言します。</p>
-</section>
-<section id="partspec">
-<h2>PartSpecの包含<a class="headerlink" href="#partspec" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">PartSpec</span></code>は、Componentがコンストラクターなどで保持する別のComponentの契約を名前付きで宣言します。 親Componentは子Componentを継承するのではなく、<code class="docutils literal notranslate"><span class="pre">parts</span></code>に子の契約を含めます。 <code class="docutils literal notranslate"><span class="pre">optional=True</span></code>は、そのコンポーネントが構成上省略可能であることを表します。</p>
-<p>この包含により、Compilerは親のポートや状態効果と、保持コンポーネントの契約を同じ計画上で検証できます。 実行時のコンポーネントインスタンスの所有者はComponentであり、契約の不変性は<code class="docutils literal notranslate"><span class="pre">ComponentContract</span></code>が担保します。</p>
-<p>保持する子コンポーネントはすべて宣言します。 コンポーネント属性が<code class="docutils literal notranslate"><span class="pre">parts</span></code>に宣言されていない子コンポーネントを保持する場合、契約検査は親型と属性名を示す非ブロッキングの<code class="docutils literal notranslate"><span class="pre">undeclared_part</span></code> WARNINGを出します。 この警告は子を登録したり<code class="docutils literal notranslate"><span class="pre">parts</span></code>を変更したり実行を停止したりすることはなく、欠けた宣言を指し示すだけです。 コンポーネントではない協調オブジェクトのような通常のデータ属性は警告を出しません。</p>
+<p>Componentは、設定可能なオブジェクトと、それを駆動する実行との境界を担います。
+実行のコレクションやコールバックは所有しません。オプティマイザーが作業を記述し、ランタイムが公開するPopulation、Archive、ParetoArchive、観測を保持します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">Component</span></code>は3つの属性名を予約します。<code class="docutils literal notranslate"><span class="pre">rng</span></code>と<code class="docutils literal notranslate"><span class="pre">problem</span></code>は実行が結び付ける読み取り専用の値で、結び付けられていないコンポーネントで読むと<code class="docutils literal notranslate"><span class="pre">component_unbound</span></code>コードの<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になります。<code class="docutils literal notranslate"><span class="pre">pending</span></code>は次のコミットポイント向けの変更を保持するビューです。実行ツリーに結び付けられていないコンポーネントでは読み取りは通常の属性読み取りになり、書き込みは<code class="docutils literal notranslate"><span class="pre">component_unbound</span></code>で拒否されます。実行中は<code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code>と<code class="docutils literal notranslate"><span class="pre">del</span> <span class="pre">component.pending.name</span></code>で保留値の変更や取消ができます。</p>
+<p>サブクラスは設定を通常の属性に保持し、<code class="docutils literal notranslate"><span class="pre">super().__init__()</span></code>を呼ぶ必要はありません。
+実行中に変更できる設定は<code class="docutils literal notranslate"><span class="pre">&#64;runtime_parameters(...)</span></code>で宣言します。複数の値を整合させるメソッドは<code class="docutils literal notranslate"><span class="pre">&#64;updates(...)</span></code>で宣言します。
+宣言のないコンポーネントは、実行中すべての設定を固定したままにします。</p>
 </section>
 <section id="id2">
-<h2>生成時点と利用時点<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p>ComponentのインスタンスはGraph構築時に<code class="docutils literal notranslate"><span class="pre">ComponentNode</span></code>へ配置されます。 Compilerはコンパイル開始時に<code class="docutils literal notranslate"><span class="pre">contract()</span></code>を読み取り、同じコンパイルの解決と検証ではそのスナップショットを使います。 Runtimeは契約を再解釈せず、ExecutablePlanが指定したポート、サービス、状態境界を使います。</p>
+<h2>ロールと振る舞い<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
+<p>振る舞いは、<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>、<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>、<code class="docutils literal notranslate"><span class="pre">Initializer</span></code>、<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>、<code class="docutils literal notranslate"><span class="pre">Evaluator</span></code>、<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>などのコンポーネント基底クラスが定義するロールメソッドが担います。
+<code class="docutils literal notranslate"><span class="pre">saealib.component</span></code>の<code class="docutils literal notranslate"><span class="pre">role_method</span></code>、<code class="docutils literal notranslate"><span class="pre">roles_of</span></code>、<code class="docutils literal notranslate"><span class="pre">register_role</span></code>がロール表を公開しますが、利用者は通常、新しいロールを登録せず基底クラスを継承します。
+ロールメソッドは互換性のある上書きかを検査され、ロール境界を通る呼び出しはランタイムに観測されます。</p>
+<p>コンポーネントは、<code class="docutils literal notranslate"><span class="pre">Population</span></code>引数を通して更新する作業中のコレクションを保持しません。戦略はステップの作業用PopulationとArchiveを受け取り、<code class="docutils literal notranslate"><span class="pre">Proposal</span></code>を返すか、文書化された契約に従ってPopulationを直接更新します。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mutation</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component</span><span class="w"> </span><span class="kn">import</span> <span class="n">runtime_parameters</span>
+
+
+<span class="nd">@runtime_parameters</span><span class="p">(</span><span class="s2">&quot;step_scale&quot;</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ScaledMutation</span><span class="p">(</span><span class="n">Mutation</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">base_scale</span><span class="o">=</span><span class="mf">0.1</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">base_scale</span> <span class="o">=</span> <span class="n">base_scale</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">step_scale</span> <span class="o">=</span> <span class="mf">1.0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">mutate_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates_batch</span><span class="p">,</span> <span class="n">mutate_range</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="n">rng</span> <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">()</span>
+        <span class="n">span</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">mutate_range</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">mutate_range</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">noise</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">base_scale</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">step_scale</span> <span class="o">*</span> <span class="n">span</span><span class="p">,</span> <span class="n">candidates_batch</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">candidates_batch</span> <span class="o">+</span> <span class="n">noise</span><span class="p">,</span> <span class="o">*</span><span class="n">mutate_range</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>実行はコンポーネントを有効にしている間<code class="docutils literal notranslate"><span class="pre">rng</span></code>と<code class="docutils literal notranslate"><span class="pre">problem</span></code>を結び付け、<code class="docutils literal notranslate"><span class="pre">step_scale</span></code>への<code class="docutils literal notranslate"><span class="pre">pending</span></code>または<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>による変更は次のコミットポイントで適用されます。</p>
 </section>
 <section id="id3">
-<h2>不変条件と診断<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p>Componentは任意のStateStoreを直接変更せず、宣言したStateKeyのStateViewを読み、StatePatchまたはNodeResultを返します。 Componentはポートの互換性を自分で決めず、接続後の判定をCompilerへ委譲します。 <code class="docutils literal notranslate"><span class="pre">contract()</span></code>がComponentContractを返さない場合、Graph構築またはCompilerの契約スナップショット取得で<code class="docutils literal notranslate"><span class="pre">contract_unavailable</span></code>診断になります。</p>
+<h2>構築時と利用時<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<p>メタクラスは各構築呼び出しを<code class="docutils literal notranslate"><span class="pre">__init__</span></code>のシグネチャに対してスナップショットし、その引数を内部の構築記録に保存します。コピー、ディープコピー、pickleはこの記録を運び、宣言されていない引数が変更されたコンポーネントを再構築するとき、ランタイムはこの記録から部品を作り直します。</p>
+<p>コンポーネントは<code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime()</span></code>が実行用のコピーを準備するときに結び付けられます。その後、コンポーネント自身のロール実行の外から結び付け済みコンポーネントの属性を書くと拒否されます。ルートでは<code class="docutils literal notranslate"><span class="pre">runtime.optimizer.pending</span></code>を、子では位置付きの<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>または<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>リクエストを示します。受け付けられた変更は次のコミットポイントで適用されます。</p>
 </section>
 <section id="id4">
-<h2>拡張点<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
-<p>新しいComponentを作る最小の拡張は、<code class="docutils literal notranslate"><span class="pre">contract()</span></code>とRuntimeが利用する実行境界を実装し、必要な契約を返すことです。</p>
+<h2>不変条件と診断<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<p>予約名はサブクラスで宣言できず、インスタンスにも代入できません。違反は<code class="docutils literal notranslate"><span class="pre">reserved_attribute</span></code>コードの<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になります。列宣言の実行中に<code class="docutils literal notranslate"><span class="pre">rng</span></code>または<code class="docutils literal notranslate"><span class="pre">problem</span></code>を読むと<code class="docutils literal notranslate"><span class="pre">declaration_reads_bound_name</span></code>になります。宣言されていない設定への書き込みは<code class="docutils literal notranslate"><span class="pre">parameter_not_settable</span></code>で拒否されます。</p>
+<p>コンポーネントがロールメソッドの中で設定を変えると通常の属性が変わります。ロールバック可能な変更を求める呼び出し側は、<code class="docutils literal notranslate"><span class="pre">pending</span></code>またはランタイムコマンドを使い、検証とコミットポイントでの記録を行います。</p>
 </section>
 <section id="id5">
-<h2>関連ページ<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
-<p>未宣言の状態アクセスやコンポーネント間の不整合は、<a class="reference internal" href="contract.html"><span class="std std-doc">Contract</span></a>、<a class="reference internal" href="graph.html"><span class="std std-doc">Graph</span></a>、<a class="reference internal" href="compiler.html"><span class="std std-doc">Compiler</span></a>の検証対象です。 拡張手順は<a class="reference internal" href="extensions.html"><span class="std std-doc">フレームワーク拡張</span></a>を、公開import経路は<a class="reference internal" href="../api/index.html"><span class="std std-doc">APIリファレンス</span></a>で確認してください。</p>
+<h2>拡張点<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<p>必要な振る舞いを実装するロールの基底クラスを継承し、文書化されたメソッドを実装します。
+新しい種類のコンポーネント基底クラスをライブラリ拡張として定義する場合だけ<code class="docutils literal notranslate"><span class="pre">register_role</span></code>を使います。通常のアプリケーションは既存のロールを使います。
+置換と同時にPopulationの列を準備したり真の評価を要求したりする場合は、<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>に<code class="docutils literal notranslate"><span class="pre">Transition</span></code>を渡します。</p>
 </section>
 <section id="id6">
-<h2>参照<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
+<h2>関連ページ<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
+<p>実行のライフサイクルとコミットポイントは<a class="reference internal" href="runtime.html"><span class="std std-doc">Runtime</span></a>、拡張手順は<a class="reference internal" href="extensions.html"><span class="std std-doc">フレームワーク拡張</span></a>を参照してください。
+公開型のimport経路は<a class="reference internal" href="../api/index.html"><span class="std std-doc">APIリファレンス</span></a>で確認します。</p>
+</section>
+<section id="id7">
+<h2>参照<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.core.Component.html#saealib.core.Component" title="saealib.core.Component"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.core.Component</span></code></a></p></li>
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.core.ComponentContract.html#saealib.core.ComponentContract" title="saealib.core.ComponentContract"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.core.ComponentContract</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.component.Component</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.component.Role</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.component.RoleMethod</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.component.runtime_parameters</span></code></p></li>
 </ul>
 </section>
 </section>
@@ -624,11 +638,11 @@
       </div>
     </a>
     <a class="right-next"
-       href="contract.html"
+       href="runtime.html"
        title="次ページ">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">次へ</p>
-        <p class="prev-next-title">ComponentContract</p>
+        <p class="prev-next-title">Runtime</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -652,13 +666,12 @@
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">Componentの役割</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#component-protocolcontract">Component Protocolと<code class="docutils literal notranslate"><span class="pre">contract()</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#partspec">PartSpecの包含</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">生成時点と利用時点</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">不変条件と診断</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">拡張点</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">関連ページ</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">参照</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">ロールと振る舞い</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">構築時と利用時</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">不変条件と診断</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">拡張点</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">関連ページ</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">参照</a></li>
 </ul>
   </nav></div>
 

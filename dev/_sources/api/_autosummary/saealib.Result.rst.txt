@@ -17,7 +17,6 @@
 
    ~Result.__init__
    ~Result.best
-   ~Result.from_state
    ~Result.front
    ~Result.history_series
 
@@ -33,9 +32,6 @@
 
 
 .. automethod:: saealib.Result.best
-
-
-.. automethod:: saealib.Result.from_state
 
 
 .. automethod:: saealib.Result.front

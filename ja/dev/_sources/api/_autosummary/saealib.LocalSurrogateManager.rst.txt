@@ -16,11 +16,14 @@
 
 
    ~LocalSurrogateManager.__init__
-   ~LocalSurrogateManager.contract
+   ~LocalSurrogateManager.branch
+   ~LocalSurrogateManager.check_problem
    ~LocalSurrogateManager.fit
    ~LocalSurrogateManager.on_generation_end
    ~LocalSurrogateManager.predict
-   ~LocalSurrogateManager.with_on_generation_end
+   ~LocalSurrogateManager.set_params
+   ~LocalSurrogateManager.solve
+   ~LocalSurrogateManager.take
 
 
 
@@ -33,7 +36,10 @@
 .. automethod:: saealib.LocalSurrogateManager.__init__
 
 
-.. automethod:: saealib.LocalSurrogateManager.contract
+.. automethod:: saealib.LocalSurrogateManager.branch
+
+
+.. automethod:: saealib.LocalSurrogateManager.check_problem
 
 
 .. automethod:: saealib.LocalSurrogateManager.fit
@@ -45,7 +51,13 @@
 .. automethod:: saealib.LocalSurrogateManager.predict
 
 
-.. automethod:: saealib.LocalSurrogateManager.with_on_generation_end
+.. automethod:: saealib.LocalSurrogateManager.set_params
+
+
+.. automethod:: saealib.LocalSurrogateManager.solve
+
+
+.. automethod:: saealib.LocalSurrogateManager.take
 
 
 

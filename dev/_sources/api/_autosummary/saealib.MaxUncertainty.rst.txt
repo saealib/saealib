@@ -16,11 +16,15 @@
 
 
    ~MaxUncertainty.__init__
+   ~MaxUncertainty.branch
+   ~MaxUncertainty.check_problem
    ~MaxUncertainty.compute_reference
-   ~MaxUncertainty.contract
    ~MaxUncertainty.evaluate
    ~MaxUncertainty.prepare
    ~MaxUncertainty.score
+   ~MaxUncertainty.set_params
+   ~MaxUncertainty.solve
+   ~MaxUncertainty.take
 
 
 
@@ -33,10 +37,13 @@
 .. automethod:: saealib.MaxUncertainty.__init__
 
 
+.. automethod:: saealib.MaxUncertainty.branch
+
+
+.. automethod:: saealib.MaxUncertainty.check_problem
+
+
 .. automethod:: saealib.MaxUncertainty.compute_reference
-
-
-.. automethod:: saealib.MaxUncertainty.contract
 
 
 .. automethod:: saealib.MaxUncertainty.evaluate
@@ -46,6 +53,15 @@
 
 
 .. automethod:: saealib.MaxUncertainty.score
+
+
+.. automethod:: saealib.MaxUncertainty.set_params
+
+
+.. automethod:: saealib.MaxUncertainty.solve
+
+
+.. automethod:: saealib.MaxUncertainty.take
 
 
 

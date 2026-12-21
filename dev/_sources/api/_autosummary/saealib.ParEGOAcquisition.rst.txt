@@ -16,11 +16,15 @@
 
 
    ~ParEGOAcquisition.__init__
+   ~ParEGOAcquisition.branch
+   ~ParEGOAcquisition.check_problem
    ~ParEGOAcquisition.compute_reference
-   ~ParEGOAcquisition.contract
    ~ParEGOAcquisition.evaluate
    ~ParEGOAcquisition.prepare
    ~ParEGOAcquisition.score
+   ~ParEGOAcquisition.set_params
+   ~ParEGOAcquisition.solve
+   ~ParEGOAcquisition.take
 
 
 
@@ -33,10 +37,13 @@
 .. automethod:: saealib.ParEGOAcquisition.__init__
 
 
+.. automethod:: saealib.ParEGOAcquisition.branch
+
+
+.. automethod:: saealib.ParEGOAcquisition.check_problem
+
+
 .. automethod:: saealib.ParEGOAcquisition.compute_reference
-
-
-.. automethod:: saealib.ParEGOAcquisition.contract
 
 
 .. automethod:: saealib.ParEGOAcquisition.evaluate
@@ -46,6 +53,15 @@
 
 
 .. automethod:: saealib.ParEGOAcquisition.score
+
+
+.. automethod:: saealib.ParEGOAcquisition.set_params
+
+
+.. automethod:: saealib.ParEGOAcquisition.solve
+
+
+.. automethod:: saealib.ParEGOAcquisition.take
 
 
 

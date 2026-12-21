@@ -81,10 +81,10 @@ from saealib import (
     SteadyStateStrategy,
 )
 from saealib.benchmarks import zdt1
-from saealib.operators.crossover import CrossoverSBX
-from saealib.operators.mutation import MutationPolynomial
-from saealib.operators.selection import TournamentSelection, TruncationSelection
-from saealib.termination import Termination, max_fe
+from saealib.crossover import CrossoverSBX
+from saealib.mutation import MutationPolynomial
+from saealib.selection import TournamentSelection, TruncationSelection
+from saealib.termination import max_fe
 
 
 problem = zdt1(n_var=10)
@@ -97,36 +97,37 @@ algorithm = GA(
 )
 evaluator = SerialEvaluator()
 
-opt = (
-    Optimizer(problem)
-    .set_comparator(HypervolumeComparator())
-    .set_algorithm(algorithm)
-    .set_strategy(SteadyStateStrategy())
-    .set_evaluator(evaluator)
-    .set_termination(Termination(max_fe(2000)))
+opt = Optimizer(
+    problem,
+    comparator=HypervolumeComparator(),
+    algorithm=algorithm,
+    strategy=SteadyStateStrategy(),
+    termination=max_fe(2000),
 )
-ctx = opt.run()
-pareto_f = ctx.pareto_archive.get_array("f")
+with opt.create_runtime(seed=0, evaluator=evaluator) as runtime:
+    runtime.run()
+    result = runtime.result()
+pareto_f = result.pareto_archive.get_array("f")
 ```
 
-The `set_comparator(HypervolumeComparator())` call cannot be omitted.
+The `comparator=HypervolumeComparator()` argument cannot be omitted.
 In NSGA-II, `NSGA2Comparator` is the default for `n_obj > 1`, so the same line could be omitted, but as with SPEA2 and NSGA-III, SMS-EMOA also requires an explicit assignment.
 
-**Asynchronous extension**: When evaluation times vary, combine `SteadyStateStrategy` with `AsyncEvaluator` and `AsyncEvaluationScheduler` (for example, `max_workers=2`, `max_pending=2`). This extension has a different evaluation order from the sequential configuration above.
+**Asynchronous extension**: When evaluation times vary, combine `SteadyStateStrategy` with `AsyncEvaluator` (for example, `max_workers=2`, `max_pending=2`). This extension has a different evaluation order from the sequential configuration above.
 
 ```python
-from saealib import AsyncEvaluator, AsyncEvaluationScheduler
+from saealib import AsyncEvaluator
 
-async_evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=2)
-async_schedule = AsyncEvaluationScheduler(async_evaluator, max_pending=2)
-async_opt = (
-    Optimizer(problem)
-    .set_comparator(HypervolumeComparator())
-    .set_algorithm(algorithm)
-    .set_strategy(SteadyStateStrategy())
-    .set_evaluator(async_evaluator)
-    .set_async_evaluation_scheduler(async_schedule)
+async_evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=2, max_pending=2)
+async_opt = Optimizer(
+    problem,
+    comparator=HypervolumeComparator(),
+    algorithm=algorithm,
+    strategy=SteadyStateStrategy(),
 )
+with async_opt.create_runtime(seed=0, evaluator=async_evaluator) as runtime:
+    runtime.run()
+    result = runtime.result()
 ```
 
 ## Differences from the source
@@ -166,6 +167,6 @@ Since this changes the result of non-dominated sorting, the population subjected
 - [Mutation](../concepts/search_algorithms/mutation.md): List of mutation operators including `MutationPolynomial`
 - [ParentSelection](../concepts/search_algorithms/parent_selection.md): Detailed usage of `TournamentSelection`
 - [SurvivorSelection](../concepts/search_algorithms/survivor_selection.md): Detailed usage of `TruncationSelection`
-- [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md): Implementing a custom Strategy, and `AskStage`'s `n_offspring`
+- [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md): Implementing a custom Strategy, and the `n_offspring` argument of `ask()`
 - [NonDominatedSorting](../concepts/problem_and_ranking/nondominated_sorting.md): Implementation details of non-dominated sorting
 - [Dominator](../concepts/problem_and_ranking/dominance.md): List of dominance predicates that can be swapped in via the `dominator` argument

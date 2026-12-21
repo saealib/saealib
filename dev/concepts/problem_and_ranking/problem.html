@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Problem &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Problem &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -521,7 +521,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">Diagnostics and observation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -618,10 +617,10 @@ Passing any other value raises an exception at construction time.</p>
 They are required when neither <code class="docutils literal notranslate"><span class="pre">variables</span></code> nor <code class="docutils literal notranslate"><span class="pre">space</span></code> supplies the representation.
 When <code class="docutils literal notranslate"><span class="pre">variables</span></code> is provided, the bounds are derived from the variables’ ranges.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">comparator</span></code></strong>: Deprecated.
-Configure the <a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a> that compares solutions with <code class="docutils literal notranslate"><span class="pre">Optimizer.set_comparator()</span></code>, which keeps it on the optimizer rather than on the problem.
-A value passed here emits a <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> and is adopted as an explicit comparator of the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> created for this problem; a comparator set with <code class="docutils literal notranslate"><span class="pre">set_comparator()</span></code> takes precedence over it.
+Configure the <a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a> that compares solutions with the <code class="docutils literal notranslate"><span class="pre">comparator</span></code> argument of <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>, which keeps it on the optimizer rather than on the problem.
+A value passed here emits a <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> and is adopted as an explicit comparator of the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> created for this problem; a comparator passed to <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> takes precedence over it.
 Without an explicit comparator, <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> selects one from the number of objectives (<code class="docutils literal notranslate"><span class="pre">SingleObjectiveComparator</span></code> when <code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">==</span> <span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code> when <code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>) and records that choice as a framework default.
-<code class="docutils literal notranslate"><span class="pre">Problem</span></code> keeps its own <code class="docutils literal notranslate"><span class="pre">comparator</span></code> attribute as the default derived from this problem; it is what a standalone <code class="docutils literal notranslate"><span class="pre">OptimizationState.load()</span></code> uses, and it is not the object a run compares with.
+<code class="docutils literal notranslate"><span class="pre">Problem</span></code> keeps its own <code class="docutils literal notranslate"><span class="pre">comparator</span></code> attribute as the default derived from this problem; it is not the object a run compares with.
 A comparator with an unset (<code class="docutils literal notranslate"><span class="pre">None</span></code>) <code class="docutils literal notranslate"><span class="pre">direction</span></code> receives this problem’s <code class="docutils literal notranslate"><span class="pre">direction</span></code> when it enters the optimizer slot.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">constraints</span></code></strong>: A list of inequality constraints (<code class="docutils literal notranslate"><span class="pre">InequalityConstraint</span></code>).
 How to define them is covered in <a class="reference internal" href="../../tutorials/constraints.html"><span class="std std-doc">Constrained Optimization</span></a>.</p>
@@ -631,7 +630,7 @@ Passing a value as <code class="docutils literal notranslate"><span class="pre">
 The value is set as the default handler’s search-time relaxation, and the runtime copies it to the comparator’s <code class="docutils literal notranslate"><span class="pre">eps_cv</span></code> each generation.
 This widens the region the search treats as feasible, but does not change reported feasibility.
 Without it the default is <code class="docutils literal notranslate"><span class="pre">0.0</span></code>, which matches the constraint-based decision. Its concrete running value is <code class="docutils literal notranslate"><span class="pre">handler.feasibility_threshold</span></code>.
-<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code> likewise only seeds the default comparator; pass the tolerance to the comparator you configure with <code class="docutils literal notranslate"><span class="pre">Optimizer.set_comparator()</span></code> instead.</p>
+<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code> likewise only seeds the default comparator; pass the tolerance to the comparator you pass to <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code> instead.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">handler</span></code></strong>: The <a class="reference internal" href="constraints.html"><span class="std std-doc">ConstraintHandler</span></a> responsible for aggregating constraint violations and correcting the objective function.
 If omitted, <code class="docutils literal notranslate"><span class="pre">StaticToleranceHandler</span></code> is used.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">cv_aggregator</span></code></strong>: A callable <code class="docutils literal notranslate"><span class="pre">cv_aggregator(constraints,</span> <span class="pre">x,</span> <span class="pre">g)</span> <span class="pre">-&gt;</span> <span class="pre">float</span></code> that computes <code class="docutils literal notranslate"><span class="pre">cv</span></code>, replacing <code class="docutils literal notranslate"><span class="pre">handler.compute_cv</span></code>; a plain function works.
@@ -712,7 +711,7 @@ For callers that evaluate row-by-row instead (calling <code class="docutils lite
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>: Swaps out how solutions are compared, via <code class="docutils literal notranslate"><span class="pre">Optimizer.set_comparator()</span></code></p></li>
+<li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>: Swaps out how solutions are compared, via the <code class="docutils literal notranslate"><span class="pre">comparator</span></code> argument of <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code></p></li>
 <li><p><a class="reference internal" href="constraints.html"><span class="std std-doc">ConstraintHandler</span></a>: The <code class="docutils literal notranslate"><span class="pre">handler</span></code> and <code class="docutils literal notranslate"><span class="pre">cv_aggregator</span></code> arguments, and the feasibility decision</p></li>
 <li><p><a class="reference internal" href="constraints.html"><span class="std std-doc">ConstraintHandler</span></a>: Swaps out how constraint violations are handled, via the <code class="docutils literal notranslate"><span class="pre">handler</span></code> argument</p></li>
 <li><p><a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a> / <a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a>: Operators applied per variable type as defined in <code class="docutils literal notranslate"><span class="pre">variables</span></code></p></li>

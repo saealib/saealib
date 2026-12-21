@@ -16,8 +16,12 @@
 
 
    ~RandomInitializer.__init__
-   ~RandomInitializer.contract
-   ~RandomInitializer.initialize
+   ~RandomInitializer.branch
+   ~RandomInitializer.check_problem
+   ~RandomInitializer.initial_candidates
+   ~RandomInitializer.set_params
+   ~RandomInitializer.solve
+   ~RandomInitializer.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.RandomInitializer.__init__
 
 
-.. automethod:: saealib.RandomInitializer.contract
+.. automethod:: saealib.RandomInitializer.branch
 
 
-.. automethod:: saealib.RandomInitializer.initialize
+.. automethod:: saealib.RandomInitializer.check_problem
+
+
+.. automethod:: saealib.RandomInitializer.initial_candidates
+
+
+.. automethod:: saealib.RandomInitializer.set_params
+
+
+.. automethod:: saealib.RandomInitializer.solve
+
+
+.. automethod:: saealib.RandomInitializer.take
 
 
 

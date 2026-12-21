@@ -16,10 +16,13 @@
 
 
    ~OptimizationStrategy.__init__
-   ~OptimizationStrategy.build_graph
-   ~OptimizationStrategy.build_pipeline
-   ~OptimizationStrategy.contract
-   ~OptimizationStrategy.step
+   ~OptimizationStrategy.apply_results
+   ~OptimizationStrategy.branch
+   ~OptimizationStrategy.check_problem
+   ~OptimizationStrategy.propose
+   ~OptimizationStrategy.set_params
+   ~OptimizationStrategy.solve
+   ~OptimizationStrategy.take
 
 
 
@@ -32,16 +35,25 @@
 .. automethod:: saealib.OptimizationStrategy.__init__
 
 
-.. automethod:: saealib.OptimizationStrategy.build_graph
+.. automethod:: saealib.OptimizationStrategy.apply_results
 
 
-.. automethod:: saealib.OptimizationStrategy.build_pipeline
+.. automethod:: saealib.OptimizationStrategy.branch
 
 
-.. automethod:: saealib.OptimizationStrategy.contract
+.. automethod:: saealib.OptimizationStrategy.check_problem
 
 
-.. automethod:: saealib.OptimizationStrategy.step
+.. automethod:: saealib.OptimizationStrategy.propose
+
+
+.. automethod:: saealib.OptimizationStrategy.set_params
+
+
+.. automethod:: saealib.OptimizationStrategy.solve
+
+
+.. automethod:: saealib.OptimizationStrategy.take
 
 
 

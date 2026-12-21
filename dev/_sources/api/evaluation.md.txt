@@ -1,13 +1,16 @@
 ---
 primary_layer: layer2
 related_layers: [layer3, layer4]
+page_type: reference
 ---
 
 # Evaluation
 
-## Evaluator and graph-native contracts
+## Evaluators and evaluation requests
 
-On the graph-native path, the evaluation planner's output port declares `EvaluationRequestBatch` as the `DataSpec` kind used for candidate selection. The Evaluator receives the selected `GenomeBatch`. When `Problem.evaluation_adapter` is set, `Problem.evaluate_batch()` receives the return value of `EvaluationAdapter.transform()`. When it is unset and the input is a `DenseVectorBatch`, `SerialEvaluator` uses `DenseVectorBatch.array` as the payload. The Evaluator returns an `ObservationBatch`.
+An evaluator receives an `EvaluationRequest` whose payload is a `GenomeBatch` (or a dense array) and returns an `EvaluationResult`.
+When `Problem.evaluation_adapter` is set, `Problem.evaluate_batch()` receives the return value of `EvaluationAdapter.transform(genomes, request)`. When it is unset and the payload is a `DenseVectorBatch`, `SerialEvaluator` uses `DenseVectorBatch.array` as the payload.
+`EvaluationResult` requires shape and row-count consistency for `f`, `g`, and `cv`; when `candidate_ids` is provided, it must be unique and match the result row count. When `Evaluator.submit` returns `candidate_ids`, they must exactly match the request's candidate IDs.
 
 ```{eval-rst}
 .. autosummary::
@@ -17,15 +20,20 @@ On the graph-native path, the evaluation planner's output port declares `Evaluat
    saealib.Evaluator
    saealib.SerialEvaluator
    saealib.JoblibEvaluator
-   saealib.ThreadPoolEvaluator
    saealib.AsyncEvaluator
    saealib.EvaluationAdapter
    saealib.EvaluationRequest
+   saealib.EvaluationResult
    saealib.EvaluationHandle
    saealib.EvaluationQuery
    saealib.EvaluationUpdate
    saealib.PendingEvaluation
+   saealib.EvaluationErrorInfo
+   saealib.EvaluationLimits
 ```
+
+`AsyncEvaluator` wraps another evaluator (or evaluates through itself) and limits submitted work with `max_workers`, `max_pending`, `timeout`, `retry_limit`, and `on_failure`.
+A failure applies to the whole request: one failing row fails a batch, so with `SerialEvaluator` `on_failure="skip"` drops the rows that request computed.
 
 ## Evaluation policies and plans
 
@@ -44,16 +52,4 @@ On the graph-native path, the evaluation planner's output port declares `Evaluat
    saealib.FidelityPromotion
    saealib.ReplicateSummary
    saealib.aggregate_replicates
-```
-
-## Stage compatibility type
-
-On the Stage compatibility path, use `Evaluator.evaluate_batch(...) -> EvaluationResult`. At this compatibility boundary, `EvaluationResult` requires shape and row-count consistency for `f`, `g`, and `cv`; when `candidate_ids` is provided, it must be unique and match the result row count. When `Evaluator.submit` returns `candidate_ids`, they must exactly match the request's candidate IDs.
-
-```{eval-rst}
-.. autosummary::
-   :toctree: _autosummary
-   :nosignatures:
-
-   saealib.EvaluationResult
 ```

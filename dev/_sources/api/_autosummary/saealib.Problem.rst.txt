@@ -16,6 +16,7 @@
 
 
    ~Problem.__init__
+   ~Problem.derive
    ~Problem.evaluate
    ~Problem.evaluate_batch
    ~Problem.evaluate_constraints
@@ -30,6 +31,9 @@
 
 
 .. automethod:: saealib.Problem.__init__
+
+
+.. automethod:: saealib.Problem.derive
 
 
 .. automethod:: saealib.Problem.evaluate

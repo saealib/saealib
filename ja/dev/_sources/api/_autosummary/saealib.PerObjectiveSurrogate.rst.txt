@@ -16,10 +16,14 @@
 
 
    ~PerObjectiveSurrogate.__init__
-   ~PerObjectiveSurrogate.contract
+   ~PerObjectiveSurrogate.branch
+   ~PerObjectiveSurrogate.check_problem
    ~PerObjectiveSurrogate.fit
    ~PerObjectiveSurrogate.post_fit
    ~PerObjectiveSurrogate.predict
+   ~PerObjectiveSurrogate.set_params
+   ~PerObjectiveSurrogate.solve
+   ~PerObjectiveSurrogate.take
    ~PerObjectiveSurrogate.with_post_fit
 
 
@@ -33,7 +37,10 @@
 .. automethod:: saealib.PerObjectiveSurrogate.__init__
 
 
-.. automethod:: saealib.PerObjectiveSurrogate.contract
+.. automethod:: saealib.PerObjectiveSurrogate.branch
+
+
+.. automethod:: saealib.PerObjectiveSurrogate.check_problem
 
 
 .. automethod:: saealib.PerObjectiveSurrogate.fit
@@ -43,6 +50,15 @@
 
 
 .. automethod:: saealib.PerObjectiveSurrogate.predict
+
+
+.. automethod:: saealib.PerObjectiveSurrogate.set_params
+
+
+.. automethod:: saealib.PerObjectiveSurrogate.solve
+
+
+.. automethod:: saealib.PerObjectiveSurrogate.take
 
 
 .. automethod:: saealib.PerObjectiveSurrogate.with_post_fit

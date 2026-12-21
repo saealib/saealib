@@ -16,8 +16,12 @@
 
 
    ~SurvivorSelection.__init__
-   ~SurvivorSelection.contract
+   ~SurvivorSelection.branch
+   ~SurvivorSelection.check_problem
    ~SurvivorSelection.select
+   ~SurvivorSelection.set_params
+   ~SurvivorSelection.solve
+   ~SurvivorSelection.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.SurvivorSelection.__init__
 
 
-.. automethod:: saealib.SurvivorSelection.contract
+.. automethod:: saealib.SurvivorSelection.branch
+
+
+.. automethod:: saealib.SurvivorSelection.check_problem
 
 
 .. automethod:: saealib.SurvivorSelection.select
+
+
+.. automethod:: saealib.SurvivorSelection.set_params
+
+
+.. automethod:: saealib.SurvivorSelection.solve
+
+
+.. automethod:: saealib.SurvivorSelection.take
 
 
 

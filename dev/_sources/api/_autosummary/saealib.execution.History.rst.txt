@@ -1,0 +1,59 @@
+﻿saealib.execution.History
+=========================
+
+.. currentmodule:: saealib.execution
+
+.. autoclass:: History
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~History.__init__
+   ~History.append
+   ~History.append_block
+   ~History.blocks
+   ~History.channel
+   ~History.get
+   ~History.is_enabled
+   ~History.records
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.execution.History.__init__
+
+
+.. automethod:: saealib.execution.History.append
+
+
+.. automethod:: saealib.execution.History.append_block
+
+
+.. automethod:: saealib.execution.History.blocks
+
+
+.. automethod:: saealib.execution.History.channel
+
+
+.. automethod:: saealib.execution.History.get
+
+
+.. automethod:: saealib.execution.History.is_enabled
+
+
+.. automethod:: saealib.execution.History.records
+
+
+

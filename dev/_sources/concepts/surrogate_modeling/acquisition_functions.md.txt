@@ -5,12 +5,13 @@ page_type: concept
 
 # AcquisitionFunction
 
-`SurrogatePredictStage` passes a [Surrogate](surrogate.md)'s predictions to `AcquisitionStage`, which delegates scalar scoring to `AcquisitionFunction`.
-`AcquisitionFunction` receives candidates, predictions, the archive, context, and prepared data, but it does not know the Surrogate's internal implementation or the algorithm that produced the predictions.
+A surrogate-assisted strategy passes a [Surrogate](surrogate.md)'s predictions and scores candidates with `AcquisitionFunction`.
+`AcquisitionFunction` receives candidates, predictions, the archive, the decision's counters, and prepared data, but it does not know the Surrogate's internal implementation or the algorithm that produced the predictions.
 
 ## AcquisitionFunction's role
 
-`AcquisitionFunction` requires `evaluate(candidates_x, prediction, archive, *, prepared=..., ctx) -> AcquisitionResult`.
+`AcquisitionFunction` requires `prepare(archive, rng=None, *, progress)` and `evaluate(candidates_x, prediction, archive, rng=None, *, prepared=..., progress) -> AcquisitionResult`.
+`progress` is a `Progress` with the decision's counters (step, evaluation count, decision count, generation), and `rng` is the generator the run bound to the component when the caller passes none.
 For pointwise criteria, the `PointwiseAcquisition` convenience base class splits this into two methods.
 
 **`compute_reference(archive, rng=None) -> Any`**: On `PointwiseAcquisition`, computes a reference value used for scoring (such as the current best value) from the archive.
@@ -19,10 +20,10 @@ An acquisition function that doesn't use a reference value may return `None`.
 **`score(prediction, reference, rng=None) -> np.ndarray`**: On `PointwiseAcquisition`, computes a score from `SurrogatePrediction` and the reference value.
 As with saealib's overall convention, a higher score is better.
 
-`compute_reference()` receives no `ctx`, so a subclass that needs runtime state (such as `LowerConfidenceBound`'s optional `beta_schedule`, which reads `ctx.decision_count`) overrides `prepare(archive, *, ctx)` directly instead; whatever it returns still flows into `score()` as `reference`.
+`compute_reference()` receives no `progress`, so a subclass that needs the decision's counters (such as `LowerConfidenceBound`'s optional `beta_schedule`, which reads `progress.decision_count`) overrides `prepare(archive, rng=None, *, progress)` directly instead; whatever it returns still flows into `score()` as `reference`.
 
 The class attribute `requires_uncertainty: bool` indicates whether this acquisition function needs `SurrogatePrediction.std` (uncertainty).
-`direction_sensitive: bool` (default `True`) indicates whether `Optimizer` automatically injects `problem.direction` into this acquisition function at the start of a run.
+`direction_sensitive: bool` (default `True`) indicates whether the runtime automatically injects the problem's `direction` into this acquisition function.
 Acquisition functions with no notion of objective direction, such as feasibility probability, set `direction_sensitive = False` to disable this auto-injection.
 
 ## Built-in AcquisitionFunctions
@@ -57,7 +58,13 @@ The typical usage is to extract training data with [TrainingSet](training_set.md
 
 ```python
 import numpy as np
-from saealib import InequalityConstraint, Optimizer, Problem
+from saealib import (
+    InequalityConstraint,
+    MeanPrediction,
+    Optimizer,
+    Problem,
+    max_fe,
+)
 from saealib.acquisition import (
     CompositeAcquisition,
     ExpectedImprovement,
@@ -88,21 +95,21 @@ problem = Problem(
 gp_surrogate = SklearnGPRSurrogate()
 gp_g1 = SklearnGPRSurrogate()
 gp_g2 = SklearnGPRSurrogate()
-optimizer = Optimizer(problem, seed=0)
-
 ei_manager = GlobalSurrogateManager(gp_surrogate, ArchiveObjectiveSet())
 pof_manager = GlobalSurrogateManager(
     PerObjectiveSurrogate([gp_g1, gp_g2]),
     ConstraintObjectiveSet(),
 )
-optimizer.set_surrogate_manager(
-    CompositeSurrogateManager({"objective": ei_manager, "feasibility": pof_manager})
-)
-optimizer.set_acquisition(
-    CompositeAcquisition(
+optimizer = Optimizer(
+    problem,
+    surrogate=CompositeSurrogateManager(
+        {"objective": ei_manager, "feasibility": pof_manager}
+    ),
+    acquisition=CompositeAcquisition(
         {"objective": ExpectedImprovement(), "feasibility": ProductOfFeasibility()},
         product_combine,
-    )
+    ),
+    termination=max_fe(10),
 )
 ```
 
@@ -112,7 +119,7 @@ Some acquisition functions, such as `MeanPrediction`, can scalarize multi-object
 Use a negative weight for objectives you want to minimize, e.g. `weights=np.array([-1.0])`.
 
 Specifying the `direction` argument produces a sign-only scalarization with no magnitude, and takes priority over `weights`.
-If `direction` isn't specified explicitly, `problem.direction` is injected automatically at the start of a run (only for acquisition functions where `direction_sensitive` is `True`).
+If `direction` isn't specified explicitly, the problem's `direction` is injected automatically for acquisition functions where `direction_sensitive` is `True`.
 
 ## Implementing a custom AcquisitionFunction
 
@@ -137,7 +144,7 @@ class ThresholdAcquisition(PointwiseAcquisition):
         return self.threshold - m
 ```
 
-Combine it by passing it to `Optimizer.set_acquisition()`.
+Combine it by passing it to `Optimizer(problem, acquisition=ThresholdAcquisition())` or by replacing the acquisition child with `ReplaceComponent`.
 
 ```{note}
 `Optimizer.validate()` checks uncertainty support per prediction channel. If an acquisition requires uncertainty and its matching surrogate does not provide it, validation reports an ERROR diagnostic.
@@ -148,10 +155,12 @@ Combine it by passing it to `Optimizer.set_acquisition()`.
 - [Surrogate](surrogate.md): The source of `SurrogatePrediction`. See here also for the uncertainty-support table
 - [SurrogateManager](surrogate_manager.md): Provides predictions to `AcquisitionFunction`
 - [TrainingSet](training_set.md): Constraint data extraction paired with `ProbabilityOfFeasibility`/`ProductOfFeasibility`
+- [OptimizationStrategy](../execution_and_evaluation/strategies.md): Places the acquisition in a strategy's scored flow
 
 ## References
 
 - {py:class}`saealib.AcquisitionFunction`
+- {py:class}`saealib.PointwiseAcquisition`
 - {py:class}`saealib.MeanPrediction`
 - {py:class}`saealib.ExpectedImprovement`
 - {py:class}`saealib.BatchExpectedImprovement`

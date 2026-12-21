@@ -17,9 +17,11 @@
 
    ~GenomeGA.__init__
    ~GenomeGA.ask
-   ~GenomeGA.contract
-   ~GenomeGA.create_pareto_archive
-   ~GenomeGA.get_required_attrs
+   ~GenomeGA.branch
+   ~GenomeGA.check_problem
+   ~GenomeGA.set_params
+   ~GenomeGA.solve
+   ~GenomeGA.take
    ~GenomeGA.tell
 
 
@@ -36,13 +38,19 @@
 .. automethod:: saealib.GenomeGA.ask
 
 
-.. automethod:: saealib.GenomeGA.contract
+.. automethod:: saealib.GenomeGA.branch
 
 
-.. automethod:: saealib.GenomeGA.create_pareto_archive
+.. automethod:: saealib.GenomeGA.check_problem
 
 
-.. automethod:: saealib.GenomeGA.get_required_attrs
+.. automethod:: saealib.GenomeGA.set_params
+
+
+.. automethod:: saealib.GenomeGA.solve
+
+
+.. automethod:: saealib.GenomeGA.take
 
 
 .. automethod:: saealib.GenomeGA.tell

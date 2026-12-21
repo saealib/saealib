@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>SurvivorSelection &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>SurvivorSelection &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -510,7 +510,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html">サロゲート管理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/acquisition_functions.html">AcquisitionFunction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -524,7 +524,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">診断と観測</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">フィードバック</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -597,7 +596,7 @@
 <div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">GA</span></code>(<code class="docutils literal notranslate"><span class="pre">saealib.GA</span></code>)は、次世代に残す個体を選択プールから選ぶ処理を、<code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>という差し替え可能な演算子に委ねています。 世代交代の方式を変えたいときは、<code class="docutils literal notranslate"><span class="pre">GA</span></code>本体ではなくこの<code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>だけを差し替えればよいです。</p>
 <section id="id1">
 <h2>SurvivorSelectionの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>が実装を要求するメソッドは<code class="docutils literal notranslate"><span class="pre">select(pool,</span> <span class="pre">n_survivors,</span> <span class="pre">*,</span> <span class="pre">ctx)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>の1つだけです。 <a class="reference internal" href="parent_selection.html"><span class="std std-doc">ParentSelection</span></a>と同様に、<code class="docutils literal notranslate"><span class="pre">ctx</span></code>は末尾のキーワード専用・必須引数（型は<code class="docutils literal notranslate"><span class="pre">OptimizationState</span> <span class="pre">|</span> <span class="pre">None</span></code>）で、Selectionは<code class="docutils literal notranslate"><span class="pre">ctx=None</span></code>を<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>で拒否します。 <code class="docutils literal notranslate"><span class="pre">pool</span></code>は、親個体群と子個体群など<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>側が構築した統合済みの<code class="docutils literal notranslate"><span class="pre">Population</span></code>で、その中から生き残る<code class="docutils literal notranslate"><span class="pre">n_survivors</span></code>件のインデックスを返します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>が実装を要求するメソッドは<code class="docutils literal notranslate"><span class="pre">select(pool,</span> <span class="pre">n_survivors,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">comparator)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>の1つだけです。 <a class="reference internal" href="parent_selection.html"><span class="std std-doc">ParentSelection</span></a>と同様に、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>は末尾のキーワード専用・必須引数で選択が借用するだけの値であり、<code class="docutils literal notranslate"><span class="pre">rng</span></code>の既定値<code class="docutils literal notranslate"><span class="pre">None</span></code>はrunがその選択に束縛した生成器を使います。 <code class="docutils literal notranslate"><span class="pre">pool</span></code>は、親個体群と子個体群など<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>側が構築した統合済みの<code class="docutils literal notranslate"><span class="pre">Population</span></code>で、その中から生き残る<code class="docutils literal notranslate"><span class="pre">n_survivors</span></code>件のインデックスを返します。</p>
 <p><span class="math notranslate nohighlight">\((\mu+\lambda)\)</span>方式（親と子を合わせたプールから選ぶ）か<span class="math notranslate nohighlight">\((\mu,\lambda)\)</span>方式（子だけのプールから選ぶ）かは、<code class="docutils literal notranslate"><span class="pre">pool</span></code>に何を含めるかという<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>側の構築方法で決まります。 <code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>のインターフェース自体はどちらの方式かを区別しません。</p>
 </section>
 <section id="id2">
@@ -612,29 +611,37 @@
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">TruncationSelection</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">randomize_ties=False</span></code></p></td>
-<td><p>打ち切り選択：<code class="docutils literal notranslate"><span class="pre">ctx.comparator.rank_population(pool)</span></code>でランク付けし、上位<code class="docutils literal notranslate"><span class="pre">n_survivors</span></code>個体を採用</p></td>
+<td><p>打ち切り選択：<code class="docutils literal notranslate"><span class="pre">comparator.rank_population(pool)</span></code>でランク付けし、上位<code class="docutils literal notranslate"><span class="pre">n_survivors</span></code>個体を採用</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">randomize_ties=True</span></code>を設定すると、打ち切り境界でタイになった個体（<code class="docutils literal notranslate"><span class="pre">compare_population</span></code>が<code class="docutils literal notranslate"><span class="pre">0</span></code>を返す場合）を、打ち切る前にシャッフルします。 既定の<code class="docutils literal notranslate"><span class="pre">False</span></code>では、<code class="docutils literal notranslate"><span class="pre">rank_population</span></code>が返す順序をそのまま使う決定的な打ち切りになります。 このタイブレークは<code class="docutils literal notranslate"><span class="pre">ctx.rng</span></code>を消費するため、<code class="docutils literal notranslate"><span class="pre">randomize_ties=True</span></code>の使用はチェックポイント再開時の乱数状態にも影響することに注意してください。</p>
+<p><code class="docutils literal notranslate"><span class="pre">randomize_ties=True</span></code>を設定すると、打ち切り境界でタイになった個体（<code class="docutils literal notranslate"><span class="pre">compare_population</span></code>が<code class="docutils literal notranslate"><span class="pre">0</span></code>を返す場合）を、打ち切る前にシャッフルします。 既定の<code class="docutils literal notranslate"><span class="pre">False</span></code>では、<code class="docutils literal notranslate"><span class="pre">rank_population</span></code>が返す順序をそのまま使う決定的な打ち切りになります。 このタイブレークは<code class="docutils literal notranslate"><span class="pre">rng</span></code>を消費するため、<code class="docutils literal notranslate"><span class="pre">randomize_ties=True</span></code>の使用はチェックポイント再開時の乱数状態にも影響することに注意してください。</p>
 <p><code class="docutils literal notranslate"><span class="pre">TruncationSelection</span></code>は<code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>済みです。</p>
 </section>
 <section id="id3">
 <h2>独自SurvivorSelectionの実装方法<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
 <p>独自の世代交代方式が必要な場合は、<code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">select()</span></code>だけを実装すればよいです。 次の例は、最良個体1件を必ず残し、残りはランダムに選ぶ生存選択です。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">SurvivorSelection</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span><span class="p">,</span> <span class="n">SurvivorSelection</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ElitistSurvivorSelection</span><span class="p">(</span><span class="n">SurvivorSelection</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Always keeps the single best individual, choosing the rest at random.&quot;&quot;&quot;</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">select</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pool</span><span class="p">,</span> <span class="n">n_survivors</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">):</span>
-        <span class="n">sorted_idx</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">rank_population</span><span class="p">(</span><span class="n">pool</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">select</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">pool</span><span class="p">,</span>
+        <span class="n">n_survivors</span><span class="p">,</span>
+        <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
+    <span class="p">):</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span> <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">rng</span>
+        <span class="n">sorted_idx</span> <span class="o">=</span> <span class="n">comparator</span><span class="o">.</span><span class="n">rank_population</span><span class="p">(</span><span class="n">pool</span><span class="p">)</span>
         <span class="n">best</span> <span class="o">=</span> <span class="n">sorted_idx</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">rest_pool</span> <span class="o">=</span> <span class="n">sorted_idx</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
-        <span class="n">rest</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">rest_pool</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_survivors</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">rest</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">rest_pool</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_survivors</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">best</span><span class="p">,</span> <span class="n">rest</span><span class="p">])</span>
 </pre></div>
 </div>

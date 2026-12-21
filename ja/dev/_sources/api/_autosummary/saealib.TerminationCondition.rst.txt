@@ -16,6 +16,12 @@
 
 
    ~TerminationCondition.__init__
+   ~TerminationCondition.branch
+   ~TerminationCondition.check_problem
+   ~TerminationCondition.is_terminated
+   ~TerminationCondition.set_params
+   ~TerminationCondition.solve
+   ~TerminationCondition.take
 
 
 
@@ -26,6 +32,24 @@
 
 
 .. automethod:: saealib.TerminationCondition.__init__
+
+
+.. automethod:: saealib.TerminationCondition.branch
+
+
+.. automethod:: saealib.TerminationCondition.check_problem
+
+
+.. automethod:: saealib.TerminationCondition.is_terminated
+
+
+.. automethod:: saealib.TerminationCondition.set_params
+
+
+.. automethod:: saealib.TerminationCondition.solve
+
+
+.. automethod:: saealib.TerminationCondition.take
 
 
 

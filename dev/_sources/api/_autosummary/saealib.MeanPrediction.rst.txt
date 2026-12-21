@@ -16,11 +16,15 @@
 
 
    ~MeanPrediction.__init__
+   ~MeanPrediction.branch
+   ~MeanPrediction.check_problem
    ~MeanPrediction.compute_reference
-   ~MeanPrediction.contract
    ~MeanPrediction.evaluate
    ~MeanPrediction.prepare
    ~MeanPrediction.score
+   ~MeanPrediction.set_params
+   ~MeanPrediction.solve
+   ~MeanPrediction.take
 
 
 
@@ -33,10 +37,13 @@
 .. automethod:: saealib.MeanPrediction.__init__
 
 
+.. automethod:: saealib.MeanPrediction.branch
+
+
+.. automethod:: saealib.MeanPrediction.check_problem
+
+
 .. automethod:: saealib.MeanPrediction.compute_reference
-
-
-.. automethod:: saealib.MeanPrediction.contract
 
 
 .. automethod:: saealib.MeanPrediction.evaluate
@@ -46,6 +53,15 @@
 
 
 .. automethod:: saealib.MeanPrediction.score
+
+
+.. automethod:: saealib.MeanPrediction.set_params
+
+
+.. automethod:: saealib.MeanPrediction.solve
+
+
+.. automethod:: saealib.MeanPrediction.take
 
 
 

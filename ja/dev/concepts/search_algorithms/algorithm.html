@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>探索アルゴリズム &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>探索アルゴリズム &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -510,7 +510,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html">サロゲート管理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/acquisition_functions.html">AcquisitionFunction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -524,7 +524,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">診断と観測</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">フィードバック</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -594,15 +593,16 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>探索アルゴリズム<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">saealib</span></code> は候補生成とフィードバックの消費を分離し、その契約を <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code> にまとめます。 <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code> は <code class="docutils literal notranslate"><span class="pre">Optimizer.set_algorithm(algorithm)</span></code> で差し替えられます。</p>
-<p>現行の <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code> は、候補を生成するProposerと、評価結果を消費するFeedbackConsumerを兼ねる契約です。 通常の利用では、利用者がこの契約を意識する必要はありません。 独自の探索アルゴリズムを実装するときだけ、次の状態境界を実装します。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">saealib</span></code>は候補生成とフィードバックの消費を分離し、その契約を<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>にまとめます。
+<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>は<code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">algorithm=algorithm)</span></code>に渡すか、実行時に<code class="docutils literal notranslate"><span class="pre">ReplaceComponent(&quot;strategy.algorithm&quot;,</span> <span class="pre">algorithm)</span></code>で置き換えます。</p>
 <section id="algorithm">
 <h2>Algorithmの役割<a class="headerlink" href="#algorithm" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Algorithm</span></code> は、読み取り専用の <code class="docutils literal notranslate"><span class="pre">StateView</span></code> を受け取り、状態を直接変更せずに結果を返します。</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">ask(request,</span> <span class="pre">state)</span> <span class="pre">-&gt;</span> <span class="pre">ProposalBatch</span></code></strong>：<code class="docutils literal notranslate"><span class="pre">ProposalRequest</span></code> と <code class="docutils literal notranslate"><span class="pre">StateView</span></code> から候補のバッチを生成します。 <code class="docutils literal notranslate"><span class="pre">request.n_offspring</span></code> が <code class="docutils literal notranslate"><span class="pre">None</span></code> の場合の候補数は、アルゴリズムが現在のPopulationから決定します。</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">tell(feedback,</span> <span class="pre">state)</span> <span class="pre">-&gt;</span> <span class="pre">StatePatch</span></code></strong>：<code class="docutils literal notranslate"><span class="pre">FeedbackBatch</span></code> を消費し、適用すべき状態変更を <code class="docutils literal notranslate"><span class="pre">StatePatch</span></code> として返します。 <code class="docutils literal notranslate"><span class="pre">tell()</span></code> は <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> や <code class="docutils literal notranslate"><span class="pre">Population</span></code> を直接変更しません。</p>
-<p>この分離によって、どの候補を高コストな真の評価へ送るかを <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code> の外側に置けます。
-その候補は評価プランナーが評価計画に基づいて選びます。<code class="docutils literal notranslate"><span class="pre">FeedbackRequirement</span></code>は<code class="docutils literal notranslate"><span class="pre">ProposalBatch.requirements</span></code>に含まれ、proposerが提案に対して動作する前に必要とするフィードバックを指定します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>は作業コレクションと比較器を2つのロールメソッドで受け取ります。</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">ask(population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">n_offspring,</span> <span class="pre">comparator)</span> <span class="pre">-&gt;</span> <span class="pre">Population</span></code></strong>：作業用PopulationとArchiveから新しい候補を生成します。
+<code class="docutils literal notranslate"><span class="pre">n_offspring</span></code>は実行が要求する件数、またはアルゴリズム自身が件数を決める場合は<code class="docutils literal notranslate"><span class="pre">None</span></code>です。返す行は親Populationのスキーマを持ち、候補IDは持ちません。ロール境界がIDを割り当てます。アルゴリズムはここで候補を評価したり作業用Populationを変更したりしません。</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">tell(population,</span> <span class="pre">offspring,</span> <span class="pre">feedback,</span> <span class="pre">*,</span> <span class="pre">comparator)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code></strong>：候補IDと届いた目的値、制約値、違反値を持つ<code class="docutils literal notranslate"><span class="pre">feedback</span></code>を使って、次のPopulationを作業用Populationへ直接書き込みます。<code class="docutils literal notranslate"><span class="pre">tell()</span></code>は状態パッチを返さず、作業用Populationが更新対象です。</p>
+<p>どの候補を高コストな真の評価へ送るかは<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>の外側の責務です。<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner</span></code>が<code class="docutils literal notranslate"><span class="pre">EvaluationPlan</span></code>を作り、Evaluatorが評価し、フィードバックビルダーが<code class="docutils literal notranslate"><span class="pre">tell()</span></code>用の<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>を実体化します。
+<code class="docutils literal notranslate"><span class="pre">ask()</span></code>と<code class="docutils literal notranslate"><span class="pre">tell()</span></code>は有効な比較器をキーワード専用の必須引数として受け取ります。</p>
 </section>
 <section id="id2">
 <h2>組み込みAlgorithm<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
@@ -614,7 +614,7 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GA</span></code></p></td>
-<td><p>交叉と突然変異による遺伝的アルゴリズム</p></td>
+<td><p>交叉と変異による遺伝的アルゴリズム</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PSO</span></code></p></td>
 <td><p>速度と位置の更新による粒子群最適化</p></td>
@@ -622,10 +622,16 @@
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GenomeGA</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>のGenomeを直接扱う遺伝的アルゴリズム</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PymooAlgorithm</span></code></p></td>
+<td><p>pymooアルゴリズムのアダプター</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.algorithms.DeapGenerateUpdateAlgorithm</span></code></p></td>
+<td><p>DEAPのgenerate/update戦略のアダプター</p></td>
+</tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">GenomeGA</span></code> は、<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> と <code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> の契約を使うGenome-native経路のAlgorithmです。 固定幅のdense vectorを前提とする <code class="docutils literal notranslate"><span class="pre">GA</span></code> と同じ <code class="docutils literal notranslate"><span class="pre">x</span></code> 列の経路へ暗黙に変換せず、Genomeの表現と空間サービスを維持します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">GenomeGA</span></code>は<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>と<code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>の契約を使い、固定幅のdense vectorを前提とする<code class="docutils literal notranslate"><span class="pre">GA</span></code>の<code class="docutils literal notranslate"><span class="pre">x</span></code>列経路へ変換せず、Genomeの表現を維持します。</p>
 <section id="ga">
 <h3>GA：演算子を組み合わせるコンテナ<a class="headerlink" href="#ga" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">GA</span></code>自体には探索ロジックがなく、<code class="docutils literal notranslate"><span class="pre">crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">mutation</span></code>/<code class="docutils literal notranslate"><span class="pre">parent_selection</span></code>/<code class="docutils literal notranslate"><span class="pre">survivor_selection</span></code>という4つの演算子を注入して組み立てるコンテナです。</p>
@@ -643,14 +649,15 @@
 <li><p><a class="reference internal" href="parent_selection.html"><span class="std std-doc">ParentSelection</span></a>：交叉に使う親個体を選びます。</p></li>
 <li><p><a class="reference internal" href="survivor_selection.html"><span class="std std-doc">SurvivorSelection</span></a>：次世代に残す個体を選びます。</p></li>
 </ul>
-<p><code class="docutils literal notranslate"><span class="pre">variation_execution</span></code>は交叉と突然変異のバッチ実行または逐次実行を選択し、辞書でそれぞれを個別に制御できます。既定値はバッチです。操作・フックの完全な順序と再現性の仕様については、下記の<code class="docutils literal notranslate"><span class="pre">GA</span></code> APIリファレンスを参照してください。</p>
-<p><code class="docutils literal notranslate"><span class="pre">GA.tell()</span></code>は現在の個体群と<code class="docutils literal notranslate"><span class="pre">ask()</span></code>が生成した候補を1つのプールにまとめ、<code class="docutils literal notranslate"><span class="pre">survivor_selection</span></code>で次の個体群を選びます。これは<span class="math notranslate nohighlight">\((\mu+\lambda)\)</span>型の更新に相当します。プールに何を入れるか（親を含めるかどうか）は<code class="docutils literal notranslate"><span class="pre">GA</span></code>自身の責務であり、<code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>のインターフェース自体には現れません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">variation_execution</span></code>は交叉と変異のバッチ実行または逐次実行を選択し、辞書でそれぞれを個別に制御できます。既定値はバッチです。操作・フックの完全な順序と再現性の仕様については、<code class="docutils literal notranslate"><span class="pre">GA</span></code> APIリファレンスを参照してください。</p>
+<p><code class="docutils literal notranslate"><span class="pre">GA.tell()</span></code>は現在のPopulationと評価済みのoffspringを1つのプールにまとめ、<code class="docutils literal notranslate"><span class="pre">survivor_selection</span></code>で次のPopulationを選びます。これは<span class="math notranslate nohighlight">\((\mu+\lambda)\)</span>型の更新に相当します。プールに何を入れるか（親を含めるかどうか）は<code class="docutils literal notranslate"><span class="pre">GA</span></code>自身の責務であり、<code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>のインターフェース自体には現れません。</p>
 </section>
 <section id="id3">
 <h3>GA：混合変数問題<a class="headerlink" href="#id3" title="Link to this heading">#</a></h3>
-<p>設計変数に整数変数とカテゴリ変数が混在する問題では、<code class="docutils literal notranslate"><span class="pre">GA</span></code>は連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">mutation</span></code>に加えて、型ごとの演算子を使います。<code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">integer_mutation</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_mutation</span></code>を省略すると、それぞれ<code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code>/<code class="docutils literal notranslate"><span class="pre">MutationIntegerUniform</span></code>/<code class="docutils literal notranslate"><span class="pre">CrossoverCategorical</span></code>/<code class="docutils literal notranslate"><span class="pre">MutationCategorical</span></code>が自動的に設定されます。自動設定された演算子の確率パラメータ（<code class="docutils literal notranslate"><span class="pre">prob</span></code>/<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>）は、連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">mutation</span></code>から引き継がれます。</p>
-<p>型ごとに設定する演算子でも、<code class="docutils literal notranslate"><span class="pre">n_children</span></code>/<code class="docutils literal notranslate"><span class="pre">n_parents</span></code>は連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>と一致しなければなりません。一致しない場合は<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。これは、<code class="docutils literal notranslate"><span class="pre">GA</span></code>が親個体を変数型ごとの列に分割し、対応する列にだけ各演算子を適用してから、結果を1つの個体に再構成するためです。この実装では、型によって子個体数と親個体数を変えられません。既定のバッチモードでは、各型専用演算子のバッチメソッドをその列に対して呼び出します。<code class="docutils literal notranslate"><span class="pre">variation_execution=&quot;sequential&quot;</span></code>では従来のペア単位・個体単位の振り分けを使い、乱数列を維持します。</p>
-<p>Variable types は defined via <a class="reference internal" href="../problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a>'s <code class="docutils literal notranslate"><span class="pre">variables</span></code> argument.。</p>
+<p>設計変数に整数変数とカテゴリ変数が混在する問題では、<code class="docutils literal notranslate"><span class="pre">GA</span></code>は連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">mutation</span></code>に加えて、型ごとの演算子を使います。<code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">integer_mutation</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_mutation</span></code>を省略すると、それぞれ<code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code>/<code class="docutils literal notranslate"><span class="pre">MutationIntegerUniform</span></code>/<code class="docutils literal notranslate"><span class="pre">CrossoverCategorical</span></code>/<code class="docutils literal notranslate"><span class="pre">MutationCategorical</span></code>が自動的に設定されます。<code class="docutils literal notranslate"><span class="pre">GA</span></code>は構築時に、整数・カテゴリ用の既定の交叉演算子に<code class="docutils literal notranslate"><span class="pre">crossover.prob</span></code>を、突然変異演算子に<code class="docutils literal notranslate"><span class="pre">mutation.prob_var</span></code>をコピーします。<code class="docutils literal notranslate"><span class="pre">mutation.prob</span></code>はコピーしません。構築後に基準値を直接または<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>で変更しても、コピー済みの属性は変わりません。</p>
+<p>交叉を行うかどうかは、親の組ごとに、全型に共通の現在の<code class="docutils literal notranslate"><span class="pre">crossover.prob</span></code>で決まります。組み込みの整数・カテゴリ用交叉演算子に別の<code class="docutils literal notranslate"><span class="pre">prob</span></code>を指定しても、この判定は変わりません。型ごとの突然変異確率や整数交叉の<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>を設定するには、対応する演算子を明示的に渡してください。</p>
+<p>型ごとに設定する演算子でも、<code class="docutils literal notranslate"><span class="pre">n_children</span></code>/<code class="docutils literal notranslate"><span class="pre">n_parents</span></code>は連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>と一致しなければなりません。一致しない場合は<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。これは、<code class="docutils literal notranslate"><span class="pre">GA</span></code>が親個体を変数型ごとの列に分割し、対応する列にだけ各演算子を適用してから、結果を1つの個体に再構成するためです。この実装では、型によって子個体数と親個体数を変えられません。既定のバッチモードでは、各型専用演算子のバッチメソッドをその列に対して呼び出します。<code class="docutils literal notranslate"><span class="pre">variation_execution=&quot;sequential&quot;</span></code>ではペア単位・個体単位の振り分けを使い、乱数列を維持します。</p>
+<p>変数型は<a class="reference internal" href="../problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a>の<code class="docutils literal notranslate"><span class="pre">variables</span></code>引数で定義します。</p>
 </section>
 <section id="id4">
 <h3>GA：補助ユーティリティ<a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
@@ -660,112 +667,86 @@
 <section id="pso">
 <h3>PSO法<a class="headerlink" href="#pso" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">PSO(w=0.7,</span> <span class="pre">c1=1.5,</span> <span class="pre">c2=1.5,</span> <span class="pre">v_max=None)</span></code>は、慣性項<code class="docutils literal notranslate"><span class="pre">w</span></code>、個体最良値への誘引<code class="docutils literal notranslate"><span class="pre">c1</span></code>、群最良値への誘引<code class="docutils literal notranslate"><span class="pre">c2</span></code>の重みを使って速度を更新し、その速度で位置を進めます。<code class="docutils literal notranslate"><span class="pre">v_max</span></code>を指定すると、各次元の速度の大きさをその値に制限します。</p>
-<p><code class="docutils literal notranslate"><span class="pre">GA</span></code>と異なり、演算子を注入して組み立てるものではありません。<code class="docutils literal notranslate"><span class="pre">ask()</span></code>/<code class="docutils literal notranslate"><span class="pre">tell()</span></code>が速度と位置の更新を直接行い、各粒子のpbest（個体最良値）を追跡します。群最良値（リーダー）は<code class="docutils literal notranslate"><span class="pre">ctx.comparator</span></code>を使って全粒子のpbestから選ぶため、任意の単目的<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>を自動的に利用できます。多目的PSO（MOPSO）には、非劣解集合を管理する専用サブクラスが必要です。組み込みの<code class="docutils literal notranslate"><span class="pre">PSO</span></code>は単目的問題を対象とします。</p>
+<p><code class="docutils literal notranslate"><span class="pre">GA</span></code>と異なり、演算子を注入して組み立てるものではありません。<code class="docutils literal notranslate"><span class="pre">ask()</span></code>/<code class="docutils literal notranslate"><span class="pre">tell()</span></code>が速度と位置の更新を直接行い、各粒子のpbestを追跡します。群最良値（リーダー）は、ロールメソッドに渡された比較器を使って全粒子のpbestから選ぶため、任意の単目的<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>を自動的に利用できます。多目的PSO（MOPSO）には、非劣解集合を管理する専用サブクラスが必要です。組み込みの<code class="docutils literal notranslate"><span class="pre">PSO</span></code>は単目的の連続問題を対象とします。</p>
 </section>
 <section id="id5">
 <h3>外部ライブラリアダプタ<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">PymooAlgorithm(pymoo_algorithm,</span> <span class="pre">*,</span> <span class="pre">allow_partial_tell=False)</span></code>は、構築済みの<a class="reference external" href="https://pymoo.org/">pymoo</a>アルゴリズム（例：<code class="docutils literal notranslate"><span class="pre">NSGA2()</span></code>、<code class="docutils literal notranslate"><span class="pre">DE()</span></code>）をラップし、既存のpymooアルゴリズムでsaealibのask-tellループとサロゲート支援戦略を変更せずに動かせるようにします。</p>
-<p><code class="docutils literal notranslate"><span class="pre">GA</span></code>/<code class="docutils literal notranslate"><span class="pre">PSO</span></code>は<code class="docutils literal notranslate"><span class="pre">ctx.population</span></code>を正本とみなしますが、<code class="docutils literal notranslate"><span class="pre">PymooAlgorithm</span></code>は「エンジンモード」で動作します。ラップしたpymooアルゴリズムが独自の個体群と内部の生存状態を保持し、各 <code class="docutils literal notranslate"><span class="pre">tell()</span></code> の終了時に<code class="docutils literal notranslate"><span class="pre">ctx.population</span></code>がそこから更新されます。これは正本ではなくミラーです。pymooアルゴリズム自身の検証済みの生存選択ロジックを変更せずに再利用する唯一の方法ですが、利用前に知っておくべき実際の制約があります。</p>
+<p><code class="docutils literal notranslate"><span class="pre">PymooAlgorithm(pymoo_algorithm,</span> <span class="pre">*,</span> <span class="pre">allow_partial_tell=False)</span></code>は、構築済みの<a class="reference external" href="https://pymoo.org/">pymoo</a>アルゴリズム（例：<code class="docutils literal notranslate"><span class="pre">NSGA2()</span></code>、<code class="docutils literal notranslate"><span class="pre">DE()</span></code>）をラップし、pymooアルゴリズムでsaealibのask-tellループとサロゲート支援戦略を動かせるようにします。</p>
+<p>作業用Populationを正本とみなす<code class="docutils literal notranslate"><span class="pre">GA</span></code>/<code class="docutils literal notranslate"><span class="pre">PSO</span></code>と異なり、<code class="docutils literal notranslate"><span class="pre">PymooAlgorithm</span></code>はエンジンモードで動作します。ラップしたpymooアルゴリズムが独自の個体群と内部の生存状態を保持し、各<code class="docutils literal notranslate"><span class="pre">tell()</span></code>の終了時に作業用Populationがそこから更新されます。
+利用前に知っておくべき制約があります。</p>
 <ul class="simple">
-<li><p>チェックポイントからの保存・再開には対応しません — <code class="docutils literal notranslate"><span class="pre">OptimizationState.save()</span></code> はsaealib独自の配列だけをシリアライズし、ラップしたアルゴリズムの内部状態は対象にしません。</p></li>
+<li><p>現在のランタイムは実行の保存と再開に対応しておらず、アダプターも自身の状態をチェックポイント可能でないと宣言します。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">ask()</span></code>に渡した<code class="docutils literal notranslate"><span class="pre">n_offspring</span></code>は無視されます。子個体数はラップしたアルゴリズム自身の設定（例：<code class="docutils literal notranslate"><span class="pre">pop_size</span></code>）で固定されます。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code>の上位k件への打ち切りでは、<code class="docutils literal notranslate"><span class="pre">ask()</span></code>が生成したものの一部だけを<code class="docutils literal notranslate"><span class="pre">tell()</span></code>に渡します。既定では<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。インデックスに依存するアルゴリズム（例：差分進化）では、部分的な<code class="docutils literal notranslate"><span class="pre">tell()</span></code>により親と子個体の対応が気付かないままずれるためです。それでも許可する場合は<code class="docutils literal notranslate"><span class="pre">allow_partial_tell=True</span></code>を渡します。</p></li>
 </ul>
-<p><code class="docutils literal notranslate"><span class="pre">pymoo</span></code> extraのインストールについては<a class="reference internal" href="../../getting_started/installation.html"><span class="std std-doc">インストール</span></a>を参照してください。</p>
+<p><code class="docutils literal notranslate"><span class="pre">DeapGenerateUpdateAlgorithm(strategy,</span> <span class="pre">*,</span> <span class="pre">allow_partial_tell=False)</span></code>はDEAPのgenerate/update戦略をラップし、<code class="docutils literal notranslate"><span class="pre">deap</span></code> extraが必要です。
+<code class="docutils literal notranslate"><span class="pre">deap</span></code>と<code class="docutils literal notranslate"><span class="pre">pymoo</span></code> extraのインストールについては<a class="reference internal" href="../../getting_started/installation.html"><span class="std std-doc">インストール</span></a>を参照してください。</p>
 </section>
 </section>
 <section id="id6">
 <h2>独自Algorithmの実装方法<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
-<p>独自の探索アルゴリズムを実装するときは、<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code> を継承して <code class="docutils literal notranslate"><span class="pre">ask()</span></code> と <code class="docutils literal notranslate"><span class="pre">tell()</span></code> を実装します。 それだけが必須です。 基底は <code class="docutils literal notranslate"><span class="pre">get_required_attrs()</span> <span class="pre">-&gt;</span> <span class="pre">[]</span></code>、<code class="docutils literal notranslate"><span class="pre">population_class</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">Population</span></code>、<code class="docutils literal notranslate"><span class="pre">archive_class</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">Archive</span></code> の既定を提供するため、ask/tellだけを実装する最小のAlgorithmが、初期化子が構築する標準の <code class="docutils literal notranslate"><span class="pre">x</span></code>/<code class="docutils literal notranslate"><span class="pre">f</span></code>/<code class="docutils literal notranslate"><span class="pre">g</span></code>/<code class="docutils literal notranslate"><span class="pre">cv</span></code>/<code class="docutils literal notranslate"><span class="pre">id</span></code> スキーマと標準の <code class="docutils literal notranslate"><span class="pre">Population</span></code>/<code class="docutils literal notranslate"><span class="pre">Archive</span></code> でそのまま動作します。</p>
-<p>メタデータは、アルゴリズムがより多くを必要とするときだけオーバーライドします:</p>
-<ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">get_required_attrs()</span></code> は、PSOの <code class="docutils literal notranslate"><span class="pre">velocity</span></code>/<code class="docutils literal notranslate"><span class="pre">pbest_*</span></code> 列のようなアルゴリズム固有の状態を個体群に格納するときに追加属性を宣言します。</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">population_class</span></code>/<code class="docutils literal notranslate"><span class="pre">archive_class</span></code> は入れ物を <code class="docutils literal notranslate"><span class="pre">Population</span></code> サブクラスへ差し替えます。</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">create_pareto_archive()</span></code>（すでに非抽象）は、独自のParetoコレクションのために引き続きオーバーライドできます。</p></li>
-</ul>
-<p>algorithmスロットはダックタイピングです。 <code class="docutils literal notranslate"><span class="pre">set_algorithm()</span></code>、検証、実行準備、初期化子のどれも <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code> の継承や <code class="docutils literal notranslate"><span class="pre">ask</span></code>/<code class="docutils literal notranslate"><span class="pre">tell</span></code> を要求しません。 初期化子のメタデータフック（<code class="docutils literal notranslate"><span class="pre">get_required_attrs</span></code>、<code class="docutils literal notranslate"><span class="pre">population_class</span></code>、<code class="docutils literal notranslate"><span class="pre">archive_class</span></code>、<code class="docutils literal notranslate"><span class="pre">create_pareto_archive</span></code>）だけを持つオブジェクトは、独自StrategyとStageによる非ask/tellの制御フローで実行できます。</p>
-<p>新しい実装では、<code class="docutils literal notranslate"><span class="pre">ask()</span></code> は <code class="docutils literal notranslate"><span class="pre">ProposalBatch</span></code> を返し、<code class="docutils literal notranslate"><span class="pre">tell()</span></code> は <code class="docutils literal notranslate"><span class="pre">StatePatch</span></code> を返します。 <code class="docutils literal notranslate"><span class="pre">state</span></code> は宣言された状態キーだけを参照できる <code class="docutils literal notranslate"><span class="pre">StateView</span></code> です。 候補数、候補ID、評価結果の対応付けは <code class="docutils literal notranslate"><span class="pre">ProposalBatch</span></code> と <code class="docutils literal notranslate"><span class="pre">FeedbackBatch</span></code> の契約に従います。</p>
-<p>次の骨格は、独自Algorithmが実装する境界だけを示しています。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Algorithm</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithms</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProposalRequest</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.contracts</span><span class="w"> </span><span class="kn">import</span> <span class="n">FeedbackBatch</span><span class="p">,</span> <span class="n">ProposalBatch</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">StatePatch</span><span class="p">,</span> <span class="n">StateView</span>
-
-
-<span class="k">class</span><span class="w"> </span><span class="nc">CustomAlgorithm</span><span class="p">(</span><span class="n">Algorithm</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Skeleton for an Algorithm that generates candidates and consumes Feedback.&quot;&quot;&quot;</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">ProposalRequest</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">StateView</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ProposalBatch</span><span class="p">:</span>
-        <span class="c1"># Read the current Population from state.context and declared StateKeys.</span>
-        <span class="c1"># Return a ProposalBatch with candidate IDs and FeedbackRequirement.</span>
-        <span class="o">...</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">tell</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">feedback</span><span class="p">:</span> <span class="n">FeedbackBatch</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">StateView</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">StatePatch</span><span class="p">:</span>
-        <span class="c1"># Read the FeedbackBatch and collect changes to Population and other state in a StatePatch.</span>
-        <span class="o">...</span>
-</pre></div>
-</div>
-<p>次の最小Algorithmは <code class="docutils literal notranslate"><span class="pre">ask</span></code>/<code class="docutils literal notranslate"><span class="pre">tell</span></code> だけを実装し、標準のPopulationとArchiveでそのまま使えます:</p>
+<p>独自の探索アルゴリズムを実装するときは、<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">ask()</span></code>と<code class="docutils literal notranslate"><span class="pre">tell()</span></code>を実装します。
+基底クラスが<code class="docutils literal notranslate"><span class="pre">algorithm</span></code>ロールを持つため、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>コンストラクタと<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>がインスタンスを受け付けます。スロットはアルゴリズム固有のメタデータではなく、ロールと呼び出し可能なメソッドのシグネチャを検査します。
+追加のPopulation列が必要な組み込みアルゴリズムは<code class="docutils literal notranslate"><span class="pre">get_required_attrs(problem)</span></code>をオーバーライドして<code class="docutils literal notranslate"><span class="pre">PopulationAttribute</span></code>定義を返します。標準の<code class="docutils literal notranslate"><span class="pre">x</span></code>/<code class="docutils literal notranslate"><span class="pre">f</span></code>/<code class="docutils literal notranslate"><span class="pre">g</span></code>/<code class="docutils literal notranslate"><span class="pre">cv</span></code>/<code class="docutils literal notranslate"><span class="pre">id</span></code>スキーマは実行準備とInitializerが構築します。</p>
+<p>新しい実装では、<code class="docutils literal notranslate"><span class="pre">ask()</span></code>は候補IDを持たない候補行の<code class="docutils literal notranslate"><span class="pre">Population</span></code>を返し、<code class="docutils literal notranslate"><span class="pre">tell()</span></code>は<code class="docutils literal notranslate"><span class="pre">offspring</span></code>と<code class="docutils literal notranslate"><span class="pre">feedback</span></code>から作業用<code class="docutils literal notranslate"><span class="pre">Population</span></code>を直接更新します。
+PSOのpbestのような永続的な補助情報は、<code class="docutils literal notranslate"><span class="pre">get_required_attrs()</span></code>で宣言した<code class="docutils literal notranslate"><span class="pre">Population</span></code>属性として扱います。</p>
+<p>次の例は、現在のPopulationの行を再評価のため再提出し、フィードバック後も作業用Populationを保つ最小アルゴリズムです。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Algorithm</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">DirectStrategy</span><span class="p">,</span> <span class="n">LHSInitializer</span><span class="p">,</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">max_gen</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithms</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProposalRequest</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithms.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">algorithm_context</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.contracts</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">FeedbackBatch</span><span class="p">,</span>
-    <span class="n">FeedbackRequirement</span><span class="p">,</span>
-    <span class="n">ProposalBatch</span><span class="p">,</span>
-    <span class="n">ProposalRelations</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">StatePatch</span><span class="p">,</span> <span class="n">StateView</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Algorithm</span><span class="p">,</span> <span class="n">LHSInitializer</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">KeepPopulation</span><span class="p">(</span><span class="n">Algorithm</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A minimal ask/tell-only algorithm that keeps the population as-is.&quot;&quot;&quot;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Requeue</span><span class="p">(</span><span class="n">Algorithm</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Re-submit the current population rows as new candidates.&quot;&quot;&quot;</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">ProposalRequest</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">StateView</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ProposalBatch</span><span class="p">:</span>
-        <span class="n">ctx</span> <span class="o">=</span> <span class="n">algorithm_context</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
-        <span class="n">candidates</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">ProposalBatch</span><span class="o">.</span><span class="n">from_allocator</span><span class="p">(</span>
-            <span class="n">ctx</span><span class="o">.</span><span class="n">proposal_id_allocator</span><span class="p">,</span>
-            <span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span>
-            <span class="n">relations</span><span class="o">=</span><span class="n">ProposalRelations</span><span class="p">(</span><span class="n">row_count</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span>
-            <span class="n">requirements</span><span class="o">=</span><span class="n">FeedbackRequirement</span><span class="p">(</span><span class="n">quantities</span><span class="o">=</span><span class="p">()),</span>
-        <span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">n_offspring</span><span class="p">,</span> <span class="n">comparator</span><span class="p">):</span>
+        <span class="n">count</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span> <span class="k">if</span> <span class="n">n_offspring</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">min</span><span class="p">(</span><span class="n">n_offspring</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">))</span>
+        <span class="n">candidates</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="n">count</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">count</span><span class="p">:</span>
+            <span class="n">candidates</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+                <span class="p">{</span>
+                    <span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)[:</span><span class="n">count</span><span class="p">],</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+                    <span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="n">count</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">),</span>
+                    <span class="s2">&quot;g&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">count</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span><span class="p">)),</span>
+                    <span class="s2">&quot;cv&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">count</span><span class="p">),</span>
+                <span class="p">}</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">candidates</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">tell</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">feedback</span><span class="p">:</span> <span class="n">FeedbackBatch</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">StateView</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">StatePatch</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">StatePatch</span><span class="p">(</span><span class="n">writes</span><span class="o">=</span><span class="p">{})</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">tell</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="n">feedback</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">comparator</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
 
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
-    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">),</span>
+    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)),</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
     <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
-    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">2</span><span class="p">,</span>
-    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">2</span><span class="p">,</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_initializer</span><span class="p">(</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span>
-    <span class="o">.</span><span class="n">set_algorithm</span><span class="p">(</span><span class="n">KeepPopulation</span><span class="p">())</span>
-    <span class="o">.</span><span class="n">set_strategy</span><span class="p">(</span><span class="n">DirectStrategy</span><span class="p">())</span>
-    <span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_gen</span><span class="p">(</span><span class="mi">2</span><span class="p">)))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">algorithm</span><span class="o">=</span><span class="n">Requeue</span><span class="p">(),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
 <span class="p">)</span>
-<span class="n">result</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">tell()</span></code> が受け取るFeedbackは、どの評価経路から届いたかと、候補IDとの対応を保持します。
-各提案で必要なフィードバックは、Algorithmの契約と<code class="docutils literal notranslate"><span class="pre">FeedbackRequirement</span></code>（<code class="docutils literal notranslate"><span class="pre">ProposalBatch.requirements</span></code>に保持され、Feedback契約との適合確認と必要なフィードバックの完了判定に使われます）で示します。
-PSOのpbestのような永続的な補助情報は、Population属性または宣言済みの<code class="docutils literal notranslate"><span class="pre">StateKey</span></code>として扱います。</p>
+<p><code class="docutils literal notranslate"><span class="pre">tell()</span></code>が受け取る<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>は、候補ID、真の値、評価済みマスク、値の出所を保持します。
+戦略が構築するフィードバックは<code class="docutils literal notranslate"><span class="pre">feedback_builder</span></code>が選択します。<a class="reference internal" href="../observation_and_state/feedback.html"><span class="std std-doc">Feedback</span></a>を参照してください。</p>
 </section>
 <section id="id7">
 <h2>関連コンポーネント<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="crossover.html"><span class="std std-doc">Crossover</span></a> / <a class="reference internal" href="mutation.html"><span class="std std-doc">Mutation</span></a> / <a class="reference internal" href="parent_selection.html"><span class="std std-doc">ParentSelection</span></a> / <a class="reference internal" href="survivor_selection.html"><span class="std std-doc">SurvivorSelection</span></a>：<code class="docutils literal notranslate"><span class="pre">GA</span></code>が組み合わせる4つの演算子。</p></li>
+<li><p><a class="reference internal" href="crossover.html"><span class="std std-doc">Crossover</span></a> / <a class="reference internal" href="mutation.html"><span class="std std-doc">Mutation</span></a> / <a class="reference internal" href="parent_selection.html"><span class="std std-doc">ParentSelection</span></a> / <a class="reference internal" href="survivor_selection.html"><span class="std std-doc">SurvivorSelection</span></a>：<code class="docutils literal notranslate"><span class="pre">GA</span></code>が組み合わせる4つの演算子</p></li>
 <li><p><a class="reference internal" href="../problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a>：<code class="docutils literal notranslate"><span class="pre">variables</span></code>による混合変数の定義</p></li>
-<li><p><a class="reference internal" href="../problem_and_ranking/constraints.html"><span class="std std-doc">ConstraintHandler</span></a>: <code class="docutils literal notranslate"><span class="pre">repair()</span></code> that <code class="docutils literal notranslate"><span class="pre">GA</span></code> uses へrepair 候補s。</p></li>
-<li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>: Decides whether へperform 真の評価 between <code class="docutils literal notranslate"><span class="pre">ask()</span></code>/<code class="docutils literal notranslate"><span class="pre">tell()</span></code>。</p></li>
-<li><p><a class="reference internal" href="../observation_and_state/population.html"><span class="std std-doc">Population</span></a>: Algorithmの互換性経路で利用するPopulationと<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code></p></li>
+<li><p><a class="reference internal" href="../problem_and_ranking/constraints.html"><span class="std std-doc">ConstraintHandler</span></a>：<code class="docutils literal notranslate"><span class="pre">GA</span></code>が候補を修復する<code class="docutils literal notranslate"><span class="pre">repair()</span></code></p></li>
+<li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>：<code class="docutils literal notranslate"><span class="pre">ask()</span></code>/<code class="docutils literal notranslate"><span class="pre">tell()</span></code>の間で真の評価を行うかを決めます</p></li>
+<li><p><a class="reference internal" href="../observation_and_state/population.html"><span class="std std-doc">Population</span></a>：Populationと<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>のデータ構造</p></li>
 </ul>
 </section>
 <section id="id8">
@@ -774,6 +755,7 @@ PSOのpbestのような永続的な補助情報は、Population属性または�
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.Algorithm.html#saealib.Algorithm" title="saealib.Algorithm"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Algorithm</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.GA.html#saealib.GA" title="saealib.GA"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.GA</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.PSO.html#saealib.PSO" title="saealib.PSO"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PSO</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.GenomeGA.html#saealib.GenomeGA" title="saealib.GenomeGA"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.GenomeGA</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.PymooAlgorithm.html#saealib.PymooAlgorithm" title="saealib.PymooAlgorithm"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PymooAlgorithm</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.DuplicateElimination.html#saealib.DuplicateElimination" title="saealib.DuplicateElimination"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.DuplicateElimination</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/operators.html#saealib.repair_clipping" title="saealib.repair_clipping"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.repair_clipping()</span></code></a></p></li>

@@ -1,0 +1,31 @@
+﻿saealib.SetParameter
+====================
+
+.. currentmodule:: saealib
+
+.. autoclass:: SetParameter
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~SetParameter.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.SetParameter.__init__
+
+
+

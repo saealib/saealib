@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>CallbackManager &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>CallbackManager &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -521,7 +521,6 @@
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="diagnostics.html">Diagnostics and observation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="feedback.html">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="population.html">Population</a></li>
 </ul>
@@ -591,9 +590,9 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="callbackmanager">
 <h1>CallbackManager<a class="headerlink" href="#callbackmanager" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> delegates notifications about execution progress to <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>.
+<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">Runtime</span></code> exposes a <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code> that notifies external code about execution progress.
 CallbackManager supports observation such as logging, collecting convergence history, and making conditional decisions.
-Events observe execution boundaries; changing an Event field does not replace a Pipeline input.</p>
+Events observe execution boundaries; changing an Event field does not change the run’s inputs.</p>
 <section id="callbackmanager-s-role">
 <h2>CallbackManager’s role<a class="headerlink" href="#callbackmanager-s-role" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code> keeps a list of handlers per event type.</p>
@@ -619,9 +618,9 @@ Events observe execution boundaries; changing an Event field does not replace a 
 </tbody>
 </table>
 </div>
-<p>An Event’s <code class="docutils literal notranslate"><span class="pre">ctx</span></code> is an <code class="docutils literal notranslate"><span class="pre">_EventContext</span></code> Protocol for reading values such as <code class="docutils literal notranslate"><span class="pre">archive</span></code>, <code class="docutils literal notranslate"><span class="pre">comparator</span></code>, <code class="docutils literal notranslate"><span class="pre">n_obj</span></code>, <code class="docutils literal notranslate"><span class="pre">gen</span></code>, and <code class="docutils literal notranslate"><span class="pre">fe</span></code>.
-In ordinary sequential execution its concrete value is <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>, but the Event’s public contract is limited to those read capabilities.
-Treat <code class="docutils literal notranslate"><span class="pre">ctx</span></code> as read-only; use an official boundary such as <code class="docutils literal notranslate"><span class="pre">with_post</span></code>, Component, or Stage to change values.</p>
+<p>An Event’s <code class="docutils literal notranslate"><span class="pre">ctx</span></code> is a read-only observation protocol exposing values such as <code class="docutils literal notranslate"><span class="pre">archive</span></code>, <code class="docutils literal notranslate"><span class="pre">comparator</span></code>, <code class="docutils literal notranslate"><span class="pre">n_obj</span></code>, <code class="docutils literal notranslate"><span class="pre">gen</span></code>, <code class="docutils literal notranslate"><span class="pre">fe</span></code>, <code class="docutils literal notranslate"><span class="pre">problem</span></code>, and <code class="docutils literal notranslate"><span class="pre">population</span></code>.
+Its concrete value is an <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> for runtime events.
+Treat <code class="docutils literal notranslate"><span class="pre">ctx</span></code> as read-only; use <code class="docutils literal notranslate"><span class="pre">with_post</span></code>, a controller, <code class="docutils literal notranslate"><span class="pre">pending</span></code>, or <code class="docutils literal notranslate"><span class="pre">runtime.request</span></code> to change behavior.</p>
 </section>
 <section id="list-of-available-events">
 <h2>List of available events<a class="headerlink" href="#list-of-available-events" title="Link to this heading">#</a></h2>
@@ -646,7 +645,7 @@ Treat <code class="docutils literal notranslate"><span class="pre">ctx</span></c
 <td><p>—</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">GenerationEndEvent</span></code></p></td>
-<td><p>At the end of each generation (before the state is yielded)</p></td>
+<td><p>At the end of each generation</p></td>
 <td><p>—</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SurrogateStartEvent</span></code> / <code class="docutils literal notranslate"><span class="pre">SurrogateEndEvent</span></code></p></td>
@@ -674,36 +673,47 @@ Treat <code class="docutils literal notranslate"><span class="pre">ctx</span></c
 <td><p><code class="docutils literal notranslate"><span class="pre">surrogate</span></code>; <code class="docutils literal notranslate"><span class="pre">train_x</span></code> and <code class="docutils literal notranslate"><span class="pre">train_f</span></code> are optional</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PostEvaluationEvent</span></code></p></td>
-<td><p>Once per evaluation plan, after true evaluation of the chosen candidates; evaluations a transition requests at a commit point do not fire it (use <code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code>)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">offspring</span></code></p></td>
+<td><p>Once per evaluation plan, after true evaluation of the chosen candidates; evaluations a transition requests at a commit point fire <code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code> instead</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">offspring</span></code>, optional <code class="docutils literal notranslate"><span class="pre">request_id</span></code>, <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>, <code class="docutils literal notranslate"><span class="pre">status</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">InitialEvaluationStartEvent</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code></p></td>
+<td><p>Once for every evaluation request whose results are counted, including initial evaluation and transition requests</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">request_id</span></code>, <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>, <code class="docutils literal notranslate"><span class="pre">size</span></code>, <code class="docutils literal notranslate"><span class="pre">status</span></code>, <code class="docutils literal notranslate"><span class="pre">origin_kind</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">InitialEvaluationStartEvent</span></code></p></td>
 <td><p>After initial sampling, before initial evaluation</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">candidates_x</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">InitialEvaluationEndEvent</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">InitialEvaluationEndEvent</span></code></p></td>
 <td><p>After initial evaluation, before the archive is sorted</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">archive</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code></p></td>
+<td><p>After a publication raises the binding version</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">version</span></code>, <code class="docutils literal notranslate"><span class="pre">changes</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code></p></td>
+<td><p>Before and after a role-method call of a bound component</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">position</span></code>, <code class="docutils literal notranslate"><span class="pre">role</span></code>, <code class="docutils literal notranslate"><span class="pre">method</span></code>, <code class="docutils literal notranslate"><span class="pre">phase</span></code>, <code class="docutils literal notranslate"><span class="pre">inputs</span></code>, <code class="docutils literal notranslate"><span class="pre">output</span></code>, <code class="docutils literal notranslate"><span class="pre">component</span></code></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">PostSurrogateFitEvent</span></code> is fired by the built-in Stage after the Surrogate is fit.
-Events fired by built-in Stages may not set <code class="docutils literal notranslate"><span class="pre">train_x</span></code> and <code class="docutils literal notranslate"><span class="pre">train_f</span></code>.
-<code class="docutils literal notranslate"><span class="pre">PostEvaluationEvent</span></code> may include <code class="docutils literal notranslate"><span class="pre">request_id</span></code>, <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>, and <code class="docutils literal notranslate"><span class="pre">status</span></code> in addition to the evaluated <code class="docutils literal notranslate"><span class="pre">offspring</span></code>.
-It is a plan-level event, so a plan with several evaluation requests fires it once, and an evaluation that a transition requests at a component replacement’s commit point fires <code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code> instead (once per request).</p>
+<p><code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code> reports each confirmed evaluation request with its request ID, candidate IDs, size, status, and <code class="docutils literal notranslate"><span class="pre">origin_kind</span></code> (<code class="docutils literal notranslate"><span class="pre">0</span></code> for a request of the flow, <code class="docutils literal notranslate"><span class="pre">1</span></code> for a transition request).
+<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent.changes</span></code> holds <code class="docutils literal notranslate"><span class="pre">ConfigurationChange(slot,</span> <span class="pre">previous,</span> <span class="pre">current,</span> <span class="pre">source,</span> <span class="pre">position)</span></code> entries for the replaced positions.
+A commit point that leaves the configuration unchanged publishes nothing and fires no configuration event.</p>
 </section>
 <section id="default-logging-output">
 <h2>Default logging output<a class="headerlink" href="#default-logging-output" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> automatically registers <code class="docutils literal notranslate"><span class="pre">logging_generation</span></code> on <code class="docutils literal notranslate"><span class="pre">GenerationStartEvent</span></code> at construction time.
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime()</span></code> registers <code class="docutils literal notranslate"><span class="pre">logging_generation</span></code> on <code class="docutils literal notranslate"><span class="pre">GenerationStartEvent</span></code> for the run’s callback manager.
 Configuring the standard library’s <code class="docutils literal notranslate"><span class="pre">logging</span></code> module makes per-generation progress (evaluation count, best objective value, or for multi-objective, the size and range of the first front) appear in the log.</p>
 </section>
 <section id="registering-custom-handlers-and-recording-convergence-history">
 <h2>Registering custom handlers and recording convergence history<a class="headerlink" href="#registering-custom-handlers-and-recording-convergence-history" title="Link to this heading">#</a></h2>
-<p>Register any handler with <code class="docutils literal notranslate"><span class="pre">cbmanager.register(EventType,</span> <span class="pre">handler)</span></code>.
+<p>Register any handler with <code class="docutils literal notranslate"><span class="pre">runtime.callbacks.register(EventType,</span> <span class="pre">handler)</span></code>.
 To record convergence history, register a handler holding a list accumulated via closure.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">max_fe</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]]),</span>
@@ -713,7 +723,7 @@ To record convergence history, register a handler holding a list accumulated via
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">)))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">))</span>
 
 <span class="n">history</span> <span class="o">=</span> <span class="p">[]</span>
 
@@ -723,9 +733,10 @@ To record convergence history, register a handler holding a list accumulated via
     <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">f</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()))</span>
 
 
-<span class="n">optimizer</span><span class="o">.</span><span class="n">cbmanager</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">record_best</span><span class="p">)</span>
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">history</span><span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">record_best</span><span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">history</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
@@ -737,7 +748,6 @@ To record convergence history, register a handler holding a list accumulated via
     <span class="n">GenerationStartEvent</span><span class="p">,</span>
     <span class="n">Optimizer</span><span class="p">,</span>
     <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">Termination</span><span class="p">,</span>
     <span class="n">logging_generation_hv</span><span class="p">,</span>
     <span class="n">max_fe</span><span class="p">,</span>
 <span class="p">)</span>
@@ -750,12 +760,14 @@ To record convergence history, register a handler holding a list accumulated via
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="mf">0.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">)))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">))</span>
 
-<span class="n">optimizer</span><span class="o">.</span><span class="n">cbmanager</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-    <span class="n">GenerationStartEvent</span><span class="p">,</span>
-    <span class="n">logging_generation_hv</span><span class="p">(</span><span class="n">reference_point</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.1</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">])),</span>
-<span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+        <span class="n">GenerationStartEvent</span><span class="p">,</span>
+        <span class="n">logging_generation_hv</span><span class="p">(</span><span class="n">reference_point</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.1</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">])),</span>
+    <span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 </pre></div>
 </div>
 </section>
@@ -767,7 +779,6 @@ To record convergence history, register a handler holding a list accumulated via
     <span class="n">GenerationStartEvent</span><span class="p">,</span>
     <span class="n">Optimizer</span><span class="p">,</span>
     <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">Termination</span><span class="p">,</span>
     <span class="n">logging_generation</span><span class="p">,</span>
     <span class="n">max_fe</span><span class="p">,</span>
 <span class="p">)</span>
@@ -780,73 +791,69 @@ To record convergence history, register a handler holding a list accumulated via
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="mf">0.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">)))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">))</span>
 
-<span class="n">optimizer</span><span class="o">.</span><span class="n">cbmanager</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">logging_generation</span><span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">logging_generation</span><span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 </pre></div>
 </div>
 </section>
 <section id="the-candidates-field-is-for-observation-only">
 <h2>The candidates field is for observation only<a class="headerlink" href="#the-candidates-field-is-for-observation-only" title="Link to this heading">#</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">candidates</span></code> field on <code class="docutils literal notranslate"><span class="pre">PostCrossoverEvent</span></code>/<code class="docutils literal notranslate"><span class="pre">PostMutationEvent</span></code>/<code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code> is for observation; reassigning it inside a handler (<code class="docutils literal notranslate"><span class="pre">event.candidates</span> <span class="pre">=</span> <span class="pre">new_array</span></code>) has no effect on the pipeline’s output.
+<p>The <code class="docutils literal notranslate"><span class="pre">candidates</span></code> field on <code class="docutils literal notranslate"><span class="pre">PostCrossoverEvent</span></code>/<code class="docutils literal notranslate"><span class="pre">PostMutationEvent</span></code>/<code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code> is for observation; reassigning it inside a handler (<code class="docutils literal notranslate"><span class="pre">event.candidates</span> <span class="pre">=</span> <span class="pre">new_array</span></code>) has no effect on the algorithm’s output.
 <code class="docutils literal notranslate"><span class="pre">GA</span></code> keeps using its own local array reference after the event fires, so an in-place change (<code class="docutils literal notranslate"><span class="pre">event.candidates[:]</span> <span class="pre">=</span> <span class="pre">...</span></code>) does reach <code class="docutils literal notranslate"><span class="pre">GA</span></code>.
 <code class="docutils literal notranslate"><span class="pre">PSO</span></code>, on the other hand, fires this event after <code class="docutils literal notranslate"><span class="pre">Population.extend()</span></code> has already finished copying the candidates, so even an in-place change is too late and has no effect at all.</p>
 <p>If you want to actually swap out the candidate array, use <code class="docutils literal notranslate"><span class="pre">with_post(fn)</span></code> on <a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a>/<a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a> instead of <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>.
-Think of <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code> as a mechanism for observation (logging, recording, conditional branching decisions) by design, not a means of rewriting pipeline data.</p>
+Think of <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code> as a mechanism for observation (logging, recording, conditional branching decisions) by design, not a means of rewriting algorithm data.</p>
 </section>
 <section id="switching-configuration-at-runtime">
 <h2>Switching configuration at runtime<a class="headerlink" href="#switching-configuration-at-runtime" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Event</span></code> is for observation, and directly changing <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> internals from a Callback closure is not the standard procedure.
-Use <code class="docutils literal notranslate"><span class="pre">with_post()</span></code> or <code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code> to change data flow, and switch execution configuration at a step boundary in <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> or <code class="docutils literal notranslate"><span class="pre">run()</span></code>.</p>
-<p>When <code class="docutils literal notranslate"><span class="pre">optimizer.set_*()</span></code> or a component attribute changes at a step boundary, the execution environment detects the change, recompiles the plan, and applies it from the next generation.
-This procedure works on both the Stage compatibility path and the graph-native path.
-For a Component-requested recompilation path, see <a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>’s “Behavior of runtime swapping”.
-A Callback handler cannot return a <code class="docutils literal notranslate"><span class="pre">RuntimeCommand</span></code>.
-A change made by calling <code class="docutils literal notranslate"><span class="pre">optimizer.set_*()</span></code> in a Callback closure is applied through the path above, but configuration changes are documented as a procedure on the <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> side.
-When calling a setter inside a callback, register a handler closure that captures the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Event</span></code> is for observation, and directly changing <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> internals from a callback closure is not the standard procedure.
+Use <code class="docutils literal notranslate"><span class="pre">with_post()</span></code> or <code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code> to change data flow, and queue a runtime change with <code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(...))</span></code> or <code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(...))</span></code>, or register a <code class="docutils literal notranslate"><span class="pre">Controller</span></code> with <code class="docutils literal notranslate"><span class="pre">runtime.add_controller()</span></code>.
+Changes are applied at the next commit point and raise <code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code> when they publish a new binding version.
+A callback handler cannot return a runtime command; register a separate controller for conditional configuration changes.</p>
 </section>
-<section id="when-to-use-callbackmanager-vs-iterate">
-<h2>When to use CallbackManager vs. iterate()<a class="headerlink" href="#when-to-use-callbackmanager-vs-iterate" title="Link to this heading">#</a></h2>
+<section id="when-to-use-callbackmanager-vs-a-controller">
+<h2>When to use CallbackManager vs. a controller<a class="headerlink" href="#when-to-use-callbackmanager-vs-a-controller" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>Aspect</p></th>
 <th class="head"><p>CallbackManager</p></th>
-<th class="head"><p><code class="docutils literal notranslate"><span class="pre">iterate()</span></code></p></th>
+<th class="head"><p>Controller / <code class="docutils literal notranslate"><span class="pre">iterate()</span></code></p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Granularity of invocation</p></td>
 <td><p>When a specific event occurs</p></td>
-<td><p>Per generation (a <code class="docutils literal notranslate"><span class="pre">for</span></code> loop on the host side)</p></td>
+<td><p>Once per committed step (a <code class="docutils literal notranslate"><span class="pre">for</span></code> loop on the host side or <code class="docutils literal notranslate"><span class="pre">Controller.decide</span></code>)</p></td>
 </tr>
 <tr class="row-odd"><td><p>Main use</p></td>
 <td><p>Logging, observation, conditional side effects</p></td>
-<td><p>Intervening in the loop structure itself, e.g. switching components based on surrogate accuracy</p></td>
+<td><p>Intervening in configuration, e.g. switching components based on surrogate accuracy</p></td>
 </tr>
 <tr class="row-even"><td><p>Relationship to <code class="docutils literal notranslate"><span class="pre">run()</span></code></p></td>
 <td><p>Works with either <code class="docutils literal notranslate"><span class="pre">run()</span></code> or <code class="docutils literal notranslate"><span class="pre">iterate()</span></code></p></td>
-<td><p>Used in place of <code class="docutils literal notranslate"><span class="pre">run()</span></code></p></td>
+<td><p>Applied at commit points while the run advances</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The switcher classes in <a class="reference internal" href="../surrogate_modeling/surrogate_switching.html"><span class="std std-doc">Surrogate accuracy evaluation and dynamic switching</span></a> are meant to be used inside an <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> loop.</p>
+<p>The controller classes in <a class="reference internal" href="../surrogate_modeling/surrogate_switching.html"><span class="std std-doc">Surrogate accuracy evaluation and dynamic switching</span></a> are meant to be registered on a runtime.</p>
 </section>
 <section id="checkpointcallback">
 <h2>CheckpointCallback<a class="headerlink" href="#checkpointcallback" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code> is an example Callback implementation.
-The npz format uses <code class="docutils literal notranslate"><span class="pre">OptimizationState.save()</span></code>, while the pickle format uses <code class="docutils literal notranslate"><span class="pre">Optimizer.save_pickle()</span></code>.
-Because the saved values and resumption conditions differ by format, see <a class="reference internal" href="../../tutorials/checkpoint.html"><span class="std std-doc">Checkpointing</span></a> for details.
-Use this Callback as a reference for registering a custom Callback.</p>
+<p><code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code> is exported for compatibility, but the current runtime does not support saving or resuming a run; constructing it raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>.
+See <a class="reference internal" href="../../tutorials/checkpoint.html"><span class="std std-doc">Checkpointing</span></a> for reproducibility and the current checkpoint status.</p>
 </section>
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../extension_guidelines.html"><span class="std std-doc">Extension guidelines</span></a>: When to use <code class="docutils literal notranslate"><span class="pre">with_post</span></code>-style hooks instead</p></li>
+<li><p><a class="reference internal" href="../extension_guidelines.html"><span class="std std-doc">Extension guidelines</span></a>: When to use <code class="docutils literal notranslate"><span class="pre">with_post</span></code>-style hooks or controllers instead</p></li>
 <li><p><a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a> / <a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a>: The actual means of swapping the candidate array</p></li>
-<li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>: When a runtime component swap takes effect</p></li>
-<li><p><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html"><span class="std std-doc">Surrogate accuracy evaluation and dynamic switching</span></a>: Dynamic switching inside an <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> loop</p></li>
-<li><p><a class="reference internal" href="../../tutorials/checkpoint.html"><span class="std std-doc">Checkpointing</span></a>: How to use <code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code></p></li>
+<li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>: Proposal and result-application roles</p></li>
+<li><p><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html"><span class="std std-doc">Surrogate accuracy evaluation and dynamic switching</span></a>: Dynamic switching with controllers</p></li>
+<li><p><a class="reference internal" href="../../tutorials/checkpoint.html"><span class="std std-doc">Checkpointing</span></a>: Checkpoint status and reproducibility</p></li>
 </ul>
 </section>
 <section id="references">
@@ -861,6 +868,8 @@ Use this Callback as a reference for registering a custom Callback.</p>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.AcquisitionEndEvent.html#saealib.AcquisitionEndEvent" title="saealib.AcquisitionEndEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.AcquisitionEndEvent</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.PostSurrogateFitEvent.html#saealib.PostSurrogateFitEvent" title="saealib.PostSurrogateFitEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PostSurrogateFitEvent</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.PostEvaluationEvent.html#saealib.PostEvaluationEvent" title="saealib.PostEvaluationEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PostEvaluationEvent</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.PostEvaluationRequestEvent.html#saealib.PostEvaluationRequestEvent" title="saealib.PostEvaluationRequestEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PostEvaluationRequestEvent</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ConfigurationCommittedEvent.html#saealib.ConfigurationCommittedEvent" title="saealib.ConfigurationCommittedEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ConfigurationCommittedEvent</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.InitialEvaluationStartEvent.html#saealib.InitialEvaluationStartEvent" title="saealib.InitialEvaluationStartEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.InitialEvaluationStartEvent</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.InitialEvaluationEndEvent.html#saealib.InitialEvaluationEndEvent" title="saealib.InitialEvaluationEndEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.InitialEvaluationEndEvent</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/callbacks.html#saealib.logging_generation" title="saealib.logging_generation"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.logging_generation()</span></code></a></p></li>
@@ -925,7 +934,7 @@ Use this Callback as a reference for registering a custom Callback.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#replacing-the-default-handler">Replacing the default handler</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-candidates-field-is-for-observation-only">The candidates field is for observation only</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#switching-configuration-at-runtime">Switching configuration at runtime</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#when-to-use-callbackmanager-vs-iterate">When to use CallbackManager vs. iterate()</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#when-to-use-callbackmanager-vs-a-controller">When to use CallbackManager vs. a controller</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#checkpointcallback">CheckpointCallback</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#related-components">Related components</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#references">References</a></li>

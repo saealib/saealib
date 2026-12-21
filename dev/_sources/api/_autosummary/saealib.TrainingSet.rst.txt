@@ -16,8 +16,12 @@
 
 
    ~TrainingSet.__init__
+   ~TrainingSet.branch
    ~TrainingSet.build
-   ~TrainingSet.contract
+   ~TrainingSet.check_problem
+   ~TrainingSet.set_params
+   ~TrainingSet.solve
+   ~TrainingSet.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.TrainingSet.__init__
 
 
+.. automethod:: saealib.TrainingSet.branch
+
+
 .. automethod:: saealib.TrainingSet.build
 
 
-.. automethod:: saealib.TrainingSet.contract
+.. automethod:: saealib.TrainingSet.check_problem
+
+
+.. automethod:: saealib.TrainingSet.set_params
+
+
+.. automethod:: saealib.TrainingSet.solve
+
+
+.. automethod:: saealib.TrainingSet.take
 
 
 

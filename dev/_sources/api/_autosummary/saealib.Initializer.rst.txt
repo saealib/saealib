@@ -16,8 +16,12 @@
 
 
    ~Initializer.__init__
-   ~Initializer.contract
-   ~Initializer.initialize
+   ~Initializer.branch
+   ~Initializer.check_problem
+   ~Initializer.initial_candidates
+   ~Initializer.set_params
+   ~Initializer.solve
+   ~Initializer.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.Initializer.__init__
 
 
-.. automethod:: saealib.Initializer.contract
+.. automethod:: saealib.Initializer.branch
 
 
-.. automethod:: saealib.Initializer.initialize
+.. automethod:: saealib.Initializer.check_problem
+
+
+.. automethod:: saealib.Initializer.initial_candidates
+
+
+.. automethod:: saealib.Initializer.set_params
+
+
+.. automethod:: saealib.Initializer.solve
+
+
+.. automethod:: saealib.Initializer.take
 
 
 

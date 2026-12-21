@@ -16,8 +16,12 @@
 
 
    ~SobolInitializer.__init__
-   ~SobolInitializer.contract
-   ~SobolInitializer.initialize
+   ~SobolInitializer.branch
+   ~SobolInitializer.check_problem
+   ~SobolInitializer.initial_candidates
+   ~SobolInitializer.set_params
+   ~SobolInitializer.solve
+   ~SobolInitializer.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.SobolInitializer.__init__
 
 
-.. automethod:: saealib.SobolInitializer.contract
+.. automethod:: saealib.SobolInitializer.branch
 
 
-.. automethod:: saealib.SobolInitializer.initialize
+.. automethod:: saealib.SobolInitializer.check_problem
+
+
+.. automethod:: saealib.SobolInitializer.initial_candidates
+
+
+.. automethod:: saealib.SobolInitializer.set_params
+
+
+.. automethod:: saealib.SobolInitializer.solve
+
+
+.. automethod:: saealib.SobolInitializer.take
 
 
 

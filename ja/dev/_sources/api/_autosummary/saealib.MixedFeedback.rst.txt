@@ -16,8 +16,12 @@
 
 
    ~MixedFeedback.__init__
+   ~MixedFeedback.branch
    ~MixedFeedback.build
-   ~MixedFeedback.contract
+   ~MixedFeedback.check_problem
+   ~MixedFeedback.set_params
+   ~MixedFeedback.solve
+   ~MixedFeedback.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.MixedFeedback.__init__
 
 
+.. automethod:: saealib.MixedFeedback.branch
+
+
 .. automethod:: saealib.MixedFeedback.build
 
 
-.. automethod:: saealib.MixedFeedback.contract
+.. automethod:: saealib.MixedFeedback.check_problem
+
+
+.. automethod:: saealib.MixedFeedback.set_params
+
+
+.. automethod:: saealib.MixedFeedback.solve
+
+
+.. automethod:: saealib.MixedFeedback.take
 
 
 

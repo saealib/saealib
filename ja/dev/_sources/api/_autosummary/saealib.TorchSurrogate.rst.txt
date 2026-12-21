@@ -16,10 +16,14 @@
 
 
    ~TorchSurrogate.__init__
-   ~TorchSurrogate.contract
+   ~TorchSurrogate.branch
+   ~TorchSurrogate.check_problem
    ~TorchSurrogate.fit
    ~TorchSurrogate.post_fit
    ~TorchSurrogate.predict
+   ~TorchSurrogate.set_params
+   ~TorchSurrogate.solve
+   ~TorchSurrogate.take
    ~TorchSurrogate.with_post_fit
 
 
@@ -33,7 +37,10 @@
 .. automethod:: saealib.TorchSurrogate.__init__
 
 
-.. automethod:: saealib.TorchSurrogate.contract
+.. automethod:: saealib.TorchSurrogate.branch
+
+
+.. automethod:: saealib.TorchSurrogate.check_problem
 
 
 .. automethod:: saealib.TorchSurrogate.fit
@@ -43,6 +50,15 @@
 
 
 .. automethod:: saealib.TorchSurrogate.predict
+
+
+.. automethod:: saealib.TorchSurrogate.set_params
+
+
+.. automethod:: saealib.TorchSurrogate.solve
+
+
+.. automethod:: saealib.TorchSurrogate.take
 
 
 .. automethod:: saealib.TorchSurrogate.with_post_fit

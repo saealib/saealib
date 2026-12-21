@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.strategies.gb &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>saealib.strategies.gb &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -957,105 +957,54 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.strategies.gb のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Generation-based strategy expressed as a flow template.</span>
-
-<span class="sd">Each call to ``step`` runs ``gen_ctrl`` surrogate-only generations followed</span>
-<span class="sd">by one generation of true objective evaluations.  The strategy&#39;s flow is a</span>
-<span class="sd">declaration whose Stages reference components by ``(slot, role)``; only the</span>
-<span class="sd">inner-loop feedback builder stays a Stage-local explicit component, so it</span>
-<span class="sd">never competes with the shared ``feedback_builder`` slot.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span></span><span class="sd">&quot;&quot;&quot;Run surrogate-only generations followed by a true evaluation generation.&quot;&quot;&quot;</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.contracts.observation</span><span class="w"> </span><span class="kn">import</span> <span class="n">SURROGATE</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">ComponentRef</span><span class="p">,</span> <span class="n">Pipeline</span><span class="p">,</span> <span class="n">PipelineEntry</span><span class="p">,</span> <span class="n">Repeat</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.policies.feedback</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">MixedFeedback</span><span class="p">,</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithms.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">_require_role</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.parameters</span><span class="w"> </span><span class="kn">import</span> <span class="n">updates</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.diagnostics</span><span class="w"> </span><span class="kn">import</span> <span class="n">Diagnostic</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span><span class="p">,</span> <span class="n">ValidationError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.driving</span><span class="w"> </span><span class="kn">import</span> <span class="n">Proposal</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.feedback</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">PredictedFeedback</span><span class="p">,</span>
     <span class="n">TrueOnlyFeedback</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.stages</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">AcquisitionStage</span><span class="p">,</span>
-    <span class="n">ArchiveUpdateStage</span><span class="p">,</span>
-    <span class="n">AskStage</span><span class="p">,</span>
-    <span class="n">CountGenerationStage</span><span class="p">,</span>
-    <span class="n">EvaluationAcknowledgeStage</span><span class="p">,</span>
-    <span class="n">EvaluationApplyStage</span><span class="p">,</span>
-    <span class="n">EvaluationCollectStage</span><span class="p">,</span>
-    <span class="n">EvaluationPlanStage</span><span class="p">,</span>
-    <span class="n">EvaluationSubmitStage</span><span class="p">,</span>
-    <span class="n">FeedbackStage</span><span class="p">,</span>
-    <span class="n">SurrogateFitStage</span><span class="p">,</span>
-    <span class="n">SurrogatePredictStage</span><span class="p">,</span>
-    <span class="n">TellStage</span><span class="p">,</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.planning</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">EvaluateAll</span><span class="p">,</span>
+    <span class="n">_validate_non_negative_int</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategies.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">TemplateStrategy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space.space</span><span class="w"> </span><span class="kn">import</span> <span class="n">_encode_features</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategies.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationStrategy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategies.direct</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_offspring_for_feedback</span><span class="p">,</span>
+    <span class="n">_require_plan</span><span class="p">,</span>
+    <span class="n">_requires_full_population</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategies.ib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_apply_completed_results</span><span class="p">,</span>
+    <span class="n">_feature_encoder_diagnostics</span><span class="p">,</span>
+    <span class="n">_select_feature_encoder</span><span class="p">,</span>
+<span class="p">)</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.optimizer</span><span class="w"> </span><span class="kn">import</span> <span class="n">ComponentProvider</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.view</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProblemView</span>
 
-
-<span class="k">def</span><span class="w"> </span><span class="nf">build_gb_template</span><span class="p">(</span><span class="n">gen_ctrl</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Pipeline</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build the generation-based flow declaration for ``gen_ctrl``.</span>
-
-<span class="sd">    The declaration holds :class:`~saealib.pipeline.ComponentRef` references</span>
-<span class="sd">    only.  The ``PredictedFeedback`` of the surrogate-only inner loop is a</span>
-<span class="sd">    Stage-local explicit component; it never competes with the shared</span>
-<span class="sd">    ``feedback_builder`` slot.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">surrogate_generation</span> <span class="o">=</span> <span class="n">Pipeline</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;surrogate_generation&quot;</span><span class="p">,</span>
-        <span class="n">steps</span><span class="o">=</span><span class="p">[</span>
-            <span class="n">CountGenerationStage</span><span class="p">(),</span>
-            <span class="n">AskStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;proposer&quot;</span><span class="p">)),</span>
-            <span class="n">SurrogatePredictStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;predictor&quot;</span><span class="p">),</span> <span class="n">refit</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
-            <span class="n">AcquisitionStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;acquisition&quot;</span><span class="p">)),</span>
-            <span class="n">FeedbackStage</span><span class="p">(</span><span class="n">PredictedFeedback</span><span class="p">()),</span>
-            <span class="n">TellStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;feedback_consumer&quot;</span><span class="p">),</span> <span class="n">channel</span><span class="o">=</span><span class="n">SURROGATE</span><span class="p">),</span>
-        <span class="p">],</span>
-    <span class="p">)</span>
-    <span class="n">true_generation</span> <span class="o">=</span> <span class="n">Pipeline</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;true_generation&quot;</span><span class="p">,</span>
-        <span class="n">steps</span><span class="o">=</span><span class="p">[</span>
-            <span class="n">CountGenerationStage</span><span class="p">(),</span>
-            <span class="n">AskStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;proposer&quot;</span><span class="p">)),</span>
-            <span class="n">EvaluationPlanStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;evaluation_planner&quot;</span><span class="p">)),</span>
-            <span class="n">EvaluationSubmitStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;evaluator&quot;</span><span class="p">)),</span>
-            <span class="n">EvaluationCollectStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;evaluator&quot;</span><span class="p">)),</span>
-            <span class="n">EvaluationApplyStage</span><span class="p">(),</span>
-            <span class="n">ArchiveUpdateStage</span><span class="p">(),</span>
-            <span class="n">FeedbackStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;feedback_builder&quot;</span><span class="p">)),</span>
-            <span class="n">TellStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;feedback_consumer&quot;</span><span class="p">)),</span>
-            <span class="n">EvaluationAcknowledgeStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;evaluator&quot;</span><span class="p">)),</span>
-        <span class="p">],</span>
-    <span class="p">)</span>
-    <span class="n">steps</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">PipelineEntry</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">if</span> <span class="n">gen_ctrl</span><span class="p">:</span>
-        <span class="n">steps</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
-            <span class="p">(</span>
-                <span class="n">SurrogateFitStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;fitter&quot;</span><span class="p">)),</span>
-                <span class="n">Repeat</span><span class="p">(</span>
-                    <span class="n">surrogate_generation</span><span class="p">,</span>
-                    <span class="n">count</span><span class="o">=</span><span class="n">gen_ctrl</span><span class="p">,</span>
-                    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;surrogate_generations&quot;</span><span class="p">,</span>
-                <span class="p">),</span>
-            <span class="p">)</span>
-        <span class="p">)</span>
-    <span class="n">steps</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">true_generation</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">Pipeline</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;generation_based&quot;</span><span class="p">,</span> <span class="n">steps</span><span class="o">=</span><span class="n">steps</span><span class="p">)</span>
+<span class="n">_OWNER</span> <span class="o">=</span> <span class="s2">&quot;a driven GenerationBasedStrategy&quot;</span>
+<span class="n">_EMPTY_IDS</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="GenerationBasedStrategy">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.GenerationBasedStrategy.html#saealib.GenerationBasedStrategy">[ドキュメント]</a>
 <span class="nd">@register</span><span class="p">()</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">GenerationBasedStrategy</span><span class="p">(</span><span class="n">TemplateStrategy</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Generation-based strategy.</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">GenerationBasedStrategy</span><span class="p">(</span><span class="n">OptimizationStrategy</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Generation-based strategy with surrogate inner generations.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1064,101 +1013,254 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        call before one generation of true objective evaluation.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
-    <span class="n">feedback_builder</span> <span class="o">=</span> <span class="n">MixedFeedback</span><span class="p">()</span>
-    <span class="n">true_feedback_builder</span> <span class="o">=</span> <span class="n">TrueOnlyFeedback</span><span class="p">()</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_default_components</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Slot defaults when the Optimizer leaves them empty.</span>
-
-<span class="sd">        The shared true-generation flow resolves ``feedback_builder`` from</span>
-<span class="sd">        ``true_feedback_builder``; the strategy&#39;s ``feedback_builder`` stays</span>
-<span class="sd">        a bundled class default and the inner loop&#39;s ``PredictedFeedback``</span>
-<span class="sd">        remains a Stage-local explicit component.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span><span class="p">,</span>
-            <span class="s2">&quot;feedback_builder&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">true_feedback_builder</span><span class="p">,</span>
-        <span class="p">}</span>
-
-<div class="viewcode-block" id="GenerationBasedStrategy.snapshot_bindings">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.GenerationBasedStrategy.html#saealib.GenerationBasedStrategy.snapshot_bindings">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">snapshot_bindings</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">provider</span><span class="p">:</span> <span class="n">ComponentProvider</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Keep the true-generation policy for compatibility providers.&quot;&quot;&quot;</span>
-        <span class="n">bindings</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">snapshot_bindings</span><span class="p">(</span><span class="n">provider</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">provider</span><span class="p">,</span> <span class="s2">&quot;_component_resolution&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">getattr</span><span class="p">(</span>
-            <span class="n">provider</span><span class="p">,</span> <span class="s2">&quot;feedback_builder_explicit&quot;</span><span class="p">,</span> <span class="kc">False</span>
-        <span class="p">):</span>
-            <span class="n">bindings</span><span class="p">[</span><span class="s2">&quot;feedback_builder&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">true_feedback_builder</span>
-        <span class="k">return</span> <span class="n">bindings</span></div>
-
+    <span class="n">_required_children</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">&quot;algorithm&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;feedback_builder&quot;</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">algorithm</span><span class="p">:</span> <span class="n">Any</span>
+    <span class="n">surrogate_manager</span><span class="p">:</span> <span class="n">Any</span>
+    <span class="n">acquisition</span><span class="p">:</span> <span class="n">Any</span>
+    <span class="n">evaluation_planner</span><span class="p">:</span> <span class="n">Any</span>
+    <span class="n">feedback_builder</span><span class="p">:</span> <span class="n">Any</span>
+    <span class="n">feature_encoder</span><span class="p">:</span> <span class="n">Any</span>
 
 <div class="viewcode-block" id="GenerationBasedStrategy.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.GenerationBasedStrategy.html#saealib.GenerationBasedStrategy.__init__">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gen_ctrl</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">=</span> <span class="n">gen_ctrl</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">build_gb_template</span><span class="p">(</span><span class="n">gen_ctrl</span><span class="p">))</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_built_with_surrogate_generations</span> <span class="o">=</span> <span class="n">gen_ctrl</span> <span class="o">&gt;</span> <span class="mi">0</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_generated_repeat</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">declaration</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">&quot;surrogate_generations&quot;</span><span class="p">)</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_built_with_surrogate_generations</span>
-            <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">gen_ctrl</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">algorithm</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">surrogate_manager</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">acquisition</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">evaluation_planner</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">feedback_builder</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">feature_encoder</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">=</span> <span class="n">_validate_non_negative_int</span><span class="p">(</span><span class="n">gen_ctrl</span><span class="p">,</span> <span class="s2">&quot;gen_ctrl&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">requires_surrogate</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">&gt;</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">algorithm</span> <span class="ow">is</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">algorithm</span><span class="p">,</span> <span class="s2">&quot;algorithm&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">surrogate_manager</span> <span class="ow">is</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">surrogate_manager</span><span class="p">,</span> <span class="s2">&quot;surrogate_manager&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">acquisition</span> <span class="ow">is</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="s2">&quot;acquisition&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">provenance</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="n">evaluation_planner</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">evaluation_planner</span> <span class="o">=</span> <span class="n">EvaluateAll</span><span class="p">()</span>
+            <span class="n">provenance</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="p">(</span>
+                    <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span>
+                    <span class="s2">&quot;framework default&quot;</span><span class="p">,</span>
+                    <span class="s2">&quot;EvaluateAll is the default evaluation planner for &quot;</span>
+                    <span class="s2">&quot;GenerationBasedStrategy.&quot;</span><span class="p">,</span>
+                    <span class="nb">id</span><span class="p">(</span><span class="n">evaluation_planner</span><span class="p">),</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">evaluation_planner</span> <span class="o">=</span> <span class="n">_require_role</span><span class="p">(</span>
+                <span class="n">evaluation_planner</span><span class="p">,</span> <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">feedback_builder</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">feedback_builder</span> <span class="o">=</span> <span class="n">TrueOnlyFeedback</span><span class="p">()</span>
+            <span class="n">provenance</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="p">(</span>
+                    <span class="s2">&quot;feedback_builder&quot;</span><span class="p">,</span>
+                    <span class="s2">&quot;framework default&quot;</span><span class="p">,</span>
+                    <span class="s2">&quot;TrueOnlyFeedback is the default feedback builder for &quot;</span>
+                    <span class="s2">&quot;GenerationBasedStrategy.&quot;</span><span class="p">,</span>
+                    <span class="nb">id</span><span class="p">(</span><span class="n">feedback_builder</span><span class="p">),</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">feedback_builder</span> <span class="o">=</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">feedback_builder</span><span class="p">,</span> <span class="s2">&quot;feedback&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span> <span class="o">=</span> <span class="n">evaluation_planner</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">feedback_builder</span> <span class="o">=</span> <span class="n">feedback_builder</span>
+        <span class="k">if</span> <span class="n">provenance</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_default_component_provenance</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">provenance</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">feature_encoder</span> <span class="o">=</span> <span class="n">feature_encoder</span></div>
+
+
+<div class="viewcode-block" id="GenerationBasedStrategy.check_problem">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.GenerationBasedStrategy.html#saealib.GenerationBasedStrategy.check_problem">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">check_problem</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">ProblemView</span><span class="p">,</span> <span class="n">population_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the feature-encoder diagnostics for ``problem``.&quot;&quot;&quot;</span>
+        <span class="k">del</span> <span class="n">population_size</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">feature_encoder</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">()</span>
+        <span class="k">return</span> <span class="n">_feature_encoder_diagnostics</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">feature_encoder</span><span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_require_surrogate_ready</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_OWNER</span><span class="si">}</span><span class="s2"> with gen_ctrl &gt; 0 requires a surrogate_manager&quot;</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_OWNER</span><span class="si">}</span><span class="s2"> with gen_ctrl &gt; 0 requires an acquisition&quot;</span>
+            <span class="p">)</span>
+
+    <span class="nd">@updates</span><span class="p">(</span><span class="s2">&quot;gen_ctrl&quot;</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_change_gen_ctrl</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gen_ctrl</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">count</span> <span class="o">=</span> <span class="n">_validate_non_negative_int</span><span class="p">(</span><span class="n">gen_ctrl</span><span class="p">,</span> <span class="s2">&quot;gen_ctrl&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">count</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_require_surrogate_ready</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">=</span> <span class="n">count</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">requires_surrogate</span> <span class="o">=</span> <span class="n">count</span> <span class="o">&gt;</span> <span class="mi">0</span>
+
+<div class="viewcode-block" id="GenerationBasedStrategy.propose">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.GenerationBasedStrategy.html#saealib.GenerationBasedStrategy.propose">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">propose</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Proposal</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Run the surrogate-only generations, then propose the true generation.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_OWNER</span><span class="si">}</span><span class="s2"> ranks its survivors with the root&#39;s comparator, &quot;</span>
+                <span class="s2">&quot;and the run holds none&quot;</span>
+            <span class="p">)</span>
+        <span class="n">full</span> <span class="o">=</span> <span class="n">_requires_full_population</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">)</span>
+        <span class="n">target</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span> <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">min</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">),</span> <span class="n">limit</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">full</span> <span class="ow">and</span> <span class="n">limit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">limit</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">):</span>
+            <span class="n">target</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">if</span> <span class="n">target</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span><span class="n">candidates</span><span class="o">=</span><span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">generations</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_require_surrogate_ready</span><span class="p">()</span>
+            <span class="n">feature_encoder</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_select_feature_encoder</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">feature_encoder</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+                <span class="n">archive</span><span class="p">,</span>
+                <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
+                <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
+                <span class="n">feature_encoder</span><span class="o">=</span><span class="n">feature_encoder</span><span class="p">,</span>
+                <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">inner_builder</span> <span class="o">=</span> <span class="n">PredictedFeedback</span><span class="p">()</span>
+            <span class="k">for</span> <span class="n">offset</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+                <span class="n">inner_progress</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">progress</span><span class="p">,</span> <span class="n">gen</span><span class="o">=</span><span class="n">progress</span><span class="o">.</span><span class="n">gen</span> <span class="o">+</span> <span class="n">offset</span><span class="p">)</span>
+                <span class="n">inner_candidates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">ask</span><span class="p">(</span>
+                    <span class="n">population</span><span class="p">,</span>
+                    <span class="n">archive</span><span class="p">,</span>
+                    <span class="n">n_offspring</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">),</span>
+                    <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">inner_candidates</span><span class="p">):</span>
+                    <span class="k">continue</span>
+                <span class="k">if</span> <span class="n">full</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">inner_candidates</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                        <span class="s2">&quot;an algorithm that updates every row of the working &quot;</span>
+                        <span class="s2">&quot;population needs one candidate per row, and its proposal &quot;</span>
+                        <span class="sa">f</span><span class="s2">&quot;carries </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">inner_candidates</span><span class="p">)</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows&quot;</span>
+                    <span class="p">)</span>
+                <span class="n">inner_x</span> <span class="o">=</span> <span class="n">_encode_features</span><span class="p">(</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span> <span class="n">inner_candidates</span><span class="o">.</span><span class="n">genomes</span><span class="p">,</span> <span class="n">feature_encoder</span>
+                <span class="p">)</span>
+                <span class="n">inner_pred</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span>
+                    <span class="n">inner_x</span><span class="p">,</span>
+                    <span class="n">archive</span><span class="p">,</span>
+                    <span class="n">refit</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                    <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
+                    <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
+                    <span class="n">feature_encoder</span><span class="o">=</span><span class="n">feature_encoder</span><span class="p">,</span>
+                    <span class="n">progress</span><span class="o">=</span><span class="n">inner_progress</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
+                    <span class="n">inner_x</span><span class="p">,</span> <span class="n">inner_pred</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">progress</span><span class="o">=</span><span class="n">inner_progress</span>
+                <span class="p">)</span>
+                <span class="n">inner_feedback</span> <span class="o">=</span> <span class="n">inner_builder</span><span class="o">.</span><span class="n">build</span><span class="p">(</span>
+                    <span class="n">inner_candidates</span><span class="p">,</span>
+                    <span class="n">inner_pred</span><span class="p">,</span>
+                    <span class="kc">None</span><span class="p">,</span>
+                    <span class="n">_EMPTY_IDS</span><span class="p">,</span>
+                    <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
+                    <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="n">inner_ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">inner_candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+                <span class="n">inner_offspring</span> <span class="o">=</span> <span class="n">_offspring_for_feedback</span><span class="p">(</span>
+                    <span class="n">inner_candidates</span><span class="p">,</span>
+                    <span class="n">inner_ids</span><span class="p">,</span>
+                    <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">inner_ids</span><span class="p">)),</span>
+                    <span class="n">inner_feedback</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span>
+                    <span class="n">population</span><span class="p">,</span> <span class="n">inner_offspring</span><span class="p">,</span> <span class="n">inner_feedback</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span>
+                <span class="p">)</span>
+
+        <span class="n">candidates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">ask</span><span class="p">(</span>
+            <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">n_offspring</span><span class="o">=</span><span class="n">target</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span><span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span> <span class="n">generations</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">full</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;an algorithm that updates every row of the working population &quot;</span>
+                <span class="s2">&quot;needs one candidate per row, and its proposal carries &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows&quot;</span>
+            <span class="p">)</span>
+        <span class="n">plan</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">_require_plan</span><span class="p">(</span>
+            <span class="n">plan</span><span class="p">,</span>
+            <span class="n">limit</span><span class="p">,</span>
+            <span class="n">ids</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">full</span>
+            <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span>
+            <span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span>
+            <span class="n">plan</span><span class="o">=</span><span class="n">plan</span><span class="p">,</span>
+            <span class="n">predictions</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+            <span class="n">generations</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span>
         <span class="p">)</span></div>
 
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_restore_missing_declaration</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Pipeline</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">build_gb_template</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;gen_ctrl&quot;</span><span class="p">)))</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_restore_generated_node_references</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">declaration</span><span class="p">:</span> <span class="n">Pipeline</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">generated_repeat</span> <span class="o">=</span> <span class="n">declaration</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">&quot;surrogate_generations&quot;</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
-            <span class="n">generated_repeat</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span>
-            <span class="s2">&quot;_built_with_surrogate_generations&quot;</span><span class="p">,</span> <span class="n">generated_repeat</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">&quot;_generated_repeat&quot;</span><span class="p">,</span> <span class="n">generated_repeat</span><span class="p">)</span>
-
-<div class="viewcode-block" id="GenerationBasedStrategy.build_template">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.GenerationBasedStrategy.html#saealib.GenerationBasedStrategy.build_template">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">build_template</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Pipeline</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the declaration with the current surrogate loop count.&quot;&quot;&quot;</span>
-        <span class="n">wants_surrogates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">&gt;</span> <span class="mi">0</span>
-        <span class="k">if</span> <span class="n">wants_surrogates</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">_built_with_surrogate_generations</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">wants_surrogates</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_generated_repeat</span><span class="p">,</span> <span class="n">Repeat</span><span class="p">):</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_generated_repeat</span><span class="o">.</span><span class="n">count</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">declaration</span>
-
-        <span class="n">true_generation</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">declaration</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-        <span class="k">if</span> <span class="n">wants_surrogates</span><span class="p">:</span>
-            <span class="n">declaration</span> <span class="o">=</span> <span class="n">build_gb_template</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span><span class="p">)</span>
-            <span class="n">declaration</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;true_generation&quot;</span><span class="p">,</span> <span class="n">true_generation</span><span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">declaration</span> <span class="o">=</span> <span class="n">declaration</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_generated_repeat</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">declaration</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">&quot;surrogate_generations&quot;</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">declaration</span><span class="o">.</span><span class="n">steps</span><span class="p">[:]</span> <span class="o">=</span> <span class="p">[</span><span class="n">true_generation</span><span class="p">]</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_generated_repeat</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_built_with_surrogate_generations</span> <span class="o">=</span> <span class="n">wants_surrogates</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">declaration</span></div>
-
-
-<div class="viewcode-block" id="GenerationBasedStrategy.step">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.GenerationBasedStrategy.html#saealib.GenerationBasedStrategy.step">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">step</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">provider</span><span class="p">:</span> <span class="n">ComponentProvider</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OptimizationState</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Run ``gen_ctrl`` surrogate-only generations, then one true-evaluation step.</span>
-
-<span class="sd">        Rebuilds the pipeline each call so component/parameter changes take</span>
-<span class="sd">        effect immediately.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        ctx : OptimizationState</span>
-<span class="sd">            Current optimization context.</span>
-<span class="sd">        provider : ComponentProvider</span>
-<span class="sd">            Component provider.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">provider</span><span class="p">)</span></div>
+<div class="viewcode-block" id="GenerationBasedStrategy.apply_results">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.GenerationBasedStrategy.html#saealib.GenerationBasedStrategy.apply_results">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">apply_results</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">results</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Feed the final true-generation delivery back and close the generation.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">_apply_completed_results</span><span class="p">(</span>
+                <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">,</span>
+                <span class="n">algorithm</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">,</span>
+                <span class="n">feedback_builder</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">feedback_builder</span><span class="p">,</span>
+                <span class="n">results</span><span class="o">=</span><span class="n">results</span><span class="p">,</span>
+                <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
+                <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span><span class="o">.</span><span class="n">on_generation_end</span><span class="p">(</span>
+                <span class="n">progress</span><span class="o">.</span><span class="n">gen</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">archive</span>
+            <span class="p">)</span></div>
 </div>
 
 </pre></div>

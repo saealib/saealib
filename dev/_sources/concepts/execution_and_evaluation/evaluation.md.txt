@@ -6,63 +6,71 @@ page_type: concept
 
 # Evaluator
 
-`OptimizationStrategy` creates an `EvaluationPlan` and delegates evaluation to the Evaluator.
+`OptimizationStrategy` creates an `EvaluationPlan` and the Runtime delegates evaluation to the selected Evaluator.
 
 ## Evaluator's role
 
-The two synchronous and asynchronous evaluation boundaries receive and return the following values.
+An Evaluator receives an `EvaluationRequest` and returns an `EvaluationResult`.
+The request carries a request ID, candidate IDs, a payload (`GenomeBatch` or dense array), requested outputs, and metadata. The Runtime matches returned rows by candidate ID; `EvaluationResult.f`, `g`, and `cv` must have matching row counts, and `candidate_ids` must be unique and match the result row count when present.
 
-| Boundary | Receives | Returns | Main users |
-|---|---|---|---|
-| graph-native boundary | `GenomeBatch` selected by the evaluation planner's `EvaluationRequestBatch`, candidate IDs, proposal relations, and metadata | `ObservationBatch`, including partial, out-of-order, and repeated observations | Evaluator, asynchronous Scheduler, and structured runtime |
-| Stage compatibility boundary | `x`, `Problem`, and `EvaluationRequest` | `EvaluationResult` (`f`, `g`, `cv`, and optional `candidate_ids`) | Compatibility Stages and sequential compatibility runtime |
+When `Problem.evaluation_adapter` is set, `SerialEvaluator` calls `EvaluationAdapter.transform(genomes, request)` and passes that return value to `Problem.evaluate_batch()`. When it is unset and the payload is a `DenseVectorBatch`, `SerialEvaluator` passes `DenseVectorBatch.array` as the payload.
 
-Requests passed to the Evaluator or asynchronous Scheduler identify candidate IDs and the items to evaluate.
-The Evaluator and Runtime provider can switch between synchronous and asynchronous evaluation without changing the Pipeline's candidate-generation contract.
-`EvaluationRequestBatch` is the `DataSpec` kind declared on the evaluation planner's output port.
-The Evaluator receives the selected `GenomeBatch`. When `Problem.evaluation_adapter` is set, it passes the return value of `EvaluationAdapter.transform()` to `Problem.evaluate_batch()`; when it is unset and the input is a `DenseVectorBatch`, `SerialEvaluator` uses `DenseVectorBatch.array` as the payload.
-The Evaluator returns an `ObservationBatch` and matches observations by candidate ID, proposal relation, sequence, status, source, and completion semantics rather than by row position.
+`EvaluationResult` is a dataclass holding:
 
-On the Stage compatibility path, use `Evaluator.evaluate_batch(...) -> EvaluationResult`.
-`EvaluationRequest` holds a Request ID, candidate IDs, a GenomeBatch, and metadata.
-Only at the compatibility boundary, `EvaluationResult` must satisfy the shape and row-count rules for `f`, `g`, and `cv`; when `candidate_ids` is provided, it must be unique and match the result row count.
-When `Evaluator.submit` returns `candidate_ids`, they must exactly match the request's candidate IDs.
-This does not require an external `ObservationBatch` to use row order.
-
-`EvaluationResult` is a dataclass holding evaluation-result arrays and candidate IDs.
-
-- **`f`**: Objective values, with shape `(n, n_obj)`.
-- **`g`**: Raw constraint values, with shape `(n, n_constraints)`, or `(n, 0)` when there are no constraints.
-- **`cv`**: Aggregated constraint violation for each candidate, with shape `(n,)`, or all `0` when there are no constraints.
-- **`candidate_ids`**: The candidate ID corresponding to each result row.
+- **`f`**: Objective values, shape `(n, n_obj)`.
+- **`g`**: Raw constraint values, shape `(n, n_constraints)`, or `(n, 0)` with no constraints.
+- **`cv`**: Aggregated constraint violation per candidate, shape `(n,)`, or zeros with no constraints.
+- **`candidate_ids`**: Candidate ID for each result row, when provided.
+- **`cost`**, **`noise`**, **`outputs`**: Optional evaluation cost, noise, and extra output arrays.
 
 ## Built-in Evaluators
 
 | Class | Parameters | Characteristics |
 |---|---|---|
-| `SerialEvaluator` | None | Evaluates candidates one at a time, sequentially. The default |
-| `JoblibEvaluator` | `n_jobs=-1, backend="loky", **joblib_kwargs` | Evaluates candidates in parallel via `joblib.Parallel` |
-| `ThreadPoolEvaluator` | Executor options | Uses a thread pool for synchronous batch evaluation |
-| `AsyncEvaluator` | Adapter and scheduler options | Submits requests and exposes nonblocking lifecycle operations |
+| `SerialEvaluator` | `retry_limit=0, on_failure="raise"` | Evaluates candidates sequentially. The default |
+| `JoblibEvaluator` | `n_jobs=-1, backend="loky", retry_limit=0, on_failure="raise", **joblib_kwargs` | Evaluates candidates in parallel via `joblib.Parallel` |
+| `AsyncEvaluator` | `evaluator=None, *, max_workers=1, max_pending=None, timeout=None, max_reserved_fe=None, max_reserved_cost=None, retry_limit=0, on_failure="raise"` | Submits requests and exposes non-blocking lifecycle operations |
 
 Using `JoblibEvaluator` requires the `parallel` extra (`pip install saealib[parallel]`); if not installed, it raises `ImportError` at construction time.
 Besides `backend`'s default `"loky"` (a process pool serializing with cloudpickle), you can switch to third-party backends like `"dask"`/`"ray"` with a single parameter change (the corresponding package and cluster are required separately).
 In configurations using multiple `JoblibEvaluator`s at once, such as an island model, CPU cores can end up over-reserved.
 Either limit each island's `n_jobs` to `1` and control overall concurrency via the parallelism across islands, or use `joblib.parallel_backend` as a context manager to limit the number of inner workers.
-For independent completion times, combine `AsyncEvaluator`, `SteadyStateStrategy`, `AsyncEvaluationScheduler`, and `Optimizer.set_async_evaluation_scheduler()`.
-Each candidate is managed as a pending Request, while the Scheduler manages capacity, budget, and Request state.
-`collect(wait=False)` reports progress without waiting for completion, and the Runtime orders updates to the Population and Archive.
 
-Swap the synchronous Evaluator with `Optimizer.set_evaluator(evaluator)`.
+For asynchronous evaluation, pass an `AsyncEvaluator` wrapping a batch evaluator to `Optimizer.create_runtime(evaluator=...)` together with a refilling strategy such as `SteadyStateStrategy`.
+Each candidate is managed as a pending request while the runtime orders updates to the Population and Archive.
+The evaluator exposes `submit`, `collect`, `acknowledge`, `cancel`, `detach`, and `evaluation_limits` for custom asynchronous integrations.
 
-`EvaluationRequest.metadata` is consumed by evaluators that expose explicit
-execution planners. `RepeatedEvaluation` returns one `EvaluationPlan` request
-per replicate with stable candidate IDs. The scheduler owns capacity, budget,
-and request lifecycle.
+Select the evaluator with `Optimizer.create_runtime(evaluator=...)`:
+
+```python
+from saealib import Optimizer, Problem, max_fe
+from saealib.evaluators import AsyncEvaluator, SerialEvaluator
+
+problem = Problem(
+    lambda x: float((x[0] - 1.0) ** 2),
+    dim=1,
+    n_obj=1,
+    direction=[-1.0],
+    lb=[-2.0],
+    ub=[2.0],
+)
+optimizer = Optimizer(problem, termination=max_fe(12))
+with optimizer.create_runtime(
+    seed=0,
+    evaluator=AsyncEvaluator(SerialEvaluator(), max_workers=2, max_pending=2),
+) as runtime:
+    runtime.run()
+    result = runtime.result()
+print(result.fe)
+```
+
+`RepeatedEvaluation` returns one `EvaluationPlan` request per replicate with stable candidate IDs.
+The Runtime owns request capacity, budget, and lifecycle; `EvaluationLimits` exposes the limits an evaluator asks it to apply.
+A failure applies to the whole request, not one row: with `SerialEvaluator`, one failing row fails its batch, and `on_failure="skip"` continues without the rows that request already computed.
 
 ## Implementing a custom Evaluator
 
-The following example is a Stage-compatible synchronous Evaluator that implements `evaluate_batch()`.
+The following example is a synchronous Evaluator that implements `evaluate_batch()`.
 For non-vector Genomes, define the payload passed to the evaluation function with `EvaluationAdapter`.
 
 ```python
@@ -94,8 +102,8 @@ Keep the order that calls `problem.evaluate_constraints(xi)` before `problem.eva
 
 - [Problem](../problem_and_ranking/problem.md): Where the objective and constraint functions evaluated by `evaluate_batch` are defined
 - [ConstraintHandler](../problem_and_ranking/constraints.md): Aggregates constraint violation and corrects the objective value inside `problem.evaluate`
-- [Initializer](initialization.md): Uses `Evaluator` to evaluate the initial population
-- [strategies](strategies.md): Uses `Evaluator` to evaluate candidates each generation
+- [Initializer](initialization.md): Proposes the initial candidates that the runtime evaluates
+- [strategies](strategies.md): Uses the evaluation plan and the selected evaluator each step
 - [Feedback](../observation_and_state/feedback.md): The Feedback structure that passes evaluation results to the Algorithm
 
 ## References
@@ -104,5 +112,6 @@ Keep the order that calls `problem.evaluate_constraints(xi)` before `problem.eva
 - {py:class}`saealib.SerialEvaluator`
 - {py:class}`saealib.JoblibEvaluator`
 - {py:class}`saealib.AsyncEvaluator`
-- {py:class}`saealib.AsyncEvaluationScheduler`
+- {py:class}`saealib.EvaluationRequest`
 - {py:class}`saealib.EvaluationResult`
+- {py:class}`saealib.EvaluationLimits`

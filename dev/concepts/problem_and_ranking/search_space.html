@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>SearchSpace &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>SearchSpace &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -521,7 +521,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">Diagnostics and observation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -629,25 +628,25 @@ An encoder explicitly registered in <code class="docutils literal notranslate"><
 This WARNING does not prevent execution.
 <code class="docutils literal notranslate"><span class="pre">ObjectSpace</span></code> and custom spaces do not receive an inferred encoder, so they must provide one when the selected strategy consumes it.
 Direct calls to <code class="docutils literal notranslate"><span class="pre">encode_features()</span></code> use the same defaults for built-in spaces and emit a Python <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> when they do; custom spaces without a supported default still require an explicit encoder.
-Use <code class="docutils literal notranslate"><span class="pre">optimizer.contract_diagnostics()</span></code> to inspect the structured stream, or inspect <code class="docutils literal notranslate"><span class="pre">optimizer.last_contract_diagnostics</span></code> after <code class="docutils literal notranslate"><span class="pre">optimizer.validate()</span></code>. <code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code> returns ERROR findings only; INFO and WARNING selections remain in the diagnostic stream.</p>
+Use <code class="docutils literal notranslate"><span class="pre">optimizer.diagnose()</span></code> to inspect the structured stream. <code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code> returns ERROR findings only; INFO and WARNING selections remain in the diagnostic stream.</p>
 </section>
 <section id="extending-searchspace">
 <h2>Extending SearchSpace<a class="headerlink" href="#extending-searchspace" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> owns candidate representation, candidate-generation services, and representation validity.
-It does not own candidate objective values, observation provenance, component state, or Graph execution order.
+It does not own candidate objective values, observation provenance, component state, or execution order.
 The space owns the representation rules and services for <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> values, while <code class="docutils literal notranslate"><span class="pre">Population</span></code> owns the live genome storage.
 <code class="docutils literal notranslate"><span class="pre">Population.genomes</span></code> exposes that storage as a read-only view, not an immutable snapshot; subsequent Population updates may change its contents.
 It does not implicitly add candidate IDs or Feedback results.</p>
 <p>When adding a new candidate representation, define its <code class="docutils literal notranslate"><span class="pre">RepresentationSpec</span></code>, sampling, validation, and required services within one <code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> boundary.
-Do not move <code class="docutils literal notranslate"><span class="pre">RepresentationSpec</span></code> into <code class="docutils literal notranslate"><span class="pre">ComponentContract</span></code>; declare connections to the port’s <code class="docutils literal notranslate"><span class="pre">DataSpec</span></code> and required services in the Compiler.</p>
+Components request registered services through <code class="docutils literal notranslate"><span class="pre">SearchSpace.services</span></code>; runtime preparation checks required services and representation rules against the problem’s space.</p>
 </section>
 <section id="common-failures">
 <h2>Common failures<a class="headerlink" href="#common-failures" title="Link to this heading">#</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">RepresentationSpec</span></code> and service set are fixed when the space is constructed, and the Compiler checks them against the component’s <code class="docutils literal notranslate"><span class="pre">ServiceRequirement</span></code>.
+<p>The <code class="docutils literal notranslate"><span class="pre">RepresentationSpec</span></code> and service set are fixed when the space is constructed.
 The <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> returned by <code class="docutils literal notranslate"><span class="pre">sample()</span></code> conforms to the space’s <code class="docutils literal notranslate"><span class="pre">RepresentationSpec</span></code>, and <code class="docutils literal notranslate"><span class="pre">validate()</span></code> reports mismatches in a <code class="docutils literal notranslate"><span class="pre">ValidationResult</span></code> instead of silently repairing them.
 <code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> owns service implementation state, while components request and use registered services.
-Mismatched kinds or shapes, missing required services, and invalid <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> values become Diagnostics from the Compiler or <code class="docutils literal notranslate"><span class="pre">ValidationResult</span></code>.</p>
-<p>See <a class="reference internal" href="../../framework/extensions.html"><span class="std std-doc">Framework extensions</span></a> for extending candidate representations, <a class="reference internal" href="../../framework/specs.html"><span class="std std-doc">Declarative elements (Specs)</span></a> for port and <code class="docutils literal notranslate"><span class="pre">DataSpec</span></code> boundaries, and <a class="reference internal" href="../observation_and_state/feedback.html"><span class="std std-doc">Feedback</span></a> for observations associated with candidates.
+Mismatched kinds or shapes, missing required services, and invalid <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> values become <code class="docutils literal notranslate"><span class="pre">Diagnostic</span></code> findings from preparation or entries in <code class="docutils literal notranslate"><span class="pre">ValidationResult</span></code>.</p>
+<p>See <a class="reference internal" href="../../framework/extensions.html"><span class="std std-doc">Framework extensions</span></a> for extending candidate representations, and <a class="reference internal" href="../observation_and_state/feedback.html"><span class="std std-doc">Feedback</span></a> for observations associated with candidates.
 See the <a class="reference internal" href="../../api/index.html"><span class="std std-doc">API reference</span></a> for public type import paths.</p>
 </section>
 <section id="related-components">

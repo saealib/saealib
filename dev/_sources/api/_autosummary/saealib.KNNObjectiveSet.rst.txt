@@ -16,8 +16,12 @@
 
 
    ~KNNObjectiveSet.__init__
+   ~KNNObjectiveSet.branch
    ~KNNObjectiveSet.build
-   ~KNNObjectiveSet.contract
+   ~KNNObjectiveSet.check_problem
+   ~KNNObjectiveSet.set_params
+   ~KNNObjectiveSet.solve
+   ~KNNObjectiveSet.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.KNNObjectiveSet.__init__
 
 
+.. automethod:: saealib.KNNObjectiveSet.branch
+
+
 .. automethod:: saealib.KNNObjectiveSet.build
 
 
-.. automethod:: saealib.KNNObjectiveSet.contract
+.. automethod:: saealib.KNNObjectiveSet.check_problem
+
+
+.. automethod:: saealib.KNNObjectiveSet.set_params
+
+
+.. automethod:: saealib.KNNObjectiveSet.solve
+
+
+.. automethod:: saealib.KNNObjectiveSet.take
 
 
 

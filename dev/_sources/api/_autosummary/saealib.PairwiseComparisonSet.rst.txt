@@ -16,8 +16,12 @@
 
 
    ~PairwiseComparisonSet.__init__
+   ~PairwiseComparisonSet.branch
    ~PairwiseComparisonSet.build
-   ~PairwiseComparisonSet.contract
+   ~PairwiseComparisonSet.check_problem
+   ~PairwiseComparisonSet.set_params
+   ~PairwiseComparisonSet.solve
+   ~PairwiseComparisonSet.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.PairwiseComparisonSet.__init__
 
 
+.. automethod:: saealib.PairwiseComparisonSet.branch
+
+
 .. automethod:: saealib.PairwiseComparisonSet.build
 
 
-.. automethod:: saealib.PairwiseComparisonSet.contract
+.. automethod:: saealib.PairwiseComparisonSet.check_problem
+
+
+.. automethod:: saealib.PairwiseComparisonSet.set_params
+
+
+.. automethod:: saealib.PairwiseComparisonSet.solve
+
+
+.. automethod:: saealib.PairwiseComparisonSet.take
 
 
 

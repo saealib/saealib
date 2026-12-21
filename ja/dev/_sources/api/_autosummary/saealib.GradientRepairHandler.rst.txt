@@ -17,9 +17,14 @@
 
    ~GradientRepairHandler.__init__
    ~GradientRepairHandler.augment_objective
+   ~GradientRepairHandler.branch
+   ~GradientRepairHandler.check_problem
    ~GradientRepairHandler.compute_cv
    ~GradientRepairHandler.on_generation_end
    ~GradientRepairHandler.repair
+   ~GradientRepairHandler.set_params
+   ~GradientRepairHandler.solve
+   ~GradientRepairHandler.take
 
 
 
@@ -35,6 +40,12 @@
 .. automethod:: saealib.GradientRepairHandler.augment_objective
 
 
+.. automethod:: saealib.GradientRepairHandler.branch
+
+
+.. automethod:: saealib.GradientRepairHandler.check_problem
+
+
 .. automethod:: saealib.GradientRepairHandler.compute_cv
 
 
@@ -42,6 +53,15 @@
 
 
 .. automethod:: saealib.GradientRepairHandler.repair
+
+
+.. automethod:: saealib.GradientRepairHandler.set_params
+
+
+.. automethod:: saealib.GradientRepairHandler.solve
+
+
+.. automethod:: saealib.GradientRepairHandler.take
 
 
 

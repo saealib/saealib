@@ -42,23 +42,24 @@ page_type: concept
 このWARNINGは実行を妨げません。
 `ObjectSpace`と独自の空間にはエンコーダを推測して割り当てないため、選択した戦略が必要とする場合は空間が提供します。
 `encode_features()`を直接呼ぶ場合も、組み込み空間では同じ既定値を使い、その選択をPythonの`UserWarning`で知らせます。対応する既定値がない独自空間では、引き続き明示エンコーダが必要です。
-構造化診断は`optimizer.contract_diagnostics()`で確認できます。`optimizer.validate()`を呼んだ後は`optimizer.last_contract_diagnostics`からも確認できます。`Optimizer.validate()`はERRORだけを返すため、INFOとWARNINGは診断ストリームで確認します。
+構造化診断は`optimizer.diagnose()`で確認できます。`Optimizer.validate()`はERRORだけを返すため、INFOとWARNINGは診断ストリームで確認します。
 
 ## SearchSpaceの拡張
 
 `SearchSpace`は候補の表現、候補生成サービス、表現の妥当性を管理します。
-候補の目的関数値、観測の由来、コンポーネント状態、Graphの実行順序は管理しません。
+候補の目的関数値、観測の由来、コンポーネント状態、実行順序は管理しません。
 空間は`GenomeBatch`値の表現規則とサービスを管理し、`Population`は実行中のゲノム格納領域を管理します。
 `Population.genomes`はその格納領域を読み取り専用ビューとして公開しますが、不変スナップショットではありません。後続のPopulation更新で内容が変わることがあります。
 候補IDやFeedback結果を暗黙に追加することもありません。
 
-新しい候補表現を追加するときは、その`RepresentationSpec`、サンプリング、検証、必要なサービスを1つの`SearchSpace`境界内で定義します。`RepresentationSpec`を`ComponentContract`へ移さず、ポートの`DataSpec`との接続と必要なサービスをCompilerで宣言します。
+新しい候補表現を追加するときは、その`RepresentationSpec`、サンプリング、検証、必要なサービスを1つの`SearchSpace`境界内で定義します。
+コンポーネントは`SearchSpace.services`を通じて登録済みサービスを要求し、実行準備が問題の空間に対して必要なサービスと表現規則を検査します。
 
 ## よくある失敗
 
-`RepresentationSpec`とサービス集合は空間の構築時に固定され、Compilerはコンポーネントの`ServiceRequirement`と照合します。`sample()`が返す`GenomeBatch`は空間の`RepresentationSpec`に適合し、`validate()`は不一致を黙って修復せず`ValidationResult`で報告します。`SearchSpace`はサービス実装の状態を所有し、コンポーネントは登録済みサービスを要求して使用します。種別や形状の不一致、必要なサービスの欠落、無効な`GenomeBatch`値は、Compilerまたは`ValidationResult`のDiagnosticsになります。
+`RepresentationSpec`とサービス集合は空間の構築時に固定されます。`sample()`が返す`GenomeBatch`は空間の`RepresentationSpec`に適合し、`validate()`は不一致を黙って修復せず`ValidationResult`で報告します。`SearchSpace`はサービス実装の状態を所有し、コンポーネントは登録済みサービスを要求して使用します。種別や形状の不一致、必要なサービスの欠落、無効な`GenomeBatch`値は、準備時の`Diagnostic`所見または`ValidationResult`の項目になります。
 
-候補表現の拡張は[フレームワーク拡張](../../framework/extensions.md)を、ポートと`DataSpec`の境界は[宣言要素（Specs）](../../framework/specs.md)を、候補に対する観測の対応は[Feedback](../observation_and_state/feedback.md)を参照してください。 公開型のimport経路は[APIリファレンス](../../api/index.md)で確認してください。
+候補表現の拡張は[フレームワーク拡張](../../framework/extensions.md)を、候補に対する観測の対応は[Feedback](../observation_and_state/feedback.md)を参照してください。 公開型のimport経路は[APIリファレンス](../../api/index.md)で確認してください。
 
 ## 関連コンポーネント
 

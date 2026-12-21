@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Choose and swap built-in components &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Choose and swap built-in components &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -495,7 +495,7 @@
 <ul class="current nav bd-sidenav">
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">Choose and swap built-in components</a></li>
 <li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">Assembling an Optimizer with the Low-Level API</a></li>
-<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Stage, or Callback</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Controller, or Callback</a></li>
 <li class="toctree-l1"><a class="reference internal" href="highlevel_api.html">Run an optimization with the high-level API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="custom_components.html">Add a custom component to an existing contract</a></li>
 </ul>
@@ -584,7 +584,7 @@
 <td><p><a class="reference internal" href="../concepts/search_algorithms/algorithm.html"><span class="std std-doc">Algorithm concept</span></a>, <a class="reference internal" href="../api/algorithms.html"><span class="std std-doc">Algorithm reference</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Crossover, mutation, and selection</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Operator</span></code></p></td>
+<td><p>Operator</p></td>
 <td><p><a class="reference internal" href="../concepts/search_algorithms/crossover.html"><span class="std std-doc">Crossover concept</span></a>, <a class="reference internal" href="../concepts/search_algorithms/mutation.html"><span class="std std-doc">Mutation concept</span></a>, <a class="reference internal" href="../api/operators.html"><span class="std std-doc">Operator reference</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Prediction model</p></td>
@@ -600,12 +600,20 @@
 <td><p><a class="reference internal" href="../concepts/surrogate_modeling/acquisition_functions.html"><span class="std std-doc">AcquisitionFunction concept</span></a>, <a class="reference internal" href="../api/acquisition.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Fraction or order of surrogate candidates sent for true evaluation</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Strategy</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code></p></td>
 <td><p><a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">Strategy concept</span></a>, <a class="reference internal" href="../api/strategies.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Solution ranking</p></td>
+<tr class="row-even"><td><p>Initial candidates of step 0</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Initializer</span></code></p></td>
+<td><p><a class="reference internal" href="../concepts/execution_and_evaluation/initialization.html"><span class="std std-doc">Initializer concept</span></a>, <a class="reference internal" href="../api/initialization.html"><span class="std std-doc">Reference</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>Solution ranking</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Comparator</span></code></p></td>
 <td><p><a class="reference internal" href="../concepts/problem_and_ranking/comparators.html"><span class="std std-doc">Comparator concept</span></a>, <a class="reference internal" href="../api/comparators.html"><span class="std std-doc">Reference</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>Evaluation backend</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Evaluator</span></code></p></td>
+<td><p><a class="reference internal" href="../concepts/execution_and_evaluation/evaluation.html"><span class="std std-doc">Evaluator concept</span></a>, <a class="reference internal" href="../api/evaluation.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -636,15 +644,15 @@ The available strings are <code class="docutils literal notranslate"><span class
 <span class="p">)</span>
 </pre></div>
 </div>
-<p>A standalone Surrogate instance is wrapped in a <code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code> internally.
+<p>A standalone Surrogate instance is wrapped in the default surrogate manager internally.
 Use <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> when configuring a Manager or AcquisitionFunction separately.</p>
 </section>
 <section id="configure-independent-swap-points-with-optimizer">
 <h2>Configure independent swap points with Optimizer<a class="headerlink" href="#configure-independent-swap-points-with-optimizer" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Optimizer.set_*()</span></code> is a builder for configuring components independently.
-For example, <code class="docutils literal notranslate"><span class="pre">set_surrogate_manager()</span></code> and <code class="docutils literal notranslate"><span class="pre">set_acquisition()</span></code> are separate calls.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> takes components as constructor arguments.
+For example, <code class="docutils literal notranslate"><span class="pre">surrogate=</span></code> and <code class="docutils literal notranslate"><span class="pre">acquisition=</span></code> are separate arguments; <code class="docutils literal notranslate"><span class="pre">surrogate</span></code> accepts a <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> or a <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeanPrediction</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeanPrediction</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">GaussianKernel</span><span class="p">,</span> <span class="n">GlobalSurrogateManager</span><span class="p">,</span> <span class="n">RBFSurrogate</span>
 
 
@@ -662,16 +670,16 @@ For example, <code class="docutils literal notranslate"><span class="pre">set_su
 <span class="p">)</span>
 <span class="n">manager</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span><span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">()))</span>
 
-<span class="n">optimizer</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_surrogate_manager</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_acquisition</span><span class="p">(</span><span class="n">MeanPrediction</span><span class="p">())</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">surrogate</span><span class="o">=</span><span class="n">manager</span><span class="p">,</span>
+    <span class="n">acquisition</span><span class="o">=</span><span class="n">MeanPrediction</span><span class="p">(),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
 <span class="p">)</span>
 </pre></div>
 </div>
-<p>Other components required by <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> can be resolved from defaults.
-Components configured with <code class="docutils literal notranslate"><span class="pre">set_*()</span></code> and omitted components are validated after <code class="docutils literal notranslate"><span class="pre">run()</span></code> or <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> resolves the defaults.
-When every required component is explicit, you can also call <code class="docutils literal notranslate"><span class="pre">validate()</span></code> directly before running.
+<p>Omitted components are filled from the bundled composition and strategy defaults when <code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code> prepares a copy.
+<code class="docutils literal notranslate"><span class="pre">optimizer.validate()</span></code> returns formatted ERROR findings for the prepared configuration, <code class="docutils literal notranslate"><span class="pre">optimizer.diagnose()</span></code> returns every diagnostic severity, and <code class="docutils literal notranslate"><span class="pre">optimizer.describe()</span></code> lists the prepared component tree with positions.
 Continue to <a class="reference internal" href="custom_components.html"><span class="std std-doc">Implement custom components</span></a> only when built-in components cannot meet the responsibility.</p>
 </section>
 <section id="related-concepts-and-reference">
@@ -679,6 +687,7 @@ Continue to <a class="reference internal" href="custom_components.html"><span cl
 <ul class="simple">
 <li><p><a class="reference internal" href="../concepts/index.html"><span class="std std-doc">Optimization components overview</span></a></p></li>
 <li><p><a class="reference internal" href="../api/optimizer.html"><span class="std std-doc">Optimizer reference</span></a></p></li>
+<li><p><a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a></p></li>
 <li><p><a class="reference internal" href="../api/registry.html"><span class="std std-doc">Registry reference</span></a></p></li>
 </ul>
 </section>

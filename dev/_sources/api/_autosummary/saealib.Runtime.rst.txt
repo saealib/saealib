@@ -1,0 +1,59 @@
+﻿saealib.Runtime
+===============
+
+.. currentmodule:: saealib
+
+.. autoclass:: Runtime
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Runtime.__init__
+   ~Runtime.add_controller
+   ~Runtime.close
+   ~Runtime.iterate
+   ~Runtime.request
+   ~Runtime.result
+   ~Runtime.run
+   ~Runtime.step
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.Runtime.__init__
+
+
+.. automethod:: saealib.Runtime.add_controller
+
+
+.. automethod:: saealib.Runtime.close
+
+
+.. automethod:: saealib.Runtime.iterate
+
+
+.. automethod:: saealib.Runtime.request
+
+
+.. automethod:: saealib.Runtime.result
+
+
+.. automethod:: saealib.Runtime.run
+
+
+.. automethod:: saealib.Runtime.step
+
+
+

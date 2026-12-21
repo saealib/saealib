@@ -16,11 +16,15 @@
 
 
    ~SMSEGOAcquisition.__init__
+   ~SMSEGOAcquisition.branch
+   ~SMSEGOAcquisition.check_problem
    ~SMSEGOAcquisition.compute_reference
-   ~SMSEGOAcquisition.contract
    ~SMSEGOAcquisition.evaluate
    ~SMSEGOAcquisition.prepare
    ~SMSEGOAcquisition.score
+   ~SMSEGOAcquisition.set_params
+   ~SMSEGOAcquisition.solve
+   ~SMSEGOAcquisition.take
 
 
 
@@ -33,10 +37,13 @@
 .. automethod:: saealib.SMSEGOAcquisition.__init__
 
 
+.. automethod:: saealib.SMSEGOAcquisition.branch
+
+
+.. automethod:: saealib.SMSEGOAcquisition.check_problem
+
+
 .. automethod:: saealib.SMSEGOAcquisition.compute_reference
-
-
-.. automethod:: saealib.SMSEGOAcquisition.contract
 
 
 .. automethod:: saealib.SMSEGOAcquisition.evaluate
@@ -46,6 +53,15 @@
 
 
 .. automethod:: saealib.SMSEGOAcquisition.score
+
+
+.. automethod:: saealib.SMSEGOAcquisition.set_params
+
+
+.. automethod:: saealib.SMSEGOAcquisition.solve
+
+
+.. automethod:: saealib.SMSEGOAcquisition.take
 
 
 

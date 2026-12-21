@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Tutorials &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Tutorials &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -495,7 +495,7 @@
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="component_swap.html">Choose and swap built-in components</a></li>
 <li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">Assembling an Optimizer with the Low-Level API</a></li>
-<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Stage, or Callback</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Controller, or Callback</a></li>
 <li class="toctree-l1"><a class="reference internal" href="highlevel_api.html">Run an optimization with the high-level API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="custom_components.html">Add a custom component to an existing contract</a></li>
 </ul>
@@ -605,7 +605,7 @@ Each page is an example for one scenario and does not assume a particular config
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-arrows-rotate sd-mr-1"></span> Dynamic Switching</div>
-<p class="sd-card-text">Switch the evaluation strategy or <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> at runtime based on the surrogate’s prediction accuracy.</p>
+<p class="sd-card-text">Use controllers to switch the evaluation strategy or <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> based on the surrogate’s prediction accuracy.</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="dynamic_optimization.html"><span class="doc">Dynamic Switching Based on Surrogate Accuracy</span></a></div>
 </div>
@@ -614,7 +614,7 @@ Each page is an example for one scenario and does not assume a particular config
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-floppy-disk sd-mr-1"></span> Reproducibility and Checkpointing</div>
-<p class="sd-card-text">Make long-running optimizations reproducible and resumable.</p>
+<p class="sd-card-text">Make long-running optimizations reproducible and check the current checkpoint status.</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="checkpoint.html"><span class="doc">Reproducibility and Checkpointing</span></a></div>
 </div>
@@ -661,7 +661,7 @@ The guides contain the details; this page provides an overview and links.</p>
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-sliders sd-mr-1"></span> Assemble Optimizer with the low-level API</div>
-<p class="sd-card-text">Assemble a full configuration with a surrogate, combine termination conditions, and inspect each generation with <code class="docutils literal notranslate"><span class="pre">iterate()</span></code>.</p>
+<p class="sd-card-text">Assemble a full configuration with a surrogate, combine termination conditions, and observe each step with <code class="docutils literal notranslate"><span class="pre">iterate()</span></code>.</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="lowlevel_api.html"><span class="doc">Assembling an Optimizer with the Low-Level API</span></a></div>
 </div>
@@ -669,10 +669,10 @@ The guides contain the details; this page provides an overview and links.</p>
 <div class="sd-card sd-sphinx-override sd-w-100 sd-shadow-sm sd-card-hover docutils">
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
-<span class="fa fa-eye sd-mr-1"></span> Choose a Hook, Stage, or Callback</div>
+<span class="fa fa-eye sd-mr-1"></span> Choose a Hook, Controller, or Callback</div>
 <p class="sd-card-text">Choose how to extend and observe an execution path.</p>
 </div>
-<a class="sd-stretched-link sd-hide-link-text reference internal" href="interface_hooks.html"><span class="doc">Choose a Hook, Stage, or Callback</span></a></div>
+<a class="sd-stretched-link sd-hide-link-text reference internal" href="interface_hooks.html"><span class="doc">Choose a Hook, Controller, or Callback</span></a></div>
 </div>
 <div class="sd-col sd-d-flex-row docutils">
 <div class="sd-card sd-sphinx-override sd-w-100 sd-shadow-sm sd-card-hover docutils">

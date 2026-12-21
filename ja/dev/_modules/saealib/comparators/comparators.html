@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.comparators.comparators &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>saealib.comparators.comparators &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -967,7 +967,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">ABC</span><span class="p">,</span> <span class="n">abstractmethod</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
@@ -985,7 +985,27 @@ window.runMermaid = runMermaid;</script>
     <span class="n">spea2_fitness</span><span class="p">,</span>
     <span class="n">spea2_truncation_order</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.identity</span><span class="w"> </span><span class="kn">import</span> <span class="n">PopulationAttribute</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.parameters</span><span class="w"> </span><span class="kn">import</span> <span class="n">updates</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.roles</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">ParameterSpec</span><span class="p">,</span>
+    <span class="n">Role</span><span class="p">,</span>
+    <span class="n">RoleMethod</span><span class="p">,</span>
+    <span class="n">register_role</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">PopulationAttribute</span>
+
+<span class="n">_FRAMEWORK_DEFAULT_MARK</span> <span class="o">=</span> <span class="s2">&quot;_framework_default_comparator&quot;</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_framework_default_comparator</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether the framework chose the comparator component.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="n">_FRAMEWORK_DEFAULT_MARK</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_mark_framework_default_comparator</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Mark a comparator component as chosen by the framework.&quot;&quot;&quot;</span>
+    <span class="nb">setattr</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="n">_FRAMEWORK_DEFAULT_MARK</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_direction_key</span><span class="p">(</span><span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -997,13 +1017,15 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
+
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">Problem</span>
 
 
 <div class="viewcode-block" id="Comparator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Comparator.html#saealib.Comparator">[ドキュメント]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">Comparator</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Comparator</span><span class="p">(</span><span class="n">Component</span><span class="p">,</span> <span class="n">ABC</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    Base class for comparator.</span>
 
@@ -1031,6 +1053,23 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">aligns_population_to_reference_points</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+
+<div class="viewcode-block" id="Comparator.set_params">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.Comparator.html#saealib.Comparator.set_params">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">set_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">**</span><span class="n">changes</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Apply declared parameter changes and remember the names written.&quot;&quot;&quot;</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">set_params</span><span class="p">(</span><span class="o">**</span><span class="n">changes</span><span class="p">)</span>
+        <span class="n">recorded</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;_written_parameters&quot;</span><span class="p">,</span> <span class="p">())</span>
+        <span class="n">added</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">changes</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">recorded</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">added</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="s2">&quot;_written_parameters&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">recorded</span><span class="p">,</span> <span class="o">*</span><span class="n">added</span><span class="p">)</span></div>
+
+
+    <span class="nd">@updates</span><span class="p">(</span><span class="s2">&quot;eps_cv&quot;</span><span class="p">,</span> <span class="s2">&quot;eps_obj&quot;</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_retune</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">eps_cv</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">eps_obj</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Write both tolerances onto this comparator.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">eps_cv</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">eps_obj</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">eps_obj</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Comparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Comparator.html#saealib.Comparator.__init__">[ドキュメント]</a>
@@ -1210,6 +1249,55 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">population</span><span class="p">)</span></div>
 </div>
 
+
+
+<span class="n">register_role</span><span class="p">(</span>
+    <span class="n">Comparator</span><span class="p">,</span>
+    <span class="n">Role</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;comparator&quot;</span><span class="p">,</span>
+        <span class="n">methods</span><span class="o">=</span><span class="p">(</span>
+            <span class="n">RoleMethod</span><span class="p">(</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;rank_population&quot;</span><span class="p">,</span>
+                <span class="n">parameters</span><span class="o">=</span><span class="p">(</span><span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">),),</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the row indices in ranked order&quot;</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">RoleMethod</span><span class="p">(</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;prepare_population&quot;</span><span class="p">,</span>
+                <span class="n">parameters</span><span class="o">=</span><span class="p">(</span><span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">),),</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;nothing; the arguments hold the materialized state&quot;</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">RoleMethod</span><span class="p">(</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;sort_population&quot;</span><span class="p">,</span>
+                <span class="n">parameters</span><span class="o">=</span><span class="p">(</span><span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">),),</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the row indices in ranked order&quot;</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">RoleMethod</span><span class="p">(</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;compare_population&quot;</span><span class="p">,</span>
+                <span class="n">parameters</span><span class="o">=</span><span class="p">(</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;idx_a&quot;</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;idx_b&quot;</span><span class="p">),</span>
+                <span class="p">),</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the sign of the comparison&quot;</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">RoleMethod</span><span class="p">(</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;compare&quot;</span><span class="p">,</span>
+                <span class="n">parameters</span><span class="o">=</span><span class="p">(</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;fa&quot;</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;cv_a&quot;</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;fb&quot;</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;cv_b&quot;</span><span class="p">),</span>
+                <span class="p">),</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the sign of the comparison&quot;</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">RoleMethod</span><span class="p">(</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;get_required_attrs&quot;</span><span class="p">,</span>
+                <span class="n">parameters</span><span class="o">=</span><span class="p">(</span><span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;problem&quot;</span><span class="p">),),</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the columns the ranking declares&quot;</span><span class="p">,</span>
+            <span class="p">),</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
 
 
 <div class="viewcode-block" id="SingleObjectiveComparator">
@@ -2016,7 +2104,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    .. warning::</span>
 <span class="sd">        Computing hypervolume is exponential in the number of objectives, and</span>
-<span class="sd">        :func:`~saealib.utils.indicators.hypervolume_contributions` performs</span>
+<span class="sd">        :func:`~saealib.indicators.hypervolume_contributions` performs</span>
 <span class="sd">        O(N) hypervolume evaluations per front (leave-one-out).  For large</span>
 <span class="sd">        populations or many objectives this becomes expensive.</span>
 
@@ -2142,7 +2230,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">cached</span>  <span class="c1"># type: ignore[return-value]  # cached value is Any; runtime type matches return annotation</span>
 
         <span class="c1"># Lazy import avoids a circular dependency at module load time.</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.utils.indicators</span><span class="w"> </span><span class="kn">import</span> <span class="n">hypervolume_contributions</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.indicators</span><span class="w"> </span><span class="kn">import</span> <span class="n">hypervolume_contributions</span>
 
         <span class="n">f_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
         <span class="n">cv_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
@@ -2544,6 +2632,98 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">selected</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_ranked_nsga3</span><span class="p">(</span>
+    <span class="n">comparator</span><span class="p">:</span> <span class="n">NSGA3Comparator</span><span class="p">,</span>
+    <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
+    <span class="n">cache_key</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span>
+    <span class="n">generator</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the NSGA-III order of ``population`` for ``comparator``.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    comparator : NSGA3Comparator</span>
+<span class="sd">        Comparison settings the order is computed with.</span>
+<span class="sd">    population : Population</span>
+<span class="sd">        The population to sort.</span>
+<span class="sd">    cache_key : tuple</span>
+<span class="sd">        Key the order is cached under in the population.</span>
+<span class="sd">    generator : callable</span>
+<span class="sd">        Returns the generator that breaks a niche tie.  It is called only when</span>
+<span class="sd">        a feasible front is ranked, so a set without one leaves the generator</span>
+<span class="sd">        alone.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    np.ndarray</span>
+<span class="sd">        Sorted population indices.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">cached</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_cache</span><span class="p">(</span><span class="n">cache_key</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">cached</span>
+
+    <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
+    <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+    <span class="n">feasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv</span> <span class="o">&lt;=</span> <span class="n">comparator</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">infeasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv</span> <span class="o">&gt;</span> <span class="n">comparator</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+
+    <span class="n">sorted_feasible</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">feasible</span><span class="p">):</span>
+        <span class="n">f_feasible</span> <span class="o">=</span> <span class="n">f</span><span class="p">[</span><span class="n">feasible</span><span class="p">]</span>
+        <span class="n">n_feasible</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">feasible</span><span class="p">)</span>
+        <span class="n">_ranks</span><span class="p">,</span> <span class="n">fronts</span> <span class="o">=</span> <span class="n">comparator</span><span class="o">.</span><span class="n">_sorter</span><span class="p">(</span>
+            <span class="n">f_feasible</span><span class="p">,</span>
+            <span class="n">direction</span><span class="o">=</span><span class="n">comparator</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span>
+            <span class="n">dominator</span><span class="o">=</span><span class="n">comparator</span><span class="o">.</span><span class="n">_dominator</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">assoc_full</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n_feasible</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+        <span class="n">dist_full</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n_feasible</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+        <span class="n">niche_count</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">comparator</span><span class="o">.</span><span class="n">_reference_points</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+
+        <span class="c1"># Deb &amp; Jain (2014) normalizes over S_t = F_1 union</span>
+        <span class="c1"># ... union F_l, the fronts accumulated up to and including the</span>
+        <span class="c1"># last one needed to reach the target population size, not over</span>
+        <span class="c1"># the full combined population R_t. This generalizes NSGA-III&#39;s</span>
+        <span class="c1"># single-boundary-front selection to every front (see the class</span>
+        <span class="c1"># docstring), so each front is, in turn, treated as if it were that</span>
+        <span class="c1"># boundary front l: S_t is the union of fronts processed so far,</span>
+        <span class="c1"># recomputed fresh at every step.</span>
+        <span class="n">s_t_local</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">front_list</span> <span class="ow">in</span> <span class="n">fronts</span><span class="p">:</span>
+            <span class="n">front_local</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">front_list</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+            <span class="n">s_t_local</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">front_local</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
+            <span class="n">s_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">s_t_local</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+
+            <span class="n">f_norm</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_normalize_objectives</span><span class="p">(</span>
+                <span class="n">f_feasible</span><span class="p">[</span><span class="n">s_idx</span><span class="p">],</span> <span class="n">comparator</span><span class="o">.</span><span class="n">direction</span>
+            <span class="p">)</span>
+            <span class="n">assoc_s</span><span class="p">,</span> <span class="n">dist_s</span> <span class="o">=</span> <span class="n">_associate_to_reference_points</span><span class="p">(</span>
+                <span class="n">f_norm</span><span class="p">,</span> <span class="n">comparator</span><span class="o">.</span><span class="n">_reference_points</span>
+            <span class="p">)</span>
+            <span class="n">assoc_full</span><span class="p">[</span><span class="n">s_idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">assoc_s</span>
+            <span class="n">dist_full</span><span class="p">[</span><span class="n">s_idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">dist_s</span>
+
+            <span class="n">ordered</span> <span class="o">=</span> <span class="n">_niche_count_select</span><span class="p">(</span>
+                <span class="n">front_local</span><span class="p">,</span>
+                <span class="n">assoc_full</span><span class="p">,</span>
+                <span class="n">dist_full</span><span class="p">,</span>
+                <span class="n">niche_count</span><span class="p">,</span>
+                <span class="nb">len</span><span class="p">(</span><span class="n">front_local</span><span class="p">),</span>
+                <span class="n">generator</span><span class="p">(),</span>
+            <span class="p">)</span>
+            <span class="n">sorted_feasible</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">feasible</span><span class="p">[</span><span class="n">ordered</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
+
+    <span class="n">sorted_infeasible</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">infeasible</span><span class="p">):</span>
+        <span class="n">sorted_infeasible</span> <span class="o">=</span> <span class="n">infeasible</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">cv</span><span class="p">[</span><span class="n">infeasible</span><span class="p">])]</span>
+
+    <span class="n">result</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
+        <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">sorted_feasible</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">),</span> <span class="n">sorted_infeasible</span><span class="p">]</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+    <span class="n">population</span><span class="o">.</span><span class="n">set_cache</span><span class="p">(</span><span class="n">cache_key</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">result</span>
+
+
 <div class="viewcode-block" id="NSGA3Comparator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.NSGA3Comparator.html#saealib.NSGA3Comparator">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">NSGA3Comparator</span><span class="p">(</span><span class="n">ParetoComparator</span><span class="p">):</span>
@@ -2583,7 +2763,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    reference_points : np.ndarray</span>
 <span class="sd">        Shape ``(n_ref, n_obj)``. Reference points on the unit simplex.</span>
 <span class="sd">        Typically generated by</span>
-<span class="sd">        :func:`~saealib.utils.weight_vectors.uniform_weight_vectors`.</span>
+<span class="sd">        :func:`~saealib.indicators.weight_vectors.uniform_weight_vectors`.</span>
 <span class="sd">    direction : np.ndarray or None</span>
 <span class="sd">        Per-objective optimization directions (``+1`` maximize, ``-1`` minimize).</span>
 <span class="sd">        ``None`` means all objectives are minimized.</span>
@@ -2630,7 +2810,12 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_reference_points</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">reference_points</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">seed</span> <span class="o">=</span> <span class="n">seed</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span> <span class="k">if</span> <span class="n">seed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">seed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_rng</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._random_streams</span><span class="w"> </span><span class="kn">import</span> <span class="n">_standalone_generator</span>
+
+            <span class="bp">self</span><span class="o">.</span><span class="n">_rng</span> <span class="o">=</span> <span class="n">_standalone_generator</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_cache_token</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span></div>
 
 
@@ -2639,99 +2824,46 @@ window.runMermaid = runMermaid;</script>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Reference points used for niche preservation.&quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_reference_points</span>
 
-    <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">rng</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Random number generator used for niche tie-breaking.</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_tie_rng</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the active run stream when bound, else the private generator.&quot;&quot;&quot;</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._bindings</span><span class="w"> </span><span class="kn">import</span> <span class="n">_binding_of</span>
 
-<span class="sd">        Lazily created on first access if no seed was supplied at</span>
-<span class="sd">        construction time, so a run-time owner (e.g.</span>
-<span class="sd">        :class:`~saealib.execution.runner.Runner`) can inject a generator</span>
-<span class="sd">        spawned from the master ``ctx.rng`` before this property is ever</span>
-<span class="sd">        read.</span>
-
-<span class="sd">        This generator is owned privately by the comparator once injected or</span>
-<span class="sd">        lazily created: it advances independently of ``ctx.rng`` and is not</span>
-<span class="sd">        part of :meth:`~saealib.context.OptimizationState.save`&#39;s serialized</span>
-<span class="sd">        state, so checkpoint resume re-spawns a fresh one rather than</span>
-<span class="sd">        continuing this generator&#39;s own draw sequence.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">_binding_of</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rng</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">()</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._random_streams</span><span class="w"> </span><span class="kn">import</span> <span class="n">_standalone_generator</span>
+
+            <span class="bp">self</span><span class="o">.</span><span class="n">_rng</span> <span class="o">=</span> <span class="n">_standalone_generator</span><span class="p">()</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rng</span>
 
-    <span class="nd">@rng</span><span class="o">.</span><span class="n">setter</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">rng</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rng</span><span class="p">:</span>
-            <span class="k">return</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_rng</span> <span class="o">=</span> <span class="n">value</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_cache_token</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>
+<div class="viewcode-block" id="NSGA3Comparator.rank_population">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.NSGA3Comparator.html#saealib.NSGA3Comparator.rank_population">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">rank_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Prepare the ranking state of ``population``, then order its rows.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prepare_population</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">population</span><span class="p">)</span></div>
+
 
 <div class="viewcode-block" id="NSGA3Comparator.sort_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.NSGA3Comparator.html#saealib.NSGA3Comparator.sort_population">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">sort_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Sort by Pareto front rank then NSGA-III niche preservation.&quot;&quot;&quot;</span>
-        <span class="n">_cache_key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;pareto_sort&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_criterion_key</span><span class="p">())</span>
-        <span class="n">cached</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_cache</span><span class="p">(</span><span class="n">_cache_key</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">cached</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._bindings</span><span class="w"> </span><span class="kn">import</span> <span class="n">_binding_of</span>
 
-        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
-        <span class="n">feasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">infeasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-
-        <span class="n">sorted_feasible</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">feasible</span><span class="p">):</span>
-            <span class="n">f_feasible</span> <span class="o">=</span> <span class="n">f</span><span class="p">[</span><span class="n">feasible</span><span class="p">]</span>
-            <span class="n">n_feasible</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">feasible</span><span class="p">)</span>
-            <span class="n">_ranks</span><span class="p">,</span> <span class="n">fronts</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span><span class="p">(</span>
-                <span class="n">f_feasible</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span> <span class="n">dominator</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span>
+        <span class="k">if</span> <span class="n">_binding_of</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">stream</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span>
+            <span class="k">return</span> <span class="n">_ranked_nsga3</span><span class="p">(</span>
+                <span class="bp">self</span><span class="p">,</span>
+                <span class="n">population</span><span class="p">,</span>
+                <span class="p">(</span><span class="s2">&quot;pareto_sort&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_criterion_key</span><span class="p">(),</span> <span class="n">stream</span><span class="p">),</span>
+                <span class="k">lambda</span><span class="p">:</span> <span class="n">stream</span><span class="p">,</span>
             <span class="p">)</span>
-            <span class="n">assoc_full</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n_feasible</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
-            <span class="n">dist_full</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n_feasible</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
-            <span class="n">niche_count</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_reference_points</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
-
-            <span class="c1"># Deb &amp; Jain (2014) normalizes over S_t = F_1 union</span>
-            <span class="c1"># ... union F_l, the fronts accumulated up to and including the</span>
-            <span class="c1"># last one needed to reach the target population size, not over</span>
-            <span class="c1"># the full combined population R_t. This class already</span>
-            <span class="c1"># generalizes NSGA-III&#39;s single-boundary-front selection to</span>
-            <span class="c1"># every front (see class docstring), so each front is, in turn,</span>
-            <span class="c1"># treated as if it were that boundary front l: S_t is the union</span>
-            <span class="c1"># of fronts processed so far, recomputed fresh at every step.</span>
-            <span class="n">s_t_local</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-            <span class="k">for</span> <span class="n">front_list</span> <span class="ow">in</span> <span class="n">fronts</span><span class="p">:</span>
-                <span class="n">front_local</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">front_list</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
-                <span class="n">s_t_local</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">front_local</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
-                <span class="n">s_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">s_t_local</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
-
-                <span class="n">f_norm</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_normalize_objectives</span><span class="p">(</span><span class="n">f_feasible</span><span class="p">[</span><span class="n">s_idx</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span>
-                <span class="n">assoc_s</span><span class="p">,</span> <span class="n">dist_s</span> <span class="o">=</span> <span class="n">_associate_to_reference_points</span><span class="p">(</span>
-                    <span class="n">f_norm</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_reference_points</span>
-                <span class="p">)</span>
-                <span class="n">assoc_full</span><span class="p">[</span><span class="n">s_idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">assoc_s</span>
-                <span class="n">dist_full</span><span class="p">[</span><span class="n">s_idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">dist_s</span>
-
-                <span class="n">ordered</span> <span class="o">=</span> <span class="n">_niche_count_select</span><span class="p">(</span>
-                    <span class="n">front_local</span><span class="p">,</span>
-                    <span class="n">assoc_full</span><span class="p">,</span>
-                    <span class="n">dist_full</span><span class="p">,</span>
-                    <span class="n">niche_count</span><span class="p">,</span>
-                    <span class="nb">len</span><span class="p">(</span><span class="n">front_local</span><span class="p">),</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span>
-                <span class="p">)</span>
-                <span class="n">sorted_feasible</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">feasible</span><span class="p">[</span><span class="n">ordered</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
-
-        <span class="n">sorted_infeasible</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">infeasible</span><span class="p">):</span>
-            <span class="n">sorted_infeasible</span> <span class="o">=</span> <span class="n">infeasible</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">cv</span><span class="p">[</span><span class="n">infeasible</span><span class="p">])]</span>
-
-        <span class="n">result</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
-            <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">sorted_feasible</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">),</span> <span class="n">sorted_infeasible</span><span class="p">]</span>
-        <span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
-        <span class="n">population</span><span class="o">.</span><span class="n">set_cache</span><span class="p">(</span><span class="n">_cache_key</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">result</span></div>
+        <span class="k">return</span> <span class="n">_ranked_nsga3</span><span class="p">(</span>
+            <span class="bp">self</span><span class="p">,</span>
+            <span class="n">population</span><span class="p">,</span>
+            <span class="p">(</span><span class="s2">&quot;pareto_sort&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_criterion_key</span><span class="p">()),</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_tie_rng</span><span class="p">,</span>
+        <span class="p">)</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_criterion_key</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>

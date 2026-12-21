@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>観測と状態 &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>観測と状態 &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../_static/documentation_options.js?v=b586e378"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -508,7 +508,7 @@
 <li class="toctree-l2"><a class="reference internal" href="surrogate_modeling/surrogate_manager.html">サロゲート管理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="surrogate_modeling/training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="surrogate_modeling/acquisition_functions.html">AcquisitionFunction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="surrogate_modeling/surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_modeling/surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -522,7 +522,6 @@
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/diagnostics.html">診断と観測</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/feedback.html">フィードバック</a></li>
-<li class="toctree-l2"><a class="reference internal" href="observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/population.html">Population</a></li>
 </ul>
@@ -589,7 +588,9 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>観測と状態<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>CallbackManagerは実行境界でイベントを発行し、外部コードが進行状況と結果を観測できるようにします。Stageは既存の世代処理と<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>を受け渡す互換性境界であり、graph-nativeコンポーネントの状態境界とは異なります。<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>は実行値と再開に必要な値を保持し、<code class="docutils literal notranslate"><span class="pre">Population</span></code>は個体、目的値、制約値などの個体群データを管理します。</p>
+<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>CallbackManagerは実行境界でイベントを発行し、外部コードが進行状況と結果を観測できるようにします。
+<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>は各ステップ後に公開される読み取り専用の観測であり、<code class="docutils literal notranslate"><span class="pre">Population</span></code>は個体、目的値、制約値などの個体群データを管理します。
+ランタイムコマンド、コントローラー、<code class="docutils literal notranslate"><span class="pre">pending</span></code>ビューがコミットポイントで実行を変更し、公開済みコレクションを直接変更しません。</p>
 <div class="sd-container-fluid sd-sphinx-override sd-mb-4 docutils">
 <div class="sd-row sd-row-cols-1 sd-row-cols-xs-1 sd-row-cols-sm-2 sd-row-cols-md-2 sd-row-cols-lg-3 sd-g-3 sd-g-xs-3 sd-g-sm-3 sd-g-md-3 sd-g-lg-3 docutils">
 <div class="sd-col sd-d-flex-row docutils">
@@ -606,7 +607,7 @@
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-circle-info sd-mr-1"></span> 診断と観測</div>
-<p class="sd-card-text">エラー、警告、ログ、履歴、コールバック、コンパイラ診断に適した仕組みを選びます。</p>
+<p class="sd-card-text">エラー、警告、ログ、履歴、コールバック、診断に適した仕組みを選びます。</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="observation_and_state/diagnostics.html"><span class="doc">診断と観測</span></a></div>
 </div>
@@ -623,17 +624,8 @@
 <div class="sd-card sd-sphinx-override sd-w-100 sd-shadow-sm sd-card-hover docutils">
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
-<span class="fa fa-bars-staggered sd-mr-1"></span> Stage</div>
-<p class="sd-card-text">世代処理を構成する互換用の実行単位です。</p>
-</div>
-<a class="sd-stretched-link sd-hide-link-text reference internal" href="observation_and_state/stage.html"><span class="doc">Stage</span></a></div>
-</div>
-<div class="sd-col sd-d-flex-row docutils">
-<div class="sd-card sd-sphinx-override sd-w-100 sd-shadow-sm sd-card-hover docutils">
-<div class="sd-card-body docutils">
-<div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-hard-drive sd-mr-1"></span> OptimizationState</div>
-<p class="sd-card-text">実行状態、結果、チェックポイントに必要な値を保持します。</p>
+<p class="sd-card-text">実行状態、結果、確認に必要な値を保持します。</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="observation_and_state/optimization_state.html"><span class="doc">OptimizationState</span></a></div>
 </div>

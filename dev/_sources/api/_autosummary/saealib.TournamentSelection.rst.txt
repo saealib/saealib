@@ -16,8 +16,12 @@
 
 
    ~TournamentSelection.__init__
-   ~TournamentSelection.contract
+   ~TournamentSelection.branch
+   ~TournamentSelection.check_problem
    ~TournamentSelection.select
+   ~TournamentSelection.set_params
+   ~TournamentSelection.solve
+   ~TournamentSelection.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.TournamentSelection.__init__
 
 
-.. automethod:: saealib.TournamentSelection.contract
+.. automethod:: saealib.TournamentSelection.branch
+
+
+.. automethod:: saealib.TournamentSelection.check_problem
 
 
 .. automethod:: saealib.TournamentSelection.select
+
+
+.. automethod:: saealib.TournamentSelection.set_params
+
+
+.. automethod:: saealib.TournamentSelection.solve
+
+
+.. automethod:: saealib.TournamentSelection.take
 
 
 

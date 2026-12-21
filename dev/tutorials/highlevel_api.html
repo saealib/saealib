@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Run an optimization with the high-level API &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Run an optimization with the high-level API &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -65,7 +65,7 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="Add a custom component to an existing contract" href="custom_components.html" />
-    <link rel="prev" title="Choose a Hook, Stage, or Callback" href="interface_hooks.html" />
+    <link rel="prev" title="Choose a Hook, Controller, or Callback" href="interface_hooks.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
@@ -495,7 +495,7 @@
 <ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="component_swap.html">Choose and swap built-in components</a></li>
 <li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">Assembling an Optimizer with the Low-Level API</a></li>
-<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Stage, or Callback</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Controller, or Callback</a></li>
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">Run an optimization with the high-level API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="custom_components.html">Add a custom component to an existing contract</a></li>
 </ul>
@@ -666,6 +666,7 @@ When no solution is feasible, the default criterion uses the first row with the 
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">result.ctx</span></code> is the complete <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>.
+The run’s random-stream record is also available on the result: <code class="docutils literal notranslate"><span class="pre">result.entropy</span></code>, <code class="docutils literal notranslate"><span class="pre">result.seed</span></code>, <code class="docutils literal notranslate"><span class="pre">result.derivation_version</span></code>, and the read-only mapping <code class="docutils literal notranslate"><span class="pre">result.explicit_seeds</span></code> from component position to explicit seed.
 For per-generation state access, intermediate stopping, or component assembly, continue to the <a class="reference internal" href="lowlevel_api.html"><span class="std std-doc">low-level API</span></a>.</p>
 </section>
 <section id="related-concepts-and-reference">
@@ -693,7 +694,7 @@ For per-generation state access, intermediate stopping, or component assembly, c
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">Choose a Hook, Stage, or Callback</p>
+        <p class="prev-next-title">Choose a Hook, Controller, or Callback</p>
       </div>
     </a>
     <a class="right-next"

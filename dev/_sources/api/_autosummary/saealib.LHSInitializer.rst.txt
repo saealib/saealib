@@ -16,8 +16,12 @@
 
 
    ~LHSInitializer.__init__
-   ~LHSInitializer.contract
-   ~LHSInitializer.initialize
+   ~LHSInitializer.branch
+   ~LHSInitializer.check_problem
+   ~LHSInitializer.initial_candidates
+   ~LHSInitializer.set_params
+   ~LHSInitializer.solve
+   ~LHSInitializer.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.LHSInitializer.__init__
 
 
-.. automethod:: saealib.LHSInitializer.contract
+.. automethod:: saealib.LHSInitializer.branch
 
 
-.. automethod:: saealib.LHSInitializer.initialize
+.. automethod:: saealib.LHSInitializer.check_problem
+
+
+.. automethod:: saealib.LHSInitializer.initial_candidates
+
+
+.. automethod:: saealib.LHSInitializer.set_params
+
+
+.. automethod:: saealib.LHSInitializer.solve
+
+
+.. automethod:: saealib.LHSInitializer.take
 
 
 

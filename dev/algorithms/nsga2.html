@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>NSGA-II (Nondominated Sorting Genetic Algorithm II) &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>NSGA-II (Nondominated Sorting Genetic Algorithm II) &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1053,7 +1053,7 @@ It combines non-dominated sorting with crowding distance to simultaneously achie
 <td><p>L1-2, L7</p></td>
 </tr>
 <tr class="row-odd"><td><p>Parent selection</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">TournamentSelection(tournament_size=2)</span></code> (the winner is decided via <code class="docutils literal notranslate"><span class="pre">ctx.comparator.compare_population</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">TournamentSelection(tournament_size=2)</span></code> (the winner is decided via the borrowed <code class="docutils literal notranslate"><span class="pre">comparator.compare_population</span></code>)</p></td>
 <td><p>L1, L7</p></td>
 </tr>
 <tr class="row-even"><td><p>Crossover</p></td>
@@ -1081,11 +1081,11 @@ It combines non-dominated sorting with crowding distance to simultaneously achie
 </div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GA</span><span class="p">,</span> <span class="n">NSGA2Comparator</span><span class="p">,</span> <span class="n">Optimizer</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.benchmarks</span><span class="w"> </span><span class="kn">import</span> <span class="n">zdt1</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverSBX</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationPolynomial</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">TournamentSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverSBX</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationPolynomial</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">TournamentSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategies</span><span class="w"> </span><span class="kn">import</span> <span class="n">DirectStrategy</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">max_fe</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">max_fe</span>
 
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">zdt1</span><span class="p">(</span><span class="n">n_var</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
@@ -1097,18 +1097,20 @@ It combines non-dominated sorting with crowding distance to simultaneously achie
     <span class="n">TruncationSelection</span><span class="p">(),</span>
 <span class="p">)</span>
 
-<span class="n">opt</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_algorithm</span><span class="p">(</span><span class="n">algorithm</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_strategy</span><span class="p">(</span><span class="n">DirectStrategy</span><span class="p">())</span>
-    <span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">2000</span><span class="p">)))</span>
+<span class="n">opt</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">DirectStrategy</span><span class="p">(),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">2000</span><span class="p">),</span>
 <span class="p">)</span>
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="n">pareto_f</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">pareto_archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
+<span class="k">with</span> <span class="n">opt</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
+<span class="n">pareto_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">pareto_archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>The <code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code> is the default when <code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>, so setting it explicitly is optional.
-Because no surrogate is used at all, there’s no need to call <code class="docutils literal notranslate"><span class="pre">set_surrogate_manager()</span></code> on the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>.</p>
+Because no surrogate is used at all, the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> needs no <code class="docutils literal notranslate"><span class="pre">surrogate</span></code> argument.</p>
 </section>
 <section id="differences-from-the-source">
 <h2>Differences from the source<a class="headerlink" href="#differences-from-the-source" title="Link to this heading">#</a></h2>

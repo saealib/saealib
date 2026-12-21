@@ -16,8 +16,12 @@
 
 
    ~EvaluationPlanner.__init__
-   ~EvaluationPlanner.contract
+   ~EvaluationPlanner.branch
+   ~EvaluationPlanner.check_problem
    ~EvaluationPlanner.plan
+   ~EvaluationPlanner.set_params
+   ~EvaluationPlanner.solve
+   ~EvaluationPlanner.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.EvaluationPlanner.__init__
 
 
-.. automethod:: saealib.EvaluationPlanner.contract
+.. automethod:: saealib.EvaluationPlanner.branch
+
+
+.. automethod:: saealib.EvaluationPlanner.check_problem
 
 
 .. automethod:: saealib.EvaluationPlanner.plan
+
+
+.. automethod:: saealib.EvaluationPlanner.set_params
+
+
+.. automethod:: saealib.EvaluationPlanner.solve
+
+
+.. automethod:: saealib.EvaluationPlanner.take
 
 
 

@@ -16,12 +16,13 @@
 
 
    ~IndividualBasedStrategy.__init__
-   ~IndividualBasedStrategy.build_graph
-   ~IndividualBasedStrategy.build_pipeline
-   ~IndividualBasedStrategy.build_template
-   ~IndividualBasedStrategy.contract
-   ~IndividualBasedStrategy.snapshot_bindings
-   ~IndividualBasedStrategy.step
+   ~IndividualBasedStrategy.apply_results
+   ~IndividualBasedStrategy.branch
+   ~IndividualBasedStrategy.check_problem
+   ~IndividualBasedStrategy.propose
+   ~IndividualBasedStrategy.set_params
+   ~IndividualBasedStrategy.solve
+   ~IndividualBasedStrategy.take
 
 
 
@@ -34,22 +35,25 @@
 .. automethod:: saealib.IndividualBasedStrategy.__init__
 
 
-.. automethod:: saealib.IndividualBasedStrategy.build_graph
+.. automethod:: saealib.IndividualBasedStrategy.apply_results
 
 
-.. automethod:: saealib.IndividualBasedStrategy.build_pipeline
+.. automethod:: saealib.IndividualBasedStrategy.branch
 
 
-.. automethod:: saealib.IndividualBasedStrategy.build_template
+.. automethod:: saealib.IndividualBasedStrategy.check_problem
 
 
-.. automethod:: saealib.IndividualBasedStrategy.contract
+.. automethod:: saealib.IndividualBasedStrategy.propose
 
 
-.. automethod:: saealib.IndividualBasedStrategy.snapshot_bindings
+.. automethod:: saealib.IndividualBasedStrategy.set_params
 
 
-.. automethod:: saealib.IndividualBasedStrategy.step
+.. automethod:: saealib.IndividualBasedStrategy.solve
+
+
+.. automethod:: saealib.IndividualBasedStrategy.take
 
 
 

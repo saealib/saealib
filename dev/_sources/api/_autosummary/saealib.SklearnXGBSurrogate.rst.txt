@@ -16,10 +16,14 @@
 
 
    ~SklearnXGBSurrogate.__init__
-   ~SklearnXGBSurrogate.contract
+   ~SklearnXGBSurrogate.branch
+   ~SklearnXGBSurrogate.check_problem
    ~SklearnXGBSurrogate.fit
    ~SklearnXGBSurrogate.post_fit
    ~SklearnXGBSurrogate.predict
+   ~SklearnXGBSurrogate.set_params
+   ~SklearnXGBSurrogate.solve
+   ~SklearnXGBSurrogate.take
    ~SklearnXGBSurrogate.with_post_fit
 
 
@@ -33,7 +37,10 @@
 .. automethod:: saealib.SklearnXGBSurrogate.__init__
 
 
-.. automethod:: saealib.SklearnXGBSurrogate.contract
+.. automethod:: saealib.SklearnXGBSurrogate.branch
+
+
+.. automethod:: saealib.SklearnXGBSurrogate.check_problem
 
 
 .. automethod:: saealib.SklearnXGBSurrogate.fit
@@ -43,6 +50,15 @@
 
 
 .. automethod:: saealib.SklearnXGBSurrogate.predict
+
+
+.. automethod:: saealib.SklearnXGBSurrogate.set_params
+
+
+.. automethod:: saealib.SklearnXGBSurrogate.solve
+
+
+.. automethod:: saealib.SklearnXGBSurrogate.take
 
 
 .. automethod:: saealib.SklearnXGBSurrogate.with_post_fit

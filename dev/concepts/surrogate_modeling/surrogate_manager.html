@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>SurrogateManager &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>SurrogateManager &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -521,7 +521,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">Diagnostics and observation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -591,50 +590,24 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="surrogatemanager">
 <h1>SurrogateManager<a class="headerlink" href="#surrogatemanager" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p>Where <a class="reference internal" href="surrogate.html"><span class="std std-doc">Surrogate</span></a> handles only fit/predict, <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> coordinates model fitting and batched prediction. An acquisition configured on the optimizer scores the returned predictions.</p>
-<p><code class="docutils literal notranslate"><span class="pre">Optimizer.set_surrogate_manager()</span></code> is a separate top-level swap point from <code class="docutils literal notranslate"><span class="pre">Optimizer.set_surrogate()</span></code> (a simplified version that wraps a <a class="reference internal" href="surrogate.html"><span class="std std-doc">Surrogate</span></a> in <code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>).</p>
+<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p>Where <a class="reference internal" href="surrogate.html"><span class="std std-doc">Surrogate</span></a> handles only fit/predict, <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> coordinates model fitting and batched prediction. An acquisition passed to the optimizer scores the returned predictions.</p>
+<p>Pass a manager with <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">surrogate=manager)</span></code> or replace it at runtime with <code class="docutils literal notranslate"><span class="pre">ReplaceComponent(&quot;strategy.surrogate_manager&quot;,</span> <span class="pre">manager)</span></code>.
+Passing a bare <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> as <code class="docutils literal notranslate"><span class="pre">surrogate=</span></code> wraps it in the default manager for the problem; pass a manager to choose its training data or accuracy evaluator.</p>
 <section id="surrogatemanager-s-role">
 <h2>SurrogateManager’s role<a class="headerlink" href="#surrogatemanager-s-role" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>’s abstract method is <code class="docutils literal notranslate"><span class="pre">predict()</span></code>; fitting and generation hooks have default implementations.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">predict(candidates_x,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">refit=True,</span> <span class="pre">ctx)</span> <span class="pre">-&gt;</span> <span class="pre">SurrogatePrediction</span></code></strong> (abstract): Predicts the candidates.
-With <code class="docutils literal notranslate"><span class="pre">refit=True</span></code> (the default), the surrogate is retrained before prediction.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">fit(archive,</span> <span class="pre">*,</span> <span class="pre">ctx)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code></strong>: A no-op by default.
-A pre-fit hook meant to be called once before a series of <code class="docutils literal notranslate"><span class="pre">predict(...,</span> <span class="pre">refit=False)</span></code> calls, used when the archive does not change.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">last_accuracy:</span> <span class="pre">SurrogateAccuracy</span> <span class="pre">|</span> <span class="pre">None</span></code></strong> (class attribute): The accuracy metric computed by the most recent <code class="docutils literal notranslate"><span class="pre">fit</span></code>.
-Covered in detail in <a class="reference internal" href="surrogate_switching.html"><span class="std std-doc">Surrogate accuracy evaluation and dynamic switching</span></a>.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">on_generation_end(gen,</span> <span class="pre">archive,</span> <span class="pre">ctx=None)</span></code></strong> / <strong><code class="docutils literal notranslate"><span class="pre">with_on_generation_end(fn)</span></code></strong>: An end-of-generation hook.
-Also extensible via the same copy-and-chain approach.</p>
-<p>The values received and returned at the two boundaries are:</p>
-<div class="pst-scrollable-table-container"><table class="table">
-<thead>
-<tr class="row-odd"><th class="head"><p>Boundary</p></th>
-<th class="head"><p>Receives</p></th>
-<th class="head"><p>Returns</p></th>
-<th class="head"><p>Main users</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>Stage compatibility boundary</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">archive</span></code>, <code class="docutils literal notranslate"><span class="pre">candidates_x:</span> <span class="pre">np.ndarray</span></code>, <code class="docutils literal notranslate"><span class="pre">ctx</span></code>, <code class="docutils literal notranslate"><span class="pre">refit</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>, fit completion state</p></td>
-<td><p>compatibility Stages, sequential compatibility runtime</p></td>
-</tr>
-<tr class="row-odd"><td><p>graph-native boundary</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>, <code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code>, <code class="docutils literal notranslate"><span class="pre">FeatureBatch</span></code>, declared services</p></td>
-<td><p>Features the Surrogate can fit and predict, plus predictions</p></td>
-<td><p>Components, Compiler, structured runtime</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>The current vector-form Manager API on the Stage compatibility path uses <code class="docutils literal notranslate"><span class="pre">fit(archive,</span> <span class="pre">*,</span> <span class="pre">ctx)</span></code> and <code class="docutils literal notranslate"><span class="pre">predict(candidates_x:</span> <span class="pre">np.ndarray,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">refit=True,</span> <span class="pre">ctx)</span> <span class="pre">-&gt;</span> <span class="pre">SurrogatePrediction</span></code>.
-The current API also includes constructors such as <code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">accuracy_evaluator=None)</span></code>, <code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">accuracy_evaluator=None)</span></code>, and <code class="docutils literal notranslate"><span class="pre">PairwiseSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">n_ref=10)</span></code>.
-In the structured runtime, the Surrogate input boundary is <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span> <span class="pre">→</span> <span class="pre">FeatureEncoder</span> <span class="pre">→</span> <span class="pre">FeatureBatch</span> <span class="pre">→</span> <span class="pre">Surrogate</span></code>.
-<code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code> is a <code class="docutils literal notranslate"><span class="pre">Protocol</span></code> defined in <code class="docutils literal notranslate"><span class="pre">saealib.space.services</span></code> and is resolved as a service in <code class="docutils literal notranslate"><span class="pre">SearchSpace.services</span></code>.
-This encoder performs semantic conversion and determines the features the surrogate can learn.
-Execution preparation selects an encoder only when the prepared strategy consumes it. <code class="docutils literal notranslate"><span class="pre">VectorSpace</span></code> defaults to identity encoding and reports INFO with the selection source and reason; <code class="docutils literal notranslate"><span class="pre">PermutationSpace</span></code> and <code class="docutils literal notranslate"><span class="pre">SequenceSpace</span></code> retain their built-in encodings and report a non-blocking WARNING recommending an explicit choice because encoding affects what the surrogate learns.
-An encoder explicitly provided through <code class="docutils literal notranslate"><span class="pre">SearchSpace.services</span></code> takes priority and does not produce a default-selection diagnostic. <code class="docutils literal notranslate"><span class="pre">ObjectSpace</span></code> and custom spaces need to provide an encoder when the selected strategy consumes one.
-Inspect the structured diagnostics with <code class="docutils literal notranslate"><span class="pre">optimizer.contract_diagnostics()</span></code>, or read <code class="docutils literal notranslate"><span class="pre">optimizer.last_contract_diagnostics</span></code> after <code class="docutils literal notranslate"><span class="pre">optimizer.validate()</span></code>. <code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code> returns ERROR findings only; INFO and WARNING remain available in the diagnostic stream.</p>
+<p><code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> coordinates training data, fitting, prediction, and accuracy reporting.</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">fit(archive,</span> <span class="pre">*,</span> <span class="pre">population=None,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None,</span> <span class="pre">progress=None)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code></strong>: Fits the surrogate for the current archive and working population.
+A strategy calls it before a series of prediction calls.</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">predict(candidates_x,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">refit=True,</span> <span class="pre">population=None,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None,</span> <span class="pre">progress=None)</span> <span class="pre">-&gt;</span> <span class="pre">SurrogatePrediction</span></code></strong>: Predicts candidates.
+With <code class="docutils literal notranslate"><span class="pre">refit=True</span></code> (the default), the surrogate is retrained before prediction; <code class="docutils literal notranslate"><span class="pre">refit=False</span></code> reuses the latest fitted model when the archive has not changed.</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">last_accuracy:</span> <span class="pre">SurrogateAccuracy</span> <span class="pre">|</span> <span class="pre">None</span></code></strong>: The accuracy computed by the most recent fit or prediction. Covered in detail in <a class="reference internal" href="surrogate_switching.html"><span class="std std-doc">Surrogate accuracy evaluation and dynamic switching</span></a>.
+<code class="docutils literal notranslate"><span class="pre">reports_surrogate_accuracy</span></code> is the class attribute that declares whether the manager exposes this value.</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">on_generation_end(gen,</span> <span class="pre">archive)</span></code></strong>: An end-of-generation hook. The default implementation is a no-op; a custom manager can override it.</p>
+<p>The manager receives feature inputs from the bound <code class="docutils literal notranslate"><span class="pre">Problem.space</span></code> and the strategy’s optional <code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code>.
+<code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code> is a <code class="docutils literal notranslate"><span class="pre">Protocol</span></code> exposed as <code class="docutils literal notranslate"><span class="pre">saealib.space.FeatureEncoder</span></code> and resolved as a service in <code class="docutils literal notranslate"><span class="pre">SearchSpace.services</span></code>.
+Execution preparation selects an encoder when the prepared strategy consumes one. <code class="docutils literal notranslate"><span class="pre">VectorSpace</span></code> defaults to identity encoding and reports INFO with the source and reason; <code class="docutils literal notranslate"><span class="pre">PermutationSpace</span></code> and <code class="docutils literal notranslate"><span class="pre">SequenceSpace</span></code> use their built-in encodings and report a non-blocking WARNING recommending an explicit choice because encoding affects what the surrogate learns.
+An encoder explicitly provided through <code class="docutils literal notranslate"><span class="pre">SearchSpace.services</span></code> takes priority and produces no default-selection diagnostic. <code class="docutils literal notranslate"><span class="pre">ObjectSpace</span></code> and custom spaces need to provide an encoder when the selected strategy consumes one.
+Inspect diagnostics with <code class="docutils literal notranslate"><span class="pre">optimizer.diagnose()</span></code>. <code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code> returns ERROR findings only; INFO and WARNING remain in the diagnostic stream.</p>
 </section>
 <section id="built-in-surrogatemanagers">
 <h2>Built-in SurrogateManagers<a class="headerlink" href="#built-in-surrogatemanagers" title="Link to this heading">#</a></h2>
@@ -698,10 +671,10 @@ Use <code class="docutils literal notranslate"><span class="pre">CompositeAcquis
 </section>
 <section id="extending-surrogatemanager-and-archive-based-acquisitions">
 <h2>Extending SurrogateManager and archive-based acquisitions<a class="headerlink" href="#extending-surrogatemanager-and-archive-based-acquisitions" title="Link to this heading">#</a></h2>
-<p>If you need a custom prediction scheme, subclass <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> and implement <code class="docutils literal notranslate"><span class="pre">predict()</span></code>.
-For a custom archive-based criterion, subclass <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code> and implement its evaluation contract.</p>
+<p>If you need a custom prediction scheme, subclass <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> and implement <code class="docutils literal notranslate"><span class="pre">predict()</span></code> and <code class="docutils literal notranslate"><span class="pre">fit()</span></code> for the archive and feature inputs it uses.
+For a custom archive-based criterion, subclass <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code> and implement <code class="docutils literal notranslate"><span class="pre">prepare()</span></code> and <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">AcquisitionFunction</span><span class="p">,</span> <span class="n">AcquisitionResult</span><span class="p">,</span> <span class="n">OptimizationState</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">AcquisitionFunction</span><span class="p">,</span> <span class="n">AcquisitionResult</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ConstantAcquisition</span><span class="p">(</span><span class="n">AcquisitionFunction</span><span class="p">):</span>
@@ -712,9 +685,10 @@ For a custom archive-based criterion, subclass <code class="docutils literal not
         <span class="n">candidates_x</span><span class="p">,</span>
         <span class="n">prediction</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">,</span>
+        <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">prepared</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">progress</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="k">return</span> <span class="n">AcquisitionResult</span><span class="p">(</span><span class="n">scores</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">)))</span>
 </pre></div>
@@ -725,9 +699,9 @@ For a custom archive-based criterion, subclass <code class="docutils literal not
 <ul class="simple">
 <li><p><a class="reference internal" href="surrogate.html"><span class="std std-doc">Surrogate</span></a>: The fit/predict implementation <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> coordinates</p></li>
 <li><p><a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>: Used by each <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> to extract training data</p></li>
-<li><p><a class="reference internal" href="acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>: Scores the predictions in <code class="docutils literal notranslate"><span class="pre">AcquisitionStage</span></code></p></li>
+<li><p><a class="reference internal" href="acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>: Scores the predictions in a scored strategy</p></li>
 <li><p><a class="reference internal" href="surrogate_switching.html"><span class="std std-doc">Surrogate accuracy evaluation and dynamic switching</span></a>: Details of <code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code>/<code class="docutils literal notranslate"><span class="pre">last_accuracy</span></code></p></li>
-<li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>: Assemble <code class="docutils literal notranslate"><span class="pre">SurrogatePredictStage</span></code> and <code class="docutils literal notranslate"><span class="pre">AcquisitionStage</span></code></p></li>
+<li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>: Compose candidate generation, scoring, and evaluation planning</p></li>
 </ul>
 </section>
 <section id="references">

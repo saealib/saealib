@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Comparator &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>Comparator &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -510,7 +510,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html">サロゲート管理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/acquisition_functions.html">AcquisitionFunction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -524,7 +524,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">診断と観測</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">フィードバック</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -595,9 +594,9 @@
   <section class="tex2jax_ignore mathjax_ignore" id="comparator">
 <h1>Comparator<a class="headerlink" href="#comparator" title="Link to this heading">#</a></h1>
 <div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>は、解の相対的な優劣を判断する処理を、差し替え可能なトップレベルコンポーネントである<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>に委ねています。
-<code class="docutils literal notranslate"><span class="pre">Optimizer.set_comparator()</span></code>で渡します。</p>
+<code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code>で渡すか、実行時に<code class="docutils literal notranslate"><span class="pre">ReplaceComponent(&quot;comparator&quot;,</span> <span class="pre">comparator)</span></code>で置き換えます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">HypervolumeComparator</span>
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
@@ -608,20 +607,25 @@
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="mf">0.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">set_comparator</span><span class="p">(</span><span class="n">HypervolumeComparator</span><span class="p">())</span>
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">comparator</span> <span class="ow">is</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">comparator</span><span class="p">)</span>  <span class="c1"># True</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">comparator</span><span class="o">=</span><span class="n">HypervolumeComparator</span><span class="p">(),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">5</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">state</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">comparator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>comparatorはProblemの一部ではなく、Optimizerの結びつけ枠です。
 comparatorを設定しない場合、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>は目的数から既定（<code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">==</span> <span class="pre">1</span></code>なら<code class="docutils literal notranslate"><span class="pre">SingleObjectiveComparator</span></code>、<code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>なら<code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>）を選び、その出どころをframework defaultとして記録します。明示的に設定したcomparatorは常に優先されます。
 comparator自身の<code class="docutils literal notranslate"><span class="pre">direction</span></code>が未設定であれば、枠に入る時点でProblemの<code class="docutils literal notranslate"><span class="pre">direction</span></code>を受け取ります。
-direction、目的ごとの重み、参照点がProblemの目的数と一致しないcomparatorは、<code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code> や <code class="docutils literal notranslate"><span class="pre">contract_diagnostics()</span></code> によって診断コード <code class="docutils literal notranslate"><span class="pre">direction_length_mismatch</span></code>、<code class="docutils literal notranslate"><span class="pre">objective_count_mismatch</span></code>、<code class="docutils literal notranslate"><span class="pre">reference_points_dimension_mismatch</span></code> として報告されます。
+direction、目的ごとの重み、参照点がProblemの目的数と一致しないcomparatorは、<code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code>や<code class="docutils literal notranslate"><span class="pre">Optimizer.diagnose()</span></code>によって診断コード <code class="docutils literal notranslate"><span class="pre">direction_length_mismatch</span></code>、<code class="docutils literal notranslate"><span class="pre">objective_count_mismatch</span></code>、<code class="docutils literal notranslate"><span class="pre">reference_points_dimension_mismatch</span></code> として報告されます。
 実行中、各コンポーネントは有効なcomparatorを<code class="docutils literal notranslate"><span class="pre">state.comparator</span></code>から読みます。そのため、制約ハンドラが毎世代書き込むεの閾値は、探索が解の順序付けに使うのと同じオブジェクトに届きます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">Problem(comparator=...)</span></code>と<code class="docutils literal notranslate"><span class="pre">Problem(eps_obj=...)</span></code>は非推奨です。
 <code class="docutils literal notranslate"><span class="pre">Problem</span></code>に渡したcomparatorは<code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>を出したうえでOptimizerの明示的なcomparatorとして扱われ、<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>は既定のcomparatorの許容誤差を決めるだけです。
-<code class="docutils literal notranslate"><span class="pre">Problem</span></code>は目的数から導いた既定のcomparatorを引き続き公開しており、Optimizerを伴わずに状態を作成・読み込みした<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>はそれを使います。実行を再開するときは<code class="docutils literal notranslate"><span class="pre">Optimizer.run_from()</span></code>または<code class="docutils literal notranslate"><span class="pre">Optimizer.iterate_from()</span></code>を使うと、そのOptimizerのcomparatorが使われます。</p>
-<p>アイランドでは、既定のcomparatorは<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>ごとに作られるため、2つの島が1つを共有することはありません。<code class="docutils literal notranslate"><span class="pre">set_comparator()</span></code>に同じインスタンスを渡した場合は意図どおり共有されますが、ランタイムはそのインスタンスへハンドラの閾値を書き込むため、ハンドラの異なる島で1つを共有することは勧めません。</p>
+<code class="docutils literal notranslate"><span class="pre">Problem</span></code>は目的数から導いた既定のcomparatorを引き続き公開しており、実行ではOptimizer向けに解決されたcomparatorが使われます。</p>
+<p>アイランドでは、既定のcomparatorは<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>ごとに作られるため、2つの島が1つを共有することはありません。複数のOptimizerの<code class="docutils literal notranslate"><span class="pre">comparator</span></code>引数に同じインスタンスを渡した場合は意図どおり共有されますが、ランタイムはそのインスタンスへハンドラの閾値を書き込むため、ハンドラの異なる島で1つを共有することは勧めません。</p>
 <section id="id1">
 <h2>Comparatorの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Comparator</span></code>には<code class="docutils literal notranslate"><span class="pre">__init__</span></code>自身を含め、4つの抽象メソッドがあります。</p>
@@ -719,9 +723,8 @@ PSOのpbest更新や<code class="docutils literal notranslate"><span class="pre"
 <section id="id10">
 <h3>参照点を使うComparator<a class="headerlink" href="#id10" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">NSGA3Comparator(reference_points,</span> <span class="pre">direction=None,</span> <span class="pre">*,</span> <span class="pre">...)</span></code>は、<code class="docutils literal notranslate"><span class="pre">reference_points</span></code>（<code class="docutils literal notranslate"><span class="pre">shape</span> <span class="pre">(n_ref,</span> <span class="pre">n_obj)</span></code>、単体シンプレックス上の点）が必須引数です。
-通常は<code class="docutils literal notranslate"><span class="pre">saealib.utils.weight_vectors.uniform_weight_vectors(n_obj,</span> <span class="pre">n_divisions)</span></code>で一様に生成したものを渡します。
-<code class="docutils literal notranslate"><span class="pre">rng</span></code>プロパティは遅延生成され、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>実行時は<code class="docutils literal notranslate"><span class="pre">Runner</span></code>が<code class="docutils literal notranslate"><span class="pre">ctx.rng</span></code>からspawnした乱数生成器を注入します。
-この内部rngはチェックポイントの保存対象に含まれず、再開時は新しくspawnし直されます。
+通常は<code class="docutils literal notranslate"><span class="pre">saealib.uniform_weight_vectors(n_obj,</span> <span class="pre">n_divisions)</span></code>で一様に生成したものを渡します。
+ニッチの同点選択に使う乱数ストリームは<code class="docutils literal notranslate"><span class="pre">seed=</span></code>で制御でき、省略時は実行がストリームを供給します。
 <code class="docutils literal notranslate"><span class="pre">NSGA3Comparator</span></code>とは異なり、<code class="docutils literal notranslate"><span class="pre">RNSGA2Comparator(reference_points,</span> <span class="pre">epsilon=0.001,</span> <span class="pre">direction=None,</span> <span class="pre">*,</span> <span class="pre">...)</span></code>は参照点が単体シンプレックス上にある必要はなく、ユーザーが望む目的関数値（aspiration point）をそのまま指定できます。
 <code class="docutils literal notranslate"><span class="pre">epsilon</span></code>は、同じ参照点に近い解同士を間引くε-clearingの半径です。
 <code class="docutils literal notranslate"><span class="pre">EpsilonDominanceComparator(eps,</span> <span class="pre">mode=&quot;additive&quot;,</span> <span class="pre">direction=None,</span> <span class="pre">*,</span> <span class="pre">...)</span></code>は、<code class="docutils literal notranslate"><span class="pre">ParetoComparator</span></code>の<code class="docutils literal notranslate"><span class="pre">dominator</span></code>を<a class="reference internal" href="dominance.html"><span class="std std-doc">EpsilonDominator</span></a>に差し替えるだけの薄いラッパーです。

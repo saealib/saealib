@@ -7,7 +7,7 @@ page_type: reference
 # 最適化戦略
 
 組み込みStrategyは、候補生成、評価計画、Feedback、Population更新を構成します。
-新しいStrategyの正規の拡張点は、`Pipeline` 宣言を渡した `TemplateStrategy` です。 `build_graph(provider)` の上書きは非推奨で、`DeprecationWarning` が出力されます。
+独自Strategyは`OptimizationStrategy`を継承し、`propose()`と`apply_results()`を実装して、ランタイムの提案型を返し、受け取ります。
 
 ## 基底
 
@@ -17,7 +17,6 @@ page_type: reference
    :nosignatures:
 
    saealib.OptimizationStrategy
-   saealib.strategies.TemplateStrategy
 ```
 
 ## 実装
@@ -41,5 +40,5 @@ page_type: reference
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.IslandModel
+   saealib.Islands
 ```

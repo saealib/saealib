@@ -1,13 +1,16 @@
 ---
 primary_layer: layer2
 related_layers: [layer3, layer4]
+page_type: reference
 ---
 
 # 評価
 
-## Evaluatorとグラフネイティブ契約
+## Evaluatorと評価リクエスト
 
-graph-native経路では、評価プランナーの出力ポートに、候補選択用のデータ種別として `EvaluationRequestBatch` という `DataSpec` のkindが宣言されています。Evaluatorは選択された `GenomeBatch` を受け取ります。`Problem.evaluation_adapter`が設定されている場合、`EvaluationAdapter.transform()`の戻り値を`Problem.evaluate_batch()`に渡します。未設定時に`DenseVectorBatch`を受けた`SerialEvaluator`は、`DenseVectorBatch.array`をpayloadとして使います。Evaluatorは`ObservationBatch`を出力します。
+Evaluatorは、payloadが`GenomeBatch`（または密な配列）の`EvaluationRequest`を受け取り、`EvaluationResult`を返します。
+`Problem.evaluation_adapter`が設定されている場合、`Problem.evaluate_batch()`は`EvaluationAdapter.transform(genomes, request)`の戻り値を受け取ります。未設定でpayloadが`DenseVectorBatch`の場合、`SerialEvaluator`は`DenseVectorBatch.array`をpayloadとして使います。
+`EvaluationResult`では、`f`、`g`、`cv`の形状と行数が一致している必要があります。`candidate_ids`を指定した場合は一意で、結果の行数と一致しなければなりません。`Evaluator.submit`が`candidate_ids`を返す場合は、リクエストの候補IDと完全に一致しなければなりません。
 
 ```{eval-rst}
 .. autosummary::
@@ -17,15 +20,20 @@ graph-native経路では、評価プランナーの出力ポートに、候補�
    saealib.Evaluator
    saealib.SerialEvaluator
    saealib.JoblibEvaluator
-   saealib.ThreadPoolEvaluator
    saealib.AsyncEvaluator
    saealib.EvaluationAdapter
    saealib.EvaluationRequest
+   saealib.EvaluationResult
    saealib.EvaluationHandle
    saealib.EvaluationQuery
    saealib.EvaluationUpdate
    saealib.PendingEvaluation
+   saealib.EvaluationErrorInfo
+   saealib.EvaluationLimits
 ```
+
+`AsyncEvaluator`は別のEvaluatorを包む（または自身で評価する）ことができ、`max_workers`、`max_pending`、`timeout`、`retry_limit`、`on_failure`で送信する処理を制限します。
+失敗はリクエスト全体に適用されます。1行の失敗がバッチを失敗させるため、`SerialEvaluator`では`on_failure="skip"`がそのリクエストの計算済みの行も破棄します。
 
 ## 評価ポリシーと計画
 
@@ -44,16 +52,4 @@ graph-native経路では、評価プランナーの出力ポートに、候補�
    saealib.FidelityPromotion
    saealib.ReplicateSummary
    saealib.aggregate_replicates
-```
-
-## Stage互換型
-
-Stage互換経路では `Evaluator.evaluate_batch(...) -> EvaluationResult` を使います。`EvaluationResult` の `f`、`g`、`cv` のshape・行数整合性、および `candidate_ids` を指定した場合の結果行数との一致と一意性が、この互換境界の制約です。`Evaluator.submit` で `candidate_ids` を返す場合は、requestのcandidate IDsと完全一致する必要があります。
-
-```{eval-rst}
-.. autosummary::
-   :toctree: _autosummary
-   :nosignatures:
-
-   saealib.EvaluationResult
 ```

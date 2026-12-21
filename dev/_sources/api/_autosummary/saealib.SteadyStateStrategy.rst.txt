@@ -16,12 +16,13 @@
 
 
    ~SteadyStateStrategy.__init__
-   ~SteadyStateStrategy.build_graph
-   ~SteadyStateStrategy.build_pipeline
-   ~SteadyStateStrategy.build_template
-   ~SteadyStateStrategy.contract
-   ~SteadyStateStrategy.snapshot_bindings
-   ~SteadyStateStrategy.step
+   ~SteadyStateStrategy.apply_results
+   ~SteadyStateStrategy.branch
+   ~SteadyStateStrategy.check_problem
+   ~SteadyStateStrategy.propose
+   ~SteadyStateStrategy.set_params
+   ~SteadyStateStrategy.solve
+   ~SteadyStateStrategy.take
 
 
 
@@ -34,22 +35,25 @@
 .. automethod:: saealib.SteadyStateStrategy.__init__
 
 
-.. automethod:: saealib.SteadyStateStrategy.build_graph
+.. automethod:: saealib.SteadyStateStrategy.apply_results
 
 
-.. automethod:: saealib.SteadyStateStrategy.build_pipeline
+.. automethod:: saealib.SteadyStateStrategy.branch
 
 
-.. automethod:: saealib.SteadyStateStrategy.build_template
+.. automethod:: saealib.SteadyStateStrategy.check_problem
 
 
-.. automethod:: saealib.SteadyStateStrategy.contract
+.. automethod:: saealib.SteadyStateStrategy.propose
 
 
-.. automethod:: saealib.SteadyStateStrategy.snapshot_bindings
+.. automethod:: saealib.SteadyStateStrategy.set_params
 
 
-.. automethod:: saealib.SteadyStateStrategy.step
+.. automethod:: saealib.SteadyStateStrategy.solve
+
+
+.. automethod:: saealib.SteadyStateStrategy.take
 
 
 

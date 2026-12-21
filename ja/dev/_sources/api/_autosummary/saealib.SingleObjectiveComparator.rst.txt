@@ -16,12 +16,17 @@
 
 
    ~SingleObjectiveComparator.__init__
+   ~SingleObjectiveComparator.branch
+   ~SingleObjectiveComparator.check_problem
    ~SingleObjectiveComparator.compare
    ~SingleObjectiveComparator.compare_population
    ~SingleObjectiveComparator.get_required_attrs
    ~SingleObjectiveComparator.prepare_population
    ~SingleObjectiveComparator.rank_population
+   ~SingleObjectiveComparator.set_params
+   ~SingleObjectiveComparator.solve
    ~SingleObjectiveComparator.sort_population
+   ~SingleObjectiveComparator.take
 
 
 
@@ -32,6 +37,12 @@
 
 
 .. automethod:: saealib.SingleObjectiveComparator.__init__
+
+
+.. automethod:: saealib.SingleObjectiveComparator.branch
+
+
+.. automethod:: saealib.SingleObjectiveComparator.check_problem
 
 
 .. automethod:: saealib.SingleObjectiveComparator.compare
@@ -49,7 +60,16 @@
 .. automethod:: saealib.SingleObjectiveComparator.rank_population
 
 
+.. automethod:: saealib.SingleObjectiveComparator.set_params
+
+
+.. automethod:: saealib.SingleObjectiveComparator.solve
+
+
 .. automethod:: saealib.SingleObjectiveComparator.sort_population
+
+
+.. automethod:: saealib.SingleObjectiveComparator.take
 
 
 

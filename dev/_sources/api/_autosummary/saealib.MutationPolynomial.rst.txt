@@ -16,11 +16,15 @@
 
 
    ~MutationPolynomial.__init__
-   ~MutationPolynomial.contract
+   ~MutationPolynomial.branch
+   ~MutationPolynomial.check_problem
    ~MutationPolynomial.mutate
    ~MutationPolynomial.mutate_batch
    ~MutationPolynomial.post_mutation
    ~MutationPolynomial.post_mutation_batch
+   ~MutationPolynomial.set_params
+   ~MutationPolynomial.solve
+   ~MutationPolynomial.take
    ~MutationPolynomial.with_post
 
 
@@ -34,7 +38,10 @@
 .. automethod:: saealib.MutationPolynomial.__init__
 
 
-.. automethod:: saealib.MutationPolynomial.contract
+.. automethod:: saealib.MutationPolynomial.branch
+
+
+.. automethod:: saealib.MutationPolynomial.check_problem
 
 
 .. automethod:: saealib.MutationPolynomial.mutate
@@ -47,6 +54,15 @@
 
 
 .. automethod:: saealib.MutationPolynomial.post_mutation_batch
+
+
+.. automethod:: saealib.MutationPolynomial.set_params
+
+
+.. automethod:: saealib.MutationPolynomial.solve
+
+
+.. automethod:: saealib.MutationPolynomial.take
 
 
 .. automethod:: saealib.MutationPolynomial.with_post

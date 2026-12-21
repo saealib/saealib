@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Feedback &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Feedback &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -64,7 +64,7 @@
     <link rel="icon" href="../../_static/icon.svg"/>
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
-    <link rel="next" title="Stage" href="stage.html" />
+    <link rel="next" title="OptimizationState" href="optimization_state.html" />
     <link rel="prev" title="Diagnostics and observation" href="diagnostics.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
@@ -521,7 +521,6 @@
 <li class="toctree-l2"><a class="reference internal" href="callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="diagnostics.html">Diagnostics and observation</a></li>
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="population.html">Population</a></li>
 </ul>
@@ -591,88 +590,91 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="feedback">
 <h1>Feedback<a class="headerlink" href="#feedback" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>Feedback is the contract that passes observations associated with candidates in a form the Algorithm can use.
-It matches records by subject, candidate ID, proposal relation, sequence, status, source, and completion semantics rather than by row position.
-Partial, out-of-order, and repeated observations for the same candidate are valid inputs.</p>
+<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>Feedback is the value that passes observations associated with candidates in a form the Algorithm can use.
+It matches records by candidate ID and keeps the source and evaluated mask of each row, rather than assuming that a result row corresponds to a proposal row by position.</p>
 <section id="feedback-s-role">
 <h2>Feedback’s role<a class="headerlink" href="#feedback-s-role" title="Link to this heading">#</a></h2>
-<p>Feedback passes observations associated with candidates in a form the Algorithm can use. It does not generate candidate representations or recalculate whether observations are correct.</p>
+<p><code class="docutils literal notranslate"><span class="pre">FeedbackBuilder</span></code> builds a <code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code> from the candidates of a proposal, the surrogate prediction (when one exists), and the true evaluation result (when one exists).
+The builder does not generate candidate representations or reevaluate the objective; it selects and materializes the values the algorithm’s <code class="docutils literal notranslate"><span class="pre">tell()</span></code> call consumes.</p>
+<p>The build boundary is:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">build</span><span class="p">(</span>
+    <span class="n">candidates</span><span class="p">,</span>
+    <span class="n">prediction</span><span class="p">,</span>
+    <span class="n">evaluation</span><span class="p">,</span>
+    <span class="n">evaluated_indices</span><span class="p">,</span>
+    <span class="n">problem</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">population</span><span class="p">,</span>
+    <span class="n">comparator</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FeedbackResult</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">candidates</span></code> carries candidate IDs, <code class="docutils literal notranslate"><span class="pre">evaluation</span></code> carries true values with their own candidate IDs, and <code class="docutils literal notranslate"><span class="pre">evaluated_indices</span></code> names rows with true results. <code class="docutils literal notranslate"><span class="pre">population</span></code> and <code class="docutils literal notranslate"><span class="pre">comparator</span></code> give the builder access to the working collection and the active comparison when a fallback needs them.</p>
 </section>
-<section id="proposals-and-observations">
-<h2>Proposals and observations<a class="headerlink" href="#proposals-and-observations" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">ProposalBatch</span></code> collects candidates, relations among candidates, and the Feedback quantities they require.
-<code class="docutils literal notranslate"><span class="pre">ObservationBatch</span></code> contains an observation schema and records, representing quantities such as objectives, constraints, features, and costs together with their source and status.
-When the quantities requested by a proposal and provided by an observation batch are available, the proposal can proceed to later Feedback processing.</p>
-</section>
-<section id="feedback-on-the-graph-native-path">
-<h2>Feedback on the graph-native path<a class="headerlink" href="#feedback-on-the-graph-native-path" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">FeedbackBatch</span></code> is the observation batch delivered for one proposal.
-<code class="docutils literal notranslate"><span class="pre">ObservationBatch</span></code> holds the subject, quantity, status, and source of each observation record, while <code class="docutils literal notranslate"><span class="pre">FeedbackBatch</span></code> adds the proposal ID, channel, sequence, and final flag.
-The consumer declares ordering, completion, multiplicity, and grouping in <code class="docutils literal notranslate"><span class="pre">FeedbackContract</span></code>.
-<code class="docutils literal notranslate"><span class="pre">FeedbackBuilder</span></code> is the boundary that projects observations into the dense <code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code> form.</p>
-</section>
-<section id="feedbackresult-on-the-stage-compatibility-path">
-<h2>FeedbackResult on the Stage compatibility path<a class="headerlink" href="#feedbackresult-on-the-stage-compatibility-path" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code> is the dense compatibility data type passed to the Algorithm’s <code class="docutils literal notranslate"><span class="pre">tell</span></code>.
-In this type, <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code> are unique, and the <code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">g</span></code>, <code class="docutils literal notranslate"><span class="pre">cv</span></code>, <code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code>, <code class="docutils literal notranslate"><span class="pre">source</span></code>, and artifacts arrays follow the same row-count and shape rules.
-This constrains row consistency within <code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>; it does not require row order to match an external <code class="docutils literal notranslate"><span class="pre">ObservationBatch</span></code>.</p>
-</section>
-<section id="what-feedback-holds">
-<h2>What Feedback holds<a class="headerlink" href="#what-feedback-holds" title="Link to this heading">#</a></h2>
+<section id="feedbackresult">
+<h2>FeedbackResult<a class="headerlink" href="#feedbackresult" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code> is the dense value passed to <code class="docutils literal notranslate"><span class="pre">Algorithm.tell()</span></code>.
+Each row is identified by <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>; IDs are unique, and <code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">g</span></code>, <code class="docutils literal notranslate"><span class="pre">cv</span></code>, <code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code>, <code class="docutils literal notranslate"><span class="pre">source</span></code>, and <code class="docutils literal notranslate"><span class="pre">artifacts</span></code> follow the same row-count and shape rules.
+<code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code> marks rows with a completed evaluation and <code class="docutils literal notranslate"><span class="pre">source</span></code> records the objective-source code for each row, so later algorithms and training data can distinguish true values from predictions or imputed values.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
-<tr class="row-odd"><th class="head"><p>Type</p></th>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
 <th class="head"><p>Information held</p></th>
-<th class="head"><p>Owning boundary</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ProposalBatch</span></code></p></td>
-<td><p>Proposal ID, candidates, relations among candidates, Feedback requirements, and metadata</p></td>
-<td><p>Proposal side</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code></p></td>
+<td><p>Unique candidate ID for each row</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ObservationBatch</span></code></p></td>
-<td><p>Observation schema and records</p></td>
-<td><p>Evaluation or observation side</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">f</span></code></p></td>
+<td><p>Objective values, shape <code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">n_obj)</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">FeedbackBatch</span></code></p></td>
-<td><p>Proposal ID, observations, channel, completion status, and sequence</p></td>
-<td><p>Delivery side</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">g</span></code></p></td>
+<td><p>Raw constraint values, optional</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code></p></td>
-<td><p>Candidate IDs, objective values, constraint values, evaluated mask, and value sources</p></td>
-<td><p>Algorithm’s tell boundary</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cv</span></code></p></td>
+<td><p>Aggregated constraint violations, optional</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code></p></td>
+<td><p>Boolean mask of rows with a true evaluation</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">source</span></code></p></td>
+<td><p>Objective-source codes aligned with rows</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">artifacts</span></code></p></td>
+<td><p>Optional per-row arrays carried through feedback</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>Each <code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code> row is identified by candidate ID, with <code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code> and <code class="docutils literal notranslate"><span class="pre">source</span></code> kept on the same row.
-This lets later Algorithms and training data distinguish rows filled by predictions from rows directly evaluated.</p>
 </section>
-<section id="true-predicted-and-mixed-feedback">
-<h2>True, predicted, and mixed Feedback<a class="headerlink" href="#true-predicted-and-mixed-feedback" title="Link to this heading">#</a></h2>
+<section id="true-predicted-mixed-and-empty-feedback">
+<h2>True, predicted, mixed, and empty feedback<a class="headerlink" href="#true-predicted-mixed-and-empty-feedback" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">TrueOnlyFeedback</span></code> returns only rows completed by true evaluation.
-<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code> returns the objective prediction channel for all candidates and supports an approximate update when true evaluation is unavailable.
-<code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code> gives priority to true evaluation and fills the remaining rows with objective predictions.</p>
-<p>These three are policies for selecting available observations and placing them in one Feedback result, not functions that decide which value is correct.
+<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code> returns the objective prediction channel for all candidates and requires an <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> channel in the prediction.
+<code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code> gives priority to true evaluation and fills the remaining rows with objective predictions.
+<code class="docutils literal notranslate"><span class="pre">NoFeedback</span></code> returns an empty feedback result.
+<code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback</span></code> wraps another builder and fills missing rows with the comparator’s worst population objective.</p>
+<p>These are policies for selecting available observations and placing them in one <code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>, not functions that decide which value is correct.
 Sources such as <code class="docutils literal notranslate"><span class="pre">true</span></code>, <code class="docutils literal notranslate"><span class="pre">surrogate</span></code>, <code class="docutils literal notranslate"><span class="pre">human</span></code>, and <code class="docutils literal notranslate"><span class="pre">simulator</span></code> remain on the observation side, so later contracts and training data can validate usage conditions.</p>
+</section>
+<section id="policies">
+<h2>Policies<a class="headerlink" href="#policies" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">SelectionPolicy</span></code> orders competing records for the same quantity by source priority, fidelity, sequence, status, and batch index.
+<code class="docutils literal notranslate"><span class="pre">FallbackPolicy</span></code> decides the value, source label, and evaluated mask for a candidate with no usable observation.</p>
 </section>
 <section id="invariants">
 <h2>Invariants<a class="headerlink" href="#invariants" title="Link to this heading">#</a></h2>
-<p>Feedback is responsible for matching subject, candidate ID, proposal relation, sequence, status, source, and completion semantics.
-It does not generate candidate representations or recalculate whether observations are correct.
-Do not prohibit repeated observations for the same candidate ID as a general Feedback invariant; distinguish quantities requested by proposals from those provided by observations, and preserve each value’s source.</p>
-<p><code class="docutils literal notranslate"><span class="pre">ProposalBatch</span></code> and candidates are created when a proposal is made, while <code class="docutils literal notranslate"><span class="pre">ObservationBatch</span></code> is created when evaluation, prediction, or an external observation completes.
-<code class="docutils literal notranslate"><span class="pre">FeedbackBuilder</span></code> matches them immediately before the next Algorithm uses them, and the Runtime passes the result to the next state boundary after collecting asynchronous evaluation.</p>
+<p>Candidate IDs in a <code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code> are unique and aligned across all arrays; a builder that returns misaligned rows raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.
+Do not prohibit repeated observations for the same candidate ID in the observation side; keep the requested quantities and provided quantities distinct, and preserve each value’s source.
+The runtime prevents the same evaluation result from being applied twice while the run advances.</p>
 </section>
 <section id="extending-feedback">
 <h2>Extending Feedback<a class="headerlink" href="#extending-feedback" title="Link to this heading">#</a></h2>
-<p>The Compiler verifies Feedback-related <code class="docutils literal notranslate"><span class="pre">PortContract</span></code>, schema bindings, required services, and lifecycle Feedback.
-The Runtime checks candidate-ID matching, waits for incomplete observations, and prevents the same result from being applied twice.
-An observation whose subject or proposal relation cannot be resolved, a delivery that violates declared ordering or completion contracts, missing requested quantities, or a choice that overwrites true evaluation with a prediction becomes a diagnostic or Feedback construction error.</p>
-<p>When adding a Feedback policy, extend the Builder boundary while preserving observation sources and the evaluated mask.
-For proposal or observation contract changes, see <a class="reference internal" href="../../framework/specs.html"><span class="std std-doc">Specs</span></a> and <a class="reference internal" href="../../framework/compiler.html"><span class="std std-doc">Compiler</span></a>; for the asynchronous application boundary, see <a class="reference internal" href="../../framework/runtime.html"><span class="std std-doc">Runtime</span></a>.
-See the <a class="reference internal" href="../../api/index.html"><span class="std std-doc">API reference</span></a> for public import paths.</p>
+<p>When adding a Feedback policy, subclass <code class="docutils literal notranslate"><span class="pre">FeedbackBuilder</span></code> and implement <code class="docutils literal notranslate"><span class="pre">build()</span></code>, or compose an existing builder with <code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback</span></code>.
+Preserve observation sources and the evaluated mask when selecting values.
+For the asynchronous application boundary, see <a class="reference internal" href="../../framework/runtime.html"><span class="std std-doc">Runtime</span></a>.
+See the <a class="reference internal" href="../../api/feedback.html"><span class="std std-doc">API reference</span></a> for public import paths.</p>
 </section>
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
@@ -680,6 +682,7 @@ See the <a class="reference internal" href="../../api/index.html"><span class="s
 <li><p><a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>: Consumes Feedback with <code class="docutils literal notranslate"><span class="pre">tell()</span></code>.</p></li>
 <li><p><a class="reference internal" href="../execution_and_evaluation/evaluation.html"><span class="std std-doc">Evaluator</span></a>: Produces evaluation results.</p></li>
 <li><p><a class="reference internal" href="optimization_state.html"><span class="std std-doc">OptimizationState</span></a>: Holds execution state.</p></li>
+<li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>: Selects the feedback builder used by a step.</p></li>
 </ul>
 </section>
 <section id="references">
@@ -687,7 +690,13 @@ See the <a class="reference internal" href="../../api/index.html"><span class="s
 <ul class="simple">
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.FeedbackResult.html#saealib.FeedbackResult" title="saealib.FeedbackResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.FeedbackResult</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.FeedbackBuilder.html#saealib.FeedbackBuilder" title="saealib.FeedbackBuilder"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.FeedbackBuilder</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.core.StateView.html#saealib.core.StateView" title="saealib.core.StateView"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.core.StateView</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.TrueOnlyFeedback.html#saealib.TrueOnlyFeedback" title="saealib.TrueOnlyFeedback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.TrueOnlyFeedback</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.PredictedFeedback.html#saealib.PredictedFeedback" title="saealib.PredictedFeedback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PredictedFeedback</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.MixedFeedback.html#saealib.MixedFeedback" title="saealib.MixedFeedback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.MixedFeedback</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.NoFeedback.html#saealib.NoFeedback" title="saealib.NoFeedback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.NoFeedback</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ComparatorWorstFallback.html#saealib.ComparatorWorstFallback" title="saealib.ComparatorWorstFallback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ComparatorWorstFallback</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.feedback.SelectionPolicy.html#saealib.feedback.SelectionPolicy" title="saealib.feedback.SelectionPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.feedback.SelectionPolicy</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.feedback.FallbackPolicy.html#saealib.feedback.FallbackPolicy" title="saealib.feedback.FallbackPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.feedback.FallbackPolicy</span></code></a></p></li>
 </ul>
 </section>
 </section>
@@ -712,11 +721,11 @@ See the <a class="reference internal" href="../../api/index.html"><span class="s
       </div>
     </a>
     <a class="right-next"
-       href="stage.html"
+       href="optimization_state.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Stage</p>
+        <p class="prev-next-title">OptimizationState</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -740,11 +749,9 @@ See the <a class="reference internal" href="../../api/index.html"><span class="s
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#feedback-s-role">Feedback’s role</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#proposals-and-observations">Proposals and observations</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#feedback-on-the-graph-native-path">Feedback on the graph-native path</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#feedbackresult-on-the-stage-compatibility-path">FeedbackResult on the Stage compatibility path</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-feedback-holds">What Feedback holds</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#true-predicted-and-mixed-feedback">True, predicted, and mixed Feedback</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#feedbackresult">FeedbackResult</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#true-predicted-mixed-and-empty-feedback">True, predicted, mixed, and empty feedback</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#policies">Policies</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#invariants">Invariants</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#extending-feedback">Extending Feedback</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#related-components">Related components</a></li>

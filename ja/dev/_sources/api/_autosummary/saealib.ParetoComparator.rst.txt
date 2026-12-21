@@ -16,12 +16,17 @@
 
 
    ~ParetoComparator.__init__
+   ~ParetoComparator.branch
+   ~ParetoComparator.check_problem
    ~ParetoComparator.compare
    ~ParetoComparator.compare_population
    ~ParetoComparator.get_required_attrs
    ~ParetoComparator.prepare_population
    ~ParetoComparator.rank_population
+   ~ParetoComparator.set_params
+   ~ParetoComparator.solve
    ~ParetoComparator.sort_population
+   ~ParetoComparator.take
 
 
 
@@ -32,6 +37,12 @@
 
 
 .. automethod:: saealib.ParetoComparator.__init__
+
+
+.. automethod:: saealib.ParetoComparator.branch
+
+
+.. automethod:: saealib.ParetoComparator.check_problem
 
 
 .. automethod:: saealib.ParetoComparator.compare
@@ -49,7 +60,16 @@
 .. automethod:: saealib.ParetoComparator.rank_population
 
 
+.. automethod:: saealib.ParetoComparator.set_params
+
+
+.. automethod:: saealib.ParetoComparator.solve
+
+
 .. automethod:: saealib.ParetoComparator.sort_population
+
+
+.. automethod:: saealib.ParetoComparator.take
 
 
 

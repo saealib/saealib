@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>サロゲート管理 &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>サロゲート管理 &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -508,7 +508,7 @@
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">サロゲート管理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="acquisition_functions.html">AcquisitionFunction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -522,7 +522,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">診断と観測</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">フィードバック</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -592,45 +591,24 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>サロゲート管理<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><a class="reference internal" href="surrogate.html"><span class="std std-doc">Surrogate</span></a>がfit/predictだけを扱うのに対し、<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>はモデルのフィットとバッチ予測を協調させます。オプティマイザに設定した獲得関数が、返された予測をスコア化します。</p>
-<p><code class="docutils literal notranslate"><span class="pre">Optimizer.set_surrogate_manager()</span></code>は、<code class="docutils literal notranslate"><span class="pre">Optimizer.set_surrogate()</span></code>（<a class="reference internal" href="surrogate.html"><span class="std std-doc">Surrogate</span></a>を<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>でラップする簡易版）とは別のトップレベル差し替え点です。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><a class="reference internal" href="surrogate.html"><span class="std std-doc">Surrogate</span></a>がfit/predictだけを扱うのに対し、<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>はモデルのフィットとバッチ予測を協調させます。オプティマイザに渡したacquisitionが、返された予測をスコア化します。</p>
+<p>マネージャーは<code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">surrogate=manager)</span></code>で渡すか、実行時に<code class="docutils literal notranslate"><span class="pre">ReplaceComponent(&quot;strategy.surrogate_manager&quot;,</span> <span class="pre">manager)</span></code>で置き換えます。
+<code class="docutils literal notranslate"><span class="pre">surrogate=</span></code>に素の<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>を渡すと、問題向けの既定マネージャーで包まれます。学習データや精度評価を選ぶ場合はマネージャーを渡します。</p>
 <section id="surrogatemanager">
 <h2>SurrogateManagerの役割<a class="headerlink" href="#surrogatemanager" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>の抽象メソッドは<code class="docutils literal notranslate"><span class="pre">predict()</span></code>です。フィットと世代フックには既定実装があります。</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">predict(candidates_x,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">refit=True,</span> <span class="pre">ctx)</span> <span class="pre">-&gt;</span> <span class="pre">SurrogatePrediction</span></code></strong>（抽象メソッド）：候補を予測します。<code class="docutils literal notranslate"><span class="pre">refit=True</span></code>（既定値）の場合は、予測前にサロゲートを再学習します。</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">fit(archive,</span> <span class="pre">*,</span> <span class="pre">ctx)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code></strong>：既定では何もしません。アーカイブが変化しない場合に、<code class="docutils literal notranslate"><span class="pre">predict(...,</span> <span class="pre">refit=False)</span></code>を連続して呼び出す前に1回だけ呼ぶ事前フィット用フックです。</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">last_accuracy:</span> <span class="pre">SurrogateAccuracy</span> <span class="pre">|</span> <span class="pre">None</span></code></strong>（クラス属性）：直近の<code class="docutils literal notranslate"><span class="pre">fit</span></code>が計算した精度指標。詳細は<a class="reference internal" href="surrogate_switching.html"><span class="std std-doc">サロゲート精度評価と動的切り替え</span></a>で扱います。</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">on_generation_end(gen,</span> <span class="pre">archive,</span> <span class="pre">ctx=None)</span></code></strong> / <strong><code class="docutils literal notranslate"><span class="pre">with_on_generation_end(fn)</span></code></strong>：世代末フック。同じくコピー＋チェーン方式で拡張できます。</p>
-<p>二つの境界で受け取る値と返す値は次のとおりです。</p>
-<div class="pst-scrollable-table-container"><table class="table">
-<thead>
-<tr class="row-odd"><th class="head"><p>境界</p></th>
-<th class="head"><p>受け取る値</p></th>
-<th class="head"><p>返す値</p></th>
-<th class="head"><p>主な利用者</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>Stage互換境界</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">archive</span></code>、<code class="docutils literal notranslate"><span class="pre">candidates_x:</span> <span class="pre">np.ndarray</span></code>、<code class="docutils literal notranslate"><span class="pre">ctx</span></code>、<code class="docutils literal notranslate"><span class="pre">refit</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>、fit の完了状態</p></td>
-<td><p>互換Stage、逐次互換ランタイム</p></td>
-</tr>
-<tr class="row-odd"><td><p>graph-native境界</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>、<code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code>、<code class="docutils literal notranslate"><span class="pre">FeatureBatch</span></code>、宣言済みサービス</p></td>
-<td><p>Surrogateがフィット・予測できる特徴と予測結果</p></td>
-<td><p>コンポーネント、Compiler、構造化ランタイム</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>Stage互換経路の現行vector形式のManager APIでは、<code class="docutils literal notranslate"><span class="pre">fit(archive,</span> <span class="pre">*,</span> <span class="pre">ctx)</span></code>と<code class="docutils literal notranslate"><span class="pre">predict(candidates_x:</span> <span class="pre">np.ndarray,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">refit=True,</span> <span class="pre">ctx)</span> <span class="pre">-&gt;</span> <span class="pre">SurrogatePrediction</span></code>を使います。現行APIには、<code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">accuracy_evaluator=None)</span></code>、<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">accuracy_evaluator=None)</span></code>、<code class="docutils literal notranslate"><span class="pre">PairwiseSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">n_ref=10)</span></code>などのコンストラクタも含まれます。
-構造化ランタイムでは、Surrogateの入力境界は<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span> <span class="pre">→</span> <span class="pre">FeatureEncoder</span> <span class="pre">→</span> <span class="pre">FeatureBatch</span> <span class="pre">→</span> <span class="pre">Surrogate</span></code>です。
-<code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code>は<code class="docutils literal notranslate"><span class="pre">saealib.space.services</span></code>で定義される<code class="docutils literal notranslate"><span class="pre">Protocol</span></code>で、<code class="docutils literal notranslate"><span class="pre">SearchSpace.services</span></code>のサービスとして解決されます。
-このエンコーダは意味変換を行い、Surrogateが学習できる特徴を決めます。
-実行準備は、選択した戦略が<code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code>を使う場合にエンコーダを選びます。<code class="docutils literal notranslate"><span class="pre">VectorSpace</span></code>は恒等エンコーディングを既定にし、選択元と理由をINFOで報告します。<code class="docutils literal notranslate"><span class="pre">PermutationSpace</span></code>と<code class="docutils literal notranslate"><span class="pre">SequenceSpace</span></code>は組み込みの既定エンコーダを使い、エンコーディングがサロゲートの学習対象を決めることを示して、明示選択を勧めるWARNINGを報告します。このWARNINGは実行を妨げません。
+<p><code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>は、学習データ、フィット、予測、精度報告を協調させます。</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">fit(archive,</span> <span class="pre">*,</span> <span class="pre">population=None,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None,</span> <span class="pre">progress=None)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code></strong>：現在のアーカイブと作業用Populationに対してサロゲートをフィットします。
+戦略が一連の予測呼び出しの前に呼びます。</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">predict(candidates_x,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">refit=True,</span> <span class="pre">population=None,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None,</span> <span class="pre">progress=None)</span> <span class="pre">-&gt;</span> <span class="pre">SurrogatePrediction</span></code></strong>：候補を予測します。
+<code class="docutils literal notranslate"><span class="pre">refit=True</span></code>（既定値）では予測前にサロゲートを再学習し、<code class="docutils literal notranslate"><span class="pre">refit=False</span></code>ではアーカイブが変わっていないときに直近の学習済みモデルを再利用します。</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">last_accuracy:</span> <span class="pre">SurrogateAccuracy</span> <span class="pre">|</span> <span class="pre">None</span></code></strong>：直近のfitまたはpredictが計算した精度指標です。詳細は<a class="reference internal" href="surrogate_switching.html"><span class="std std-doc">サロゲート精度評価と動的切り替え</span></a>で扱います。
+クラス属性<code class="docutils literal notranslate"><span class="pre">reports_surrogate_accuracy</span></code>は、マネージャーがこの値を公開するかを宣言します。</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">on_generation_end(gen,</span> <span class="pre">archive)</span></code></strong>：世代末フックです。既定実装は何もしません。独自マネージャーがオーバーライドできます。</p>
+<p>マネージャーは、結び付けられた<code class="docutils literal notranslate"><span class="pre">Problem.space</span></code>と戦略の任意の<code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code>から特徴入力を受け取ります。
+<code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code>は<code class="docutils literal notranslate"><span class="pre">saealib.space.FeatureEncoder</span></code>として公開される<code class="docutils literal notranslate"><span class="pre">Protocol</span></code>で、<code class="docutils literal notranslate"><span class="pre">SearchSpace.services</span></code>のサービスとして解決されます。
+実行準備は、準備済みの戦略が<code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code>を使う場合にエンコーダを選びます。<code class="docutils literal notranslate"><span class="pre">VectorSpace</span></code>は恒等エンコーディングを既定にし、選択元と理由をINFOで報告します。<code class="docutils literal notranslate"><span class="pre">PermutationSpace</span></code>と<code class="docutils literal notranslate"><span class="pre">SequenceSpace</span></code>は組み込みの既定エンコーダを使い、エンコーディングがサロゲートの学習対象を決めることを示して、明示選択を勧めるWARNINGを報告します。このWARNINGは実行を妨げません。
 <code class="docutils literal notranslate"><span class="pre">SearchSpace.services</span></code>に明示されたエンコーダは既定より優先され、既定選択の診断は出ません。<code class="docutils literal notranslate"><span class="pre">ObjectSpace</span></code>と独自の空間はエンコーダを自動で補わないため、必要な戦略を使う場合は空間が提供します。
-診断ストリームは<code class="docutils literal notranslate"><span class="pre">optimizer.contract_diagnostics()</span></code>で確認できます。<code class="docutils literal notranslate"><span class="pre">optimizer.validate()</span></code>の後は<code class="docutils literal notranslate"><span class="pre">optimizer.last_contract_diagnostics</span></code>にも診断が残ります。<code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code>が返すのはERRORだけなので、INFOとWARNINGは診断ストリームで確認してください。</p>
+診断ストリームは<code class="docutils literal notranslate"><span class="pre">optimizer.diagnose()</span></code>で確認できます。<code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code>が返すのはERRORだけなので、INFOとWARNINGは診断ストリームで確認してください。</p>
 </section>
 <section id="id2">
 <h2>組み込みSurrogateManager<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
@@ -658,12 +636,12 @@
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">accuracy_evaluator=None)</span></code>は、<code class="docutils literal notranslate"><span class="pre">training_set</span></code>省略時に<code class="docutils literal notranslate"><span class="pre">ArchiveObjectiveSet()</span></code>が使われます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">accuracy_evaluator=None)</span></code>は、<code class="docutils literal notranslate"><span class="pre">training_set</span></code>省略時に<code class="docutils literal notranslate"><span class="pre">KNNObjectiveSet(n_neighbors=50)</span></code>が使われます。<code class="docutils literal notranslate"><span class="pre">n_neighbors</span></code>は<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>自体のコンストラクタ引数ではなく、既定の<code class="docutils literal notranslate"><span class="pre">training_set</span></code>が持つパラメータです。候補間で同一の<code class="docutils literal notranslate"><span class="pre">surrogate</span></code>インスタンスを使い回して再フィットする実装のため、スレッドセーフではありません。</p>
-<p><code class="docutils literal notranslate"><span class="pre">CompositeSurrogateManager(managers)</span></code>は各名前付きマネージャーの<code class="docutils literal notranslate"><span class="pre">predict()</span></code>を呼び出し、複数チャンネルの<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>を返します。<code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>を使うとチャンネルごとに取得関数を評価し、結果のスコア配列を<code class="docutils literal notranslate"><span class="pre">product_combine</span></code>または<code class="docutils literal notranslate"><span class="pre">rank_weighted_combine(weights=None)</span></code>で組み合わせられます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">CompositeSurrogateManager(managers)</span></code>は各名前付きマネージャーの<code class="docutils literal notranslate"><span class="pre">predict()</span></code>を呼び出し、複数チャンネルの<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>を返します。<code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>を使うとチャンネルごとにacquisitionを評価し、結果のスコア配列を<code class="docutils literal notranslate"><span class="pre">product_combine</span></code>または<code class="docutils literal notranslate"><span class="pre">rank_weighted_combine(weights=None)</span></code>で組み合わせられます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">PairwiseSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">n_ref=10)</span></code>は、<code class="docutils literal notranslate"><span class="pre">training_set</span></code>省略時に<code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet()</span></code>が使われます。</p>
 <p>各マネージャーの<code class="docutils literal notranslate"><span class="pre">training_set</span></code>/<code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code>引数の詳細は、それぞれ<a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>と<a class="reference internal" href="surrogate_switching.html"><span class="std std-doc">サロゲート精度評価と動的切り替え</span></a>を参照してください。</p>
-<section id="id3">
-<h3>アーカイブベースの取得関数<a class="headerlink" href="#id3" title="Link to this heading">#</a></h3>
-<p>これらの取得関数は候補の幾何学的な特徴をアーカイブと直接比較してスコア化するため、サロゲートの予測を必要としません。</p>
+<section id="acquisition">
+<h3>アーカイブベースのacquisition<a class="headerlink" href="#acquisition" title="Link to this heading">#</a></h3>
+<p>これらのacquisitionは候補の幾何学的な特徴をアーカイブと直接比較してスコア化するため、サロゲートの予測を必要としません。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>クラス</p></th>
@@ -689,11 +667,12 @@
 </div>
 </section>
 </section>
-<section id="id4">
-<h2>SurrogateManagerとアーカイブベースの取得関数の拡張<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
-<p>独自の予測方式が必要な場合は<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">predict()</span></code>を実装します。独自のアーカイブベース基準が必要な場合は<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>を継承して評価契約を実装します。</p>
+<section id="surrogatemanageracquisition">
+<h2>SurrogateManagerとアーカイブベースacquisitionの拡張<a class="headerlink" href="#surrogatemanageracquisition" title="Link to this heading">#</a></h2>
+<p>独自の予測方式が必要な場合は<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>を継承し、アーカイブと特徴入力に応じて<code class="docutils literal notranslate"><span class="pre">predict()</span></code>と<code class="docutils literal notranslate"><span class="pre">fit()</span></code>を実装します。
+独自のアーカイブベース基準が必要な場合は<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>を継承し、<code class="docutils literal notranslate"><span class="pre">prepare()</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>を実装します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">AcquisitionFunction</span><span class="p">,</span> <span class="n">AcquisitionResult</span><span class="p">,</span> <span class="n">OptimizationState</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">AcquisitionFunction</span><span class="p">,</span> <span class="n">AcquisitionResult</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ConstantAcquisition</span><span class="p">(</span><span class="n">AcquisitionFunction</span><span class="p">):</span>
@@ -704,26 +683,27 @@
         <span class="n">candidates_x</span><span class="p">,</span>
         <span class="n">prediction</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">,</span>
+        <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">prepared</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">progress</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="k">return</span> <span class="n">AcquisitionResult</span><span class="p">(</span><span class="n">scores</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">)))</span>
 </pre></div>
 </div>
 </section>
-<section id="id5">
-<h2>関連コンポーネント<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<section id="id3">
+<h2>関連コンポーネント<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="surrogate.html"><span class="std std-doc">Surrogate</span></a>：<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>が協調させるfit/predictの実体</p></li>
 <li><p><a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>：各<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>が学習データの抽出に使う</p></li>
-<li><p><a class="reference internal" href="acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>：<code class="docutils literal notranslate"><span class="pre">AcquisitionStage</span></code>で予測をスコア化する</p></li>
+<li><p><a class="reference internal" href="acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>：スコアリング戦略で予測をスコア化する</p></li>
 <li><p><a class="reference internal" href="surrogate_switching.html"><span class="std std-doc">サロゲート精度評価と動的切り替え</span></a>：<code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code>/<code class="docutils literal notranslate"><span class="pre">last_accuracy</span></code>の詳細</p></li>
-<li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>：<code class="docutils literal notranslate"><span class="pre">SurrogatePredictStage</span></code>と<code class="docutils literal notranslate"><span class="pre">AcquisitionStage</span></code>を組み立てる</p></li>
+<li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>：候補生成、スコアリング、評価計画を構成する</p></li>
 </ul>
 </section>
-<section id="id6">
-<h2>参照<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
+<section id="id4">
+<h2>参照<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.SurrogateManager.html#saealib.SurrogateManager" title="saealib.SurrogateManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SurrogateManager</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.GlobalSurrogateManager.html#saealib.GlobalSurrogateManager" title="saealib.GlobalSurrogateManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.GlobalSurrogateManager</span></code></a></p></li>
@@ -788,12 +768,12 @@
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#surrogatemanager">SurrogateManagerの役割</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">組み込みSurrogateManager</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">アーカイブベースの取得関数</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#acquisition">アーカイブベースのacquisition</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">SurrogateManagerとアーカイブベースの取得関数の拡張</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">関連コンポーネント</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">参照</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#surrogatemanageracquisition">SurrogateManagerとアーカイブベースacquisitionの拡張</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">関連コンポーネント</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">参照</a></li>
 </ul>
   </nav></div>
 

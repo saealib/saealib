@@ -16,8 +16,12 @@
 
 
    ~ConstraintObjectiveSet.__init__
+   ~ConstraintObjectiveSet.branch
    ~ConstraintObjectiveSet.build
-   ~ConstraintObjectiveSet.contract
+   ~ConstraintObjectiveSet.check_problem
+   ~ConstraintObjectiveSet.set_params
+   ~ConstraintObjectiveSet.solve
+   ~ConstraintObjectiveSet.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.ConstraintObjectiveSet.__init__
 
 
+.. automethod:: saealib.ConstraintObjectiveSet.branch
+
+
 .. automethod:: saealib.ConstraintObjectiveSet.build
 
 
-.. automethod:: saealib.ConstraintObjectiveSet.contract
+.. automethod:: saealib.ConstraintObjectiveSet.check_problem
+
+
+.. automethod:: saealib.ConstraintObjectiveSet.set_params
+
+
+.. automethod:: saealib.ConstraintObjectiveSet.solve
+
+
+.. automethod:: saealib.ConstraintObjectiveSet.take
 
 
 

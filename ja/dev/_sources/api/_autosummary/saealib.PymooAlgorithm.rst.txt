@@ -17,9 +17,12 @@
 
    ~PymooAlgorithm.__init__
    ~PymooAlgorithm.ask
-   ~PymooAlgorithm.contract
-   ~PymooAlgorithm.create_pareto_archive
+   ~PymooAlgorithm.branch
+   ~PymooAlgorithm.check_problem
    ~PymooAlgorithm.get_required_attrs
+   ~PymooAlgorithm.set_params
+   ~PymooAlgorithm.solve
+   ~PymooAlgorithm.take
    ~PymooAlgorithm.tell
 
 
@@ -36,13 +39,22 @@
 .. automethod:: saealib.PymooAlgorithm.ask
 
 
-.. automethod:: saealib.PymooAlgorithm.contract
+.. automethod:: saealib.PymooAlgorithm.branch
 
 
-.. automethod:: saealib.PymooAlgorithm.create_pareto_archive
+.. automethod:: saealib.PymooAlgorithm.check_problem
 
 
 .. automethod:: saealib.PymooAlgorithm.get_required_attrs
+
+
+.. automethod:: saealib.PymooAlgorithm.set_params
+
+
+.. automethod:: saealib.PymooAlgorithm.solve
+
+
+.. automethod:: saealib.PymooAlgorithm.take
 
 
 .. automethod:: saealib.PymooAlgorithm.tell

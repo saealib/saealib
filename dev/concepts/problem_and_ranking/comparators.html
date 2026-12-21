@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Comparator &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Comparator &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -523,7 +523,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">Diagnostics and observation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -594,9 +593,9 @@
   <section class="tex2jax_ignore mathjax_ignore" id="comparator">
 <h1>Comparator<a class="headerlink" href="#comparator" title="Link to this heading">#</a></h1>
 <div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> delegates deciding the relative superiority of solutions to <code class="docutils literal notranslate"><span class="pre">Comparator</span></code>, a swappable top-level component.
-Pass it with <code class="docutils literal notranslate"><span class="pre">Optimizer.set_comparator()</span></code>.</p>
+Pass it with <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code> or replace it at runtime with <code class="docutils literal notranslate"><span class="pre">ReplaceComponent(&quot;comparator&quot;,</span> <span class="pre">comparator)</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">HypervolumeComparator</span>
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
@@ -607,20 +606,25 @@ Pass it with <code class="docutils literal notranslate"><span class="pre">Optimi
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="mf">0.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">set_comparator</span><span class="p">(</span><span class="n">HypervolumeComparator</span><span class="p">())</span>
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">comparator</span> <span class="ow">is</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">comparator</span><span class="p">)</span>  <span class="c1"># True</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">comparator</span><span class="o">=</span><span class="n">HypervolumeComparator</span><span class="p">(),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">5</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">state</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">comparator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>The comparator is an optimizer binding slot, not part of the problem.
 When no comparator is set, <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> selects one from the number of objectives (<code class="docutils literal notranslate"><span class="pre">SingleObjectiveComparator</span></code> when <code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">==</span> <span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code> when <code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>) and records that origin as a framework default; a comparator set explicitly always wins.
 The comparator receives the problem’s <code class="docutils literal notranslate"><span class="pre">direction</span></code> when it enters the slot if its own <code class="docutils literal notranslate"><span class="pre">direction</span></code> is unset.
-A comparator whose direction, per-objective weights, or reference points do not match the problem’s objective count is reported by <code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code> or <code class="docutils literal notranslate"><span class="pre">contract_diagnostics()</span></code> with diagnostic codes <code class="docutils literal notranslate"><span class="pre">direction_length_mismatch</span></code>, <code class="docutils literal notranslate"><span class="pre">objective_count_mismatch</span></code>, and <code class="docutils literal notranslate"><span class="pre">reference_points_dimension_mismatch</span></code>.
+A comparator whose direction, per-objective weights, or reference points do not match the problem’s objective count is reported by <code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code> or <code class="docutils literal notranslate"><span class="pre">Optimizer.diagnose()</span></code> with diagnostic codes <code class="docutils literal notranslate"><span class="pre">direction_length_mismatch</span></code>, <code class="docutils literal notranslate"><span class="pre">objective_count_mismatch</span></code>, and <code class="docutils literal notranslate"><span class="pre">reference_points_dimension_mismatch</span></code>.
 During a run every component reads the active comparator through <code class="docutils literal notranslate"><span class="pre">state.comparator</span></code>, so the epsilon threshold a constraint handler writes each generation reaches the same object the search orders solutions with.</p>
 <p><code class="docutils literal notranslate"><span class="pre">Problem(comparator=...)</span></code> and <code class="docutils literal notranslate"><span class="pre">Problem(eps_obj=...)</span></code> are deprecated.
 A comparator passed to <code class="docutils literal notranslate"><span class="pre">Problem</span></code> emits a <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> and is adopted as an explicit optimizer comparator; <code class="docutils literal notranslate"><span class="pre">eps_obj</span></code> only seeds the default comparator’s tolerance.
-A <code class="docutils literal notranslate"><span class="pre">Problem</span></code> still exposes the default comparator it derives from its objective count, and <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> uses it when a state is created or loaded without an optimizer; resume a run with <code class="docutils literal notranslate"><span class="pre">Optimizer.run_from()</span></code> or <code class="docutils literal notranslate"><span class="pre">Optimizer.iterate_from()</span></code> to keep using that optimizer’s comparator.</p>
-<p>Islands each keep their own comparator: the default is created per <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>, so two islands do not share one. A comparator instance passed to <code class="docutils literal notranslate"><span class="pre">set_comparator()</span></code> on several islands stays shared deliberately, and because the runtime writes the handler threshold into that instance, sharing one across islands with different handlers is not recommended.</p>
+A <code class="docutils literal notranslate"><span class="pre">Problem</span></code> still exposes the default comparator it derives from its objective count, while the run uses the comparator resolved for its Optimizer.</p>
+<p>Islands each keep their own comparator: the default is created per <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>, so two islands do not share one. A comparator instance passed to the <code class="docutils literal notranslate"><span class="pre">comparator</span></code> argument of several Optimizers stays shared deliberately, and because the runtime writes the handler threshold into that instance, sharing one across islands with different handlers is not recommended.</p>
 <section id="comparator-s-role">
 <h2>Comparator’s role<a class="headerlink" href="#comparator-s-role" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Comparator</span></code> has four abstract methods, including <code class="docutils literal notranslate"><span class="pre">__init__</span></code> itself.</p>
@@ -718,9 +722,8 @@ See <a class="reference internal" href="../../api/utils.html"><span class="std s
 <section id="comparators-using-reference-points">
 <h3>Comparators using reference points<a class="headerlink" href="#comparators-using-reference-points" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">NSGA3Comparator(reference_points,</span> <span class="pre">direction=None,</span> <span class="pre">*,</span> <span class="pre">...)</span></code> requires <code class="docutils literal notranslate"><span class="pre">reference_points</span></code> (<code class="docutils literal notranslate"><span class="pre">shape</span> <span class="pre">(n_ref,</span> <span class="pre">n_obj)</span></code>, points on the unit simplex).
-Normally, you pass points generated uniformly via <code class="docutils literal notranslate"><span class="pre">saealib.utils.weight_vectors.uniform_weight_vectors(n_obj,</span> <span class="pre">n_divisions)</span></code>.
-The <code class="docutils literal notranslate"><span class="pre">rng</span></code> property is lazily generated; during an <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> run, <code class="docutils literal notranslate"><span class="pre">Runner</span></code> injects a random number generator spawned from <code class="docutils literal notranslate"><span class="pre">ctx.rng</span></code>.
-This internal rng is not included when a checkpoint is saved, and is re-spawned on resume.</p>
+Normally, you pass points generated uniformly via <code class="docutils literal notranslate"><span class="pre">saealib.uniform_weight_vectors(n_obj,</span> <span class="pre">n_divisions)</span></code>.
+Pass <code class="docutils literal notranslate"><span class="pre">seed=</span></code> to control the random stream used for niche tie-breaking; when omitted, the run provides a stream.</p>
 <p>Unlike <code class="docutils literal notranslate"><span class="pre">NSGA3Comparator</span></code>, <code class="docutils literal notranslate"><span class="pre">RNSGA2Comparator(reference_points,</span> <span class="pre">epsilon=0.001,</span> <span class="pre">direction=None,</span> <span class="pre">*,</span> <span class="pre">...)</span></code> doesn’t require the reference points to lie on the unit simplex — you can specify the objective values you actually want (an aspiration point) directly.
 <code class="docutils literal notranslate"><span class="pre">epsilon</span></code> is the radius of the ε-clearing that thins out solutions close to the same reference point.</p>
 <p><code class="docutils literal notranslate"><span class="pre">EpsilonDominanceComparator(eps,</span> <span class="pre">mode=&quot;additive&quot;,</span> <span class="pre">direction=None,</span> <span class="pre">*,</span> <span class="pre">...)</span></code> is a thin wrapper that simply swaps <code class="docutils literal notranslate"><span class="pre">ParetoComparator</span></code>’s <code class="docutils literal notranslate"><span class="pre">dominator</span></code> for an <a class="reference internal" href="dominance.html"><span class="std std-doc">EpsilonDominator</span></a>.</p>

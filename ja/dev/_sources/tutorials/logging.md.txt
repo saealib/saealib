@@ -5,22 +5,23 @@ page_type: guide
 
 # 進捗のログ記録
 
-標準の `logging` モジュールで最適化の進捗を記録します。
+標準の`logging`モジュールで最適化の進捗を記録します。
 
 :::{admonition} このページでできるようになること
 :class: tip
 
-このページを終えると、Python標準の `logging` モジュールで進捗、警告、独自イベントを記録できるようになります。
+このページを終えると、Python標準の`logging`モジュールで進捗、警告、独自イベントを記録できるようになります。
 :::
 
-基本的な最適化の実行は [高レベルAPI](highlevel_api.md) を使い、世代単位の構成まで調整する場合は [低レベルAPI](lowlevel_api.md) を参照してください。
+基本的な最適化の実行は[高レベルAPI](highlevel_api.md)を使い、世代単位の構成まで調整する場合は[低レベルAPI](lowlevel_api.md)を参照してください。
 このページでは、標準loggingの出力先とログレベルを設定し、組み込み・独自のイベントを記録する方法を扱います。
 
 ## 既定のログ動作を使う
 
-`Optimizer` は各世代の開始時に進捗を記録するハンドラ（`logging_generation`）を登録しますが、`minimize`/`maximize` の `verbose=True`（既定値）の場合に限られます。
+`Optimizer.create_runtime()`は、実行の`CallbackManager`に`GenerationStartEvent`向けの`logging_generation`を登録します。
+`minimize`/`maximize`は`verbose=True`（既定値）のときにそれを残し、`verbose=False`のときに登録を外します。
 
-ただし、このハンドラは `logging.getLogger(__name__).info(...)` を呼ぶだけなので、Pythonの `logging` モジュールでINFOレベルの出力を有効にしない限り何も表示されません。
+ただし、このハンドラーは`logging.getLogger(__name__).info(...)`を呼ぶだけなので、Pythonの`logging`モジュールでINFOレベルの出力を有効にしない限り何も表示されません。
 
 ```python
 import numpy as np
@@ -39,7 +40,7 @@ result = minimize(
 )
 ```
 
-進捗を表示するには、`logging.basicConfig` でINFOレベルを有効にします。
+進捗を表示するには、`logging.basicConfig`でINFOレベルを有効にします。
 
 ```python
 import logging
@@ -54,9 +55,9 @@ result = minimize(
 # ...
 ```
 
-`logging_generation` は目的数に応じて記録内容を切り替えます。単目的では最良の目的値を記録し、多目的では最初の非劣フロントのサイズと目的ごとの値の範囲を記録します。
+`logging_generation`は目的数に応じて記録内容を切り替えます。単目的では最良目的値を記録し、多目的では最初の非劣フロントのサイズと目的ごとの値の範囲を記録します。
 
-進捗をまったく記録しない場合は、`verbose=False` を指定してハンドラの登録を停止します。
+進捗をまったく記録したくない場合は、`verbose=False`を指定してハンドラーを登録しないようにします。
 
 ```python
 result = minimize(
@@ -70,7 +71,7 @@ result = minimize(
 )
 ```
 
-## 進捗をファイルへ書き込む
+## 進捗をファイルへ書く
 
 `saealib`ロガーに`FileHandler`を追加すると、進捗をファイルへ書き出せます。
 
@@ -91,45 +92,45 @@ result = minimize(
 
 ## 多目的問題のハイパーボリュームを記録する
 
-多目的問題では、`logging_generation_hv(reference_point)` が返すハンドラを登録すると、各世代のハイパーボリュームを記録します。
+多目的問題では、`logging_generation_hv(reference_point)`が返すハンドラーを登録すると、世代ごとのハイパーボリュームを記録します。
 
 ```python
 import numpy as np
 from saealib import (
-    Optimizer,
-    Termination,
-    max_fe,
     GenerationStartEvent,
+    Optimizer,
     logging_generation,
     logging_generation_hv,
+    max_fe,
 )
 from saealib.benchmarks import zdt1
 
 problem = zdt1(n_var=5)
-optimizer = Optimizer(problem, seed=0).set_termination(Termination(max_fe(200)))
+optimizer = Optimizer(problem, termination=max_fe(200))
 
-# remove the default logging_generation and swap in the HV-based one
-optimizer.cbmanager.unregister(GenerationStartEvent, logging_generation)
-optimizer.cbmanager.register(
-    GenerationStartEvent, logging_generation_hv(reference_point=np.array([1.1, 1.1]))
-)
-
-ctx = optimizer.run()
+with optimizer.create_runtime(seed=0) as runtime:
+    # remove the default logging_generation and swap in the HV-based one
+    runtime.callbacks.unregister(GenerationStartEvent, logging_generation)
+    runtime.callbacks.register(
+        GenerationStartEvent,
+        logging_generation_hv(reference_point=np.array([1.1, 1.1])),
+    )
+    runtime.run()
 # Generation 0. fe: 25. HV: 0.612345
 # ...
 ```
 
-最小化の規約では、`reference_point` は各目的で達成可能な最良値より大きい値にします。
+最小化の慣例に従い、`reference_point`は各目的で達成可能な最良値より大きい値にします。
 
-## warningレベルのログを扱う
+## 警告レベルのログを扱う
 
-一部のコンポーネントは `logger.warning(...)` で数値上の問題を記録します。
+一部のコンポーネントは数値的な問題を`logger.warning(...)`で記録します。
 
-たとえば `RBFSurrogate` は、カーネル行列の条件が悪くなったときに警告を発します。
+たとえば`RBFSurrogate`は、カーネル行列の条件数が悪化すると警告を出します。
 
-saealibは独自の出力ハンドラを構成しません。出力を生成しない`NullHandler`だけをインストールします。
+saealibは出力ハンドラーを自分で設定せず、`NullHandler`だけを登録するため、既定では何も出力されません。
 
-警告などの`saealib`ログを表示したい場合は、Pythonの`logging`モジュールを自分で構成します。たとえばWARNINGレベルのログを有効にすると、`RBFSurrogate`によるカーネル行列の悪条件警告が表示されます。
+警告やその他の`saealib`ログを表示するには、Pythonの`logging`モジュールを自分で設定します。たとえばWARNINGレベルを有効にすると、`RBFSurrogate`の条件数警告が表示されます。
 
 ```python
 import logging
@@ -142,13 +143,13 @@ surrogate = RBFSurrogate(kernel=GaussianKernel(length_scale=1.0), solver="solve"
 surrogate.fit(np.array([[0.0], [0.0], [0.0]]), np.array([1.0, 2.0, 3.0]))
 ```
 
-## 独自のログ記録を追加する
+## 独自のログを追加する
 
-`logging_generation`/`logging_generation_hv` と異なる内容を記録したい場合は、`CallbackManager` に独自のハンドラを登録します。
+`logging_generation`/`logging_generation_hv`が記録する以外の内容を記録したい場合は、独自のハンドラーを`runtime.callbacks`に登録します。
 
-仕組みの詳細は [CallbackManager](../concepts/observation_and_state/callbacks.md) を参照してください。
+仕組みの詳細は[CallbackManager](../concepts/observation_and_state/callbacks.md)を参照してください。
 
-## 関連コンセプトと参考情報
+## 関連するConceptとReference
 
 - {py:func}`saealib.logging_generation` / {py:func}`saealib.logging_generation_hv`
 - {py:class}`saealib.CallbackManager` / {py:class}`saealib.GenerationStartEvent`

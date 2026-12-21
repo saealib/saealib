@@ -1,0 +1,31 @@
+﻿saealib.PostEvaluationRequestEvent
+==================================
+
+.. currentmodule:: saealib
+
+.. autoclass:: PostEvaluationRequestEvent
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~PostEvaluationRequestEvent.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.PostEvaluationRequestEvent.__init__
+
+
+

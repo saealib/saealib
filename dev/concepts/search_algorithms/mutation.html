@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Mutation &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Mutation &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -521,7 +521,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">Diagnostics and observation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -647,7 +646,7 @@ The basic decision is: choose <code class="docutils literal notranslate"><span c
 <code class="docutils literal notranslate"><span class="pre">MutationGaussian</span></code> specifies the perturbation magnitude directly via <code class="docutils literal notranslate"><span class="pre">sigma</span></code>, whereas <code class="docutils literal notranslate"><span class="pre">MutationPolynomial</span></code> specifies the concentration of the perturbation via <code class="docutils literal notranslate"><span class="pre">eta</span></code> (the distribution index), with the perturbation width relative to the value range determined automatically.
 <code class="docutils literal notranslate"><span class="pre">MutationIntegerUniform</span></code> and <code class="docutils literal notranslate"><span class="pre">MutationCategorical</span></code> merely share a common private implementation for how the random number is generated (replacement with a uniform random integer within the value range), but are treated as separate classes in the public API.</p>
 <p>For problems where design variables mix integer and categorical variables, <code class="docutils literal notranslate"><span class="pre">GA</span></code> uses a different <code class="docutils literal notranslate"><span class="pre">Mutation</span></code> instance per variable type.
-If the <code class="docutils literal notranslate"><span class="pre">GA</span></code> constructor’s <code class="docutils literal notranslate"><span class="pre">integer_mutation</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_mutation</span></code> arguments are omitted, <code class="docutils literal notranslate"><span class="pre">MutationIntegerUniform</span></code>/<code class="docutils literal notranslate"><span class="pre">MutationCategorical</span></code> are supplied automatically (with <code class="docutils literal notranslate"><span class="pre">prob_var</span></code> inherited from the continuous-variable <code class="docutils literal notranslate"><span class="pre">mutation</span></code>).
+If the <code class="docutils literal notranslate"><span class="pre">GA</span></code> constructor’s <code class="docutils literal notranslate"><span class="pre">integer_mutation</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_mutation</span></code> arguments are omitted, <code class="docutils literal notranslate"><span class="pre">MutationIntegerUniform</span></code>/<code class="docutils literal notranslate"><span class="pre">MutationCategorical</span></code> are supplied automatically (with <code class="docutils literal notranslate"><span class="pre">prob_var</span></code> copied from the continuous-variable <code class="docutils literal notranslate"><span class="pre">mutation</span></code> when the <code class="docutils literal notranslate"><span class="pre">GA</span></code> is constructed). Changing the continuous-variable <code class="docutils literal notranslate"><span class="pre">mutation</span></code> probability later, directly or through <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>, does not update these default operators. Pass per-type operators explicitly to control their probabilities.
 <code class="docutils literal notranslate"><span class="pre">GA.ask()</span></code> splits individuals into columns by variable type, applies each <code class="docutils literal notranslate"><span class="pre">Mutation</span></code> only to its corresponding columns, and then reassembles the results.
 The default batch mode calls each type’s <code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code> on its columns; sequential mode calls each type’s <code class="docutils literal notranslate"><span class="pre">mutate()</span></code> and preserves the earlier per-individual routing and random-number sequence.
 The correspondence between variable types and <code class="docutils literal notranslate"><span class="pre">Mutation</span></code> is determined by <a class="reference internal" href="../problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a>’s <code class="docutils literal notranslate"><span class="pre">variables</span></code> argument.</p>

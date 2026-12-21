@@ -6,7 +6,9 @@ page_type: entry
 
 # 最適化の構成要素
 
-Component、Problem、Population、Comparatorなど、最適化を構成する要素を整理します。 責務ごとに整理したページから、ビルトインコンポーネントの詳細を参照できます。 契約から実行計画を作るフレームワークの詳細は [フレームワーク](../framework/index.md) にまとめています。
+Component、Problem、Population、Comparatorなど、最適化を構成する要素を整理します。
+責務ごとに整理したページから、組み込みコンポーネントの詳細を参照できます。
+コンポーネントがRuntimeによってどのように結び付けられ、進められるかは[フレームワーク](../framework/index.md)にまとめています。
 
 ::::{grid} 1 2 2 3
 :gutter: 3
@@ -38,18 +40,19 @@ Problemの定義、制約処理、順位付け、非劣解処理を扱います�
 :::{grid-item-card} {fa}`eye;sd-mr-1` 観測と状態
 :link: observation_and_state
 :link-type: doc
-イベント観測、Stage互換境界、実行状態、集団データを扱います。
+イベント観測、ランタイムコマンド、実行状態、集団データを扱います。
 :::
 
 :::{grid-item-card} {fa}`wand-magic-sparkles;sd-mr-1` 拡張のガイドライン
 :link: extension_guidelines
 :link-type: doc
-既存コンポーネントの差し替え、Hook、Stage、Callback、フレームワーク拡張の使い分けを扱います。
+既存コンポーネントの差し替え、フック、コントローラー、コールバック、フレームワーク拡張の使い分けを扱います。
 :::
 
 ::::
 
-最初に最適化を実行する場合は [クイックスタート](../getting_started/quickstart.md) を、拡張点を選ぶ場合は [拡張ガイドライン](extension_guidelines.md) を参照してください。 各型の公開import経路は [APIリファレンス](../api/index.md) で確認してください。
+最初に最適化を実行する場合は[クイックスタート](../getting_started/quickstart.md)を、拡張点を選ぶ場合は[拡張ガイドライン](extension_guidelines.md)を参照してください。
+各型の公開import経路は[APIリファレンス](../api/index.md)で確認してください。
 
 ```{toctree}
 :hidden:

@@ -16,10 +16,14 @@
 
 
    ~RegressionSurrogate.__init__
-   ~RegressionSurrogate.contract
+   ~RegressionSurrogate.branch
+   ~RegressionSurrogate.check_problem
    ~RegressionSurrogate.fit
    ~RegressionSurrogate.post_fit
    ~RegressionSurrogate.predict
+   ~RegressionSurrogate.set_params
+   ~RegressionSurrogate.solve
+   ~RegressionSurrogate.take
    ~RegressionSurrogate.with_post_fit
 
 
@@ -33,7 +37,10 @@
 .. automethod:: saealib.RegressionSurrogate.__init__
 
 
-.. automethod:: saealib.RegressionSurrogate.contract
+.. automethod:: saealib.RegressionSurrogate.branch
+
+
+.. automethod:: saealib.RegressionSurrogate.check_problem
 
 
 .. automethod:: saealib.RegressionSurrogate.fit
@@ -43,6 +50,15 @@
 
 
 .. automethod:: saealib.RegressionSurrogate.predict
+
+
+.. automethod:: saealib.RegressionSurrogate.set_params
+
+
+.. automethod:: saealib.RegressionSurrogate.solve
+
+
+.. automethod:: saealib.RegressionSurrogate.take
 
 
 .. automethod:: saealib.RegressionSurrogate.with_post_fit

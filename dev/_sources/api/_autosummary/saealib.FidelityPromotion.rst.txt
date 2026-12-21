@@ -16,8 +16,12 @@
 
 
    ~FidelityPromotion.__init__
-   ~FidelityPromotion.contract
+   ~FidelityPromotion.branch
+   ~FidelityPromotion.check_problem
    ~FidelityPromotion.plan
+   ~FidelityPromotion.set_params
+   ~FidelityPromotion.solve
+   ~FidelityPromotion.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.FidelityPromotion.__init__
 
 
-.. automethod:: saealib.FidelityPromotion.contract
+.. automethod:: saealib.FidelityPromotion.branch
+
+
+.. automethod:: saealib.FidelityPromotion.check_problem
 
 
 .. automethod:: saealib.FidelityPromotion.plan
+
+
+.. automethod:: saealib.FidelityPromotion.set_params
+
+
+.. automethod:: saealib.FidelityPromotion.solve
+
+
+.. automethod:: saealib.FidelityPromotion.take
 
 
 

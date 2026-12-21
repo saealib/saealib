@@ -16,7 +16,6 @@
 
 
    ~CheckpointCallback.__init__
-   ~CheckpointCallback.register
 
 
 
@@ -27,9 +26,6 @@
 
 
 .. automethod:: saealib.CheckpointCallback.__init__
-
-
-.. automethod:: saealib.CheckpointCallback.register
 
 
 

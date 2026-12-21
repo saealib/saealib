@@ -16,10 +16,14 @@
 
 
    ~Surrogate.__init__
-   ~Surrogate.contract
+   ~Surrogate.branch
+   ~Surrogate.check_problem
    ~Surrogate.fit
    ~Surrogate.post_fit
    ~Surrogate.predict
+   ~Surrogate.set_params
+   ~Surrogate.solve
+   ~Surrogate.take
    ~Surrogate.with_post_fit
 
 
@@ -33,7 +37,10 @@
 .. automethod:: saealib.Surrogate.__init__
 
 
-.. automethod:: saealib.Surrogate.contract
+.. automethod:: saealib.Surrogate.branch
+
+
+.. automethod:: saealib.Surrogate.check_problem
 
 
 .. automethod:: saealib.Surrogate.fit
@@ -43,6 +50,15 @@
 
 
 .. automethod:: saealib.Surrogate.predict
+
+
+.. automethod:: saealib.Surrogate.set_params
+
+
+.. automethod:: saealib.Surrogate.solve
+
+
+.. automethod:: saealib.Surrogate.take
 
 
 .. automethod:: saealib.Surrogate.with_post_fit

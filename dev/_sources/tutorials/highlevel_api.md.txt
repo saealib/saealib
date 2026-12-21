@@ -104,6 +104,7 @@ custom_x, custom_f = result.best(
 ```
 
 `result.ctx` is the complete `OptimizationState`.
+The run's random-stream record is also available on the result: `result.entropy`, `result.seed`, `result.derivation_version`, and the read-only mapping `result.explicit_seeds` from component position to explicit seed.
 For per-generation state access, intermediate stopping, or component assembly, continue to the [low-level API](lowlevel_api.md).
 
 ## Related concepts and reference

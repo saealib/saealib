@@ -16,8 +16,12 @@
 
 
    ~KNNConstraintObjectiveSet.__init__
+   ~KNNConstraintObjectiveSet.branch
    ~KNNConstraintObjectiveSet.build
-   ~KNNConstraintObjectiveSet.contract
+   ~KNNConstraintObjectiveSet.check_problem
+   ~KNNConstraintObjectiveSet.set_params
+   ~KNNConstraintObjectiveSet.solve
+   ~KNNConstraintObjectiveSet.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.KNNConstraintObjectiveSet.__init__
 
 
+.. automethod:: saealib.KNNConstraintObjectiveSet.branch
+
+
 .. automethod:: saealib.KNNConstraintObjectiveSet.build
 
 
-.. automethod:: saealib.KNNConstraintObjectiveSet.contract
+.. automethod:: saealib.KNNConstraintObjectiveSet.check_problem
+
+
+.. automethod:: saealib.KNNConstraintObjectiveSet.set_params
+
+
+.. automethod:: saealib.KNNConstraintObjectiveSet.solve
+
+
+.. automethod:: saealib.KNNConstraintObjectiveSet.take
 
 
 

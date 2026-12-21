@@ -16,11 +16,15 @@
 
 
    ~Crossover.__init__
-   ~Crossover.contract
+   ~Crossover.branch
+   ~Crossover.check_problem
    ~Crossover.crossover
    ~Crossover.crossover_batch
    ~Crossover.post_crossover
    ~Crossover.post_crossover_batch
+   ~Crossover.set_params
+   ~Crossover.solve
+   ~Crossover.take
    ~Crossover.with_post
 
 
@@ -34,7 +38,10 @@
 .. automethod:: saealib.Crossover.__init__
 
 
-.. automethod:: saealib.Crossover.contract
+.. automethod:: saealib.Crossover.branch
+
+
+.. automethod:: saealib.Crossover.check_problem
 
 
 .. automethod:: saealib.Crossover.crossover
@@ -47,6 +54,15 @@
 
 
 .. automethod:: saealib.Crossover.post_crossover_batch
+
+
+.. automethod:: saealib.Crossover.set_params
+
+
+.. automethod:: saealib.Crossover.solve
+
+
+.. automethod:: saealib.Crossover.take
 
 
 .. automethod:: saealib.Crossover.with_post

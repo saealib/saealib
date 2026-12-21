@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Integrating External Libraries &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Integrating External Libraries &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -495,7 +495,7 @@
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="component_swap.html">Choose and swap built-in components</a></li>
 <li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">Assembling an Optimizer with the Low-Level API</a></li>
-<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Stage, or Callback</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Controller, or Callback</a></li>
 <li class="toctree-l1"><a class="reference internal" href="highlevel_api.html">Run an optimization with the high-level API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="custom_components.html">Add a custom component to an existing contract</a></li>
 </ul>
@@ -677,7 +677,8 @@ This page covers installing extras and integrating Surrogate and pymoo adapters 
 <span class="kn">from</span><span class="w"> </span><span class="nn">pymoo.operators.crossover.sbx</span><span class="w"> </span><span class="kn">import</span> <span class="n">SBX</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pymoo.operators.mutation.pm</span><span class="w"> </span><span class="kn">import</span> <span class="n">PM</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GA</span><span class="p">,</span> <span class="n">TournamentSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span><span class="p">,</span> <span class="n">minimize</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators</span><span class="w"> </span><span class="kn">import</span> <span class="n">PymooCrossover</span><span class="p">,</span> <span class="n">PymooMutation</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">PymooCrossover</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">PymooMutation</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">expensive_func</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
@@ -714,7 +715,6 @@ This page covers installing extras and integrating Surrogate and pymoo adapters 
 <span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
     <span class="n">algorithm</span><span class="o">=</span><span class="n">PymooAlgorithm</span><span class="p">(</span><span class="n">NSGA2</span><span class="p">(</span><span class="n">pop_size</span><span class="o">=</span><span class="mi">20</span><span class="p">)),</span>
-    <span class="n">surrogate</span><span class="o">=</span><span class="s2">&quot;rbf&quot;</span><span class="p">,</span>
     <span class="n">strategy</span><span class="o">=</span><span class="n">DirectStrategy</span><span class="p">(),</span>
     <span class="n">max_fe</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span>
     <span class="n">pop_size</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span>
@@ -722,8 +722,8 @@ This page covers installing extras and integrating Surrogate and pymoo adapters 
 <span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">PymooAlgorithm</span></code> runs in “engine mode”: the wrapped pymoo algorithm owns its own population and internal survival state, and <code class="docutils literal notranslate"><span class="pre">ctx.population</span></code> is refreshed from it after every generation rather than being the source of truth.
-See <a class="reference internal" href="../concepts/search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a> for what this means in practice (no checkpoint/resume, <code class="docutils literal notranslate"><span class="pre">n_offspring</span></code> is ignored, and <code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code>’s partial <code class="docutils literal notranslate"><span class="pre">tell()</span></code> needs an explicit opt-in).</p>
+<p><code class="docutils literal notranslate"><span class="pre">PymooAlgorithm</span></code> runs in engine mode: the wrapped pymoo algorithm owns its own population and internal survival state, and the working population is refreshed from it after every generation rather than being the source of truth.
+See <a class="reference internal" href="../concepts/search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a> for what this means in practice (saving and resuming a run is not supported, <code class="docutils literal notranslate"><span class="pre">n_offspring</span></code> is ignored, and <code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code>’s partial <code class="docutils literal notranslate"><span class="pre">tell()</span></code> needs an explicit opt-in).</p>
 </section>
 <section id="use-deap-adapters">
 <h2>Use DEAP adapters<a class="headerlink" href="#use-deap-adapters" title="Link to this heading">#</a></h2>
@@ -742,7 +742,7 @@ These adapters require the <code class="docutils literal notranslate"><span clas
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.PymooCrossover.html#saealib.PymooCrossover" title="saealib.PymooCrossover"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PymooCrossover</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.PymooMutation.html#saealib.PymooMutation" title="saealib.PymooMutation"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PymooMutation</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.PymooAlgorithm.html#saealib.PymooAlgorithm" title="saealib.PymooAlgorithm"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PymooAlgorithm</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.PymooProblem.html#saealib.PymooProblem" title="saealib.PymooProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PymooProblem</span></code></a></p></li>
-<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.operators.DeapCrossover</span></code> / <code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.operators.DeapMutation</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.crossover.DeapCrossover</span></code> / <code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.mutation.DeapMutation</span></code></p></li>
 <li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.algorithms.DeapGenerateUpdateAlgorithm</span></code></p></li>
 <li><p><a class="reference internal" href="../api/highlevel.html#saealib.minimize" title="saealib.minimize"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.minimize()</span></code></a></p></li>
 </ul>

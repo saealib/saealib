@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>フィードバックAPI &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>フィードバックAPI &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../_static/documentation_options.js?v=b586e378"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -65,7 +65,7 @@
     <link rel="icon" href="../_static/icon.svg"/>
     <link rel="index" title="索引" href="../genindex.html" />
     <link rel="search" title="検索" href="../search.html" />
-    <link rel="next" title="saealib.core.contracts.ProposalBatch" href="_autosummary/saealib.core.contracts.ProposalBatch.html" />
+    <link rel="next" title="saealib.FeedbackBuilder" href="_autosummary/saealib.FeedbackBuilder.html" />
     <link rel="prev" title="saealib.space.FeatureEncoder" href="_autosummary/saealib.space.FeatureEncoder.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="ja"/>
@@ -485,50 +485,24 @@
   <p class="bd-links__title" role="heading" aria-level="1">セクションナビゲーション</p>
   <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="imports.html">標準インポート</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="core.html">コアAPI</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.Component.html">saealib.core.Component</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.ComponentContract.html">saealib.core.ComponentContract</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.PartSpec.html">saealib.core.PartSpec</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.AssumptionSet.html">saealib.core.AssumptionSet</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.DataSpec.html">saealib.core.DataSpec</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.PortContract.html">saealib.core.PortContract</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.PortSpec.html">saealib.core.PortSpec</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.StateContract.html">saealib.core.StateContract</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.LifecycleContract.html">saealib.core.LifecycleContract</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.ExecutionContract.html">saealib.core.ExecutionContract</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.ComponentGraph.html">saealib.core.ComponentGraph</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.StructuredGraph.html">saealib.core.StructuredGraph</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.StructuredRegion.html">saealib.core.StructuredRegion</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.CompilationRule.html">saealib.core.CompilationRule</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.StateStore.html">saealib.core.StateStore</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.StateView.html">saealib.core.StateView</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.StatePatch.html">saealib.core.StatePatch</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.ExecutablePlan.html">saealib.core.ExecutablePlan</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.ExecutionRuntime.html">saealib.core.ExecutionRuntime</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.compiler.ComponentNode.html">saealib.core.compiler.ComponentNode</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.compiler.NodeRef.html">saealib.core.compiler.NodeRef</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.compiler.DataEdge.html">saealib.core.compiler.DataEdge</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.compiler.ControlEdge.html">saealib.core.compiler.ControlEdge</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.compiler.StateBinding.html">saealib.core.compiler.StateBinding</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.compiler.Diagnostic.html">saealib.core.compiler.Diagnostic</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.compiler.ContractPath.html">saealib.core.compiler.ContractPath</a></li>
-</ul>
-</details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="execution.html">実行API</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.execution.AsyncEvaluationScheduler.html">saealib.execution.AsyncEvaluationScheduler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.execution.PollResult.html">saealib.execution.PollResult</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.execution.RuntimeFactory.html">saealib.execution.RuntimeFactory</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.execution.RuntimeRegistration.html">saealib.execution.RuntimeRegistration</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.execution.RuntimeRegistry.html">saealib.execution.RuntimeRegistry</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.execution.create_runtime.html">saealib.execution.create_runtime</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.execution.default_runtime_registry.html">saealib.execution.default_runtime_registry</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.Runtime.html">saealib.Runtime</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.execution.History.html">saealib.execution.History</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.SetParameter.html">saealib.SetParameter</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ReplaceComponent.html">saealib.ReplaceComponent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ReplaceInPopulation.html">saealib.ReplaceInPopulation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.Transition.html">saealib.Transition</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.TransitionContext.html">saealib.TransitionContext</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.Chain.html">saealib.Chain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluateRequest.html">saealib.EvaluateRequest</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationOutcome.html">saealib.EvaluationOutcome</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.StagedColumns.html">saealib.StagedColumns</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="space.html">探索空間API</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.space.SearchSpace.html">saealib.space.SearchSpace</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.space.ServiceRegistry.html">saealib.space.ServiceRegistry</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.space.ValidationResult.html">saealib.space.ValidationResult</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.contracts.RepresentationSpec.html">saealib.core.contracts.RepresentationSpec</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.space.VectorSpace.html">saealib.space.VectorSpace</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.space.ObjectSpace.html">saealib.space.ObjectSpace</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.space.SequenceSpace.html">saealib.space.SequenceSpace</a></li>
@@ -536,19 +510,20 @@
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.space.GenomeCodec.html">saealib.space.GenomeCodec</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.space.SamplingService.html">saealib.space.SamplingService</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.space.ValidationService.html">saealib.space.ValidationService</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.space.BoundsService.html">saealib.space.BoundsService</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.space.DenseNumericView.html">saealib.space.DenseNumericView</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.space.FeatureEncoder.html">saealib.space.FeatureEncoder</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 current active has-children"><a class="current reference internal" href="#">フィードバックAPI</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.contracts.ProposalBatch.html">saealib.core.contracts.ProposalBatch</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.contracts.ObservationBatch.html">saealib.core.contracts.ObservationBatch</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.contracts.FeedbackBatch.html">saealib.core.contracts.FeedbackBatch</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.core.contracts.FeedbackContract.html">saealib.core.contracts.FeedbackContract</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.FeedbackBuilder.html">saealib.FeedbackBuilder</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.TrueOnlyFeedback.html">saealib.TrueOnlyFeedback</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.PredictedFeedback.html">saealib.PredictedFeedback</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.MixedFeedback.html">saealib.MixedFeedback</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.NoFeedback.html">saealib.NoFeedback</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ComparatorWorstFallback.html">saealib.ComparatorWorstFallback</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.feedback.SelectionPolicy.html">saealib.feedback.SelectionPolicy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.feedback.FallbackPolicy.html">saealib.feedback.FallbackPolicy</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.FeedbackResult.html">saealib.FeedbackResult</a></li>
 </ul>
 </details></li>
@@ -563,7 +538,6 @@
 <li class="toctree-l1 has-children"><a class="reference internal" href="exceptions.html">例外</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.SaealibError.html">saealib.SaealibError</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ValidationError.html">saealib.ValidationError</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ConfigurationError.html">saealib.ConfigurationError</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.CheckpointError.html">saealib.CheckpointError</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationProtocolError.html">saealib.EvaluationProtocolError</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationSubmissionError.html">saealib.EvaluationSubmissionError</a></li>
@@ -740,13 +714,12 @@
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="strategies.html">最適化戦略</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.OptimizationStrategy.html">saealib.OptimizationStrategy</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.strategies.TemplateStrategy.html">saealib.strategies.TemplateStrategy</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.GenerationBasedStrategy.html">saealib.GenerationBasedStrategy</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.IndividualBasedStrategy.html">saealib.IndividualBasedStrategy</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.PreSelectionStrategy.html">saealib.PreSelectionStrategy</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.DirectStrategy.html">saealib.DirectStrategy</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.SteadyStateStrategy.html">saealib.SteadyStateStrategy</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.IslandModel.html">saealib.IslandModel</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.Islands.html">saealib.Islands</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="initialization.html">Initialization</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -761,14 +734,16 @@
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.Evaluator.html">saealib.Evaluator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.SerialEvaluator.html">saealib.SerialEvaluator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.JoblibEvaluator.html">saealib.JoblibEvaluator</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ThreadPoolEvaluator.html">saealib.ThreadPoolEvaluator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.AsyncEvaluator.html">saealib.AsyncEvaluator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationAdapter.html">saealib.EvaluationAdapter</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationRequest.html">saealib.EvaluationRequest</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationResult.html">saealib.EvaluationResult</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationHandle.html">saealib.EvaluationHandle</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationQuery.html">saealib.EvaluationQuery</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationUpdate.html">saealib.EvaluationUpdate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.PendingEvaluation.html">saealib.PendingEvaluation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationErrorInfo.html">saealib.EvaluationErrorInfo</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationLimits.html">saealib.EvaluationLimits</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationPlanner.html">saealib.EvaluationPlanner</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationPlan.html">saealib.EvaluationPlan</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluateAll.html">saealib.EvaluateAll</a></li>
@@ -779,7 +754,6 @@
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.FidelityPromotion.html">saealib.FidelityPromotion</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ReplicateSummary.html">saealib.ReplicateSummary</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.aggregate_replicates.html">saealib.aggregate_replicates</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationResult.html">saealib.EvaluationResult</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="termination.html">Termination</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -804,36 +778,11 @@
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.PostAskEvent.html">saealib.PostAskEvent</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.PostSurrogateFitEvent.html">saealib.PostSurrogateFitEvent</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.PostEvaluationEvent.html">saealib.PostEvaluationEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.PostEvaluationRequestEvent.html">saealib.PostEvaluationRequestEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ConfigurationCommittedEvent.html">saealib.ConfigurationCommittedEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ConfigurationChange.html">saealib.ConfigurationChange</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.CallbackManager.html">saealib.CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.CheckpointCallback.html">saealib.CheckpointCallback</a></li>
-</ul>
-</details></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="pipeline.html">パイプライン</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.Stage.html">saealib.Stage</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.Pipeline.html">saealib.Pipeline</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.Repeat.html">saealib.Repeat</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.Loop.html">saealib.Loop</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.Branch.html">saealib.Branch</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.pipeline.ComponentRef.html">saealib.pipeline.ComponentRef</a></li>
-</ul>
-</details></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="stages.html">ステージ</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.CountGenerationStage.html">saealib.CountGenerationStage</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.AskStage.html">saealib.AskStage</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.AcquisitionStage.html">saealib.AcquisitionStage</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.SurrogatePredictStage.html">saealib.SurrogatePredictStage</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationPlanStage.html">saealib.EvaluationPlanStage</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.AsyncEvaluationSubmitStage.html">saealib.AsyncEvaluationSubmitStage</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationSubmitStage.html">saealib.EvaluationSubmitStage</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationCollectStage.html">saealib.EvaluationCollectStage</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationApplyStage.html">saealib.EvaluationApplyStage</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EvaluationAcknowledgeStage.html">saealib.EvaluationAcknowledgeStage</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.SurrogateFitStage.html">saealib.SurrogateFitStage</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ArchiveUpdateStage.html">saealib.ArchiveUpdateStage</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.FeedbackStage.html">saealib.FeedbackStage</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.TellStage.html">saealib.TellStage</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.SurrogateOnlyLoopStage.html">saealib.SurrogateOnlyLoopStage</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.InitializationStage.html">saealib.InitializationStage</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="utils.html">Utilities</a></li>
@@ -900,30 +849,9 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="api">
 <h1>フィードバックAPI<a class="headerlink" href="#api" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>フィードバックAPIは、候補への提案、観測、フィードバック方針を公開します。 提案と観測の契約型は <code class="docutils literal notranslate"><span class="pre">saealib.core.contracts</span></code> の公開語彙に属し、ビルダーと方針は <code class="docutils literal notranslate"><span class="pre">saealib.policies</span></code> から利用します。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>Feedback名前空間は、戦略がアルゴリズムの<code class="docutils literal notranslate"><span class="pre">tell()</span></code>呼び出しに渡す値と、その値を埋める観測を選ぶ方針を公開します。</p>
 <section id="id1">
-<h2>グラフネイティブ経路の契約<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">ProposalBatch</span></code>、<code class="docutils literal notranslate"><span class="pre">ObservationBatch</span></code>、<code class="docutils literal notranslate"><span class="pre">FeedbackBatch</span></code>、<code class="docutils literal notranslate"><span class="pre">FeedbackContract</span></code>はグラフネイティブ経路の契約です。対象、提案関係、順序、状態、出所、完了の意味論、および利用側が宣言する順序と完了を扱います。</p>
-<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
-<tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.core.contracts.ProposalBatch.html#saealib.core.contracts.ProposalBatch" title="saealib.core.contracts.ProposalBatch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.core.contracts.ProposalBatch</span></code></a></p></td>
-<td><p>A candidate population plus its relations and feedback requirement.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.core.contracts.ObservationBatch.html#saealib.core.contracts.ObservationBatch" title="saealib.core.contracts.ObservationBatch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.core.contracts.ObservationBatch</span></code></a></p></td>
-<td><p>A fixed-schema batch whose candidate IDs are derived from subjects.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.core.contracts.FeedbackBatch.html#saealib.core.contracts.FeedbackBatch" title="saealib.core.contracts.FeedbackBatch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.core.contracts.FeedbackBatch</span></code></a></p></td>
-<td><p>Observations delivered for one proposal.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.core.contracts.FeedbackContract.html#saealib.core.contracts.FeedbackContract" title="saealib.core.contracts.FeedbackContract"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.core.contracts.FeedbackContract</span></code></a></p></td>
-<td><p>Declare the feedback deliveries a component can consume.</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-</section>
-<section id="id2">
-<h2>方針・ビルダー<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
+<h2>フィードバックビルダー<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.FeedbackBuilder.html#saealib.FeedbackBuilder" title="saealib.FeedbackBuilder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.FeedbackBuilder</span></code></a></p></td>
@@ -941,13 +869,32 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.NoFeedback.html#saealib.NoFeedback" title="saealib.NoFeedback"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.NoFeedback</span></code></a></p></td>
 <td><p>Return an empty feedback batch.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.ComparatorWorstFallback.html#saealib.ComparatorWorstFallback" title="saealib.ComparatorWorstFallback"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.ComparatorWorstFallback</span></code></a></p></td>
+<td><p>Fill missing rows with the comparator's worst population objective.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">TrueOnlyFeedback</span></code>は真の評価だけを使い、<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code>はサロゲートによる目的値予測を使い、<code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code>は真の値を優先して不足する行を予測で埋め、<code class="docutils literal notranslate"><span class="pre">NoFeedback</span></code>は空のフィードバック結果を返します。<code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback</span></code>は別のビルダーを包み、利用できる値がない候補にフォールバック方針を適用します。</p>
 </section>
-<section id="stage">
-<h2>Stage互換型<a class="headerlink" href="#stage" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code> はStage互換経路で使う密な互換データ型です。配列の行整合性と候補IDの一意性はこの型の境界に属します。</p>
+<section id="id2">
+<h2>方針<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.feedback.SelectionPolicy.html#saealib.feedback.SelectionPolicy" title="saealib.feedback.SelectionPolicy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.feedback.SelectionPolicy</span></code></a></p></td>
+<td><p>Named total ordering for records competing for one value.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.feedback.FallbackPolicy.html#saealib.feedback.FallbackPolicy" title="saealib.feedback.FallbackPolicy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.feedback.FallbackPolicy</span></code></a></p></td>
+<td><p>Named policy for values which have no usable observation record.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">SelectionPolicy</span></code>は同じ量に対する競合する観測レコードを、出所、忠実度、順序、状態、バッチ位置で順序付けます。<code class="docutils literal notranslate"><span class="pre">FallbackPolicy</span></code>は値が欠けた候補に使う出所ラベルとマスクを決めます。</p>
+</section>
+<section id="id3">
+<h2>フィードバック結果<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>は<code class="docutils literal notranslate"><span class="pre">Algorithm.tell()</span></code>に渡される密な値です。候補IDは一意で、<code class="docutils literal notranslate"><span class="pre">f</span></code>、<code class="docutils literal notranslate"><span class="pre">g</span></code>、<code class="docutils literal notranslate"><span class="pre">cv</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code>、<code class="docutils literal notranslate"><span class="pre">source</span></code>、<code class="docutils literal notranslate"><span class="pre">artifacts</span></code>は同じ行数と形状の規則に従います。</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.FeedbackResult.html#saealib.FeedbackResult" title="saealib.FeedbackResult"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.FeedbackResult</span></code></a></p></td>
@@ -979,11 +926,11 @@
       </div>
     </a>
     <a class="right-next"
-       href="_autosummary/saealib.core.contracts.ProposalBatch.html"
+       href="_autosummary/saealib.FeedbackBuilder.html"
        title="次ページ">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">次へ</p>
-        <p class="prev-next-title">saealib.core.contracts.ProposalBatch</p>
+        <p class="prev-next-title">saealib.FeedbackBuilder</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -1006,9 +953,9 @@
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">グラフネイティブ経路の契約</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">方針・ビルダー</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#stage">Stage互換型</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">フィードバックビルダー</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">方針</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">フィードバック結果</a></li>
 </ul>
   </nav></div>
 

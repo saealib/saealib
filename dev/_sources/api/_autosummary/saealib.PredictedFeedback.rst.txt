@@ -16,8 +16,12 @@
 
 
    ~PredictedFeedback.__init__
+   ~PredictedFeedback.branch
    ~PredictedFeedback.build
-   ~PredictedFeedback.contract
+   ~PredictedFeedback.check_problem
+   ~PredictedFeedback.set_params
+   ~PredictedFeedback.solve
+   ~PredictedFeedback.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.PredictedFeedback.__init__
 
 
+.. automethod:: saealib.PredictedFeedback.branch
+
+
 .. automethod:: saealib.PredictedFeedback.build
 
 
-.. automethod:: saealib.PredictedFeedback.contract
+.. automethod:: saealib.PredictedFeedback.check_problem
+
+
+.. automethod:: saealib.PredictedFeedback.set_params
+
+
+.. automethod:: saealib.PredictedFeedback.solve
+
+
+.. automethod:: saealib.PredictedFeedback.take
 
 
 

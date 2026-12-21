@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>サロゲート精度に応じた動的な切り替え &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>サロゲート精度に応じた動的な切り替え &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../_static/documentation_options.js?v=b586e378"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -495,8 +495,8 @@
 </ul>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="component_swap.html">ビルトインコンポーネントを選んで差し替える</a></li>
-<li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">Optimizerを低レベルAPIで組み立てる</a></li>
-<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Hook、Stage、Callbackを選ぶ</a></li>
+<li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">低レベルAPIでOptimizerを組み立てる</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Hook、Controller、Callbackを選ぶ</a></li>
 <li class="toctree-l1"><a class="reference internal" href="highlevel_api.html">高レベルAPIで最適化を実行する</a></li>
 <li class="toctree-l1"><a class="reference internal" href="custom_components.html">既存の契約に独自Componentを追加する</a></li>
 </ul>
@@ -566,9 +566,10 @@
 <p>この変化に応じて、評価戦略や<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>を実行中に切り替える方法を扱います。</p>
 <div class="tip admonition">
 <p class="admonition-title">このページでできるようになること</p>
-<p>このページを終えると、Surrogateの精度を世代ごとに追跡し、その値に応じてStrategyやSurrogateManagerを実行中に切り替えられます。</p>
+<p>このページを終えると、Surrogateの精度を追跡し、コントローラーで実行中に<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>や<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>を切り替えられます。</p>
 </div>
-<p>評価戦略を固定する場合は<a class="reference internal" href="lowlevel_api.html"><span class="std std-doc">低レベルAPI</span></a>を使い、独自の切り替え条件を実装する場合は<a class="reference internal" href="custom_components.html"><span class="std std-doc">独自コンポーネント</span></a>を参照してください。このページでは、サロゲートの精度を読み取りながら<code class="docutils literal notranslate"><span class="pre">iterate()</span></code>中に実行構成を切り替える方法を示します。</p>
+<p>評価戦略を固定する場合は<a class="reference internal" href="lowlevel_api.html"><span class="std std-doc">低レベルAPI</span></a>を、精度指標と評価器の詳細は<a class="reference internal" href="../concepts/surrogate_modeling/surrogate_switching.html"><span class="std std-doc">AccuracyBasedSurrogateSwitcher</span></a>を参照してください。
+このページでは、サロゲート精度を読み取りながらコントローラーを登録する方法を示します。</p>
 <section id="problem">
 <h2>Problemを準備する<a class="headerlink" href="#problem" title="Link to this heading">#</a></h2>
 <p>ここでは単純なSphere関数を使います。</p>
@@ -586,25 +587,27 @@
 </section>
 <section id="id2">
 <h2>サロゲートの精度を追跡する<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>に<code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code>を渡すと、フィットのたびに精度が計算され、<code class="docutils literal notranslate"><span class="pre">surrogate_manager.last_accuracy</span></code>に記録されます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>に<code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code>を渡すと、フィットのたびに精度が計算され、<code class="docutils literal notranslate"><span class="pre">surrogate_manager.last_accuracy</span></code>に記録されます。
+コントローラーが登録されている実行では、世代末に<code class="docutils literal notranslate"><span class="pre">state.surrogate_accuracy</span></code>も公開されます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">LOOAccuracyEvaluator</span></code>は、追加の検証用データを用意せず、現在の学習データに対する一個抜き交差検証で精度を求めます。</p>
-<p><code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>のコンストラクタにはSurrogateと精度評価器を渡します。 AcquisitionFunctionは <code class="docutils literal notranslate"><span class="pre">Optimizer.set_acquisition()</span></code> で別に設定します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">GA</span><span class="p">,</span>
     <span class="n">CrossoverBLXAlpha</span><span class="p">,</span>
-    <span class="n">MutationUniform</span><span class="p">,</span>
-    <span class="n">SequentialSelection</span><span class="p">,</span>
-    <span class="n">TruncationSelection</span><span class="p">,</span>
-    <span class="n">RBFSurrogate</span><span class="p">,</span>
+    <span class="n">GA</span><span class="p">,</span>
     <span class="n">GaussianKernel</span><span class="p">,</span>
+    <span class="n">IndividualBasedStrategy</span><span class="p">,</span>
+    <span class="n">LHSInitializer</span><span class="p">,</span>
+    <span class="n">LOOAccuracyEvaluator</span><span class="p">,</span>
     <span class="n">LocalSurrogateManager</span><span class="p">,</span>
     <span class="n">MeanPrediction</span><span class="p">,</span>
-    <span class="n">LHSInitializer</span><span class="p">,</span>
-    <span class="n">Termination</span><span class="p">,</span>
+    <span class="n">MutationUniform</span><span class="p">,</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
+    <span class="n">PreSelectionStrategy</span><span class="p">,</span>
+    <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">RBFSurrogate</span><span class="p">,</span>
+    <span class="n">SequentialSelection</span><span class="p">,</span>
+    <span class="n">ThresholdController</span><span class="p">,</span>
+    <span class="n">TruncationSelection</span><span class="p">,</span>
     <span class="n">max_fe</span><span class="p">,</span>
-    <span class="n">LOOAccuracyEvaluator</span><span class="p">,</span>
 <span class="p">)</span>
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
@@ -616,96 +619,107 @@
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span>
 <span class="p">)</span>
 
-<span class="n">algorithm</span> <span class="o">=</span> <span class="n">GA</span><span class="p">(</span>
-    <span class="n">crossover</span><span class="o">=</span><span class="n">CrossoverBLXAlpha</span><span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span>
-    <span class="n">mutation</span><span class="o">=</span><span class="n">MutationUniform</span><span class="p">(</span><span class="mf">0.3</span><span class="p">),</span>
-    <span class="n">parent_selection</span><span class="o">=</span><span class="n">SequentialSelection</span><span class="p">(),</span>
-    <span class="n">survivor_selection</span><span class="o">=</span><span class="n">TruncationSelection</span><span class="p">(),</span>
-<span class="p">)</span>
 
-<span class="n">surrogate_manager</span> <span class="o">=</span> <span class="n">LocalSurrogateManager</span><span class="p">(</span>
-    <span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">()),</span>
-    <span class="n">accuracy_evaluator</span><span class="o">=</span><span class="n">LOOAccuracyEvaluator</span><span class="p">(),</span>
-<span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">make_algorithm</span><span class="p">():</span>
+    <span class="k">return</span> <span class="n">GA</span><span class="p">(</span>
+        <span class="n">crossover</span><span class="o">=</span><span class="n">CrossoverBLXAlpha</span><span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span>
+        <span class="n">mutation</span><span class="o">=</span><span class="n">MutationUniform</span><span class="p">(</span><span class="mf">0.3</span><span class="p">),</span>
+        <span class="n">parent_selection</span><span class="o">=</span><span class="n">SequentialSelection</span><span class="p">(),</span>
+        <span class="n">survivor_selection</span><span class="o">=</span><span class="n">TruncationSelection</span><span class="p">(),</span>
+    <span class="p">)</span>
 
-<span class="n">initializer</span> <span class="o">=</span> <span class="n">LHSInitializer</span><span class="p">(</span>
-    <span class="n">n_init_archive</span><span class="o">=</span><span class="mi">5</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">n_init_population</span><span class="o">=</span><span class="mi">4</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">make_manager</span><span class="p">():</span>
+    <span class="k">return</span> <span class="n">LocalSurrogateManager</span><span class="p">(</span>
+        <span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">()),</span>
+        <span class="n">accuracy_evaluator</span><span class="o">=</span><span class="n">LOOAccuracyEvaluator</span><span class="p">(),</span>
+    <span class="p">)</span>
+
+
+<span class="n">ib_strategy</span> <span class="o">=</span> <span class="n">IndividualBasedStrategy</span><span class="p">(</span>
+    <span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span>
+    <span class="n">algorithm</span><span class="o">=</span><span class="n">make_algorithm</span><span class="p">(),</span>
+    <span class="n">surrogate_manager</span><span class="o">=</span><span class="n">make_manager</span><span class="p">(),</span>
+    <span class="n">acquisition</span><span class="o">=</span><span class="n">MeanPrediction</span><span class="p">(),</span>
+<span class="p">)</span>
+<span class="n">ps_strategy</span> <span class="o">=</span> <span class="n">PreSelectionStrategy</span><span class="p">(</span>
+    <span class="n">n_candidates</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span>
+    <span class="n">n_select</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+    <span class="n">algorithm</span><span class="o">=</span><span class="n">make_algorithm</span><span class="p">(),</span>
+    <span class="n">surrogate_manager</span><span class="o">=</span><span class="n">make_manager</span><span class="p">(),</span>
+    <span class="n">acquisition</span><span class="o">=</span><span class="n">MeanPrediction</span><span class="p">(),</span>
 <span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">last_accuracy</span></code>は<code class="docutils literal notranslate"><span class="pre">SurrogateAccuracy</span></code>インスタンスで、<code class="docutils literal notranslate"><span class="pre">.get(&quot;spearman&quot;)</span></code>のように指標名を指定して値を取り出せます。</p>
-<p>最初の世代では<code class="docutils literal notranslate"><span class="pre">last_accuracy</span></code>が<code class="docutils literal notranslate"><span class="pre">None</span></code>である点に注意してください。</p>
+<p><code class="docutils literal notranslate"><span class="pre">last_accuracy</span></code>は<code class="docutils literal notranslate"><span class="pre">SurrogateAccuracy</span></code>インスタンスで、<code class="docutils literal notranslate"><span class="pre">.get(&quot;spearman&quot;)</span></code>のように指標名を指定して値を取り出せます。
+最初の世代では、fitがまだ行われていないため精度が存在しないことがあります。</p>
 </section>
-<section id="strategyswitcher">
-<h2>StrategySwitcherで評価戦略を切り替える<a class="headerlink" href="#strategyswitcher" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">StrategySwitcher(primary,</span> <span class="pre">fallback,</span> <span class="pre">metric=&quot;spearman&quot;,</span> <span class="pre">threshold=0.56)</span></code>は、精度が閾値以上なら<code class="docutils literal notranslate"><span class="pre">primary</span></code>を、そうでなければ<code class="docutils literal notranslate"><span class="pre">fallback</span></code>を返します。</p>
-<p>次のコード例は、<code class="docutils literal notranslate"><span class="pre">iterate()</span></code> の各ステップで <code class="docutils literal notranslate"><span class="pre">set_strategy()</span></code> を呼び出して構成を変更する手順です。実行環境が変化を検出してplanを再コンパイルし、<code class="docutils literal notranslate"><span class="pre">switch()</span></code> が返すStrategyは次世代から反映されます。 この手順はStage互換経路とgraph-native経路のどちらでも利用できます。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">PreSelectionStrategy</span><span class="p">,</span> <span class="n">IndividualBasedStrategy</span><span class="p">,</span> <span class="n">StrategySwitcher</span>
-
-<span class="n">ps_strategy</span> <span class="o">=</span> <span class="n">PreSelectionStrategy</span><span class="p">(</span><span class="n">n_candidates</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span> <span class="n">n_select</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
-<span class="n">ib_strategy</span> <span class="o">=</span> <span class="n">IndividualBasedStrategy</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>
-<span class="n">switcher</span> <span class="o">=</span> <span class="n">StrategySwitcher</span><span class="p">(</span><span class="n">primary</span><span class="o">=</span><span class="n">ps_strategy</span><span class="p">,</span> <span class="n">fallback</span><span class="o">=</span><span class="n">ib_strategy</span><span class="p">)</span>
-
-<span class="n">optimizer</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_initializer</span><span class="p">(</span><span class="n">initializer</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_algorithm</span><span class="p">(</span><span class="n">algorithm</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_surrogate_manager</span><span class="p">(</span><span class="n">surrogate_manager</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_acquisition</span><span class="p">(</span><span class="n">MeanPrediction</span><span class="p">())</span>
-    <span class="o">.</span><span class="n">set_strategy</span><span class="p">(</span><span class="n">ib_strategy</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">600</span><span class="p">)))</span>
+<section id="thresholdcontroller">
+<h2>ThresholdControllerで評価戦略を切り替える<a class="headerlink" href="#thresholdcontroller" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">ThresholdController(position,</span> <span class="pre">levels,</span> <span class="pre">metric=&quot;spearman&quot;,</span> <span class="pre">source=&quot;strategy.surrogate_manager&quot;)</span></code>は、精度指標が昇順の<code class="docutils literal notranslate"><span class="pre">(lower_bound,</span> <span class="pre">component)</span></code>レベルを超えたときに<code class="docutils literal notranslate"><span class="pre">position</span></code>のコンポーネントを置き換えます。
+最初のレベルは精度がないときのフォールバックで、それ以上の下限では指標がその値以上ならそのコンポーネントを選びます。</p>
+<p>次の例はコミット済みステップごとに<code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>と<code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code>を切り替えます。
+コントローラーは実行を進める前に登録します。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">ib_strategy</span><span class="p">,</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span>
+        <span class="n">n_init_archive</span><span class="o">=</span><span class="mi">5</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span>
+        <span class="n">n_init_population</span><span class="o">=</span><span class="mi">4</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span>
+        <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">120</span><span class="p">),</span>
 <span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">add_controller</span><span class="p">(</span>
+        <span class="n">ThresholdController</span><span class="p">(</span>
+            <span class="n">position</span><span class="o">=</span><span class="s2">&quot;strategy&quot;</span><span class="p">,</span>
+            <span class="n">levels</span><span class="o">=</span><span class="p">[(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">ib_strategy</span><span class="p">),</span> <span class="p">(</span><span class="mf">0.56</span><span class="p">,</span> <span class="n">ps_strategy</span><span class="p">)],</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
 
-<span class="k">for</span> <span class="n">ctx</span> <span class="ow">in</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">iterate</span><span class="p">():</span>
-    <span class="n">accuracy</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">surrogate_manager</span><span class="o">.</span><span class="n">last_accuracy</span>
-    <span class="n">optimizer</span><span class="o">.</span><span class="n">set_strategy</span><span class="p">(</span><span class="n">switcher</span><span class="o">.</span><span class="n">switch</span><span class="p">(</span><span class="n">accuracy</span><span class="p">))</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>実行すると、序盤は精度が低く<code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>のまま進み、精度が閾値を超えた世代から<code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code>へ切り替わります。</p>
-<p>探索が進んで目的値の差が縮まり精度が再び落ちれば、<code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>へ戻ります。</p>
-<p>Component側から再コンパイルを要求する経路については <a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a> の「ランタイム差し替えの挙動」を参照してください。</p>
+<p>実行すると、精度がないか閾値未満の間は<code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>のまま進み、精度が閾値以上になると<code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code>へ切り替わります。
+コントローラーは次のコミットポイントで置換を適用します。コンポーネントの置換はそこで検証され、新しい構成が互換でなければ拒否されます。</p>
 </section>
-<section id="switcher">
-<h2>別のSwitcherを選ぶ<a class="headerlink" href="#switcher" title="Link to this heading">#</a></h2>
-<p>同じ<code class="docutils literal notranslate"><span class="pre">switch()</span></code>インターフェースを持つ切り替え器が、<code class="docutils literal notranslate"><span class="pre">StrategySwitcher</span></code>以外にも用意されています。</p>
+<section id="id3">
+<h2>サロゲートマネージャーやパラメータを切り替える<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<p>位置を変えて同じコントローラーを使うと、サロゲートマネージャーや実行時パラメータを変更できます。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
-<tr class="row-odd"><th class="head"><p>クラス</p></th>
-<th class="head"><p>切り替える対象</p></th>
+<tr class="row-odd"><th class="head"><p>コントローラー</p></th>
+<th class="head"><p>変更する対象</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">StrategySwitcher</span></code></p></td>
-<td><p>2つの<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>（精度が閾値以上か否か）</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ThresholdController(position=&quot;strategy.surrogate_manager&quot;,</span> <span class="pre">levels=[(0.0,</span> <span class="pre">fallback),</span> <span class="pre">(0.56,</span> <span class="pre">primary)])</span></code></p></td>
+<td><p>精度が閾値を超えたときにマネージャーを置き換える</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ManagerSwitcher</span></code></p></td>
-<td><p>2つの<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>（精度が閾値以上か否か）</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ThresholdController(position=&quot;strategy&quot;,</span> <span class="pre">levels=[(0.0,</span> <span class="pre">ib_strategy),</span> <span class="pre">(0.56,</span> <span class="pre">ps_strategy)])</span></code></p></td>
+<td><p>精度が閾値を超えたときに戦略を置き換える</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GenCtrlSwitcher</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>の<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code>（精度を指数移動平均で平滑化して連続値へ写像）</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SmoothedController(position=&quot;strategy&quot;,</span> <span class="pre">name=&quot;gen_ctrl&quot;,</span> <span class="pre">gm_max=5,</span> <span class="pre">gm_min=0)</span></code></p></td>
+<td><p>精度を平滑化して<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy.gen_ctrl</span></code>のような整数パラメータへ書き込む</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">StagnationController(patience,</span> <span class="pre">commands,</span> <span class="pre">measure)</span></code></p></td>
+<td><p>改善のないステップ後にコマンド列を発火する</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">GenCtrlSwitcher</span></code>は数値を返すため、<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>インスタンスの<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code>属性に直接割り当てます。次の例でも<code class="docutils literal notranslate"><span class="pre">iterate()</span></code>中に構成を更新します。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationBasedStrategy</span><span class="p">,</span> <span class="n">GenCtrlSwitcher</span>
-
-<span class="n">gen_ctrl_switcher</span> <span class="o">=</span> <span class="n">GenCtrlSwitcher</span><span class="p">(</span><span class="n">gm_max</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">gm_min</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-<span class="n">strategy</span> <span class="o">=</span> <span class="n">GenerationBasedStrategy</span><span class="p">(</span><span class="n">gen_ctrl</span><span class="o">=</span><span class="n">gen_ctrl_switcher</span><span class="o">.</span><span class="n">switch</span><span class="p">(</span><span class="kc">None</span><span class="p">))</span>
-
-<span class="n">optimizer</span><span class="o">.</span><span class="n">set_strategy</span><span class="p">(</span><span class="n">strategy</span><span class="p">)</span>
-<span class="k">for</span> <span class="n">ctx</span> <span class="ow">in</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">iterate</span><span class="p">():</span>
-    <span class="n">accuracy</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">surrogate_manager</span><span class="o">.</span><span class="n">last_accuracy</span>
-    <span class="n">strategy</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">=</span> <span class="n">gen_ctrl_switcher</span><span class="o">.</span><span class="n">switch</span><span class="p">(</span><span class="n">accuracy</span><span class="p">)</span>
-</pre></div>
-</div>
+<p><code class="docutils literal notranslate"><span class="pre">SmoothedController</span></code>では、<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>のように対象の戦略が<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code>をruntime parameterとして宣言している必要があります。
+<code class="docutils literal notranslate"><span class="pre">SmoothedController</span></code>は平滑化済みの誤差をコントローラーインスタンスに保持するため、1回の実行につき1つのインスタンスを使います。</p>
+<p><code class="docutils literal notranslate"><span class="pre">ManagerSwitcher</span></code>、<code class="docutils literal notranslate"><span class="pre">StrategySwitcher</span></code>、<code class="docutils literal notranslate"><span class="pre">GenCtrlSwitcher</span></code>は引き続き利用できますが<code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>を出すため、新しい構成ではコントローラーを使います。</p>
 </section>
 <section id="conceptreference">
 <h2>関連するConceptとReference<a class="headerlink" href="#conceptreference" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.StrategySwitcher.html#saealib.StrategySwitcher" title="saealib.StrategySwitcher"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.StrategySwitcher</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.ManagerSwitcher.html#saealib.ManagerSwitcher" title="saealib.ManagerSwitcher"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ManagerSwitcher</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.GenCtrlSwitcher.html#saealib.GenCtrlSwitcher" title="saealib.GenCtrlSwitcher"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.GenCtrlSwitcher</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ThresholdController</span></code> / <code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SmoothedController</span></code> / <code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.StagnationController</span></code></p></li>
+<li><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate_switching.html"><span class="std std-doc">AccuracyBasedSurrogateSwitcher</span></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.LOOAccuracyEvaluator.html#saealib.LOOAccuracyEvaluator" title="saealib.LOOAccuracyEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.LOOAccuracyEvaluator</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.HeldOutAccuracyEvaluator.html#saealib.HeldOutAccuracyEvaluator" title="saealib.HeldOutAccuracyEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.HeldOutAccuracyEvaluator</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.KFoldAccuracyEvaluator.html#saealib.KFoldAccuracyEvaluator" title="saealib.KFoldAccuracyEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.KFoldAccuracyEvaluator</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.SurrogateAccuracy.html#saealib.SurrogateAccuracy" title="saealib.SurrogateAccuracy"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SurrogateAccuracy</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.Optimizer.html#saealib.Optimizer" title="saealib.Optimizer"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Optimizer</span></code></a></p></li>
@@ -762,8 +776,8 @@
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#problem">Problemを準備する</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">サロゲートの精度を追跡する</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#strategyswitcher">StrategySwitcherで評価戦略を切り替える</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#switcher">別のSwitcherを選ぶ</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#thresholdcontroller">ThresholdControllerで評価戦略を切り替える</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">サロゲートマネージャーやパラメータを切り替える</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#conceptreference">関連するConceptとReference</a></li>
 </ul>
   </nav></div>

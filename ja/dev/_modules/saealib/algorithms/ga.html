@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithms.ga &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>saealib.algorithms.ga &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -962,47 +962,42 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">cast</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">cast</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">_operator_rng</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithms.base</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">AskTellAlgorithm</span><span class="p">,</span>
-    <span class="n">ProposalRequest</span><span class="p">,</span>
-    <span class="n">algorithm_context</span><span class="p">,</span>
-    <span class="n">algorithm_state</span><span class="p">,</span>
+    <span class="n">Algorithm</span><span class="p">,</span>
+    <span class="n">_driver_bounds</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.callback</span><span class="w"> </span><span class="kn">import</span> <span class="n">PostAskEvent</span><span class="p">,</span> <span class="n">PostCrossoverEvent</span><span class="p">,</span> <span class="n">PostMutationEvent</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.contracts</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">ComponentContract</span><span class="p">,</span>
-    <span class="n">FeedbackBatch</span><span class="p">,</span>
-    <span class="n">FeedbackRequirement</span><span class="p">,</span>
-    <span class="n">PartSpec</span><span class="p">,</span>
-    <span class="n">ProposalBatch</span><span class="p">,</span>
-    <span class="n">ProposalRelations</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.state</span><span class="w"> </span><span class="kn">import</span> <span class="n">POPULATIONS_MAIN</span><span class="p">,</span> <span class="n">ExecutionContext</span><span class="p">,</span> <span class="n">StatePatch</span><span class="p">,</span> <span class="n">StateView</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.callback</span><span class="w"> </span><span class="kn">import</span> <span class="n">PostCrossoverEvent</span><span class="p">,</span> <span class="n">PostMutationEvent</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">Crossover</span><span class="p">,</span>
     <span class="n">CrossoverCategorical</span><span class="p">,</span>
     <span class="n">CrossoverIntegerSBX</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators.dedup</span><span class="w"> </span><span class="kn">import</span> <span class="n">DuplicateElimination</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.diagnostics</span><span class="w"> </span><span class="kn">import</span> <span class="n">Diagnostic</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">Mutation</span><span class="p">,</span>
     <span class="n">MutationCategorical</span><span class="p">,</span>
     <span class="n">MutationIntegerUniform</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span><span class="p">,</span> <span class="n">Population</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.genome</span><span class="w"> </span><span class="kn">import</span> <span class="n">DenseVectorBatch</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">Problem</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">ProblemView</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space</span><span class="w"> </span><span class="kn">import</span> <span class="n">BoundsService</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.selection.dedup</span><span class="w"> </span><span class="kn">import</span> <span class="n">DuplicateElimination</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space.representation</span><span class="w"> </span><span class="kn">import</span> <span class="n">RepresentationSpec</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">ParentSelection</span><span class="p">,</span> <span class="n">SurvivorSelection</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.selection.selection</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+        <span class="n">ParentSelection</span><span class="p">,</span>
+        <span class="n">SurvivorSelection</span><span class="p">,</span>
+    <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_resolve_variation_execution</span><span class="p">(</span>
@@ -1073,6 +1068,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="n">pool</span> <span class="o">=</span> <span class="n">Population</span><span class="o">.</span><span class="fm">__new__</span><span class="p">(</span><span class="n">Population</span><span class="p">)</span>
     <span class="n">pool</span><span class="o">.</span><span class="n">_capacity</span> <span class="o">=</span> <span class="n">capacity</span>
+    <span class="n">pool</span><span class="o">.</span><span class="n">_run_token</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">_run_token</span>
     <span class="n">pool</span><span class="o">.</span><span class="n">space</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">space</span>
     <span class="n">pool</span><span class="o">.</span><span class="n">_size</span> <span class="o">=</span> <span class="mi">0</span>
     <span class="n">pool</span><span class="o">.</span><span class="n">_structure_version</span> <span class="o">=</span> <span class="mi">0</span>
@@ -1095,35 +1091,27 @@ window.runMermaid = runMermaid;</script>
     <span class="n">parent</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="n">lb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="n">ub</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-    <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span>
+    <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">,</span>
     <span class="n">cont_op</span><span class="p">:</span> <span class="n">Crossover</span><span class="p">,</span>
     <span class="n">int_op</span><span class="p">:</span> <span class="n">Crossover</span><span class="p">,</span>
     <span class="n">cat_op</span><span class="p">:</span> <span class="n">Crossover</span><span class="p">,</span>
+    <span class="n">context</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-    <span class="n">i_mask</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">integer_mask</span>
-    <span class="n">cat_mask</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">categorical_mask</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">i_mask</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">cat_mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-        <span class="k">return</span> <span class="n">cont_op</span><span class="o">.</span><span class="n">crossover</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">),</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
-
-    <span class="n">n_children</span> <span class="o">=</span> <span class="n">cont_op</span><span class="o">.</span><span class="n">n_children</span>
-    <span class="n">dim</span> <span class="o">=</span> <span class="n">parent</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-    <span class="n">offspring</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">n_children</span><span class="p">,</span> <span class="n">dim</span><span class="p">))</span>
-    <span class="n">c_mask</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">continuous_mask</span>
-
-    <span class="k">if</span> <span class="n">c_mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-        <span class="n">offspring</span><span class="p">[:,</span> <span class="n">c_mask</span><span class="p">]</span> <span class="o">=</span> <span class="n">cont_op</span><span class="o">.</span><span class="n">crossover</span><span class="p">(</span>
-            <span class="n">parent</span><span class="p">[:,</span> <span class="n">c_mask</span><span class="p">],</span> <span class="p">(</span><span class="n">lb</span><span class="p">[</span><span class="n">c_mask</span><span class="p">],</span> <span class="n">ub</span><span class="p">[</span><span class="n">c_mask</span><span class="p">]),</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span>
-        <span class="p">)</span>
-    <span class="k">if</span> <span class="n">i_mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-        <span class="n">offspring</span><span class="p">[:,</span> <span class="n">i_mask</span><span class="p">]</span> <span class="o">=</span> <span class="n">int_op</span><span class="o">.</span><span class="n">crossover</span><span class="p">(</span>
-            <span class="n">parent</span><span class="p">[:,</span> <span class="n">i_mask</span><span class="p">],</span> <span class="p">(</span><span class="n">lb</span><span class="p">[</span><span class="n">i_mask</span><span class="p">],</span> <span class="n">ub</span><span class="p">[</span><span class="n">i_mask</span><span class="p">]),</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span>
-        <span class="p">)</span>
-    <span class="k">if</span> <span class="n">cat_mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-        <span class="n">offspring</span><span class="p">[:,</span> <span class="n">cat_mask</span><span class="p">]</span> <span class="o">=</span> <span class="n">cat_op</span><span class="o">.</span><span class="n">crossover</span><span class="p">(</span>
-            <span class="n">parent</span><span class="p">[:,</span> <span class="n">cat_mask</span><span class="p">],</span> <span class="p">(</span><span class="n">lb</span><span class="p">[</span><span class="n">cat_mask</span><span class="p">],</span> <span class="n">ub</span><span class="p">[</span><span class="n">cat_mask</span><span class="p">]),</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span>
-        <span class="p">)</span>
-
+    <span class="n">batch</span> <span class="o">=</span> <span class="n">parent</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">3</span>
+    <span class="n">offspring</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="o">*</span><span class="n">parent</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">],</span> <span class="n">cont_op</span><span class="o">.</span><span class="n">n_children</span><span class="p">,</span> <span class="n">parent</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span>
+    <span class="k">for</span> <span class="n">mask</span><span class="p">,</span> <span class="n">op</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">continuous_mask</span><span class="p">,</span> <span class="n">cont_op</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">integer_mask</span><span class="p">,</span> <span class="n">int_op</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">categorical_mask</span><span class="p">,</span> <span class="n">cat_op</span><span class="p">),</span>
+    <span class="p">):</span>
+        <span class="k">if</span> <span class="n">mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="n">parents</span> <span class="o">=</span> <span class="n">parent</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">mask</span><span class="p">]</span>
+            <span class="n">cross</span> <span class="o">=</span> <span class="n">op</span><span class="o">.</span><span class="n">crossover_batch</span> <span class="k">if</span> <span class="n">batch</span> <span class="k">else</span> <span class="n">op</span><span class="o">.</span><span class="n">crossover</span>
+            <span class="n">values</span> <span class="o">=</span> <span class="n">cross</span><span class="p">(</span><span class="n">parents</span><span class="p">,</span> <span class="p">(</span><span class="n">lb</span><span class="p">[</span><span class="n">mask</span><span class="p">],</span> <span class="n">ub</span><span class="p">[</span><span class="n">mask</span><span class="p">]),</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
+            <span class="n">offspring</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">mask</span><span class="p">]</span> <span class="o">=</span> <span class="n">_applied_crossover</span><span class="p">(</span>
+                <span class="n">op</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">parents</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">context</span><span class="p">,</span> <span class="n">batch</span><span class="o">=</span><span class="n">batch</span>
+            <span class="p">)</span>
     <span class="k">return</span> <span class="n">offspring</span>
 
 
@@ -1131,36 +1119,385 @@ window.runMermaid = runMermaid;</script>
     <span class="n">p</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="n">lb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="n">ub</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-    <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span>
+    <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">,</span>
     <span class="n">cont_op</span><span class="p">:</span> <span class="n">Mutation</span><span class="p">,</span>
     <span class="n">int_op</span><span class="p">:</span> <span class="n">Mutation</span><span class="p">,</span>
     <span class="n">cat_op</span><span class="p">:</span> <span class="n">Mutation</span><span class="p">,</span>
+    <span class="n">context</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-    <span class="n">i_mask</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">integer_mask</span>
-    <span class="n">cat_mask</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">categorical_mask</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">i_mask</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">cat_mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-        <span class="k">return</span> <span class="n">cont_op</span><span class="o">.</span><span class="n">mutate</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">),</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
-
+    <span class="n">batch</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">2</span>
     <span class="n">result</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-    <span class="n">c_mask</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">continuous_mask</span>
+    <span class="k">for</span> <span class="n">mask</span><span class="p">,</span> <span class="n">op</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">continuous_mask</span><span class="p">,</span> <span class="n">cont_op</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">integer_mask</span><span class="p">,</span> <span class="n">int_op</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">categorical_mask</span><span class="p">,</span> <span class="n">cat_op</span><span class="p">),</span>
+    <span class="p">):</span>
+        <span class="k">if</span> <span class="n">mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="n">bounds</span> <span class="o">=</span> <span class="p">(</span><span class="n">lb</span><span class="p">[</span><span class="n">mask</span><span class="p">],</span> <span class="n">ub</span><span class="p">[</span><span class="n">mask</span><span class="p">])</span>
+            <span class="n">mutate</span> <span class="o">=</span> <span class="n">op</span><span class="o">.</span><span class="n">mutate_batch</span> <span class="k">if</span> <span class="n">batch</span> <span class="k">else</span> <span class="n">op</span><span class="o">.</span><span class="n">mutate</span>
+            <span class="n">values</span> <span class="o">=</span> <span class="n">mutate</span><span class="p">(</span><span class="n">p</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">mask</span><span class="p">],</span> <span class="n">bounds</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
+            <span class="n">result</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">mask</span><span class="p">]</span> <span class="o">=</span> <span class="n">_applied_mutation</span><span class="p">(</span>
+                <span class="n">op</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">bounds</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">context</span><span class="p">,</span> <span class="n">batch</span><span class="o">=</span><span class="n">batch</span>
+            <span class="p">)</span>
+    <span class="k">return</span> <span class="n">result</span>
 
-    <span class="k">if</span> <span class="n">c_mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-        <span class="n">result</span><span class="p">[</span><span class="n">c_mask</span><span class="p">]</span> <span class="o">=</span> <span class="n">cont_op</span><span class="o">.</span><span class="n">mutate</span><span class="p">(</span><span class="n">p</span><span class="p">[</span><span class="n">c_mask</span><span class="p">],</span> <span class="p">(</span><span class="n">lb</span><span class="p">[</span><span class="n">c_mask</span><span class="p">],</span> <span class="n">ub</span><span class="p">[</span><span class="n">c_mask</span><span class="p">]),</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">i_mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-        <span class="n">result</span><span class="p">[</span><span class="n">i_mask</span><span class="p">]</span> <span class="o">=</span> <span class="n">int_op</span><span class="o">.</span><span class="n">mutate</span><span class="p">(</span><span class="n">p</span><span class="p">[</span><span class="n">i_mask</span><span class="p">],</span> <span class="p">(</span><span class="n">lb</span><span class="p">[</span><span class="n">i_mask</span><span class="p">],</span> <span class="n">ub</span><span class="p">[</span><span class="n">i_mask</span><span class="p">]),</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">cat_mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-        <span class="n">result</span><span class="p">[</span><span class="n">cat_mask</span><span class="p">]</span> <span class="o">=</span> <span class="n">cat_op</span><span class="o">.</span><span class="n">mutate</span><span class="p">(</span>
-            <span class="n">p</span><span class="p">[</span><span class="n">cat_mask</span><span class="p">],</span> <span class="p">(</span><span class="n">lb</span><span class="p">[</span><span class="n">cat_mask</span><span class="p">],</span> <span class="n">ub</span><span class="p">[</span><span class="n">cat_mask</span><span class="p">]),</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_require_typed_crossover</span><span class="p">(</span>
+    <span class="n">crossover</span><span class="p">:</span> <span class="n">Crossover</span><span class="p">,</span>
+    <span class="n">integer_crossover</span><span class="p">:</span> <span class="n">Crossover</span><span class="p">,</span>
+    <span class="n">categorical_crossover</span><span class="p">:</span> <span class="n">Crossover</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse typed crossovers that cannot route the configured parent groups.&quot;&quot;&quot;</span>
+    <span class="k">for</span> <span class="n">_name</span><span class="p">,</span> <span class="n">_op</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="p">(</span><span class="s2">&quot;integer_crossover&quot;</span><span class="p">,</span> <span class="n">integer_crossover</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">&quot;categorical_crossover&quot;</span><span class="p">,</span> <span class="n">categorical_crossover</span><span class="p">),</span>
+    <span class="p">):</span>
+        <span class="k">if</span> <span class="n">_op</span><span class="o">.</span><span class="n">n_children</span> <span class="o">!=</span> <span class="n">crossover</span><span class="o">.</span><span class="n">n_children</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_name</span><span class="si">}</span><span class="s2">.n_children=</span><span class="si">{</span><span class="n">_op</span><span class="o">.</span><span class="n">n_children</span><span class="si">}</span><span class="s2"> must equal &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;crossover.n_children=</span><span class="si">{</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_children</span><span class="si">}</span><span class="s2"> &quot;</span>
+                <span class="s2">&quot;for mixed-variable routing&quot;</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">_op</span><span class="o">.</span><span class="n">n_parents</span> <span class="o">!=</span> <span class="n">crossover</span><span class="o">.</span><span class="n">n_parents</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_name</span><span class="si">}</span><span class="s2">.n_parents=</span><span class="si">{</span><span class="n">_op</span><span class="o">.</span><span class="n">n_parents</span><span class="si">}</span><span class="s2"> must equal &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;crossover.n_parents=</span><span class="si">{</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_parents</span><span class="si">}</span><span class="s2"> &quot;</span>
+                <span class="s2">&quot;for mixed-variable routing&quot;</span>
+            <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_applied_crossover</span><span class="p">(</span>
+    <span class="n">crossover</span><span class="p">:</span> <span class="n">Crossover</span><span class="p">,</span>
+    <span class="n">cand</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">parents</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">context</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">batch</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Apply the crossover post hooks.&quot;&quot;&quot;</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">_operator_rng</span><span class="p">(</span><span class="n">crossover</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">batch</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">crossover</span><span class="o">.</span><span class="n">post_crossover_batch</span><span class="p">(</span><span class="n">cand</span><span class="p">,</span> <span class="n">parents</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">context</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">crossover</span><span class="o">.</span><span class="n">post_crossover</span><span class="p">(</span><span class="n">cand</span><span class="p">,</span> <span class="n">parents</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">context</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_applied_mutation</span><span class="p">(</span>
+    <span class="n">mutation</span><span class="p">:</span> <span class="n">Mutation</span><span class="p">,</span>
+    <span class="n">cand</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">context</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">batch</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Apply the mutation post hooks.&quot;&quot;&quot;</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">_operator_rng</span><span class="p">(</span><span class="n">mutation</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">batch</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">mutation</span><span class="o">.</span><span class="n">post_mutation_batch</span><span class="p">(</span><span class="n">cand</span><span class="p">,</span> <span class="n">bounds</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">context</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">mutation</span><span class="o">.</span><span class="n">post_mutation</span><span class="p">(</span><span class="n">cand</span><span class="p">,</span> <span class="n">bounds</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">context</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_crossover_pairs</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">parents_batch</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">mixed</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">variation_execution</span><span class="p">:</span> <span class="p">(</span>
+        <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;batch&quot;</span><span class="p">,</span> <span class="s2">&quot;sequential&quot;</span><span class="p">]</span> <span class="o">|</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;batch&quot;</span><span class="p">,</span> <span class="s2">&quot;sequential&quot;</span><span class="p">]]</span>
+    <span class="p">),</span>
+    <span class="n">crossover</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Crossover</span><span class="p">],</span>
+    <span class="n">integer_crossover</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Crossover</span><span class="p">],</span>
+    <span class="n">categorical_crossover</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Crossover</span><span class="p">],</span>
+    <span class="n">gate_rng</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">],</span>
+    <span class="n">operator_rng</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span>
+    <span class="n">context</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return post-crossover offspring for a batch of parent groups.</span>
+
+<span class="sd">    The pair gate draws from ``gate_rng``; the operators and their post hooks</span>
+<span class="sd">    draw from the generator returned by ``operator_rng()`` or from the operator&#39;s</span>
+<span class="sd">    bound stream if it returns ``None``.  Mixed problems in batch mode do not</span>
+<span class="sd">    reproduce the per-pair random-number sequence.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">n_pair</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span> <span class="o">=</span> <span class="n">bounds</span>
+    <span class="n">n_children</span> <span class="o">=</span> <span class="n">crossover</span><span class="p">()</span><span class="o">.</span><span class="n">n_children</span>
+    <span class="n">dim</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">dim</span>
+    <span class="n">mode</span> <span class="o">=</span> <span class="n">_resolve_variation_execution</span><span class="p">(</span><span class="n">variation_execution</span><span class="p">,</span> <span class="s2">&quot;crossover&quot;</span><span class="p">)</span>
+    <span class="n">use_batch</span> <span class="o">=</span> <span class="p">(</span><span class="ow">not</span> <span class="n">mixed</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;batch&quot;</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">use_batch</span><span class="p">:</span>
+        <span class="n">gate</span> <span class="o">=</span> <span class="n">gate_rng</span><span class="p">()</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">n_pair</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">crossover</span><span class="p">()</span><span class="o">.</span><span class="n">prob</span>
+        <span class="k">if</span> <span class="n">gate</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="n">batch_offspring</span> <span class="o">=</span> <span class="n">crossover</span><span class="p">()</span><span class="o">.</span><span class="n">crossover_batch</span><span class="p">(</span>
+                <span class="n">parents_batch</span><span class="p">[</span><span class="n">gate</span><span class="p">],</span> <span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">),</span> <span class="n">rng</span><span class="o">=</span><span class="n">operator_rng</span><span class="p">()</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">batch_offspring</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="n">n_children</span><span class="p">,</span> <span class="n">dim</span><span class="p">))</span>
+        <span class="n">cand</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="p">:</span><span class="n">n_children</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">cand</span><span class="p">[</span><span class="n">gate</span><span class="p">]</span> <span class="o">=</span> <span class="n">batch_offspring</span>
+        <span class="n">cand</span> <span class="o">=</span> <span class="n">_applied_crossover</span><span class="p">(</span>
+            <span class="n">crossover</span><span class="p">(),</span> <span class="n">cand</span><span class="p">,</span> <span class="n">parents_batch</span><span class="p">,</span> <span class="n">operator_rng</span><span class="p">(),</span> <span class="n">context</span><span class="p">,</span> <span class="n">batch</span><span class="o">=</span><span class="kc">True</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">cand</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">n_pair</span> <span class="o">*</span> <span class="n">n_children</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">mixed</span> <span class="ow">and</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;batch&quot;</span><span class="p">:</span>
+        <span class="n">gate</span> <span class="o">=</span> <span class="n">gate_rng</span><span class="p">()</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">n_pair</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">crossover</span><span class="p">()</span><span class="o">.</span><span class="n">prob</span>
+        <span class="n">cand</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="p">:</span><span class="n">n_children</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">gate</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="n">cand</span><span class="p">[</span><span class="n">gate</span><span class="p">]</span> <span class="o">=</span> <span class="n">_route_crossover</span><span class="p">(</span>
+                <span class="n">parents_batch</span><span class="p">[</span><span class="n">gate</span><span class="p">],</span>
+                <span class="n">lb</span><span class="p">,</span>
+                <span class="n">ub</span><span class="p">,</span>
+                <span class="n">operator_rng</span><span class="p">(),</span>
+                <span class="n">problem</span><span class="p">,</span>
+                <span class="n">crossover</span><span class="p">(),</span>
+                <span class="n">integer_crossover</span><span class="p">(),</span>
+                <span class="n">categorical_crossover</span><span class="p">(),</span>
+                <span class="n">context</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">cand</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">n_pair</span> <span class="o">*</span> <span class="n">n_children</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
+
+    <span class="n">cand</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">n_pair</span> <span class="o">*</span> <span class="n">n_children</span><span class="p">,</span> <span class="n">dim</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_pair</span><span class="p">):</span>
+        <span class="n">parent</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">gate_rng</span><span class="p">()</span><span class="o">.</span><span class="n">random</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">crossover</span><span class="p">()</span><span class="o">.</span><span class="n">prob</span><span class="p">:</span>
+            <span class="n">c</span> <span class="o">=</span> <span class="n">_route_crossover</span><span class="p">(</span>
+                <span class="n">parent</span><span class="p">,</span>
+                <span class="n">lb</span><span class="p">,</span>
+                <span class="n">ub</span><span class="p">,</span>
+                <span class="n">operator_rng</span><span class="p">(),</span>
+                <span class="n">problem</span><span class="p">,</span>
+                <span class="n">crossover</span><span class="p">(),</span>
+                <span class="n">integer_crossover</span><span class="p">(),</span>
+                <span class="n">categorical_crossover</span><span class="p">(),</span>
+                <span class="n">context</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">c</span> <span class="o">=</span> <span class="n">parent</span><span class="p">[:</span><span class="n">n_children</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">mixed</span><span class="p">:</span>
+                <span class="n">c</span> <span class="o">=</span> <span class="n">_applied_crossover</span><span class="p">(</span>
+                    <span class="n">crossover</span><span class="p">(),</span> <span class="n">c</span><span class="p">,</span> <span class="n">parent</span><span class="p">,</span> <span class="n">operator_rng</span><span class="p">(),</span> <span class="n">context</span><span class="p">,</span> <span class="n">batch</span><span class="o">=</span><span class="kc">False</span>
+                <span class="p">)</span>
+        <span class="n">cand</span><span class="p">[</span><span class="n">i</span> <span class="o">*</span> <span class="n">n_children</span> <span class="p">:</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">n_children</span><span class="p">]</span> <span class="o">=</span> <span class="n">c</span>
+    <span class="k">return</span> <span class="n">cand</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_mutate_candidates</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">cand</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">mixed</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">variation_execution</span><span class="p">:</span> <span class="p">(</span>
+        <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;batch&quot;</span><span class="p">,</span> <span class="s2">&quot;sequential&quot;</span><span class="p">]</span> <span class="o">|</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;batch&quot;</span><span class="p">,</span> <span class="s2">&quot;sequential&quot;</span><span class="p">]]</span>
+    <span class="p">),</span>
+    <span class="n">mutation</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Mutation</span><span class="p">],</span>
+    <span class="n">integer_mutation</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Mutation</span><span class="p">],</span>
+    <span class="n">categorical_mutation</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Mutation</span><span class="p">],</span>
+    <span class="n">operator_rng</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span>
+    <span class="n">context</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return post-mutation offspring for a batch of candidates.</span>
+
+<span class="sd">    The mutations and their post hooks draw from ``operator_rng``, or from the</span>
+<span class="sd">    generator bound to each operator&#39;s bound stream if it returns ``None``.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span> <span class="o">=</span> <span class="n">bounds</span>
+    <span class="n">mode</span> <span class="o">=</span> <span class="n">_resolve_variation_execution</span><span class="p">(</span><span class="n">variation_execution</span><span class="p">,</span> <span class="s2">&quot;mutation&quot;</span><span class="p">)</span>
+    <span class="n">use_batch</span> <span class="o">=</span> <span class="p">(</span><span class="ow">not</span> <span class="n">mixed</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;batch&quot;</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">use_batch</span><span class="p">:</span>
+        <span class="n">cand</span> <span class="o">=</span> <span class="n">mutation</span><span class="p">()</span><span class="o">.</span><span class="n">mutate_batch</span><span class="p">(</span><span class="n">cand</span><span class="p">,</span> <span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">),</span> <span class="n">rng</span><span class="o">=</span><span class="n">operator_rng</span><span class="p">())</span>
+        <span class="k">return</span> <span class="n">_applied_mutation</span><span class="p">(</span>
+            <span class="n">mutation</span><span class="p">(),</span> <span class="n">cand</span><span class="p">,</span> <span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">),</span> <span class="n">operator_rng</span><span class="p">(),</span> <span class="n">context</span><span class="p">,</span> <span class="n">batch</span><span class="o">=</span><span class="kc">True</span>
         <span class="p">)</span>
 
-    <span class="k">return</span> <span class="n">result</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">mutate</span><span class="p">(</span><span class="n">rows</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_route_mutation</span><span class="p">(</span>
+            <span class="n">rows</span><span class="p">,</span>
+            <span class="n">lb</span><span class="p">,</span>
+            <span class="n">ub</span><span class="p">,</span>
+            <span class="n">operator_rng</span><span class="p">(),</span>
+            <span class="n">problem</span><span class="p">,</span>
+            <span class="n">mutation</span><span class="p">(),</span>
+            <span class="n">integer_mutation</span><span class="p">(),</span>
+            <span class="n">categorical_mutation</span><span class="p">(),</span>
+            <span class="n">context</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;batch&quot;</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">mutate</span><span class="p">(</span><span class="n">cand</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">cand</span><span class="p">)):</span>
+        <span class="n">cand</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">mutate</span><span class="p">(</span><span class="n">cand</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">cand</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_repair</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">cand</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">handler</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">constraints</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Repair ``cand`` row by row through ``handler``, then through the problem.&quot;&quot;&quot;</span>
+    <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span> <span class="o">=</span> <span class="n">bounds</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">cand</span><span class="p">)):</span>
+        <span class="n">cand</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">handler</span><span class="o">.</span><span class="n">repair</span><span class="p">(</span><span class="n">cand</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">constraints</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">problem</span><span class="o">.</span><span class="n">repair</span><span class="p">(</span><span class="n">cand</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_variation</span><span class="p">(</span>
+    <span class="n">parents</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">crossover</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">mutation</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">repair</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">emit</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span>
+        <span class="p">[</span><span class="nb">type</span><span class="p">[</span><span class="n">PostCrossoverEvent</span><span class="p">]</span> <span class="o">|</span> <span class="nb">type</span><span class="p">[</span><span class="n">PostMutationEvent</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="kc">None</span>
+    <span class="p">]</span>
+    <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return crossover, repair, mutation and repair; events only with ``emit``.&quot;&quot;&quot;</span>
+    <span class="n">cand</span> <span class="o">=</span> <span class="n">repair</span><span class="p">(</span><span class="n">crossover</span><span class="p">(</span><span class="n">parents</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">emit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">emit</span><span class="p">(</span><span class="n">PostCrossoverEvent</span><span class="p">,</span> <span class="n">cand</span><span class="p">)</span>
+    <span class="n">cand</span> <span class="o">=</span> <span class="n">repair</span><span class="p">(</span><span class="n">mutation</span><span class="p">(</span><span class="n">cand</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">emit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">emit</span><span class="p">(</span><span class="n">PostMutationEvent</span><span class="p">,</span> <span class="n">cand</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">cand</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_regenerate_duplicates</span><span class="p">(</span>
+    <span class="n">candidates</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">target</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">parents</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">elimination</span><span class="p">:</span> <span class="n">DuplicateElimination</span><span class="p">,</span>
+    <span class="n">regenerate</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Replace the duplicate rows of ``candidates[:target]``.&quot;&quot;&quot;</span>
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">elimination</span><span class="o">.</span><span class="n">max_retries</span><span class="p">):</span>
+        <span class="n">duplicate</span> <span class="o">=</span> <span class="n">elimination</span><span class="o">.</span><span class="n">find_duplicates</span><span class="p">(</span><span class="n">candidates</span><span class="p">[:</span><span class="n">target</span><span class="p">],</span> <span class="n">parents</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">duplicate</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="k">break</span>
+        <span class="n">indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">duplicate</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">candidates</span><span class="p">[</span><span class="n">indices</span><span class="p">]</span> <span class="o">=</span> <span class="n">regenerate</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">indices</span><span class="p">))[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">indices</span><span class="p">)]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_offspring_genomes</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
+    <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">target</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">variation_execution</span><span class="p">:</span> <span class="p">(</span>
+        <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;batch&quot;</span><span class="p">,</span> <span class="s2">&quot;sequential&quot;</span><span class="p">]</span> <span class="o">|</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;batch&quot;</span><span class="p">,</span> <span class="s2">&quot;sequential&quot;</span><span class="p">]]</span>
+    <span class="p">),</span>
+    <span class="n">crossover</span><span class="p">:</span> <span class="n">Crossover</span><span class="p">,</span>
+    <span class="n">mutation</span><span class="p">:</span> <span class="n">Mutation</span><span class="p">,</span>
+    <span class="n">parent_selection</span><span class="p">:</span> <span class="n">ParentSelection</span><span class="p">,</span>
+    <span class="n">integer_crossover</span><span class="p">:</span> <span class="n">Crossover</span><span class="p">,</span>
+    <span class="n">integer_mutation</span><span class="p">:</span> <span class="n">Mutation</span><span class="p">,</span>
+    <span class="n">categorical_crossover</span><span class="p">:</span> <span class="n">Crossover</span><span class="p">,</span>
+    <span class="n">categorical_mutation</span><span class="p">:</span> <span class="n">Mutation</span><span class="p">,</span>
+    <span class="n">duplicate_elimination</span><span class="p">:</span> <span class="n">DuplicateElimination</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">gate_rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the driven offspring genomes, before truncation.&quot;&quot;&quot;</span>
+    <span class="n">pop</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
+    <span class="n">popsize</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">pop</span><span class="p">)</span>
+    <span class="n">mixed</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">integer_mask</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="ow">or</span> <span class="n">problem</span><span class="o">.</span><span class="n">categorical_mask</span><span class="o">.</span><span class="n">any</span><span class="p">())</span>
+    <span class="k">if</span> <span class="n">mixed</span><span class="p">:</span>
+        <span class="n">_require_typed_crossover</span><span class="p">(</span><span class="n">crossover</span><span class="p">,</span> <span class="n">integer_crossover</span><span class="p">,</span> <span class="n">categorical_crossover</span><span class="p">)</span>
+    <span class="n">handler</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">handler</span>
+    <span class="n">constraints</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">constraints</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">generate</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="n">n_pair</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">count</span> <span class="o">/</span> <span class="n">crossover</span><span class="o">.</span><span class="n">n_children</span><span class="p">)</span>
+        <span class="n">indices</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">parent_selection</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
+                <span class="n">population</span><span class="p">,</span>
+                <span class="n">n_pair</span><span class="o">=</span><span class="n">n_pair</span><span class="p">,</span>
+                <span class="n">n_parents</span><span class="o">=</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_parents</span><span class="p">,</span>
+                <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="o">%</span> <span class="n">popsize</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">_variation</span><span class="p">(</span>
+            <span class="n">pop</span><span class="p">[</span><span class="n">indices</span><span class="p">],</span>
+            <span class="n">crossover</span><span class="o">=</span><span class="k">lambda</span> <span class="n">parents</span><span class="p">:</span> <span class="n">_crossover_pairs</span><span class="p">(</span>
+                <span class="n">problem</span><span class="p">,</span>
+                <span class="n">parents</span><span class="p">,</span>
+                <span class="n">bounds</span><span class="p">,</span>
+                <span class="n">mixed</span><span class="o">=</span><span class="n">mixed</span><span class="p">,</span>
+                <span class="n">variation_execution</span><span class="o">=</span><span class="n">variation_execution</span><span class="p">,</span>
+                <span class="n">crossover</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">crossover</span><span class="p">,</span>
+                <span class="n">integer_crossover</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">integer_crossover</span><span class="p">,</span>
+                <span class="n">categorical_crossover</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">categorical_crossover</span><span class="p">,</span>
+                <span class="n">gate_rng</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">gate_rng</span><span class="p">,</span>
+                <span class="n">operator_rng</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="n">context</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">mutation</span><span class="o">=</span><span class="k">lambda</span> <span class="n">cand</span><span class="p">:</span> <span class="n">_mutate_candidates</span><span class="p">(</span>
+                <span class="n">problem</span><span class="p">,</span>
+                <span class="n">cand</span><span class="p">,</span>
+                <span class="n">bounds</span><span class="p">,</span>
+                <span class="n">mixed</span><span class="o">=</span><span class="n">mixed</span><span class="p">,</span>
+                <span class="n">variation_execution</span><span class="o">=</span><span class="n">variation_execution</span><span class="p">,</span>
+                <span class="n">mutation</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">mutation</span><span class="p">,</span>
+                <span class="n">integer_mutation</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">integer_mutation</span><span class="p">,</span>
+                <span class="n">categorical_mutation</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">categorical_mutation</span><span class="p">,</span>
+                <span class="n">operator_rng</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="n">context</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">repair</span><span class="o">=</span><span class="k">lambda</span> <span class="n">cand</span><span class="p">:</span> <span class="n">_repair</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">cand</span><span class="p">,</span> <span class="n">bounds</span><span class="p">,</span> <span class="n">handler</span><span class="p">,</span> <span class="n">constraints</span><span class="p">),</span>
+        <span class="p">)</span>
+
+    <span class="n">cand</span> <span class="o">=</span> <span class="n">generate</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">duplicate_elimination</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">pop_x</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
+        <span class="n">_regenerate_duplicates</span><span class="p">(</span><span class="n">cand</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">pop_x</span><span class="p">,</span> <span class="n">duplicate_elimination</span><span class="p">,</span> <span class="n">generate</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">cand</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_select_survivors</span><span class="p">(</span>
+    <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
+    <span class="n">offspring</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
+    <span class="n">survivor_selection</span><span class="p">:</span> <span class="n">SurvivorSelection</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Write the (mu+lambda) survivors of ``population`` and ``offspring``.&quot;&quot;&quot;</span>
+    <span class="n">popsize</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
+    <span class="n">pool</span> <span class="o">=</span> <span class="n">_canonical_merge_pool</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="n">popsize</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">offspring</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">pool</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">pool</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="n">popsize</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">offspring</span><span class="p">))</span>
+    <span class="n">pool</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">pool</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">offspring</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="n">survivor_idx</span> <span class="o">=</span> <span class="n">survivor_selection</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
+        <span class="n">pool</span><span class="p">,</span>
+        <span class="n">popsize</span><span class="p">,</span>
+        <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">population</span><span class="o">.</span><span class="n">_replace_from_population</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="n">survivor_idx</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+        <span class="n">population</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+        <span class="n">population</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">pool</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">survivor_idx</span><span class="p">),</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="GA">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.GA.html#saealib.GA">[ドキュメント]</a>
 <span class="nd">@register</span><span class="p">()</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">GA</span><span class="p">(</span><span class="n">AskTellAlgorithm</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">GA</span><span class="p">(</span><span class="n">Algorithm</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    Genetic Algorithm class.</span>
 
@@ -1253,16 +1590,32 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            mode to preserve it.</span>
 <span class="sd">        integer_crossover : Crossover, optional</span>
 <span class="sd">            Crossover operator for integer dimensions.</span>
-<span class="sd">            Defaults to ``CrossoverIntegerSBX`` with the same rate as *crossover*.</span>
+<span class="sd">            Defaults to ``CrossoverIntegerSBX`` with</span>
+<span class="sd">            ``crossover.prob`` copied at construction.</span>
 <span class="sd">        integer_mutation : Mutation, optional</span>
 <span class="sd">            Mutation operator for integer dimensions.</span>
-<span class="sd">            Defaults to ``MutationIntegerUniform`` with the same rate as *mutation*.</span>
+<span class="sd">            Defaults to ``MutationIntegerUniform`` with</span>
+<span class="sd">            ``mutation.prob_var`` copied at construction.</span>
 <span class="sd">        categorical_crossover : Crossover, optional</span>
 <span class="sd">            Crossover operator for categorical dimensions.</span>
-<span class="sd">            Defaults to ``CrossoverCategorical`` with the same rate as *crossover*.</span>
+<span class="sd">            Defaults to ``CrossoverCategorical`` with</span>
+<span class="sd">            ``crossover.prob`` copied at construction.</span>
 <span class="sd">        categorical_mutation : Mutation, optional</span>
 <span class="sd">            Mutation operator for categorical dimensions.</span>
-<span class="sd">            Defaults to ``MutationCategorical`` with the same rate as *mutation*.</span>
+<span class="sd">            Defaults to ``MutationCategorical`` with</span>
+<span class="sd">            ``mutation.prob_var`` copied at construction.</span>
+
+<span class="sd">        Notes</span>
+<span class="sd">        -----</span>
+<span class="sd">        The default integer and categorical mutations copy only</span>
+<span class="sd">        ``mutation.prob_var``. Later assignments and ``SetParameter`` calls</span>
+<span class="sd">        leave the copied attributes unchanged.</span>
+
+<span class="sd">        For each parent pair, ``GA`` uses the current ``crossover.prob`` to</span>
+<span class="sd">        decide whether to cross over all variable types together. The</span>
+<span class="sd">        built-in integer and categorical crossovers ignore their own</span>
+<span class="sd">        ``prob`` for this decision. Pass explicit operators to set per-type</span>
+<span class="sd">        mutation rates or the integer crossover&#39;s ``prob_var``.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span> <span class="o">=</span> <span class="n">crossover</span>
@@ -1296,462 +1649,92 @@ window.runMermaid = runMermaid;</script>
             <span class="k">else</span> <span class="n">MutationCategorical</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="n">_pv</span><span class="p">)</span>
         <span class="p">)</span>
 
-        <span class="k">for</span> <span class="n">_name</span><span class="p">,</span> <span class="n">_op</span> <span class="ow">in</span> <span class="p">[</span>
-            <span class="p">(</span><span class="s2">&quot;integer_crossover&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">integer_crossover</span><span class="p">),</span>
-            <span class="p">(</span><span class="s2">&quot;categorical_crossover&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">categorical_crossover</span><span class="p">),</span>
-        <span class="p">]:</span>
-            <span class="k">if</span> <span class="n">_op</span><span class="o">.</span><span class="n">n_children</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_children</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_name</span><span class="si">}</span><span class="s2">.n_children=</span><span class="si">{</span><span class="n">_op</span><span class="o">.</span><span class="n">n_children</span><span class="si">}</span><span class="s2"> must equal &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;crossover.n_children=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_children</span><span class="si">}</span><span class="s2"> &quot;</span>
-                    <span class="s2">&quot;for mixed-variable routing&quot;</span>
-                <span class="p">)</span>
-            <span class="k">if</span> <span class="n">_op</span><span class="o">.</span><span class="n">n_parents</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_parents</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_name</span><span class="si">}</span><span class="s2">.n_parents=</span><span class="si">{</span><span class="n">_op</span><span class="o">.</span><span class="n">n_parents</span><span class="si">}</span><span class="s2"> must equal &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;crossover.n_parents=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_parents</span><span class="si">}</span><span class="s2"> &quot;</span>
-                    <span class="s2">&quot;for mixed-variable routing&quot;</span>
-                <span class="p">)</span></div>
-
-
-<div class="viewcode-block" id="GA.contract">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.GA.html#saealib.GA.contract">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the genetic-algorithm contract.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="n">replace</span><span class="p">(</span>
-            <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">contract</span><span class="p">(),</span>
-            <span class="n">parts</span><span class="o">=</span><span class="p">(</span>
-                <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;crossover&quot;</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">contract</span><span class="p">()),</span>
-                <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;mutation&quot;</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">contract</span><span class="p">()),</span>
-                <span class="n">PartSpec</span><span class="p">(</span>
-                    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;parent_selection&quot;</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">contract</span><span class="p">()</span>
-                <span class="p">),</span>
-                <span class="n">PartSpec</span><span class="p">(</span>
-                    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;survivor_selection&quot;</span><span class="p">,</span>
-                    <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">contract</span><span class="p">(),</span>
-                <span class="p">),</span>
-                <span class="n">PartSpec</span><span class="p">(</span>
-                    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;integer_crossover&quot;</span><span class="p">,</span>
-                    <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">integer_crossover</span><span class="o">.</span><span class="n">contract</span><span class="p">(),</span>
-                <span class="p">),</span>
-                <span class="n">PartSpec</span><span class="p">(</span>
-                    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;integer_mutation&quot;</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">integer_mutation</span><span class="o">.</span><span class="n">contract</span><span class="p">()</span>
-                <span class="p">),</span>
-                <span class="n">PartSpec</span><span class="p">(</span>
-                    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;categorical_crossover&quot;</span><span class="p">,</span>
-                    <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">categorical_crossover</span><span class="o">.</span><span class="n">contract</span><span class="p">(),</span>
-                <span class="p">),</span>
-                <span class="n">PartSpec</span><span class="p">(</span>
-                    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;categorical_mutation&quot;</span><span class="p">,</span>
-                    <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">categorical_mutation</span><span class="o">.</span><span class="n">contract</span><span class="p">(),</span>
-                <span class="p">),</span>
-            <span class="p">),</span>
+        <span class="n">_require_typed_crossover</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">integer_crossover</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">categorical_crossover</span>
         <span class="p">)</span></div>
 
 
-    <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">ask_notation</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;LaTeX notation lines for GA.ask(): select → crossover → mutate.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="p">[</span>
-            <span class="sa">r</span><span class="s2">&quot;$I_m \leftarrow \mathrm</span><span class="si">{select}</span><span class="s2">(P,\, n_</span><span class="si">{pair}</span><span class="s2">)$&quot;</span><span class="p">,</span>
-            <span class="sa">r</span><span class="s2">&quot;$\mathcal</span><span class="si">{Q}</span><span class="s2"> \leftarrow \mathrm</span><span class="si">{crossover}</span><span class="s2">(P[I_m])$&quot;</span><span class="p">,</span>
-            <span class="sa">r</span><span class="s2">&quot;$\mathcal</span><span class="si">{Q}</span><span class="s2"> \leftarrow \mathrm</span><span class="si">{mutate}</span><span class="s2">(\mathcal</span><span class="si">{Q}</span><span class="s2">)$&quot;</span><span class="p">,</span>
-        <span class="p">]</span>
+    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;vector&quot;</span><span class="p">)</span>
 
-    <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">tell_notation</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;LaTeX notation lines for GA.tell(): $(\mu + \lambda)$ survivor selection.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="p">[</span>
-            <span class="sa">r</span><span class="s2">&quot;$P \leftarrow \mathrm</span><span class="si">{select}</span><span class="s2">_{(\mu+\lambda)}&quot;</span>
-            <span class="sa">r</span><span class="s2">&quot;(P \cup \mathcal</span><span class="si">{Q}</span><span class="s2">,\, \mu)$&quot;</span><span class="p">,</span>
-        <span class="p">]</span>
+<div class="viewcode-block" id="GA.check_problem">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.GA.html#saealib.GA.check_problem">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">check_problem</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">ProblemView</span><span class="p">,</span> <span class="n">population_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Check the bound problem&#39;s bounds before the component enters.&quot;&quot;&quot;</span>
+        <span class="k">del</span> <span class="n">population_size</span>
+        <span class="n">_driver_bounds</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="n">problem</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">prefix</span><span class="p">,</span> <span class="n">mask</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">continuous_mask</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">&quot;integer_&quot;</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">integer_mask</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">&quot;categorical_&quot;</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">categorical_mask</span><span class="p">),</span>
+        <span class="p">):</span>
+            <span class="k">if</span> <span class="n">mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+                <span class="k">continue</span>
+            <span class="k">for</span> <span class="n">role</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;crossover&quot;</span><span class="p">,</span> <span class="s2">&quot;mutation&quot;</span><span class="p">):</span>
+                <span class="n">name</span> <span class="o">=</span> <span class="n">prefix</span> <span class="o">+</span> <span class="n">role</span>
+                <span class="n">operator</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+                <span class="k">if</span> <span class="sa">f</span><span class="s2">&quot;post_</span><span class="si">{</span><span class="n">role</span><span class="si">}</span><span class="s2">&quot;</span> <span class="ow">in</span> <span class="nb">vars</span><span class="p">(</span><span class="n">operator</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operator</span><span class="p">,</span> <span class="s2">&quot;hooks&quot;</span><span class="p">,</span> <span class="p">()):</span>
+                    <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> has post hooks but no matching variables&quot;</span>
+                    <span class="p">)</span>
+        <span class="k">return</span> <span class="p">()</span></div>
+
 
 <div class="viewcode-block" id="GA.ask">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.GA.html#saealib.GA.ask">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">request</span><span class="p">:</span> <span class="n">ProposalRequest</span><span class="p">,</span>
-        <span class="n">state</span><span class="p">:</span> <span class="n">StateView</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ProposalBatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Generate offspring via crossover and mutation.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        request : ProposalRequest</span>
-<span class="sd">            Request-specific offspring count.</span>
-<span class="sd">        state : StateView</span>
-<span class="sd">            Read-only algorithm state view.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        ProposalBatch</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">ctx</span> <span class="o">=</span> <span class="n">algorithm_context</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
-        <span class="n">selection_ctx</span> <span class="o">=</span> <span class="n">algorithm_state</span><span class="p">(</span><span class="n">ctx</span><span class="p">)</span>
-        <span class="n">n_offspring</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">n_offspring</span>
-        <span class="c1"># Re-validate per-type crossover consistency here because operators may be</span>
-        <span class="c1"># replaced or mutated after __init__, bypassing constructor checks.</span>
-        <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">integer_mask</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="ow">or</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">categorical_mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-            <span class="k">for</span> <span class="n">_name</span><span class="p">,</span> <span class="n">_op</span> <span class="ow">in</span> <span class="p">[</span>
-                <span class="p">(</span><span class="s2">&quot;integer_crossover&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">integer_crossover</span><span class="p">),</span>
-                <span class="p">(</span><span class="s2">&quot;categorical_crossover&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">categorical_crossover</span><span class="p">),</span>
-            <span class="p">]:</span>
-                <span class="k">if</span> <span class="n">_op</span><span class="o">.</span><span class="n">n_children</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_children</span><span class="p">:</span>
-                    <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_name</span><span class="si">}</span><span class="s2">.n_children=</span><span class="si">{</span><span class="n">_op</span><span class="o">.</span><span class="n">n_children</span><span class="si">}</span><span class="s2"> must equal &quot;</span>
-                        <span class="sa">f</span><span class="s2">&quot;crossover.n_children=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_children</span><span class="si">}</span><span class="s2"> &quot;</span>
-                        <span class="s2">&quot;for mixed-variable routing&quot;</span>
-                    <span class="p">)</span>
-                <span class="k">if</span> <span class="n">_op</span><span class="o">.</span><span class="n">n_parents</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_parents</span><span class="p">:</span>
-                    <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_name</span><span class="si">}</span><span class="s2">.n_parents=</span><span class="si">{</span><span class="n">_op</span><span class="o">.</span><span class="n">n_parents</span><span class="si">}</span><span class="s2"> must equal &quot;</span>
-                        <span class="sa">f</span><span class="s2">&quot;crossover.n_parents=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_parents</span><span class="si">}</span><span class="s2"> &quot;</span>
-                        <span class="s2">&quot;for mixed-variable routing&quot;</span>
-                    <span class="p">)</span>
-
-        <span class="n">mixed</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span>
-            <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">integer_mask</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="ow">or</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">categorical_mask</span><span class="o">.</span><span class="n">any</span><span class="p">()</span>
+        <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
+        <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">n_offspring</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return one generation of offspring for the working population.&quot;&quot;&quot;</span>
+        <span class="k">del</span> <span class="n">archive</span>
+        <span class="n">target</span> <span class="o">=</span> <span class="n">n_offspring</span> <span class="k">if</span> <span class="n">n_offspring</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
+        <span class="n">cand</span> <span class="o">=</span> <span class="n">_offspring_genomes</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span>
+            <span class="n">_driver_bounds</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">)</span><span class="o">.</span><span class="n">bounds</span><span class="p">,</span>
+            <span class="n">population</span><span class="p">,</span>
+            <span class="n">comparator</span><span class="p">,</span>
+            <span class="n">target</span><span class="o">=</span><span class="n">target</span><span class="p">,</span>
+            <span class="n">variation_execution</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">variation_execution</span><span class="p">,</span>
+            <span class="n">crossover</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="p">,</span>
+            <span class="n">mutation</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">mutation</span><span class="p">,</span>
+            <span class="n">parent_selection</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">parent_selection</span><span class="p">,</span>
+            <span class="n">integer_crossover</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">integer_crossover</span><span class="p">,</span>
+            <span class="n">integer_mutation</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">integer_mutation</span><span class="p">,</span>
+            <span class="n">categorical_crossover</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">categorical_crossover</span><span class="p">,</span>
+            <span class="n">categorical_mutation</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">categorical_mutation</span><span class="p">,</span>
+            <span class="n">duplicate_elimination</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">duplicate_elimination</span><span class="p">,</span>
+            <span class="n">gate_rng</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span>
         <span class="p">)</span>
+        <span class="n">candidates</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="n">target</span><span class="p">)</span>
+        <span class="n">candidates</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">cand</span><span class="p">[:</span><span class="n">target</span><span class="p">]})</span>
+        <span class="k">return</span> <span class="n">candidates</span></div>
 
-        <span class="n">pop</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
-        <span class="n">popsize</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">pop</span><span class="p">)</span>
-        <span class="n">target</span> <span class="o">=</span> <span class="n">n_offspring</span> <span class="k">if</span> <span class="n">n_offspring</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">popsize</span>
-        <span class="n">bounds_srv</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">BoundsService</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">compiled_service</span><span class="p">(</span><span class="s2">&quot;BoundsService&quot;</span><span class="p">))</span>
-        <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span> <span class="o">=</span> <span class="n">bounds_srv</span><span class="o">.</span><span class="n">bounds</span>
-        <span class="n">n_children</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_children</span>
-        <span class="n">n_pair</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">target</span> <span class="o">/</span> <span class="n">n_children</span><span class="p">)</span>
-        <span class="n">parent_idx_m</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
-                <span class="n">ctx</span><span class="o">.</span><span class="n">population</span><span class="p">,</span>
-                <span class="n">n_pair</span><span class="o">=</span><span class="n">n_pair</span><span class="p">,</span>
-                <span class="n">n_parents</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_parents</span><span class="p">,</span>
-                <span class="n">rng</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span>
-                <span class="n">ctx</span><span class="o">=</span><span class="n">selection_ctx</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="o">%</span> <span class="n">popsize</span>
-        <span class="p">)</span>
-        <span class="n">handler</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">handler</span>
-        <span class="n">constraints</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span>
-
-        <span class="n">parents_batch</span> <span class="o">=</span> <span class="n">pop</span><span class="p">[</span><span class="n">parent_idx_m</span><span class="p">]</span>
-        <span class="n">cand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_crossover_pairs</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">parents_batch</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">,</span> <span class="n">mixed</span><span class="p">)</span>
-        <span class="n">cand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_repair_batch</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">cand</span><span class="p">,</span> <span class="n">handler</span><span class="p">,</span> <span class="n">constraints</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span>
-        <span class="n">state</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">PostCrossoverEvent</span><span class="p">(</span><span class="n">ctx</span><span class="o">=</span><span class="n">ctx</span><span class="p">,</span> <span class="n">candidates</span><span class="o">=</span><span class="n">cand</span><span class="p">))</span>
-
-        <span class="n">cand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mutate_candidates</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">cand</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">,</span> <span class="n">mixed</span><span class="p">)</span>
-        <span class="n">cand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_repair_batch</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">cand</span><span class="p">,</span> <span class="n">handler</span><span class="p">,</span> <span class="n">constraints</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span>
-        <span class="n">state</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">PostMutationEvent</span><span class="p">(</span><span class="n">ctx</span><span class="o">=</span><span class="n">ctx</span><span class="p">,</span> <span class="n">candidates</span><span class="o">=</span><span class="n">cand</span><span class="p">))</span>
-
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">duplicate_elimination</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">pop_x</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
-            <span class="n">de</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">duplicate_elimination</span>
-            <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">de</span><span class="o">.</span><span class="n">max_retries</span><span class="p">):</span>
-                <span class="n">dup</span> <span class="o">=</span> <span class="n">de</span><span class="o">.</span><span class="n">find_duplicates</span><span class="p">(</span><span class="n">cand</span><span class="p">[:</span><span class="n">target</span><span class="p">],</span> <span class="n">pop_x</span><span class="p">)</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="n">dup</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-                    <span class="k">break</span>
-                <span class="n">dup_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">dup</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-                <span class="n">repl</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_make_offspring</span><span class="p">(</span>
-                    <span class="n">ctx</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">dup_idx</span><span class="p">),</span> <span class="n">pop</span><span class="p">,</span> <span class="n">popsize</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">,</span> <span class="n">handler</span><span class="p">,</span> <span class="n">constraints</span>
-                <span class="p">)</span>
-                <span class="n">cand</span><span class="p">[</span><span class="n">dup_idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">repl</span><span class="p">[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">dup_idx</span><span class="p">)]</span>
-
-        <span class="n">state</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">PostAskEvent</span><span class="p">(</span><span class="n">ctx</span><span class="o">=</span><span class="n">ctx</span><span class="p">,</span> <span class="n">candidates</span><span class="o">=</span><span class="n">cand</span><span class="p">))</span>
-
-        <span class="n">cand_pop</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="n">target</span><span class="p">)</span>
-        <span class="n">cand_pop</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">cand</span><span class="p">[:</span><span class="n">target</span><span class="p">]})</span>
-        <span class="k">return</span> <span class="n">ProposalBatch</span><span class="o">.</span><span class="n">from_allocator</span><span class="p">(</span>
-            <span class="n">ctx</span><span class="o">.</span><span class="n">proposal_id_allocator</span><span class="p">,</span>
-            <span class="n">candidates</span><span class="o">=</span><span class="n">cand_pop</span><span class="p">,</span>
-            <span class="n">relations</span><span class="o">=</span><span class="n">ProposalRelations</span><span class="p">(</span><span class="n">row_count</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">cand_pop</span><span class="p">)),</span>
-            <span class="n">requirements</span><span class="o">=</span><span class="n">FeedbackRequirement</span><span class="p">(</span><span class="n">quantities</span><span class="o">=</span><span class="p">()),</span>
-        <span class="p">)</span></div>
-
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_crossover_pairs</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">ExecutionContext</span><span class="p">,</span>
-        <span class="n">parents_batch</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">lb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">ub</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">mixed</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Generate post-crossover offspring for a batch of parent groups.</span>
-
-<span class="sd">        Batch mode operates on all dimensions together for continuous-only</span>
-<span class="sd">        problems and by variable-type column masks for mixed problems.</span>
-<span class="sd">        Sequential mode runs the per-pair loop. Mixed problems in batch mode</span>
-<span class="sd">        do not reproduce historical sequential random-number sequences.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        ctx : ExecutionContext</span>
-<span class="sd">            Current optimization context.</span>
-<span class="sd">        parents_batch : np.ndarray</span>
-<span class="sd">            Batch of parent groups. shape = (n_pair, n_parents, dim)</span>
-<span class="sd">        lb : np.ndarray</span>
-<span class="sd">            Lower bounds.</span>
-<span class="sd">        ub : np.ndarray</span>
-<span class="sd">            Upper bounds.</span>
-<span class="sd">        mixed : bool</span>
-<span class="sd">            Whether the problem has any integer or categorical dimensions.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        np.ndarray</span>
-<span class="sd">            Offspring. shape = (n_pair * n_children, dim)</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">n_pair</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">n_children</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_children</span>
-        <span class="n">dim</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">dim</span>
-        <span class="n">mode</span> <span class="o">=</span> <span class="n">_resolve_variation_execution</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">variation_execution</span><span class="p">,</span> <span class="s2">&quot;crossover&quot;</span><span class="p">)</span>
-        <span class="n">use_batch</span> <span class="o">=</span> <span class="p">(</span><span class="ow">not</span> <span class="n">mixed</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;batch&quot;</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="n">use_batch</span><span class="p">:</span>
-            <span class="n">gate</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">n_pair</span><span class="p">)</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">prob</span>
-            <span class="k">if</span> <span class="n">gate</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-                <span class="n">batch_offspring</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">crossover_batch</span><span class="p">(</span>
-                    <span class="n">parents_batch</span><span class="p">[</span><span class="n">gate</span><span class="p">],</span> <span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">),</span> <span class="n">rng</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">rng</span>
-                <span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">batch_offspring</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="n">n_children</span><span class="p">,</span> <span class="n">dim</span><span class="p">))</span>
-            <span class="n">cand</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="p">:</span><span class="n">n_children</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-            <span class="n">cand</span><span class="p">[</span><span class="n">gate</span><span class="p">]</span> <span class="o">=</span> <span class="n">batch_offspring</span>
-            <span class="n">cand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">post_crossover_batch</span><span class="p">(</span>
-                <span class="n">cand</span><span class="p">,</span> <span class="n">parents_batch</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span> <span class="n">ctx</span>
-            <span class="p">)</span>
-            <span class="k">return</span> <span class="n">cand</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">n_pair</span> <span class="o">*</span> <span class="n">n_children</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="n">mixed</span> <span class="ow">and</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;batch&quot;</span><span class="p">:</span>
-            <span class="n">gate</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">n_pair</span><span class="p">)</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">prob</span>
-            <span class="n">cand</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="p">:</span><span class="n">n_children</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-            <span class="k">if</span> <span class="n">gate</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-                <span class="n">gated_parents</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[</span><span class="n">gate</span><span class="p">]</span>
-                <span class="n">gated_offspring</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="nb">int</span><span class="p">(</span><span class="n">gate</span><span class="o">.</span><span class="n">sum</span><span class="p">()),</span> <span class="n">n_children</span><span class="p">,</span> <span class="n">dim</span><span class="p">))</span>
-                <span class="n">c_mask</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">continuous_mask</span>
-                <span class="n">i_mask</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">integer_mask</span>
-                <span class="n">cat_mask</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">categorical_mask</span>
-                <span class="k">if</span> <span class="n">c_mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-                    <span class="n">gated_offspring</span><span class="p">[:,</span> <span class="p">:,</span> <span class="n">c_mask</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">crossover_batch</span><span class="p">(</span>
-                        <span class="n">gated_parents</span><span class="p">[:,</span> <span class="p">:,</span> <span class="n">c_mask</span><span class="p">],</span>
-                        <span class="p">(</span><span class="n">lb</span><span class="p">[</span><span class="n">c_mask</span><span class="p">],</span> <span class="n">ub</span><span class="p">[</span><span class="n">c_mask</span><span class="p">]),</span>
-                        <span class="n">rng</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span>
-                    <span class="p">)</span>
-                <span class="k">if</span> <span class="n">i_mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-                    <span class="n">gated_offspring</span><span class="p">[:,</span> <span class="p">:,</span> <span class="n">i_mask</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">integer_crossover</span><span class="o">.</span><span class="n">crossover_batch</span><span class="p">(</span>
-                            <span class="n">gated_parents</span><span class="p">[:,</span> <span class="p">:,</span> <span class="n">i_mask</span><span class="p">],</span>
-                            <span class="p">(</span><span class="n">lb</span><span class="p">[</span><span class="n">i_mask</span><span class="p">],</span> <span class="n">ub</span><span class="p">[</span><span class="n">i_mask</span><span class="p">]),</span>
-                            <span class="n">rng</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span>
-                        <span class="p">)</span>
-                    <span class="p">)</span>
-                <span class="k">if</span> <span class="n">cat_mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-                    <span class="n">gated_offspring</span><span class="p">[:,</span> <span class="p">:,</span> <span class="n">cat_mask</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">categorical_crossover</span><span class="o">.</span><span class="n">crossover_batch</span><span class="p">(</span>
-                            <span class="n">gated_parents</span><span class="p">[:,</span> <span class="p">:,</span> <span class="n">cat_mask</span><span class="p">],</span>
-                            <span class="p">(</span><span class="n">lb</span><span class="p">[</span><span class="n">cat_mask</span><span class="p">],</span> <span class="n">ub</span><span class="p">[</span><span class="n">cat_mask</span><span class="p">]),</span>
-                            <span class="n">rng</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span>
-                        <span class="p">)</span>
-                    <span class="p">)</span>
-                <span class="n">cand</span><span class="p">[</span><span class="n">gate</span><span class="p">]</span> <span class="o">=</span> <span class="n">gated_offspring</span>
-            <span class="n">cand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">post_crossover_batch</span><span class="p">(</span>
-                <span class="n">cand</span><span class="p">,</span> <span class="n">parents_batch</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span> <span class="n">ctx</span>
-            <span class="p">)</span>
-            <span class="k">return</span> <span class="n">cand</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">n_pair</span> <span class="o">*</span> <span class="n">n_children</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
-
-        <span class="n">cand</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">n_pair</span> <span class="o">*</span> <span class="n">n_children</span><span class="p">,</span> <span class="n">dim</span><span class="p">))</span>
-        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_pair</span><span class="p">):</span>
-            <span class="n">parent</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
-            <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">()</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">prob</span><span class="p">:</span>
-                <span class="n">c</span> <span class="o">=</span> <span class="n">_route_crossover</span><span class="p">(</span>
-                    <span class="n">parent</span><span class="p">,</span>
-                    <span class="n">lb</span><span class="p">,</span>
-                    <span class="n">ub</span><span class="p">,</span>
-                    <span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span>
-                    <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="p">,</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">integer_crossover</span><span class="p">,</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">categorical_crossover</span><span class="p">,</span>
-                <span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">c</span> <span class="o">=</span> <span class="n">parent</span><span class="p">[:</span><span class="n">n_children</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-            <span class="n">c</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">post_crossover</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">parent</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
-            <span class="n">cand</span><span class="p">[</span><span class="n">i</span> <span class="o">*</span> <span class="n">n_children</span> <span class="p">:</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">n_children</span><span class="p">]</span> <span class="o">=</span> <span class="n">c</span>
-        <span class="k">return</span> <span class="n">cand</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_mutate_candidates</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">ExecutionContext</span><span class="p">,</span>
-        <span class="n">cand</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">lb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">ub</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">mixed</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Generate post-mutation offspring for a batch of candidates.</span>
-
-<span class="sd">        Batch mode operates on all dimensions together for continuous-only</span>
-<span class="sd">        problems and by variable-type column masks for mixed problems.</span>
-<span class="sd">        Sequential mode runs the per-individual loop. Each type&#39;s batch</span>
-<span class="sd">        mutation gates independently. Mixed problems in batch mode do not</span>
-<span class="sd">        reproduce historical sequential random-number sequences.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        ctx : ExecutionContext</span>
-<span class="sd">            Current optimization context.</span>
-<span class="sd">        cand : np.ndarray</span>
-<span class="sd">            Candidates to mutate. shape = (n, dim)</span>
-<span class="sd">        lb : np.ndarray</span>
-<span class="sd">            Lower bounds.</span>
-<span class="sd">        ub : np.ndarray</span>
-<span class="sd">            Upper bounds.</span>
-<span class="sd">        mixed : bool</span>
-<span class="sd">            Whether the problem has any integer or categorical dimensions.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        np.ndarray</span>
-<span class="sd">            Mutated candidates. shape = (n, dim)</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">mode</span> <span class="o">=</span> <span class="n">_resolve_variation_execution</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">variation_execution</span><span class="p">,</span> <span class="s2">&quot;mutation&quot;</span><span class="p">)</span>
-        <span class="n">use_batch</span> <span class="o">=</span> <span class="p">(</span><span class="ow">not</span> <span class="n">mixed</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;batch&quot;</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="n">use_batch</span><span class="p">:</span>
-            <span class="n">cand</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">mutate_batch</span><span class="p">(</span><span class="n">cand</span><span class="p">,</span> <span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">),</span> <span class="n">rng</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="p">)</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">post_mutation_batch</span><span class="p">(</span><span class="n">cand</span><span class="p">,</span> <span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">),</span> <span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="n">mixed</span> <span class="ow">and</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;batch&quot;</span><span class="p">:</span>
-            <span class="n">result</span> <span class="o">=</span> <span class="n">cand</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-            <span class="n">c_mask</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">continuous_mask</span>
-            <span class="n">i_mask</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">integer_mask</span>
-            <span class="n">cat_mask</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">categorical_mask</span>
-            <span class="k">if</span> <span class="n">c_mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-                <span class="n">result</span><span class="p">[:,</span> <span class="n">c_mask</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">mutate_batch</span><span class="p">(</span>
-                    <span class="n">cand</span><span class="p">[:,</span> <span class="n">c_mask</span><span class="p">],</span> <span class="p">(</span><span class="n">lb</span><span class="p">[</span><span class="n">c_mask</span><span class="p">],</span> <span class="n">ub</span><span class="p">[</span><span class="n">c_mask</span><span class="p">]),</span> <span class="n">rng</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">rng</span>
-                <span class="p">)</span>
-            <span class="k">if</span> <span class="n">i_mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-                <span class="n">result</span><span class="p">[:,</span> <span class="n">i_mask</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">integer_mutation</span><span class="o">.</span><span class="n">mutate_batch</span><span class="p">(</span>
-                    <span class="n">cand</span><span class="p">[:,</span> <span class="n">i_mask</span><span class="p">],</span> <span class="p">(</span><span class="n">lb</span><span class="p">[</span><span class="n">i_mask</span><span class="p">],</span> <span class="n">ub</span><span class="p">[</span><span class="n">i_mask</span><span class="p">]),</span> <span class="n">rng</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">rng</span>
-                <span class="p">)</span>
-            <span class="k">if</span> <span class="n">cat_mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-                <span class="n">result</span><span class="p">[:,</span> <span class="n">cat_mask</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">categorical_mutation</span><span class="o">.</span><span class="n">mutate_batch</span><span class="p">(</span>
-                    <span class="n">cand</span><span class="p">[:,</span> <span class="n">cat_mask</span><span class="p">],</span> <span class="p">(</span><span class="n">lb</span><span class="p">[</span><span class="n">cat_mask</span><span class="p">],</span> <span class="n">ub</span><span class="p">[</span><span class="n">cat_mask</span><span class="p">]),</span> <span class="n">rng</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">rng</span>
-                <span class="p">)</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">post_mutation_batch</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">),</span> <span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
-
-        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">cand</span><span class="p">)):</span>
-            <span class="n">cand</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">_route_mutation</span><span class="p">(</span>
-                <span class="n">cand</span><span class="p">[</span><span class="n">i</span><span class="p">],</span>
-                <span class="n">lb</span><span class="p">,</span>
-                <span class="n">ub</span><span class="p">,</span>
-                <span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span>
-                <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">mutation</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">integer_mutation</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">categorical_mutation</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="n">cand</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">post_mutation</span><span class="p">(</span><span class="n">cand</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">),</span> <span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
-
-        <span class="k">return</span> <span class="n">cand</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_repair_batch</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">ExecutionContext</span><span class="p">,</span>
-        <span class="n">cand</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">handler</span><span class="p">,</span>
-        <span class="n">constraints</span><span class="p">,</span>
-        <span class="n">lb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">ub</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Repair *cand* via the constraint handler (row-wise), then the problem.</span>
-
-<span class="sd">        ``handler.repair`` stays row-by-row (mirrors how ``PSO`` already</span>
-<span class="sd">        leaves it), while ``ctx.problem.repair`` is called once for the</span>
-<span class="sd">        whole batch since it already accepts ``(n, dim)`` arrays.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">cand</span><span class="p">)):</span>
-            <span class="n">cand</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">handler</span><span class="o">.</span><span class="n">repair</span><span class="p">(</span><span class="n">cand</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">constraints</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">repair</span><span class="p">(</span><span class="n">cand</span><span class="p">)</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_make_offspring</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">ExecutionContext</span><span class="p">,</span>
-        <span class="n">n_target</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-        <span class="n">pop</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">popsize</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-        <span class="n">lb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">ub</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">handler</span><span class="p">,</span>
-        <span class="n">constraints</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Generate *n_target* offspring without dispatching events.</span>
-
-<span class="sd">        Used exclusively by the duplicate-elimination retry loop in</span>
-<span class="sd">        :meth:`ask` to silently replace duplicate candidates.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">mixed</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span>
-            <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">integer_mask</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="ow">or</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">categorical_mask</span><span class="o">.</span><span class="n">any</span><span class="p">()</span>
-        <span class="p">)</span>
-        <span class="n">n_children</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_children</span>
-        <span class="n">n_pair</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">n_target</span> <span class="o">/</span> <span class="n">n_children</span><span class="p">)</span>
-        <span class="n">parent_idx</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
-                <span class="n">ctx</span><span class="o">.</span><span class="n">population</span><span class="p">,</span>
-                <span class="n">n_pair</span><span class="o">=</span><span class="n">n_pair</span><span class="p">,</span>
-                <span class="n">n_parents</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_parents</span><span class="p">,</span>
-                <span class="n">rng</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span>
-                <span class="n">ctx</span><span class="o">=</span><span class="n">algorithm_state</span><span class="p">(</span><span class="n">ctx</span><span class="p">),</span>
-            <span class="p">)</span>
-            <span class="o">%</span> <span class="n">popsize</span>
-        <span class="p">)</span>
-        <span class="n">parents_batch</span> <span class="o">=</span> <span class="n">pop</span><span class="p">[</span><span class="n">parent_idx</span><span class="p">]</span>
-        <span class="n">batch</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_crossover_pairs</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">parents_batch</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">,</span> <span class="n">mixed</span><span class="p">)</span>
-        <span class="n">batch</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_repair_batch</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">batch</span><span class="p">,</span> <span class="n">handler</span><span class="p">,</span> <span class="n">constraints</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span>
-        <span class="n">batch</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mutate_candidates</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">batch</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">,</span> <span class="n">mixed</span><span class="p">)</span>
-        <span class="n">batch</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_repair_batch</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">batch</span><span class="p">,</span> <span class="n">handler</span><span class="p">,</span> <span class="n">constraints</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">batch</span>
 
 <div class="viewcode-block" id="GA.tell">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.GA.html#saealib.GA.tell">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">tell</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">feedback</span><span class="p">:</span> <span class="n">FeedbackBatch</span><span class="p">,</span>
-        <span class="n">state</span><span class="p">:</span> <span class="n">StateView</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">StatePatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Update the population using (μ+λ) survivor selection.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        feedback : FeedbackBatch</span>
-<span class="sd">            Feedback delivered for the current proposal.</span>
-<span class="sd">        state : StateView</span>
-<span class="sd">            Read-only algorithm state view.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
+        <span class="n">offspring</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
+        <span class="n">feedback</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Select the (mu+lambda) survivors of the working population.&quot;&quot;&quot;</span>
         <span class="k">del</span> <span class="n">feedback</span>
-        <span class="n">ctx</span> <span class="o">=</span> <span class="n">algorithm_context</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
-        <span class="n">offspring</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">offspring</span>
-        <span class="k">if</span> <span class="n">offspring</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="s2">&quot;GA.tell() requires an offspring population&quot;</span><span class="p">)</span>
-        <span class="n">population</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">population</span>
-        <span class="n">popsize</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
-
-        <span class="n">pool</span> <span class="o">=</span> <span class="n">_canonical_merge_pool</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="n">popsize</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">offspring</span><span class="p">))</span>
-        <span class="k">if</span> <span class="n">pool</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">pool</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="n">popsize</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">offspring</span><span class="p">))</span>
-        <span class="n">pool</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="n">pool</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">offspring</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-
-        <span class="n">survivor_idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
-            <span class="n">pool</span><span class="p">,</span> <span class="n">popsize</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="n">algorithm_state</span><span class="p">(</span><span class="n">ctx</span><span class="p">)</span>
-        <span class="p">)</span>
-
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">population</span><span class="o">.</span><span class="n">_replace_from_population</span><span class="p">(</span>
-            <span class="n">pool</span><span class="p">,</span> <span class="n">survivor_idx</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span>
-        <span class="p">):</span>
-            <span class="n">population</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
-            <span class="n">population</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">pool</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">survivor_idx</span><span class="p">),</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">StatePatch</span><span class="p">(</span><span class="n">writes</span><span class="o">=</span><span class="p">{</span><span class="n">POPULATIONS_MAIN</span><span class="p">:</span> <span class="n">population</span><span class="p">})</span></div>
+        <span class="n">_select_survivors</span><span class="p">(</span>
+            <span class="n">population</span><span class="p">,</span>
+            <span class="n">offspring</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">survivor_selection</span><span class="p">,</span>
+            <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+            <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
+        <span class="p">)</span></div>
 </div>
 
 </pre></div>

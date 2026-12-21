@@ -16,11 +16,15 @@
 
 
    ~CrossoverCategorical.__init__
-   ~CrossoverCategorical.contract
+   ~CrossoverCategorical.branch
+   ~CrossoverCategorical.check_problem
    ~CrossoverCategorical.crossover
    ~CrossoverCategorical.crossover_batch
    ~CrossoverCategorical.post_crossover
    ~CrossoverCategorical.post_crossover_batch
+   ~CrossoverCategorical.set_params
+   ~CrossoverCategorical.solve
+   ~CrossoverCategorical.take
    ~CrossoverCategorical.with_post
 
 
@@ -34,7 +38,10 @@
 .. automethod:: saealib.CrossoverCategorical.__init__
 
 
-.. automethod:: saealib.CrossoverCategorical.contract
+.. automethod:: saealib.CrossoverCategorical.branch
+
+
+.. automethod:: saealib.CrossoverCategorical.check_problem
 
 
 .. automethod:: saealib.CrossoverCategorical.crossover
@@ -47,6 +54,15 @@
 
 
 .. automethod:: saealib.CrossoverCategorical.post_crossover_batch
+
+
+.. automethod:: saealib.CrossoverCategorical.set_params
+
+
+.. automethod:: saealib.CrossoverCategorical.solve
+
+
+.. automethod:: saealib.CrossoverCategorical.take
 
 
 .. automethod:: saealib.CrossoverCategorical.with_post

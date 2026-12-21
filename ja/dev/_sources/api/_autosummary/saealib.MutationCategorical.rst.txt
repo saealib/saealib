@@ -16,11 +16,15 @@
 
 
    ~MutationCategorical.__init__
-   ~MutationCategorical.contract
+   ~MutationCategorical.branch
+   ~MutationCategorical.check_problem
    ~MutationCategorical.mutate
    ~MutationCategorical.mutate_batch
    ~MutationCategorical.post_mutation
    ~MutationCategorical.post_mutation_batch
+   ~MutationCategorical.set_params
+   ~MutationCategorical.solve
+   ~MutationCategorical.take
    ~MutationCategorical.with_post
 
 
@@ -34,7 +38,10 @@
 .. automethod:: saealib.MutationCategorical.__init__
 
 
-.. automethod:: saealib.MutationCategorical.contract
+.. automethod:: saealib.MutationCategorical.branch
+
+
+.. automethod:: saealib.MutationCategorical.check_problem
 
 
 .. automethod:: saealib.MutationCategorical.mutate
@@ -47,6 +54,15 @@
 
 
 .. automethod:: saealib.MutationCategorical.post_mutation_batch
+
+
+.. automethod:: saealib.MutationCategorical.set_params
+
+
+.. automethod:: saealib.MutationCategorical.solve
+
+
+.. automethod:: saealib.MutationCategorical.take
 
 
 .. automethod:: saealib.MutationCategorical.with_post

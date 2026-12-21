@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.result &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>saealib.result &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -971,8 +971,8 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.history</span><span class="w"> </span><span class="kn">import</span> <span class="n">History</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.observation</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span>
 
 
 <span class="n">_HISTORY_X_NAMES</span> <span class="o">=</span> <span class="p">{</span>
@@ -1012,9 +1012,10 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Optimization result returned by :func:`minimize` / :func:`maximize`.</span>
 
 <span class="sd">    ``x``/``f``/``fe``/``gen`` are fixed at creation time (the arrays are</span>
-<span class="sd">    copied).  ``ctx``/``history``/``archive``/``pareto_archive``/``population``</span>
-<span class="sd">    are references derived from the state and may change while iteration is</span>
-<span class="sd">    still in progress.</span>
+<span class="sd">    copied). ``history`` is the optimization&#39;s recorded history and keeps</span>
+<span class="sd">    growing while the run continues. ``ctx`` is the read-only observation the</span>
+<span class="sd">    result was built from; ``archive``, ``pareto_archive``, and ``population``</span>
+<span class="sd">    read its published views.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1028,13 +1029,24 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        for single-objective, ``(n_pareto, n_obj)`` for multi-objective. Use</span>
 <span class="sd">        :meth:`best` or :meth:`front` to select a different criterion.</span>
 <span class="sd">    fe : int</span>
-<span class="sd">        Total number of true function evaluations used.</span>
+<span class="sd">        Rows charged to the optimization&#39;s problem at the publication the</span>
+<span class="sd">        result was built from, including the rows of step 0; equal to</span>
+<span class="sd">        ``ctx.fe``.</span>
 <span class="sd">    gen : int</span>
 <span class="sd">        Total number of generations completed.</span>
 <span class="sd">    history : History or None</span>
 <span class="sd">        Execution history recorded during the run.</span>
 <span class="sd">    ctx : OptimizationState</span>
-<span class="sd">        Full optimization context providing access to the archive and more.</span>
+<span class="sd">        Read-only observation the result was built from; its ``archive`` is</span>
+<span class="sd">        the main archive and its collection attributes are read-only views.</span>
+<span class="sd">    entropy : int or tuple of int</span>
+<span class="sd">        Root entropy of the run&#39;s stream table.</span>
+<span class="sd">    seed : int, tuple of int, numpy.ndarray, or None</span>
+<span class="sd">        Immutable value of the seed the run was given.</span>
+<span class="sd">    derivation_version : int</span>
+<span class="sd">        Version of the stream derivation used by the run.</span>
+<span class="sd">    explicit_seeds : Mapping</span>
+<span class="sd">        Read-only mapping from component position text to its explicit seed.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span>
@@ -1044,40 +1056,20 @@ window.runMermaid = runMermaid;</script>
     <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span>
     <span class="n">history</span><span class="p">:</span> <span class="n">History</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
-<div class="viewcode-block" id="Result.from_state">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.Result.html#saealib.Result.from_state">[ドキュメント]</a>
-    <span class="nd">@classmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">from_state</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build a result from the final or currently observed state.</span>
-
-<span class="sd">        ``x`` and ``f`` are the default-criterion view: the best solution for a</span>
-<span class="sd">        single-objective problem and the non-dominated set of the truly</span>
-<span class="sd">        evaluated main-archive rows for a multi-objective problem. The</span>
-<span class="sd">        default criterion is feasibility first, then Pareto dominance; see</span>
-<span class="sd">        :meth:`best` and :meth:`front`.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_with_default_view</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Set ``x``/``f`` to the default-criterion view and return the result.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
                 <span class="s2">&quot;Cannot build a result from a state whose archive is empty. &quot;</span>
-                <span class="s2">&quot;Evaluate at least one candidate before requesting a result.&quot;</span>
+                <span class="s2">&quot;Evaluate at least one candidate before requesting a result; &quot;</span>
+                <span class="s2">&quot;for an optimization whose candidates belong to a child, use &quot;</span>
+                <span class="s2">&quot;runtime.result(child).&quot;</span>
             <span class="p">)</span>
-
-        <span class="n">result</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span>
-            <span class="n">x</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-            <span class="n">f</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="mi">0</span><span class="p">,),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span>
-            <span class="n">fe</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">fe</span><span class="p">),</span>
-            <span class="n">gen</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">gen</span><span class="p">),</span>
-            <span class="n">history</span><span class="o">=</span><span class="n">state</span><span class="o">.</span><span class="n">history</span><span class="p">,</span>
-            <span class="n">ctx</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="n">x</span><span class="p">,</span> <span class="n">f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">best</span><span class="p">()</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">f</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">best</span><span class="p">()</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">x</span><span class="p">,</span> <span class="n">f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">front</span><span class="p">()</span>
-        <span class="n">result</span><span class="o">.</span><span class="n">x</span> <span class="o">=</span> <span class="n">x</span>
-        <span class="n">result</span><span class="o">.</span><span class="n">f</span> <span class="o">=</span> <span class="n">f</span>
-        <span class="k">return</span> <span class="n">result</span></div>
-
+            <span class="bp">self</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">f</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">front</span><span class="p">()</span>
+        <span class="k">return</span> <span class="bp">self</span>
 
 <div class="viewcode-block" id="Result.best">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.Result.html#saealib.Result.best">[ドキュメント]</a>
@@ -1262,10 +1254,29 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">population</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the population referenced by the optimization state.</span>
 
-<span class="sd">        The ``objective_source`` column tells true from predicted rows; see</span>
-<span class="sd">        :class:`~saealib.context.OptimizationState` for its codes.</span>
+<span class="sd">        The ``objective_source`` column tells true from predicted rows.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">population</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">entropy</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the root entropy of the run&#39;s stream table.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">entropy</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">seed</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return an immutable view of the seed the run was given.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">seed</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">derivation_version</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the version of the stream derivation used by the run.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">derivation_version</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">explicit_seeds</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a read-only mapping of component positions to explicit seeds.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">explicit_seeds</span>
 
 <div class="viewcode-block" id="Result.history_series">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.Result.html#saealib.Result.history_series">[ドキュメント]</a>
@@ -1333,8 +1344,8 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">history</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
                 <span class="s2">&quot;history_series requires execution history, but the result has none. &quot;</span>
-                <span class="s2">&quot;Record it by passing history_channels=[...] to minimize() or by &quot;</span>
-                <span class="s2">&quot;enabling it on the Optimizer with set_history([...]).&quot;</span>
+                <span class="s2">&quot;Record it by passing history_channels=[...] to minimize() or &quot;</span>
+                <span class="s2">&quot;create_runtime().&quot;</span>
             <span class="p">)</span>
 
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
@@ -1351,8 +1362,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
                     <span class="sa">f</span><span class="s1">&#39;history_series value &quot;</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s1">&quot; requires the &#39;</span>
                     <span class="sa">f</span><span class="s1">&#39;&quot;</span><span class="si">{</span><span class="n">spec</span><span class="o">.</span><span class="n">channel</span><span class="si">}</span><span class="s1">&quot; history channel. &#39;</span>
-                    <span class="s2">&quot;Enable it with minimize(..., history_channels=[...]) or &quot;</span>
-                    <span class="s2">&quot;Optimizer.set_history([...]), then rerun the optimization.&quot;</span>
+                    <span class="s2">&quot;Enable it with history_channels=[...] passed to minimize() &quot;</span>
+                    <span class="s2">&quot;or create_runtime(), then rerun the optimization.&quot;</span>
                 <span class="p">)</span>
             <span class="n">y</span> <span class="o">=</span> <span class="n">_builtin_values</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">spec</span><span class="p">,</span> <span class="n">value_kwargs</span><span class="p">)</span>
             <span class="n">y_name</span> <span class="o">=</span> <span class="n">value</span>
@@ -1366,8 +1377,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
                     <span class="sa">f</span><span class="s1">&#39;history_series callable value requires the &quot;</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s1">&quot; &#39;</span>
                     <span class="s2">&quot;history channel. Enable it with &quot;</span>
-                    <span class="s2">&quot;minimize(..., history_channels=[...]) or &quot;</span>
-                    <span class="s2">&quot;Optimizer.set_history([...]), then rerun the optimization.&quot;</span>
+                    <span class="s2">&quot;history_channels=[...] passed to minimize() or &quot;</span>
+                    <span class="s2">&quot;create_runtime(), then rerun the optimization.&quot;</span>
                 <span class="p">)</span>
             <span class="n">records</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">history</span><span class="o">.</span><span class="n">records</span><span class="p">(</span><span class="n">channel</span><span class="p">))</span>
             <span class="k">try</span><span class="p">:</span>
@@ -1399,6 +1410,45 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span></div>
 </div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_result_from_observation</span><span class="p">(</span>
+    <span class="n">observation</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">history</span><span class="p">:</span> <span class="n">History</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build a result from an observation and an optional history.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    observation : saealib.execution.observation.OptimizationState</span>
+<span class="sd">        Observation a run published. Its ``archive`` is the main archive, so</span>
+<span class="sd">        every row it holds is truly evaluated; its collections are read-only</span>
+<span class="sd">        views.</span>
+<span class="sd">    history : History, optional</span>
+<span class="sd">        History of the optimization. An observation does not carry one, so it</span>
+<span class="sd">        is passed separately and stays ``None`` when the run recorded none.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    Result</span>
+<span class="sd">        ``ctx`` is ``observation``, ``fe``/``gen`` are its counters, and</span>
+<span class="sd">        ``x``/``f`` are the default-criterion view: the best row for a</span>
+<span class="sd">        single-objective problem, the non-dominated set for a multi-objective</span>
+<span class="sd">        one.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValidationError</span>
+<span class="sd">        If the archive of *observation* is empty.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">Result</span><span class="p">(</span>
+        <span class="n">x</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">f</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="mi">0</span><span class="p">,),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span>
+        <span class="n">fe</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">observation</span><span class="o">.</span><span class="n">fe</span><span class="p">),</span>
+        <span class="n">gen</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">observation</span><span class="o">.</span><span class="n">gen</span><span class="p">),</span>
+        <span class="n">history</span><span class="o">=</span><span class="n">history</span><span class="p">,</span>
+        <span class="n">ctx</span><span class="o">=</span><span class="n">observation</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">result</span><span class="o">.</span><span class="n">_with_default_view</span><span class="p">()</span>
 </pre></div>
 
                 </article>

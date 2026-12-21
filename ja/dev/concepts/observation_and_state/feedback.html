@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>フィードバック &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>フィードバック &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -65,7 +65,7 @@
     <link rel="icon" href="../../_static/icon.svg"/>
     <link rel="index" title="索引" href="../../genindex.html" />
     <link rel="search" title="検索" href="../../search.html" />
-    <link rel="next" title="Stage" href="stage.html" />
+    <link rel="next" title="OptimizationState" href="optimization_state.html" />
     <link rel="prev" title="診断と観測" href="diagnostics.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="ja"/>
@@ -508,7 +508,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html">サロゲート管理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/acquisition_functions.html">AcquisitionFunction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -522,7 +522,6 @@
 <li class="toctree-l2"><a class="reference internal" href="callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="diagnostics.html">診断と観測</a></li>
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">フィードバック</a></li>
-<li class="toctree-l2"><a class="reference internal" href="stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="population.html">Population</a></li>
 </ul>
@@ -592,83 +591,113 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>フィードバック<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>フィードバックは、候補に対応する観測をアルゴリズムが利用できる形で渡す契約です。行位置ではなく、対象、候補ID、提案関係、順序、状態、出所、完了の意味論でレコードを対応付けます。同じ候補に対する部分的な観測、順不同の観測、繰り返しの観測も有効な入力です。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>フィードバックは、候補に対応する観測をアルゴリズムが利用できる形で渡す値です。
+行位置を前提にせず、候補IDでレコードを対応付け、各行の出所と評価済みマスクを保持します。</p>
 <section id="feedback">
 <h2>Feedbackの役割<a class="headerlink" href="#feedback" title="Link to this heading">#</a></h2>
-<p>候補に対応する観測値を、アルゴリズムが利用できるフィードバックへ渡します。候補の表現を生成したり、観測値の正しさを再計算したりする責務は持ちません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">FeedbackBuilder</span></code>は、提案の候補、サロゲート予測（存在する場合）、真の評価結果（存在する場合）から<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>を構築します。
+候補の表現を生成したり目的関数を再評価したりせず、アルゴリズムの<code class="docutils literal notranslate"><span class="pre">tell()</span></code>呼び出しが消費する値を選択して実体化します。</p>
+<p>構築の境界は次のとおりです。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">build</span><span class="p">(</span>
+    <span class="n">candidates</span><span class="p">,</span>
+    <span class="n">prediction</span><span class="p">,</span>
+    <span class="n">evaluation</span><span class="p">,</span>
+    <span class="n">evaluated_indices</span><span class="p">,</span>
+    <span class="n">problem</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">population</span><span class="p">,</span>
+    <span class="n">comparator</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FeedbackResult</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">candidates</span></code>は候補IDを持ち、<code class="docutils literal notranslate"><span class="pre">evaluation</span></code>は独自の候補IDと真の値を持ち、<code class="docutils literal notranslate"><span class="pre">evaluated_indices</span></code>は真の結果を持つ行を指定します。<code class="docutils literal notranslate"><span class="pre">population</span></code>と<code class="docutils literal notranslate"><span class="pre">comparator</span></code>は、フォールバックが必要なときにビルダーが作業コレクションと有効な比較器へアクセスするために渡されます。</p>
 </section>
-<section id="id2">
-<h2>提案と観測<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">ProposalBatch</span></code> は候補と候補間の関係、必要なフィードバック量をまとめます。 <code class="docutils literal notranslate"><span class="pre">ObservationBatch</span></code> は観測スキーマと観測レコードを持ち、目的、制約、特徴、コストなどの量を観測の出所と状態とともに表します。 提案が要求する量と、観測バッチが提供する量が揃ったとき、提案は後続のフィードバック処理へ進めます。</p>
-</section>
-<section id="graph-nativefeedback">
-<h2>graph-native経路のFeedback<a class="headerlink" href="#graph-nativefeedback" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">FeedbackBatch</span></code>は一つの提案に対して届けられた観測バッチです。<code class="docutils literal notranslate"><span class="pre">ObservationBatch</span></code>は観測レコードの対象、量、状態、出所を保持し、<code class="docutils literal notranslate"><span class="pre">FeedbackBatch</span></code>は提案ID、チャネル、順序、最終フラグを加えます。利用側は<code class="docutils literal notranslate"><span class="pre">FeedbackContract</span></code>で順序、完了、多重度、グループ化を宣言します。<code class="docutils literal notranslate"><span class="pre">FeedbackBuilder</span></code>は観測を<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>の密な形へ投影する境界です。</p>
-</section>
-<section id="stagefeedbackresult">
-<h2>Stage互換経路のFeedbackResult<a class="headerlink" href="#stagefeedbackresult" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>はAlgorithmの<code class="docutils literal notranslate"><span class="pre">tell</span></code>へ渡す密な互換データ型です。この型では<code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>が一意で、<code class="docutils literal notranslate"><span class="pre">f</span></code>、<code class="docutils literal notranslate"><span class="pre">g</span></code>、<code class="docutils literal notranslate"><span class="pre">cv</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code>、<code class="docutils literal notranslate"><span class="pre">source</span></code>、artifactsの各配列が同じ行数・形状規則に従います。これは<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>内の行の整合性を制約しますが、外部の<code class="docutils literal notranslate"><span class="pre">ObservationBatch</span></code>と行順を一致させる必要はありません。</p>
-</section>
-<section id="id3">
-<h2>Feedbackが保持するもの<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<section id="feedbackresult">
+<h2>FeedbackResult<a class="headerlink" href="#feedbackresult" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>は<code class="docutils literal notranslate"><span class="pre">Algorithm.tell()</span></code>に渡される密な値です。
+各行は<code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>で識別され、IDは一意で、<code class="docutils literal notranslate"><span class="pre">f</span></code>、<code class="docutils literal notranslate"><span class="pre">g</span></code>、<code class="docutils literal notranslate"><span class="pre">cv</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code>、<code class="docutils literal notranslate"><span class="pre">source</span></code>、<code class="docutils literal notranslate"><span class="pre">artifacts</span></code>は同じ行数と形状の規則に従います。
+<code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code>は評価が完了した行を示し、<code class="docutils literal notranslate"><span class="pre">source</span></code>は各行の目的値の出所コードを記録するため、後続のアルゴリズムや学習データが真値、予測値、補完値を区別できます。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
-<tr class="row-odd"><th class="head"><p>型</p></th>
+<tr class="row-odd"><th class="head"><p>フィールド</p></th>
 <th class="head"><p>保持する情報</p></th>
-<th class="head"><p>所有する境界</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ProposalBatch</span></code></p></td>
-<td><p>提案ID、候補、候補間の関係、Feedback要件、メタデータ</p></td>
-<td><p>提案側</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code></p></td>
+<td><p>各行の一意な候補ID</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ObservationBatch</span></code></p></td>
-<td><p>観測スキーマと観測レコード</p></td>
-<td><p>評価または観測側</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">f</span></code></p></td>
+<td><p>目的値。形状<code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">n_obj)</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">FeedbackBatch</span></code></p></td>
-<td><p>提案ID、観測、チャネル、完了状態、順序</p></td>
-<td><p>配信側</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">g</span></code></p></td>
+<td><p>生の制約値。任意</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code></p></td>
-<td><p>候補ID、目的値、制約値、評価済みマスク、値の出所</p></td>
-<td><p>Algorithmのtell境界</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cv</span></code></p></td>
+<td><p>集約制約違反。任意</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code></p></td>
+<td><p>真の評価を持つ行のboolマスク</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">source</span></code></p></td>
+<td><p>行に対応する目的値の出所コード</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">artifacts</span></code></p></td>
+<td><p>フィードバックとともに運ぶ任意の行配列</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>の各行は候補IDで識別し、<code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code>と<code class="docutils literal notranslate"><span class="pre">source</span></code>を同じ行に保持します。これにより、予測値で補われた行と直接評価された行を、後続のAlgorithmや学習データが区別できます。</p>
+</section>
+<section id="id2">
+<h2>真値、予測値、混合、空のフィードバック<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">TrueOnlyFeedback</span></code>は真の評価で完了した行だけを返します。
+<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code>は候補全体に目的の予測チャンネルを返し、予測に<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>チャンネルが必要です。
+<code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code>は真の評価を優先し、残りの行を目的予測で補います。
+<code class="docutils literal notranslate"><span class="pre">NoFeedback</span></code>は空のフィードバック結果を返します。
+<code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback</span></code>は別のビルダーを包み、不足する行を比較器から見たPopulationの最悪目的値で埋めます。</p>
+<p>これらは利用可能な観測を選択して1つの<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>へ配置する方針であり、どの値が正しいかを判定する機能ではありません。
+<code class="docutils literal notranslate"><span class="pre">true</span></code>、<code class="docutils literal notranslate"><span class="pre">surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">human</span></code>、<code class="docutils literal notranslate"><span class="pre">simulator</span></code>などの出所は観測側に残るため、後続の契約や学習データが利用条件を検証できます。</p>
+</section>
+<section id="id3">
+<h2>方針<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">SelectionPolicy</span></code>は同じ量に対する競合レコードを、出所の優先度、忠実度、順序、状態、バッチ位置で順序付けます。
+<code class="docutils literal notranslate"><span class="pre">FallbackPolicy</span></code>は利用できる観測がない候補の値、出所ラベル、評価済みマスクを決めます。</p>
 </section>
 <section id="id4">
-<h2>真値、予測値、混合フィードバック<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">TrueOnlyFeedback</span></code> は真の評価で完了した行だけを返します。 <code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code> は目的の予測チャンネルを候補全体に返し、真の評価がない場合の近似的な更新に使います。 <code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code> は真の評価を優先し、残りの行を目的予測で補います。</p>
-<p>この三つは「どの値が正しいか」を判定する機能ではなく、利用可能な観測を選択して一つのフィードバック結果に配置する方針です。 <code class="docutils literal notranslate"><span class="pre">true</span></code>、<code class="docutils literal notranslate"><span class="pre">surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">human</span></code>、<code class="docutils literal notranslate"><span class="pre">simulator</span></code> などの出所は観測側に残るため、後続の契約や学習データが利用条件を検証できます。</p>
+<h2>不変条件<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>の候補IDは一意で、すべての配列にわたって整合しています。行がずれた結果を返すビルダーは<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。
+観測側で同じ候補IDの繰り返し観測を禁止せず、要求された量と提供された量を区別し、値の出所を失わないようにします。
+Runtimeは、実行が進む間に同じ評価結果が二度適用されるのを防ぎます。</p>
 </section>
 <section id="id5">
-<h2>不変条件<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
-<p>Feedbackの責務は、対象、候補ID、提案関係、順序、状態、出所、完了の意味論を対応付けることです。候補の表現を生成したり、観測値の正しさを再計算したりする責務は持ちません。同じ候補IDの繰り返し観測を一般Feedbackの不変条件で禁止せず、提案が要求する量と観測が提供する量を区別し、値の出所を失わないことが重要です。</p>
-<p><code class="docutils literal notranslate"><span class="pre">ProposalBatch</span></code>と候補は提案時に生成され、<code class="docutils literal notranslate"><span class="pre">ObservationBatch</span></code>は評価、予測、外部観測の完了時に生成されます。 <code class="docutils literal notranslate"><span class="pre">FeedbackBuilder</span></code>は後続アルゴリズムが利用する直前に両者を照合し、Runtimeは非同期評価の回収後にその結果を次の状態境界へ渡します。</p>
+<h2>Feedbackの拡張<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<p>Feedback方針を追加する場合は、<code class="docutils literal notranslate"><span class="pre">FeedbackBuilder</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">build()</span></code>を実装するか、<code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback</span></code>で既存ビルダーを合成します。
+値を選択するときは観測の出所と評価済みマスクを保持します。
+非同期の適用境界については<a class="reference internal" href="../../framework/runtime.html"><span class="std std-doc">Runtime</span></a>を参照してください。
+公開インポートパスは<a class="reference internal" href="../../api/feedback.html"><span class="std std-doc">APIリファレンス</span></a>を参照してください。</p>
 </section>
 <section id="id6">
-<h2>Feedbackの拡張<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
-<p>コンパイラはフィードバックに関係する<code class="docutils literal notranslate"><span class="pre">PortContract</span></code>、スキーマバインディング、必須サービス、ライフサイクルのフィードバックを検証します。ランタイムは候補IDの一致を確認し、未完了の観測を待ち、同じ結果が二度適用されるのを防ぎます。対象または提案との関係を解決できない観測、宣言した順序や完了の契約に違反する配信、要求量の不足、真の評価を予測で上書きする選択は、診断またはフィードバック構築エラーになります。</p>
-<p>Feedback方針を追加する場合は、観測の出所と評価済みマスクを保持したままBuilder境界を拡張します。提案または観測の契約を変更する場合は<a class="reference internal" href="../../framework/specs.html"><span class="std std-doc">Specs</span></a>と<a class="reference internal" href="../../framework/compiler.html"><span class="std std-doc">Compiler</span></a>を、非同期の適用境界については<a class="reference internal" href="../../framework/runtime.html"><span class="std std-doc">Runtime</span></a>を参照してください。公開インポートパスは<a class="reference internal" href="../../api/index.html"><span class="std std-doc">APIリファレンス</span></a>を参照してください。</p>
-</section>
-<section id="id7">
-<h2>関連コンポーネント<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
+<h2>関連コンポーネント<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>：フィードバックを <code class="docutils literal notranslate"><span class="pre">tell()</span></code> で消費します。</p></li>
+<li><p><a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>：フィードバックを<code class="docutils literal notranslate"><span class="pre">tell()</span></code>で消費します。</p></li>
 <li><p><a class="reference internal" href="../execution_and_evaluation/evaluation.html"><span class="std std-doc">Evaluator</span></a>：評価結果を生成します。</p></li>
 <li><p><a class="reference internal" href="optimization_state.html"><span class="std std-doc">OptimizationState</span></a>：実行状態を保持します。</p></li>
+<li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>：ステップが使うフィードバックビルダーを選択します。</p></li>
 </ul>
 </section>
-<section id="id8">
-<h2>参照<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
+<section id="id7">
+<h2>参照<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.FeedbackResult.html#saealib.FeedbackResult" title="saealib.FeedbackResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.FeedbackResult</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.FeedbackBuilder.html#saealib.FeedbackBuilder" title="saealib.FeedbackBuilder"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.FeedbackBuilder</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.core.StateView.html#saealib.core.StateView" title="saealib.core.StateView"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.core.StateView</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.TrueOnlyFeedback.html#saealib.TrueOnlyFeedback" title="saealib.TrueOnlyFeedback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.TrueOnlyFeedback</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.PredictedFeedback.html#saealib.PredictedFeedback" title="saealib.PredictedFeedback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PredictedFeedback</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.MixedFeedback.html#saealib.MixedFeedback" title="saealib.MixedFeedback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.MixedFeedback</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.NoFeedback.html#saealib.NoFeedback" title="saealib.NoFeedback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.NoFeedback</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ComparatorWorstFallback.html#saealib.ComparatorWorstFallback" title="saealib.ComparatorWorstFallback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ComparatorWorstFallback</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.feedback.SelectionPolicy.html#saealib.feedback.SelectionPolicy" title="saealib.feedback.SelectionPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.feedback.SelectionPolicy</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.feedback.FallbackPolicy.html#saealib.feedback.FallbackPolicy" title="saealib.feedback.FallbackPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.feedback.FallbackPolicy</span></code></a></p></li>
 </ul>
 </section>
 </section>
@@ -693,11 +722,11 @@
       </div>
     </a>
     <a class="right-next"
-       href="stage.html"
+       href="optimization_state.html"
        title="次ページ">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">次へ</p>
-        <p class="prev-next-title">Stage</p>
+        <p class="prev-next-title">OptimizationState</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -721,15 +750,13 @@
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#feedback">Feedbackの役割</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">提案と観測</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#graph-nativefeedback">graph-native経路のFeedback</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#stagefeedbackresult">Stage互換経路のFeedbackResult</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">Feedbackが保持するもの</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">真値、予測値、混合フィードバック</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">不変条件</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">Feedbackの拡張</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">関連コンポーネント</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">参照</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#feedbackresult">FeedbackResult</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">真値、予測値、混合、空のフィードバック</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">方針</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">不変条件</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">Feedbackの拡張</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">関連コンポーネント</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">参照</a></li>
 </ul>
   </nav></div>
 

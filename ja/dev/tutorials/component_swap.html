@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>ビルトインコンポーネントを選んで差し替える &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>ビルトインコンポーネントを選んで差し替える &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../_static/documentation_options.js?v=b586e378"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -65,7 +65,7 @@
     <link rel="icon" href="../_static/icon.svg"/>
     <link rel="index" title="索引" href="../genindex.html" />
     <link rel="search" title="検索" href="../search.html" />
-    <link rel="next" title="Optimizerを低レベルAPIで組み立てる" href="lowlevel_api.html" />
+    <link rel="next" title="低レベルAPIでOptimizerを組み立てる" href="lowlevel_api.html" />
     <link rel="prev" title="外部ライブラリの統合" href="external_libraries.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="ja"/>
@@ -495,8 +495,8 @@
 </ul>
 <ul class="current nav bd-sidenav">
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">ビルトインコンポーネントを選んで差し替える</a></li>
-<li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">Optimizerを低レベルAPIで組み立てる</a></li>
-<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Hook、Stage、Callbackを選ぶ</a></li>
+<li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">低レベルAPIでOptimizerを組み立てる</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Hook、Controller、Callbackを選ぶ</a></li>
 <li class="toctree-l1"><a class="reference internal" href="highlevel_api.html">高レベルAPIで最適化を実行する</a></li>
 <li class="toctree-l1"><a class="reference internal" href="custom_components.html">既存の契約に独自Componentを追加する</a></li>
 </ul>
@@ -561,51 +561,59 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>ビルトインコンポーネントを選んで差し替える<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p>前提は、高レベルAPIまたは <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> の実行経路を使うことです。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p>前提は、高レベルAPIまたは<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>の実行経路を使うことです。</p>
 <div class="tip admonition">
 <p class="admonition-title">このページでできるようになること</p>
 <p>このページを終えると、変更したい責務に対応するビルトインコンポーネントを選び、適切な差し替え点へ渡せます。</p>
 </div>
-<p>構成要素の索引は <a class="reference internal" href="../concepts/index.html"><span class="std std-doc">最適化の構成要素</span></a> で、独自コンポーネントが必要な場合は <a class="reference internal" href="custom_components.html"><span class="std std-doc">独自Component</span></a> を参照します。</p>
-<p>importの方針は <a class="reference internal" href="../api/imports.html"><span class="std std-doc">Canonical Imports</span></a> にまとめています。</p>
+<p>構成要素の索引は<a class="reference internal" href="../concepts/index.html"><span class="std std-doc">最適化の構成要素</span></a>で、独自コンポーネントが必要な場合は<a class="reference internal" href="custom_components.html"><span class="std std-doc">独自Component</span></a>を参照します。</p>
+<p>importの方針は<a class="reference internal" href="../api/imports.html"><span class="std std-doc">Canonical Imports</span></a>にまとめています。</p>
 <section id="id2">
 <h2>変更したい責務から選ぶ<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
 <p>コンポーネントは、同じ処理の別実装を選ぶための差し替え点です。<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>と<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>は独立した差し替え点であり、一方が他方を内包することはありません。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
-<tr class="row-odd"><th class="head"><p>このページでできるようになること</p></th>
-<th class="head"><p>このページでできるようになること</p></th>
+<tr class="row-odd"><th class="head"><p>変えたいもの</p></th>
+<th class="head"><p>差し替えるコンポーネント</p></th>
 <th class="head"><p>参照先</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>このページでできるようになること</p></td>
+<tr class="row-even"><td><p>候補を生成する探索手法</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Algorithm</span></code></p></td>
-<td><p><a class="reference internal" href="../concepts/search_algorithms/algorithm.html"><span class="std std-doc">Algorithm concept</span></a>、<a class="reference internal" href="../api/algorithms.html"><span class="std std-doc">Algorithm reference</span></a></p></td>
+<td><p><a class="reference internal" href="../concepts/search_algorithms/algorithm.html"><span class="std std-doc">Algorithmの概念</span></a>、<a class="reference internal" href="../api/algorithms.html"><span class="std std-doc">Algorithmリファレンス</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>このページでできるようになること</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Operator</span></code></p></td>
-<td><p><a class="reference internal" href="../concepts/search_algorithms/crossover.html"><span class="std std-doc">交叉の概念</span></a>、<a class="reference internal" href="../concepts/search_algorithms/mutation.html"><span class="std std-doc">突然変異の概念</span></a>、<a class="reference internal" href="../api/operators.html"><span class="std std-doc">演算子リファレンス</span></a></p></td>
+<tr class="row-odd"><td><p>交叉、変異、選択</p></td>
+<td><p>演算子</p></td>
+<td><p><a class="reference internal" href="../concepts/search_algorithms/crossover.html"><span class="std std-doc">交叉の概念</span></a>、<a class="reference internal" href="../concepts/search_algorithms/mutation.html"><span class="std std-doc">変異の概念</span></a>、<a class="reference internal" href="../api/operators.html"><span class="std std-doc">演算子リファレンス</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>このページでできるようになること</p></td>
+<tr class="row-even"><td><p>予測モデル</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Surrogate</span></code></p></td>
 <td><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">サロゲートモデルの概念</span></a>、<a class="reference internal" href="../api/surrogate.html"><span class="std std-doc">サロゲートモデルの参照</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>このページでできるようになること</p></td>
+<tr class="row-odd"><td><p>学習データと予測処理</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code></p></td>
-<td><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager concept</span></a>、<a class="reference internal" href="../api/surrogate.html"><span class="std std-doc">Reference</span></a></p></td>
+<td><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManagerの概念</span></a>、<a class="reference internal" href="../api/surrogate.html"><span class="std std-doc">参照</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>このページでできるようになること</p></td>
+<tr class="row-even"><td><p>予測を候補スコアへ変換する規則</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code></p></td>
-<td><p><a class="reference internal" href="../concepts/surrogate_modeling/acquisition_functions.html"><span class="std std-doc">AcquisitionFunction concept</span></a>、<a class="reference internal" href="../api/acquisition.html"><span class="std std-doc">Reference</span></a></p></td>
+<td><p><a class="reference internal" href="../concepts/surrogate_modeling/acquisition_functions.html"><span class="std std-doc">AcquisitionFunctionの概念</span></a>、<a class="reference internal" href="../api/acquisition.html"><span class="std std-doc">参照</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>真の評価に送るサロゲート候補の割合または順序</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Strategy</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code></p></td>
 <td><p><a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">Strategyの概念</span></a>、<a class="reference internal" href="../api/strategies.html"><span class="std std-doc">参照</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>このページでできるようになること</p></td>
+<tr class="row-even"><td><p>ステップ0の初期候補</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Initializer</span></code></p></td>
+<td><p><a class="reference internal" href="../concepts/execution_and_evaluation/initialization.html"><span class="std std-doc">Initializerの概念</span></a>、<a class="reference internal" href="../api/initialization.html"><span class="std std-doc">参照</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>解の順位付け</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Comparator</span></code></p></td>
 <td><p><a class="reference internal" href="../concepts/problem_and_ranking/comparators.html"><span class="std std-doc">Comparatorの概念</span></a>、<a class="reference internal" href="../api/comparators.html"><span class="std std-doc">参照</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>評価バックエンド</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Evaluator</span></code></p></td>
+<td><p><a class="reference internal" href="../concepts/execution_and_evaluation/evaluation.html"><span class="std std-doc">Evaluatorの概念</span></a>、<a class="reference internal" href="../api/evaluation.html"><span class="std std-doc">参照</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -635,13 +643,13 @@
 <span class="p">)</span>
 </pre></div>
 </div>
-<p>Surrogate単体のインスタンスは内部で<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>にラップされます。ManagerやAcquisitionFunctionを個別に構成する場合は<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>を使います。</p>
+<p>Surrogate単体のインスタンスは内部で既定のサロゲートマネージャーに包まれます。ManagerやAcquisitionFunctionを個別に構成する場合は<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>を使います。</p>
 </section>
 <section id="optimizer">
 <h2>Optimizerで独立した差し替え点を構成する<a class="headerlink" href="#optimizer" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Optimizer.set_*()</span></code>はコンポーネントを独立して構成するためのビルダーです。たとえば<code class="docutils literal notranslate"><span class="pre">set_surrogate_manager()</span></code>と<code class="docutils literal notranslate"><span class="pre">set_acquisition()</span></code>は別々に呼び出します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>はコンストラクタ引数としてコンポーネントを受け取ります。たとえば<code class="docutils literal notranslate"><span class="pre">surrogate=</span></code>と<code class="docutils literal notranslate"><span class="pre">acquisition=</span></code>は別々の引数で、<code class="docutils literal notranslate"><span class="pre">surrogate</span></code>には<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>または<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>を渡せます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeanPrediction</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeanPrediction</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">GaussianKernel</span><span class="p">,</span> <span class="n">GlobalSurrogateManager</span><span class="p">,</span> <span class="n">RBFSurrogate</span>
 
 
@@ -659,20 +667,23 @@
 <span class="p">)</span>
 <span class="n">manager</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span><span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">()))</span>
 
-<span class="n">optimizer</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_surrogate_manager</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_acquisition</span><span class="p">(</span><span class="n">MeanPrediction</span><span class="p">())</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">surrogate</span><span class="o">=</span><span class="n">manager</span><span class="p">,</span>
+    <span class="n">acquisition</span><span class="o">=</span><span class="n">MeanPrediction</span><span class="p">(),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
 <span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>に必要な他のコンポーネントは既定値から解決できます。<code class="docutils literal notranslate"><span class="pre">set_*()</span></code>で構成したコンポーネントと省略したコンポーネントは、<code class="docutils literal notranslate"><span class="pre">run()</span></code>または<code class="docutils literal notranslate"><span class="pre">iterate()</span></code>が既定値を解決した後に検証されます。必要なコンポーネントをすべて明示した場合は、実行前に<code class="docutils literal notranslate"><span class="pre">validate()</span></code>を直接呼び出すこともできます。ビルトインコンポーネントで責務を満たせない場合に限り、<a class="reference internal" href="custom_components.html"><span class="std std-doc">独自コンポーネントの実装</span></a>へ進みます。</p>
+<p>省略されたコンポーネントは、<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>がコピーを準備するときに組み込み構成と戦略の既定値から補われます。
+<code class="docutils literal notranslate"><span class="pre">optimizer.validate()</span></code>は準備済み構成のERROR所見を整形して返し、<code class="docutils literal notranslate"><span class="pre">optimizer.diagnose()</span></code>はすべての重大度の診断を返し、<code class="docutils literal notranslate"><span class="pre">optimizer.describe()</span></code>は準備済みコンポーネントツリーを位置とともに列挙します。ビルトインコンポーネントで責務を満たせない場合に限り、<a class="reference internal" href="custom_components.html"><span class="std std-doc">独自コンポーネントの実装</span></a>へ進みます。</p>
 </section>
 <section id="conceptreference">
 <h2>関連するConceptとReference<a class="headerlink" href="#conceptreference" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../concepts/index.html"><span class="std std-doc">構成要素の概要</span></a></p></li>
 <li><p><a class="reference internal" href="../api/optimizer.html"><span class="std std-doc">Optimizerリファレンス</span></a></p></li>
+<li><p><a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a></p></li>
 <li><p><a class="reference internal" href="../api/registry.html"><span class="std std-doc">Registryリファレンス</span></a></p></li>
 </ul>
 </section>
@@ -702,7 +713,7 @@
        title="次ページ">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">次へ</p>
-        <p class="prev-next-title">Optimizerを低レベルAPIで組み立てる</p>
+        <p class="prev-next-title">低レベルAPIでOptimizerを組み立てる</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

@@ -16,12 +16,17 @@
 
 
    ~DecompositionComparator.__init__
+   ~DecompositionComparator.branch
+   ~DecompositionComparator.check_problem
    ~DecompositionComparator.compare
    ~DecompositionComparator.compare_population
    ~DecompositionComparator.get_required_attrs
    ~DecompositionComparator.prepare_population
    ~DecompositionComparator.rank_population
+   ~DecompositionComparator.set_params
+   ~DecompositionComparator.solve
    ~DecompositionComparator.sort_population
+   ~DecompositionComparator.take
 
 
 
@@ -32,6 +37,12 @@
 
 
 .. automethod:: saealib.DecompositionComparator.__init__
+
+
+.. automethod:: saealib.DecompositionComparator.branch
+
+
+.. automethod:: saealib.DecompositionComparator.check_problem
 
 
 .. automethod:: saealib.DecompositionComparator.compare
@@ -49,7 +60,16 @@
 .. automethod:: saealib.DecompositionComparator.rank_population
 
 
+.. automethod:: saealib.DecompositionComparator.set_params
+
+
+.. automethod:: saealib.DecompositionComparator.solve
+
+
 .. automethod:: saealib.DecompositionComparator.sort_population
+
+
+.. automethod:: saealib.DecompositionComparator.take
 
 
 

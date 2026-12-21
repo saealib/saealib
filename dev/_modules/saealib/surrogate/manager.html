@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.manager &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>saealib.surrogate.manager &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -984,546 +984,40 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">ABC</span><span class="p">,</span> <span class="n">abstractmethod</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ClassVar</span><span class="p">,</span> <span class="n">cast</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.contracts</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">MANY</span><span class="p">,</span>
-    <span class="n">ComponentContract</span><span class="p">,</span>
-    <span class="n">DataSpec</span><span class="p">,</span>
-    <span class="n">PartSpec</span><span class="p">,</span>
-    <span class="n">PortContract</span><span class="p">,</span>
-    <span class="n">PortDirection</span><span class="p">,</span>
-    <span class="n">PortSpec</span><span class="p">,</span>
-    <span class="n">ServiceRequirement</span><span class="p">,</span>
-    <span class="n">StateContract</span><span class="p">,</span>
-    <span class="n">Var</span><span class="p">,</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithms.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">_require_role</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span><span class="p">,</span> <span class="n">_role_context</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.roles</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">ParameterKind</span><span class="p">,</span>
+    <span class="n">ParameterSpec</span><span class="p">,</span>
+    <span class="n">Role</span><span class="p">,</span>
+    <span class="n">RoleMethod</span><span class="p">,</span>
+    <span class="n">register_role</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.state</span><span class="w"> </span><span class="kn">import</span> <span class="n">POPULATIONS_MAIN</span><span class="p">,</span> <span class="n">RUNTIME_RNG</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.accuracy</span><span class="w"> </span><span class="kn">import</span> <span class="n">AccuracyEvaluator</span><span class="p">,</span> <span class="n">SurrogateAccuracy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.accuracy</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">AccuracyEvaluator</span><span class="p">,</span>
+    <span class="n">SurrogateAccuracy</span><span class="p">,</span>
+    <span class="n">_accuracy_copy</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">ComparisonSurrogate</span><span class="p">,</span> <span class="n">Surrogate</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.prediction</span><span class="w"> </span><span class="kn">import</span> <span class="n">PredictionChannel</span><span class="p">,</span> <span class="n">SurrogatePrediction</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.training_set</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ArchiveObjectiveSet</span><span class="p">,</span>
     <span class="n">KNNObjectiveSet</span><span class="p">,</span>
     <span class="n">PairwiseComparisonSet</span><span class="p">,</span>
+    <span class="n">TrainingData</span><span class="p">,</span>
     <span class="n">TrainingSet</span><span class="p">,</span>
+    <span class="n">_collection_features</span><span class="p">,</span>
 <span class="p">)</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span>
-
-
-<div class="viewcode-block" id="SurrogateManager">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateManager.html#saealib.SurrogateManager">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">SurrogateManager</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Abstract base class for surrogate managers.</span>
-
-<span class="sd">    A SurrogateManager is narrowed to training and prediction management</span>
-<span class="sd">    It coordinates ``TrainingSet`` construction, model fitting, and prediction,</span>
-<span class="sd">    and returns a ``SurrogatePrediction`` for callers.</span>
-
-<span class="sd">    Attributes</span>
-<span class="sd">    ----------</span>
-<span class="sd">    last_accuracy : SurrogateAccuracy or None</span>
-<span class="sd">        Accuracy metrics computed after the most recent :meth:`fit` call.</span>
-<span class="sd">        ``None`` until the first fit or when no evaluator is configured.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-
-    <span class="n">last_accuracy</span><span class="p">:</span> <span class="n">SurrogateAccuracy</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-
-<div class="viewcode-block" id="SurrogateManager.contract">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateManager.html#saealib.SurrogateManager.contract">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the surrogate-manager contract.&quot;&quot;&quot;</span>
-        <span class="n">feature_schema</span> <span class="o">=</span> <span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;F&quot;</span><span class="p">)</span>
-        <span class="n">objective_schema</span> <span class="o">=</span> <span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;O&quot;</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">ComponentContract</span><span class="p">(</span>
-            <span class="n">required_services</span><span class="o">=</span><span class="p">(</span><span class="n">ServiceRequirement</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;FeatureEncoder&quot;</span><span class="p">),),</span>
-            <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;fitter&quot;</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
-                    <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
-                        <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;archive&quot;</span><span class="p">,</span>
-                            <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">INPUT</span><span class="p">,</span>
-                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;Population&quot;</span><span class="p">),</span>
-                            <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
-                        <span class="p">),</span>
-                    <span class="p">),</span>
-                <span class="p">),</span>
-                <span class="s2">&quot;predictor&quot;</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
-                    <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
-                        <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;candidates&quot;</span><span class="p">,</span>
-                            <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">INPUT</span><span class="p">,</span>
-                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span>
-                                <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;FeatureBatch&quot;</span><span class="p">,</span>
-                                <span class="n">bindings</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;feature_schema&quot;</span><span class="p">:</span> <span class="n">feature_schema</span><span class="p">},</span>
-                            <span class="p">),</span>
-                            <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
-                        <span class="p">),</span>
-                        <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;archive&quot;</span><span class="p">,</span>
-                            <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">INPUT</span><span class="p">,</span>
-                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;Population&quot;</span><span class="p">),</span>
-                            <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
-                        <span class="p">),</span>
-                    <span class="p">),</span>
-                    <span class="n">outputs</span><span class="o">=</span><span class="p">(</span>
-                        <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;prediction&quot;</span><span class="p">,</span>
-                            <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">OUTPUT</span><span class="p">,</span>
-                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span>
-                                <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;SurrogatePrediction&quot;</span><span class="p">,</span>
-                                <span class="n">bindings</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;objective_schema&quot;</span><span class="p">:</span> <span class="n">objective_schema</span><span class="p">},</span>
-                            <span class="p">),</span>
-                            <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
-                        <span class="p">),</span>
-                    <span class="p">),</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-        <span class="p">)</span></div>
-
-
-<div class="viewcode-block" id="SurrogateManager.fit">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateManager.html#saealib.SurrogateManager.fit">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Pre-fit the surrogate on the archive.</span>
-
-<span class="sd">        Call once before a sequence of ``predict(..., refit=False)``</span>
-<span class="sd">        calls when the archive does not change between calls (e.g. the</span>
-<span class="sd">        surrogate-only inner loop of ``GenerationBasedStrategy``).</span>
-<span class="sd">        The default implementation is a no-op; override in managers that</span>
-<span class="sd">        maintain a fitted surrogate model.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        archive : Archive</span>
-<span class="sd">            Archive of evaluated solutions used for surrogate training.</span>
-<span class="sd">        ctx : OptimizationState or None</span>
-<span class="sd">            Current optimization context.</span>
-<span class="sd">        &quot;&quot;&quot;</span></div>
-
-
-<div class="viewcode-block" id="SurrogateManager.predict">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateManager.html#saealib.SurrogateManager.predict">[docs]</a>
-    <span class="nd">@abstractmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">candidates_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">refit</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogatePrediction</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Predict candidate solutions using the surrogate model.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        candidates_x : np.ndarray</span>
-<span class="sd">            Candidate design variable matrix. shape: (n_candidates, dim)</span>
-<span class="sd">        archive : Archive</span>
-<span class="sd">            Archive of evaluated solutions used for surrogate training.</span>
-<span class="sd">        ctx : OptimizationState or None</span>
-<span class="sd">            Current optimization context. Passed to ``TrainingSet.build``</span>
-<span class="sd">            for strategies that require comparator or population access.</span>
-<span class="sd">        refit : bool, optional</span>
-<span class="sd">            If ``True`` (default), fit the surrogate before predicting.</span>
-<span class="sd">            Pass ``False`` after an explicit :meth:`fit` call to skip</span>
-<span class="sd">            redundant re-fitting when the archive has not changed.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        SurrogatePrediction</span>
-<span class="sd">            One batched prediction covering every row of ``candidates_x``.</span>
-<span class="sd">            Acquisition scoring is not performed here — pass the result to</span>
-<span class="sd">            an :class:`~saealib.acquisition.base.AcquisitionFunction`.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="o">...</span></div>
-
-
-<div class="viewcode-block" id="SurrogateManager.on_generation_end">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateManager.html#saealib.SurrogateManager.on_generation_end">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">on_generation_end</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">gen</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-        <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;End-of-generation hook; override to update internal state.&quot;&quot;&quot;</span></div>
-
-
-<div class="viewcode-block" id="SurrogateManager.with_on_generation_end">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateManager.html#saealib.SurrogateManager.with_on_generation_end">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">with_on_generation_end</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">fn</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Archive</span><span class="p">,</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span> <span class="kc">None</span><span class="p">],</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogateManager</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a copy of this manager with ``fn`` appended to the hook.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        fn : callable</span>
-<span class="sd">            ``fn(gen, archive, ctx) -&gt; None``</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        SurrogateManager</span>
-<span class="sd">            Shallow copy with the hook registered.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">new</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
-        <span class="n">prev</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">on_generation_end</span>
-
-        <span class="k">def</span><span class="w"> </span><span class="nf">_chained</span><span class="p">(</span>
-            <span class="n">gen</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-            <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
-            <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">prev</span><span class="p">(</span><span class="n">gen</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
-            <span class="n">fn</span><span class="p">(</span><span class="n">gen</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
-
-        <span class="n">new</span><span class="o">.</span><span class="n">on_generation_end</span> <span class="o">=</span> <span class="n">_chained</span>  <span class="c1"># type: ignore  # chained callable; hook slot type narrower than Callable</span>
-        <span class="k">return</span> <span class="n">new</span></div>
-</div>
-
-
-
-<div class="viewcode-block" id="GlobalSurrogateManager">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.GlobalSurrogateManager.html#saealib.GlobalSurrogateManager">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">GlobalSurrogateManager</span><span class="p">(</span><span class="n">SurrogateManager</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Surrogate manager that fits once on the full archive.</span>
-
-<span class="sd">    Fits the surrogate on all archived solutions, then predicts and scores</span>
-<span class="sd">    all candidates in a single batch. Suitable when global approximation</span>
-<span class="sd">    quality is sufficient.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    surrogate : Surrogate</span>
-<span class="sd">        Surrogate model instance.</span>
-<span class="sd">    training_set : TrainingSet or None</span>
-<span class="sd">        Strategy object for building training data. Defaults to</span>
-<span class="sd">        ``ArchiveObjectiveSet()``.</span>
-<span class="sd">    accuracy_evaluator : AccuracyEvaluator or None</span>
-<span class="sd">        If provided, :meth:`fit` computes accuracy metrics after each fit</span>
-<span class="sd">        and stores them in :attr:`last_accuracy`.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-
-<div class="viewcode-block" id="GlobalSurrogateManager.__init__">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.GlobalSurrogateManager.html#saealib.GlobalSurrogateManager.__init__">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">surrogate</span><span class="p">:</span> <span class="n">Surrogate</span><span class="p">,</span>
-        <span class="n">training_set</span><span class="p">:</span> <span class="n">TrainingSet</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">accuracy_evaluator</span><span class="p">:</span> <span class="n">AccuracyEvaluator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span> <span class="o">=</span> <span class="n">surrogate</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">training_set</span><span class="p">:</span> <span class="n">TrainingSet</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">training_set</span> <span class="k">if</span> <span class="n">training_set</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ArchiveObjectiveSet</span><span class="p">()</span>
-        <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span> <span class="o">=</span> <span class="n">accuracy_evaluator</span></div>
-
-
-<div class="viewcode-block" id="GlobalSurrogateManager.contract">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.GlobalSurrogateManager.html#saealib.GlobalSurrogateManager.contract">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the global-manager contract.&quot;&quot;&quot;</span>
-        <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span>
-            <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;surrogate&quot;</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">contract</span><span class="p">()),</span>
-            <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;training_set&quot;</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">training_set</span><span class="o">.</span><span class="n">contract</span><span class="p">()),</span>
-        <span class="p">]</span>
-        <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">contract</span><span class="p">(),</span> <span class="n">parts</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">parts</span><span class="p">))</span></div>
-
-
-<div class="viewcode-block" id="GlobalSurrogateManager.fit">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.GlobalSurrogateManager.html#saealib.GlobalSurrogateManager.fit">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Fit the surrogate on the full archive.</span>
-
-<span class="sd">        If an ``accuracy_evaluator`` was supplied at construction, accuracy</span>
-<span class="sd">        metrics are computed immediately after fitting and stored in</span>
-<span class="sd">        :attr:`last_accuracy`.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">population</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">population</span> <span class="k">if</span> <span class="n">ctx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-        <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">training_set</span><span class="o">.</span><span class="n">build</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">candidate_x</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="n">ctx</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">train_x</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">train_y</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">post_fit</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">train_x</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">train_y</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">last_accuracy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">train_x</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">train_y</span>
-            <span class="p">)</span></div>
-
-
-<div class="viewcode-block" id="GlobalSurrogateManager.predict">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.GlobalSurrogateManager.html#saealib.GlobalSurrogateManager.predict">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">candidates_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">refit</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogatePrediction</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Fit on full archive, then predict all candidates at once.&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="n">refit</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="n">ctx</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">)</span>  <span class="c1"># mean: (n_candidates, n_obj)</span></div>
-</div>
-
-
-
-<div class="viewcode-block" id="LocalSurrogateManager">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.LocalSurrogateManager.html#saealib.LocalSurrogateManager">[docs]</a>
-<span class="nd">@register</span><span class="p">()</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">LocalSurrogateManager</span><span class="p">(</span><span class="n">SurrogateManager</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Surrogate manager that fits a local model per candidate (pre-selection).</span>
-
-<span class="sd">    For each candidate, retrieves the k nearest neighbors from the archive,</span>
-<span class="sd">    fits the surrogate on that local neighborhood, and predicts the</span>
-<span class="sd">    candidate&#39;s objective value. This corresponds to the individual-based</span>
-<span class="sd">    local modeling strategy common in SAEA literature.</span>
-
-<span class="sd">    NOTE: The same surrogate instance is reused across candidates (re-fit</span>
-<span class="sd">    each iteration). This is not thread-safe. For parallel use, provide a</span>
-<span class="sd">    surrogate factory instead (future work).</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    surrogate : Surrogate</span>
-<span class="sd">        Surrogate model instance (re-fit per candidate).</span>
-<span class="sd">    training_set : TrainingSet or None</span>
-<span class="sd">        Strategy object for building training data per candidate. Defaults to</span>
-<span class="sd">        ``KNNObjectiveSet(n_neighbors=50)``.</span>
-<span class="sd">    accuracy_evaluator : AccuracyEvaluator or None</span>
-<span class="sd">        If provided, :meth:`predict` computes accuracy metrics when</span>
-<span class="sd">        ``refit=True`` and stores them in :attr:`last_accuracy`.  Accuracy is</span>
-<span class="sd">        estimated by fitting a local model for each archive point via the same</span>
-<span class="sd">        ``training_set`` and comparing the prediction against the true value.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-
-<div class="viewcode-block" id="LocalSurrogateManager.__init__">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.LocalSurrogateManager.html#saealib.LocalSurrogateManager.__init__">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">surrogate</span><span class="p">:</span> <span class="n">Surrogate</span><span class="p">,</span>
-        <span class="n">training_set</span><span class="p">:</span> <span class="n">TrainingSet</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">accuracy_evaluator</span><span class="p">:</span> <span class="n">AccuracyEvaluator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span> <span class="o">=</span> <span class="n">surrogate</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">training_set</span><span class="p">:</span> <span class="n">TrainingSet</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">training_set</span>
-            <span class="k">if</span> <span class="n">training_set</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">KNNObjectiveSet</span><span class="p">(</span><span class="n">n_neighbors</span><span class="o">=</span><span class="mi">50</span><span class="p">)</span>
-        <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span> <span class="o">=</span> <span class="n">accuracy_evaluator</span></div>
-
-
-<div class="viewcode-block" id="LocalSurrogateManager.contract">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.LocalSurrogateManager.html#saealib.LocalSurrogateManager.contract">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the local-manager contract.&quot;&quot;&quot;</span>
-        <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span>
-            <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;surrogate&quot;</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">contract</span><span class="p">()),</span>
-            <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;training_set&quot;</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">training_set</span><span class="o">.</span><span class="n">contract</span><span class="p">()),</span>
-        <span class="p">]</span>
-        <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">contract</span><span class="p">(),</span> <span class="n">parts</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">parts</span><span class="p">))</span></div>
-
-
-<div class="viewcode-block" id="LocalSurrogateManager.fit">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.LocalSurrogateManager.html#saealib.LocalSurrogateManager.fit">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compute accuracy metrics from the archive (no global model is fitted).</span>
-
-<span class="sd">        For ``LocalSurrogateManager``, there is no persistent global surrogate</span>
-<span class="sd">        to pre-fit; local models are always built per candidate inside</span>
-<span class="sd">        :meth:`predict`.  However, calling :meth:`fit` explicitly</span>
-<span class="sd">        (as ``GenerationBasedStrategy`` does before its inner loop) still</span>
-<span class="sd">        triggers accuracy evaluation so that :attr:`last_accuracy` is available</span>
-<span class="sd">        regardless of which strategy is used.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">population</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">population</span> <span class="k">if</span> <span class="n">ctx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_update_accuracy</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span></div>
-
-
-<div class="viewcode-block" id="LocalSurrogateManager.predict">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.LocalSurrogateManager.html#saealib.LocalSurrogateManager.predict">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">candidates_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">refit</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogatePrediction</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Fit a local model per candidate and predict each individually.</span>
-
-<span class="sd">        When ``refit=True`` and an ``accuracy_evaluator`` is configured,</span>
-<span class="sd">        accuracy is estimated inline using a nearest-neighbor holdout method:</span>
-<span class="sd">        for each candidate, the closest archive neighbor is reserved as a</span>
-<span class="sd">        validation point and excluded from training.  Metrics are averaged</span>
-<span class="sd">        over all candidates and stored in :attr:`last_accuracy`.</span>
-
-<span class="sd">        Because the holdout point is excluded from training, the effective</span>
-<span class="sd">        training-set size is ``n_neighbors - 1`` when an accuracy evaluator is</span>
-<span class="sd">        active.  Without an accuracy evaluator the full ``n_neighbors`` points</span>
-<span class="sd">        are always used.</span>
-
-<span class="sd">        A different local model is fit per candidate, but the per-candidate</span>
-<span class="sd">        single-row predictions are stacked (see :func:`_stack_predictions`)</span>
-<span class="sd">        into one batched ``SurrogatePrediction`` covering every row of</span>
-<span class="sd">        ``candidates_x``, matching the base class contract.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">predictions</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">SurrogatePrediction</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="n">population</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">population</span> <span class="k">if</span> <span class="n">ctx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-        <span class="n">compute_accuracy</span> <span class="o">=</span> <span class="n">refit</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="n">y_true_list</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="n">y_pred_list</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-
-        <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">candidates_x</span><span class="p">:</span>
-            <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">training_set</span><span class="o">.</span><span class="n">build</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">candidate_x</span><span class="o">=</span><span class="n">x</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="n">ctx</span><span class="p">)</span>
-
-            <span class="k">if</span> <span class="n">compute_accuracy</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">train_x</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">2</span><span class="p">:</span>
-                <span class="c1"># Hold out the nearest neighbor (index 0 when KNN-sorted) as</span>
-                <span class="c1"># validation to get an unbiased estimate of local model accuracy.</span>
-                <span class="n">val_x</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">train_x</span><span class="p">[</span><span class="mi">0</span><span class="p">:</span><span class="mi">1</span><span class="p">]</span>
-                <span class="n">val_y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">train_y</span><span class="p">[</span><span class="mi">0</span><span class="p">:</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
-                <span class="n">train_x</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">train_x</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
-                <span class="n">train_y</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">train_y</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">val_x</span> <span class="o">=</span> <span class="n">val_y</span> <span class="o">=</span> <span class="kc">None</span>
-                <span class="n">train_x</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">train_x</span>
-                <span class="n">train_y</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">train_y</span>
-
-            <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">post_fit</span><span class="p">(</span><span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
-            <span class="n">pred</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>  <span class="c1"># mean: (1, n_obj)</span>
-            <span class="n">predictions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">pred</span><span class="p">)</span>
-
-            <span class="k">if</span> <span class="n">val_x</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">val_y</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_record_accuracy_prediction</span><span class="p">(</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">val_x</span><span class="p">,</span> <span class="n">val_y</span><span class="p">,</span> <span class="n">y_true_list</span><span class="p">,</span> <span class="n">y_pred_list</span>
-                <span class="p">)</span>
-
-        <span class="k">if</span> <span class="n">compute_accuracy</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">y_true_list</span><span class="p">:</span>
-                <span class="n">y_true</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span><span class="n">y_true_list</span><span class="p">)</span>
-                <span class="n">y_pred</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span><span class="n">y_pred_list</span><span class="p">)</span>
-                <span class="n">metrics</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span><span class="o">.</span><span class="n">_compute_metrics</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">)</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">last_accuracy</span> <span class="o">=</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span>
-                    <span class="n">metrics</span><span class="o">=</span><span class="n">metrics</span><span class="p">,</span> <span class="n">n_samples</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">y_true_list</span><span class="p">)</span>
-                <span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">last_accuracy</span> <span class="o">=</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span><span class="n">n_samples</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-
-        <span class="k">return</span> <span class="n">_stack_predictions</span><span class="p">(</span><span class="n">predictions</span><span class="p">)</span></div>
-
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_record_accuracy_prediction</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">surrogate</span><span class="p">:</span> <span class="n">Surrogate</span><span class="p">,</span>
-        <span class="n">query_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">true_y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">y_true_list</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
-        <span class="n">y_pred_list</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">prediction</span> <span class="o">=</span> <span class="n">surrogate</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">query_x</span><span class="p">)</span>
-            <span class="n">y_true_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">true_y</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-            <span class="n">y_pred_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">prediction</span><span class="o">.</span><span class="n">value</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-            <span class="k">pass</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_update_accuracy</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
-        <span class="n">population</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compute accuracy via LOO with self-exclusion on archive points.</span>
-
-<span class="sd">        Called by :meth:`fit` for the ``GenerationBasedStrategy`` pattern.</span>
-<span class="sd">        For each archive point ``x_i``, the local model is built from the</span>
-<span class="sd">        ``n_neighbors`` nearest neighbors of ``x_i`` **excluding ``x_i``</span>
-<span class="sd">        itself**, and then predicts ``x_i``.  This avoids the self-inclusion</span>
-<span class="sd">        bias that occurs when an interpolating surrogate (e.g. RBF) is fitted</span>
-<span class="sd">        on data that includes the query point.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">archive_x</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">x</span>
-        <span class="n">archive_y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">f</span><span class="o">.</span><span class="n">T</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
-        <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive_x</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">last_accuracy</span> <span class="o">=</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span><span class="n">n_samples</span><span class="o">=</span><span class="n">n</span><span class="p">)</span>
-            <span class="k">return</span>
-
-        <span class="n">n_neighbors</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">training_set</span><span class="p">,</span> <span class="s2">&quot;n_neighbors&quot;</span><span class="p">,</span> <span class="n">n</span><span class="p">),</span> <span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
-        <span class="n">y_true_list</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="n">y_pred_list</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-
-        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
-            <span class="c1"># Exclude x_i from its own neighborhood (LOO self-exclusion)</span>
-            <span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
-            <span class="n">mask</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
-            <span class="n">loo_x</span> <span class="o">=</span> <span class="n">archive_x</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span>
-            <span class="n">loo_y</span> <span class="o">=</span> <span class="n">archive_y</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span>
-
-            <span class="n">dists</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="n">loo_x</span> <span class="o">-</span> <span class="n">archive_x</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="o">**</span> <span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-            <span class="n">k</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">n_neighbors</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">loo_x</span><span class="p">))</span>
-            <span class="n">idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">dists</span><span class="p">)[:</span><span class="n">k</span><span class="p">]</span>
-            <span class="n">train_x</span> <span class="o">=</span> <span class="n">loo_x</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>
-            <span class="n">train_y</span> <span class="o">=</span> <span class="n">loo_y</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>
-
-            <span class="n">surrogate_copy</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="p">)</span>
-            <span class="k">try</span><span class="p">:</span>
-                <span class="n">surrogate_copy</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">)</span>
-            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-                <span class="k">continue</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_record_accuracy_prediction</span><span class="p">(</span>
-                <span class="n">surrogate_copy</span><span class="p">,</span>
-                <span class="n">archive_x</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span>
-                <span class="n">archive_y</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span>
-                <span class="n">y_true_list</span><span class="p">,</span>
-                <span class="n">y_pred_list</span><span class="p">,</span>
-            <span class="p">)</span>
-
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">y_true_list</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">last_accuracy</span> <span class="o">=</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span><span class="n">n_samples</span><span class="o">=</span><span class="n">n</span><span class="p">)</span>
-            <span class="k">return</span>
-
-        <span class="n">y_true</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span><span class="n">y_true_list</span><span class="p">)</span>
-        <span class="n">y_pred</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span><span class="n">y_pred_list</span><span class="p">)</span>
-        <span class="n">metrics</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span><span class="o">.</span><span class="n">_compute_metrics</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">)</span>  <span class="c1"># type: ignore  # caller guarantees non-None; ty doesn&#39;t narrow across method boundary</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">last_accuracy</span> <span class="o">=</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span><span class="n">metrics</span><span class="o">=</span><span class="n">metrics</span><span class="p">,</span> <span class="n">n_samples</span><span class="o">=</span><span class="n">n</span><span class="p">)</span></div>
-
 
 
 <div class="viewcode-block" id="product_combine">
@@ -1579,104 +1073,453 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<div class="viewcode-block" id="CompositeSurrogateManager">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.CompositeSurrogateManager.html#saealib.CompositeSurrogateManager">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">CompositeSurrogateManager</span><span class="p">(</span><span class="n">SurrogateManager</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Surrogate manager that composes predictions from multiple named sub-managers.</span>
+<span class="n">_MANAGER_OWNER</span> <span class="o">=</span> <span class="s2">&quot;a driven surrogate manager&quot;</span>
 
-<span class="sd">    This manager owns named child managers, calls each child&#39;s :meth:`predict`, and</span>
-<span class="sd">    returns a single :class:`~saealib.surrogate.prediction.SurrogatePrediction`</span>
-<span class="sd">    whose ``channels`` mapping contains one named</span>
-<span class="sd">    :class:`~saealib.surrogate.prediction.PredictionChannel` per child. It</span>
-<span class="sd">    never combines acquisition scores itself -- pair it with</span>
-<span class="sd">    :class:`~saealib.acquisition.base.CompositeAcquisition`, which evaluates</span>
-<span class="sd">    each configured channel&#39;s acquisition and combines the resulting score</span>
-<span class="sd">    arrays::</span>
 
-<span class="sd">        ei_manager = GlobalSurrogateManager(GP())</span>
-<span class="sd">        pof_manager = GlobalSurrogateManager(</span>
-<span class="sd">            PerObjectiveSurrogate([GP()] * n_constraints)</span>
-<span class="sd">        )</span>
-<span class="sd">        composite_acq = CompositeAcquisition(</span>
-<span class="sd">            {</span>
-<span class="sd">                &quot;objective&quot;: ExpectedImprovement(),</span>
-<span class="sd">                &quot;feasibility&quot;: ProductOfFeasibility(),</span>
-<span class="sd">            },</span>
-<span class="sd">            combine_fn=product_combine,</span>
-<span class="sd">        )</span>
-<span class="sd">        surrogate_manager = CompositeSurrogateManager(</span>
-<span class="sd">            {&quot;objective&quot;: ei_manager, &quot;feasibility&quot;: pof_manager},</span>
-<span class="sd">        )</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_call_post_fit</span><span class="p">(</span>
+    <span class="n">surrogate</span><span class="p">:</span> <span class="n">Surrogate</span><span class="p">,</span> <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">train_y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Call the surrogate&#39;s post-fit hook inside the surrogate&#39;s role.&quot;&quot;&quot;</span>
+    <span class="k">with</span> <span class="n">_role_context</span><span class="p">(</span><span class="n">surrogate</span><span class="p">):</span>
+        <span class="n">surrogate</span><span class="o">.</span><span class="n">post_fit</span><span class="p">(</span><span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">,</span> <span class="n">progress</span><span class="p">)</span>
 
-<span class="sd">    Parameters</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_record_accuracy_prediction</span><span class="p">(</span>
+    <span class="n">surrogate</span><span class="p">:</span> <span class="n">Surrogate</span><span class="p">,</span>
+    <span class="n">query_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">true_y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">y_true_list</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">y_pred_list</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Append one accuracy observation, skipping a failed prediction.&quot;&quot;&quot;</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">prediction</span> <span class="o">=</span> <span class="n">surrogate</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">query_x</span><span class="p">)</span>
+        <span class="n">y_true_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">true_y</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">y_pred_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">prediction</span><span class="o">.</span><span class="n">value</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+        <span class="k">pass</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_loo_accuracy</span><span class="p">(</span>
+    <span class="n">surrogate</span><span class="p">:</span> <span class="n">Surrogate</span><span class="p">,</span>
+    <span class="n">archive_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
+    <span class="n">training_set</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">accuracy_evaluator</span><span class="p">:</span> <span class="n">AccuracyEvaluator</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogateAccuracy</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compute leave-one-out accuracy with self-exclusion.&quot;&quot;&quot;</span>
+    <span class="n">archive_y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">f</span><span class="o">.</span><span class="n">T</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive_x</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span><span class="n">n_samples</span><span class="o">=</span><span class="n">n</span><span class="p">)</span>
+    <span class="n">n_neighbors</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">training_set</span><span class="p">,</span> <span class="s2">&quot;n_neighbors&quot;</span><span class="p">,</span> <span class="n">n</span><span class="p">),</span> <span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">y_true_list</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">y_pred_list</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
+        <span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+        <span class="n">mask</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">loo_x</span> <span class="o">=</span> <span class="n">archive_x</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span>
+        <span class="n">loo_y</span> <span class="o">=</span> <span class="n">archive_y</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span>
+        <span class="n">dists</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="n">loo_x</span> <span class="o">-</span> <span class="n">archive_x</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="o">**</span> <span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">n_neighbors</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">loo_x</span><span class="p">))</span>
+        <span class="n">idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">dists</span><span class="p">)[:</span><span class="n">k</span><span class="p">]</span>
+        <span class="k">with</span> <span class="n">_accuracy_copy</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span> <span class="k">as</span> <span class="n">surrogate_copy</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">surrogate_copy</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">loo_x</span><span class="p">[</span><span class="n">idx</span><span class="p">],</span> <span class="n">loo_y</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span>
+            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">_record_accuracy_prediction</span><span class="p">(</span>
+                <span class="n">surrogate_copy</span><span class="p">,</span>
+                <span class="n">archive_x</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span>
+                <span class="n">archive_y</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span>
+                <span class="n">y_true_list</span><span class="p">,</span>
+                <span class="n">y_pred_list</span><span class="p">,</span>
+            <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">y_true_list</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span><span class="n">n_samples</span><span class="o">=</span><span class="n">n</span><span class="p">)</span>
+    <span class="n">y_true</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span><span class="n">y_true_list</span><span class="p">)</span>
+    <span class="n">y_pred</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span><span class="n">y_pred_list</span><span class="p">)</span>
+    <span class="n">metrics</span> <span class="o">=</span> <span class="n">accuracy_evaluator</span><span class="o">.</span><span class="n">_compute_metrics</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span><span class="n">metrics</span><span class="o">=</span><span class="n">metrics</span><span class="p">,</span> <span class="n">n_samples</span><span class="o">=</span><span class="n">n</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_local_predict</span><span class="p">(</span>
+    <span class="n">surrogate</span><span class="p">:</span> <span class="n">Surrogate</span><span class="p">,</span>
+    <span class="n">candidates_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">build_data</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="n">TrainingData</span><span class="p">],</span>
+    <span class="n">after_fit</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="kc">None</span><span class="p">],</span>
+    <span class="n">accuracy_evaluator</span><span class="p">:</span> <span class="n">AccuracyEvaluator</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">compute_accuracy</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">SurrogatePrediction</span><span class="p">,</span> <span class="n">SurrogateAccuracy</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fit one local model per candidate and predict each candidate.&quot;&quot;&quot;</span>
+    <span class="n">predictions</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">SurrogatePrediction</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">y_true_list</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">y_pred_list</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">candidates_x</span><span class="p">:</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">build_data</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">compute_accuracy</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">train_x</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="n">val_x</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">train_x</span><span class="p">[</span><span class="mi">0</span><span class="p">:</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">val_y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">train_y</span><span class="p">[</span><span class="mi">0</span><span class="p">:</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
+            <span class="n">train_x</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">train_x</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+            <span class="n">train_y</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">train_y</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">val_x</span> <span class="o">=</span> <span class="n">val_y</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="n">train_x</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">train_x</span>
+            <span class="n">train_y</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">train_y</span>
+        <span class="n">surrogate</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">)</span>
+        <span class="n">after_fit</span><span class="p">(</span><span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">)</span>
+        <span class="n">predictions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">surrogate</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">val_x</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">val_y</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">_record_accuracy_prediction</span><span class="p">(</span>
+                <span class="n">surrogate</span><span class="p">,</span> <span class="n">val_x</span><span class="p">,</span> <span class="n">val_y</span><span class="p">,</span> <span class="n">y_true_list</span><span class="p">,</span> <span class="n">y_pred_list</span>
+            <span class="p">)</span>
+    <span class="n">accuracy</span><span class="p">:</span> <span class="n">SurrogateAccuracy</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">compute_accuracy</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">y_true_list</span><span class="p">:</span>
+            <span class="k">assert</span> <span class="n">accuracy_evaluator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="n">y_true</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span><span class="n">y_true_list</span><span class="p">)</span>
+            <span class="n">y_pred</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span><span class="n">y_pred_list</span><span class="p">)</span>
+            <span class="n">metrics</span> <span class="o">=</span> <span class="n">accuracy_evaluator</span><span class="o">.</span><span class="n">_compute_metrics</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">)</span>
+            <span class="n">accuracy</span> <span class="o">=</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span><span class="n">metrics</span><span class="o">=</span><span class="n">metrics</span><span class="p">,</span> <span class="n">n_samples</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">y_true_list</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">accuracy</span> <span class="o">=</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span><span class="n">n_samples</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_stack_predictions</span><span class="p">(</span><span class="n">predictions</span><span class="p">),</span> <span class="n">accuracy</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_pairwise_win_rates</span><span class="p">(</span>
+    <span class="n">surrogate</span><span class="p">:</span> <span class="n">ComparisonSurrogate</span><span class="p">,</span>
+    <span class="n">candidates_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">archive_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">n_ref</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return per-candidate mean win rate against sampled archive references.&quot;&quot;&quot;</span>
+    <span class="n">n_archive</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive_x</span><span class="p">)</span>
+    <span class="n">n_ref</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">n_ref</span><span class="p">,</span> <span class="n">n_archive</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">n_ref</span> <span class="o">&lt;</span> <span class="n">n_archive</span><span class="p">:</span>
+        <span class="n">ref_idx</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">n_archive</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_ref</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">ref_x</span> <span class="o">=</span> <span class="n">archive_x</span><span class="p">[</span><span class="n">ref_idx</span><span class="p">]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">ref_x</span> <span class="o">=</span> <span class="n">archive_x</span>
+    <span class="n">win_rates</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">x_c</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">):</span>
+        <span class="n">pairs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">x_c</span><span class="p">,</span> <span class="n">x_r</span><span class="p">])</span> <span class="k">for</span> <span class="n">x_r</span> <span class="ow">in</span> <span class="n">ref_x</span><span class="p">])</span>
+        <span class="n">pred</span> <span class="o">=</span> <span class="n">surrogate</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">pairs</span><span class="p">)</span>
+        <span class="n">win_rates</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">pred</span><span class="o">.</span><span class="n">value</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]))</span>
+    <span class="k">return</span> <span class="n">win_rates</span>
+
+
+<div class="viewcode-block" id="SurrogateManager">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateManager.html#saealib.SurrogateManager">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">SurrogateManager</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fit surrogates and predict candidates for a driven run.</span>
+
+<span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
-<span class="sd">    managers : dict[str, SurrogateManager]</span>
-<span class="sd">        Named sub-managers to compose. Must be non-empty. Each key becomes</span>
-<span class="sd">        the corresponding ``PredictionChannel``&#39;s name in :meth:`predict`&#39;s</span>
-<span class="sd">        result.</span>
+<span class="sd">    reports_surrogate_accuracy : bool</span>
+<span class="sd">        Declaration that the component reports a surrogate accuracy.  A</span>
+<span class="sd">        component that sets it to ``True`` exposes its last accuracy as</span>
+<span class="sd">        ``last_accuracy``, and the run&#39;s observation publishes that value at</span>
+<span class="sd">        the component&#39;s position.</span>
+<span class="sd">    last_accuracy : SurrogateAccuracy or None</span>
+<span class="sd">        Accuracy metrics computed after the most recent fit or prediction.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
-<div class="viewcode-block" id="CompositeSurrogateManager.__init__">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.CompositeSurrogateManager.html#saealib.CompositeSurrogateManager.__init__">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">managers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">SurrogateManager</span><span class="p">],</span>
-    <span class="p">):</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">managers</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;CompositeSurrogateManager requires at least one manager.&quot;</span>
-            <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">managers</span> <span class="o">=</span> <span class="n">managers</span></div>
+    <span class="n">reports_surrogate_accuracy</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">last_accuracy</span><span class="p">:</span> <span class="n">SurrogateAccuracy</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">surrogate</span><span class="p">:</span> <span class="n">Any</span>
+    <span class="n">training_set</span><span class="p">:</span> <span class="n">Any</span>
 
-
-<div class="viewcode-block" id="CompositeSurrogateManager.fit">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.CompositeSurrogateManager.html#saealib.CompositeSurrogateManager.fit">[docs]</a>
+<div class="viewcode-block" id="SurrogateManager.fit">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateManager.html#saealib.SurrogateManager.fit">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">population</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">feature_encoder</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Pre-fit all sub-managers.</span>
-
-<span class="sd">        :attr:`last_accuracy` is propagated from the first sub-manager (in</span>
-<span class="sd">        configuration insertion order) so callers can read a representative</span>
-<span class="sd">        accuracy value from this composite manager.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">for</span> <span class="n">manager</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">managers</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
-            <span class="n">manager</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="n">ctx</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">last_accuracy</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">managers</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span><span class="o">.</span><span class="n">last_accuracy</span></div>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Fit the manager&#39;s surrogate on the archive.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_fit</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">)</span></div>
 
 
-<div class="viewcode-block" id="CompositeSurrogateManager.predict">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.CompositeSurrogateManager.html#saealib.CompositeSurrogateManager.predict">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fit_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">):</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">training_set</span><span class="o">.</span><span class="n">build</span><span class="p">(</span>
+            <span class="n">archive</span><span class="p">,</span>
+            <span class="n">population</span><span class="p">,</span>
+            <span class="n">candidate_x</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+            <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
+            <span class="n">feature_encoder</span><span class="o">=</span><span class="n">feature_encoder</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">train_x</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">train_y</span><span class="p">)</span>
+        <span class="n">_call_post_fit</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">train_x</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">train_y</span><span class="p">,</span> <span class="n">progress</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">data</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_maybe_fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">refit</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">enc</span><span class="p">,</span> <span class="n">progress</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">refit</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+                <span class="n">archive</span><span class="p">,</span>
+                <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
+                <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
+                <span class="n">feature_encoder</span><span class="o">=</span><span class="n">enc</span><span class="p">,</span>
+                <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span>
+            <span class="p">)</span>
+
+<div class="viewcode-block" id="SurrogateManager.predict">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateManager.html#saealib.SurrogateManager.predict">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">candidates_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">refit</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">population</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">feature_encoder</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogatePrediction</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Predict via every sub-manager, one named channel each.</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Predict the candidates from the archive.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_predict</span><span class="p">(</span>
+            <span class="n">candidates_x</span><span class="p">,</span>
+            <span class="n">archive</span><span class="p">,</span>
+            <span class="n">refit</span><span class="p">,</span>
+            <span class="n">population</span><span class="p">,</span>
+            <span class="n">comparator</span><span class="p">,</span>
+            <span class="n">feature_encoder</span><span class="p">,</span>
+            <span class="n">progress</span><span class="p">,</span>
+        <span class="p">)</span></div>
 
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        SurrogatePrediction</span>
-<span class="sd">            ``channels`` maps each configuration key to a</span>
-<span class="sd">            ``PredictionChannel`` built from that sub-manager&#39;s own</span>
-<span class="sd">            ``value``/``std`` (i.e. its own primary/objective channel). If a</span>
-<span class="sd">            sub-manager&#39;s ``predict()`` exposes no ``&quot;objective&quot;`` channel,</span>
-<span class="sd">            accessing ``.value``/``.std`` raises ``KeyError`` -- a genuine</span>
-<span class="sd">            misconfiguration, not handled defensively here.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">xs</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">refit</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span>
+
+<div class="viewcode-block" id="SurrogateManager.on_generation_end">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateManager.html#saealib.SurrogateManager.on_generation_end">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">on_generation_end</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gen</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;End-of-generation hook; subclasses may forward or update state.&quot;&quot;&quot;</span></div>
+</div>
+
+
+
+<span class="n">_KW</span> <span class="o">=</span> <span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span>
+
+<span class="n">register_role</span><span class="p">(</span>
+    <span class="n">SurrogateManager</span><span class="p">,</span>
+    <span class="n">Role</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;surrogate_manager&quot;</span><span class="p">,</span>
+        <span class="n">methods</span><span class="o">=</span><span class="p">(</span>
+            <span class="n">RoleMethod</span><span class="p">(</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;fit&quot;</span><span class="p">,</span>
+                <span class="n">parameters</span><span class="o">=</span><span class="p">(</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;archive&quot;</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">_KW</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;comparator&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">_KW</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;feature_encoder&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">_KW</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;progress&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">_KW</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
+                <span class="p">),</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;nothing; the surrogate is fitted in place&quot;</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">RoleMethod</span><span class="p">(</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;predict&quot;</span><span class="p">,</span>
+                <span class="n">parameters</span><span class="o">=</span><span class="p">(</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;candidates_x&quot;</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;archive&quot;</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;refit&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">_KW</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">_KW</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;comparator&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">_KW</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;feature_encoder&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">_KW</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;progress&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">_KW</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
+                <span class="p">),</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;one prediction per candidate&quot;</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">RoleMethod</span><span class="p">(</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;on_generation_end&quot;</span><span class="p">,</span>
+                <span class="n">parameters</span><span class="o">=</span><span class="p">(</span><span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;gen&quot;</span><span class="p">),</span> <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;archive&quot;</span><span class="p">)),</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;nothing&quot;</span><span class="p">,</span>
+            <span class="p">),</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_SingleSurrogateManagerComponent</span><span class="p">(</span><span class="n">SurrogateManager</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Hold one surrogate and one training set at their child positions.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">surrogate</span><span class="p">:</span> <span class="n">Surrogate</span><span class="p">,</span>
+        <span class="n">training_set</span><span class="p">:</span> <span class="n">TrainingSet</span><span class="p">,</span>
+        <span class="n">accuracy_evaluator</span><span class="p">:</span> <span class="n">AccuracyEvaluator</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span>
+            <span class="n">Surrogate</span><span class="p">,</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="s2">&quot;surrogate&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_MANAGER_OWNER</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">training_set</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span>
+            <span class="n">TrainingSet</span><span class="p">,</span>
+            <span class="n">_require_role</span><span class="p">(</span><span class="n">training_set</span><span class="p">,</span> <span class="s2">&quot;training_set&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_MANAGER_OWNER</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span> <span class="o">=</span> <span class="n">accuracy_evaluator</span>
+
+
+<div class="viewcode-block" id="GlobalSurrogateManager">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.GlobalSurrogateManager.html#saealib.GlobalSurrogateManager">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">GlobalSurrogateManager</span><span class="p">(</span><span class="n">_SingleSurrogateManagerComponent</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fit once on the full archive and predict all candidates in one batch.&quot;&quot;&quot;</span>
+
+<div class="viewcode-block" id="GlobalSurrogateManager.__init__">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.GlobalSurrogateManager.html#saealib.GlobalSurrogateManager.__init__">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">surrogate</span><span class="p">:</span> <span class="n">Surrogate</span><span class="p">,</span>
+        <span class="n">training_set</span><span class="p">:</span> <span class="n">TrainingSet</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">accuracy_evaluator</span><span class="p">:</span> <span class="n">AccuracyEvaluator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="n">surrogate</span><span class="o">=</span><span class="n">surrogate</span><span class="p">,</span>
+            <span class="n">training_set</span><span class="o">=</span><span class="n">training_set</span>
+            <span class="k">if</span> <span class="n">training_set</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="n">ArchiveObjectiveSet</span><span class="p">(),</span>
+            <span class="n">accuracy_evaluator</span><span class="o">=</span><span class="n">accuracy_evaluator</span><span class="p">,</span>
+        <span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">):</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fit_batch</span><span class="p">(</span>
+            <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">,</span> <span class="n">progress</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">last_accuracy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">train_x</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">train_y</span>
+            <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">xs</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">refit</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_maybe_fit</span><span class="p">(</span><span class="n">refit</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">xs</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="LocalSurrogateManager">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.LocalSurrogateManager.html#saealib.LocalSurrogateManager">[docs]</a>
+<span class="nd">@register</span><span class="p">()</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">LocalSurrogateManager</span><span class="p">(</span><span class="n">_SingleSurrogateManagerComponent</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fit one local model per candidate and predict each individually.&quot;&quot;&quot;</span>
+
+<div class="viewcode-block" id="LocalSurrogateManager.__init__">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.LocalSurrogateManager.html#saealib.LocalSurrogateManager.__init__">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">surrogate</span><span class="p">:</span> <span class="n">Surrogate</span><span class="p">,</span>
+        <span class="n">training_set</span><span class="p">:</span> <span class="n">TrainingSet</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">accuracy_evaluator</span><span class="p">:</span> <span class="n">AccuracyEvaluator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="n">surrogate</span><span class="o">=</span><span class="n">surrogate</span><span class="p">,</span>
+            <span class="n">training_set</span><span class="o">=</span><span class="n">training_set</span>
+            <span class="k">if</span> <span class="n">training_set</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="n">KNNObjectiveSet</span><span class="p">(</span><span class="n">n_neighbors</span><span class="o">=</span><span class="mi">50</span><span class="p">),</span>
+            <span class="n">accuracy_evaluator</span><span class="o">=</span><span class="n">accuracy_evaluator</span><span class="p">,</span>
+        <span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">archive_x</span> <span class="o">=</span> <span class="n">_collection_features</span><span class="p">(</span>
+                <span class="n">archive</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span> <span class="n">feature_encoder</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">last_accuracy</span> <span class="o">=</span> <span class="n">_loo_accuracy</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span>
+                <span class="n">archive_x</span><span class="p">,</span>
+                <span class="n">archive</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">training_set</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span><span class="p">,</span>
+            <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">xs</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">refit</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">):</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">build_data</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">training_set</span><span class="o">.</span><span class="n">build</span><span class="p">(</span>
+                <span class="n">archive</span><span class="p">,</span>
+                <span class="n">population</span><span class="p">,</span>
+                <span class="n">candidate_x</span><span class="o">=</span><span class="n">x</span><span class="p">,</span>
+                <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
+                <span class="n">feature_encoder</span><span class="o">=</span><span class="n">encoder</span><span class="p">,</span>
+            <span class="p">)</span>
+
+        <span class="n">prediction</span><span class="p">,</span> <span class="n">accuracy</span> <span class="o">=</span> <span class="n">_local_predict</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span>
+            <span class="n">xs</span><span class="p">,</span>
+            <span class="n">build_data</span><span class="p">,</span>
+            <span class="k">lambda</span> <span class="n">tx</span><span class="p">,</span> <span class="n">ty</span><span class="p">:</span> <span class="n">_call_post_fit</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">tx</span><span class="p">,</span> <span class="n">ty</span><span class="p">,</span> <span class="n">progress</span><span class="p">),</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span><span class="p">,</span>
+            <span class="n">compute_accuracy</span><span class="o">=</span><span class="n">refit</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">accuracy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">last_accuracy</span> <span class="o">=</span> <span class="n">accuracy</span>
+        <span class="k">return</span> <span class="n">prediction</span></div>
+
+
+
+<div class="viewcode-block" id="CompositeSurrogateManager">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.CompositeSurrogateManager.html#saealib.CompositeSurrogateManager">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">CompositeSurrogateManager</span><span class="p">(</span><span class="n">SurrogateManager</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compose named prediction channels from several child managers.&quot;&quot;&quot;</span>
+
+<div class="viewcode-block" id="CompositeSurrogateManager.__init__">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.CompositeSurrogateManager.html#saealib.CompositeSurrogateManager.__init__">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">managers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">SurrogateManager</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">managers</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;CompositeSurrogateManager requires at least one manager.&quot;</span>
+            <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">managers</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">name</span><span class="p">:</span> <span class="n">cast</span><span class="p">(</span>
+                <span class="n">SurrogateManager</span><span class="p">,</span>
+                <span class="n">_require_role</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">&quot;surrogate_manager&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_MANAGER_OWNER</span><span class="p">),</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">manager</span> <span class="ow">in</span> <span class="n">managers</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="p">}</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">manager</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">managers</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="n">manager</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+                <span class="n">archive</span><span class="p">,</span>
+                <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
+                <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
+                <span class="n">feature_encoder</span><span class="o">=</span><span class="n">feature_encoder</span><span class="p">,</span>
+                <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">last_accuracy</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">managers</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span><span class="o">.</span><span class="n">last_accuracy</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">xs</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">refit</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">):</span>
         <span class="n">channels</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">PredictionChannel</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">manager</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">managers</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="n">child_pred</span> <span class="o">=</span> <span class="n">manager</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">refit</span><span class="o">=</span><span class="n">refit</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="n">ctx</span><span class="p">)</span>
+            <span class="n">child_pred</span> <span class="o">=</span> <span class="n">manager</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span>
+                <span class="n">xs</span><span class="p">,</span>
+                <span class="n">archive</span><span class="p">,</span>
+                <span class="n">refit</span><span class="o">=</span><span class="n">refit</span><span class="p">,</span>
+                <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
+                <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
+                <span class="n">feature_encoder</span><span class="o">=</span><span class="n">encoder</span><span class="p">,</span>
+                <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span>
+            <span class="p">)</span>
             <span class="n">channels</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">PredictionChannel</span><span class="p">(</span>
                 <span class="n">value</span><span class="o">=</span><span class="n">child_pred</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">std</span><span class="o">=</span><span class="n">child_pred</span><span class="o">.</span><span class="n">std</span>
             <span class="p">)</span>
-        <span class="k">return</span> <span class="n">SurrogatePrediction</span><span class="p">(</span><span class="n">channels</span><span class="o">=</span><span class="n">channels</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="n">SurrogatePrediction</span><span class="p">(</span><span class="n">channels</span><span class="o">=</span><span class="n">channels</span><span class="p">)</span>
+
+<div class="viewcode-block" id="CompositeSurrogateManager.on_generation_end">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.CompositeSurrogateManager.html#saealib.CompositeSurrogateManager.on_generation_end">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">on_generation_end</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gen</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Notify each child manager after a generation.&quot;&quot;&quot;</span>
+        <span class="k">for</span> <span class="n">manager</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">managers</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="n">manager</span><span class="o">.</span><span class="n">on_generation_end</span><span class="p">(</span><span class="n">gen</span><span class="p">,</span> <span class="n">archive</span><span class="p">)</span></div>
 </div>
 
 
@@ -1684,37 +1527,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="PairwiseSurrogateManager">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PairwiseSurrogateManager.html#saealib.PairwiseSurrogateManager">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">PairwiseSurrogateManager</span><span class="p">(</span><span class="n">SurrogateManager</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Surrogate manager for pairwise comparison surrogates.</span>
-
-<span class="sd">    :meth:`predict` pairs each candidate with reference points sampled once</span>
-<span class="sd">    per call from the archive and averages the predicted win probability</span>
-<span class="sd">    over all pairs, returning the result as a ``&quot;win_rate&quot;`` prediction</span>
-<span class="sd">    channel. Pair with :class:`~saealib.acquisition.winrate.WinRateAcquisition`</span>
-<span class="sd">    This manager performs the</span>
-<span class="sd">    full reference-sampling + pair-construction + ``predict_proba()`` +</span>
-<span class="sd">    per-candidate win-rate-aggregation sequence itself, rather than the usual</span>
-<span class="sd">    &quot;manager predicts, then acquisition scores&quot; split -- the</span>
-<span class="sd">    ``(candidate, reference)`` pairs are not known until this manager&#39;s own</span>
-<span class="sd">    reference-sampling logic runs, and ``AcquisitionFunction`` deliberately</span>
-<span class="sd">    has no ``Surrogate``/``SurrogateManager`` access to construct and predict</span>
-<span class="sd">    on them itself.</span>
-
-<span class="sd">    The surrogate must be a :class:`~saealib.surrogate.base.ComparisonSurrogate`</span>
-<span class="sd">    that implements ``predict_proba()``.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    surrogate : ComparisonSurrogate</span>
-<span class="sd">        Pairwise comparison surrogate (e.g. ``SklearnRFCClassificationSurrogate``).</span>
-<span class="sd">    training_set : TrainingSet or None</span>
-<span class="sd">        Training data builder.  Defaults to ``PairwiseComparisonSet()``.</span>
-<span class="sd">        ``ctx`` is required when using ``PairwiseComparisonSet``.</span>
-<span class="sd">    n_ref : int</span>
-<span class="sd">        Number of archive points sampled, once per :meth:`predict` call, as</span>
-<span class="sd">        the shared reference set every candidate in that call is compared</span>
-<span class="sd">        against. When the archive has fewer than ``n_ref`` points all are</span>
-<span class="sd">        used.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fit a pairwise comparison surrogate and predict mean win rates.&quot;&quot;&quot;</span>
 
 <div class="viewcode-block" id="PairwiseSurrogateManager.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PairwiseSurrogateManager.html#saealib.PairwiseSurrogateManager.__init__">[docs]</a>
@@ -1723,116 +1536,33 @@ window.runMermaid = runMermaid;</script>
         <span class="n">surrogate</span><span class="p">:</span> <span class="n">ComparisonSurrogate</span><span class="p">,</span>
         <span class="n">training_set</span><span class="p">:</span> <span class="n">TrainingSet</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">n_ref</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span>
-    <span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span> <span class="o">=</span> <span class="n">surrogate</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">training_set</span><span class="p">:</span> <span class="n">TrainingSet</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">training_set</span> <span class="k">if</span> <span class="n">training_set</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">PairwiseComparisonSet</span><span class="p">()</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">training_set</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">training_set</span> <span class="o">=</span> <span class="n">PairwiseComparisonSet</span><span class="p">()</span>
+        <span class="n">checked</span> <span class="o">=</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="s2">&quot;surrogate&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_MANAGER_OWNER</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span>
+            <span class="n">ComparisonSurrogate</span><span class="p">,</span>
+            <span class="n">_require_role</span><span class="p">(</span><span class="n">checked</span><span class="p">,</span> <span class="s2">&quot;comparison_surrogate&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_MANAGER_OWNER</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">training_set</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span>
+            <span class="n">TrainingSet</span><span class="p">,</span>
+            <span class="n">_require_role</span><span class="p">(</span><span class="n">training_set</span><span class="p">,</span> <span class="s2">&quot;training_set&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_MANAGER_OWNER</span><span class="p">),</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_ref</span> <span class="o">=</span> <span class="n">n_ref</span></div>
 
 
-<div class="viewcode-block" id="PairwiseSurrogateManager.contract">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.PairwiseSurrogateManager.html#saealib.PairwiseSurrogateManager.contract">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the pairwise-manager contract.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="n">replace</span><span class="p">(</span>
-            <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">contract</span><span class="p">(),</span>
-            <span class="n">parts</span><span class="o">=</span><span class="p">(</span>
-                <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;surrogate&quot;</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">contract</span><span class="p">()),</span>
-                <span class="n">PartSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;training_set&quot;</span><span class="p">,</span> <span class="n">contract</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">training_set</span><span class="o">.</span><span class="n">contract</span><span class="p">()),</span>
-            <span class="p">),</span>
-            <span class="n">state</span><span class="o">=</span><span class="n">StateContract</span><span class="p">(</span>
-                <span class="n">reads</span><span class="o">=</span><span class="p">(</span><span class="n">POPULATIONS_MAIN</span><span class="p">,</span> <span class="n">RUNTIME_RNG</span><span class="p">),</span>
-                <span class="n">writes</span><span class="o">=</span><span class="p">(</span><span class="n">RUNTIME_RNG</span><span class="p">,),</span>
-            <span class="p">),</span>
-        <span class="p">)</span></div>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_fit_batch</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">)</span>
 
-
-<div class="viewcode-block" id="PairwiseSurrogateManager.fit">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.PairwiseSurrogateManager.html#saealib.PairwiseSurrogateManager.fit">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Fit the surrogate on pairwise comparison training data.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        archive : Archive</span>
-<span class="sd">            Archive of evaluated solutions.</span>
-<span class="sd">        ctx : OptimizationState or None</span>
-<span class="sd">            Required when the training set is ``PairwiseComparisonSet``</span>
-<span class="sd">            (provides the comparator and rng).</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">population</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">population</span> <span class="k">if</span> <span class="n">ctx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-        <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">training_set</span><span class="o">.</span><span class="n">build</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">candidate_x</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="n">ctx</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">train_x</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">train_y</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">post_fit</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">train_x</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">train_y</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span></div>
-
-
-<div class="viewcode-block" id="PairwiseSurrogateManager.predict">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.PairwiseSurrogateManager.html#saealib.PairwiseSurrogateManager.predict">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">candidates_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">refit</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogatePrediction</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Predict per-candidate mean win rate against archive reference points.</span>
-
-<span class="sd">        Draws a reference subset from the archive exactly once per call</span>
-<span class="sd">        (not once per candidate) -- this RNG-consumption timing is a</span>
-<span class="sd">        once per candidate batch.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        candidates_x : np.ndarray</span>
-<span class="sd">            Candidate design variable matrix. shape: (n_candidates, dim)</span>
-<span class="sd">        archive : Archive</span>
-<span class="sd">            Archive of evaluated solutions.</span>
-<span class="sd">        ctx : OptimizationState or None</span>
-<span class="sd">            Optimization context.  Required when ``refit=True`` and the</span>
-<span class="sd">            training set is ``PairwiseComparisonSet``, and to supply</span>
-<span class="sd">            ``ctx.rng`` for reference sampling (falls back to a fresh</span>
-<span class="sd">            unseeded generator when ``ctx`` is ``None``).</span>
-<span class="sd">        refit : bool, optional</span>
-<span class="sd">            If ``True`` (default), fit the surrogate before predicting.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        SurrogatePrediction</span>
-<span class="sd">            A single ``&quot;win_rate&quot;`` channel, deliberately not named</span>
-<span class="sd">            ``&quot;objective&quot;``: naming it ``&quot;objective&quot;`` would make</span>
-<span class="sd">            predicted objective. ``value`` shape: ``(n_candidates, 1)``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="n">refit</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="n">ctx</span><span class="p">)</span>
-
-        <span class="n">rng</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">rng</span> <span class="k">if</span> <span class="n">ctx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">()</span>
-
-        <span class="n">archive_x</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">x</span>
-        <span class="n">n_archive</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive_x</span><span class="p">)</span>
-        <span class="n">n_ref</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_ref</span><span class="p">,</span> <span class="n">n_archive</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">n_ref</span> <span class="o">&lt;</span> <span class="n">n_archive</span><span class="p">:</span>
-            <span class="n">ref_idx</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">n_archive</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_ref</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-            <span class="n">ref_x</span> <span class="o">=</span> <span class="n">archive_x</span><span class="p">[</span><span class="n">ref_idx</span><span class="p">]</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">ref_x</span> <span class="o">=</span> <span class="n">archive_x</span>
-
-        <span class="n">win_rates</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">))</span>
-        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">x_c</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">):</span>
-            <span class="n">pairs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">x_c</span><span class="p">,</span> <span class="n">x_r</span><span class="p">])</span> <span class="k">for</span> <span class="n">x_r</span> <span class="ow">in</span> <span class="n">ref_x</span><span class="p">])</span>
-            <span class="n">pred</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">pairs</span><span class="p">)</span>
-            <span class="n">win_rates</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">pred</span><span class="o">.</span><span class="n">value</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]))</span>
-
+    <span class="k">def</span><span class="w"> </span><span class="nf">_predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">xs</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">refit</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_maybe_fit</span><span class="p">(</span><span class="n">refit</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">)</span>
+        <span class="n">archive_x</span> <span class="o">=</span> <span class="n">_collection_features</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span> <span class="n">encoder</span><span class="p">)</span>
+        <span class="n">win_rates</span> <span class="o">=</span> <span class="n">_pairwise_win_rates</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">xs</span><span class="p">,</span> <span class="n">archive_x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_ref</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span>
+        <span class="p">)</span>
         <span class="k">return</span> <span class="n">SurrogatePrediction</span><span class="p">(</span>
             <span class="n">channels</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;win_rate&quot;</span><span class="p">:</span> <span class="n">PredictionChannel</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">win_rates</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">])}</span>
         <span class="p">)</span></div>
-</div>
 
 
 
@@ -1868,10 +1598,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">x_i</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">x</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">prediction</span><span class="o">.</span><span class="n">x</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="n">result</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="n">SurrogatePrediction</span><span class="p">(</span>
-                <span class="n">channels</span><span class="o">=</span><span class="n">channels_i</span><span class="p">,</span>
-                <span class="n">x</span><span class="o">=</span><span class="n">x_i</span><span class="p">,</span>
-                <span class="n">label</span><span class="o">=</span><span class="n">label_i</span><span class="p">,</span>
-                <span class="n">metadata</span><span class="o">=</span><span class="n">prediction</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span>
+                <span class="n">channels</span><span class="o">=</span><span class="n">channels_i</span><span class="p">,</span> <span class="n">x</span><span class="o">=</span><span class="n">x_i</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">label_i</span><span class="p">,</span> <span class="n">metadata</span><span class="o">=</span><span class="n">prediction</span><span class="o">.</span><span class="n">metadata</span>
             <span class="p">)</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">result</span>
@@ -1926,8 +1653,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">&quot;predictions but not others.&quot;</span>
             <span class="p">)</span>
         <span class="n">channels</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">PredictionChannel</span><span class="p">(</span>
-            <span class="n">value</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span>
-            <span class="n">std</span><span class="o">=</span><span class="n">std</span><span class="p">,</span>
+            <span class="n">value</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">std</span><span class="o">=</span><span class="n">std</span>
         <span class="p">)</span>
 
     <span class="n">x</span> <span class="o">=</span> <span class="kc">None</span>

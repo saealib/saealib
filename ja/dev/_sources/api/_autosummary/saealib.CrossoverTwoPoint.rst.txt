@@ -16,11 +16,15 @@
 
 
    ~CrossoverTwoPoint.__init__
-   ~CrossoverTwoPoint.contract
+   ~CrossoverTwoPoint.branch
+   ~CrossoverTwoPoint.check_problem
    ~CrossoverTwoPoint.crossover
    ~CrossoverTwoPoint.crossover_batch
    ~CrossoverTwoPoint.post_crossover
    ~CrossoverTwoPoint.post_crossover_batch
+   ~CrossoverTwoPoint.set_params
+   ~CrossoverTwoPoint.solve
+   ~CrossoverTwoPoint.take
    ~CrossoverTwoPoint.with_post
 
 
@@ -34,7 +38,10 @@
 .. automethod:: saealib.CrossoverTwoPoint.__init__
 
 
-.. automethod:: saealib.CrossoverTwoPoint.contract
+.. automethod:: saealib.CrossoverTwoPoint.branch
+
+
+.. automethod:: saealib.CrossoverTwoPoint.check_problem
 
 
 .. automethod:: saealib.CrossoverTwoPoint.crossover
@@ -47,6 +54,15 @@
 
 
 .. automethod:: saealib.CrossoverTwoPoint.post_crossover_batch
+
+
+.. automethod:: saealib.CrossoverTwoPoint.set_params
+
+
+.. automethod:: saealib.CrossoverTwoPoint.solve
+
+
+.. automethod:: saealib.CrossoverTwoPoint.take
 
 
 .. automethod:: saealib.CrossoverTwoPoint.with_post

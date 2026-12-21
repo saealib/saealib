@@ -10,22 +10,22 @@ This page assumes you can express your objective function as a `Problem`.
 :::{admonition} What you'll be able to do
 :class: tip
 
-By the end of this page, you'll be able to register the components the defaults don't cover on an `Optimizer` and run it with `run()` or `iterate()`.
+By the end of this page, you'll be able to give an `Optimizer` the components the defaults don't cover, run it through a `Runtime`, and read the observation after every step.
 :::
 
 Move to the low-level API when a single run of the high-level API isn't enough.
-If you only need to pick individual built-in components, start with [Swapping Built-in Components](component_swap.md); come here when you need per-generation state or want to swap components mid-run.
+If you only need to pick individual built-in components, start with [Swapping Built-in Components](component_swap.md); come here when you need per-step state or want to change components mid-run.
 The import policy is collected in [Canonical Imports](../api/imports.md).
 
 ## Construct an Optimizer
 
-Create an `Optimizer(problem)` and chain `set_*()` calls to configure the execution components.
-`set_*()` is a chainable configuration API and does nothing but configure.
-`run()` or `iterate()` resolves the defaults, builds the execution plan, and validates the configuration before the run begins.
+`Optimizer` takes the problem and the components as constructor arguments.
+Every component is optional.
+Nothing runs when the `Optimizer` is built: `create_runtime()` copies it, fills in what is missing, and validates the configuration, and the run starts when you step the runtime.
 
 ```python
 import numpy as np
-from saealib import Optimizer, Problem, Termination, max_fe
+from saealib import Optimizer, Problem, max_fe
 
 
 def objective(x):
@@ -41,19 +41,21 @@ problem = Problem(
     ub=[5.0] * 3,
 )
 
-optimizer = Optimizer(problem, seed=0).set_termination(Termination(max_fe(100)))
+optimizer = Optimizer(problem, termination=max_fe(100))
 ```
 
-Add only the components you need, with `set_initializer()`, `set_algorithm()`, `set_surrogate_manager()`, `set_acquisition()`, `set_strategy()`, `set_evaluator()`, and so on.
-Each `set_*()` returns the `Optimizer` itself, so the calls chain.
+The constructor takes `strategy`, `initializer`, `termination`, and `comparator`.
+It also takes `algorithm`, `surrogate`, and `acquisition`, which it places in the matching position of the strategy.
+A strategy that already holds one of those children refuses the same argument, and so does a strategy that has no such position.
 
 ## Assemble a full configuration with a surrogate
 
 `minimize` wires up each component with a default combination, but doesn't let you tune individual parameters.
-Instantiating components individually and assembling them into `Optimizer` removes this limitation.
+Instantiating components individually and passing them to `Optimizer` removes this limitation.
 
-`LocalSurrogateManager` takes the surrogate and how its training data is built; the acquisition function is configured separately, with `Optimizer.set_acquisition()`.
-Do not treat the two as the same constructor argument.
+`surrogate` takes a `Surrogate` or a `SurrogateManager`.
+A bare `Surrogate` is wrapped in a default manager for the problem; pass a `LocalSurrogateManager` or `GlobalSurrogateManager` to choose how its training data is built.
+The acquisition function is a separate argument; do not treat the two as the same constructor argument.
 
 ```python
 import numpy as np
@@ -64,20 +66,20 @@ from saealib import (
     LHSInitializer,
     Optimizer,
     Problem,
-    Termination,
     max_fe,
 )
 from saealib.acquisition import MeanPrediction
-from saealib.operators import (
-    CrossoverBLXAlpha,
-    MutationUniform,
-    SequentialSelection,
-    TruncationSelection,
+from saealib.crossover import CrossoverBLXAlpha
+from saealib.mutation import MutationUniform
+from saealib.selection import SequentialSelection, TruncationSelection
+from saealib.surrogate import (
+    GaussianKernel,
+    KNNObjectiveSet,
+    LocalSurrogateManager,
+    RBFSurrogate,
 )
-from saealib.surrogate import GaussianKernel, LocalSurrogateManager, RBFSurrogate
 
 DIM = 10
-SEED = 0
 
 problem = Problem(
     objective,
@@ -97,39 +99,31 @@ algorithm = GA(
 
 surrogate_manager = LocalSurrogateManager(
     RBFSurrogate(kernel=GaussianKernel()),
-)
-strategy = IndividualBasedStrategy(evaluation_ratio=0.1)
-initializer = LHSInitializer(
-    n_init_archive=5 * DIM,
-    n_init_population=4 * DIM,
-    seed=SEED,
-)
-termination = Termination(max_fe(500))
-
-optimizer = (
-    Optimizer(problem, seed=SEED)
-    .set_initializer(initializer)
-    .set_algorithm(algorithm)
-    .set_surrogate_manager(surrogate_manager)
-    .set_acquisition(MeanPrediction())
-    .set_strategy(strategy)
-    .set_termination(termination)
+    training_set=KNNObjectiveSet(n_neighbors=50),
 )
 
-ctx = optimizer.run()
-archive_x = ctx.archive.get_array("x")
-archive_f = ctx.archive.get_array("f")[:, 0]
-best_idx = int(np.argmin(archive_f))
-print("Best solution:", archive_x[best_idx])
-print("Objective value:", archive_f[best_idx])
-print("Evaluations:", ctx.fe)
+optimizer = Optimizer(
+    problem,
+    initializer=LHSInitializer(n_init_archive=5 * DIM, n_init_population=4 * DIM),
+    algorithm=algorithm,
+    surrogate=surrogate_manager,
+    acquisition=MeanPrediction(),
+    strategy=IndividualBasedStrategy(evaluation_ratio=0.1),
+    termination=max_fe(500),
+)
+
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.run()
+    result = runtime.result()
+
+x, f = result.best()
+print("Best solution:", x)
+print("Objective value:", f[0])
+print("Evaluations:", result.fe)
 ```
 
-Pass the same value to both `Optimizer(problem, seed=SEED)` and `LHSInitializer(..., seed=SEED)` for the random seed.
-
-`Optimizer`'s `seed` is only auto-propagated to the default `LHSInitializer` when you skip calling `set_initializer()` yourself (e.g. via `minimize`/`maximize`).
-
-If you assemble the `Initializer` yourself, you need to pass it explicitly.
+The seed belongs to the run, not to the optimizer: pass it to `create_runtime(seed=...)`.
+`LHSInitializer` also has an optional `seed` of its own.
 
 ## Combine termination conditions
 
@@ -144,56 +138,62 @@ termination = Termination(max_fe(500), max_gen(200))
 ```
 
 You can also add a custom condition with a lambda.
+The condition receives the observation the run published.
 
 ```python
 termination = Termination(
     max_fe(500),
-    lambda ctx: ctx.archive.get_array("f")[:, 0].min() < 1e-4,
+    lambda state: state.archive.get_array("f")[:, 0].min() < 1e-4,
 )
 ```
 
-## Choose between run and iterate
+## Run, step, or iterate
 
-`run()` runs to termination and returns the final `OptimizationState`.
-`iterate()` yields the state generation by generation, so you can record history, swap components conditionally, or implement your own early stopping inside the loop.
+`create_runtime()` returns a `Runtime`.
+Use it as a context manager so the run's resources are released.
+
+| Call | What it does |
+|---|---|
+| `runtime.run()` | Runs to termination and returns the last observation. |
+| `runtime.iterate()` | Yields the observation of every step that advances the run. |
+| `runtime.step()` | Advances by one step and returns its status. |
+| `runtime.result()` | Returns the current and final `Result` of the run. |
 
 ```{mermaid}
 flowchart LR
-    A["Configure the Optimizer"] --> B["run or iterate"]
-    B --> C["Resolve defaults, build plan, validate"]
-    C --> D["Run a generation"]
+    A["Configure the Optimizer"] --> B["create_runtime"]
+    B --> C["Fill defaults, validate"]
+    C --> D["Run a step"]
     D --> E{"Termination met?"}
     E -- No --> D
-    E -- Yes --> F["OptimizationState"]
+    E -- Yes --> F["Result"]
 ```
 
 ```python
-ctx = optimizer.run()
-print(ctx.fe, ctx.gen)
+optimizer = Optimizer(problem, termination=max_fe(100))
+with optimizer.create_runtime(seed=0) as runtime:
+    history = []
+    for state in runtime.iterate():
+        best_f = state.archive.get_array("f")[:, 0].min()
+        history.append((state.gen, state.fe, float(best_f)))
+    result = runtime.result()
+
+print("Evaluations:", result.fe)
 ```
 
-Use `iterate()` instead of `run()` when you need the state generation by generation.
+`state.archive` holds the evaluated solutions, and `state.fe` and `state.gen` give the evaluation count and the number of completed generations.
+The observation is read-only: read a column with `get_array()` instead of indexing a row.
 
-```python
-history = []
-for ctx in optimizer.iterate():
-    best_f = ctx.archive.get_array("f")[:, 0].min()
-    history.append((ctx.gen, ctx.fe, float(best_f)))
-    print(f"gen={ctx.gen:4d}  fe={ctx.fe:4d}  best_f={best_f:.6f}")
-
-print("Evaluations:", ctx.fe)
-```
-
-`ctx.archive` holds the evaluated solutions, and `ctx.fe` and `ctx.gen` give the evaluation count and the number of completed generations.
-To swap the strategy or the surrogate manager mid-run, read each generation's `ctx` and call `optimizer.set_*()`. The execution environment detects the change, recompiles the plan, and applies it from the next generation onward.
-This works on both the Stage compatibility path and the graph-native path.
-For the path by which a component itself requests a recompile, see "Behavior of runtime swapping" in [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md).
-Saving and resuming a checkpoint is left to [Checkpointing](checkpoint.md).
+To change a component or a parameter mid-run, do not write to it directly.
+Ask the runtime with `runtime.request(...)` using `SetParameter` or `ReplaceComponent`, or register a controller with `runtime.add_controller(...)`; the run applies the change at its next commit point.
+For the root optimizer, `runtime.optimizer.pending.name = value` holds a change for the same commit point.
+See [Runtime](../framework/runtime.md) for the commands and [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md) for swapping a strategy mid-run.
+Saving and resuming a run is covered in [Checkpointing](checkpoint.md).
 
 ## Related concepts and reference
 
-- [Stage](../concepts/observation_and_state/stage.md)
 - [OptimizationState](../concepts/observation_and_state/optimization_state.md)
+- [Runtime](../framework/runtime.md)
 - [Optimizer reference](../api/optimizer.md)
 - [Termination reference](../api/termination.md)
 - {py:class}`saealib.LocalSurrogateManager`

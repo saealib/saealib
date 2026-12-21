@@ -21,7 +21,6 @@
    ~AsyncEvaluator.cancel
    ~AsyncEvaluator.close
    ~AsyncEvaluator.collect
-   ~AsyncEvaluator.contract
    ~AsyncEvaluator.detach
    ~AsyncEvaluator.evaluate_batch
    ~AsyncEvaluator.evaluate_request
@@ -54,9 +53,6 @@
 
 
 .. automethod:: saealib.AsyncEvaluator.collect
-
-
-.. automethod:: saealib.AsyncEvaluator.contract
 
 
 .. automethod:: saealib.AsyncEvaluator.detach

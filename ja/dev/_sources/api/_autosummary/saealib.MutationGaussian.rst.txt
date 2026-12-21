@@ -16,11 +16,15 @@
 
 
    ~MutationGaussian.__init__
-   ~MutationGaussian.contract
+   ~MutationGaussian.branch
+   ~MutationGaussian.check_problem
    ~MutationGaussian.mutate
    ~MutationGaussian.mutate_batch
    ~MutationGaussian.post_mutation
    ~MutationGaussian.post_mutation_batch
+   ~MutationGaussian.set_params
+   ~MutationGaussian.solve
+   ~MutationGaussian.take
    ~MutationGaussian.with_post
 
 
@@ -34,7 +38,10 @@
 .. automethod:: saealib.MutationGaussian.__init__
 
 
-.. automethod:: saealib.MutationGaussian.contract
+.. automethod:: saealib.MutationGaussian.branch
+
+
+.. automethod:: saealib.MutationGaussian.check_problem
 
 
 .. automethod:: saealib.MutationGaussian.mutate
@@ -47,6 +54,15 @@
 
 
 .. automethod:: saealib.MutationGaussian.post_mutation_batch
+
+
+.. automethod:: saealib.MutationGaussian.set_params
+
+
+.. automethod:: saealib.MutationGaussian.solve
+
+
+.. automethod:: saealib.MutationGaussian.take
 
 
 .. automethod:: saealib.MutationGaussian.with_post

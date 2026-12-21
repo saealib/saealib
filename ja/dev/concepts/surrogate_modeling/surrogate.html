@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Surrogate &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>Surrogate &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -510,7 +510,7 @@
 <li class="toctree-l2"><a class="reference internal" href="surrogate_manager.html">サロゲート管理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="acquisition_functions.html">AcquisitionFunction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -524,7 +524,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">診断と観測</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">フィードバック</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -618,22 +617,22 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">value</span></code></p></td>
-<td><p>予測値。形状 <code class="docutils literal notranslate"><span class="pre">(n_samples,</span> <span class="pre">n_obj)</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">channels</span></code></p></td>
+<td><p>名前付き<code class="docutils literal notranslate"><span class="pre">PredictionChannel</span></code>の辞書。各チャンネルは形状<code class="docutils literal notranslate"><span class="pre">(n_samples,</span> <span class="pre">n_output)</span></code>の<code class="docutils literal notranslate"><span class="pre">value</span></code>と任意の<code class="docutils literal notranslate"><span class="pre">std</span></code>を保持します</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">std</span></code></p></td>
-<td><p>不確実性（標準偏差）。提供しないサロゲートでは<code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">label</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">label</span></code></p></td>
 <td><p>分類モデルのみが持つクラスラベル</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">metadata</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">metadata</span></code></p></td>
 <td><p>SHAP値など実装固有の付加情報を格納する<code class="docutils literal notranslate"><span class="pre">dict</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">x</span></code></p></td>
+<td><p>任意のクエリ点。形状<code class="docutils literal notranslate"><span class="pre">(n_samples,</span> <span class="pre">n_features)</span></code></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">value</span></code>と<code class="docutils literal notranslate"><span class="pre">std</span></code>は目的関数チャンネル向けの便利なプロパティです。
+<p><code class="docutils literal notranslate"><span class="pre">value</span></code>と<code class="docutils literal notranslate"><span class="pre">std</span></code>は<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>チャンネル向けの便利なプロパティです。<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction.objective(value,</span> <span class="pre">std=None)</span></code>で単一目的の予測を作れます。
 サロゲートの予測が目的関数値ではない量（新規性スコアなど）を表す場合、この仕組みによってpbestのような値が汚染されるのを防ぎます。
 <code class="docutils literal notranslate"><span class="pre">NoveltyAcquisition</span></code>などのアーカイブベースの基準は、候補とアーカイブの設計点を直接受け取ります。</p>
 </section>
@@ -796,7 +795,7 @@
 <span class="n">logged</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">with_post_fit</span><span class="p">(</span><span class="n">log_fit</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">fn</span></code>のシグネチャは<code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">ctx)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code>です。</p>
+<p><code class="docutils literal notranslate"><span class="pre">fn</span></code>のシグネチャは<code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code>で、<code class="docutils literal notranslate"><span class="pre">progress</span></code>は判断のカウンターまたは<code class="docutils literal notranslate"><span class="pre">None</span></code>です。</p>
 </section>
 <section id="id7">
 <h2>独自Surrogateの実装方法<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
@@ -819,7 +818,7 @@
         <span class="n">dists</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">train_x</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span> <span class="o">-</span> <span class="n">test_x</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
         <span class="n">nearest</span> <span class="o">=</span> <span class="n">dists</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
         <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">train_y</span><span class="p">[</span><span class="n">nearest</span><span class="p">]</span>
-        <span class="k">return</span> <span class="n">SurrogatePrediction</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">SurrogatePrediction</span><span class="o">.</span><span class="n">objective</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>

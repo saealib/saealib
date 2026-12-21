@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Optimizerを低レベルAPIで組み立てる &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>低レベルAPIでOptimizerを組み立てる &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../_static/documentation_options.js?v=b586e378"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -501,7 +501,7 @@ window.runMermaid = runMermaid;</script>
     <link rel="icon" href="../_static/icon.svg"/>
     <link rel="index" title="索引" href="../genindex.html" />
     <link rel="search" title="検索" href="../search.html" />
-    <link rel="next" title="Hook、Stage、Callbackを選ぶ" href="interface_hooks.html" />
+    <link rel="next" title="Hook、Controller、Callbackを選ぶ" href="interface_hooks.html" />
     <link rel="prev" title="ビルトインコンポーネントを選んで差し替える" href="component_swap.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="ja"/>
@@ -931,8 +931,8 @@ window.runMermaid = runMermaid;</script>
 </ul>
 <ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="component_swap.html">ビルトインコンポーネントを選んで差し替える</a></li>
-<li class="toctree-l1 current active"><a class="current reference internal" href="#">Optimizerを低レベルAPIで組み立てる</a></li>
-<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Hook、Stage、Callbackを選ぶ</a></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">低レベルAPIでOptimizerを組み立てる</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Hook、Controller、Callbackを選ぶ</a></li>
 <li class="toctree-l1"><a class="reference internal" href="highlevel_api.html">高レベルAPIで最適化を実行する</a></li>
 <li class="toctree-l1"><a class="reference internal" href="custom_components.html">既存の契約に独自Componentを追加する</a></li>
 </ul>
@@ -978,7 +978,7 @@ window.runMermaid = runMermaid;</script>
     
     <li class="breadcrumb-item"><a href="index.html" class="nav-link">チュートリアル</a></li>
     
-    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Optimizerを低レベルAPIで組み立てる</span></li>
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">低レベルAPIでOptimizerを組み立てる</span></li>
   </ul>
 </nav>
 </div>
@@ -995,19 +995,23 @@ window.runMermaid = runMermaid;</script>
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <section class="tex2jax_ignore mathjax_ignore" id="optimizerapi">
-<h1>Optimizerを低レベルAPIで組み立てる<a class="headerlink" href="#optimizerapi" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p>前提は、目的関数を <code class="docutils literal notranslate"><span class="pre">Problem</span></code> として表現できることです。</p>
+  <section class="tex2jax_ignore mathjax_ignore" id="apioptimizer">
+<h1>低レベルAPIでOptimizerを組み立てる<a class="headerlink" href="#apioptimizer" title="Link to this heading">#</a></h1>
+<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p>このページは、目的関数を<code class="docutils literal notranslate"><span class="pre">Problem</span></code>として表現できることを前提にします。</p>
 <div class="tip admonition">
-<p class="admonition-title">このページでできるようになること</p>
-<p>このページを終えると、既定値では足りないコンポーネントを <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> に登録し、<code class="docutils literal notranslate"><span class="pre">run()</span></code> または <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> で実行できます。</p>
+<p class="admonition-title">このページでできること</p>
+<p>このページを終えると、既定値で足りないコンポーネントを<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>に渡し、<code class="docutils literal notranslate"><span class="pre">Runtime</span></code>で実行して、各ステップの観測値を読めるようになります。</p>
 </div>
-<p>高レベルAPIの一回実行で足りない場合に低レベルAPIへ移ります。 ビルトインコンポーネントの個別選択だけなら <a class="reference internal" href="component_swap.html"><span class="std std-doc">ビルトインコンポーネントの差し替え</span></a> を先に使い、世代ごとの状態取得や実行中の交換が必要ならこのページの構成にします。 importの方針は <a class="reference internal" href="../api/imports.html"><span class="std std-doc">Canonical Imports</span></a> にまとめています。</p>
+<p>高レベルAPIの1回の実行では足りないときに、低レベルAPIへ移ります。
+組み込みコンポーネントを個別に選ぶだけなら<a class="reference internal" href="component_swap.html"><span class="std std-doc">組み込みコンポーネントの差し替え</span></a>から始めてください。ステップごとの状態が必要なとき、または実行中にコンポーネントを変えたいときにこのページへ進みます。
+import方針は<a class="reference internal" href="../api/imports.html"><span class="std std-doc">標準import</span></a>にまとめています。</p>
 <section id="optimizer">
-<h2>Optimizerを構成する<a class="headerlink" href="#optimizer" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem)</span></code> を作り、<code class="docutils literal notranslate"><span class="pre">set_*()</span></code> をチェーンして実行コンポーネントを設定します。 <code class="docutils literal notranslate"><span class="pre">set_*()</span></code> は連結可能な設定APIであり、設定だけを行います。 <code class="docutils literal notranslate"><span class="pre">run()</span></code> または <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> が既定値解決、実行計画の構築、構成の検証を行ってから実行を始めます。</p>
+<h2>Optimizerを構築する<a class="headerlink" href="#optimizer" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>は、問題とコンポーネントをコンストラクタ引数として受け取ります。
+コンポーネントはすべて省略できます。
+<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>を作った時点では何も実行されません。<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>がそれをコピーし、足りないものを補い、設定を検証して、runtimeを進めると実行が始まります。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">max_fe</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">objective</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
@@ -1023,15 +1027,20 @@ window.runMermaid = runMermaid;</script>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
 <span class="p">)</span>
 
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">100</span><span class="p">)))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">100</span><span class="p">))</span>
 </pre></div>
 </div>
-<p>必要なコンポーネントだけを <code class="docutils literal notranslate"><span class="pre">set_initializer()</span></code>、<code class="docutils literal notranslate"><span class="pre">set_algorithm()</span></code>、<code class="docutils literal notranslate"><span class="pre">set_surrogate_manager()</span></code>、<code class="docutils literal notranslate"><span class="pre">set_acquisition()</span></code>、<code class="docutils literal notranslate"><span class="pre">set_strategy()</span></code>、<code class="docutils literal notranslate"><span class="pre">set_evaluator()</span></code> などで追加します。 <code class="docutils literal notranslate"><span class="pre">set_*()</span></code> は <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> 自身を返すため、設定を連結できます。</p>
+<p>コンストラクタは<code class="docutils literal notranslate"><span class="pre">strategy</span></code>、<code class="docutils literal notranslate"><span class="pre">initializer</span></code>、<code class="docutils literal notranslate"><span class="pre">termination</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>を受け取ります。
+さらに<code class="docutils literal notranslate"><span class="pre">algorithm</span></code>、<code class="docutils literal notranslate"><span class="pre">surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">acquisition</span></code>も受け取り、これらは戦略の対応する位置に置きます。
+戦略がすでにその子を持っている場合や、その位置を持たない戦略の場合、同じ引数は拒否されます。</p>
 </section>
 <section id="id1">
-<h2>サロゲート込みで完全に構成する<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">minimize</span></code> は各コンポーネントを既定の組み合わせで結線しますが、個別のパラメータは調整できません。 コンポーネントを個別に生成して <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> へ組み立てると、この制約がなくなります。</p>
-<p><code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code> にはSurrogateと学習データの作り方を渡し、AcquisitionFunctionは <code class="docutils literal notranslate"><span class="pre">Optimizer.set_acquisition()</span></code> で別に設定します。 この二つを同じコンストラクタ引数として扱わないでください。</p>
+<h2>サロゲートを使う完全な構成を組み立てる<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">minimize</span></code>は各コンポーネントを既定の組み合わせで配線しますが、個々のパラメータは調整できません。
+コンポーネントを個別にインスタンス化して<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>に渡せば、この制約は外れます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">surrogate</span></code>は<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>または<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>を受け取ります。
+素の<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>は、問題に合わせた既定のmanagerで包まれます。学習データの作り方を選ぶには<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>または<code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code>を渡してください。
+獲得関数は別の引数です。両者を同じコンストラクタ引数として扱わないでください。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -1040,20 +1049,20 @@ window.runMermaid = runMermaid;</script>
     <span class="n">LHSInitializer</span><span class="p">,</span>
     <span class="n">Optimizer</span><span class="p">,</span>
     <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">Termination</span><span class="p">,</span>
     <span class="n">max_fe</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeanPrediction</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">CrossoverBLXAlpha</span><span class="p">,</span>
-    <span class="n">MutationUniform</span><span class="p">,</span>
-    <span class="n">SequentialSelection</span><span class="p">,</span>
-    <span class="n">TruncationSelection</span><span class="p">,</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverBLXAlpha</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">SequentialSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">GaussianKernel</span><span class="p">,</span>
+    <span class="n">KNNObjectiveSet</span><span class="p">,</span>
+    <span class="n">LocalSurrogateManager</span><span class="p">,</span>
+    <span class="n">RBFSurrogate</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">GaussianKernel</span><span class="p">,</span> <span class="n">LocalSurrogateManager</span><span class="p">,</span> <span class="n">RBFSurrogate</span>
 
 <span class="n">DIM</span> <span class="o">=</span> <span class="mi">10</span>
-<span class="n">SEED</span> <span class="o">=</span> <span class="mi">0</span>
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
     <span class="n">objective</span><span class="p">,</span>
@@ -1073,87 +1082,108 @@ window.runMermaid = runMermaid;</script>
 
 <span class="n">surrogate_manager</span> <span class="o">=</span> <span class="n">LocalSurrogateManager</span><span class="p">(</span>
     <span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">()),</span>
-<span class="p">)</span>
-<span class="n">strategy</span> <span class="o">=</span> <span class="n">IndividualBasedStrategy</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>
-<span class="n">initializer</span> <span class="o">=</span> <span class="n">LHSInitializer</span><span class="p">(</span>
-    <span class="n">n_init_archive</span><span class="o">=</span><span class="mi">5</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span>
-    <span class="n">n_init_population</span><span class="o">=</span><span class="mi">4</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span>
-    <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="n">termination</span> <span class="o">=</span> <span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">))</span>
-
-<span class="n">optimizer</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_initializer</span><span class="p">(</span><span class="n">initializer</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_algorithm</span><span class="p">(</span><span class="n">algorithm</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_surrogate_manager</span><span class="p">(</span><span class="n">surrogate_manager</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_acquisition</span><span class="p">(</span><span class="n">MeanPrediction</span><span class="p">())</span>
-    <span class="o">.</span><span class="n">set_strategy</span><span class="p">(</span><span class="n">strategy</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">termination</span><span class="p">)</span>
+    <span class="n">training_set</span><span class="o">=</span><span class="n">KNNObjectiveSet</span><span class="p">(</span><span class="n">n_neighbors</span><span class="o">=</span><span class="mi">50</span><span class="p">),</span>
 <span class="p">)</span>
 
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="n">archive_x</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
-<span class="n">archive_f</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span>
-<span class="n">best_idx</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">archive_f</span><span class="p">))</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Best solution:&quot;</span><span class="p">,</span> <span class="n">archive_x</span><span class="p">[</span><span class="n">best_idx</span><span class="p">])</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Objective value:&quot;</span><span class="p">,</span> <span class="n">archive_f</span><span class="p">[</span><span class="n">best_idx</span><span class="p">])</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Evaluations:&quot;</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="n">n_init_archive</span><span class="o">=</span><span class="mi">5</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">n_init_population</span><span class="o">=</span><span class="mi">4</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">),</span>
+    <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
+    <span class="n">surrogate</span><span class="o">=</span><span class="n">surrogate_manager</span><span class="p">,</span>
+    <span class="n">acquisition</span><span class="o">=</span><span class="n">MeanPrediction</span><span class="p">(),</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">IndividualBasedStrategy</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.1</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">),</span>
+<span class="p">)</span>
+
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
+
+<span class="n">x</span><span class="p">,</span> <span class="n">f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">best</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Best solution:&quot;</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Objective value:&quot;</span><span class="p">,</span> <span class="n">f</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Evaluations:&quot;</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>乱数シードは、<code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">seed=SEED)</span></code> と <code class="docutils literal notranslate"><span class="pre">LHSInitializer(...,</span> <span class="pre">seed=SEED)</span></code> の両方へ同じ値を渡します。</p>
-<p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> の <code class="docutils literal notranslate"><span class="pre">seed</span></code> が既定の <code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code> へ自動的に伝播するのは、<code class="docutils literal notranslate"><span class="pre">set_initializer()</span></code> を自分で呼ばない場合（<code class="docutils literal notranslate"><span class="pre">minimize</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize</span></code> 経由など）だけです。</p>
-<p><code class="docutils literal notranslate"><span class="pre">Initializer</span></code> を自分で組み立てる場合は、明示的に渡す必要があります。</p>
+<p>乱数シードはoptimizerではなく実行に属します。<code class="docutils literal notranslate"><span class="pre">create_runtime(seed=...)</span></code>に渡してください。
+<code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code>にも省略可能な<code class="docutils literal notranslate"><span class="pre">seed</span></code>があります。</p>
 </section>
 <section id="id2">
 <h2>終了条件を組み合わせる<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Termination</span></code> は複数の条件を受け取ります。</p>
-<p>列挙した条件のいずれかが満たされた時点で実行を終了します（論理OR）。</p>
+<p><code class="docutils literal notranslate"><span class="pre">Termination</span></code>は複数の条件を受け取れます。</p>
+<p>列挙した条件のうち1つでも満たされた時点で実行が終わります（論理和）。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">max_fe</span><span class="p">,</span> <span class="n">max_gen</span>
 
 <span class="n">termination</span> <span class="o">=</span> <span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">),</span> <span class="n">max_gen</span><span class="p">(</span><span class="mi">200</span><span class="p">))</span>
 </pre></div>
 </div>
-<p>lambdaで独自の条件を追加することもできます。</p>
+<p>lambdaで独自の条件を追加することもできます。
+条件は、実行が公開した観測値を受け取ります。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">termination</span> <span class="o">=</span> <span class="n">Termination</span><span class="p">(</span>
     <span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">),</span>
-    <span class="k">lambda</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mf">1e-4</span><span class="p">,</span>
+    <span class="k">lambda</span> <span class="n">state</span><span class="p">:</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mf">1e-4</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
 </section>
-<section id="runiterate">
-<h2>runとiterateを使い分ける<a class="headerlink" href="#runiterate" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">run()</span></code> は終了まで実行し、最後の <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> を返します。 <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> は世代ごとの状態を生成するため、履歴の記録や条件付きのコンポーネント交換、独自の早期打ち切りをループの中で行えます。</p>
+<section id="runstepiterate">
+<h2>run、step、iterateを使い分ける<a class="headerlink" href="#runstepiterate" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>は<code class="docutils literal notranslate"><span class="pre">Runtime</span></code>を返します。
+実行のリソースを解放するため、context managerとして使ってください。</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>呼び出し</p></th>
+<th class="head"><p>動作</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">runtime.run()</span></code></p></td>
+<td><p>終了まで実行し、最後の観測値を返します。</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">runtime.iterate()</span></code></p></td>
+<td><p>実行を進めたステップごとに観測値をyieldします。</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">runtime.step()</span></code></p></td>
+<td><p>1ステップ進め、その状態を返します。</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">runtime.result()</span></code></p></td>
+<td><p>実行の現在および最終の<code class="docutils literal notranslate"><span class="pre">Result</span></code>を返します。</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <pre  class="mermaid">
         flowchart LR
-    A[&quot;Configure the Optimizer&quot;] --&gt; B[&quot;run or iterate&quot;]
-    B --&gt; C[&quot;Resolve defaults, build plan, validate&quot;]
-    C --&gt; D[&quot;Run a generation&quot;]
-    D --&gt; E{&quot;Termination met?&quot;}
-    E -- No --&gt; D
-    E -- Yes --&gt; F[&quot;OptimizationState&quot;]
-    </pre><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="p">)</span>
-</pre></div>
-</div>
-<p>世代ごとの状態が必要な場合は <code class="docutils literal notranslate"><span class="pre">run()</span></code> の代わりに <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> を使います。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">history</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="k">for</span> <span class="n">ctx</span> <span class="ow">in</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">iterate</span><span class="p">():</span>
-    <span class="n">best_f</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()</span>
-    <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">best_f</span><span class="p">)))</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;gen=</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="si">:</span><span class="s2">4d</span><span class="si">}</span><span class="s2">  fe=</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="si">:</span><span class="s2">4d</span><span class="si">}</span><span class="s2">  best_f=</span><span class="si">{</span><span class="n">best_f</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    A[&quot;Optimizerを設定&quot;] --&gt; B[&quot;create_runtime&quot;]
+    B --&gt; C[&quot;不足を補い、検証&quot;]
+    C --&gt; D[&quot;1ステップ実行&quot;]
+    D --&gt; E{&quot;終了条件を満たす?&quot;}
+    E -- いいえ --&gt; D
+    E -- はい --&gt; F[&quot;Result&quot;]
+    </pre><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">100</span><span class="p">))</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">history</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">state</span> <span class="ow">in</span> <span class="n">runtime</span><span class="o">.</span><span class="n">iterate</span><span class="p">():</span>
+        <span class="n">best_f</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()</span>
+        <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">state</span><span class="o">.</span><span class="n">gen</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">best_f</span><span class="p">)))</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Evaluations:&quot;</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Evaluations:&quot;</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">ctx.archive</span></code> は評価済み解を保持し、<code class="docutils literal notranslate"><span class="pre">ctx.fe</span></code> と <code class="docutils literal notranslate"><span class="pre">ctx.gen</span></code> は評価回数と完了世代を示します。 途中でStrategyやSurrogateManagerを交換する場合は、各世代の <code class="docutils literal notranslate"><span class="pre">ctx</span></code> を読んで <code class="docutils literal notranslate"><span class="pre">optimizer.set_*()</span></code> を呼び出します。実行環境が変化を検出してplanを再コンパイルし、次世代から反映します。 この手順はStage互換経路とgraph-native経路のどちらでも利用できます。 Component側から再コンパイルを要求する経路については <a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a> の「Behavior of runtime swapping」を参照してください。 checkpointの保存と再開は <a class="reference internal" href="checkpoint.html"><span class="std std-doc">Checkpointing</span></a> に委ねます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">state.archive</span></code>は評価済みの解を保持し、<code class="docutils literal notranslate"><span class="pre">state.fe</span></code>と<code class="docutils literal notranslate"><span class="pre">state.gen</span></code>は評価回数と完了した世代数を返します。
+観測値は読み取り専用です。行を添字で取り出さず、<code class="docutils literal notranslate"><span class="pre">get_array()</span></code>で列を読んでください。</p>
+<p>実行中にコンポーネントやパラメータを変えるときは、直接書き込まないでください。
+<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>または<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>を使って<code class="docutils literal notranslate"><span class="pre">runtime.request(...)</span></code>で依頼するか、<code class="docutils literal notranslate"><span class="pre">runtime.add_controller(...)</span></code>でコントローラを登録します。実行は次のコミット点で変更を適用します。
+ルートのoptimizerでは、<code class="docutils literal notranslate"><span class="pre">runtime.optimizer.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code>が同じコミット点まで変更を保持します。
+コマンドは<a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a>、実行中の戦略の差し替えは<a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>を参照してください。
+実行の保存と再開は<a class="reference internal" href="checkpoint.html"><span class="std std-doc">チェックポイント</span></a>で扱います。</p>
 </section>
-<section id="conceptreference">
-<h2>関連するConceptとReference<a class="headerlink" href="#conceptreference" title="Link to this heading">#</a></h2>
+<section id="id3">
+<h2>関連する概念とリファレンス<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../concepts/observation_and_state/stage.html"><span class="std std-doc">Stage</span></a></p></li>
 <li><p><a class="reference internal" href="../concepts/observation_and_state/optimization_state.html"><span class="std std-doc">OptimizationState</span></a></p></li>
+<li><p><a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a></p></li>
 <li><p><a class="reference internal" href="../api/optimizer.html"><span class="std std-doc">Optimizerリファレンス</span></a></p></li>
 <li><p><a class="reference internal" href="../api/termination.html"><span class="std std-doc">Terminationリファレンス</span></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.LocalSurrogateManager.html#saealib.LocalSurrogateManager" title="saealib.LocalSurrogateManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.LocalSurrogateManager</span></code></a></p></li>
@@ -1190,7 +1220,7 @@ window.runMermaid = runMermaid;</script>
        title="次ページ">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">次へ</p>
-        <p class="prev-next-title">Hook、Stage、Callbackを選ぶ</p>
+        <p class="prev-next-title">Hook、Controller、Callbackを選ぶ</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -1213,11 +1243,11 @@ window.runMermaid = runMermaid;</script>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#optimizer">Optimizerを構成する</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">サロゲート込みで完全に構成する</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#optimizer">Optimizerを構築する</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">サロゲートを使う完全な構成を組み立てる</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">終了条件を組み合わせる</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#runiterate">runとiterateを使い分ける</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#conceptreference">関連するConceptとReference</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#runstepiterate">run、step、iterateを使い分ける</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">関連する概念とリファレンス</a></li>
 </ul>
   </nav></div>
 

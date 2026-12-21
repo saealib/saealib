@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>ConstraintHandler &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>ConstraintHandler &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -521,7 +521,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">Diagnostics and observation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -606,8 +605,9 @@ This page focuses on writing a custom <code class="docutils literal notranslate"
 </div>
 <p>Only <code class="docutils literal notranslate"><span class="pre">compute_cv</span></code> is abstract; every other hook has a default implementation.
 A custom <code class="docutils literal notranslate"><span class="pre">ConstraintHandler</span></code> only needs to override the hooks it needs.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">repair(x,</span> <span class="pre">constraints,</span> <span class="pre">lb,</span> <span class="pre">ub,</span> <span class="pre">**kwargs)</span></code></strong>: Called after crossover and mutation, before evaluation.
-The default is <code class="docutils literal notranslate"><span class="pre">np.clip(x,</span> <span class="pre">lb,</span> <span class="pre">ub)</span></code> — simply clipping to the bounds.</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">repair(x,</span> <span class="pre">constraints,</span> <span class="pre">lb,</span> <span class="pre">ub)</span></code></strong>: Called after crossover and mutation, before evaluation.
+The default is <code class="docutils literal notranslate"><span class="pre">np.clip(x,</span> <span class="pre">lb,</span> <span class="pre">ub)</span></code> — simply clipping to the bounds.
+An override may add trailing keyword arguments of its own; the base accepts none.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">compute_cv(constraints,</span> <span class="pre">x,</span> <span class="pre">g)</span></code></strong> (abstract): Aggregates the set of constraints into a single <code class="docutils literal notranslate"><span class="pre">cv</span></code> value.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">augment_objective(f,</span> <span class="pre">constraints,</span> <span class="pre">x,</span> <span class="pre">g)</span></code></strong>: Transforms the objective value using constraint information.
 The default is the identity function (no transformation) — this is where you’d override to implement a penalty-function method or the augmented Lagrangian method.

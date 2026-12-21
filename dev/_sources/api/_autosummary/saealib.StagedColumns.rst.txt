@@ -1,0 +1,39 @@
+﻿saealib.StagedColumns
+=====================
+
+.. currentmodule:: saealib
+
+.. autoclass:: StagedColumns
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~StagedColumns.__init__
+   ~StagedColumns.add_columns
+   ~StagedColumns.drop_columns
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.StagedColumns.__init__
+
+
+.. automethod:: saealib.StagedColumns.add_columns
+
+
+.. automethod:: saealib.StagedColumns.drop_columns
+
+
+

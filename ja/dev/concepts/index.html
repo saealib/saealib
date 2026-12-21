@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>最適化の構成要素 &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>最適化の構成要素 &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../_static/documentation_options.js?v=b586e378"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -508,7 +508,7 @@
 <li class="toctree-l2"><a class="reference internal" href="surrogate_modeling/surrogate_manager.html">サロゲート管理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="surrogate_modeling/training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="surrogate_modeling/acquisition_functions.html">AcquisitionFunction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="surrogate_modeling/surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_modeling/surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -522,7 +522,6 @@
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/diagnostics.html">診断と観測</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/feedback.html">フィードバック</a></li>
-<li class="toctree-l2"><a class="reference internal" href="observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/population.html">Population</a></li>
 </ul>
@@ -586,7 +585,9 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>最適化の構成要素<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>Component、Problem、Population、Comparatorなど、最適化を構成する要素を整理します。 責務ごとに整理したページから、ビルトインコンポーネントの詳細を参照できます。 契約から実行計画を作るフレームワークの詳細は <a class="reference internal" href="../framework/index.html"><span class="std std-doc">フレームワーク</span></a> にまとめています。</p>
+<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>Component、Problem、Population、Comparatorなど、最適化を構成する要素を整理します。
+責務ごとに整理したページから、組み込みコンポーネントの詳細を参照できます。
+コンポーネントがRuntimeによってどのように結び付けられ、進められるかは<a class="reference internal" href="../framework/index.html"><span class="std std-doc">フレームワーク</span></a>にまとめています。</p>
 <div class="sd-container-fluid sd-sphinx-override sd-mb-4 docutils">
 <div class="sd-row sd-row-cols-1 sd-row-cols-xs-1 sd-row-cols-sm-2 sd-row-cols-md-2 sd-row-cols-lg-3 sd-g-3 sd-g-xs-3 sd-g-sm-3 sd-g-md-3 sd-g-lg-3 docutils">
 <div class="sd-col sd-d-flex-row docutils">
@@ -630,7 +631,7 @@
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-eye sd-mr-1"></span> 観測と状態</div>
-<p class="sd-card-text">イベント観測、Stage互換境界、実行状態、集団データを扱います。</p>
+<p class="sd-card-text">イベント観測、ランタイムコマンド、実行状態、集団データを扱います。</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="observation_and_state.html"><span class="doc">観測と状態</span></a></div>
 </div>
@@ -639,13 +640,14 @@
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-wand-magic-sparkles sd-mr-1"></span> 拡張のガイドライン</div>
-<p class="sd-card-text">既存コンポーネントの差し替え、Hook、Stage、Callback、フレームワーク拡張の使い分けを扱います。</p>
+<p class="sd-card-text">既存コンポーネントの差し替え、フック、コントローラー、コールバック、フレームワーク拡張の使い分けを扱います。</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="extension_guidelines.html"><span class="doc">拡張ガイドライン</span></a></div>
 </div>
 </div>
 </div>
-<p>最初に最適化を実行する場合は <a class="reference internal" href="../getting_started/quickstart.html"><span class="std std-doc">クイックスタート</span></a> を、拡張点を選ぶ場合は <a class="reference internal" href="extension_guidelines.html"><span class="std std-doc">拡張ガイドライン</span></a> を参照してください。 各型の公開import経路は <a class="reference internal" href="../api/index.html"><span class="std std-doc">APIリファレンス</span></a> で確認してください。</p>
+<p>最初に最適化を実行する場合は<a class="reference internal" href="../getting_started/quickstart.html"><span class="std std-doc">クイックスタート</span></a>を、拡張点を選ぶ場合は<a class="reference internal" href="extension_guidelines.html"><span class="std std-doc">拡張ガイドライン</span></a>を参照してください。
+各型の公開import経路は<a class="reference internal" href="../api/index.html"><span class="std std-doc">APIリファレンス</span></a>で確認してください。</p>
 <div class="toctree-wrapper compound">
 </div>
 </section>

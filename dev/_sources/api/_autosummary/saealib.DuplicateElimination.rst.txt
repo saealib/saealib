@@ -16,8 +16,12 @@
 
 
    ~DuplicateElimination.__init__
-   ~DuplicateElimination.contract
+   ~DuplicateElimination.branch
+   ~DuplicateElimination.check_problem
    ~DuplicateElimination.find_duplicates
+   ~DuplicateElimination.set_params
+   ~DuplicateElimination.solve
+   ~DuplicateElimination.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.DuplicateElimination.__init__
 
 
-.. automethod:: saealib.DuplicateElimination.contract
+.. automethod:: saealib.DuplicateElimination.branch
+
+
+.. automethod:: saealib.DuplicateElimination.check_problem
 
 
 .. automethod:: saealib.DuplicateElimination.find_duplicates
+
+
+.. automethod:: saealib.DuplicateElimination.set_params
+
+
+.. automethod:: saealib.DuplicateElimination.solve
+
+
+.. automethod:: saealib.DuplicateElimination.take
 
 
 

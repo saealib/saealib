@@ -4,16 +4,16 @@ related_layers: []
 page_type: guide
 ---
 
-# Choose a Hook, Stage, or Callback
+# Choose a Hook, Controller, or Callback
 
-The prerequisite is wanting to add observation or post-processing to an existing execution path.
+The prerequisite is wanting to add observation, post-processing, or configuration changes to an existing execution path.
 :::{admonition} What you'll be able to do
 :class: tip
 
-By the end of this page, you'll be able to distinguish Hooks that change data, Stages that replace execution units, and Callbacks that observe events.
+By the end of this page, you'll be able to distinguish Hooks that change data, Controllers that change configuration at commit points, and Callbacks that observe events.
 :::
 
-See the [optimization components](../concepts/index.md) index; for a custom contract, continue to [Custom components](custom_components.md).
+See the [optimization components](../concepts/index.md) index; for a custom role, continue to [Custom components](custom_components.md).
 
 ## Compare the boundaries
 
@@ -21,8 +21,9 @@ See the [optimization components](../concepts/index.md) index; for a custom cont
 |---|---|---|---|---|
 | `with_post` | Post-process an existing Operator's output | After Crossover or Mutation | Can change candidates through its return value | Repair, rounding, and bounding |
 | `with_post_fit` | Process after a Surrogate fit | After `fit()` | Can update the model or external state in the Hook | Fit records and model post-processing |
-| `Stage` | Implement or replace a compatibility execution unit | At a Stage position in the Pipeline | Can update state by returning an `OptimizationState` | Add generation processing and swap a Stage |
-| `CallbackManager` | Observe events | When a registered Event fires | `event.ctx` is read-only; do not use it to replace Pipeline input | Logging, history, and condition checks |
+| `Controller` / `runtime.request` | Change a parameter or component from an observation | At the next commit point | Applies validated `SetParameter` / `ReplaceComponent` commands | Switching components or parameters mid-run |
+| `Transition` | Add work to a replacement | At a replacement commit point | Can stage collection columns and request true evaluations | Column alignment and replacement-time evaluation |
+| `CallbackManager` | Observe events | When a registered Event fires | `event.ctx` is read-only; do not use it to replace run input | Logging, history, and condition checks |
 
 ## Change data with a Hook
 
@@ -31,7 +32,7 @@ To change an Operator's candidate array, use `with_post()` rather than `Callback
 
 ```python
 import numpy as np
-from saealib.operators import MutationUniform
+from saealib.mutation import MutationUniform
 
 
 def snap_to_grid(offspring, parents, rng, ctx):
@@ -41,41 +42,66 @@ def snap_to_grid(offspring, parents, rng, ctx):
 mutation = MutationUniform(0.3).with_post(snap_to_grid)
 ```
 
-For post-processing after a Surrogate fit, pass `fn(train_x, train_y, ctx) -> None` to `with_post_fit()`.
+For post-processing after a Surrogate fit, pass `fn(train_x, train_y, progress) -> None` to `with_post_fit()`.
 See the [Surrogate concept](../concepts/surrogate_modeling/surrogate.md) for the contract used by this Hook.
 
-The context-dependent component hooks themselves — `ParentSelection.select`, `SurvivorSelection.select`, `EvaluationPlanner.plan`, `FeedbackBuilder.build`, `TrainingSet.build`, `AcquisitionFunction.prepare`/`evaluate`, and `SurrogateManager.fit`/`predict` — share one argument rule: a trailing, keyword-only, required `ctx` annotated `OptimizationState | None`.
+The selections take a trailing, keyword-only, required `comparator` they borrow, and an `rng` that defaults to the generator the run bound to them.
+The acquisition functions take an `rng` that defaults to the generator the run bound to them and a keyword-only, required `progress` carrying the counters of the decision being made.
+The feedback builders borrow the population and comparator of the run as keyword-only, required arguments.
+The context-dependent component arguments — `EvaluationPlanner.plan`, `TrainingSet.build`, and `SurrogateManager.fit`/`predict` — have their own named keyword arguments; check the base-class signature before overriding.
 See [Extension guidelines](../concepts/extension_guidelines.md) for the rule and how custom implementations declare it.
 
-## Replace an execution unit with a Stage
+## Change configuration at a commit point
 
-`Stage` is the compatibility boundary `execute(state) -> state`.
-Return a new State with `state.replace()` when updating state.
-It is not the boundary for implementing a structured Framework Component or Compiler directly; for that, see [Framework extensions](../framework/extensions.md).
+Use a `Controller` or `runtime.request()` to change a parameter or component.
+The change is queued and applied at the next commit point; direct writes to a bound component's attributes are refused.
 
 ```python
-from saealib import Stage
+import numpy as np
+from saealib import (
+    FixedSchedule,
+    LHSInitializer,
+    Optimizer,
+    PSO,
+    Problem,
+    ReplaceComponent,
+    max_fe,
+)
 
-
-class LogGenerationStage(Stage):
-    name = "log_generation"
-
-    def execute(self, state):
-        print(state.gen)
-        return state
+problem = Problem(
+    lambda x: np.sum(x**2),
+    dim=3,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-5.0] * 3,
+    ub=[5.0] * 3,
+)
+optimizer = Optimizer(
+    problem,
+    initializer=LHSInitializer(10, 5),
+    termination=max_fe(20),
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.add_controller(
+        FixedSchedule({1: [ReplaceComponent("strategy.algorithm", PSO())]})
+    )
+    runtime.run()
+    result = runtime.result()
+print(result.fe)
 ```
 
-See the [Stage concept](../concepts/observation_and_state/stage.md) for Pipeline composition and the Stage contract.
+Controllers return `SetParameter(position, name, value)` or `ReplaceComponent(position, component, transition=None)` commands.
+Use `Optimizer.describe()` to see component positions.
+Replacement-time column changes and true-evaluation requests belong in a `Transition`; see [Runtime](../framework/runtime.md) and [Extension guidelines](../concepts/extension_guidelines.md).
 
 ## Observe with a Callback
 
-`CallbackManager.register()` registers a function that receives an Event type and `event`.
+`runtime.callbacks.register()` registers a function that receives an Event type and `event`.
 The `event.ctx` read by the handler is the public read boundary for generation and evaluation counts.
 
 ```python
 import numpy as np
-from saealib import GenerationEndEvent
-from saealib import Optimizer, Problem
+from saealib import GenerationEndEvent, LHSInitializer, Optimizer, Problem, max_fe
 
 
 def objective(x):
@@ -90,7 +116,11 @@ problem = Problem(
     lb=[-5.0] * 3,
     ub=[5.0] * 3,
 )
-optimizer = Optimizer(problem, seed=0)
+optimizer = Optimizer(
+    problem,
+    initializer=LHSInitializer(10, 5),
+    termination=max_fe(20),
+)
 
 history = []
 
@@ -99,17 +129,20 @@ def record(event):
     history.append((event.ctx.gen, event.ctx.fe))
 
 
-optimizer.cbmanager.register(GenerationEndEvent, record)
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.callbacks.register(GenerationEndEvent, record)
+    runtime.run()
+print(len(history) > 0)
 ```
 
 Replacing candidate arrays or rewriting state is outside a Callback's responsibility.
 Use Callbacks for event observation, logging, and recording history.
 
-Use [Custom components](custom_components.md) when you need to implement a component contract, and see [Framework extensions](../framework/extensions.md) when changing the contract or Runtime itself.
+Use [Custom components](custom_components.md) when you need to implement a component role, and see [Framework extensions](../framework/extensions.md) when adding a controller or transition.
 
 ## Related concepts and reference
 
 - [Callback concept](../concepts/observation_and_state/callbacks.md)
 - [Extension guidelines](../concepts/extension_guidelines.md)
-- [Stage reference](../api/stages.md)
+- [Runtime](../framework/runtime.md)
 - [Callback reference](../api/callbacks.md)

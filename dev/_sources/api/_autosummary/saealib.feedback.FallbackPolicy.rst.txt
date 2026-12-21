@@ -1,0 +1,35 @@
+﻿saealib.feedback.FallbackPolicy
+===============================
+
+.. currentmodule:: saealib.feedback
+
+.. autoclass:: FallbackPolicy
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~FallbackPolicy.__init__
+   ~FallbackPolicy.initialize
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.feedback.FallbackPolicy.__init__
+
+
+.. automethod:: saealib.feedback.FallbackPolicy.initialize
+
+
+

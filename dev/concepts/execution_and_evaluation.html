@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Execution and evaluation &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Execution and evaluation &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -957,7 +957,6 @@ window.runMermaid = runMermaid;</script>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/diagnostics.html">Diagnostics and observation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/feedback.html">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/population.html">Population</a></li>
 </ul>
@@ -1024,21 +1023,21 @@ window.runMermaid = runMermaid;</script>
                   
   <section class="tex2jax_ignore mathjax_ignore" id="execution-and-evaluation">
 <h1>Execution and evaluation<a class="headerlink" href="#execution-and-evaluation" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>On the existing Stage-based path, the Initializer creates the initial population and the OptimizationStrategy advances the work for each generation.
-The Algorithm generates candidates, the SurrogateManager and AcquisitionFunction predict and score them, and the Evaluator performs the expensive true evaluation.
-The results update the Algorithm’s population and Archive, and generation processing repeats until Termination meets its stopping condition.</p>
-<section id="pipeline-flow">
-<h2>Pipeline flow<a class="headerlink" href="#pipeline-flow" title="Link to this heading">#</a></h2>
+<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>The Initializer proposes the candidates of step 0, and the OptimizationStrategy describes each step’s flow.
+The Algorithm generates candidates, the SurrogateManager and AcquisitionFunction predict and score them when a surrogate is used, and the Evaluator performs the expensive true evaluation.
+The results update the working Population and Archive, and the run repeats until Termination asks it to stop.</p>
+<section id="runtime-flow">
+<h2>Runtime flow<a class="headerlink" href="#runtime-flow" title="Link to this heading">#</a></h2>
 <p>The diagram shows the data flow from initialization through the termination check.
 A configuration without a Surrogate can omit prediction and scoring.</p>
 <pre  class="mermaid">
         flowchart TD
-    INIT[&quot;Initializer&lt;br/&gt;Create initial population&quot;] --&gt; STEP
-    subgraph STEP[&quot;OptimizationStrategy.step()&lt;br/&gt;Process one generation&quot;]
+    INIT[&quot;Initializer&lt;br/&gt;Propose initial candidates&quot;] --&gt; STEP
+    subgraph STEP[&quot;OptimizationStrategy.propose() / apply_results()&lt;br/&gt;One step&quot;]
         direction TB
         ASK[&quot;Algorithm.ask()&lt;br/&gt;Generate candidates&quot;] --&gt; PREDICT[&quot;SurrogateManager.predict()&lt;br/&gt;Predict&quot;]
         PREDICT --&gt; SCORE[&quot;AcquisitionFunction&lt;br/&gt;Score candidates&quot;]
-        SCORE --&gt; SEL[&quot;Select candidates for true evaluation&quot;]
+        SCORE --&gt; SEL[&quot;EvaluationPlanner&lt;br/&gt;Select candidates for true evaluation&quot;]
         SEL --&gt; EVAL[&quot;Evaluator → Problem&lt;br/&gt;Expensive evaluation&quot;]
         EVAL --&gt; TELL[&quot;Algorithm.tell()&lt;br/&gt;Update population&quot;]
     end
@@ -1047,8 +1046,8 @@ A configuration without a Surrogate can omit prediction and scoring.</p>
     TERM -- &quot;Yes&quot; --&gt; RESULT([Result])
     EVAL -- &quot;Evaluated points&quot; --&gt; ARC[(&quot;Archive&quot;)]
     ARC -. &quot;Training data&quot; .-&gt; PREDICT
-    </pre><p>Each Stage emits typed events through the CallbackManager.
-This lets you observe progress or swap behavior at runtime without subclassing a Stage.</p>
+    </pre><p>Each component’s role calls and lifecycle events are observable through the runtime’s <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>.
+Configuration changes requested with <code class="docutils literal notranslate"><span class="pre">runtime.request</span></code>, controllers, or <code class="docutils literal notranslate"><span class="pre">pending</span></code> are applied at the next commit point.</p>
 </section>
 <section id="component-roles">
 <h2>Component roles<a class="headerlink" href="#component-roles" title="Link to this heading">#</a></h2>
@@ -1063,13 +1062,13 @@ This lets you observe progress or swap behavior at runtime without subclassing a
 <td><p>Defines the objective function, design variables, search bounds, constraints, and optimization direction.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="execution_and_evaluation/initialization.html"><span class="std std-doc">Initializer</span></a></p></td>
-<td><p>Creates the initial population and Archive before the loop starts.</p></td>
+<td><p>Proposes the candidates of step 0.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a></p></td>
 <td><p>Generates candidates with <code class="docutils literal notranslate"><span class="pre">ask()</span></code> and applies evaluation results to the population with <code class="docutils literal notranslate"><span class="pre">tell()</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a></p></td>
-<td><p>Builds one generation’s processing and decides which candidates receive true evaluation.</p></td>
+<td><p>Builds each step’s proposal and applies evaluation results.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a></p></td>
 <td><p>Coordinates Surrogate training and prediction.</p></td>
@@ -1090,7 +1089,7 @@ This lets you observe progress or swap behavior at runtime without subclassing a
 <td><p>Determines when generation processing ends.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a></p></td>
-<td><p>Observes and records events from the entire pipeline.</p></td>
+<td><p>Observes and records events from the run.</p></td>
 </tr>
 </tbody>
 </table>
@@ -1102,7 +1101,7 @@ This lets you observe progress or swap behavior at runtime without subclassing a
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-play sd-mr-1"></span> Initialization (Initializer)</div>
-<p class="sd-card-text">Choose how to create the initial population and Archive.</p>
+<p class="sd-card-text">Choose how to propose the initial candidates.</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="execution_and_evaluation/initialization.html"><span class="doc">Initializer</span></a></div>
 </div>
@@ -1120,7 +1119,7 @@ This lets you observe progress or swap behavior at runtime without subclassing a
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-chess-knight sd-mr-1"></span> OptimizationStrategy</div>
-<p class="sd-card-text">Assemble candidate generation, prediction, evaluation planning, and state updates.</p>
+<p class="sd-card-text">Assemble candidate generation, prediction, evaluation planning, and population updates.</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="execution_and_evaluation/strategies.html"><span class="doc">OptimizationStrategy</span></a></div>
 </div>
@@ -1187,7 +1186,7 @@ This lets you observe progress or swap behavior at runtime without subclassing a
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pipeline-flow">Pipeline flow</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#runtime-flow">Runtime flow</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#component-roles">Component roles</a></li>
 </ul>
   </nav></div>

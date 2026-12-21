@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.population.archive &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>saealib.population.archive &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -967,7 +967,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">scipy.spatial</span><span class="w"> </span><span class="kn">import</span> <span class="n">cKDTree</span>  <span class="c1"># type: ignore  # cKDTree has no bundled type stubs</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._deprecation</span><span class="w"> </span><span class="kn">import</span> <span class="n">deprecated_argument_alias</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dominator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators.dominance</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dominator</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.genome</span><span class="w"> </span><span class="kn">import</span> <span class="n">DenseVectorBatch</span><span class="p">,</span> <span class="n">GenomeBatch</span><span class="p">,</span> <span class="n">ObjectBatch</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Individual</span><span class="p">,</span> <span class="n">Population</span><span class="p">,</span> <span class="n">PopulationAttribute</span>
@@ -1284,7 +1284,7 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_legacy_identity</span> <span class="o">=</span> <span class="p">(</span>
             <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_service_configuration_supplied</span>
-            <span class="ow">and</span> <span class="s2">&quot;x&quot;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">schema</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
+            <span class="ow">and</span> <span class="s2">&quot;x&quot;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">schema</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
             <span class="ow">and</span> <span class="p">(</span><span class="n">genomes</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">legacy_dense</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">duplicate_policy</span> <span class="o">==</span> <span class="s2">&quot;append&quot;</span><span class="p">:</span>
@@ -1309,7 +1309,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="s2">&quot;legacy&quot;</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_legacy_identity</span> <span class="k">else</span> <span class="s2">&quot;equivalence&quot;</span>
                 <span class="p">)</span>
 
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_legacy_identity</span> <span class="ow">and</span> <span class="n">key_attr</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_legacy_identity</span> <span class="ow">and</span> <span class="n">key_attr</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;key_attr &#39;</span><span class="si">{</span><span class="n">key_attr</span><span class="si">}</span><span class="s2">&#39; is not defined in attrs&quot;</span><span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_kdtree</span><span class="p">:</span> <span class="n">cKDTree</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1546,10 +1546,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Archive duplicate detection requires a genome&quot;</span><span class="p">)</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_find_equivalence_idx</span><span class="p">(</span><span class="n">genome</span><span class="p">)</span>
 
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
             <span class="k">return</span> <span class="kc">None</span>
-        <span class="n">key_attr_arr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">key_attr</span><span class="p">)</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
-        <span class="n">element</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">element</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_schema</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">key_attr</span><span class="p">]</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
+        <span class="n">key_attr_arr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">key_attr</span><span class="p">)</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
+        <span class="n">element</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">element</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_schema</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">key_attr</span><span class="p">]</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
         <span class="k">if</span> <span class="n">element</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">element</span> <span class="o">=</span> <span class="n">element</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">element</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">key_attr_arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">:]:</span>
@@ -1661,7 +1661,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Surviving rows retain their relative order. The operation invalidates</span>
 <span class="sd">        the archive&#39;s identity and nearest-neighbor caches.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="n">index</span><span class="p">)</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="n">index</span><span class="p">)</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_kdtree</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_invalidate_service_indexes</span><span class="p">()</span></div>
 
@@ -1682,7 +1682,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        The operation invalidates the archive&#39;s identity and nearest-neighbor</span>
 <span class="sd">        caches after copying the source rows.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">other</span><span class="p">)</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">other</span><span class="p">)</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_kdtree</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_invalidate_service_indexes</span><span class="p">()</span></div>
 
@@ -1707,7 +1707,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Reordering is in place and invalidates caches whose values are</span>
 <span class="sd">        row-indexed.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">reorder</span><span class="p">(</span><span class="n">order</span><span class="p">)</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">reorder</span><span class="p">(</span><span class="n">order</span><span class="p">)</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_kdtree</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_invalidate_service_indexes</span><span class="p">()</span></div>
 
@@ -1732,7 +1732,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Truncation invalidates the archive&#39;s identity and nearest-neighbor</span>
 <span class="sd">        caches.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">truncate</span><span class="p">(</span><span class="n">new_size</span><span class="p">)</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">truncate</span><span class="p">(</span><span class="n">new_size</span><span class="p">)</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_kdtree</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_invalidate_service_indexes</span><span class="p">()</span></div>
 
@@ -1741,7 +1741,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ArchiveMixin.html#saealib.ArchiveMixin.clear">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">clear</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Clear rows and invalidate identity/neighbor caches.&quot;&quot;&quot;</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_kdtree</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_invalidate_service_indexes</span><span class="p">()</span></div>
 
@@ -1752,12 +1752,12 @@ window.runMermaid = runMermaid;</script>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Invalidate the kNN cache on every value-only mutation, too.&quot;&quot;&quot;</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_kdtree</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_invalidate_service_indexes</span><span class="p">()</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">mod_value</span><span class="p">()</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span></div>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">mod_value</span><span class="p">()</span>  <span class="c1"># ty: ignore[missing-attribute]</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_reserved_columns</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Keep the identity and observation columns of the archive schema.&quot;&quot;&quot;</span>
-        <span class="n">reserved</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_reserved_columns</span><span class="p">())</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
+        <span class="n">reserved</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_reserved_columns</span><span class="p">())</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
         <span class="n">reserved</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">key_attr</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">duplicate_policy</span> <span class="o">==</span> <span class="s2">&quot;append&quot;</span><span class="p">:</span>
             <span class="n">reserved</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="s2">&quot;id&quot;</span><span class="p">,</span> <span class="s2">&quot;request_id&quot;</span><span class="p">})</span>
@@ -1799,7 +1799,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        tuple[np.ndarray, np.ndarray]</span>
 <span class="sd">            Indices and distances of the k-nearest neighbors.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
             <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([]),</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([])</span>
         <span class="n">create_index</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_distance_service</span><span class="p">,</span> <span class="s2">&quot;create_index&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">query_knn</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_distance_service</span><span class="p">,</span> <span class="s2">&quot;query_knn&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
@@ -1811,8 +1811,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">)</span>
             <span class="k">return</span> <span class="n">distance_service</span><span class="o">.</span><span class="n">query_knn</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_distance_index</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_ensure_kdtree</span><span class="p">()</span>
-        <span class="n">k</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_size</span><span class="p">)</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
-        <span class="n">dist</span><span class="p">,</span> <span class="n">idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kdtree</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="n">k</span><span class="p">)</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_size</span><span class="p">)</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
+        <span class="n">dist</span><span class="p">,</span> <span class="n">idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kdtree</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="n">k</span><span class="p">)</span>  <span class="c1"># ty: ignore[missing-union-attribute]</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="n">idx</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="n">dist</span><span class="p">)</span></div>
 
 
@@ -1857,7 +1857,9 @@ window.runMermaid = runMermaid;</script>
             <span class="n">kwargs</span><span class="p">[</span><span class="s2">&quot;atol&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_atol_override</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rtol_override</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">kwargs</span><span class="p">[</span><span class="s2">&quot;rtol&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rtol_override</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">attrs</span><span class="p">,</span> <span class="n">capacity</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+        <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">attrs</span><span class="p">,</span> <span class="n">capacity</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="n">result</span><span class="o">.</span><span class="n">_run_token</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_token</span>
+        <span class="k">return</span> <span class="n">result</span></div>
 </div>
 
 
@@ -2162,7 +2164,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">f_new</span><span class="p">,</span> <span class="n">cv_new</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_extract_fv</span><span class="p">(</span><span class="n">element</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">)</span>
         <span class="n">g_new</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_extract_g</span><span class="p">(</span><span class="n">element</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">)</span>
 
-        <span class="n">id_val</span> <span class="o">=</span> <span class="n">_extract_id_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="n">element</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">)</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
+        <span class="n">id_val</span> <span class="o">=</span> <span class="n">_extract_id_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="n">element</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">)</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
         <span class="k">if</span> <span class="n">id_val</span> <span class="o">==</span> <span class="o">-</span><span class="mi">1</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
                 <span class="s2">&quot;ParetoArchive.add() requires a real candidate id when the &quot;</span>
@@ -2171,17 +2173,17 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="p">(</span>
             <span class="n">id_val</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
             <span class="ow">and</span> <span class="n">id_val</span> <span class="o">!=</span> <span class="o">-</span><span class="mi">1</span>
-            <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_size</span> <span class="o">&gt;</span> <span class="mi">0</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
-            <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">id_val</span><span class="p">)</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
+            <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_size</span> <span class="o">&gt;</span> <span class="mi">0</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
+            <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">id_val</span><span class="p">)</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
         <span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Duplicate candidate id </span><span class="si">{</span><span class="n">id_val</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 
         <span class="c1"># Check whether any existing solution dominates the new one.</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_size</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
-            <span class="n">f_arr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span> <span class="k">if</span> <span class="s2">&quot;f&quot;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_schema</span> <span class="k">else</span> <span class="kc">None</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
-            <span class="n">cv_arr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span> <span class="k">if</span> <span class="s2">&quot;cv&quot;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_schema</span> <span class="k">else</span> <span class="kc">None</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
-            <span class="n">g_arr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)</span> <span class="k">if</span> <span class="s2">&quot;g&quot;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_schema</span> <span class="k">else</span> <span class="kc">None</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
-            <span class="n">n</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_size</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_size</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
+            <span class="n">f_arr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span> <span class="k">if</span> <span class="s2">&quot;f&quot;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_schema</span> <span class="k">else</span> <span class="kc">None</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
+            <span class="n">cv_arr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span> <span class="k">if</span> <span class="s2">&quot;cv&quot;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_schema</span> <span class="k">else</span> <span class="kc">None</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
+            <span class="n">g_arr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)</span> <span class="k">if</span> <span class="s2">&quot;g&quot;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_schema</span> <span class="k">else</span> <span class="kc">None</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
+            <span class="n">n</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_size</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
 
             <span class="n">has_nan</span> <span class="o">=</span> <span class="p">(</span><span class="n">f_new</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">f_new</span><span class="p">)))</span> <span class="ow">or</span> <span class="p">(</span>
                 <span class="n">f_arr</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">f_arr</span><span class="p">))</span>
@@ -2259,17 +2261,17 @@ window.runMermaid = runMermaid;</script>
             <span class="c1"># Remove dominated solutions in one pass using delete().</span>
             <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">dominated_mask</span><span class="p">):</span>
                 <span class="n">dominated_indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">dominated_mask</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="n">dominated_indices</span><span class="p">)</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="n">dominated_indices</span><span class="p">)</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
 
         <span class="c1"># Append the new solution and return its index.</span>
-        <span class="n">new_idx</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_size</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_append_internal</span><span class="p">(</span><span class="n">element</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>  <span class="c1"># type: ignore[misc]  # ty: ignore[unresolved-attribute]</span>
+        <span class="n">new_idx</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_size</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_append_internal</span><span class="p">(</span><span class="n">element</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>  <span class="c1"># type: ignore[misc]  # ty: ignore[missing-attribute]</span>
         <span class="k">return</span> <span class="n">new_idx</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_reserved_columns</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Keep the identity column of the Pareto archive schema.&quot;&quot;&quot;</span>
-        <span class="n">reserved</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_reserved_columns</span><span class="p">())</span>  <span class="c1"># ty: ignore[unresolved-attribute]</span>
+        <span class="n">reserved</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_reserved_columns</span><span class="p">())</span>  <span class="c1"># ty: ignore[missing-attribute]</span>
         <span class="n">reserved</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">key_attr</span><span class="p">)</span>
         <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">reserved</span><span class="p">)</span></div>
 

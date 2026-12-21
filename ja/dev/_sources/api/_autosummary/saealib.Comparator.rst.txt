@@ -16,12 +16,17 @@
 
 
    ~Comparator.__init__
+   ~Comparator.branch
+   ~Comparator.check_problem
    ~Comparator.compare
    ~Comparator.compare_population
    ~Comparator.get_required_attrs
    ~Comparator.prepare_population
    ~Comparator.rank_population
+   ~Comparator.set_params
+   ~Comparator.solve
    ~Comparator.sort_population
+   ~Comparator.take
 
 
 
@@ -32,6 +37,12 @@
 
 
 .. automethod:: saealib.Comparator.__init__
+
+
+.. automethod:: saealib.Comparator.branch
+
+
+.. automethod:: saealib.Comparator.check_problem
 
 
 .. automethod:: saealib.Comparator.compare
@@ -49,7 +60,16 @@
 .. automethod:: saealib.Comparator.rank_population
 
 
+.. automethod:: saealib.Comparator.set_params
+
+
+.. automethod:: saealib.Comparator.solve
+
+
 .. automethod:: saealib.Comparator.sort_population
+
+
+.. automethod:: saealib.Comparator.take
 
 
 

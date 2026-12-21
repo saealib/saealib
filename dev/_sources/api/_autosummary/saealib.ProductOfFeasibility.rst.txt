@@ -16,11 +16,15 @@
 
 
    ~ProductOfFeasibility.__init__
+   ~ProductOfFeasibility.branch
+   ~ProductOfFeasibility.check_problem
    ~ProductOfFeasibility.compute_reference
-   ~ProductOfFeasibility.contract
    ~ProductOfFeasibility.evaluate
    ~ProductOfFeasibility.prepare
    ~ProductOfFeasibility.score
+   ~ProductOfFeasibility.set_params
+   ~ProductOfFeasibility.solve
+   ~ProductOfFeasibility.take
 
 
 
@@ -33,10 +37,13 @@
 .. automethod:: saealib.ProductOfFeasibility.__init__
 
 
+.. automethod:: saealib.ProductOfFeasibility.branch
+
+
+.. automethod:: saealib.ProductOfFeasibility.check_problem
+
+
 .. automethod:: saealib.ProductOfFeasibility.compute_reference
-
-
-.. automethod:: saealib.ProductOfFeasibility.contract
 
 
 .. automethod:: saealib.ProductOfFeasibility.evaluate
@@ -46,6 +53,15 @@
 
 
 .. automethod:: saealib.ProductOfFeasibility.score
+
+
+.. automethod:: saealib.ProductOfFeasibility.set_params
+
+
+.. automethod:: saealib.ProductOfFeasibility.solve
+
+
+.. automethod:: saealib.ProductOfFeasibility.take
 
 
 

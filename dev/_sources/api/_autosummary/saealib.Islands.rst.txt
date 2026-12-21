@@ -1,0 +1,99 @@
+﻿saealib.Islands
+===============
+
+.. currentmodule:: saealib
+
+.. autoclass:: Islands
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Islands.__init__
+   ~Islands.apply_results
+   ~Islands.branch
+   ~Islands.check_problem
+   ~Islands.create_runtime
+   ~Islands.describe
+   ~Islands.diagnose
+   ~Islands.from_problem_file
+   ~Islands.initialize
+   ~Islands.propose
+   ~Islands.receive
+   ~Islands.request
+   ~Islands.set_params
+   ~Islands.should_stop
+   ~Islands.solve
+   ~Islands.step_once
+   ~Islands.take
+   ~Islands.validate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.Islands.__init__
+
+
+.. automethod:: saealib.Islands.apply_results
+
+
+.. automethod:: saealib.Islands.branch
+
+
+.. automethod:: saealib.Islands.check_problem
+
+
+.. automethod:: saealib.Islands.create_runtime
+
+
+.. automethod:: saealib.Islands.describe
+
+
+.. automethod:: saealib.Islands.diagnose
+
+
+.. automethod:: saealib.Islands.from_problem_file
+
+
+.. automethod:: saealib.Islands.initialize
+
+
+.. automethod:: saealib.Islands.propose
+
+
+.. automethod:: saealib.Islands.receive
+
+
+.. automethod:: saealib.Islands.request
+
+
+.. automethod:: saealib.Islands.set_params
+
+
+.. automethod:: saealib.Islands.should_stop
+
+
+.. automethod:: saealib.Islands.solve
+
+
+.. automethod:: saealib.Islands.step_once
+
+
+.. automethod:: saealib.Islands.take
+
+
+.. automethod:: saealib.Islands.validate
+
+
+

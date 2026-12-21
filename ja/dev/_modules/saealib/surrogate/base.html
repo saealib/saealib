@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.base &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>saealib.surrogate.base &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -962,95 +962,40 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">ABC</span><span class="p">,</span> <span class="n">abstractmethod</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">abstractmethod</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">cast</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.contracts</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">MANY</span><span class="p">,</span>
-    <span class="n">ComponentContract</span><span class="p">,</span>
-    <span class="n">DataSpec</span><span class="p">,</span>
-    <span class="n">PortContract</span><span class="p">,</span>
-    <span class="n">PortDirection</span><span class="p">,</span>
-    <span class="n">PortSpec</span><span class="p">,</span>
-    <span class="n">StateContract</span><span class="p">,</span>
-    <span class="n">Var</span><span class="p">,</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._wrappers</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_copy_declarations</span><span class="p">,</span>
+    <span class="n">_fit_hooks</span><span class="p">,</span>
+    <span class="n">_SurrogateHook</span><span class="p">,</span>
+    <span class="n">_wrapper_copy</span><span class="p">,</span>
+    <span class="n">_wrapper_deepcopy</span><span class="p">,</span>
+    <span class="n">_wrapper_state</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.state</span><span class="w"> </span><span class="kn">import</span> <span class="n">SURROGATES_DEFAULT</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.roles</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">ParameterSpec</span><span class="p">,</span>
+    <span class="n">Role</span><span class="p">,</span>
+    <span class="n">RoleMethod</span><span class="p">,</span>
+    <span class="n">register_role</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.prediction</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurrogatePrediction</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.driving</span><span class="w"> </span><span class="kn">import</span> <span class="n">Progress</span>
 
 
 <div class="viewcode-block" id="Surrogate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Surrogate.html#saealib.Surrogate">[ドキュメント]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">Surrogate</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Surrogate</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Base class for surrogate models.&quot;&quot;&quot;</span>
 
     <span class="c1"># GP implementation will override this with True.</span>
     <span class="n">provides_uncertainty</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
-
-<div class="viewcode-block" id="Surrogate.contract">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.Surrogate.html#saealib.Surrogate.contract">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the surrogate model contract.&quot;&quot;&quot;</span>
-        <span class="n">feature_schema</span> <span class="o">=</span> <span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;F&quot;</span><span class="p">)</span>
-        <span class="n">objective_schema</span> <span class="o">=</span> <span class="n">Var</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;O&quot;</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">ComponentContract</span><span class="p">(</span>
-            <span class="n">ports</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;fitter&quot;</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
-                    <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
-                        <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;train_features&quot;</span><span class="p">,</span>
-                            <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">INPUT</span><span class="p">,</span>
-                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span>
-                                <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;FeatureBatch&quot;</span><span class="p">,</span>
-                                <span class="n">bindings</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;feature_schema&quot;</span><span class="p">:</span> <span class="n">feature_schema</span><span class="p">},</span>
-                            <span class="p">),</span>
-                            <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
-                        <span class="p">),</span>
-                        <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;train_targets&quot;</span><span class="p">,</span>
-                            <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">INPUT</span><span class="p">,</span>
-                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span>
-                                <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;FeatureBatch&quot;</span><span class="p">,</span>
-                                <span class="n">bindings</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;objective_schema&quot;</span><span class="p">:</span> <span class="n">objective_schema</span><span class="p">},</span>
-                            <span class="p">),</span>
-                            <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
-                        <span class="p">),</span>
-                    <span class="p">),</span>
-                <span class="p">),</span>
-                <span class="s2">&quot;predictor&quot;</span><span class="p">:</span> <span class="n">PortContract</span><span class="p">(</span>
-                    <span class="n">inputs</span><span class="o">=</span><span class="p">(</span>
-                        <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;test_features&quot;</span><span class="p">,</span>
-                            <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">INPUT</span><span class="p">,</span>
-                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span>
-                                <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;FeatureBatch&quot;</span><span class="p">,</span>
-                                <span class="n">bindings</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;feature_schema&quot;</span><span class="p">:</span> <span class="n">feature_schema</span><span class="p">},</span>
-                            <span class="p">),</span>
-                            <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
-                        <span class="p">),</span>
-                    <span class="p">),</span>
-                    <span class="n">outputs</span><span class="o">=</span><span class="p">(</span>
-                        <span class="n">PortSpec</span><span class="p">(</span>
-                            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;prediction&quot;</span><span class="p">,</span>
-                            <span class="n">direction</span><span class="o">=</span><span class="n">PortDirection</span><span class="o">.</span><span class="n">OUTPUT</span><span class="p">,</span>
-                            <span class="n">data</span><span class="o">=</span><span class="n">DataSpec</span><span class="p">(</span>
-                                <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;SurrogatePrediction&quot;</span><span class="p">,</span>
-                                <span class="n">bindings</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;objective_schema&quot;</span><span class="p">:</span> <span class="n">objective_schema</span><span class="p">},</span>
-                            <span class="p">),</span>
-                            <span class="n">cardinality</span><span class="o">=</span><span class="n">MANY</span><span class="p">,</span>
-                        <span class="p">),</span>
-                    <span class="p">),</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="n">state</span><span class="o">=</span><span class="n">StateContract</span><span class="p">(</span><span class="n">exports</span><span class="o">=</span><span class="p">(</span><span class="n">SURROGATES_DEFAULT</span><span class="p">,)),</span>
-        <span class="p">)</span></div>
-
 
 <div class="viewcode-block" id="Surrogate.fit">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Surrogate.html#saealib.Surrogate.fit">[ドキュメント]</a>
@@ -1101,7 +1046,7 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">train_y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">ctx</span><span class="p">:</span> <span class="n">Progress</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Post-fit lifecycle hook; override to inject custom processing.</span>
 
@@ -1111,8 +1056,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Training input data used for this fit. shape: (n_samples, n_features)</span>
 <span class="sd">        train_y : np.ndarray</span>
 <span class="sd">            Training output data used for this fit. shape: (n_samples, n_obj)</span>
-<span class="sd">        ctx : OptimizationState or None, optional</span>
-<span class="sd">            Current optimization context.</span>
+<span class="sd">        ctx : Progress or None, optional</span>
+<span class="sd">            Progress at the time of fitting.</span>
 <span class="sd">        &quot;&quot;&quot;</span></div>
 
 
@@ -1120,7 +1065,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Surrogate.html#saealib.Surrogate.with_post_fit">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">with_post_fit</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">fn</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span> <span class="kc">None</span><span class="p">],</span>
+        <span class="n">fn</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Progress</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span> <span class="kc">None</span><span class="p">],</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Surrogate</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a copy of this surrogate with ``fn`` appended to the post-fit hook.</span>
 
@@ -1141,10 +1086,33 @@ window.runMermaid = runMermaid;</script>
             <span class="n">prev</span><span class="p">(</span><span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
             <span class="n">fn</span><span class="p">(</span><span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
 
-        <span class="n">new</span><span class="o">.</span><span class="n">post_fit</span> <span class="o">=</span> <span class="n">_hook</span>  <span class="c1"># type: ignore  # hook callable; slot type stricter than inferred function signature</span>
+        <span class="n">new</span><span class="o">.</span><span class="n">post_fit</span> <span class="o">=</span> <span class="n">_hook</span>
         <span class="k">return</span> <span class="n">new</span></div>
 </div>
 
+
+
+<span class="n">register_role</span><span class="p">(</span>
+    <span class="n">Surrogate</span><span class="p">,</span>
+    <span class="n">Role</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;surrogate&quot;</span><span class="p">,</span>
+        <span class="n">methods</span><span class="o">=</span><span class="p">(</span>
+            <span class="n">RoleMethod</span><span class="p">(</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;fit&quot;</span><span class="p">,</span>
+                <span class="n">parameters</span><span class="o">=</span><span class="p">(</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;train_x&quot;</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;train_y&quot;</span><span class="p">),</span>
+                <span class="p">),</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;nothing; the model is fitted in place&quot;</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">RoleMethod</span><span class="p">(</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;predict&quot;</span><span class="p">,</span>
+                <span class="n">parameters</span><span class="o">=</span><span class="p">(</span><span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;test_x&quot;</span><span class="p">),),</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;one prediction per test row&quot;</span><span class="p">,</span>
+            <span class="p">),</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
 
 
 <div class="viewcode-block" id="RegressionSurrogate">
@@ -1196,6 +1164,102 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">test_x</span><span class="p">)</span></div>
 </div>
 
+
+
+<span class="n">register_role</span><span class="p">(</span>
+    <span class="n">ComparisonSurrogate</span><span class="p">,</span>
+    <span class="n">Role</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;comparison_surrogate&quot;</span><span class="p">,</span>
+        <span class="n">methods</span><span class="o">=</span><span class="p">(</span>
+            <span class="n">RoleMethod</span><span class="p">(</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;predict_proba&quot;</span><span class="p">,</span>
+                <span class="n">parameters</span><span class="o">=</span><span class="p">(</span><span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;test_x&quot;</span><span class="p">),),</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;one win probability per test row&quot;</span><span class="p">,</span>
+            <span class="p">),</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">PostFitSurrogate</span><span class="p">(</span><span class="n">Surrogate</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Surrogate that applies hooks after each fit.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    inner : Surrogate</span>
+<span class="sd">        Surrogate whose fit and predictions are delegated.</span>
+<span class="sd">    hooks : sequence of callable, optional</span>
+<span class="sd">        ``fn(train_x, train_y, rng) -&gt; None`` applied in order after ``fit``.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">_required_importable_parameters</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;hooks&quot;</span><span class="p">,)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">inner</span><span class="p">:</span> <span class="n">Surrogate</span><span class="p">,</span>
+        <span class="n">hooks</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">_SurrogateHook</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">inner</span> <span class="o">=</span> <span class="n">inner</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">hooks</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">hooks</span><span class="p">)</span>
+        <span class="n">_copy_declarations</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inner</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">provides_uncertainty</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>  <span class="c1"># ty: ignore[incompatible-property-override]</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether the wrapped surrogate provides prediction uncertainty.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">inner</span><span class="o">.</span><span class="n">provides_uncertainty</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">train_y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Fit the wrapped surrogate and run the hooks.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">inner</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">)</span>
+        <span class="n">_fit_hooks</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">test_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogatePrediction</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the wrapped surrogate&#39;s prediction.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">inner</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">test_x</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">post_fit</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">train_y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">ctx</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Delegate to the wrapped surrogate&#39;s post-fit hook.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">inner</span><span class="o">.</span><span class="n">post_fit</span><span class="p">(</span><span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__getstate__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the state pickle carries.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">_wrapper_state</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__copy__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PostFitSurrogate</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a shallow copy that keeps the hooks.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">_wrapper_copy</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__deepcopy__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">PostFitSurrogate</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a deep copy that keeps the hooks.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">_wrapper_deepcopy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">memo</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">PostFitComparisonSurrogate</span><span class="p">(</span><span class="n">PostFitSurrogate</span><span class="p">,</span> <span class="n">ComparisonSurrogate</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Comparison surrogate that applies hooks after each fit.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    inner : ComparisonSurrogate</span>
+<span class="sd">        Comparison surrogate whose fit and predictions are delegated.</span>
+<span class="sd">    hooks : sequence of callable, optional</span>
+<span class="sd">        ``fn(train_x, train_y, rng) -&gt; None`` applied in order after ``fit``.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">inner</span><span class="p">:</span> <span class="n">ComparisonSurrogate</span><span class="p">,</span>
+        <span class="n">hooks</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">_SurrogateHook</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">inner</span><span class="p">,</span> <span class="n">hooks</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">predict_proba</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">test_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogatePrediction</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the wrapped surrogate&#39;s win-probability prediction.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="n">ComparisonSurrogate</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">inner</span><span class="p">)</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">test_x</span><span class="p">)</span>
 </pre></div>
 
                 </article>

@@ -6,20 +6,24 @@ page_type: reference
 
 # 実行API
 
-実行APIは、評価器、初期化器、非同期評価スケジューラー、ランタイムの登録機構を公開します。 `Runner` は内部実装であるため、この公開一覧には含めません。
+実行APIは、ランタイムハンドル、Islands、履歴、コミットポイントで適用するコマンドと遷移を公開します。
+
+評価器と初期化器は[Evaluation](evaluation.md)と[Initialization](initialization.md)、実行のライフサイクル、コントローラー登録、コミットポイントのコマンドは[Runtime](../framework/runtime.md)を参照してください。
 
 ```{eval-rst}
 .. autosummary::
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.execution.AsyncEvaluationScheduler
-   saealib.execution.PollResult
-   saealib.execution.RuntimeFactory
-   saealib.execution.RuntimeRegistration
-   saealib.execution.RuntimeRegistry
-   saealib.execution.create_runtime
-   saealib.execution.default_runtime_registry
+   saealib.Runtime
+   saealib.execution.History
+   saealib.SetParameter
+   saealib.ReplaceComponent
+   saealib.ReplaceInPopulation
+   saealib.Transition
+   saealib.TransitionContext
+   saealib.Chain
+   saealib.EvaluateRequest
+   saealib.EvaluationOutcome
+   saealib.StagedColumns
 ```
-
-評価器、評価Request、初期化器の詳細は [Evaluation](evaluation.md) と [Initialization](initialization.md) を参照してください。

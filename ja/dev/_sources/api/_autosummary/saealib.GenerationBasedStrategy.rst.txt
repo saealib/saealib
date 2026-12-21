@@ -16,12 +16,13 @@
 
 
    ~GenerationBasedStrategy.__init__
-   ~GenerationBasedStrategy.build_graph
-   ~GenerationBasedStrategy.build_pipeline
-   ~GenerationBasedStrategy.build_template
-   ~GenerationBasedStrategy.contract
-   ~GenerationBasedStrategy.snapshot_bindings
-   ~GenerationBasedStrategy.step
+   ~GenerationBasedStrategy.apply_results
+   ~GenerationBasedStrategy.branch
+   ~GenerationBasedStrategy.check_problem
+   ~GenerationBasedStrategy.propose
+   ~GenerationBasedStrategy.set_params
+   ~GenerationBasedStrategy.solve
+   ~GenerationBasedStrategy.take
 
 
 
@@ -34,22 +35,25 @@
 .. automethod:: saealib.GenerationBasedStrategy.__init__
 
 
-.. automethod:: saealib.GenerationBasedStrategy.build_graph
+.. automethod:: saealib.GenerationBasedStrategy.apply_results
 
 
-.. automethod:: saealib.GenerationBasedStrategy.build_pipeline
+.. automethod:: saealib.GenerationBasedStrategy.branch
 
 
-.. automethod:: saealib.GenerationBasedStrategy.build_template
+.. automethod:: saealib.GenerationBasedStrategy.check_problem
 
 
-.. automethod:: saealib.GenerationBasedStrategy.contract
+.. automethod:: saealib.GenerationBasedStrategy.propose
 
 
-.. automethod:: saealib.GenerationBasedStrategy.snapshot_bindings
+.. automethod:: saealib.GenerationBasedStrategy.set_params
 
 
-.. automethod:: saealib.GenerationBasedStrategy.step
+.. automethod:: saealib.GenerationBasedStrategy.solve
+
+
+.. automethod:: saealib.GenerationBasedStrategy.take
 
 
 

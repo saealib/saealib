@@ -17,9 +17,14 @@
 
    ~StaticToleranceHandler.__init__
    ~StaticToleranceHandler.augment_objective
+   ~StaticToleranceHandler.branch
+   ~StaticToleranceHandler.check_problem
    ~StaticToleranceHandler.compute_cv
    ~StaticToleranceHandler.on_generation_end
    ~StaticToleranceHandler.repair
+   ~StaticToleranceHandler.set_params
+   ~StaticToleranceHandler.solve
+   ~StaticToleranceHandler.take
 
 
 
@@ -35,6 +40,12 @@
 .. automethod:: saealib.StaticToleranceHandler.augment_objective
 
 
+.. automethod:: saealib.StaticToleranceHandler.branch
+
+
+.. automethod:: saealib.StaticToleranceHandler.check_problem
+
+
 .. automethod:: saealib.StaticToleranceHandler.compute_cv
 
 
@@ -42,6 +53,15 @@
 
 
 .. automethod:: saealib.StaticToleranceHandler.repair
+
+
+.. automethod:: saealib.StaticToleranceHandler.set_params
+
+
+.. automethod:: saealib.StaticToleranceHandler.solve
+
+
+.. automethod:: saealib.StaticToleranceHandler.take
 
 
 

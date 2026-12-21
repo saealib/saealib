@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Extension guidelines &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Extension guidelines &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -521,7 +521,6 @@
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/diagnostics.html">Diagnostics and observation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/feedback.html">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/population.html">Population</a></li>
 </ul>
@@ -588,17 +587,17 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="extension-guidelines">
 <h1>Extension guidelines<a class="headerlink" href="#extension-guidelines" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>This page covers lightweight swaps of existing components and the construction of compatibility Pipelines.
-Extensions fall into swapping existing components and extending the framework.</p>
+<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>This page covers lightweight swaps of existing components, custom components, runtime controllers, and callbacks.
+Extensions fall into swapping existing components, implementing a component role, and extending the framework.</p>
 <ul class="simple">
-<li><p>To add a component within an existing contract, see <a class="reference internal" href="../tutorials/custom_components.html"><span class="std std-doc">Implement a custom Component</span></a>.</p></li>
-<li><p>To add a contract, SearchSpace, Graph, or Runtime, see <a class="reference internal" href="../framework/extensions.html"><span class="std std-doc">Extend the framework</span></a>.</p></li>
+<li><p>To add a component within an existing role, see <a class="reference internal" href="../tutorials/custom_components.html"><span class="std std-doc">Implement a custom Component</span></a>.</p></li>
+<li><p>To add a controller or replacement transition, see <a class="reference internal" href="../framework/extensions.html"><span class="std std-doc">Extend the framework</span></a>.</p></li>
 </ul>
 <p>Import-path rules are collected in <a class="reference internal" href="../api/imports.html"><span class="std std-doc">Canonical Imports</span></a>.</p>
 <section id="choose-an-extension-point">
 <h2>Choose an extension point<a class="headerlink" href="#choose-an-extension-point" title="Link to this heading">#</a></h2>
 <p>Choose the shallowest boundary that owns the behavior you want to change.
-Move into the Framework only when a new execution contract is required; implement swaps expressible by an existing contract through the tutorial procedure.</p>
+Move into the framework only when a new role or runtime behavior is required; implement swaps expressible by an existing role through the tutorial procedure.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>What you want to change</p></th>
@@ -624,12 +623,12 @@ Move into the Framework only when a new execution contract is required; implemen
 <td><p><a class="reference internal" href="../api/surrogate.html"><span class="std std-doc">Surrogate models</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Change candidate selection or evaluation order</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>, <code class="docutils literal notranslate"><span class="pre">Stage</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>, <code class="docutils literal notranslate"><span class="pre">EvaluationPlanner</span></code></p></td>
 <td><p><a class="reference internal" href="execution_and_evaluation/strategies.html"><span class="std std-doc">Strategy</span></a></p></td>
 <td><p><a class="reference internal" href="../api/strategies.html"><span class="std std-doc">Strategies</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Connect an external library</p></td>
-<td><p>Explicit Adapter</p></td>
+<td><p>Explicit Adapter or Evaluator</p></td>
 <td><p><a class="reference internal" href="execution_and_evaluation/evaluation.html"><span class="std std-doc">Evaluation</span></a></p></td>
 <td><p><a class="reference internal" href="../api/evaluation.html"><span class="std std-doc">Evaluation</span></a></p></td>
 </tr>
@@ -638,45 +637,29 @@ Move into the Framework only when a new execution contract is required; implemen
 <td><p><a class="reference internal" href="problem_and_ranking/search_space.html"><span class="std std-doc">SearchSpace</span></a></p></td>
 <td><p><a class="reference internal" href="../api/space.html"><span class="std std-doc">Space</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Declare inputs, outputs, state, or lifecycle</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ComponentContract</span></code></p></td>
-<td><p><a class="reference internal" href="../framework/contract.html"><span class="std std-doc">Contract</span></a></p></td>
-<td><p><a class="reference internal" href="../api/core.html"><span class="std std-doc">Core reference</span></a></p></td>
+<tr class="row-even"><td><p>Add a runtime decision rule</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Controller</span></code></p></td>
+<td><p><a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a></p></td>
+<td><p><a class="reference internal" href="../api/execution.html"><span class="std std-doc">Execution reference</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Change connections or compatibility checks</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ComponentGraph</span></code>, Compiler rule</p></td>
-<td><p><a class="reference internal" href="../framework/graph.html"><span class="std std-doc">Graph</span></a>, <a class="reference internal" href="../framework/compiler.html"><span class="std std-doc">Compiler</span></a></p></td>
-<td><p><a class="reference internal" href="../api/core.html"><span class="std std-doc">Core reference</span></a></p></td>
-</tr>
-<tr class="row-even"><td><p>Change execution, resumption, or asynchronous-wait semantics</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ExecutionRuntime</span></code></p></td>
+<tr class="row-odd"><td><p>Column writes or evaluations on replacement</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Transition</span></code></p></td>
 <td><p><a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a></p></td>
 <td><p><a class="reference internal" href="../api/execution.html"><span class="std std-doc">Execution reference</span></a></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>Obtain framework contracts from <code class="docutils literal notranslate"><span class="pre">saealib.core</span></code>; do not treat implementation modules as stable extension APIs.</p>
-<p><code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>, <code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>, <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>, <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>, and <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> each have a swappable contract.
-To implement custom search or prediction, implement the relevant domain component and register it through <code class="docutils literal notranslate"><span class="pre">Optimizer.set_*()</span></code>.
+<p>Component base classes and role definitions are in <code class="docutils literal notranslate"><span class="pre">saealib.component</span></code>; runtime commands and handles are in <code class="docutils literal notranslate"><span class="pre">saealib.execution</span></code>; do not use private implementation modules as extension APIs.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>, <code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>, <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>, <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>, and <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> each have a swappable role.
+To implement custom search or prediction, subclass the relevant domain component and pass it to the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> constructor, or replace it at runtime with <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>.
 To change only part of an existing component, use the following lightweight extension mechanisms.</p>
 </section>
-<section id="context-dependent-hooks">
-<h2>Context-dependent hooks<a class="headerlink" href="#context-dependent-hooks" title="Link to this heading">#</a></h2>
-<p>The context-dependent public hooks share one argument rule: a trailing, keyword-only, required <code class="docutils literal notranslate"><span class="pre">ctx</span></code> annotated <code class="docutils literal notranslate"><span class="pre">OptimizationState</span> <span class="pre">|</span> <span class="pre">None</span></code>.
-<code class="docutils literal notranslate"><span class="pre">ParentSelection.select</span></code>, <code class="docutils literal notranslate"><span class="pre">SurvivorSelection.select</span></code>, <code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code>, <code class="docutils literal notranslate"><span class="pre">FeedbackBuilder.build</span></code>, <code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code>, <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.prepare</span></code>/<code class="docutils literal notranslate"><span class="pre">evaluate</span></code>, and <code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code> all follow it.
-Calls that pass <code class="docutils literal notranslate"><span class="pre">ctx</span></code> positionally or omit it raise <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>; pass it by keyword instead.
-Custom overrides declare <code class="docutils literal notranslate"><span class="pre">ctx</span></code> the same way.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">ParentSelection</span>
-
-
-<span class="n">selection</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
-    <span class="n">population</span><span class="p">,</span>
-    <span class="n">n_pair</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
-    <span class="n">n_parents</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-    <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">,</span>
-    <span class="n">ctx</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
-<span class="p">)</span>
+<section id="selection-hooks">
+<h2>Selection hooks<a class="headerlink" href="#selection-hooks" title="Link to this heading">#</a></h2>
+<p>Both selections take a trailing, keyword-only, required <code class="docutils literal notranslate"><span class="pre">comparator</span></code> they borrow for comparison, and an <code class="docutils literal notranslate"><span class="pre">rng</span></code> that defaults to the generator the run bound to the selection.
+<code class="docutils literal notranslate"><span class="pre">ParentSelection.select</span></code> and <code class="docutils literal notranslate"><span class="pre">SurvivorSelection.select</span></code> follow that rule; custom overrides declare it the same way.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span><span class="p">,</span> <span class="n">ParentSelection</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">MySelection</span><span class="p">(</span><span class="n">ParentSelection</span><span class="p">):</span>
@@ -685,21 +668,22 @@ Custom overrides declare <code class="docutils literal notranslate"><span class=
         <span class="n">population</span><span class="p">,</span>
         <span class="n">n_pair</span><span class="p">,</span>
         <span class="n">n_parents</span><span class="p">,</span>
-        <span class="n">rng</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(),</span>
+        <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="o">...</span>
 </pre></div>
 </div>
-<p>Selection needs comparison and randomness, so every concrete built-in selection raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> for <code class="docutils literal notranslate"><span class="pre">ctx=None</span></code>.
-Standalone calls made outside a run pass <code class="docutils literal notranslate"><span class="pre">ctx=None</span></code> explicitly; the other families keep their own required-context rejections.
-Hooks that stay pure computation — <code class="docutils literal notranslate"><span class="pre">Surrogate.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code>, crossover/mutation bodies, <code class="docutils literal notranslate"><span class="pre">Comparator</span></code>, <code class="docutils literal notranslate"><span class="pre">Decomposition</span></code>, <code class="docutils literal notranslate"><span class="pre">Variable</span></code> — take no <code class="docutils literal notranslate"><span class="pre">ctx</span></code>.</p>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>Passing a whole <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> into a component is the full-context escape hatch.
-A custom component may also ignore <code class="docutils literal notranslate"><span class="pre">ctx</span></code> entirely and still work with a minimal declaration.</p>
-</div>
+<p>A standalone call passes its own <code class="docutils literal notranslate"><span class="pre">rng</span></code>. <code class="docutils literal notranslate"><span class="pre">SequentialSelection</span></code> performs no comparison and draws nothing; it accepts both arguments and ignores them.</p>
+</section>
+<section id="context-dependent-hooks">
+<h2>Context-dependent hooks<a class="headerlink" href="#context-dependent-hooks" title="Link to this heading">#</a></h2>
+<p>Some hooks take context keyword arguments.
+<code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code> takes <code class="docutils literal notranslate"><span class="pre">(archive,</span> <span class="pre">population,</span> <span class="pre">candidate_x=None,</span> <span class="pre">*,</span> <span class="pre">ctx)</span></code>, <code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code> takes <code class="docutils literal notranslate"><span class="pre">(candidates,</span> <span class="pre">acquisition)</span></code>, and <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.prepare</span></code> / <code class="docutils literal notranslate"><span class="pre">evaluate</span></code> take <code class="docutils literal notranslate"><span class="pre">progress</span></code> as a keyword-only argument.
+<code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code> and <code class="docutils literal notranslate"><span class="pre">predict</span></code> take <code class="docutils literal notranslate"><span class="pre">population</span></code>, <code class="docutils literal notranslate"><span class="pre">comparator</span></code>, <code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code>, and <code class="docutils literal notranslate"><span class="pre">progress</span></code> as keyword arguments.
+Custom overrides declare the same names and keyword-only kinds; check the base-class signature before overriding.</p>
+<p>Hooks that stay pure computation — <code class="docutils literal notranslate"><span class="pre">Surrogate.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code>, crossover/mutation bodies, <code class="docutils literal notranslate"><span class="pre">Comparator</span></code>, <code class="docutils literal notranslate"><span class="pre">Decomposition</span></code>, <code class="docutils literal notranslate"><span class="pre">Variable</span></code> — take no context argument.</p>
 </section>
 <section id="with-post-with-post-fit">
 <h2>with_post / with_post_fit<a class="headerlink" href="#with-post-with-post-fit" title="Link to this heading">#</a></h2>
@@ -708,62 +692,49 @@ They don’t modify the original instance — they return a copy with the hook a
 <p>Typical uses are adding a repair function to <code class="docutils literal notranslate"><span class="pre">Crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>, or post-fit processing on <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>.
 Each component page’s “Extension hooks” section has concrete examples per component.</p>
 </section>
-<section id="pipeline-and-stage">
-<h2>Pipeline and Stage<a class="headerlink" href="#pipeline-and-stage" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Stage</span></code> and <code class="docutils literal notranslate"><span class="pre">Pipeline</span></code> have two boundaries: a compatibility execution path and a structured DSL.
-Stage is a compatibility execution unit that receives <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> and returns updated state.
-A structured Pipeline instead holds graph-native components, nested Pipelines, <code class="docutils literal notranslate"><span class="pre">Repeat</span></code>, <code class="docutils literal notranslate"><span class="pre">Loop</span></code>, and <code class="docutils literal notranslate"><span class="pre">Branch</span></code>; it does not execute state directly.</p>
-<p>When placing a Stage in a structured Pipeline, make the compatibility boundary explicit with <code class="docutils literal notranslate"><span class="pre">stage_component(stage)</span></code>.
-Optimizer lowers this DSL to a Graph internally and converts it into a plan executable by the structured Runtime.
-Ordinary users do not need to call the Compiler directly.</p>
-<p><code class="docutils literal notranslate"><span class="pre">pipeline.replace(&quot;name&quot;,</span> <span class="pre">entry)</span></code> replaces only a top-level structural entry.
-To replace a nested entry, use <code class="docutils literal notranslate"><span class="pre">find(name,</span> <span class="pre">recursive=True)</span></code> to get the nested Pipeline, then call <code class="docutils literal notranslate"><span class="pre">replace</span></code> on it.
-In a prepared run, a replacement takes effect at the next commit point.
-<code class="docutils literal notranslate"><span class="pre">to_spec</span></code> serializes constructor arguments, so it does not retain replacements made to a built-in strategy.
-Use the declaration or constructor arguments to persist a replacement.
-<code class="docutils literal notranslate"><span class="pre">pipeline.find(&quot;name&quot;,</span> <span class="pre">recursive=False)</span></code> searches for an entry by name.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pipeline</span><span class="p">,</span> <span class="n">Stage</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.stages</span><span class="w"> </span><span class="kn">import</span> <span class="n">stage_component</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.stages</span><span class="w"> </span><span class="kn">import</span> <span class="n">CountGenerationStage</span>
+<section id="controllers-and-runtime-commands">
+<h2>Controllers and runtime commands<a class="headerlink" href="#controllers-and-runtime-commands" title="Link to this heading">#</a></h2>
+<p>Use a <code class="docutils literal notranslate"><span class="pre">Controller</span></code> when a step needs to decide a parameter write or component replacement from the published observation.
+<code class="docutils literal notranslate"><span class="pre">Controller.decide(state)</span></code> runs once per committed step and returns <code class="docutils literal notranslate"><span class="pre">SetParameter(position,</span> <span class="pre">name,</span> <span class="pre">value)</span></code> or <code class="docutils literal notranslate"><span class="pre">ReplaceComponent(position,</span> <span class="pre">component,</span> <span class="pre">transition=None)</span></code> commands. Register it with <code class="docutils literal notranslate"><span class="pre">runtime.add_controller(controller)</span></code>.
+Positions are shown by <code class="docutils literal notranslate"><span class="pre">Optimizer.describe()</span></code>, for example <code class="docutils literal notranslate"><span class="pre">&quot;strategy.algorithm.crossover&quot;</span></code>.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(...))</span></code> or <code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(...))</span></code> for a one-off change, or <code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code> for a pending value.
+A replacement transition can stage population, archive, and Pareto-archive columns and request true evaluations with <code class="docutils literal notranslate"><span class="pre">EvaluateRequest</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">PSO</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">ReplaceComponent</span><span class="p">,</span> <span class="n">max_fe</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.driving</span><span class="w"> </span><span class="kn">import</span> <span class="n">StepStatus</span>
 
-
-<span class="k">class</span><span class="w"> </span><span class="nc">DoubleCountStage</span><span class="p">(</span><span class="n">Stage</span><span class="p">):</span>
-    <span class="n">name</span> <span class="o">=</span> <span class="s2">&quot;count_generation&quot;</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">execute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">state</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">gen</span><span class="o">=</span><span class="n">state</span><span class="o">.</span><span class="n">gen</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span>
-
-
-<span class="n">pipeline</span> <span class="o">=</span> <span class="n">Pipeline</span><span class="p">(</span>
-    <span class="n">steps</span><span class="o">=</span><span class="p">[</span>
-        <span class="n">stage_component</span><span class="p">(</span><span class="n">CountGenerationStage</span><span class="p">()),</span>
-        <span class="c1"># Add a graph-native component or another Stage adapter next.</span>
-    <span class="p">]</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">v</span> <span class="o">*</span> <span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">x</span><span class="p">)),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">1.0</span><span class="p">],</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">pipeline</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;count_generation&quot;</span><span class="p">,</span> <span class="n">stage_component</span><span class="p">(</span><span class="n">DoubleCountStage</span><span class="p">()))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">12</span><span class="p">))</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">&quot;strategy.algorithm&quot;</span><span class="p">,</span> <span class="n">PSO</span><span class="p">()))</span>
+    <span class="k">while</span> <span class="n">runtime</span><span class="o">.</span><span class="n">step</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">StepStatus</span><span class="o">.</span><span class="n">FINISHED</span><span class="p">:</span>
+        <span class="k">pass</span>
 </pre></div>
 </div>
-<p><a class="reference internal" href="observation_and_state/stage.html"><span class="std std-doc">Stage</span></a> explains the Stage contract, built-in Stages, and compatibility custom Stages.
-This page explains which boundary to choose when replacing an existing configuration.</p>
 </section>
 <section id="callbackmanager">
 <h2>CallbackManager<a class="headerlink" href="#callbackmanager" title="Link to this heading">#</a></h2>
-<p><a class="reference internal" href="observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a> is an observation mechanism that calls handlers when Events fire.
-Event fields such as <code class="docutils literal notranslate"><span class="pre">candidates</span></code> are for observation; reassigning them does not change Pipeline inputs.
-Choose <code class="docutils literal notranslate"><span class="pre">with_post()</span></code> / <code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code> for data-flow post-processing, <code class="docutils literal notranslate"><span class="pre">Stage</span></code> for replacing an execution unit, and <code class="docutils literal notranslate"><span class="pre">Runtime</span></code> for changing execution structure.</p>
-<p>Changing <code class="docutils literal notranslate"><span class="pre">optimizer.set_*()</span></code> or component attributes at an <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> / <code class="docutils literal notranslate"><span class="pre">run()</span></code> step boundary makes the execution environment detect the change, recompile the plan, and apply it from the next generation.
-This procedure works on both the Stage compatibility path and the graph-native path.
-For a path where a Component requests recompilation, see <a class="reference internal" href="execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>, “Behavior of runtime swapping.”
-Callbacks are observation-only; handlers cannot return a <code class="docutils literal notranslate"><span class="pre">RuntimeCommand</span></code>.
-Changes made by calling <code class="docutils literal notranslate"><span class="pre">optimizer.set_*()</span></code> in a Callback closure are applied through the path above, but configuration changes are documented as an <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> procedure.</p>
+<p><a class="reference internal" href="observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a> is an observation mechanism that calls handlers when events fire.
+Event fields such as <code class="docutils literal notranslate"><span class="pre">candidates</span></code> are for observation; reassigning them does not change the run’s inputs.
+Choose <code class="docutils literal notranslate"><span class="pre">with_post()</span></code> / <code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code> for data-flow post-processing, a <code class="docutils literal notranslate"><span class="pre">Controller</span></code> or <code class="docutils literal notranslate"><span class="pre">runtime.request()</span></code> for configuration changes, and a <code class="docutils literal notranslate"><span class="pre">Transition</span></code> for replacement-time column or evaluation work.</p>
+<p>Callbacks are observation-only; handlers cannot return runtime commands.
+Register callbacks on <code class="docutils literal notranslate"><span class="pre">runtime.callbacks</span></code> before or during a run.
+A callback that raises propagates to the caller, and an observer notification such as <code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code> cannot veto the publication already made.</p>
 </section>
 <section id="registry">
 <h2>Registry<a class="headerlink" href="#registry" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">saealib.registry</span></code> is a mechanism for constructing an actual instance from a name (string) or a spec (<code class="docutils literal notranslate"><span class="pre">{&quot;type&quot;:</span> <span class="pre">&quot;Name&quot;,</span> <span class="pre">&quot;params&quot;:</span> <span class="pre">{...}}</span></code>).
-Where <code class="docutils literal notranslate"><span class="pre">with_post</span></code>/<code class="docutils literal notranslate"><span class="pre">Pipeline</span></code>-<code class="docutils literal notranslate"><span class="pre">Stage</span></code>/<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code> are mechanisms for “changing behavior at runtime,” Registry serves a different purpose: “assembling components from strings or a config file.”
-Use it in situations that don’t directly import classes, such as config-driven construction via preset YAML (<code class="docutils literal notranslate"><span class="pre">Optimizer.set_preset()</span></code>) or checkpoint resumption.</p>
+Where <code class="docutils literal notranslate"><span class="pre">with_post</span></code>/<code class="docutils literal notranslate"><span class="pre">Controller</span></code>/<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code> are mechanisms for changing behavior during a run, Registry serves a different purpose: assembling components from strings or a config file.
+Use it in situations that don’t directly import classes, such as config-driven construction via preset YAML or a preset passed to <code class="docutils literal notranslate"><span class="pre">minimize</span></code>.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">register(name=None)</span></code></strong> (decorator): Registers a class or function with the registry.
-Adding <code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code> to a custom <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>/<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> subclass, etc., lets it be referenced by a short name just like a built-in component.</p>
+Adding <code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code> to a custom <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>/<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> subclass lets it be referenced by a short name just like a built-in component.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">Surrogate</span>
 
@@ -783,8 +754,8 @@ If a value inside the spec is itself a nested spec, it is built recursively.
 The form <code class="docutils literal notranslate"><span class="pre">{&quot;callable&quot;:</span> <span class="pre">&quot;dotted.path&quot;}</span></code> resolves a function or built-in function itself (without calling it).</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">to_spec(obj)</span></code></strong>: The inverse of <code class="docutils literal notranslate"><span class="pre">build()</span></code>.
 It reflects the constructor signature, reads same-named attributes, and recursively serializes them into a spec.
-Classes with a <code class="docutils literal notranslate"><span class="pre">_registry_spec</span></code> attribute (such as <code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>) don’t use this generic reflection — they return that attribute directly.
-This is the path <code class="docutils literal notranslate"><span class="pre">Optimizer.save_preset()</span></code> uses.</p>
+Classes with a <code class="docutils literal notranslate"><span class="pre">_registry_spec</span></code> attribute (such as <code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>) return that attribute instead of generic reflection.
+This is the path <code class="docutils literal notranslate"><span class="pre">save_preset()</span></code> uses.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">build</span><span class="p">,</span> <span class="n">get</span><span class="p">,</span> <span class="n">to_spec</span>
 
 <span class="n">obj</span> <span class="o">=</span> <span class="n">build</span><span class="p">({</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;MyCustomSurrogate&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;alpha&quot;</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">}})</span>
@@ -792,7 +763,6 @@ This is the path <code class="docutils literal notranslate"><span class="pre">Op
 <span class="n">to_spec</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>  <span class="c1"># -&gt; {&quot;type&quot;: &quot;MyCustomSurrogate&quot;, &quot;params&quot;: {&quot;alpha&quot;: 2.0}}</span>
 </pre></div>
 </div>
-<p>Several component pages have a note saying “class X is not <code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>ed” — this only matters if you resolve classes by name via the Registry.</p>
 </section>
 <section id="which-mechanism-to-use">
 <h2>Which mechanism to use<a class="headerlink" href="#which-mechanism-to-use" title="Link to this heading">#</a></h2>
@@ -806,13 +776,16 @@ This is the path <code class="docutils literal notranslate"><span class="pre">Op
 <tr class="row-even"><td><p>Just add post-processing to an existing operator or surrogate</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">with_post</span></code> / <code class="docutils literal notranslate"><span class="pre">with_post_fit</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Change the order of stages itself</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Pipeline</span></code> / <code class="docutils literal notranslate"><span class="pre">Stage</span></code></p></td>
+<tr class="row-odd"><td><p>Change a parameter or component from the published observation</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Controller</span></code>, <code class="docutils literal notranslate"><span class="pre">runtime.request</span></code>, or <code class="docutils literal notranslate"><span class="pre">pending</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>External observation, logging, or conditional decisions</p></td>
+<tr class="row-even"><td><p>Add column writes or evaluations to a replacement</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Transition</span></code> on <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>External observation, logging, or conditional decisions</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Assemble from a config file or preset</p></td>
+<tr class="row-even"><td><p>Assemble from a config file or preset</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Registry</span></code></p></td>
 </tr>
 </tbody>
@@ -823,15 +796,17 @@ This is the path <code class="docutils literal notranslate"><span class="pre">Op
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a> / <a class="reference internal" href="search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a> / <a class="reference internal" href="surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogate</span></a>: Components with <code class="docutils literal notranslate"><span class="pre">with_post</span></code>-style hooks</p></li>
-<li><p><a class="reference internal" href="observation_and_state/stage.html"><span class="std std-doc">Stage</span></a>: The contract of each stage that <code class="docutils literal notranslate"><span class="pre">Pipeline</span></code> combines</p></li>
 <li><p><a class="reference internal" href="observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a>: The event list and observation mechanism</p></li>
-<li><p><a class="reference internal" href="execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>: When the pipeline is rebuilt</p></li>
+<li><p><a class="reference internal" href="execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>: Proposal and apply-results roles</p></li>
+<li><p><a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a>: Commit point, controllers, and transitions</p></li>
 </ul>
 </section>
 <section id="references">
 <h2>References<a class="headerlink" href="#references" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.register.html#saealib.register" title="saealib.register"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.register()</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Controller</span></code></p></li>
+<li><p><a class="reference internal" href="../api/_autosummary/saealib.Transition.html#saealib.Transition" title="saealib.Transition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Transition</span></code></a></p></li>
 </ul>
 </section>
 </section>
@@ -884,9 +859,10 @@ This is the path <code class="docutils literal notranslate"><span class="pre">Op
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choose-an-extension-point">Choose an extension point</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#selection-hooks">Selection hooks</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#context-dependent-hooks">Context-dependent hooks</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#with-post-with-post-fit">with_post / with_post_fit</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pipeline-and-stage">Pipeline and Stage</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#controllers-and-runtime-commands">Controllers and runtime commands</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#callbackmanager">CallbackManager</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#registry">Registry</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#which-mechanism-to-use">Which mechanism to use</a></li>

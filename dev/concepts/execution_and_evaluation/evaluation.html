@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Evaluator &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Evaluator &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -521,7 +521,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">Diagnostics and observation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -591,48 +590,19 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="evaluator">
 <h1>Evaluator<a class="headerlink" href="#evaluator" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code> creates an <code class="docutils literal notranslate"><span class="pre">EvaluationPlan</span></code> and delegates evaluation to the Evaluator.</p>
+<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code> creates an <code class="docutils literal notranslate"><span class="pre">EvaluationPlan</span></code> and the Runtime delegates evaluation to the selected Evaluator.</p>
 <section id="evaluator-s-role">
 <h2>Evaluator’s role<a class="headerlink" href="#evaluator-s-role" title="Link to this heading">#</a></h2>
-<p>The two synchronous and asynchronous evaluation boundaries receive and return the following values.</p>
-<div class="pst-scrollable-table-container"><table class="table">
-<thead>
-<tr class="row-odd"><th class="head"><p>Boundary</p></th>
-<th class="head"><p>Receives</p></th>
-<th class="head"><p>Returns</p></th>
-<th class="head"><p>Main users</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>graph-native boundary</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> selected by the evaluation planner’s <code class="docutils literal notranslate"><span class="pre">EvaluationRequestBatch</span></code>, candidate IDs, proposal relations, and metadata</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ObservationBatch</span></code>, including partial, out-of-order, and repeated observations</p></td>
-<td><p>Evaluator, asynchronous Scheduler, and structured runtime</p></td>
-</tr>
-<tr class="row-odd"><td><p>Stage compatibility boundary</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">Problem</span></code>, and <code class="docutils literal notranslate"><span class="pre">EvaluationRequest</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code> (<code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">g</span></code>, <code class="docutils literal notranslate"><span class="pre">cv</span></code>, and optional <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>)</p></td>
-<td><p>Compatibility Stages and sequential compatibility runtime</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>Requests passed to the Evaluator or asynchronous Scheduler identify candidate IDs and the items to evaluate.
-The Evaluator and Runtime provider can switch between synchronous and asynchronous evaluation without changing the Pipeline’s candidate-generation contract.
-<code class="docutils literal notranslate"><span class="pre">EvaluationRequestBatch</span></code> is the <code class="docutils literal notranslate"><span class="pre">DataSpec</span></code> kind declared on the evaluation planner’s output port.
-The Evaluator receives the selected <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>. When <code class="docutils literal notranslate"><span class="pre">Problem.evaluation_adapter</span></code> is set, it passes the return value of <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter.transform()</span></code> to <code class="docutils literal notranslate"><span class="pre">Problem.evaluate_batch()</span></code>; when it is unset and the input is a <code class="docutils literal notranslate"><span class="pre">DenseVectorBatch</span></code>, <code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code> uses <code class="docutils literal notranslate"><span class="pre">DenseVectorBatch.array</span></code> as the payload.
-The Evaluator returns an <code class="docutils literal notranslate"><span class="pre">ObservationBatch</span></code> and matches observations by candidate ID, proposal relation, sequence, status, source, and completion semantics rather than by row position.</p>
-<p>On the Stage compatibility path, use <code class="docutils literal notranslate"><span class="pre">Evaluator.evaluate_batch(...)</span> <span class="pre">-&gt;</span> <span class="pre">EvaluationResult</span></code>.
-<code class="docutils literal notranslate"><span class="pre">EvaluationRequest</span></code> holds a Request ID, candidate IDs, a GenomeBatch, and metadata.
-Only at the compatibility boundary, <code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code> must satisfy the shape and row-count rules for <code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">g</span></code>, and <code class="docutils literal notranslate"><span class="pre">cv</span></code>; when <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code> is provided, it must be unique and match the result row count.
-When <code class="docutils literal notranslate"><span class="pre">Evaluator.submit</span></code> returns <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>, they must exactly match the request’s candidate IDs.
-This does not require an external <code class="docutils literal notranslate"><span class="pre">ObservationBatch</span></code> to use row order.</p>
-<p><code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code> is a dataclass holding evaluation-result arrays and candidate IDs.</p>
+<p>An Evaluator receives an <code class="docutils literal notranslate"><span class="pre">EvaluationRequest</span></code> and returns an <code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code>.
+The request carries a request ID, candidate IDs, a payload (<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> or dense array), requested outputs, and metadata. The Runtime matches returned rows by candidate ID; <code class="docutils literal notranslate"><span class="pre">EvaluationResult.f</span></code>, <code class="docutils literal notranslate"><span class="pre">g</span></code>, and <code class="docutils literal notranslate"><span class="pre">cv</span></code> must have matching row counts, and <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code> must be unique and match the result row count when present.</p>
+<p>When <code class="docutils literal notranslate"><span class="pre">Problem.evaluation_adapter</span></code> is set, <code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code> calls <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter.transform(genomes,</span> <span class="pre">request)</span></code> and passes that return value to <code class="docutils literal notranslate"><span class="pre">Problem.evaluate_batch()</span></code>. When it is unset and the payload is a <code class="docutils literal notranslate"><span class="pre">DenseVectorBatch</span></code>, <code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code> passes <code class="docutils literal notranslate"><span class="pre">DenseVectorBatch.array</span></code> as the payload.</p>
+<p><code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code> is a dataclass holding:</p>
 <ul class="simple">
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">f</span></code></strong>: Objective values, with shape <code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">n_obj)</span></code>.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">g</span></code></strong>: Raw constraint values, with shape <code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">n_constraints)</span></code>, or <code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">0)</span></code> when there are no constraints.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">cv</span></code></strong>: Aggregated constraint violation for each candidate, with shape <code class="docutils literal notranslate"><span class="pre">(n,)</span></code>, or all <code class="docutils literal notranslate"><span class="pre">0</span></code> when there are no constraints.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code></strong>: The candidate ID corresponding to each result row.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">f</span></code></strong>: Objective values, shape <code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">n_obj)</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">g</span></code></strong>: Raw constraint values, shape <code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">n_constraints)</span></code>, or <code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">0)</span></code> with no constraints.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">cv</span></code></strong>: Aggregated constraint violation per candidate, shape <code class="docutils literal notranslate"><span class="pre">(n,)</span></code>, or zeros with no constraints.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code></strong>: Candidate ID for each result row, when provided.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">cost</span></code></strong>, <strong><code class="docutils literal notranslate"><span class="pre">noise</span></code></strong>, <strong><code class="docutils literal notranslate"><span class="pre">outputs</span></code></strong>: Optional evaluation cost, noise, and extra output arrays.</p></li>
 </ul>
 </section>
 <section id="built-in-evaluators">
@@ -646,20 +616,16 @@ This does not require an external <code class="docutils literal notranslate"><sp
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code></p></td>
-<td><p>None</p></td>
-<td><p>Evaluates candidates one at a time, sequentially. The default</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">retry_limit=0,</span> <span class="pre">on_failure=&quot;raise&quot;</span></code></p></td>
+<td><p>Evaluates candidates sequentially. The default</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">JoblibEvaluator</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">n_jobs=-1,</span> <span class="pre">backend=&quot;loky&quot;,</span> <span class="pre">**joblib_kwargs</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">n_jobs=-1,</span> <span class="pre">backend=&quot;loky&quot;,</span> <span class="pre">retry_limit=0,</span> <span class="pre">on_failure=&quot;raise&quot;,</span> <span class="pre">**joblib_kwargs</span></code></p></td>
 <td><p>Evaluates candidates in parallel via <code class="docutils literal notranslate"><span class="pre">joblib.Parallel</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ThreadPoolEvaluator</span></code></p></td>
-<td><p>Executor options</p></td>
-<td><p>Uses a thread pool for synchronous batch evaluation</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code></p></td>
-<td><p>Adapter and scheduler options</p></td>
-<td><p>Submits requests and exposes nonblocking lifecycle operations</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">evaluator=None,</span> <span class="pre">*,</span> <span class="pre">max_workers=1,</span> <span class="pre">max_pending=None,</span> <span class="pre">timeout=None,</span> <span class="pre">max_reserved_fe=None,</span> <span class="pre">max_reserved_cost=None,</span> <span class="pre">retry_limit=0,</span> <span class="pre">on_failure=&quot;raise&quot;</span></code></p></td>
+<td><p>Submits requests and exposes non-blocking lifecycle operations</p></td>
 </tr>
 </tbody>
 </table>
@@ -667,19 +633,39 @@ This does not require an external <code class="docutils literal notranslate"><sp
 <p>Using <code class="docutils literal notranslate"><span class="pre">JoblibEvaluator</span></code> requires the <code class="docutils literal notranslate"><span class="pre">parallel</span></code> extra (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">saealib[parallel]</span></code>); if not installed, it raises <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> at construction time.
 Besides <code class="docutils literal notranslate"><span class="pre">backend</span></code>’s default <code class="docutils literal notranslate"><span class="pre">&quot;loky&quot;</span></code> (a process pool serializing with cloudpickle), you can switch to third-party backends like <code class="docutils literal notranslate"><span class="pre">&quot;dask&quot;</span></code>/<code class="docutils literal notranslate"><span class="pre">&quot;ray&quot;</span></code> with a single parameter change (the corresponding package and cluster are required separately).
 In configurations using multiple <code class="docutils literal notranslate"><span class="pre">JoblibEvaluator</span></code>s at once, such as an island model, CPU cores can end up over-reserved.
-Either limit each island’s <code class="docutils literal notranslate"><span class="pre">n_jobs</span></code> to <code class="docutils literal notranslate"><span class="pre">1</span></code> and control overall concurrency via the parallelism across islands, or use <code class="docutils literal notranslate"><span class="pre">joblib.parallel_backend</span></code> as a context manager to limit the number of inner workers.
-For independent completion times, combine <code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code>, <code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code>, <code class="docutils literal notranslate"><span class="pre">AsyncEvaluationScheduler</span></code>, and <code class="docutils literal notranslate"><span class="pre">Optimizer.set_async_evaluation_scheduler()</span></code>.
-Each candidate is managed as a pending Request, while the Scheduler manages capacity, budget, and Request state.
-<code class="docutils literal notranslate"><span class="pre">collect(wait=False)</span></code> reports progress without waiting for completion, and the Runtime orders updates to the Population and Archive.</p>
-<p>Swap the synchronous Evaluator with <code class="docutils literal notranslate"><span class="pre">Optimizer.set_evaluator(evaluator)</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">EvaluationRequest.metadata</span></code> is consumed by evaluators that expose explicit
-execution planners. <code class="docutils literal notranslate"><span class="pre">RepeatedEvaluation</span></code> returns one <code class="docutils literal notranslate"><span class="pre">EvaluationPlan</span></code> request
-per replicate with stable candidate IDs. The scheduler owns capacity, budget,
-and request lifecycle.</p>
+Either limit each island’s <code class="docutils literal notranslate"><span class="pre">n_jobs</span></code> to <code class="docutils literal notranslate"><span class="pre">1</span></code> and control overall concurrency via the parallelism across islands, or use <code class="docutils literal notranslate"><span class="pre">joblib.parallel_backend</span></code> as a context manager to limit the number of inner workers.</p>
+<p>For asynchronous evaluation, pass an <code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code> wrapping a batch evaluator to <code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code> together with a refilling strategy such as <code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code>.
+Each candidate is managed as a pending request while the runtime orders updates to the Population and Archive.
+The evaluator exposes <code class="docutils literal notranslate"><span class="pre">submit</span></code>, <code class="docutils literal notranslate"><span class="pre">collect</span></code>, <code class="docutils literal notranslate"><span class="pre">acknowledge</span></code>, <code class="docutils literal notranslate"><span class="pre">cancel</span></code>, <code class="docutils literal notranslate"><span class="pre">detach</span></code>, and <code class="docutils literal notranslate"><span class="pre">evaluation_limits</span></code> for custom asynchronous integrations.</p>
+<p>Select the evaluator with <code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.evaluators</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsyncEvaluator</span><span class="p">,</span> <span class="n">SerialEvaluator</span>
+
+<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">((</span><span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">1.0</span><span class="p">],</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">],</span>
+<span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">12</span><span class="p">))</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span>
+    <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+    <span class="n">evaluator</span><span class="o">=</span><span class="n">AsyncEvaluator</span><span class="p">(</span><span class="n">SerialEvaluator</span><span class="p">(),</span> <span class="n">max_workers</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">max_pending</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span>
+<span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">RepeatedEvaluation</span></code> returns one <code class="docutils literal notranslate"><span class="pre">EvaluationPlan</span></code> request per replicate with stable candidate IDs.
+The Runtime owns request capacity, budget, and lifecycle; <code class="docutils literal notranslate"><span class="pre">EvaluationLimits</span></code> exposes the limits an evaluator asks it to apply.
+A failure applies to the whole request, not one row: with <code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code>, one failing row fails its batch, and <code class="docutils literal notranslate"><span class="pre">on_failure=&quot;skip&quot;</span></code> continues without the rows that request already computed.</p>
 </section>
 <section id="implementing-a-custom-evaluator">
 <h2>Implementing a custom Evaluator<a class="headerlink" href="#implementing-a-custom-evaluator" title="Link to this heading">#</a></h2>
-<p>The following example is a Stage-compatible synchronous Evaluator that implements <code class="docutils literal notranslate"><span class="pre">evaluate_batch()</span></code>.
+<p>The following example is a synchronous Evaluator that implements <code class="docutils literal notranslate"><span class="pre">evaluate_batch()</span></code>.
 For non-vector Genomes, define the payload passed to the evaluation function with <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluationResult</span><span class="p">,</span> <span class="n">Evaluator</span>
@@ -710,8 +696,8 @@ For non-vector Genomes, define the payload passed to the evaluation function wit
 <ul class="simple">
 <li><p><a class="reference internal" href="../problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a>: Where the objective and constraint functions evaluated by <code class="docutils literal notranslate"><span class="pre">evaluate_batch</span></code> are defined</p></li>
 <li><p><a class="reference internal" href="../problem_and_ranking/constraints.html"><span class="std std-doc">ConstraintHandler</span></a>: Aggregates constraint violation and corrects the objective value inside <code class="docutils literal notranslate"><span class="pre">problem.evaluate</span></code></p></li>
-<li><p><a class="reference internal" href="initialization.html"><span class="std std-doc">Initializer</span></a>: Uses <code class="docutils literal notranslate"><span class="pre">Evaluator</span></code> to evaluate the initial population</p></li>
-<li><p><a class="reference internal" href="strategies.html"><span class="std std-doc">strategies</span></a>: Uses <code class="docutils literal notranslate"><span class="pre">Evaluator</span></code> to evaluate candidates each generation</p></li>
+<li><p><a class="reference internal" href="initialization.html"><span class="std std-doc">Initializer</span></a>: Proposes the initial candidates that the runtime evaluates</p></li>
+<li><p><a class="reference internal" href="strategies.html"><span class="std std-doc">strategies</span></a>: Uses the evaluation plan and the selected evaluator each step</p></li>
 <li><p><a class="reference internal" href="../observation_and_state/feedback.html"><span class="std std-doc">Feedback</span></a>: The Feedback structure that passes evaluation results to the Algorithm</p></li>
 </ul>
 </section>
@@ -722,8 +708,9 @@ For non-vector Genomes, define the payload passed to the evaluation function wit
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.SerialEvaluator.html#saealib.SerialEvaluator" title="saealib.SerialEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SerialEvaluator</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.JoblibEvaluator.html#saealib.JoblibEvaluator" title="saealib.JoblibEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.JoblibEvaluator</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.AsyncEvaluator.html#saealib.AsyncEvaluator" title="saealib.AsyncEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.AsyncEvaluator</span></code></a></p></li>
-<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.AsyncEvaluationScheduler</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.EvaluationRequest.html#saealib.EvaluationRequest" title="saealib.EvaluationRequest"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.EvaluationRequest</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.EvaluationResult.html#saealib.EvaluationResult" title="saealib.EvaluationResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.EvaluationResult</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.EvaluationLimits.html#saealib.EvaluationLimits" title="saealib.EvaluationLimits"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.EvaluationLimits</span></code></a></p></li>
 </ul>
 </section>
 </section>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>SurvivorSelection &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>SurvivorSelection &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -523,7 +523,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">Diagnostics and observation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -597,8 +596,8 @@
 To change the generational-replacement scheme, you only need to swap out this <code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>, not <code class="docutils literal notranslate"><span class="pre">GA</span></code> itself.</p>
 <section id="survivorselection-s-role">
 <h2>SurvivorSelection’s role<a class="headerlink" href="#survivorselection-s-role" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code> requires only one method, <code class="docutils literal notranslate"><span class="pre">select(pool,</span> <span class="pre">n_survivors,</span> <span class="pre">*,</span> <span class="pre">ctx)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>, to be implemented.
-As with <a class="reference internal" href="parent_selection.html"><span class="std std-doc">ParentSelection</span></a>, <code class="docutils literal notranslate"><span class="pre">ctx</span></code> is a trailing, keyword-only, required argument annotated <code class="docutils literal notranslate"><span class="pre">OptimizationState</span> <span class="pre">|</span> <span class="pre">None</span></code>, and selection rejects <code class="docutils literal notranslate"><span class="pre">ctx=None</span></code> with <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.
+<p><code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code> requires only one method, <code class="docutils literal notranslate"><span class="pre">select(pool,</span> <span class="pre">n_survivors,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">comparator)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>, to be implemented.
+As with <a class="reference internal" href="parent_selection.html"><span class="std std-doc">ParentSelection</span></a>, <code class="docutils literal notranslate"><span class="pre">comparator</span></code> is a trailing, keyword-only, required argument the selection borrows, and <code class="docutils literal notranslate"><span class="pre">rng</span></code> defaults to the generator the run bound to the selection.
 <code class="docutils literal notranslate"><span class="pre">pool</span></code> is a combined <code class="docutils literal notranslate"><span class="pre">Population</span></code> built by <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code> — for example, the parent and offspring populations together — and it returns the indices of the <code class="docutils literal notranslate"><span class="pre">n_survivors</span></code> individuals that survive from it.</p>
 <p>Whether it’s a <span class="math notranslate nohighlight">\((\mu+\lambda)\)</span> scheme (selecting from a pool of parents and offspring combined) or a <span class="math notranslate nohighlight">\((\mu,\lambda)\)</span> scheme (selecting from a pool of offspring only) is determined by how <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code> builds <code class="docutils literal notranslate"><span class="pre">pool</span></code> — that is, what it includes.
 <code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>’s interface itself doesn’t distinguish between the two schemes.</p>
@@ -615,14 +614,14 @@ As with <a class="reference internal" href="parent_selection.html"><span class="
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">TruncationSelection</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">randomize_ties=False</span></code></p></td>
-<td><p>Truncation selection: ranks via <code class="docutils literal notranslate"><span class="pre">ctx.comparator.rank_population(pool)</span></code> and takes the top <code class="docutils literal notranslate"><span class="pre">n_survivors</span></code></p></td>
+<td><p>Truncation selection: ranks via <code class="docutils literal notranslate"><span class="pre">comparator.rank_population(pool)</span></code> and takes the top <code class="docutils literal notranslate"><span class="pre">n_survivors</span></code></p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <p>Setting <code class="docutils literal notranslate"><span class="pre">randomize_ties=True</span></code> shuffles individuals tied at the truncation boundary (where <code class="docutils literal notranslate"><span class="pre">compare_population</span></code> returns <code class="docutils literal notranslate"><span class="pre">0</span></code>) before truncating.
 With the default <code class="docutils literal notranslate"><span class="pre">False</span></code>, it’s a deterministic truncation that uses the order returned by <code class="docutils literal notranslate"><span class="pre">rank_population</span></code> as-is.
-Because this tie-breaking consumes <code class="docutils literal notranslate"><span class="pre">ctx.rng</span></code>, note that using <code class="docutils literal notranslate"><span class="pre">randomize_ties=True</span></code> also affects the random state at checkpoint resumption.</p>
+Because this tie-breaking consumes <code class="docutils literal notranslate"><span class="pre">rng</span></code>, note that using <code class="docutils literal notranslate"><span class="pre">randomize_ties=True</span></code> also affects the random state at checkpoint resumption.</p>
 <p><code class="docutils literal notranslate"><span class="pre">TruncationSelection</span></code> is <code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>ed.</p>
 </section>
 <section id="implementing-a-custom-survivorselection">
@@ -630,17 +629,25 @@ Because this tie-breaking consumes <code class="docutils literal notranslate"><s
 <p>If you need a custom generational-replacement scheme, subclass <code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code> and implement only <code class="docutils literal notranslate"><span class="pre">select()</span></code>.
 The following example is a survivor selection that always keeps the single best individual, choosing the rest at random.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">SurvivorSelection</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span><span class="p">,</span> <span class="n">SurvivorSelection</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ElitistSurvivorSelection</span><span class="p">(</span><span class="n">SurvivorSelection</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Always keeps the single best individual, choosing the rest at random.&quot;&quot;&quot;</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">select</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pool</span><span class="p">,</span> <span class="n">n_survivors</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">):</span>
-        <span class="n">sorted_idx</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">rank_population</span><span class="p">(</span><span class="n">pool</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">select</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">pool</span><span class="p">,</span>
+        <span class="n">n_survivors</span><span class="p">,</span>
+        <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
+    <span class="p">):</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span> <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">rng</span>
+        <span class="n">sorted_idx</span> <span class="o">=</span> <span class="n">comparator</span><span class="o">.</span><span class="n">rank_population</span><span class="p">(</span><span class="n">pool</span><span class="p">)</span>
         <span class="n">best</span> <span class="o">=</span> <span class="n">sorted_idx</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">rest_pool</span> <span class="o">=</span> <span class="n">sorted_idx</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
-        <span class="n">rest</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">rest_pool</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_survivors</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">rest</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">rest_pool</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_survivors</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">best</span><span class="p">,</span> <span class="n">rest</span><span class="p">])</span>
 </pre></div>
 </div>

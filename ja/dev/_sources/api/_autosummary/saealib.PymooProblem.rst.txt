@@ -16,6 +16,7 @@
 
 
    ~PymooProblem.__init__
+   ~PymooProblem.derive
    ~PymooProblem.evaluate
    ~PymooProblem.evaluate_batch
    ~PymooProblem.evaluate_constraints
@@ -30,6 +31,9 @@
 
 
 .. automethod:: saealib.PymooProblem.__init__
+
+
+.. automethod:: saealib.PymooProblem.derive
 
 
 .. automethod:: saealib.PymooProblem.evaluate

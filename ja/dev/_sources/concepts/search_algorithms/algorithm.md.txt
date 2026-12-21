@@ -5,30 +5,32 @@ page_type: concept
 
 # 探索アルゴリズム
 
-`saealib` は候補生成とフィードバックの消費を分離し、その契約を `Algorithm` にまとめます。 `Algorithm` は `Optimizer.set_algorithm(algorithm)` で差し替えられます。
-
-現行の `Algorithm` は、候補を生成するProposerと、評価結果を消費するFeedbackConsumerを兼ねる契約です。 通常の利用では、利用者がこの契約を意識する必要はありません。 独自の探索アルゴリズムを実装するときだけ、次の状態境界を実装します。
+`saealib`は候補生成とフィードバックの消費を分離し、その契約を`Algorithm`にまとめます。
+`Algorithm`は`Optimizer(problem, algorithm=algorithm)`に渡すか、実行時に`ReplaceComponent("strategy.algorithm", algorithm)`で置き換えます。
 
 ## Algorithmの役割
 
-`Algorithm` は、読み取り専用の `StateView` を受け取り、状態を直接変更せずに結果を返します。
+`Algorithm`は作業コレクションと比較器を2つのロールメソッドで受け取ります。
 
-**`ask(request, state) -> ProposalBatch`**：`ProposalRequest` と `StateView` から候補のバッチを生成します。 `request.n_offspring` が `None` の場合の候補数は、アルゴリズムが現在のPopulationから決定します。
+**`ask(population, archive, *, n_offspring, comparator) -> Population`**：作業用PopulationとArchiveから新しい候補を生成します。
+`n_offspring`は実行が要求する件数、またはアルゴリズム自身が件数を決める場合は`None`です。返す行は親Populationのスキーマを持ち、候補IDは持ちません。ロール境界がIDを割り当てます。アルゴリズムはここで候補を評価したり作業用Populationを変更したりしません。
 
-**`tell(feedback, state) -> StatePatch`**：`FeedbackBatch` を消費し、適用すべき状態変更を `StatePatch` として返します。 `tell()` は `OptimizationState` や `Population` を直接変更しません。
+**`tell(population, offspring, feedback, *, comparator) -> None`**：候補IDと届いた目的値、制約値、違反値を持つ`feedback`を使って、次のPopulationを作業用Populationへ直接書き込みます。`tell()`は状態パッチを返さず、作業用Populationが更新対象です。
 
-この分離によって、どの候補を高コストな真の評価へ送るかを `Algorithm` の外側に置けます。
-その候補は評価プランナーが評価計画に基づいて選びます。`FeedbackRequirement`は`ProposalBatch.requirements`に含まれ、proposerが提案に対して動作する前に必要とするフィードバックを指定します。
+どの候補を高コストな真の評価へ送るかは`Algorithm`の外側の責務です。`EvaluationPlanner`が`EvaluationPlan`を作り、Evaluatorが評価し、フィードバックビルダーが`tell()`用の`FeedbackResult`を実体化します。
+`ask()`と`tell()`は有効な比較器をキーワード専用の必須引数として受け取ります。
 
 ## 組み込みAlgorithm
 
 | クラス | 探索手法 |
 |---|---|
-| `GA` | 交叉と突然変異による遺伝的アルゴリズム |
+| `GA` | 交叉と変異による遺伝的アルゴリズム |
 | `PSO` | 速度と位置の更新による粒子群最適化 |
 | `GenomeGA` | `SearchSpace`のGenomeを直接扱う遺伝的アルゴリズム |
+| `PymooAlgorithm` | pymooアルゴリズムのアダプター |
+| `saealib.algorithms.DeapGenerateUpdateAlgorithm` | DEAPのgenerate/update戦略のアダプター |
 
-`GenomeGA` は、`GenomeBatch` と `SearchSpace` の契約を使うGenome-native経路のAlgorithmです。 固定幅のdense vectorを前提とする `GA` と同じ `x` 列の経路へ暗黙に変換せず、Genomeの表現と空間サービスを維持します。
+`GenomeGA`は`GenomeBatch`と`SearchSpace`の契約を使い、固定幅のdense vectorを前提とする`GA`の`x`列経路へ変換せず、Genomeの表現を維持します。
 
 ### GA：演算子を組み合わせるコンテナ
 
@@ -49,17 +51,19 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 - [ParentSelection](parent_selection.md)：交叉に使う親個体を選びます。
 - [SurvivorSelection](survivor_selection.md)：次世代に残す個体を選びます。
 
-`variation_execution`は交叉と突然変異のバッチ実行または逐次実行を選択し、辞書でそれぞれを個別に制御できます。既定値はバッチです。操作・フックの完全な順序と再現性の仕様については、下記の`GA` APIリファレンスを参照してください。
+`variation_execution`は交叉と変異のバッチ実行または逐次実行を選択し、辞書でそれぞれを個別に制御できます。既定値はバッチです。操作・フックの完全な順序と再現性の仕様については、`GA` APIリファレンスを参照してください。
 
-`GA.tell()`は現在の個体群と`ask()`が生成した候補を1つのプールにまとめ、`survivor_selection`で次の個体群を選びます。これは$(\mu+\lambda)$型の更新に相当します。プールに何を入れるか（親を含めるかどうか）は`GA`自身の責務であり、`SurvivorSelection`のインターフェース自体には現れません。
+`GA.tell()`は現在のPopulationと評価済みのoffspringを1つのプールにまとめ、`survivor_selection`で次のPopulationを選びます。これは$(\mu+\lambda)$型の更新に相当します。プールに何を入れるか（親を含めるかどうか）は`GA`自身の責務であり、`SurvivorSelection`のインターフェース自体には現れません。
 
 ### GA：混合変数問題
 
-設計変数に整数変数とカテゴリ変数が混在する問題では、`GA`は連続変数用の`crossover`/`mutation`に加えて、型ごとの演算子を使います。`integer_crossover`/`integer_mutation`/`categorical_crossover`/`categorical_mutation`を省略すると、それぞれ`CrossoverIntegerSBX`/`MutationIntegerUniform`/`CrossoverCategorical`/`MutationCategorical`が自動的に設定されます。自動設定された演算子の確率パラメータ（`prob`/`prob_var`）は、連続変数用の`crossover`/`mutation`から引き継がれます。
+設計変数に整数変数とカテゴリ変数が混在する問題では、`GA`は連続変数用の`crossover`/`mutation`に加えて、型ごとの演算子を使います。`integer_crossover`/`integer_mutation`/`categorical_crossover`/`categorical_mutation`を省略すると、それぞれ`CrossoverIntegerSBX`/`MutationIntegerUniform`/`CrossoverCategorical`/`MutationCategorical`が自動的に設定されます。`GA`は構築時に、整数・カテゴリ用の既定の交叉演算子に`crossover.prob`を、突然変異演算子に`mutation.prob_var`をコピーします。`mutation.prob`はコピーしません。構築後に基準値を直接または`SetParameter`で変更しても、コピー済みの属性は変わりません。
 
-型ごとに設定する演算子でも、`n_children`/`n_parents`は連続変数用の`crossover`と一致しなければなりません。一致しない場合は`ConfigurationError`を送出します。これは、`GA`が親個体を変数型ごとの列に分割し、対応する列にだけ各演算子を適用してから、結果を1つの個体に再構成するためです。この実装では、型によって子個体数と親個体数を変えられません。既定のバッチモードでは、各型専用演算子のバッチメソッドをその列に対して呼び出します。`variation_execution="sequential"`では従来のペア単位・個体単位の振り分けを使い、乱数列を維持します。
+交叉を行うかどうかは、親の組ごとに、全型に共通の現在の`crossover.prob`で決まります。組み込みの整数・カテゴリ用交叉演算子に別の`prob`を指定しても、この判定は変わりません。型ごとの突然変異確率や整数交叉の`prob_var`を設定するには、対応する演算子を明示的に渡してください。
 
-Variable types は defined via [Problem](../problem_and_ranking/problem.md)'s `variables` argument.。
+型ごとに設定する演算子でも、`n_children`/`n_parents`は連続変数用の`crossover`と一致しなければなりません。一致しない場合は`ConfigurationError`を送出します。これは、`GA`が親個体を変数型ごとの列に分割し、対応する列にだけ各演算子を適用してから、結果を1つの個体に再構成するためです。この実装では、型によって子個体数と親個体数を変えられません。既定のバッチモードでは、各型専用演算子のバッチメソッドをその列に対して呼び出します。`variation_execution="sequential"`ではペア単位・個体単位の振り分けを使い、乱数列を維持します。
+
+変数型は[Problem](../problem_and_ranking/problem.md)の`variables`引数で定義します。
 
 ### GA：補助ユーティリティ
 
@@ -71,124 +75,96 @@ Variable types は defined via [Problem](../problem_and_ranking/problem.md)'s `v
 
 `PSO(w=0.7, c1=1.5, c2=1.5, v_max=None)`は、慣性項`w`、個体最良値への誘引`c1`、群最良値への誘引`c2`の重みを使って速度を更新し、その速度で位置を進めます。`v_max`を指定すると、各次元の速度の大きさをその値に制限します。
 
-`GA`と異なり、演算子を注入して組み立てるものではありません。`ask()`/`tell()`が速度と位置の更新を直接行い、各粒子のpbest（個体最良値）を追跡します。群最良値（リーダー）は`ctx.comparator`を使って全粒子のpbestから選ぶため、任意の単目的`Comparator`を自動的に利用できます。多目的PSO（MOPSO）には、非劣解集合を管理する専用サブクラスが必要です。組み込みの`PSO`は単目的問題を対象とします。
+`GA`と異なり、演算子を注入して組み立てるものではありません。`ask()`/`tell()`が速度と位置の更新を直接行い、各粒子のpbestを追跡します。群最良値（リーダー）は、ロールメソッドに渡された比較器を使って全粒子のpbestから選ぶため、任意の単目的`Comparator`を自動的に利用できます。多目的PSO（MOPSO）には、非劣解集合を管理する専用サブクラスが必要です。組み込みの`PSO`は単目的の連続問題を対象とします。
 
 ### 外部ライブラリアダプタ
 
-`PymooAlgorithm(pymoo_algorithm, *, allow_partial_tell=False)`は、構築済みの[pymoo](https://pymoo.org/)アルゴリズム（例：`NSGA2()`、`DE()`）をラップし、既存のpymooアルゴリズムでsaealibのask-tellループとサロゲート支援戦略を変更せずに動かせるようにします。
+`PymooAlgorithm(pymoo_algorithm, *, allow_partial_tell=False)`は、構築済みの[pymoo](https://pymoo.org/)アルゴリズム（例：`NSGA2()`、`DE()`）をラップし、pymooアルゴリズムでsaealibのask-tellループとサロゲート支援戦略を動かせるようにします。
 
-`GA`/`PSO`は`ctx.population`を正本とみなしますが、`PymooAlgorithm`は「エンジンモード」で動作します。ラップしたpymooアルゴリズムが独自の個体群と内部の生存状態を保持し、各 `tell()` の終了時に`ctx.population`がそこから更新されます。これは正本ではなくミラーです。pymooアルゴリズム自身の検証済みの生存選択ロジックを変更せずに再利用する唯一の方法ですが、利用前に知っておくべき実際の制約があります。
+作業用Populationを正本とみなす`GA`/`PSO`と異なり、`PymooAlgorithm`はエンジンモードで動作します。ラップしたpymooアルゴリズムが独自の個体群と内部の生存状態を保持し、各`tell()`の終了時に作業用Populationがそこから更新されます。
+利用前に知っておくべき制約があります。
 
-- チェックポイントからの保存・再開には対応しません — `OptimizationState.save()` はsaealib独自の配列だけをシリアライズし、ラップしたアルゴリズムの内部状態は対象にしません。
+- 現在のランタイムは実行の保存と再開に対応しておらず、アダプターも自身の状態をチェックポイント可能でないと宣言します。
 - `ask()`に渡した`n_offspring`は無視されます。子個体数はラップしたアルゴリズム自身の設定（例：`pop_size`）で固定されます。
 - `PreSelectionStrategy`の上位k件への打ち切りでは、`ask()`が生成したものの一部だけを`tell()`に渡します。既定では`ConfigurationError`を送出します。インデックスに依存するアルゴリズム（例：差分進化）では、部分的な`tell()`により親と子個体の対応が気付かないままずれるためです。それでも許可する場合は`allow_partial_tell=True`を渡します。
 
-`pymoo` extraのインストールについては[インストール](../../getting_started/installation.md)を参照してください。
+`DeapGenerateUpdateAlgorithm(strategy, *, allow_partial_tell=False)`はDEAPのgenerate/update戦略をラップし、`deap` extraが必要です。
+`deap`と`pymoo` extraのインストールについては[インストール](../../getting_started/installation.md)を参照してください。
 
 ## 独自Algorithmの実装方法
 
-独自の探索アルゴリズムを実装するときは、`Algorithm` を継承して `ask()` と `tell()` を実装します。 それだけが必須です。 基底は `get_required_attrs() -> []`、`population_class` -> `Population`、`archive_class` -> `Archive` の既定を提供するため、ask/tellだけを実装する最小のAlgorithmが、初期化子が構築する標準の `x`/`f`/`g`/`cv`/`id` スキーマと標準の `Population`/`Archive` でそのまま動作します。
+独自の探索アルゴリズムを実装するときは、`Algorithm`を継承して`ask()`と`tell()`を実装します。
+基底クラスが`algorithm`ロールを持つため、`Optimizer`コンストラクタと`ReplaceComponent`がインスタンスを受け付けます。スロットはアルゴリズム固有のメタデータではなく、ロールと呼び出し可能なメソッドのシグネチャを検査します。
+追加のPopulation列が必要な組み込みアルゴリズムは`get_required_attrs(problem)`をオーバーライドして`PopulationAttribute`定義を返します。標準の`x`/`f`/`g`/`cv`/`id`スキーマは実行準備とInitializerが構築します。
 
-メタデータは、アルゴリズムがより多くを必要とするときだけオーバーライドします:
+新しい実装では、`ask()`は候補IDを持たない候補行の`Population`を返し、`tell()`は`offspring`と`feedback`から作業用`Population`を直接更新します。
+PSOのpbestのような永続的な補助情報は、`get_required_attrs()`で宣言した`Population`属性として扱います。
 
-- `get_required_attrs()` は、PSOの `velocity`/`pbest_*` 列のようなアルゴリズム固有の状態を個体群に格納するときに追加属性を宣言します。
-- `population_class`/`archive_class` は入れ物を `Population` サブクラスへ差し替えます。
-- `create_pareto_archive()`（すでに非抽象）は、独自のParetoコレクションのために引き続きオーバーライドできます。
-
-algorithmスロットはダックタイピングです。 `set_algorithm()`、検証、実行準備、初期化子のどれも `Algorithm` の継承や `ask`/`tell` を要求しません。 初期化子のメタデータフック（`get_required_attrs`、`population_class`、`archive_class`、`create_pareto_archive`）だけを持つオブジェクトは、独自StrategyとStageによる非ask/tellの制御フローで実行できます。
-
-新しい実装では、`ask()` は `ProposalBatch` を返し、`tell()` は `StatePatch` を返します。 `state` は宣言された状態キーだけを参照できる `StateView` です。 候補数、候補ID、評価結果の対応付けは `ProposalBatch` と `FeedbackBatch` の契約に従います。
-
-次の骨格は、独自Algorithmが実装する境界だけを示しています。
-
-```python
-from saealib import Algorithm
-from saealib.algorithms import ProposalRequest
-from saealib.core.contracts import FeedbackBatch, ProposalBatch
-from saealib.core import StatePatch, StateView
-
-
-class CustomAlgorithm(Algorithm):
-    """Skeleton for an Algorithm that generates candidates and consumes Feedback."""
-
-    def ask(self, request: ProposalRequest, state: StateView) -> ProposalBatch:
-        # Read the current Population from state.context and declared StateKeys.
-        # Return a ProposalBatch with candidate IDs and FeedbackRequirement.
-        ...
-
-    def tell(self, feedback: FeedbackBatch, state: StateView) -> StatePatch:
-        # Read the FeedbackBatch and collect changes to Population and other state in a StatePatch.
-        ...
-```
-
-次の最小Algorithmは `ask`/`tell` だけを実装し、標準のPopulationとArchiveでそのまま使えます:
+次の例は、現在のPopulationの行を再評価のため再提出し、フィードバック後も作業用Populationを保つ最小アルゴリズムです。
 
 ```python
 import numpy as np
-from saealib import Algorithm, Optimizer, Problem, DirectStrategy, LHSInitializer, Termination, max_gen
-from saealib.algorithms import ProposalRequest
-from saealib.algorithms.base import algorithm_context
-from saealib.core.contracts import (
-    FeedbackBatch,
-    FeedbackRequirement,
-    ProposalBatch,
-    ProposalRelations,
-)
-from saealib.core import StatePatch, StateView
+from saealib import Algorithm, LHSInitializer, Optimizer, Problem, max_fe
 
 
-class KeepPopulation(Algorithm):
-    """A minimal ask/tell-only algorithm that keeps the population as-is."""
+class Requeue(Algorithm):
+    """Re-submit the current population rows as new candidates."""
 
-    def ask(self, request: ProposalRequest, state: StateView) -> ProposalBatch:
-        ctx = algorithm_context(state)
-        candidates = ctx.population.empty_like(capacity=0)
-        return ProposalBatch.from_allocator(
-            ctx.proposal_id_allocator,
-            candidates=candidates,
-            relations=ProposalRelations(row_count=0),
-            requirements=FeedbackRequirement(quantities=()),
-        )
+    def ask(self, population, archive, *, n_offspring, comparator):
+        count = len(population) if n_offspring is None else min(n_offspring, len(population))
+        candidates = population.empty_like(capacity=count)
+        if count:
+            candidates.extend(
+                {
+                    "x": np.array(population.get_array("x")[:count], copy=True),
+                    "f": np.full((count, self.problem.n_obj), np.nan),
+                    "g": np.zeros((count, self.problem.n_constraints)),
+                    "cv": np.zeros(count),
+                }
+            )
+        return candidates
 
-    def tell(self, feedback: FeedbackBatch, state: StateView) -> StatePatch:
-        return StatePatch(writes={})
+    def tell(self, population, offspring, feedback, *, comparator):
+        return None
 
 
 problem = Problem(
-    lambda x: np.sum(x**2),
+    lambda x: float(np.sum(np.asarray(x) ** 2)),
     dim=2,
     n_obj=1,
     direction=np.array([-1.0]),
-    lb=[-2.0] * 2,
-    ub=[2.0] * 2,
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
 )
-optimizer = (
-    Optimizer(problem, seed=0)
-    .set_initializer(LHSInitializer(4, 4, seed=0))
-    .set_algorithm(KeepPopulation())
-    .set_strategy(DirectStrategy())
-    .set_termination(Termination(max_gen(2)))
+optimizer = Optimizer(
+    problem,
+    algorithm=Requeue(),
+    initializer=LHSInitializer(8, 4),
+    termination=max_fe(20),
 )
-result = optimizer.run()
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.run()
+    result = runtime.result()
+print(result.fe, result.x.shape)
 ```
 
-`tell()` が受け取るFeedbackは、どの評価経路から届いたかと、候補IDとの対応を保持します。
-各提案で必要なフィードバックは、Algorithmの契約と`FeedbackRequirement`（`ProposalBatch.requirements`に保持され、Feedback契約との適合確認と必要なフィードバックの完了判定に使われます）で示します。
-PSOのpbestのような永続的な補助情報は、Population属性または宣言済みの`StateKey`として扱います。
+`tell()`が受け取る`FeedbackResult`は、候補ID、真の値、評価済みマスク、値の出所を保持します。
+戦略が構築するフィードバックは`feedback_builder`が選択します。[Feedback](../observation_and_state/feedback.md)を参照してください。
 
 ## 関連コンポーネント
 
-- [Crossover](crossover.md) / [Mutation](mutation.md) / [ParentSelection](parent_selection.md) / [SurvivorSelection](survivor_selection.md)：`GA`が組み合わせる4つの演算子。
+- [Crossover](crossover.md) / [Mutation](mutation.md) / [ParentSelection](parent_selection.md) / [SurvivorSelection](survivor_selection.md)：`GA`が組み合わせる4つの演算子
 - [Problem](../problem_and_ranking/problem.md)：`variables`による混合変数の定義
-- [ConstraintHandler](../problem_and_ranking/constraints.md): `repair()` that `GA` uses へrepair 候補s。
-- [OptimizationStrategy](../execution_and_evaluation/strategies.md): Decides whether へperform 真の評価 between `ask()`/`tell()`。
-- [Population](../observation_and_state/population.md): Algorithmの互換性経路で利用するPopulationと`GenomeBatch`
+- [ConstraintHandler](../problem_and_ranking/constraints.md)：`GA`が候補を修復する`repair()`
+- [OptimizationStrategy](../execution_and_evaluation/strategies.md)：`ask()`/`tell()`の間で真の評価を行うかを決めます
+- [Population](../observation_and_state/population.md)：Populationと`GenomeBatch`のデータ構造
 
 ## 参照
 
 - {py:class}`saealib.Algorithm`
 - {py:class}`saealib.GA`
 - {py:class}`saealib.PSO`
+- {py:class}`saealib.GenomeGA`
 - {py:class}`saealib.PymooAlgorithm`
 - {py:class}`saealib.DuplicateElimination`
 - {py:func}`saealib.repair_clipping`

@@ -1,0 +1,39 @@
+﻿saealib.Transition
+==================
+
+.. currentmodule:: saealib
+
+.. autoclass:: Transition
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Transition.__init__
+   ~Transition.apply
+   ~Transition.from_function
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.Transition.__init__
+
+
+.. automethod:: saealib.Transition.apply
+
+
+.. automethod:: saealib.Transition.from_function
+
+
+

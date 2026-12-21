@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Crossover &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>Crossover &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -508,7 +508,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html">サロゲート管理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/acquisition_functions.html">AcquisitionFunction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -522,7 +522,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">診断と観測</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">フィードバック</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -641,7 +640,9 @@
 </table>
 </div>
 <p>連続変数だけの問題であれば、この中から1つを選んで<code class="docutils literal notranslate"><span class="pre">GA(crossover=...,</span> <span class="pre">...)</span></code>に渡せばよいです。 <code class="docutils literal notranslate"><span class="pre">CrossoverBLXAlpha</span></code>/<code class="docutils literal notranslate"><span class="pre">CrossoverUniform</span></code>は無制約な問題で素直に使え、境界を活かした交叉が必要なら<code class="docutils literal notranslate"><span class="pre">CrossoverSBX</span></code>を選ぶ、という判断が基本になります。</p>
-<p>設計変数に整数変数やカテゴリ変数が混在する問題では、<code class="docutils literal notranslate"><span class="pre">GA</span></code>は変数の型ごとに異なる<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>インスタンスを使い分けます。<code class="docutils literal notranslate"><span class="pre">GA</span></code>コンストラクタの<code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_crossover</span></code>引数を省略すると、<code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code>/<code class="docutils literal notranslate"><span class="pre">CrossoverCategorical</span></code>が自動的に補われます（<code class="docutils literal notranslate"><span class="pre">eta</span></code>/<code class="docutils literal notranslate"><span class="pre">prob</span></code>は連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>から引き継がれます）。<code class="docutils literal notranslate"><span class="pre">GA.ask()</span></code>は親個体を変数型ごとの列に分割し、各<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>を該当する列だけに適用してから結果を組み立て直します。既定のバッチモードでは型ごとの<code class="docutils literal notranslate"><span class="pre">crossover_batch()</span></code>を各列に適用し、逐次モードでは型ごとの<code class="docutils literal notranslate"><span class="pre">crossover()</span></code>を呼び出して従来のペア単位のルーティングと乱数列を保ちます。この仕組み上、<code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_crossover</span></code>へ独自クラスを渡す場合、その<code class="docutils literal notranslate"><span class="pre">n_children</span></code>/<code class="docutils literal notranslate"><span class="pre">n_parents</span></code>を連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>と一致させる必要があります。一致しない場合は<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になります。</p>
+<p>設計変数に整数変数やカテゴリ変数が混在する問題では、<code class="docutils literal notranslate"><span class="pre">GA</span></code>は変数の型ごとに異なる<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>インスタンスを使い分けます。<code class="docutils literal notranslate"><span class="pre">GA</span></code>コンストラクタの<code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_crossover</span></code>引数を省略すると、<code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code>/<code class="docutils literal notranslate"><span class="pre">CrossoverCategorical</span></code>が自動的に補われます（<code class="docutils literal notranslate"><span class="pre">prob</span></code>は<code class="docutils literal notranslate"><span class="pre">GA</span></code>の構築時に連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>からコピーされます）。構築後に連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>の確率を直接または<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>で変更しても、コピー済みの<code class="docutils literal notranslate"><span class="pre">prob</span></code>の値は変わりません。</p>
+<p>交叉を行うかどうかは、親の組ごとに、全型に共通の現在の<code class="docutils literal notranslate"><span class="pre">crossover.prob</span></code>で決まります。組み込みの整数・カテゴリ用交叉演算子に別の<code class="docutils literal notranslate"><span class="pre">prob</span></code>を指定しても、この判定は変わりません。整数交叉の変数ごとの確率を設定するには、<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>を指定した<code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code>を<code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>に渡してください。</p>
+<p><code class="docutils literal notranslate"><span class="pre">GA.ask()</span></code>は親個体を変数型ごとの列に分割し、各<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>を該当する列だけに適用してから結果を組み立て直します。既定のバッチモードでは型ごとの<code class="docutils literal notranslate"><span class="pre">crossover_batch()</span></code>を各列に適用し、逐次モードでは型ごとの<code class="docutils literal notranslate"><span class="pre">crossover()</span></code>を呼び出して従来のペア単位のルーティングと乱数列を保ちます。この仕組み上、<code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_crossover</span></code>へ独自クラスを渡す場合、その<code class="docutils literal notranslate"><span class="pre">n_children</span></code>/<code class="docutils literal notranslate"><span class="pre">n_parents</span></code>を連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>と一致させる必要があります。一致しない場合は<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になります。</p>
 <p>変数の型と<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>の対応づけは<a class="reference internal" href="../problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a>の<code class="docutils literal notranslate"><span class="pre">variables</span></code>引数で決まります。</p>
 <div class="admonition note">
 <p class="admonition-title">注釈</p>

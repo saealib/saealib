@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Diagnostics and observation &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Diagnostics and observation &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -521,7 +521,6 @@
 <li class="toctree-l2"><a class="reference internal" href="callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">Diagnostics and observation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="feedback.html">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="population.html">Population</a></li>
 </ul>
@@ -592,7 +591,7 @@
   <section class="tex2jax_ignore mathjax_ignore" id="diagnostics-and-observation">
 <h1>Diagnostics and observation<a class="headerlink" href="#diagnostics-and-observation" title="Link to this heading">#</a></h1>
 <div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>Different kinds of problems and runtime information belong to different reporting mechanisms.
-The following boundaries keep programming errors, user-actionable notices, runtime messages, structured data, and compiler results distinct.</p>
+The following boundaries keep programming errors, user-actionable notices, runtime messages, structured data, and preparation diagnostics distinct.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>Purpose</p></th>
@@ -615,8 +614,8 @@ The following boundaries keep programming errors, user-actionable notices, runti
 <tr class="row-even"><td><p>Execution observation and extension points</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>One-way handoff of Compiler analysis results</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Diagnostic</span></code> / <code class="docutils literal notranslate"><span class="pre">DiagnosticBag</span></code></p></td>
+<tr class="row-odd"><td><p>Preparation findings with severity, code, path, and resolutions</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Diagnostic</span></code> / <code class="docutils literal notranslate"><span class="pre">Severity</span></code></p></td>
 </tr>
 </tbody>
 </table>
@@ -626,9 +625,9 @@ The following boundaries keep programming errors, user-actionable notices, runti
 <p>saealib does not configure logging output handlers. It installs only a <code class="docutils literal notranslate"><span class="pre">NullHandler</span></code>.
 Whether log messages are displayed therefore depends on the user’s <code class="docutils literal notranslate"><span class="pre">logging</span></code> configuration.
 See <a class="reference internal" href="../../tutorials/logging.html"><span class="std std-doc">Logging Progress</span></a> for examples of enabling levels and adding handlers.</p>
-<p><code class="docutils literal notranslate"><span class="pre">verbose=False</span></code> only prevents the progress callback handler from being registered.
+<p><code class="docutils literal notranslate"><span class="pre">verbose=False</span></code> suppresses the progress callback output for a high-level run by unregistering <code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>.
 It is independent of logging output configuration and does not install, remove, or reconfigure logging handlers.</p>
-<p>Typical runtime messages include INFO entries for run start and finish, DEBUG entries for the resolved configuration and runtime activity, and WARNING entries from scheduler recovery or numerical issues.
+<p>Typical runtime messages include INFO entries for run start and finish, DEBUG entries for the resolved configuration and runtime activity, and WARNING entries for numerical issues.
 The wording of logging messages and their fields is not guaranteed as a stable API; consumers should configure levels and logger namespaces rather than parse individual messages.</p>
 </section>
 <section id="structured-history-and-callbacks">
@@ -639,12 +638,14 @@ This keeps data consumers from depending on human-readable log messages.</p>
 It can drive progress handlers, custom logging, and history collection, but it is not a substitute for exceptions or user-facing warnings.
 See <a class="reference internal" href="callbacks.html"><span class="std std-doc">CallbackManager</span></a> for event registration and observation details.</p>
 </section>
-<section id="compiler-diagnostics">
-<h2>Compiler diagnostics<a class="headerlink" href="#compiler-diagnostics" title="Link to this heading">#</a></h2>
-<p>Compiler rules pass analysis results in one direction: they produce <code class="docutils literal notranslate"><span class="pre">Diagnostic</span></code> values, which are collected in a <code class="docutils literal notranslate"><span class="pre">DiagnosticBag</span></code> and returned with the compilation result.
-The caller can then decide how to render or act on those diagnostics.
-Compiler diagnostics are not runtime log messages and should not be routed through <code class="docutils literal notranslate"><span class="pre">logging</span></code>.
-See <a class="reference internal" href="../../framework/compiler.html"><span class="std std-doc">Compiler</span></a> for the compilation and verification boundary.</p>
+<section id="preparation-diagnostics">
+<h2>Preparation diagnostics<a class="headerlink" href="#preparation-diagnostics" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer.diagnose()</span></code> prepares a copy of the optimizer and returns a tuple of <code class="docutils literal notranslate"><span class="pre">Diagnostic</span></code> values for every severity.
+<code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code> returns only the ERROR findings formatted as strings, and an empty list means the prepared configuration has no error-level finding.
+Each diagnostic carries a <code class="docutils literal notranslate"><span class="pre">Severity</span></code> (<code class="docutils literal notranslate"><span class="pre">ERROR</span></code>, <code class="docutils literal notranslate"><span class="pre">WARNING</span></code>, or <code class="docutils literal notranslate"><span class="pre">INFO</span></code>), a code, a message, a path, and optional resolutions.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">optimizer.diagnose()</span></code> when you need the structured stream, including warnings or informational default selections, and <code class="docutils literal notranslate"><span class="pre">optimizer.validate()</span></code> when you only need blocking errors before a run.
+Preparation diagnostics are not runtime log messages and should not be routed through <code class="docutils literal notranslate"><span class="pre">logging</span></code>.
+See <a class="reference internal" href="../../framework/runtime.html"><span class="std std-doc">Runtime</span></a> for when preparation runs and <a class="reference internal" href="../../framework/component.html"><span class="std std-doc">Component</span></a> for component-level rules.</p>
 </section>
 </section>
 
@@ -697,7 +698,7 @@ See <a class="reference internal" href="../../framework/compiler.html"><span cla
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#runtime-logging">Runtime logging</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structured-history-and-callbacks">Structured history and callbacks</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#compiler-diagnostics">Compiler diagnostics</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#preparation-diagnostics">Preparation diagnostics</a></li>
 </ul>
   </nav></div>
 

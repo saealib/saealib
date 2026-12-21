@@ -16,11 +16,15 @@
 
 
    ~SklearnClassificationSurrogate.__init__
-   ~SklearnClassificationSurrogate.contract
+   ~SklearnClassificationSurrogate.branch
+   ~SklearnClassificationSurrogate.check_problem
    ~SklearnClassificationSurrogate.fit
    ~SklearnClassificationSurrogate.post_fit
    ~SklearnClassificationSurrogate.predict
    ~SklearnClassificationSurrogate.predict_proba
+   ~SklearnClassificationSurrogate.set_params
+   ~SklearnClassificationSurrogate.solve
+   ~SklearnClassificationSurrogate.take
    ~SklearnClassificationSurrogate.with_post_fit
 
 
@@ -34,7 +38,10 @@
 .. automethod:: saealib.SklearnClassificationSurrogate.__init__
 
 
-.. automethod:: saealib.SklearnClassificationSurrogate.contract
+.. automethod:: saealib.SklearnClassificationSurrogate.branch
+
+
+.. automethod:: saealib.SklearnClassificationSurrogate.check_problem
 
 
 .. automethod:: saealib.SklearnClassificationSurrogate.fit
@@ -47,6 +54,15 @@
 
 
 .. automethod:: saealib.SklearnClassificationSurrogate.predict_proba
+
+
+.. automethod:: saealib.SklearnClassificationSurrogate.set_params
+
+
+.. automethod:: saealib.SklearnClassificationSurrogate.solve
+
+
+.. automethod:: saealib.SklearnClassificationSurrogate.take
 
 
 .. automethod:: saealib.SklearnClassificationSurrogate.with_post_fit

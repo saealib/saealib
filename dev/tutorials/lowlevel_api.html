@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Assembling an Optimizer with the Low-Level API &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Assembling an Optimizer with the Low-Level API &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -500,7 +500,7 @@ window.runMermaid = runMermaid;</script>
     <link rel="icon" href="../_static/icon.svg"/>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Choose a Hook, Stage, or Callback" href="interface_hooks.html" />
+    <link rel="next" title="Choose a Hook, Controller, or Callback" href="interface_hooks.html" />
     <link rel="prev" title="Choose and swap built-in components" href="component_swap.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
@@ -931,7 +931,7 @@ window.runMermaid = runMermaid;</script>
 <ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="component_swap.html">Choose and swap built-in components</a></li>
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">Assembling an Optimizer with the Low-Level API</a></li>
-<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Stage, or Callback</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Controller, or Callback</a></li>
 <li class="toctree-l1"><a class="reference internal" href="highlevel_api.html">Run an optimization with the high-level API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="custom_components.html">Add a custom component to an existing contract</a></li>
 </ul>
@@ -999,18 +999,18 @@ window.runMermaid = runMermaid;</script>
 <div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p>This page assumes you can express your objective function as a <code class="docutils literal notranslate"><span class="pre">Problem</span></code>.</p>
 <div class="tip admonition">
 <p class="admonition-title">What you’ll be able to do</p>
-<p>By the end of this page, you’ll be able to register the components the defaults don’t cover on an <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> and run it with <code class="docutils literal notranslate"><span class="pre">run()</span></code> or <code class="docutils literal notranslate"><span class="pre">iterate()</span></code>.</p>
+<p>By the end of this page, you’ll be able to give an <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> the components the defaults don’t cover, run it through a <code class="docutils literal notranslate"><span class="pre">Runtime</span></code>, and read the observation after every step.</p>
 </div>
 <p>Move to the low-level API when a single run of the high-level API isn’t enough.
-If you only need to pick individual built-in components, start with <a class="reference internal" href="component_swap.html"><span class="std std-doc">Swapping Built-in Components</span></a>; come here when you need per-generation state or want to swap components mid-run.
+If you only need to pick individual built-in components, start with <a class="reference internal" href="component_swap.html"><span class="std std-doc">Swapping Built-in Components</span></a>; come here when you need per-step state or want to change components mid-run.
 The import policy is collected in <a class="reference internal" href="../api/imports.html"><span class="std std-doc">Canonical Imports</span></a>.</p>
 <section id="construct-an-optimizer">
 <h2>Construct an Optimizer<a class="headerlink" href="#construct-an-optimizer" title="Link to this heading">#</a></h2>
-<p>Create an <code class="docutils literal notranslate"><span class="pre">Optimizer(problem)</span></code> and chain <code class="docutils literal notranslate"><span class="pre">set_*()</span></code> calls to configure the execution components.
-<code class="docutils literal notranslate"><span class="pre">set_*()</span></code> is a chainable configuration API and does nothing but configure.
-<code class="docutils literal notranslate"><span class="pre">run()</span></code> or <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> resolves the defaults, builds the execution plan, and validates the configuration before the run begins.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> takes the problem and the components as constructor arguments.
+Every component is optional.
+Nothing runs when the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> is built: <code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code> copies it, fills in what is missing, and validates the configuration, and the run starts when you step the runtime.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">max_fe</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">objective</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
@@ -1026,18 +1026,20 @@ The import policy is collected in <a class="reference internal" href="../api/imp
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
 <span class="p">)</span>
 
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">100</span><span class="p">)))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">100</span><span class="p">))</span>
 </pre></div>
 </div>
-<p>Add only the components you need, with <code class="docutils literal notranslate"><span class="pre">set_initializer()</span></code>, <code class="docutils literal notranslate"><span class="pre">set_algorithm()</span></code>, <code class="docutils literal notranslate"><span class="pre">set_surrogate_manager()</span></code>, <code class="docutils literal notranslate"><span class="pre">set_acquisition()</span></code>, <code class="docutils literal notranslate"><span class="pre">set_strategy()</span></code>, <code class="docutils literal notranslate"><span class="pre">set_evaluator()</span></code>, and so on.
-Each <code class="docutils literal notranslate"><span class="pre">set_*()</span></code> returns the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> itself, so the calls chain.</p>
+<p>The constructor takes <code class="docutils literal notranslate"><span class="pre">strategy</span></code>, <code class="docutils literal notranslate"><span class="pre">initializer</span></code>, <code class="docutils literal notranslate"><span class="pre">termination</span></code>, and <code class="docutils literal notranslate"><span class="pre">comparator</span></code>.
+It also takes <code class="docutils literal notranslate"><span class="pre">algorithm</span></code>, <code class="docutils literal notranslate"><span class="pre">surrogate</span></code>, and <code class="docutils literal notranslate"><span class="pre">acquisition</span></code>, which it places in the matching position of the strategy.
+A strategy that already holds one of those children refuses the same argument, and so does a strategy that has no such position.</p>
 </section>
 <section id="assemble-a-full-configuration-with-a-surrogate">
 <h2>Assemble a full configuration with a surrogate<a class="headerlink" href="#assemble-a-full-configuration-with-a-surrogate" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">minimize</span></code> wires up each component with a default combination, but doesn’t let you tune individual parameters.
-Instantiating components individually and assembling them into <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> removes this limitation.</p>
-<p><code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code> takes the surrogate and how its training data is built; the acquisition function is configured separately, with <code class="docutils literal notranslate"><span class="pre">Optimizer.set_acquisition()</span></code>.
-Do not treat the two as the same constructor argument.</p>
+Instantiating components individually and passing them to <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> removes this limitation.</p>
+<p><code class="docutils literal notranslate"><span class="pre">surrogate</span></code> takes a <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> or a <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>.
+A bare <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> is wrapped in a default manager for the problem; pass a <code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code> or <code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code> to choose how its training data is built.
+The acquisition function is a separate argument; do not treat the two as the same constructor argument.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -1046,20 +1048,20 @@ Do not treat the two as the same constructor argument.</p>
     <span class="n">LHSInitializer</span><span class="p">,</span>
     <span class="n">Optimizer</span><span class="p">,</span>
     <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">Termination</span><span class="p">,</span>
     <span class="n">max_fe</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeanPrediction</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">CrossoverBLXAlpha</span><span class="p">,</span>
-    <span class="n">MutationUniform</span><span class="p">,</span>
-    <span class="n">SequentialSelection</span><span class="p">,</span>
-    <span class="n">TruncationSelection</span><span class="p">,</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverBLXAlpha</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">SequentialSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">GaussianKernel</span><span class="p">,</span>
+    <span class="n">KNNObjectiveSet</span><span class="p">,</span>
+    <span class="n">LocalSurrogateManager</span><span class="p">,</span>
+    <span class="n">RBFSurrogate</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">GaussianKernel</span><span class="p">,</span> <span class="n">LocalSurrogateManager</span><span class="p">,</span> <span class="n">RBFSurrogate</span>
 
 <span class="n">DIM</span> <span class="o">=</span> <span class="mi">10</span>
-<span class="n">SEED</span> <span class="o">=</span> <span class="mi">0</span>
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
     <span class="n">objective</span><span class="p">,</span>
@@ -1079,37 +1081,31 @@ Do not treat the two as the same constructor argument.</p>
 
 <span class="n">surrogate_manager</span> <span class="o">=</span> <span class="n">LocalSurrogateManager</span><span class="p">(</span>
     <span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">()),</span>
-<span class="p">)</span>
-<span class="n">strategy</span> <span class="o">=</span> <span class="n">IndividualBasedStrategy</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>
-<span class="n">initializer</span> <span class="o">=</span> <span class="n">LHSInitializer</span><span class="p">(</span>
-    <span class="n">n_init_archive</span><span class="o">=</span><span class="mi">5</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span>
-    <span class="n">n_init_population</span><span class="o">=</span><span class="mi">4</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span>
-    <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="n">termination</span> <span class="o">=</span> <span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">))</span>
-
-<span class="n">optimizer</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_initializer</span><span class="p">(</span><span class="n">initializer</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_algorithm</span><span class="p">(</span><span class="n">algorithm</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_surrogate_manager</span><span class="p">(</span><span class="n">surrogate_manager</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_acquisition</span><span class="p">(</span><span class="n">MeanPrediction</span><span class="p">())</span>
-    <span class="o">.</span><span class="n">set_strategy</span><span class="p">(</span><span class="n">strategy</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">termination</span><span class="p">)</span>
+    <span class="n">training_set</span><span class="o">=</span><span class="n">KNNObjectiveSet</span><span class="p">(</span><span class="n">n_neighbors</span><span class="o">=</span><span class="mi">50</span><span class="p">),</span>
 <span class="p">)</span>
 
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="n">archive_x</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
-<span class="n">archive_f</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span>
-<span class="n">best_idx</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">archive_f</span><span class="p">))</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Best solution:&quot;</span><span class="p">,</span> <span class="n">archive_x</span><span class="p">[</span><span class="n">best_idx</span><span class="p">])</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Objective value:&quot;</span><span class="p">,</span> <span class="n">archive_f</span><span class="p">[</span><span class="n">best_idx</span><span class="p">])</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Evaluations:&quot;</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="n">n_init_archive</span><span class="o">=</span><span class="mi">5</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">n_init_population</span><span class="o">=</span><span class="mi">4</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">),</span>
+    <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
+    <span class="n">surrogate</span><span class="o">=</span><span class="n">surrogate_manager</span><span class="p">,</span>
+    <span class="n">acquisition</span><span class="o">=</span><span class="n">MeanPrediction</span><span class="p">(),</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">IndividualBasedStrategy</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.1</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">),</span>
+<span class="p">)</span>
+
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
+
+<span class="n">x</span><span class="p">,</span> <span class="n">f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">best</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Best solution:&quot;</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Objective value:&quot;</span><span class="p">,</span> <span class="n">f</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Evaluations:&quot;</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>Pass the same value to both <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">seed=SEED)</span></code> and <code class="docutils literal notranslate"><span class="pre">LHSInitializer(...,</span> <span class="pre">seed=SEED)</span></code> for the random seed.</p>
-<p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>’s <code class="docutils literal notranslate"><span class="pre">seed</span></code> is only auto-propagated to the default <code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code> when you skip calling <code class="docutils literal notranslate"><span class="pre">set_initializer()</span></code> yourself (e.g. via <code class="docutils literal notranslate"><span class="pre">minimize</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize</span></code>).</p>
-<p>If you assemble the <code class="docutils literal notranslate"><span class="pre">Initializer</span></code> yourself, you need to pass it explicitly.</p>
+<p>The seed belongs to the run, not to the optimizer: pass it to <code class="docutils literal notranslate"><span class="pre">create_runtime(seed=...)</span></code>.
+<code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code> also has an optional <code class="docutils literal notranslate"><span class="pre">seed</span></code> of its own.</p>
 </section>
 <section id="combine-termination-conditions">
 <h2>Combine termination conditions<a class="headerlink" href="#combine-termination-conditions" title="Link to this heading">#</a></h2>
@@ -1120,51 +1116,73 @@ Do not treat the two as the same constructor argument.</p>
 <span class="n">termination</span> <span class="o">=</span> <span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">),</span> <span class="n">max_gen</span><span class="p">(</span><span class="mi">200</span><span class="p">))</span>
 </pre></div>
 </div>
-<p>You can also add a custom condition with a lambda.</p>
+<p>You can also add a custom condition with a lambda.
+The condition receives the observation the run published.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">termination</span> <span class="o">=</span> <span class="n">Termination</span><span class="p">(</span>
     <span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">),</span>
-    <span class="k">lambda</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mf">1e-4</span><span class="p">,</span>
+    <span class="k">lambda</span> <span class="n">state</span><span class="p">:</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mf">1e-4</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
 </section>
-<section id="choose-between-run-and-iterate">
-<h2>Choose between run and iterate<a class="headerlink" href="#choose-between-run-and-iterate" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">run()</span></code> runs to termination and returns the final <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>.
-<code class="docutils literal notranslate"><span class="pre">iterate()</span></code> yields the state generation by generation, so you can record history, swap components conditionally, or implement your own early stopping inside the loop.</p>
+<section id="run-step-or-iterate">
+<h2>Run, step, or iterate<a class="headerlink" href="#run-step-or-iterate" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code> returns a <code class="docutils literal notranslate"><span class="pre">Runtime</span></code>.
+Use it as a context manager so the run’s resources are released.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Call</p></th>
+<th class="head"><p>What it does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">runtime.run()</span></code></p></td>
+<td><p>Runs to termination and returns the last observation.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">runtime.iterate()</span></code></p></td>
+<td><p>Yields the observation of every step that advances the run.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">runtime.step()</span></code></p></td>
+<td><p>Advances by one step and returns its status.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">runtime.result()</span></code></p></td>
+<td><p>Returns the current and final <code class="docutils literal notranslate"><span class="pre">Result</span></code> of the run.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <pre  class="mermaid">
         flowchart LR
-    A[&quot;Configure the Optimizer&quot;] --&gt; B[&quot;run or iterate&quot;]
-    B --&gt; C[&quot;Resolve defaults, build plan, validate&quot;]
-    C --&gt; D[&quot;Run a generation&quot;]
+    A[&quot;Configure the Optimizer&quot;] --&gt; B[&quot;create_runtime&quot;]
+    B --&gt; C[&quot;Fill defaults, validate&quot;]
+    C --&gt; D[&quot;Run a step&quot;]
     D --&gt; E{&quot;Termination met?&quot;}
     E -- No --&gt; D
-    E -- Yes --&gt; F[&quot;OptimizationState&quot;]
-    </pre><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="p">)</span>
-</pre></div>
-</div>
-<p>Use <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> instead of <code class="docutils literal notranslate"><span class="pre">run()</span></code> when you need the state generation by generation.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">history</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="k">for</span> <span class="n">ctx</span> <span class="ow">in</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">iterate</span><span class="p">():</span>
-    <span class="n">best_f</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()</span>
-    <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">best_f</span><span class="p">)))</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;gen=</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="si">:</span><span class="s2">4d</span><span class="si">}</span><span class="s2">  fe=</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="si">:</span><span class="s2">4d</span><span class="si">}</span><span class="s2">  best_f=</span><span class="si">{</span><span class="n">best_f</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    E -- Yes --&gt; F[&quot;Result&quot;]
+    </pre><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">100</span><span class="p">))</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">history</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">state</span> <span class="ow">in</span> <span class="n">runtime</span><span class="o">.</span><span class="n">iterate</span><span class="p">():</span>
+        <span class="n">best_f</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()</span>
+        <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">state</span><span class="o">.</span><span class="n">gen</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">best_f</span><span class="p">)))</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Evaluations:&quot;</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Evaluations:&quot;</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">ctx.archive</span></code> holds the evaluated solutions, and <code class="docutils literal notranslate"><span class="pre">ctx.fe</span></code> and <code class="docutils literal notranslate"><span class="pre">ctx.gen</span></code> give the evaluation count and the number of completed generations.
-To swap the strategy or the surrogate manager mid-run, read each generation’s <code class="docutils literal notranslate"><span class="pre">ctx</span></code> and call <code class="docutils literal notranslate"><span class="pre">optimizer.set_*()</span></code>. The execution environment detects the change, recompiles the plan, and applies it from the next generation onward.
-This works on both the Stage compatibility path and the graph-native path.
-For the path by which a component itself requests a recompile, see “Behavior of runtime swapping” in <a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>.
-Saving and resuming a checkpoint is left to <a class="reference internal" href="checkpoint.html"><span class="std std-doc">Checkpointing</span></a>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">state.archive</span></code> holds the evaluated solutions, and <code class="docutils literal notranslate"><span class="pre">state.fe</span></code> and <code class="docutils literal notranslate"><span class="pre">state.gen</span></code> give the evaluation count and the number of completed generations.
+The observation is read-only: read a column with <code class="docutils literal notranslate"><span class="pre">get_array()</span></code> instead of indexing a row.</p>
+<p>To change a component or a parameter mid-run, do not write to it directly.
+Ask the runtime with <code class="docutils literal notranslate"><span class="pre">runtime.request(...)</span></code> using <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> or <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>, or register a controller with <code class="docutils literal notranslate"><span class="pre">runtime.add_controller(...)</span></code>; the run applies the change at its next commit point.
+For the root optimizer, <code class="docutils literal notranslate"><span class="pre">runtime.optimizer.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code> holds a change for the same commit point.
+See <a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a> for the commands and <a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a> for swapping a strategy mid-run.
+Saving and resuming a run is covered in <a class="reference internal" href="checkpoint.html"><span class="std std-doc">Checkpointing</span></a>.</p>
 </section>
 <section id="related-concepts-and-reference">
 <h2>Related concepts and reference<a class="headerlink" href="#related-concepts-and-reference" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../concepts/observation_and_state/stage.html"><span class="std std-doc">Stage</span></a></p></li>
 <li><p><a class="reference internal" href="../concepts/observation_and_state/optimization_state.html"><span class="std std-doc">OptimizationState</span></a></p></li>
+<li><p><a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a></p></li>
 <li><p><a class="reference internal" href="../api/optimizer.html"><span class="std std-doc">Optimizer reference</span></a></p></li>
 <li><p><a class="reference internal" href="../api/termination.html"><span class="std std-doc">Termination reference</span></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.LocalSurrogateManager.html#saealib.LocalSurrogateManager" title="saealib.LocalSurrogateManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.LocalSurrogateManager</span></code></a></p></li>
@@ -1201,7 +1219,7 @@ Saving and resuming a checkpoint is left to <a class="reference internal" href="
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Choose a Hook, Stage, or Callback</p>
+        <p class="prev-next-title">Choose a Hook, Controller, or Callback</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -1227,7 +1245,7 @@ Saving and resuming a checkpoint is left to <a class="reference internal" href="
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#construct-an-optimizer">Construct an Optimizer</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#assemble-a-full-configuration-with-a-surrogate">Assemble a full configuration with a surrogate</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#combine-termination-conditions">Combine termination conditions</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choose-between-run-and-iterate">Choose between run and iterate</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#run-step-or-iterate">Run, step, or iterate</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#related-concepts-and-reference">Related concepts and reference</a></li>
 </ul>
   </nav></div>

@@ -50,7 +50,7 @@ The source is {cite}`zitzler2001spea2`. The concrete procedure is shown in the p
 
 ```{mermaid}
 flowchart TD
-    INIT["LHSInitializer<br/>Sample n_init_archive individuals (≈ literature P0) →<br/>rank_population() ranks them<br/>(fitness assignment + environmental selection) →<br/>take top n_init_population as<br/>initial ctx.population (≈ literature P̄1)<br/>(L1, L2, L3)"] --> GEN
+    INIT["LHSInitializer<br/>Propose n_init_archive individuals (≈ literature P0) →<br/>the optimizer ranks them<br/>(fitness assignment + environmental selection) →<br/>take top n_init_population as<br/>initial population (≈ literature P̄1)<br/>(L1, L2, L3)"] --> GEN
     subgraph GEN["One generation (DirectStrategy.step)"]
         direction TB
         ASK["GA.ask()<br/>Binary tournament selection →<br/>SBX crossover →<br/>Polynomial mutation to generate<br/>N offspring<br/>(L5, L6)"] --> EVAL["True evaluation<br/>(no surrogate involved;<br/>no independent pseudocode step)"]
@@ -67,7 +67,7 @@ flowchart TD
 
 | Role | saealib implementation | Corresponding step |
 |---|---|---|
-| Initialization | `LHSInitializer` (samples `n_init_archive` individuals, true-evaluates them, and calls `rank_population()` — folding the paper's initial fitness assignment and first environmental selection into initialization — then hands the top `n_init_population` to the initial population) | L1, L2, L3 |
+| Initialization | `LHSInitializer` (proposes `n_init_archive` individuals in step 0; the optimizer true-evaluates them and ranks the archive through the comparator — folding the paper's initial fitness assignment and first environmental selection into step 0 — then keeps the top `n_init_population` as the initial population) | L1, L2, L3 |
 | Search algorithm | `GA` (`ask()` performs mating selection and variation; `tell()` combines the population and offspring into a single pool and performs environmental selection) | L3, L5, L6 |
 | Parent selection | `TournamentSelection(tournament_size=2)` (binary tournament; the winner is decided via `compare_population`) | L5 |
 | Crossover | `CrossoverSBX(prob=0.9, eta=20.0)` | L6 |
@@ -78,11 +78,11 @@ flowchart TD
 ```python
 from saealib import GA, LHSInitializer, SPEA2Comparator, Optimizer
 from saealib.benchmarks import zdt1
-from saealib.operators.crossover import CrossoverSBX
-from saealib.operators.mutation import MutationPolynomial
-from saealib.operators.selection import TournamentSelection, TruncationSelection
+from saealib.crossover import CrossoverSBX
+from saealib.mutation import MutationPolynomial
+from saealib.selection import TournamentSelection, TruncationSelection
 from saealib.strategies import DirectStrategy
-from saealib.termination import Termination, max_fe
+from saealib.termination import max_fe
 
 
 N = 30  # offspring per generation, and the initial candidate pool size
@@ -97,23 +97,25 @@ algorithm = GA(
     TruncationSelection(),
 )
 
-opt = (
-    Optimizer(problem)
-    .set_comparator(SPEA2Comparator())
-    .set_initializer(LHSInitializer(n_init_archive=N, n_init_population=N_BAR))
-    .set_algorithm(algorithm)
-    .set_strategy(DirectStrategy(n_offspring=N))
-    .set_termination(Termination(max_fe(2000)))
+opt = Optimizer(
+    problem,
+    comparator=SPEA2Comparator(),
+    initializer=LHSInitializer(n_init_archive=N, n_init_population=N_BAR),
+    algorithm=algorithm,
+    strategy=DirectStrategy(n_offspring=N),
+    termination=max_fe(2000),
 )
-ctx = opt.run()
-pareto_f = ctx.pareto_archive.get_array("f")
+with opt.create_runtime(seed=0) as runtime:
+    runtime.run()
+    result = runtime.result()
+pareto_f = result.pareto_archive.get_array("f")
 ```
 
-The `set_comparator(SPEA2Comparator())` call cannot be omitted.
+The `comparator=SPEA2Comparator()` argument cannot be omitted.
 In NSGA-II, `NSGA2Comparator` is the default for `n_obj > 1`, so the same line could be omitted, but this is not the case for SPEA2.
 
-`ctx.pareto_archive` is saealib's own cumulative non-dominated archive, tracked across the entire run independently of any specific algorithm; it is not the same state container as SPEA2's external archive, which corresponds to `ctx.population`.
-Read `ctx.population` directly if the paper's output $A$ (the non-dominated solutions in the final external archive $\bar P_{t+1}$) is specifically what's needed.
+`result.pareto_archive` is saealib's own cumulative non-dominated archive, tracked across the entire run independently of any specific algorithm; it is not the same state container as SPEA2's external archive, which corresponds to `result.population`.
+Read `result.population` directly if the paper's output $A$ (the non-dominated solutions in the final external archive $\bar P_{t+1}$) is specifically what's needed.
 
 ## Differences from the source
 
@@ -121,8 +123,8 @@ With the default `ParetoDominator` on an unconstrained problem, saealib reproduc
 Two aspects of the execution structure differ from the source.
 
 **Initialization**: the paper generates an initial population $P_0$ (size $N$) and starts with an empty archive $\bar P_0 = \emptyset$; the first fitness assignment and environmental selection (L2, L3) only happen once the main loop begins at $t=0$.
-saealib's `LHSInitializer` folds this initial fitness assignment and environmental selection into construction itself: it samples `n_init_archive` individuals (playing the role of the paper's $P_0$), true-evaluates them, and calls `rank_population()` to rank them before handing the top `n_init_population` to the initial `ctx.population`.
-The resulting `ctx.population` at $t=0$ therefore already corresponds to the paper's post-selection archive $\bar P_1$, not to the empty $\bar P_0$.
+saealib folds this initial fitness assignment and environmental selection into step 0: `LHSInitializer` proposes `n_init_archive` individuals (playing the role of the paper's $P_0$), the optimizer true-evaluates them and ranks them through the comparator, and the top `n_init_population` become the initial population.
+The initial population at $t=0$ therefore already corresponds to the paper's post-selection archive $\bar P_1$, not to the empty $\bar P_0$.
 
 **Constraint handling**: for constrained problems, `SPEA2Comparator` additionally applies Deb (2000)'s feasibility-first rule {cite}`deb2000feasibility` — feasible individuals always outrank infeasible ones, and infeasible individuals are ordered by ascending constraint violation.
 The SPEA2 algorithm as published does not address constraint handling; this is a saealib-side extension.
@@ -134,8 +136,8 @@ The SPEA2 algorithm as published does not address constraint handling; this is a
 Fitness computation ($S(i)$/$R(i)$/$D(i)$) is $O(M^2)$ ($M=N+\bar N$), or $O(M^2\log M)$ including the distance sort needed for density estimation.
 The truncation operator is $O(M^3)$ in the worst case and $O(M^2\log M)$ on average {cite}`zitzler2001spea2`.
 
-**Sizing $N$ and $\bar N$ independently**: `ctx.population` plays the role of SPEA2's archive $\bar P$ — `GA.tell()` merges it with the offspring, and `TruncationSelection` (using the `SPEA2Comparator` configured with `set_comparator()`) performs environmental selection on the result — so `LHSInitializer(n_init_population=...)` sets $\bar N$, and `DirectStrategy(n_offspring=...)` sets the number of offspring generated (and true-evaluated) per generation, $N$.
-`LHSInitializer`'s other size parameter, `n_init_archive`, sets the number of initially evaluated entries in saealib's own cumulative `Archive` (`ctx.archive`) — a different, longer-lived container than SPEA2's external archive, which keeps growing with every subsequent generation's evaluations.
+**Sizing $N$ and $\bar N$ independently**: `result.population` plays the role of SPEA2's archive $\bar P$ — `GA.tell()` merges it with the offspring, and `TruncationSelection` (using the `SPEA2Comparator` passed as the `comparator` argument of `Optimizer`) performs environmental selection on the result — so `LHSInitializer(n_init_population=...)` sets $\bar N$, and `DirectStrategy(n_offspring=...)` sets the number of offspring generated (and true-evaluated) per generation, $N$.
+`LHSInitializer`'s other size parameter, `n_init_archive`, sets the number of initially evaluated entries in saealib's own cumulative `Archive` (`result.archive`) — a different, longer-lived container than SPEA2's external archive, which keeps growing with every subsequent generation's evaluations.
 At $t=0$ specifically it also sizes the candidate pool subjected to the first fitness assignment and environmental selection (see *Differences from the source* above), so a literature-faithful initialization sets `n_init_archive=N`.
 Built-in initializers require `n_init_population <= n_init_archive`, so an initial state with $\bar N > N$ cannot be constructed directly.
 

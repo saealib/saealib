@@ -6,47 +6,53 @@ page_type: entry
 
 # API reference
 
-The API reference is organized around public facades.
+The API reference is organized around the root package and its public namespaces.
 Deep implementation-module paths are not documented as canonical imports.
 
 ## Public API layers
 
 Use the following public layers when choosing an import path.
 
-- **Root convenience API**: Stable, everyday entry points.
+- **Root convenience API**: everyday entry points and component classes.
 
   ```python
-  from saealib import minimize, Problem, GA
+  import saealib as sl
+
+  result = sl.minimize(sl.benchmarks.sphere(n_var=2), max_fe=50, seed=0)
   ```
 
-- **Public namespaces**: Public components grouped by domain.
+- **Public namespaces**: domain packages grouped by responsibility.
 
   ```python
   from saealib.surrogate import RBFSurrogate
-  from saealib.operators import MutationPolynomial
+  from saealib.mutation import MutationPolynomial
+  from saealib.controllers import ThresholdController
   ```
 
-Import SearchSpace, execution, and Feedback names from the public namespaces `saealib.space`, `saealib.execution`, and `saealib.policies`, respectively.
-
-- **Framework extension API**: Contracts and composition elements for extensions.
+- **Framework extension API**: components, roles, configuration, and runtime
+  controls used to extend a run.
 
   ```python
-  from saealib.core import Component, ComponentGraph, ComponentContract
+  from saealib.component import Component, Role, runtime_parameters
+  from saealib.execution import ReplaceComponent, Runtime, SetParameter
   ```
 
-- Implementation modules are not substitutes for public facades.
+- Implementation modules below these facades are not substitutes for the
+  public API. Private modules use a leading underscore and carry no
+  compatibility guarantee.
 
-Names exported from a namespace are not automatically re-exported from the root.
-Preserving an existing root import and adding a new name to the root are separate decisions.
+Names exported from a namespace are not automatically re-exported from the
+root, and an existing root import does not by itself make every namespace name
+a root export.
 
-Add a new root export only when it is broadly useful, expected to remain stable, and clearly improves common imports.
-Place other names in the corresponding public namespace or framework extension API.
+Add a new root export only when it is broadly useful, expected to remain
+stable, and clearly improves common imports.
+Place other names in the corresponding public namespace.
 
 ```{toctree}
 :maxdepth: 2
 
 imports
-core
 execution
 space
 feedback
@@ -68,8 +74,6 @@ initialization
 evaluation
 termination
 callbacks
-pipeline
-stages
 utils
 ../references
 ```

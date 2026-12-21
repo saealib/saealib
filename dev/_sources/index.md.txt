@@ -44,7 +44,7 @@ Explore the pieces that make up an optimization.
 :::{grid-item-card} {fa}`sitemap;sd-mr-1` Framework
 :link: framework/index
 :link-type: doc
-Explore contracts, ComponentGraph, Compiler, and Runtime.
+Explore components, the Runtime, controllers, and extension points.
 :::
 :::{grid-item-card} {fa}`diagram-project;sd-mr-1` Algorithms
 :link: algorithms/index

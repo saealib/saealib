@@ -18,9 +18,13 @@
    ~Termination.__init__
    ~Termination.all_of
    ~Termination.any_of
-   ~Termination.contract
+   ~Termination.branch
+   ~Termination.check_problem
    ~Termination.is_terminated
    ~Termination.not_
+   ~Termination.set_params
+   ~Termination.solve
+   ~Termination.take
 
 
 
@@ -39,13 +43,25 @@
 .. automethod:: saealib.Termination.any_of
 
 
-.. automethod:: saealib.Termination.contract
+.. automethod:: saealib.Termination.branch
+
+
+.. automethod:: saealib.Termination.check_problem
 
 
 .. automethod:: saealib.Termination.is_terminated
 
 
 .. automethod:: saealib.Termination.not_
+
+
+.. automethod:: saealib.Termination.set_params
+
+
+.. automethod:: saealib.Termination.solve
+
+
+.. automethod:: saealib.Termination.take
 
 
 

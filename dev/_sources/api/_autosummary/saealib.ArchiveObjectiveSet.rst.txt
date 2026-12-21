@@ -16,8 +16,12 @@
 
 
    ~ArchiveObjectiveSet.__init__
+   ~ArchiveObjectiveSet.branch
    ~ArchiveObjectiveSet.build
-   ~ArchiveObjectiveSet.contract
+   ~ArchiveObjectiveSet.check_problem
+   ~ArchiveObjectiveSet.set_params
+   ~ArchiveObjectiveSet.solve
+   ~ArchiveObjectiveSet.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.ArchiveObjectiveSet.__init__
 
 
+.. automethod:: saealib.ArchiveObjectiveSet.branch
+
+
 .. automethod:: saealib.ArchiveObjectiveSet.build
 
 
-.. automethod:: saealib.ArchiveObjectiveSet.contract
+.. automethod:: saealib.ArchiveObjectiveSet.check_problem
+
+
+.. automethod:: saealib.ArchiveObjectiveSet.set_params
+
+
+.. automethod:: saealib.ArchiveObjectiveSet.solve
+
+
+.. automethod:: saealib.ArchiveObjectiveSet.take
 
 
 

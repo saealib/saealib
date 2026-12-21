@@ -16,8 +16,12 @@
 
 
    ~TruncationSelection.__init__
-   ~TruncationSelection.contract
+   ~TruncationSelection.branch
+   ~TruncationSelection.check_problem
    ~TruncationSelection.select
+   ~TruncationSelection.set_params
+   ~TruncationSelection.solve
+   ~TruncationSelection.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.TruncationSelection.__init__
 
 
-.. automethod:: saealib.TruncationSelection.contract
+.. automethod:: saealib.TruncationSelection.branch
+
+
+.. automethod:: saealib.TruncationSelection.check_problem
 
 
 .. automethod:: saealib.TruncationSelection.select
+
+
+.. automethod:: saealib.TruncationSelection.set_params
+
+
+.. automethod:: saealib.TruncationSelection.solve
+
+
+.. automethod:: saealib.TruncationSelection.take
 
 
 

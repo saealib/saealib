@@ -1,85 +1,70 @@
 ---
 primary_layer: cross
+page_type: reference
 ---
 
 # 標準インポート
 
-saealibはまだ1.0未満であるため、最初の安定版までは公開APIが変更される可能性があります。この制約のもとで、インポートパスを選ぶ際は次の4層を使います：
+`saealib`はまだ1.0未満であるため、最初の安定版までは公開APIが変更される可能性があります。この制約のもとで、インポートパスを選ぶ際は次の公開層を使います。
 
-## 1. ルートの利便性API
+## 1. ルートパッケージ
 
-一般的な利用者向けの入口や簡便な例には、ルートパッケージを使います。
+`import saealib as sl`で、一般的な入口、コンポーネントクラス、イベント、コマンド、コントローラーを利用できます。同じ名前は`from saealib import ...`でも取得できます。
 
 ```python
-from saealib import minimize, Problem, GA
+import saealib as sl
+
+result = sl.minimize(sl.benchmarks.sphere(n_var=2), max_fe=50, seed=0)
+optimizer = sl.Optimizer(
+    sl.benchmarks.zdt1(n_var=6),
+    surrogate=sl.RBFSurrogate(kernel=sl.GaussianKernel()),
+    termination=sl.max_fe(100),
+)
 ```
 
-ルートのエクスポートは一般的な利用経路を簡単にするためのものです。既存のルートインポートは互換性の一部として維持されますが、別の場所で利用できる名前が自動的にルートのエクスポートになるわけではありません。
+ベンチマーク関数は、別途importせずに`sl.benchmarks`サブパッケージの属性として利用できます。
 
 ## 2. ドメイン名前空間
 
-オブジェクトが特定のドメインに属する場合は公開名前空間を使います。例として`saealib.surrogate`、`saealib.acquisition`、`saealib.operators`があります：
+各公開ドメイン名前空間は`saealib`のサブパッケージとしても利用できます。例として次があります。
 
 ```python
 from saealib.surrogate import RBFSurrogate
 from saealib.acquisition import MeanPrediction
-from saealib.operators import MutationPolynomial
+from saealib.mutation import MutationPolynomial
+from saealib.crossover import CrossoverSBX
+from saealib.selection import TournamentSelection
+from saealib.controllers import ThresholdController
+from saealib.evaluators import AsyncEvaluator, SerialEvaluator
+from saealib.strategies import IndividualBasedStrategy
 ```
 
-SearchSpace、execution、Feedbackの名前は、それぞれ公開名前空間 `saealib.space`、`saealib.execution`、`saealib.policies` からインポートします。
+公開名前空間には、`saealib.acquisition`、`saealib.algorithms`、`saealib.benchmarks`、`saealib.callback`、`saealib.comparators`、`saealib.component`、`saealib.controllers`、`saealib.crossover`、`saealib.evaluators`、`saealib.execution`、`saealib.feedback`、`saealib.indicators`、`saealib.initializers`、`saealib.mutation`、`saealib.planning`、`saealib.population`、`saealib.problem`、`saealib.repair`、`saealib.selection`、`saealib.space`、`saealib.strategies`、`saealib.surrogate`、`saealib.termination`、`saealib.variables`があります。
 
-その他の公開ドメイン名前空間も同じ規則に従います。両方が利用できる場合は、より深いモジュールパスより名前空間のエクスポートを優先してください。
+両方が利用できる場合は、より深いモジュールパスより名前空間またはルートのエクスポートを優先してください。
 
 ## 3. フレームワークとランタイムの拡張API
 
-契約と構成プリミティブのフレームワーク拡張ファサードとして `saealib.core` を使います。
+コンポーネント基底クラス、ロール、パラメータ、位置、構成値には`saealib.component`を使います。
 
 ```python
-from saealib.core import (
-    AssumptionSet,
-    Component,
-    ComponentContract,
-    ComponentGraph,
-    DataSpec,
-    ExecutionContract,
-    LifecycleContract,
-    PartSpec,
-    PortContract,
-    PortSpec,
-    StateContract,
-)
+from saealib.component import Component, Role, RoleMethod, runtime_parameters
 ```
 
-このファサードには、通常のカスタムコンポーネントに必要な契約語彙が含まれます。より専門的な契約記述子は
-`saealib.core.contracts` にあります。
-`saealib.core.contracts`は互換性専用のパスではなく、公開された専門サブモジュールです。必要な記述子を
-`saealib.core`ファサードが公開していない場合は、高度なAPIとして扱ってください。
-
-ランタイムの拡張点には`saealib.execution`を使います。プロバイダー実装者向けの標準的な入口は`RuntimeRegistry`、`RuntimeRegistration`、`create_runtime`です：
+ランタイムハンドルとコミットポイントのコマンドには`saealib.execution`を使います。
 
 ```python
 from saealib.execution import (
-    RuntimeRegistration,
-    RuntimeRegistry,
-    create_runtime,
+    History,
+    Islands,
+    ReplaceComponent,
+    Runtime,
+    SetParameter,
 )
 ```
 
-`RuntimeFactory`と`default_runtime_registry`は、ベータ互換性と高度なカスタマイズのためのフックとして残されています。これらは`saealib.execution`から利用できますが、プロバイダー実装者向けの標準的な3名の入口とは異なります。より深い`saealib.execution.runtime`モジュールは実装パスであり、標準的なインポートパスではありません。
-
-非同期プロバイダーの境界では、ノンブロッキングなポーリングの進捗を明示的に報告します。
-
-```python
-from saealib.execution import PollResult
-
-return PollResult(state=state, progressed=False)
-```
-
-これらのファサードが、フレームワークとランタイムを拡張する際にサポートされる開始点です。saealibが1.0未満である間は、詳細な動作が変わる可能性があります。
+置換時の遷移を実装するときは、`Transition`、`TransitionContext`、`Chain`、`EvaluateRequest`、`EvaluationOutcome`、`StagedColumns`をルートパッケージまたは`saealib.execution.transition`から取得できます。`Runtime`は`Optimizer.create_runtime()`が返すもので、直接構築しません。
 
 ## 4. 深い実装パス
 
-公開ファサードより下のパス（`saealib.core.compiler.compiler`など）は、
-深い実装パスです。
-標準ではなく、互換性も保証されないため、
-アプリケーションのインポートや拡張ドキュメントの基盤として使わないでください。
+`saealib.execution._driver`のような公開ファサードより下のパスは実装パスです。アンダースコアで始まるモジュールは非公開であり、互換性の保証はありません。アプリケーションのimportや拡張ドキュメントの基盤として使わないでください。

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Reproducibility and Checkpointing &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Reproducibility and Checkpointing &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -495,7 +495,7 @@
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="component_swap.html">Choose and swap built-in components</a></li>
 <li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">Assembling an Optimizer with the Low-Level API</a></li>
-<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Stage, or Callback</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Controller, or Callback</a></li>
 <li class="toctree-l1"><a class="reference internal" href="highlevel_api.html">Run an optimization with the high-level API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="custom_components.html">Add a custom component to an existing contract</a></li>
 </ul>
@@ -560,35 +560,32 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="reproducibility-and-checkpointing">
 <h1>Reproducibility and Checkpointing<a class="headerlink" href="#reproducibility-and-checkpointing" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p>Makes long-running optimizations reproducible and lets you resume them partway through.</p>
-<p>Checkpointing uses the low-level <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> API.
-Construct <code class="docutils literal notranslate"><span class="pre">Optimizer(problem)</span></code>, configure components by chaining <code class="docutils literal notranslate"><span class="pre">set_*()</span></code>, and run it with <code class="docutils literal notranslate"><span class="pre">run()</span></code>.
-Resume from a saved state with <code class="docutils literal notranslate"><span class="pre">run_from()</span></code>.</p>
+<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p>Makes long-running optimizations reproducible and explains the current checkpoint support.</p>
 <div class="tip admonition">
 <p class="admonition-title">What you’ll be able to do</p>
-<p>By the end of this page, you’ll be able to ensure reproducibility with a random seed, save and load checkpoints, and resume an optimization.</p>
+<p>By the end of this page, you’ll be able to reproduce a run with a random seed and understand the current checkpointing boundary.</p>
 </div>
 <p>For a single run with the high-level API, use the <a class="reference internal" href="highlevel_api.html"><span class="std std-doc">high-level API</span></a>; for finer control of run state, see the <a class="reference internal" href="lowlevel_api.html"><span class="std std-doc">low-level API</span></a>.
-This page shows how to save a reproducible low-level run and resume it partway through.</p>
+This page covers reproducibility with <code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime</span></code> and the current status of saving and resuming a run.</p>
 <section id="reproduce-runs-with-a-random-seed">
 <h2>Reproduce runs with a random seed<a class="headerlink" href="#reproduce-runs-with-a-random-seed" title="Link to this heading">#</a></h2>
-<p>Passing the same <code class="docutils literal notranslate"><span class="pre">seed</span></code> to <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">seed=...)</span></code> initializes all random-number-using processes in the same sequence, producing identical results.</p>
+<p>Create an <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> with the components you want, then pass the same seed to <code class="docutils literal notranslate"><span class="pre">create_runtime(seed=...)</span></code>.
+The seed belongs to the run, so two runtimes created from the same optimizer configuration with the same seed produce identical results.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">GA</span><span class="p">,</span>
     <span class="n">CrossoverBLXAlpha</span><span class="p">,</span>
-    <span class="n">MutationUniform</span><span class="p">,</span>
-    <span class="n">SequentialSelection</span><span class="p">,</span>
-    <span class="n">TruncationSelection</span><span class="p">,</span>
-    <span class="n">RBFSurrogate</span><span class="p">,</span>
+    <span class="n">GA</span><span class="p">,</span>
     <span class="n">GaussianKernel</span><span class="p">,</span>
-    <span class="n">LocalSurrogateManager</span><span class="p">,</span>
-    <span class="n">MeanPrediction</span><span class="p">,</span>
     <span class="n">IndividualBasedStrategy</span><span class="p">,</span>
     <span class="n">LHSInitializer</span><span class="p">,</span>
-    <span class="n">Termination</span><span class="p">,</span>
+    <span class="n">LocalSurrogateManager</span><span class="p">,</span>
+    <span class="n">MeanPrediction</span><span class="p">,</span>
+    <span class="n">MutationUniform</span><span class="p">,</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
+    <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">RBFSurrogate</span><span class="p">,</span>
+    <span class="n">SequentialSelection</span><span class="p">,</span>
+    <span class="n">TruncationSelection</span><span class="p">,</span>
     <span class="n">max_fe</span><span class="p">,</span>
 <span class="p">)</span>
 
@@ -611,119 +608,58 @@ This page shows how to save a reproducible low-level run and resume it partway t
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">build_optimizer</span><span class="p">(</span><span class="n">max_fe_value</span><span class="p">):</span>
-    <span class="k">return</span> <span class="p">(</span>
-        <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">)</span>
-        <span class="o">.</span><span class="n">set_initializer</span><span class="p">(</span>
-            <span class="n">LHSInitializer</span><span class="p">(</span><span class="n">n_init_archive</span><span class="o">=</span><span class="mi">5</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">n_init_population</span><span class="o">=</span><span class="mi">4</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">)</span>
-        <span class="p">)</span>
-        <span class="o">.</span><span class="n">set_algorithm</span><span class="p">(</span>
-            <span class="n">GA</span><span class="p">(</span>
-                <span class="n">crossover</span><span class="o">=</span><span class="n">CrossoverBLXAlpha</span><span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span>
-                <span class="n">mutation</span><span class="o">=</span><span class="n">MutationUniform</span><span class="p">(</span><span class="mf">0.3</span><span class="p">),</span>
-                <span class="n">parent_selection</span><span class="o">=</span><span class="n">SequentialSelection</span><span class="p">(),</span>
-                <span class="n">survivor_selection</span><span class="o">=</span><span class="n">TruncationSelection</span><span class="p">(),</span>
-            <span class="p">)</span>
-        <span class="p">)</span>
-        <span class="o">.</span><span class="n">set_surrogate_manager</span><span class="p">(</span>
-            <span class="n">LocalSurrogateManager</span><span class="p">(</span><span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">()))</span>
-        <span class="p">)</span>
-        <span class="o">.</span><span class="n">set_acquisition</span><span class="p">(</span><span class="n">MeanPrediction</span><span class="p">())</span>
-        <span class="o">.</span><span class="n">set_strategy</span><span class="p">(</span><span class="n">IndividualBasedStrategy</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.1</span><span class="p">))</span>
-        <span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="n">max_fe_value</span><span class="p">)))</span>
+    <span class="n">algorithm</span> <span class="o">=</span> <span class="n">GA</span><span class="p">(</span>
+        <span class="n">crossover</span><span class="o">=</span><span class="n">CrossoverBLXAlpha</span><span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span>
+        <span class="n">mutation</span><span class="o">=</span><span class="n">MutationUniform</span><span class="p">(</span><span class="mf">0.3</span><span class="p">),</span>
+        <span class="n">parent_selection</span><span class="o">=</span><span class="n">SequentialSelection</span><span class="p">(),</span>
+        <span class="n">survivor_selection</span><span class="o">=</span><span class="n">TruncationSelection</span><span class="p">(),</span>
+    <span class="p">)</span>
+    <span class="n">manager</span> <span class="o">=</span> <span class="n">LocalSurrogateManager</span><span class="p">(</span><span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">()))</span>
+    <span class="n">strategy</span> <span class="o">=</span> <span class="n">IndividualBasedStrategy</span><span class="p">(</span>
+        <span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span>
+        <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
+        <span class="n">surrogate_manager</span><span class="o">=</span><span class="n">manager</span><span class="p">,</span>
+        <span class="n">acquisition</span><span class="o">=</span><span class="n">MeanPrediction</span><span class="p">(),</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">Optimizer</span><span class="p">(</span>
+        <span class="n">problem</span><span class="p">,</span>
+        <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span>
+        <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span>
+            <span class="n">n_init_archive</span><span class="o">=</span><span class="mi">5</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">n_init_population</span><span class="o">=</span><span class="mi">4</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span>
+        <span class="p">),</span>
+        <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="n">max_fe_value</span><span class="p">),</span>
     <span class="p">)</span>
 
 
-<span class="n">ctx1</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="n">ctx2</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">run_once</span><span class="p">(</span><span class="n">max_fe_value</span><span class="p">):</span>
+    <span class="k">with</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="n">max_fe_value</span><span class="p">)</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+        <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">ctx1</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">ctx2</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)))</span>  <span class="c1"># True</span>
+
+<span class="n">result1</span> <span class="o">=</span> <span class="n">run_once</span><span class="p">(</span><span class="mi">100</span><span class="p">)</span>
+<span class="n">result2</span> <span class="o">=</span> <span class="n">run_once</span><span class="p">(</span><span class="mi">100</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">result1</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">result2</span><span class="o">.</span><span class="n">x</span><span class="p">),</span> <span class="n">result1</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="n">result2</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">build_optimizer</span></code> is used in the following sections too, to rebuild an <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> with the same component configuration.</p>
-<p>To preserve reproducibility, recreate the SurrogateManager and AcquisitionFunction with the same configuration.
-The current API does not support passing an AcquisitionFunction as an argument to <code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>.</p>
+<p>To preserve reproducibility, recreate the <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> and <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code> with the same configuration for each run, and pass the same seed to <code class="docutils literal notranslate"><span class="pre">create_runtime</span></code>.
+<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code> does not take an acquisition function; pass it separately as the <code class="docutils literal notranslate"><span class="pre">acquisition</span></code> argument of <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> or the strategy.</p>
 </section>
-<section id="save-and-resume-a-checkpoint">
-<h2>Save and resume a checkpoint<a class="headerlink" href="#save-and-resume-a-checkpoint" title="Link to this heading">#</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">ctx</span></code> returned by <code class="docutils literal notranslate"><span class="pre">run()</span></code> can be saved to a single npz file with <code class="docutils literal notranslate"><span class="pre">ctx.save(path)</span></code>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">200</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="n">ctx</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="s2">&quot;checkpoint.npz&quot;</span><span class="p">)</span>
-</pre></div>
-</div>
-<p>Save at a step boundary: a state yielded by <code class="docutils literal notranslate"><span class="pre">iterate()</span></code>, a <code class="docutils literal notranslate"><span class="pre">GenerationEndEvent</span></code> or <code class="docutils literal notranslate"><span class="pre">RunEndEvent</span></code> callback (including <code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code>), or after <code class="docutils literal notranslate"><span class="pre">run()</span></code> returns. A run may end inside an open region; saving after it returns is supported when the state can be resumed. With asynchronous evaluation, a <code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code> run can reach its termination condition while true evaluations are still in flight inside a generation. The state returned by <code class="docutils literal notranslate"><span class="pre">run()</span></code> in that situation may not resume to the same result. Save at <code class="docutils literal notranslate"><span class="pre">GenerationEndEvent</span></code>, or save from a <code class="docutils literal notranslate"><span class="pre">RunEndEvent</span></code> callback instead. The runtime also accepts a suspended point while waiting for asynchronous evaluations when it can continue from that point. Saving from another callback or while a step is executing inside a <code class="docutils literal notranslate"><span class="pre">Repeat</span></code> or other region raises <code class="docutils literal notranslate"><span class="pre">CheckpointError</span></code>. A <code class="docutils literal notranslate"><span class="pre">RunEndEvent</span></code> callback can save when no planned requests are still waiting to be submitted; a plan with requests still waiting to be submitted is rejected. In that case, save at <code class="docutils literal notranslate"><span class="pre">GenerationEndEvent</span></code>, or save the state returned by <code class="docutils literal notranslate"><span class="pre">run()</span></code> if the run ended at a generation boundary. Pending asynchronous requests are supported only when every request can be reattached and the feedback accumulator matches those requests. A request whose callback or feedback update has started, or a pending component replacement made with <code class="docutils literal notranslate"><span class="pre">set_*()</span></code> or attribute assignment, also rejects the save. Pickle saving reports the evaluator type when that evaluator cannot be serialized; portable checkpoints do not contain the evaluator.
-With <code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code> and <code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code>, a state with pending evaluations cannot be resumed with the built-in <code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code>.
-Saving with a <code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code> that receives <code class="docutils literal notranslate"><span class="pre">GenerationEndEvent</span></code> allows resumption from a resumable generation boundary.</p>
-<p>A saved checkpoint can be loaded with <code class="docutils literal notranslate"><span class="pre">OptimizationState.load(path,</span> <span class="pre">problem)</span></code>, and passing it to <code class="docutils literal notranslate"><span class="pre">Optimizer.run_from(ctx)</span></code> resumes from where it left off.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span>
-
-<span class="n">loaded_ctx</span> <span class="o">=</span> <span class="n">OptimizationState</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">&quot;checkpoint.npz&quot;</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
-
-<span class="n">resumed_ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">600</span><span class="p">)</span><span class="o">.</span><span class="n">run_from</span><span class="p">(</span><span class="n">loaded_ctx</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">resumed_ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>  <span class="c1"># includes the evaluations from before saving</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">resumed_ctx</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;resumed&quot;</span><span class="p">])</span>  <span class="c1"># True</span>
-</pre></div>
-</div>
-<p><code class="docutils literal notranslate"><span class="pre">ctx.data[&quot;resumed&quot;]</span></code> is a flag set to <code class="docutils literal notranslate"><span class="pre">True</span></code> only on a context resumed via <code class="docutils literal notranslate"><span class="pre">run_from()</span></code>.</p>
-<p>From a callback such as <code class="docutils literal notranslate"><span class="pre">RunStartEvent</span></code>, it can be accessed as <code class="docutils literal notranslate"><span class="pre">event.ctx.data[&quot;resumed&quot;]</span></code>.</p>
-</section>
-<section id="save-checkpoints-automatically">
-<h2>Save checkpoints automatically<a class="headerlink" href="#save-checkpoints-automatically" title="Link to this heading">#</a></h2>
-<p>Passing <code class="docutils literal notranslate"><span class="pre">checkpoint_path</span></code> to <code class="docutils literal notranslate"><span class="pre">run()</span></code>/<code class="docutils literal notranslate"><span class="pre">iterate()</span></code> saves automatically every <code class="docutils literal notranslate"><span class="pre">checkpoint_interval</span></code> generations.</p>
-<p><code class="docutils literal notranslate"><span class="pre">checkpoint_path</span></code> is treated as a directory rather than a single file, and per-generation snapshots are created, named <code class="docutils literal notranslate"><span class="pre">checkpoint_{gen:06d}.npz</span></code>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">checkpoint_path</span><span class="o">=</span><span class="s2">&quot;checkpoints&quot;</span><span class="p">,</span> <span class="n">checkpoint_interval</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
-</pre></div>
-</div>
-<p>To resume, load the most recent snapshot in the directory.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-
-<span class="n">latest</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">&quot;checkpoints&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">&quot;checkpoint_*.npz&quot;</span><span class="p">))[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-<span class="n">loaded_ctx</span> <span class="o">=</span> <span class="n">OptimizationState</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">latest</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
-</pre></div>
-</div>
-<p>If you don’t want to leave snapshots behind after a successful run, specify <code class="docutils literal notranslate"><span class="pre">checkpoint_delete_on_success=True</span></code> (the directory itself is kept; only the files inside it are deleted).</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-    <span class="n">checkpoint_path</span><span class="o">=</span><span class="s2">&quot;checkpoints&quot;</span><span class="p">,</span>
-    <span class="n">checkpoint_interval</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
-    <span class="n">checkpoint_delete_on_success</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-<span class="p">)</span>
-</pre></div>
-</div>
-</section>
-<section id="save-in-pickle-format">
-<h2>Save in pickle format<a class="headerlink" href="#save-in-pickle-format" title="Link to this heading">#</a></h2>
-<p>npz saves only <code class="docutils literal notranslate"><span class="pre">ctx</span></code>, but pickle format can save the entire <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>, including the fitted surrogate parameters.
-Pickle also saves <code class="docutils literal notranslate"><span class="pre">Problem.eps_cv</span></code>.
-On resume, the search-side feasibility threshold comes from the handler: the default handler uses the pickled <code class="docutils literal notranslate"><span class="pre">Problem.eps_cv</span></code>, while an explicitly configured handler keeps its own threshold.
-A pickle that stores <code class="docutils literal notranslate"><span class="pre">Problem.eps_cv=1e-6</span></code> with the default handler resumes with a search-side threshold of <code class="docutils literal notranslate"><span class="pre">1e-6</span></code>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">optimizer</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">200</span><span class="p">)</span>
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="n">optimizer</span><span class="o">.</span><span class="n">save_pickle</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="s2">&quot;checkpoint.pkl&quot;</span><span class="p">)</span>
-
-<span class="n">loaded_optimizer</span><span class="p">,</span> <span class="n">loaded_ctx</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="o">.</span><span class="n">load_pickle</span><span class="p">(</span><span class="s2">&quot;checkpoint.pkl&quot;</span><span class="p">)</span>
-</pre></div>
-</div>
-<p>A <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> about the Python or library version may appear at runtime.</p>
-<p>An <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> containing objects that the standard <code class="docutils literal notranslate"><span class="pre">pickle</span></code> cannot serialize — such as a lambda used in <code class="docutils literal notranslate"><span class="pre">Termination</span></code> — cannot be pickle-saved.</p>
-</section>
-<section id="use-checkpointcallback-directly">
-<h2>Use CheckpointCallback directly<a class="headerlink" href="#use-checkpointcallback-directly" title="Link to this heading">#</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">checkpoint_path</span></code> argument of <code class="docutils literal notranslate"><span class="pre">run()</span></code> simply registers a <code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code> internally.</p>
-<p>To wire up the same behavior explicitly, register a <code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code> on <code class="docutils literal notranslate"><span class="pre">cbmanager</span></code>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">CheckpointCallback</span>
-
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span>
-<span class="n">callback</span> <span class="o">=</span> <span class="n">CheckpointCallback</span><span class="p">(</span><span class="s2">&quot;checkpoints&quot;</span><span class="p">,</span> <span class="n">interval</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="n">optimizer</span><span class="p">)</span>
-<span class="n">callback</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">optimizer</span><span class="o">.</span><span class="n">cbmanager</span><span class="p">)</span>
-
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-</pre></div>
-</div>
-<p>The <code class="docutils literal notranslate"><span class="pre">optimizer</span></code> argument is required when specifying <code class="docutils literal notranslate"><span class="pre">format=&quot;pickle&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">format=&quot;both&quot;</span></code>.</p>
+<section id="checkpoint-support-in-this-version">
+<h2>Checkpoint support in this version<a class="headerlink" href="#checkpoint-support-in-this-version" title="Link to this heading">#</a></h2>
+<p>The current runtime does not support saving or resuming a run.
+<code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code> is exported for compatibility but constructing it raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>, and <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> has no <code class="docutils literal notranslate"><span class="pre">save</span></code> or <code class="docutils literal notranslate"><span class="pre">load</span></code> method.
+<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> also has no <code class="docutils literal notranslate"><span class="pre">run_from</span></code> or <code class="docutils literal notranslate"><span class="pre">checkpoint_path</span></code> arguments.</p>
+<p>To rerun an experiment with the same configuration, rebuild the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> with the same component settings and create a new runtime with the same seed as shown above.
+<code class="docutils literal notranslate"><span class="pre">Result.history_series()</span></code> and the History channels recorded during a run remain available for analyzing a completed run; they are not a resume format.</p>
 </section>
 <section id="related-concepts-and-reference">
 <h2>Related concepts and reference<a class="headerlink" href="#related-concepts-and-reference" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.Optimizer.html#saealib.Optimizer" title="saealib.Optimizer"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Optimizer</span></code></a></p></li>
+<li><p><a class="reference internal" href="../api/_autosummary/saealib.Runtime.html#saealib.Runtime" title="saealib.Runtime"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Runtime</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.OptimizationState</span></code></p></li>
+<li><p><a class="reference internal" href="../api/_autosummary/saealib.Result.html#saealib.Result" title="saealib.Result"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Result</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.CheckpointCallback.html#saealib.CheckpointCallback" title="saealib.CheckpointCallback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.CheckpointCallback</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/highlevel.html#saealib.minimize" title="saealib.minimize"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.minimize()</span></code></a></p></li>
 </ul>
@@ -778,10 +714,7 @@ A pickle that stores <code class="docutils literal notranslate"><span class="pre
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reproduce-runs-with-a-random-seed">Reproduce runs with a random seed</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#save-and-resume-a-checkpoint">Save and resume a checkpoint</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#save-checkpoints-automatically">Save checkpoints automatically</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#save-in-pickle-format">Save in pickle format</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#use-checkpointcallback-directly">Use CheckpointCallback directly</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#checkpoint-support-in-this-version">Checkpoint support in this version</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#related-concepts-and-reference">Related concepts and reference</a></li>
 </ul>
   </nav></div>

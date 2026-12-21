@@ -16,8 +16,12 @@
 
 
    ~TrueOnlyFeedback.__init__
+   ~TrueOnlyFeedback.branch
    ~TrueOnlyFeedback.build
-   ~TrueOnlyFeedback.contract
+   ~TrueOnlyFeedback.check_problem
+   ~TrueOnlyFeedback.set_params
+   ~TrueOnlyFeedback.solve
+   ~TrueOnlyFeedback.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.TrueOnlyFeedback.__init__
 
 
+.. automethod:: saealib.TrueOnlyFeedback.branch
+
+
 .. automethod:: saealib.TrueOnlyFeedback.build
 
 
-.. automethod:: saealib.TrueOnlyFeedback.contract
+.. automethod:: saealib.TrueOnlyFeedback.check_problem
+
+
+.. automethod:: saealib.TrueOnlyFeedback.set_params
+
+
+.. automethod:: saealib.TrueOnlyFeedback.solve
+
+
+.. automethod:: saealib.TrueOnlyFeedback.take
 
 
 

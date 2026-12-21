@@ -16,8 +16,12 @@
 
 
    ~GenomeInitializer.__init__
-   ~GenomeInitializer.contract
-   ~GenomeInitializer.initialize
+   ~GenomeInitializer.branch
+   ~GenomeInitializer.check_problem
+   ~GenomeInitializer.initial_candidates
+   ~GenomeInitializer.set_params
+   ~GenomeInitializer.solve
+   ~GenomeInitializer.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.GenomeInitializer.__init__
 
 
-.. automethod:: saealib.GenomeInitializer.contract
+.. automethod:: saealib.GenomeInitializer.branch
 
 
-.. automethod:: saealib.GenomeInitializer.initialize
+.. automethod:: saealib.GenomeInitializer.check_problem
+
+
+.. automethod:: saealib.GenomeInitializer.initial_candidates
+
+
+.. automethod:: saealib.GenomeInitializer.set_params
+
+
+.. automethod:: saealib.GenomeInitializer.solve
+
+
+.. automethod:: saealib.GenomeInitializer.take
 
 
 

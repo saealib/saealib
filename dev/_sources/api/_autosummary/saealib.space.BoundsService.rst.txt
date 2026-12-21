@@ -1,0 +1,31 @@
+﻿saealib.space.BoundsService
+===========================
+
+.. currentmodule:: saealib.space
+
+.. autoclass:: BoundsService
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~BoundsService.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.space.BoundsService.__init__
+
+
+

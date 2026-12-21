@@ -32,12 +32,12 @@ There are two marker base classes between `Surrogate` and `predict()`.
 
 | Field | Content |
 |---|---|
-| `value` | The predicted value. Shape `(n_samples, n_obj)` |
-| `std` | Uncertainty (standard deviation). `None` for surrogates that don't provide it |
+| `channels` | Named `PredictionChannel` values; each channel holds `value` of shape `(n_samples, n_output)` and optional `std` |
 | `label` | Class labels, only present for classification models |
 | `metadata` | A `dict` holding implementation-specific auxiliary information, such as SHAP values |
+| `x` | Optional query points, shape `(n_samples, n_features)` |
 
-`value` and `std` are convenience properties for the objective channel.
+`value` and `std` are convenience properties for the `"objective"` channel; `SurrogatePrediction.objective(value, std=None)` builds a single-objective prediction.
 When a surrogate's prediction represents a quantity that isn't the objective value (such as a novelty score), this mechanism prevents contaminating things like pbest.
 Archive-based criteria such as `NoveltyAcquisition` instead receive candidate and archive design points directly.
 
@@ -127,7 +127,7 @@ base = RBFSurrogate(kernel=GaussianKernel())
 logged = base.with_post_fit(log_fit)
 ```
 
-`fn`'s signature is `fn(train_x, train_y, ctx) -> None`.
+`fn`'s signature is `fn(train_x, train_y, progress) -> None`, where `progress` is the decision counters or `None`.
 
 ## Implementing a custom Surrogate
 
@@ -153,7 +153,7 @@ class NearestNeighborSurrogate(RegressionSurrogate):
         dists = np.linalg.norm(self.train_x[None, :, :] - test_x[:, None, :], axis=2)
         nearest = dists.argmin(axis=1)
         value = self.train_y[nearest]
-        return SurrogatePrediction(value=value)
+        return SurrogatePrediction.objective(value)
 ```
 
 ## Uncertainty support table

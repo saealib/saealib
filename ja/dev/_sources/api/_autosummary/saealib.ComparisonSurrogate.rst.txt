@@ -16,11 +16,15 @@
 
 
    ~ComparisonSurrogate.__init__
-   ~ComparisonSurrogate.contract
+   ~ComparisonSurrogate.branch
+   ~ComparisonSurrogate.check_problem
    ~ComparisonSurrogate.fit
    ~ComparisonSurrogate.post_fit
    ~ComparisonSurrogate.predict
    ~ComparisonSurrogate.predict_proba
+   ~ComparisonSurrogate.set_params
+   ~ComparisonSurrogate.solve
+   ~ComparisonSurrogate.take
    ~ComparisonSurrogate.with_post_fit
 
 
@@ -34,7 +38,10 @@
 .. automethod:: saealib.ComparisonSurrogate.__init__
 
 
-.. automethod:: saealib.ComparisonSurrogate.contract
+.. automethod:: saealib.ComparisonSurrogate.branch
+
+
+.. automethod:: saealib.ComparisonSurrogate.check_problem
 
 
 .. automethod:: saealib.ComparisonSurrogate.fit
@@ -47,6 +54,15 @@
 
 
 .. automethod:: saealib.ComparisonSurrogate.predict_proba
+
+
+.. automethod:: saealib.ComparisonSurrogate.set_params
+
+
+.. automethod:: saealib.ComparisonSurrogate.solve
+
+
+.. automethod:: saealib.ComparisonSurrogate.take
 
 
 .. automethod:: saealib.ComparisonSurrogate.with_post_fit

@@ -17,9 +17,11 @@
 
    ~GA.__init__
    ~GA.ask
-   ~GA.contract
-   ~GA.create_pareto_archive
-   ~GA.get_required_attrs
+   ~GA.branch
+   ~GA.check_problem
+   ~GA.set_params
+   ~GA.solve
+   ~GA.take
    ~GA.tell
 
 
@@ -36,13 +38,19 @@
 .. automethod:: saealib.GA.ask
 
 
-.. automethod:: saealib.GA.contract
+.. automethod:: saealib.GA.branch
 
 
-.. automethod:: saealib.GA.create_pareto_archive
+.. automethod:: saealib.GA.check_problem
 
 
-.. automethod:: saealib.GA.get_required_attrs
+.. automethod:: saealib.GA.set_params
+
+
+.. automethod:: saealib.GA.solve
+
+
+.. automethod:: saealib.GA.take
 
 
 .. automethod:: saealib.GA.tell

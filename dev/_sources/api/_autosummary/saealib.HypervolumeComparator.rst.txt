@@ -16,12 +16,17 @@
 
 
    ~HypervolumeComparator.__init__
+   ~HypervolumeComparator.branch
+   ~HypervolumeComparator.check_problem
    ~HypervolumeComparator.compare
    ~HypervolumeComparator.compare_population
    ~HypervolumeComparator.get_required_attrs
    ~HypervolumeComparator.prepare_population
    ~HypervolumeComparator.rank_population
+   ~HypervolumeComparator.set_params
+   ~HypervolumeComparator.solve
    ~HypervolumeComparator.sort_population
+   ~HypervolumeComparator.take
 
 
 
@@ -32,6 +37,12 @@
 
 
 .. automethod:: saealib.HypervolumeComparator.__init__
+
+
+.. automethod:: saealib.HypervolumeComparator.branch
+
+
+.. automethod:: saealib.HypervolumeComparator.check_problem
 
 
 .. automethod:: saealib.HypervolumeComparator.compare
@@ -49,7 +60,16 @@
 .. automethod:: saealib.HypervolumeComparator.rank_population
 
 
+.. automethod:: saealib.HypervolumeComparator.set_params
+
+
+.. automethod:: saealib.HypervolumeComparator.solve
+
+
 .. automethod:: saealib.HypervolumeComparator.sort_population
+
+
+.. automethod:: saealib.HypervolumeComparator.take
 
 
 

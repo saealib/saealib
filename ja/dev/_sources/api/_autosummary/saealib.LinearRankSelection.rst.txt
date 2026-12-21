@@ -16,8 +16,12 @@
 
 
    ~LinearRankSelection.__init__
-   ~LinearRankSelection.contract
+   ~LinearRankSelection.branch
+   ~LinearRankSelection.check_problem
    ~LinearRankSelection.select
+   ~LinearRankSelection.set_params
+   ~LinearRankSelection.solve
+   ~LinearRankSelection.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.LinearRankSelection.__init__
 
 
-.. automethod:: saealib.LinearRankSelection.contract
+.. automethod:: saealib.LinearRankSelection.branch
+
+
+.. automethod:: saealib.LinearRankSelection.check_problem
 
 
 .. automethod:: saealib.LinearRankSelection.select
+
+
+.. automethod:: saealib.LinearRankSelection.set_params
+
+
+.. automethod:: saealib.LinearRankSelection.solve
+
+
+.. automethod:: saealib.LinearRankSelection.take
 
 
 

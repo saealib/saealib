@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -521,7 +521,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">Diagnostics and observation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -591,19 +590,20 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="acquisitionfunction">
 <h1>AcquisitionFunction<a class="headerlink" href="#acquisitionfunction" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">SurrogatePredictStage</span></code> passes a <a class="reference internal" href="surrogate.html"><span class="std std-doc">Surrogate</span></a>’s predictions to <code class="docutils literal notranslate"><span class="pre">AcquisitionStage</span></code>, which delegates scalar scoring to <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>.
-<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code> receives candidates, predictions, the archive, context, and prepared data, but it does not know the Surrogate’s internal implementation or the algorithm that produced the predictions.</p>
+<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p>A surrogate-assisted strategy passes a <a class="reference internal" href="surrogate.html"><span class="std std-doc">Surrogate</span></a>’s predictions and scores candidates with <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>.
+<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code> receives candidates, predictions, the archive, the decision’s counters, and prepared data, but it does not know the Surrogate’s internal implementation or the algorithm that produced the predictions.</p>
 <section id="acquisitionfunction-s-role">
 <h2>AcquisitionFunction’s role<a class="headerlink" href="#acquisitionfunction-s-role" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code> requires <code class="docutils literal notranslate"><span class="pre">evaluate(candidates_x,</span> <span class="pre">prediction,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">prepared=...,</span> <span class="pre">ctx)</span> <span class="pre">-&gt;</span> <span class="pre">AcquisitionResult</span></code>.
+<p><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code> requires <code class="docutils literal notranslate"><span class="pre">prepare(archive,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">progress)</span></code> and <code class="docutils literal notranslate"><span class="pre">evaluate(candidates_x,</span> <span class="pre">prediction,</span> <span class="pre">archive,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">prepared=...,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">AcquisitionResult</span></code>.
+<code class="docutils literal notranslate"><span class="pre">progress</span></code> is a <code class="docutils literal notranslate"><span class="pre">Progress</span></code> with the decision’s counters (step, evaluation count, decision count, generation), and <code class="docutils literal notranslate"><span class="pre">rng</span></code> is the generator the run bound to the component when the caller passes none.
 For pointwise criteria, the <code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code> convenience base class splits this into two methods.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">compute_reference(archive,</span> <span class="pre">rng=None)</span> <span class="pre">-&gt;</span> <span class="pre">Any</span></code></strong>: On <code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>, computes a reference value used for scoring (such as the current best value) from the archive.
 An acquisition function that doesn’t use a reference value may return <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">score(prediction,</span> <span class="pre">reference,</span> <span class="pre">rng=None)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code></strong>: On <code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>, computes a score from <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code> and the reference value.
 As with saealib’s overall convention, a higher score is better.</p>
-<p><code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code> receives no <code class="docutils literal notranslate"><span class="pre">ctx</span></code>, so a subclass that needs runtime state (such as <code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code>’s optional <code class="docutils literal notranslate"><span class="pre">beta_schedule</span></code>, which reads <code class="docutils literal notranslate"><span class="pre">ctx.decision_count</span></code>) overrides <code class="docutils literal notranslate"><span class="pre">prepare(archive,</span> <span class="pre">*,</span> <span class="pre">ctx)</span></code> directly instead; whatever it returns still flows into <code class="docutils literal notranslate"><span class="pre">score()</span></code> as <code class="docutils literal notranslate"><span class="pre">reference</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code> receives no <code class="docutils literal notranslate"><span class="pre">progress</span></code>, so a subclass that needs the decision’s counters (such as <code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code>’s optional <code class="docutils literal notranslate"><span class="pre">beta_schedule</span></code>, which reads <code class="docutils literal notranslate"><span class="pre">progress.decision_count</span></code>) overrides <code class="docutils literal notranslate"><span class="pre">prepare(archive,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">progress)</span></code> directly instead; whatever it returns still flows into <code class="docutils literal notranslate"><span class="pre">score()</span></code> as <code class="docutils literal notranslate"><span class="pre">reference</span></code>.</p>
 <p>The class attribute <code class="docutils literal notranslate"><span class="pre">requires_uncertainty:</span> <span class="pre">bool</span></code> indicates whether this acquisition function needs <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction.std</span></code> (uncertainty).
-<code class="docutils literal notranslate"><span class="pre">direction_sensitive:</span> <span class="pre">bool</span></code> (default <code class="docutils literal notranslate"><span class="pre">True</span></code>) indicates whether <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> automatically injects <code class="docutils literal notranslate"><span class="pre">problem.direction</span></code> into this acquisition function at the start of a run.
+<code class="docutils literal notranslate"><span class="pre">direction_sensitive:</span> <span class="pre">bool</span></code> (default <code class="docutils literal notranslate"><span class="pre">True</span></code>) indicates whether the runtime automatically injects the problem’s <code class="docutils literal notranslate"><span class="pre">direction</span></code> into this acquisition function.
 Acquisition functions with no notion of objective direction, such as feasibility probability, set <code class="docutils literal notranslate"><span class="pre">direction_sensitive</span> <span class="pre">=</span> <span class="pre">False</span></code> to disable this auto-injection.</p>
 </section>
 <section id="built-in-acquisitionfunctions">
@@ -681,7 +681,13 @@ This is because the magnitude of uncertainty or a feasibility probability has no
 <p><code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>/<code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code> are used paired with a classification or regression surrogate that predicts a constraint value <code class="docutils literal notranslate"><span class="pre">g</span></code>.
 The typical usage is to extract training data with <a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>’s <code class="docutils literal notranslate"><span class="pre">ConstraintObjectiveSet</span></code>, and combine it with the objective-side acquisition function (e.g. EI) via <code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>’s <code class="docutils literal notranslate"><span class="pre">product_combine</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">InequalityConstraint</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">InequalityConstraint</span><span class="p">,</span>
+    <span class="n">MeanPrediction</span><span class="p">,</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
+    <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">max_fe</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">CompositeAcquisition</span><span class="p">,</span>
     <span class="n">ExpectedImprovement</span><span class="p">,</span>
@@ -712,21 +718,21 @@ The typical usage is to extract training data with <a class="reference internal"
 <span class="n">gp_surrogate</span> <span class="o">=</span> <span class="n">SklearnGPRSurrogate</span><span class="p">()</span>
 <span class="n">gp_g1</span> <span class="o">=</span> <span class="n">SklearnGPRSurrogate</span><span class="p">()</span>
 <span class="n">gp_g2</span> <span class="o">=</span> <span class="n">SklearnGPRSurrogate</span><span class="p">()</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-
 <span class="n">ei_manager</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span><span class="n">gp_surrogate</span><span class="p">,</span> <span class="n">ArchiveObjectiveSet</span><span class="p">())</span>
 <span class="n">pof_manager</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span>
     <span class="n">PerObjectiveSurrogate</span><span class="p">([</span><span class="n">gp_g1</span><span class="p">,</span> <span class="n">gp_g2</span><span class="p">]),</span>
     <span class="n">ConstraintObjectiveSet</span><span class="p">(),</span>
 <span class="p">)</span>
-<span class="n">optimizer</span><span class="o">.</span><span class="n">set_surrogate_manager</span><span class="p">(</span>
-    <span class="n">CompositeSurrogateManager</span><span class="p">({</span><span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="n">ei_manager</span><span class="p">,</span> <span class="s2">&quot;feasibility&quot;</span><span class="p">:</span> <span class="n">pof_manager</span><span class="p">})</span>
-<span class="p">)</span>
-<span class="n">optimizer</span><span class="o">.</span><span class="n">set_acquisition</span><span class="p">(</span>
-    <span class="n">CompositeAcquisition</span><span class="p">(</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">surrogate</span><span class="o">=</span><span class="n">CompositeSurrogateManager</span><span class="p">(</span>
+        <span class="p">{</span><span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="n">ei_manager</span><span class="p">,</span> <span class="s2">&quot;feasibility&quot;</span><span class="p">:</span> <span class="n">pof_manager</span><span class="p">}</span>
+    <span class="p">),</span>
+    <span class="n">acquisition</span><span class="o">=</span><span class="n">CompositeAcquisition</span><span class="p">(</span>
         <span class="p">{</span><span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="n">ExpectedImprovement</span><span class="p">(),</span> <span class="s2">&quot;feasibility&quot;</span><span class="p">:</span> <span class="n">ProductOfFeasibility</span><span class="p">()},</span>
         <span class="n">product_combine</span><span class="p">,</span>
-    <span class="p">)</span>
+    <span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">10</span><span class="p">),</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -736,7 +742,7 @@ The typical usage is to extract training data with <a class="reference internal"
 <p>Some acquisition functions, such as <code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code>, can scalarize multi-objective predictions via the <code class="docutils literal notranslate"><span class="pre">weights</span></code> argument.
 Use a negative weight for objectives you want to minimize, e.g. <code class="docutils literal notranslate"><span class="pre">weights=np.array([-1.0])</span></code>.</p>
 <p>Specifying the <code class="docutils literal notranslate"><span class="pre">direction</span></code> argument produces a sign-only scalarization with no magnitude, and takes priority over <code class="docutils literal notranslate"><span class="pre">weights</span></code>.
-If <code class="docutils literal notranslate"><span class="pre">direction</span></code> isn’t specified explicitly, <code class="docutils literal notranslate"><span class="pre">problem.direction</span></code> is injected automatically at the start of a run (only for acquisition functions where <code class="docutils literal notranslate"><span class="pre">direction_sensitive</span></code> is <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p>
+If <code class="docutils literal notranslate"><span class="pre">direction</span></code> isn’t specified explicitly, the problem’s <code class="docutils literal notranslate"><span class="pre">direction</span></code> is injected automatically for acquisition functions where <code class="docutils literal notranslate"><span class="pre">direction_sensitive</span></code> is <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
 </section>
 <section id="implementing-a-custom-acquisitionfunction">
 <h2>Implementing a custom AcquisitionFunction<a class="headerlink" href="#implementing-a-custom-acquisitionfunction" title="Link to this heading">#</a></h2>
@@ -759,7 +765,7 @@ The following example is a simple acquisition function that gives a higher score
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span> <span class="o">-</span> <span class="n">m</span>
 </pre></div>
 </div>
-<p>Combine it by passing it to <code class="docutils literal notranslate"><span class="pre">Optimizer.set_acquisition()</span></code>.</p>
+<p>Combine it by passing it to <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">acquisition=ThresholdAcquisition())</span></code> or by replacing the acquisition child with <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p><code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code> checks uncertainty support per prediction channel. If an acquisition requires uncertainty and its matching surrogate does not provide it, validation reports an ERROR diagnostic.</p>
@@ -771,12 +777,14 @@ The following example is a simple acquisition function that gives a higher score
 <li><p><a class="reference internal" href="surrogate.html"><span class="std std-doc">Surrogate</span></a>: The source of <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>. See here also for the uncertainty-support table</p></li>
 <li><p><a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>: Provides predictions to <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code></p></li>
 <li><p><a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>: Constraint data extraction paired with <code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>/<code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code></p></li>
+<li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>: Places the acquisition in a strategy’s scored flow</p></li>
 </ul>
 </section>
 <section id="references">
 <h2>References<a class="headerlink" href="#references" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.AcquisitionFunction.html#saealib.AcquisitionFunction" title="saealib.AcquisitionFunction"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.AcquisitionFunction</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PointwiseAcquisition</span></code></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.MeanPrediction.html#saealib.MeanPrediction" title="saealib.MeanPrediction"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.MeanPrediction</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.ExpectedImprovement.html#saealib.ExpectedImprovement" title="saealib.ExpectedImprovement"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ExpectedImprovement</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.BatchExpectedImprovement.html#saealib.BatchExpectedImprovement" title="saealib.BatchExpectedImprovement"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.BatchExpectedImprovement</span></code></a></p></li>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Hook、Stage、Callbackを選ぶ &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>Hook、Controller、Callbackを選ぶ &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../_static/documentation_options.js?v=b586e378"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -66,7 +66,7 @@
     <link rel="index" title="索引" href="../genindex.html" />
     <link rel="search" title="検索" href="../search.html" />
     <link rel="next" title="高レベルAPIで最適化を実行する" href="highlevel_api.html" />
-    <link rel="prev" title="Optimizerを低レベルAPIで組み立てる" href="lowlevel_api.html" />
+    <link rel="prev" title="低レベルAPIでOptimizerを組み立てる" href="lowlevel_api.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="ja"/>
   <meta name="docsearch:version" content="" />
@@ -495,8 +495,8 @@
 </ul>
 <ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="component_swap.html">ビルトインコンポーネントを選んで差し替える</a></li>
-<li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">Optimizerを低レベルAPIで組み立てる</a></li>
-<li class="toctree-l1 current active"><a class="current reference internal" href="#">Hook、Stage、Callbackを選ぶ</a></li>
+<li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">低レベルAPIでOptimizerを組み立てる</a></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">Hook、Controller、Callbackを選ぶ</a></li>
 <li class="toctree-l1"><a class="reference internal" href="highlevel_api.html">高レベルAPIで最適化を実行する</a></li>
 <li class="toctree-l1"><a class="reference internal" href="custom_components.html">既存の契約に独自Componentを追加する</a></li>
 </ul>
@@ -542,7 +542,7 @@
     
     <li class="breadcrumb-item"><a href="index.html" class="nav-link">チュートリアル</a></li>
     
-    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Hook、Stage、Callbackを選ぶ</span></li>
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Hook、Controller、Callbackを選ぶ</span></li>
   </ul>
 </nav>
 </div>
@@ -559,14 +559,14 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <section class="tex2jax_ignore mathjax_ignore" id="hookstagecallback">
-<h1>Hook、Stage、Callbackを選ぶ<a class="headerlink" href="#hookstagecallback" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>前提は、既存の実行経路に観測や後処理を追加したいことです。</p>
+  <section class="tex2jax_ignore mathjax_ignore" id="hookcontrollercallback">
+<h1>Hook、Controller、Callbackを選ぶ<a class="headerlink" href="#hookcontrollercallback" title="Link to this heading">#</a></h1>
+<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>前提は、既存の実行経路に観測、後処理、構成変更を追加したいことです。</p>
 <div class="tip admonition">
 <p class="admonition-title">このページでできるようになること</p>
-<p>このページを終えると、データを変更するHook、実行単位を置き換えるStage、観測するCallbackを区別できます。</p>
+<p>このページを終えると、データを変更するHook、コミットポイントで構成を変更するController、イベントを観測するCallbackを区別できます。</p>
 </div>
-<p>構成要素の索引は <a class="reference internal" href="../concepts/index.html"><span class="std std-doc">最適化の構成要素</span></a> で、独自の契約が必要なら <a class="reference internal" href="custom_components.html"><span class="std std-doc">独自Component</span></a> に進みます。</p>
+<p>構成要素の索引は<a class="reference internal" href="../concepts/index.html"><span class="std std-doc">最適化の構成要素</span></a>で、独自のロールが必要なら<a class="reference internal" href="custom_components.html"><span class="std std-doc">独自Component</span></a>に進みます。</p>
 <section id="id1">
 <h2>境界を比較する<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="table">
@@ -587,20 +587,26 @@
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">with_post_fit</span></code></p></td>
 <td><p>Surrogateのfit後に処理する</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">fit()</span></code> の後</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">fit()</span></code>の後</p></td>
 <td><p>Hookの処理でモデルや外部状態を更新できる</p></td>
 <td><p>fit記録、モデル後処理</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Stage</span></code></p></td>
-<td><p>互換実行単位を実装または置換する</p></td>
-<td><p>Pipeline内のStage位置</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> を返して状態を更新できる</p></td>
-<td><p>世代処理の追加、Stage差替え</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Controller</span></code> / <code class="docutils literal notranslate"><span class="pre">runtime.request</span></code></p></td>
+<td><p>観測からパラメータやコンポーネントを変更する</p></td>
+<td><p>次のコミットポイント</p></td>
+<td><p>検証済みの<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>/<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>コマンドを適用する</p></td>
+<td><p>実行中のコンポーネントやパラメータの切り替え</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Transition</span></code></p></td>
+<td><p>置換時に処理を追加する</p></td>
+<td><p>置換のコミットポイント</p></td>
+<td><p>コレクションの列を準備し、真の評価を要求できる</p></td>
+<td><p>列の整合と置換時の評価</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code></p></td>
 <td><p>イベントを観測する</p></td>
 <td><p>登録したEventの発火時</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">event.ctx</span></code> は読み取り用で、Pipeline入力の置換には使わない</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">event.ctx</span></code>は読み取り用で、実行入力の置換には使わない</p></td>
 <td><p>ログ、履歴、条件判断</p></td>
 </tr>
 </tbody>
@@ -609,9 +615,9 @@
 </section>
 <section id="hook">
 <h2>Hookでデータを変更する<a class="headerlink" href="#hook" title="Link to this heading">#</a></h2>
-<p>Operatorの候補配列を実際に変えるなら、<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code> ではなく <code class="docutils literal notranslate"><span class="pre">with_post()</span></code> を使います。 <code class="docutils literal notranslate"><span class="pre">with_post()</span></code> は元のインスタンスを変更せず、Hookを追加したコピーを返します。</p>
+<p>Operatorの候補配列を実際に変えるなら、<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>ではなく<code class="docutils literal notranslate"><span class="pre">with_post()</span></code>を使います。<code class="docutils literal notranslate"><span class="pre">with_post()</span></code>は元のインスタンスを変更せず、Hookを追加したコピーを返します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">snap_to_grid</span><span class="p">(</span><span class="n">offspring</span><span class="p">,</span> <span class="n">parents</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
@@ -621,31 +627,59 @@
 <span class="n">mutation</span> <span class="o">=</span> <span class="n">MutationUniform</span><span class="p">(</span><span class="mf">0.3</span><span class="p">)</span><span class="o">.</span><span class="n">with_post</span><span class="p">(</span><span class="n">snap_to_grid</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>Surrogateのfit後処理は、<code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">ctx)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code> を <code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code> に渡します。 このHookを使う具体的な契約は <a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogateの概念</span></a> を参照してください。</p>
-<p>コンポーネント側の文脈依存フック（<code class="docutils literal notranslate"><span class="pre">ParentSelection.select</span></code>、<code class="docutils literal notranslate"><span class="pre">SurvivorSelection.select</span></code>、<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code>、<code class="docutils literal notranslate"><span class="pre">FeedbackBuilder.build</span></code>、<code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code>、<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.prepare</span></code>/<code class="docutils literal notranslate"><span class="pre">evaluate</span></code>、<code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code>）は、末尾のキーワード専用・必須引数 <code class="docutils literal notranslate"><span class="pre">ctx</span></code>（型は <code class="docutils literal notranslate"><span class="pre">OptimizationState</span> <span class="pre">|</span> <span class="pre">None</span></code>）という共通の引数規則に従います。 規則の詳細と独自実装での宣言方法は <a class="reference internal" href="../concepts/extension_guidelines.html"><span class="std std-doc">拡張ガイドライン</span></a> を参照してください。</p>
+<p>Surrogateのfit後処理は、<code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code>を<code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code>に渡します。このHookを使う具体的な契約は<a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogateの概念</span></a>を参照してください。</p>
+<p>選択は、借用する末尾のキーワード専用・必須引数<code class="docutils literal notranslate"><span class="pre">comparator</span></code>と、runが束縛した生成器を既定値とする<code class="docutils literal notranslate"><span class="pre">rng</span></code>を受け取ります。
+獲得関数は、runが束縛した生成器を既定値とする<code class="docutils literal notranslate"><span class="pre">rng</span></code>と、その判断のカウンターを運ぶキーワード専用・必須引数<code class="docutils literal notranslate"><span class="pre">progress</span></code>を受け取ります。
+フィードバックビルダーは、runの集団と比較器をキーワード専用・必須引数として借用します。
+文脈依存のコンポーネント引数（<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code>、<code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code>、<code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code>）はそれぞれ名前付きキーワード引数を持つため、上書き前に基底クラスのシグネチャを確認します。
+規則の詳細と独自実装での宣言方法は<a class="reference internal" href="../concepts/extension_guidelines.html"><span class="std std-doc">拡張ガイドライン</span></a>を参照してください。</p>
 </section>
-<section id="stage">
-<h2>Stageで実行単位を置き換える<a class="headerlink" href="#stage" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Stage</span></code> は <code class="docutils literal notranslate"><span class="pre">execute(state)</span> <span class="pre">-&gt;</span> <span class="pre">state</span></code> の互換性用境界です。 状態を更新するときは <code class="docutils literal notranslate"><span class="pre">state.replace()</span></code> で新しいStateを返します。 構造化FrameworkのComponentやCompilerを直接実装する境界ではないため、それが必要なら <a class="reference internal" href="../framework/extensions.html"><span class="std std-doc">フレームワーク拡張</span></a> を参照します。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Stage</span>
+<section id="id2">
+<h2>コミットポイントで構成を変更する<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
+<p>パラメータやコンポーネントを変更するには<code class="docutils literal notranslate"><span class="pre">Controller</span></code>または<code class="docutils literal notranslate"><span class="pre">runtime.request()</span></code>を使います。
+変更は予約され、次のコミットポイントで適用されます。結び付け済みコンポーネントの属性への直接書き込みは拒否されます。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">FixedSchedule</span><span class="p">,</span>
+    <span class="n">LHSInitializer</span><span class="p">,</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
+    <span class="n">PSO</span><span class="p">,</span>
+    <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">ReplaceComponent</span><span class="p">,</span>
+    <span class="n">max_fe</span><span class="p">,</span>
+<span class="p">)</span>
 
-
-<span class="k">class</span><span class="w"> </span><span class="nc">LogGenerationStage</span><span class="p">(</span><span class="n">Stage</span><span class="p">):</span>
-    <span class="n">name</span> <span class="o">=</span> <span class="s2">&quot;log_generation&quot;</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">execute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">):</span>
-        <span class="nb">print</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">gen</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">state</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">add_controller</span><span class="p">(</span>
+        <span class="n">FixedSchedule</span><span class="p">({</span><span class="mi">1</span><span class="p">:</span> <span class="p">[</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">&quot;strategy.algorithm&quot;</span><span class="p">,</span> <span class="n">PSO</span><span class="p">())]})</span>
+    <span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>Pipelineの構成とStageの契約は <a class="reference internal" href="../concepts/observation_and_state/stage.html"><span class="std std-doc">Stageの概念</span></a> に委ねます。</p>
+<p>コントローラーは<code class="docutils literal notranslate"><span class="pre">SetParameter(position,</span> <span class="pre">name,</span> <span class="pre">value)</span></code>または<code class="docutils literal notranslate"><span class="pre">ReplaceComponent(position,</span> <span class="pre">component,</span> <span class="pre">transition=None)</span></code>コマンドを返します。
+コンポーネントの位置は<code class="docutils literal notranslate"><span class="pre">Optimizer.describe()</span></code>で確認します。
+置換時の列変更や真の評価要求は<code class="docutils literal notranslate"><span class="pre">Transition</span></code>に置きます。<a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a>と<a class="reference internal" href="../concepts/extension_guidelines.html"><span class="std std-doc">拡張ガイドライン</span></a>を参照してください。</p>
 </section>
 <section id="callback">
 <h2>Callbackで観測する<a class="headerlink" href="#callback" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">CallbackManager.register()</span></code> は、Event型と <code class="docutils literal notranslate"><span class="pre">event</span></code> を受け取る関数を登録します。 ハンドラから読む <code class="docutils literal notranslate"><span class="pre">event.ctx</span></code> は、世代や評価回数などの公開された読み取り境界です。</p>
+<p><code class="docutils literal notranslate"><span class="pre">runtime.callbacks.register()</span></code>は、Event型と<code class="docutils literal notranslate"><span class="pre">event</span></code>を受け取る関数を登録します。ハンドラーから読む<code class="docutils literal notranslate"><span class="pre">event.ctx</span></code>は、世代や評価回数などの公開された読み取り境界です。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationEndEvent</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">LHSInitializer</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">objective</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
@@ -660,7 +694,11 @@
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+<span class="p">)</span>
 
 <span class="n">history</span> <span class="o">=</span> <span class="p">[]</span>
 
@@ -669,18 +707,22 @@
     <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">event</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="p">,</span> <span class="n">event</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">))</span>
 
 
-<span class="n">optimizer</span><span class="o">.</span><span class="n">cbmanager</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">record</span><span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">record</span><span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">history</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>候補配列を差し替える、または状態を書き換える処理はCallbackの責務ではありません。 Callbackはイベントの観測、ログ、履歴の記録に使います。</p>
-<p>独自Componentの契約を実装する必要があるときは <a class="reference internal" href="custom_components.html"><span class="std std-doc">独自Component</span></a> を使い、契約やRuntimeそのものを変更するときは <a class="reference internal" href="../framework/extensions.html"><span class="std std-doc">フレームワーク拡張</span></a> を参照してください。</p>
+<p>候補配列を差し替える、または状態を書き換える処理はCallbackの責務ではありません。
+Callbackはイベントの観測、ログ、履歴の記録に使います。</p>
+<p>独自コンポーネントのロールを実装する必要があるときは<a class="reference internal" href="custom_components.html"><span class="std std-doc">独自Component</span></a>を使い、コントローラーや遷移を追加するときは<a class="reference internal" href="../framework/extensions.html"><span class="std std-doc">フレームワーク拡張</span></a>を参照してください。</p>
 </section>
 <section id="conceptreference">
 <h2>関連するConceptとReference<a class="headerlink" href="#conceptreference" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../concepts/observation_and_state/callbacks.html"><span class="std std-doc">Callbackの概念</span></a></p></li>
 <li><p><a class="reference internal" href="../concepts/extension_guidelines.html"><span class="std std-doc">拡張方針</span></a></p></li>
-<li><p><a class="reference internal" href="../api/stages.html"><span class="std std-doc">Stageリファレンス</span></a></p></li>
+<li><p><a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a></p></li>
 <li><p><a class="reference internal" href="../api/callbacks.html"><span class="std std-doc">Callbackリファレンス</span></a></p></li>
 </ul>
 </section>
@@ -702,7 +744,7 @@
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">前へ</p>
-        <p class="prev-next-title">Optimizerを低レベルAPIで組み立てる</p>
+        <p class="prev-next-title">低レベルAPIでOptimizerを組み立てる</p>
       </div>
     </a>
     <a class="right-next"
@@ -735,7 +777,7 @@
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">境界を比較する</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hook">Hookでデータを変更する</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#stage">Stageで実行単位を置き換える</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">コミットポイントで構成を変更する</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#callback">Callbackで観測する</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#conceptreference">関連するConceptとReference</a></li>
 </ul>

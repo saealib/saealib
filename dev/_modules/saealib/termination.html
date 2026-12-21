@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.termination &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>saealib.termination &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -967,21 +967,21 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">operator</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">partial</span><span class="p">,</span> <span class="n">reduce</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">reduce</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span> <span class="k">as</span> <span class="n">_Any</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.contracts</span><span class="w"> </span><span class="kn">import</span> <span class="n">ComponentContract</span><span class="p">,</span> <span class="n">StateContract</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core.state</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">ARCHIVES_MAIN</span><span class="p">,</span>
-    <span class="n">EVALUATIONS_COUNT</span><span class="p">,</span>
-    <span class="n">RUNTIME_GENERATION</span><span class="p">,</span>
-    <span class="n">RUNTIME_STEP</span><span class="p">,</span>
-<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span> <span class="k">as</span> <span class="n">_Component</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.parameters</span><span class="w"> </span><span class="kn">import</span> <span class="n">runtime_parameters</span> <span class="k">as</span> <span class="n">_runtime_parameters</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.roles</span><span class="w"> </span><span class="kn">import</span> <span class="n">ParameterSpec</span> <span class="k">as</span> <span class="n">_ParameterSpec</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.roles</span><span class="w"> </span><span class="kn">import</span> <span class="n">Role</span> <span class="k">as</span> <span class="n">_Role</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.roles</span><span class="w"> </span><span class="kn">import</span> <span class="n">RoleMethod</span> <span class="k">as</span> <span class="n">_RoleMethod</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.roles</span><span class="w"> </span><span class="kn">import</span> <span class="n">register_role</span> <span class="k">as</span> <span class="n">_register_role</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span><span class="p">,</span> <span class="n">to_spec</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.observation</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span>
 
 
 <span class="c1">#: Type alias for a plain termination condition function.</span>
@@ -990,10 +990,33 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: :class:`TerminationCondition` is, and wrapped automatically when composed.</span>
 <span class="n">ConditionFunc</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="s2">&quot;OptimizationState&quot;</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span>
 
+<span class="n">_TERMINATION_ROLE</span> <span class="o">=</span> <span class="n">_Role</span><span class="p">(</span>
+    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;termination&quot;</span><span class="p">,</span>
+    <span class="n">methods</span><span class="o">=</span><span class="p">(</span>
+        <span class="n">_RoleMethod</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;is_terminated&quot;</span><span class="p">,</span>
+            <span class="n">parameters</span><span class="o">=</span><span class="p">(</span><span class="n">_ParameterSpec</span><span class="p">(</span><span class="s2">&quot;state&quot;</span><span class="p">),),</span>
+            <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;whether the run should stop&quot;</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fe_reached</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">fe</span> <span class="o">&gt;=</span> <span class="n">value</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_gen_reached</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">gen</span> <span class="o">&gt;=</span> <span class="n">value</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_steps_reached</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">step</span> <span class="o">&gt;=</span> <span class="n">value</span>
+
 
 <div class="viewcode-block" id="TerminationCondition">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.TerminationCondition.html#saealib.TerminationCondition">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">TerminationCondition</span><span class="p">:</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">TerminationCondition</span><span class="p">(</span><span class="n">_Component</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    Composable termination condition.</span>
 
@@ -1008,6 +1031,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    wrapped automatically. Reflected operators (``__ror__`` / ``__rand__``)</span>
 <span class="sd">    let a plain callable appear on the left-hand side as well.</span>
 
+<span class="sd">    Every condition is a component: the built-in factories return conditions</span>
+<span class="sd">    that hold their threshold as a runtime parameter, and the operator results</span>
+<span class="sd">    hold their operands as child components. A run places them in its component</span>
+<span class="sd">    tree and evaluates them through :meth:`is_terminated`.</span>
+
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    func : Callable[[OptimizationState], bool]</span>
@@ -1017,6 +1045,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Defaults to ``func.__qualname__`` when available.</span>
 <span class="sd">    doc : str, optional</span>
 <span class="sd">        Docstring for the wrapped condition. Defaults to ``func.__doc__``.</span>
+<span class="sd">    spec : dict, optional</span>
+<span class="sd">        Recorded registry spec of the wrapped condition, when a factory built it.</span>
 
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
@@ -1052,9 +1082,15 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">resolved_doc</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="vm">__doc__</span> <span class="o">=</span> <span class="n">resolved_doc</span>
         <span class="c1"># Registry.to_spec() reads this instead of reflecting the constructor</span>
-        <span class="c1"># (``func`` is a closure/partial and cannot be serialized generically).</span>
-        <span class="c1"># ``None`` for compositions (|, &amp;, ~) and raw callables not built via</span>
-        <span class="c1"># a registered factory (max_fe, max_gen, f_target, stalled).</span>
+        <span class="c1"># (``func`` is an arbitrary callable and cannot be serialized</span>
+        <span class="c1"># generically). A factory-built condition overrides it with a property</span>
+        <span class="c1"># derived from its threshold attributes. A callable that has a</span>
+        <span class="c1"># registry spec records it here, so ``Termination(fn)`` serializes.</span>
+        <span class="k">if</span> <span class="n">spec</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">spec</span> <span class="o">=</span> <span class="n">to_spec</span><span class="p">(</span><span class="n">func</span><span class="p">)</span>
+            <span class="k">except</span> <span class="n">ValidationError</span><span class="p">:</span>
+                <span class="n">spec</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_registry_spec</span> <span class="o">=</span> <span class="n">spec</span></div>
 
 
@@ -1065,18 +1101,21 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">TerminationCondition</span><span class="p">(</span><span class="n">cond</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate the wrapped condition against ``ctx``.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_func</span><span class="p">(</span><span class="n">ctx</span><span class="p">))</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate the condition against ``ctx``.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">is_terminated</span><span class="p">(</span><span class="n">ctx</span><span class="p">))</span>
+
+<div class="viewcode-block" id="TerminationCondition.is_terminated">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.TerminationCondition.html#saealib.TerminationCondition.is_terminated">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_terminated</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether the wrapped callable asks the run to stop.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_func</span><span class="p">(</span><span class="n">state</span><span class="p">))</span></div>
+
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__or__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">:</span> <span class="n">ConditionFunc</span> <span class="o">|</span> <span class="n">TerminationCondition</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TerminationCondition</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Compose with OR: terminate when either condition is met.&quot;&quot;&quot;</span>
-        <span class="n">other</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_coerce</span><span class="p">(</span><span class="n">other</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">TerminationCondition</span><span class="p">(</span>
-            <span class="k">lambda</span> <span class="n">ctx</span><span class="p">:</span> <span class="bp">self</span><span class="p">(</span><span class="n">ctx</span><span class="p">)</span> <span class="ow">or</span> <span class="n">other</span><span class="p">(</span><span class="n">ctx</span><span class="p">),</span>
-            <span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__qualname__</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="n">other</span><span class="o">.</span><span class="vm">__qualname__</span><span class="si">}</span><span class="s2">)&quot;</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">_OrCondition</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_coerce</span><span class="p">(</span><span class="n">other</span><span class="p">))</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__ror__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">:</span> <span class="n">ConditionFunc</span> <span class="o">|</span> <span class="n">TerminationCondition</span>
@@ -1088,11 +1127,7 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">:</span> <span class="n">ConditionFunc</span> <span class="o">|</span> <span class="n">TerminationCondition</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TerminationCondition</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Compose with AND: terminate when both conditions are met.&quot;&quot;&quot;</span>
-        <span class="n">other</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_coerce</span><span class="p">(</span><span class="n">other</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">TerminationCondition</span><span class="p">(</span>
-            <span class="k">lambda</span> <span class="n">ctx</span><span class="p">:</span> <span class="bp">self</span><span class="p">(</span><span class="n">ctx</span><span class="p">)</span> <span class="ow">and</span> <span class="n">other</span><span class="p">(</span><span class="n">ctx</span><span class="p">),</span>
-            <span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__qualname__</span><span class="si">}</span><span class="s2"> &amp; </span><span class="si">{</span><span class="n">other</span><span class="o">.</span><span class="vm">__qualname__</span><span class="si">}</span><span class="s2">)&quot;</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">_AndCondition</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_coerce</span><span class="p">(</span><span class="n">other</span><span class="p">))</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__rand__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">:</span> <span class="n">ConditionFunc</span> <span class="o">|</span> <span class="n">TerminationCondition</span>
@@ -1102,10 +1137,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__invert__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TerminationCondition</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Negate the condition with NOT.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="n">TerminationCondition</span><span class="p">(</span>
-            <span class="k">lambda</span> <span class="n">ctx</span><span class="p">:</span> <span class="ow">not</span> <span class="bp">self</span><span class="p">(</span><span class="n">ctx</span><span class="p">),</span>
-            <span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;~</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__qualname__</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">_NotCondition</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a readable representation including the condition name.&quot;&quot;&quot;</span>
@@ -1113,10 +1145,118 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="n">_register_role</span><span class="p">(</span><span class="n">TerminationCondition</span><span class="p">,</span> <span class="n">_TERMINATION_ROLE</span><span class="p">)</span>
+
+
+<span class="nd">@_runtime_parameters</span><span class="p">(</span><span class="s2">&quot;value&quot;</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">_MaxFe</span><span class="p">(</span><span class="n">TerminationCondition</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Stop when the evaluation count reaches ``value``.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="n">value</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__qualname__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;max_fe(</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">)&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__doc__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;Terminate when fe &gt;= </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">.&quot;</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_registry_spec</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">_Any</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;max_fe&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">}}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_terminated</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_fe_reached</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">))</span>
+
+
+<span class="nd">@_runtime_parameters</span><span class="p">(</span><span class="s2">&quot;value&quot;</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">_MaxGen</span><span class="p">(</span><span class="n">TerminationCondition</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Stop when the generation count reaches ``value``.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="n">value</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__qualname__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;max_gen(</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">)&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__doc__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;Terminate when gen &gt;= </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">.&quot;</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_registry_spec</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">_Any</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;max_gen&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">}}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_terminated</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_gen_reached</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">))</span>
+
+
+<span class="nd">@_runtime_parameters</span><span class="p">(</span><span class="s2">&quot;value&quot;</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">_MaxSteps</span><span class="p">(</span><span class="n">TerminationCondition</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Stop when the completed flow count reaches ``value``.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="n">value</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__qualname__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;max_steps(</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">)&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__doc__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;Terminate when step &gt;= </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">.&quot;</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_registry_spec</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">_Any</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;max_steps&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">}}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_terminated</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_steps_reached</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">))</span>
+
+
+<span class="nd">@_runtime_parameters</span><span class="p">(</span><span class="s2">&quot;value&quot;</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">_FTarget</span><span class="p">(</span><span class="n">TerminationCondition</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Stop when the best objective in the archive reaches ``value``.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="n">value</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__qualname__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;f_target(</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">)&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__doc__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;Terminate when the best objective reaches </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">.&quot;</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_registry_spec</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">_Any</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;f_target&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">}}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_terminated</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">f</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="n">direction</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">direction</span>
+        <span class="c1"># Work in score space (higher is better) so a single comparison covers</span>
+        <span class="c1"># both minimization and maximization.</span>
+        <span class="n">best_score</span> <span class="o">=</span> <span class="nb">float</span><span class="p">((</span><span class="n">f</span> <span class="o">@</span> <span class="n">direction</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">best_score</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">value</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">direction</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+
+
+<span class="nd">@_runtime_parameters</span><span class="p">(</span><span class="s2">&quot;window&quot;</span><span class="p">,</span> <span class="s2">&quot;tol&quot;</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">_Stalled</span><span class="p">(</span><span class="n">TerminationCondition</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Stop after ``window`` generations without an improvement above ``tol``.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">window</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">tol</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-8</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">window</span> <span class="o">=</span> <span class="n">window</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">tol</span> <span class="o">=</span> <span class="n">tol</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_best</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_stall_gen</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__qualname__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;stalled(</span><span class="si">{</span><span class="n">window</span><span class="si">}</span><span class="s2">)&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__doc__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;Terminate after </span><span class="si">{</span><span class="n">window</span><span class="si">}</span><span class="s2"> generations without improvement.&quot;</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_registry_spec</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">_Any</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;stalled&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;window&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="p">,</span> <span class="s2">&quot;tol&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">tol</span><span class="p">}}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_terminated</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">f</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="n">best_score</span> <span class="o">=</span> <span class="nb">float</span><span class="p">((</span><span class="n">f</span> <span class="o">@</span> <span class="n">state</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_best</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">best_score</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">_best</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">tol</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_best</span> <span class="o">=</span> <span class="n">best_score</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_stall_gen</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">gen</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="n">stall_gen</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stall_gen</span>
+        <span class="k">assert</span> <span class="n">stall_gen</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">((</span><span class="n">state</span><span class="o">.</span><span class="n">gen</span> <span class="o">-</span> <span class="n">stall_gen</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="Termination">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.Termination.html#saealib.Termination">[docs]</a>
 <span class="nd">@register</span><span class="p">()</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">Termination</span><span class="p">:</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Termination</span><span class="p">(</span><span class="n">_Component</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    Termination class to determine when to stop the optimization process.</span>
 
@@ -1124,6 +1264,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    an ``OptimizationState`` and returns ``True`` when the process</span>
 <span class="sd">    should terminate. The optimization stops when **any** condition</span>
 <span class="sd">    evaluates to ``True``.</span>
+
+<span class="sd">    The conditions are the component&#39;s children, in the order they were given;</span>
+<span class="sd">    the run evaluates them left to right and stops at the first one that holds.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1163,55 +1306,17 @@ window.runMermaid = runMermaid;</script>
                     <span class="s2">&quot;Termination condition must be callable, &quot;</span>
                     <span class="sa">f</span><span class="s2">&quot;got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">cond</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.&quot;</span>
                 <span class="p">)</span>
-        <span class="c1"># Kept alongside the composed condition below so Registry.to_spec()</span>
-        <span class="c1"># can serialize each original condition (see TerminationCondition.spec).</span>
+        <span class="c1"># The only place the children are stored, so Registry.to_spec() can</span>
+        <span class="c1"># serialize each original condition and the tree places them once.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">conditions</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">TerminationCondition</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
             <span class="n">TerminationCondition</span><span class="o">.</span><span class="n">_coerce</span><span class="p">(</span><span class="n">cond</span><span class="p">)</span> <span class="k">for</span> <span class="n">cond</span> <span class="ow">in</span> <span class="n">conditions</span>
-        <span class="p">)</span>
-        <span class="c1"># Combine all conditions with OR into a single composed</span>
-        <span class="c1"># ``TerminationCondition``, which is the sole source of truth used by</span>
-        <span class="c1"># ``is_terminated``.</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_condition</span><span class="p">:</span> <span class="n">TerminationCondition</span> <span class="o">=</span> <span class="n">reduce</span><span class="p">(</span><span class="n">operator</span><span class="o">.</span><span class="n">or_</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">conditions</span><span class="p">)</span></div>
+        <span class="p">)</span></div>
 
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">condition</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TerminationCondition</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the composed termination condition (read-only).&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_condition</span>
-
-<div class="viewcode-block" id="Termination.contract">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.Termination.html#saealib.Termination.contract">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the termination contract inferred from registered conditions.&quot;&quot;&quot;</span>
-        <span class="n">state_keys</span> <span class="o">=</span> <span class="p">{</span>
-            <span class="s2">&quot;max_fe&quot;</span><span class="p">:</span> <span class="p">(</span><span class="n">EVALUATIONS_COUNT</span><span class="p">,),</span>
-            <span class="s2">&quot;max_gen&quot;</span><span class="p">:</span> <span class="p">(</span><span class="n">RUNTIME_GENERATION</span><span class="p">,),</span>
-            <span class="s2">&quot;max_steps&quot;</span><span class="p">:</span> <span class="p">(</span><span class="n">RUNTIME_STEP</span><span class="p">,),</span>
-            <span class="s2">&quot;f_target&quot;</span><span class="p">:</span> <span class="p">(</span><span class="n">ARCHIVES_MAIN</span><span class="p">,),</span>
-            <span class="s2">&quot;stalled&quot;</span><span class="p">:</span> <span class="p">(</span><span class="n">ARCHIVES_MAIN</span><span class="p">,</span> <span class="n">RUNTIME_GENERATION</span><span class="p">),</span>
-        <span class="p">}</span>
-        <span class="n">conservative</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">EVALUATIONS_COUNT</span><span class="p">,</span>
-            <span class="n">RUNTIME_GENERATION</span><span class="p">,</span>
-            <span class="n">RUNTIME_STEP</span><span class="p">,</span>
-            <span class="n">ARCHIVES_MAIN</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="n">reads</span><span class="p">:</span> <span class="nb">list</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="n">reads_enumerable</span> <span class="o">=</span> <span class="kc">True</span>
-        <span class="k">for</span> <span class="n">condition</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">conditions</span><span class="p">:</span>
-            <span class="n">spec</span> <span class="o">=</span> <span class="n">condition</span><span class="o">.</span><span class="n">_registry_spec</span>
-            <span class="n">condition_reads</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="n">state_keys</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;type&quot;</span><span class="p">))</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
-            <span class="p">)</span>
-            <span class="n">reads</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">conservative</span> <span class="k">if</span> <span class="n">condition_reads</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">condition_reads</span><span class="p">)</span>
-            <span class="n">reads_enumerable</span> <span class="o">=</span> <span class="n">reads_enumerable</span> <span class="ow">and</span> <span class="n">condition_reads</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="k">return</span> <span class="n">ComponentContract</span><span class="p">(</span>
-            <span class="n">state</span><span class="o">=</span><span class="n">StateContract</span><span class="p">(</span>
-                <span class="n">reads</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">reads</span><span class="p">)),</span>
-                <span class="n">reads_enumerable</span><span class="o">=</span><span class="n">reads_enumerable</span><span class="p">,</span>
-            <span class="p">),</span>
-        <span class="p">)</span></div>
-
+        <span class="k">return</span> <span class="n">reduce</span><span class="p">(</span><span class="n">_OrCondition</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">conditions</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Termination.any_of">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.Termination.html#saealib.Termination.any_of">[docs]</a>
@@ -1291,38 +1396,85 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Termination.is_terminated">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.Termination.html#saealib.Termination.is_terminated">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">is_terminated</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_terminated</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Check if the composed termination condition is met.</span>
+<span class="sd">        Check if any of the conditions is met.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
-<span class="sd">        ctx : OptimizationState</span>
+<span class="sd">        state : OptimizationState</span>
 <span class="sd">            The current optimization context.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        bool</span>
-<span class="sd">            True if the termination condition is met, False otherwise.</span>
+<span class="sd">            True if a condition is met, False otherwise.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_condition</span><span class="p">(</span><span class="n">ctx</span><span class="p">)</span></div>
-</div>
+        <span class="c1"># A generator expression would turn a StopIteration raised by a</span>
+        <span class="c1"># condition into RuntimeError.</span>
+        <span class="k">for</span> <span class="n">condition</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">conditions</span><span class="p">:</span>  <span class="c1"># noqa: SIM110</span>
+            <span class="k">if</span> <span class="n">condition</span><span class="p">(</span><span class="n">state</span><span class="p">):</span>
+                <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">return</span> <span class="kc">False</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__setstate__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">_Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Restore the conditions a saved termination carries.&quot;&quot;&quot;</span>
+        <span class="n">attributes</span><span class="p">,</span> <span class="n">slots</span> <span class="o">=</span> <span class="n">state</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="k">else</span> <span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">attributes</span> <span class="ow">and</span> <span class="s2">&quot;_condition&quot;</span> <span class="ow">in</span> <span class="n">attributes</span><span class="p">:</span>
+            <span class="n">attributes</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">attributes</span><span class="p">)</span>
+            <span class="n">condition</span> <span class="o">=</span> <span class="n">attributes</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;_condition&quot;</span><span class="p">)</span>
+            <span class="n">attributes</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">&quot;conditions&quot;</span><span class="p">,</span> <span class="p">(</span><span class="n">condition</span><span class="p">,))</span>
+        <span class="k">if</span> <span class="n">attributes</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">attributes</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">(</span><span class="n">slots</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="nb">setattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span></div>
+
+
+
+<span class="n">_register_role</span><span class="p">(</span><span class="n">Termination</span><span class="p">,</span> <span class="n">_TERMINATION_ROLE</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_OrCondition</span><span class="p">(</span><span class="n">TerminationCondition</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Stop when either operand stops.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">left</span><span class="p">:</span> <span class="n">TerminationCondition</span><span class="p">,</span> <span class="n">right</span><span class="p">:</span> <span class="n">TerminationCondition</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">left</span> <span class="o">=</span> <span class="n">left</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">right</span> <span class="o">=</span> <span class="n">right</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__qualname__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="n">left</span><span class="o">.</span><span class="vm">__qualname__</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="n">right</span><span class="o">.</span><span class="vm">__qualname__</span><span class="si">}</span><span class="s2">)&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_terminated</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">left</span><span class="p">(</span><span class="n">state</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">right</span><span class="p">(</span><span class="n">state</span><span class="p">))</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_AndCondition</span><span class="p">(</span><span class="n">TerminationCondition</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Stop when both operands stop.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">left</span><span class="p">:</span> <span class="n">TerminationCondition</span><span class="p">,</span> <span class="n">right</span><span class="p">:</span> <span class="n">TerminationCondition</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">left</span> <span class="o">=</span> <span class="n">left</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">right</span> <span class="o">=</span> <span class="n">right</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__qualname__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="n">left</span><span class="o">.</span><span class="vm">__qualname__</span><span class="si">}</span><span class="s2"> &amp; </span><span class="si">{</span><span class="n">right</span><span class="o">.</span><span class="vm">__qualname__</span><span class="si">}</span><span class="s2">)&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_terminated</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">left</span><span class="p">(</span><span class="n">state</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">right</span><span class="p">(</span><span class="n">state</span><span class="p">))</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_NotCondition</span><span class="p">(</span><span class="n">TerminationCondition</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Stop when the operand does not stop.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">child</span><span class="p">:</span> <span class="n">TerminationCondition</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">child</span> <span class="o">=</span> <span class="n">child</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__qualname__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;~</span><span class="si">{</span><span class="n">child</span><span class="o">.</span><span class="vm">__qualname__</span><span class="si">}</span><span class="s2">&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_terminated</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">return</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">child</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
 
 
 <span class="c1"># Built-in termination condition factories</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_fe_reached</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-    <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">fe</span> <span class="o">&gt;=</span> <span class="n">value</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_gen_reached</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-    <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">gen</span> <span class="o">&gt;=</span> <span class="n">value</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_steps_reached</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-    <span class="k">return</span> <span class="n">ctx</span><span class="o">.</span><span class="n">step</span> <span class="o">&gt;=</span> <span class="n">value</span>
 
 
 <div class="viewcode-block" id="max_fe">
@@ -1347,12 +1499,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; termination = Termination(max_fe(2000))</span>
 <span class="sd">    &gt;&gt;&gt; condition = max_fe(2000) &amp; max_gen(100)</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="k">return</span> <span class="n">TerminationCondition</span><span class="p">(</span>
-        <span class="n">partial</span><span class="p">(</span><span class="n">_fe_reached</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">value</span><span class="p">),</span>
-        <span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;max_fe(</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">)&quot;</span><span class="p">,</span>
-        <span class="n">doc</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;Terminate when fe &gt;= </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">,</span>
-        <span class="n">spec</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;max_fe&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="n">value</span><span class="p">}},</span>
-    <span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">_MaxFe</span><span class="p">(</span><span class="n">value</span><span class="p">)</span></div>
 
 
 
@@ -1378,12 +1525,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; termination = Termination(max_gen(100))</span>
 <span class="sd">    &gt;&gt;&gt; condition = max_gen(100) | max_fe(2000)</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="k">return</span> <span class="n">TerminationCondition</span><span class="p">(</span>
-        <span class="n">partial</span><span class="p">(</span><span class="n">_gen_reached</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">value</span><span class="p">),</span>
-        <span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;max_gen(</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">)&quot;</span><span class="p">,</span>
-        <span class="n">doc</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;Terminate when gen &gt;= </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">,</span>
-        <span class="n">spec</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;max_gen&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="n">value</span><span class="p">}},</span>
-    <span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">_MaxGen</span><span class="p">(</span><span class="n">value</span><span class="p">)</span></div>
 
 
 
@@ -1403,12 +1545,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    TerminationCondition</span>
 <span class="sd">        A composable condition that returns True when ``ctx.step &gt;= value``.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="k">return</span> <span class="n">TerminationCondition</span><span class="p">(</span>
-        <span class="n">partial</span><span class="p">(</span><span class="n">_steps_reached</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">value</span><span class="p">),</span>
-        <span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;max_steps(</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">)&quot;</span><span class="p">,</span>
-        <span class="n">doc</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;Terminate when step &gt;= </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">,</span>
-        <span class="n">spec</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;max_steps&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="n">value</span><span class="p">}},</span>
-    <span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">_MaxSteps</span><span class="p">(</span><span class="n">value</span><span class="p">)</span></div>
 
 
 
@@ -1440,23 +1577,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    --------</span>
 <span class="sd">    &gt;&gt;&gt; termination = Termination(max_fe(2000), f_target(1e-6))</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_condition</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">f</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">False</span>
-        <span class="n">direction</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">direction</span>
-        <span class="c1"># Work in score space (higher is better) so a single comparison covers</span>
-        <span class="c1"># both minimization and maximization.</span>
-        <span class="n">best_score</span> <span class="o">=</span> <span class="nb">float</span><span class="p">((</span><span class="n">f</span> <span class="o">@</span> <span class="n">direction</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
-        <span class="k">return</span> <span class="n">best_score</span> <span class="o">&gt;=</span> <span class="n">value</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">direction</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-
-    <span class="k">return</span> <span class="n">TerminationCondition</span><span class="p">(</span>
-        <span class="n">_condition</span><span class="p">,</span>
-        <span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;f_target(</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">)&quot;</span><span class="p">,</span>
-        <span class="n">doc</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;Terminate when the best objective reaches </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">,</span>
-        <span class="n">spec</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;f_target&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="n">value</span><span class="p">}},</span>
-    <span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">_FTarget</span><span class="p">(</span><span class="n">value</span><span class="p">)</span></div>
 
 
 
@@ -1489,27 +1610,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    --------</span>
 <span class="sd">    &gt;&gt;&gt; termination = Termination(max_fe(2000), stalled(20))</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;best&quot;</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">&quot;stall_gen&quot;</span><span class="p">:</span> <span class="kc">None</span><span class="p">}</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_condition</span><span class="p">(</span><span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">f</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">False</span>
-        <span class="n">best_score</span> <span class="o">=</span> <span class="nb">float</span><span class="p">((</span><span class="n">f</span> <span class="o">@</span> <span class="n">ctx</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
-        <span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="s2">&quot;best&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">best_score</span> <span class="o">&gt;</span> <span class="n">state</span><span class="p">[</span><span class="s2">&quot;best&quot;</span><span class="p">]</span> <span class="o">+</span> <span class="n">tol</span><span class="p">:</span>
-            <span class="n">state</span><span class="p">[</span><span class="s2">&quot;best&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">best_score</span>
-            <span class="n">state</span><span class="p">[</span><span class="s2">&quot;stall_gen&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">gen</span>
-            <span class="k">return</span> <span class="kc">False</span>
-        <span class="n">stall_gen</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="s2">&quot;stall_gen&quot;</span><span class="p">]</span>
-        <span class="k">assert</span> <span class="n">stall_gen</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="k">return</span> <span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">gen</span> <span class="o">-</span> <span class="n">stall_gen</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">window</span>
-
-    <span class="k">return</span> <span class="n">TerminationCondition</span><span class="p">(</span>
-        <span class="n">_condition</span><span class="p">,</span>
-        <span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;stalled(</span><span class="si">{</span><span class="n">window</span><span class="si">}</span><span class="s2">)&quot;</span><span class="p">,</span>
-        <span class="n">doc</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;Terminate after </span><span class="si">{</span><span class="n">window</span><span class="si">}</span><span class="s2"> generations without improvement.&quot;</span><span class="p">,</span>
-        <span class="n">spec</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;stalled&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;window&quot;</span><span class="p">:</span> <span class="n">window</span><span class="p">,</span> <span class="s2">&quot;tol&quot;</span><span class="p">:</span> <span class="n">tol</span><span class="p">}},</span>
-    <span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">_Stalled</span><span class="p">(</span><span class="n">window</span><span class="p">,</span> <span class="n">tol</span><span class="p">)</span></div>
 
 </pre></div>
 

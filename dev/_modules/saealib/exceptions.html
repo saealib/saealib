@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.exceptions &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>saealib.exceptions &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -958,18 +958,26 @@ window.runMermaid = runMermaid;</script>
   <h1>Source code for saealib.exceptions</h1><div class="highlight"><pre>
 <span></span><span class="sd">&quot;&quot;&quot;Public exception hierarchy for saealib.&quot;&quot;&quot;</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
+
+<span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.diagnostics</span><span class="w"> </span><span class="kn">import</span> <span class="n">Diagnostic</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">&quot;BudgetExhaustedError&quot;</span><span class="p">,</span>
     <span class="s2">&quot;CheckpointError&quot;</span><span class="p">,</span>
     <span class="s2">&quot;ConfigurationError&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;EvaluationError&quot;</span><span class="p">,</span>
     <span class="s2">&quot;EvaluationFatalError&quot;</span><span class="p">,</span>
     <span class="s2">&quot;EvaluationProtocolError&quot;</span><span class="p">,</span>
     <span class="s2">&quot;EvaluationSubmissionError&quot;</span><span class="p">,</span>
     <span class="s2">&quot;RejectedChange&quot;</span><span class="p">,</span>
     <span class="s2">&quot;ReplacementRejectedError&quot;</span><span class="p">,</span>
     <span class="s2">&quot;SaealibError&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;TrialRollbackError&quot;</span><span class="p">,</span>
     <span class="s2">&quot;ValidationError&quot;</span><span class="p">,</span>
 <span class="p">]</span>
 
@@ -995,9 +1003,32 @@ window.runMermaid = runMermaid;</script>
 
 
 <div class="viewcode-block" id="ConfigurationError">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.ConfigurationError.html#saealib.ConfigurationError">[docs]</a>
+<a class="viewcode-back" href="../../api/exceptions.html#saealib.ConfigurationError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ConfigurationError</span><span class="p">(</span><span class="n">SaealibError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when an :class:`~saealib.Optimizer` is misconfigured at run time.&quot;&quot;&quot;</span></div>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when an :class:`~saealib.Optimizer` is misconfigured at run time.</span>
+
+<span class="sd">    Attributes</span>
+<span class="sd">    ----------</span>
+<span class="sd">    code : str or None</span>
+<span class="sd">        Registered diagnostic code that names the failure, when one applies.</span>
+<span class="sd">    diagnostics : tuple of Diagnostic</span>
+<span class="sd">        Structured findings that name the failure in more detail, empty when</span>
+<span class="sd">        the failure has no finding besides its message.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">code</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">diagnostics</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
+        <span class="n">code</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">diagnostics</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">code</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">code</span> <span class="o">=</span> <span class="n">code</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">diagnostics</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">diagnostics</span><span class="p">)</span></div>
 
 
 
@@ -1024,18 +1055,24 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ReplacementRejectedError</span><span class="p">(</span><span class="n">ConfigurationError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A commit point refused a replacement and restored the published one.</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;A commit point refused a replacement.</span>
 
-<span class="sd">    The optimizer holds the configuration it last published, and the binding</span>
-<span class="sd">    version and configuration counter keep the values they had when that</span>
-<span class="sd">    configuration was published, so a resumed run publishes nothing for the</span>
-<span class="sd">    rejected change.</span>
+<span class="sd">    When ``recoverable`` is true the commit point restored the published</span>
+<span class="sd">    configuration, and the binding version and configuration counter keep the</span>
+<span class="sd">    values they had when that configuration was published, so a resumed run</span>
+<span class="sd">    publishes nothing for the rejected change.  A false value means the change</span>
+<span class="sd">    was already part of the configuration when it was refused; the run keeps the</span>
+<span class="sd">    written values and stops.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
-<span class="sd">    changes : tuple[RejectedChange, ...]</span>
+<span class="sd">    changes : tuple</span>
 <span class="sd">        Every slot whose component differed from the published one when the</span>
-<span class="sd">        rejection happened.</span>
+<span class="sd">        rejection happened, or every</span>
+<span class="sd">        :class:`~saealib.execution.commit.RejectedParameterChange` a commit</span>
+<span class="sd">        point dropped.  The annotation stays ``tuple[Any, ...]`` so the</span>
+<span class="sd">        exception module does not import the execution package, whose commit</span>
+<span class="sd">        point imports this module.</span>
 <span class="sd">    diagnostics : tuple[Diagnostic, ...]</span>
 <span class="sd">        Structured findings that caused the rejection, for example a missing</span>
 <span class="sd">        population column or a component that cannot be checkpointed.</span>
@@ -1045,28 +1082,35 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        The controller that produced the rejected command, as its registration</span>
 <span class="sd">        index and class name, or ``None`` when the change came from a setter or</span>
 <span class="sd">        a direct assignment.</span>
+<span class="sd">    recoverable : bool</span>
+<span class="sd">        Whether the run is still usable.  ``True`` (the default) means the</span>
+<span class="sd">        refusal came before the change and the published configuration is in</span>
+<span class="sd">        effect; ``False`` means it came after the change and the run has</span>
+<span class="sd">        stopped.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">changes</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">RejectedChange</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
+        <span class="n">changes</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
         <span class="n">diagnostics</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">version</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
         <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">recoverable</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">collected</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">diagnostics</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">changes</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">changes</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">diagnostics</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">diagnostics</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">version</span> <span class="o">=</span> <span class="n">version</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">source</span> <span class="o">=</span> <span class="n">source</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">recoverable</span> <span class="o">=</span> <span class="n">recoverable</span>
         <span class="n">message</span> <span class="o">=</span> <span class="s2">&quot;Component replacement rejected at the commit point&quot;</span>
         <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">message</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">&quot; (requested by </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">)&quot;</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">diagnostics</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">collected</span><span class="p">:</span>
             <span class="n">message</span> <span class="o">+=</span> <span class="s2">&quot;:</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;  - </span><span class="si">{</span><span class="n">diagnostic</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">for</span> <span class="n">diagnostic</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">diagnostics</span>
+                <span class="sa">f</span><span class="s2">&quot;  - </span><span class="si">{</span><span class="n">diagnostic</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">for</span> <span class="n">diagnostic</span> <span class="ow">in</span> <span class="n">collected</span>
             <span class="p">)</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">diagnostics</span><span class="o">=</span><span class="n">collected</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="CheckpointError">
@@ -1076,11 +1120,32 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">class</span><span class="w"> </span><span class="nc">EvaluationError</span><span class="p">(</span><span class="n">SaealibError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when a failed evaluation has no original exception object.</span>
+
+<span class="sd">    Attributes</span>
+<span class="sd">    ----------</span>
+<span class="sd">    error_type : str</span>
+<span class="sd">        Recorded type name of the failure.</span>
+<span class="sd">    message : str</span>
+<span class="sd">        Recorded error text.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">error_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">error_type</span> <span class="o">=</span> <span class="n">error_type</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">message</span> <span class="o">=</span> <span class="n">message</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">error_type</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">message</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="EvaluationProtocolError">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.EvaluationProtocolError.html#saealib.EvaluationProtocolError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationProtocolError</span><span class="p">(</span><span class="n">SaealibError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when an evaluation lifecycle message violates its contract.&quot;&quot;&quot;</span></div>
 
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">BudgetExhaustedError</span><span class="p">(</span><span class="n">EvaluationProtocolError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when a plan does not fit the hard evaluation budget.&quot;&quot;&quot;</span>
 
 
 <div class="viewcode-block" id="EvaluationFatalError">
@@ -1092,6 +1157,23 @@ window.runMermaid = runMermaid;</script>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">state</span> <span class="o">=</span> <span class="n">state</span></div>
 
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">TrialRollbackError</span><span class="p">(</span><span class="n">SaealibError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when a failed trial could not be rolled back exactly.</span>
+
+<span class="sd">    The restore failure is chained as ``__cause__``.</span>
+
+<span class="sd">    Attributes</span>
+<span class="sd">    ----------</span>
+<span class="sd">    trial_error : BaseException or None</span>
+<span class="sd">        Failure that triggered the rollback, or ``None`` when closing the run</span>
+<span class="sd">        triggered it.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">trial_error</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">trial_error</span> <span class="o">=</span> <span class="n">trial_error</span>
 
 
 <div class="viewcode-block" id="EvaluationSubmissionError">

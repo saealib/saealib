@@ -16,8 +16,12 @@
 
 
    ~ReferencePointComparisonSet.__init__
+   ~ReferencePointComparisonSet.branch
    ~ReferencePointComparisonSet.build
-   ~ReferencePointComparisonSet.contract
+   ~ReferencePointComparisonSet.check_problem
+   ~ReferencePointComparisonSet.set_params
+   ~ReferencePointComparisonSet.solve
+   ~ReferencePointComparisonSet.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.ReferencePointComparisonSet.__init__
 
 
+.. automethod:: saealib.ReferencePointComparisonSet.branch
+
+
 .. automethod:: saealib.ReferencePointComparisonSet.build
 
 
-.. automethod:: saealib.ReferencePointComparisonSet.contract
+.. automethod:: saealib.ReferencePointComparisonSet.check_problem
+
+
+.. automethod:: saealib.ReferencePointComparisonSet.set_params
+
+
+.. automethod:: saealib.ReferencePointComparisonSet.solve
+
+
+.. automethod:: saealib.ReferencePointComparisonSet.take
 
 
 

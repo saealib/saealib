@@ -16,12 +16,17 @@
 
 
    ~NSGA3Comparator.__init__
+   ~NSGA3Comparator.branch
+   ~NSGA3Comparator.check_problem
    ~NSGA3Comparator.compare
    ~NSGA3Comparator.compare_population
    ~NSGA3Comparator.get_required_attrs
    ~NSGA3Comparator.prepare_population
    ~NSGA3Comparator.rank_population
+   ~NSGA3Comparator.set_params
+   ~NSGA3Comparator.solve
    ~NSGA3Comparator.sort_population
+   ~NSGA3Comparator.take
 
 
 
@@ -32,6 +37,12 @@
 
 
 .. automethod:: saealib.NSGA3Comparator.__init__
+
+
+.. automethod:: saealib.NSGA3Comparator.branch
+
+
+.. automethod:: saealib.NSGA3Comparator.check_problem
 
 
 .. automethod:: saealib.NSGA3Comparator.compare
@@ -49,7 +60,16 @@
 .. automethod:: saealib.NSGA3Comparator.rank_population
 
 
+.. automethod:: saealib.NSGA3Comparator.set_params
+
+
+.. automethod:: saealib.NSGA3Comparator.solve
+
+
 .. automethod:: saealib.NSGA3Comparator.sort_population
+
+
+.. automethod:: saealib.NSGA3Comparator.take
 
 
 

@@ -1,0 +1,43 @@
+﻿saealib.feedback.SelectionPolicy
+================================
+
+.. currentmodule:: saealib.feedback
+
+.. autoclass:: SelectionPolicy
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~SelectionPolicy.__init__
+   ~SelectionPolicy.select
+   ~SelectionPolicy.source_rank
+   ~SelectionPolicy.status_rank
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.feedback.SelectionPolicy.__init__
+
+
+.. automethod:: saealib.feedback.SelectionPolicy.select
+
+
+.. automethod:: saealib.feedback.SelectionPolicy.source_rank
+
+
+.. automethod:: saealib.feedback.SelectionPolicy.status_rank
+
+
+

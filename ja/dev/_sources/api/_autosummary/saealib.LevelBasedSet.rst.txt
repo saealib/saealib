@@ -16,8 +16,12 @@
 
 
    ~LevelBasedSet.__init__
+   ~LevelBasedSet.branch
    ~LevelBasedSet.build
-   ~LevelBasedSet.contract
+   ~LevelBasedSet.check_problem
+   ~LevelBasedSet.set_params
+   ~LevelBasedSet.solve
+   ~LevelBasedSet.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.LevelBasedSet.__init__
 
 
+.. automethod:: saealib.LevelBasedSet.branch
+
+
 .. automethod:: saealib.LevelBasedSet.build
 
 
-.. automethod:: saealib.LevelBasedSet.contract
+.. automethod:: saealib.LevelBasedSet.check_problem
+
+
+.. automethod:: saealib.LevelBasedSet.set_params
+
+
+.. automethod:: saealib.LevelBasedSet.solve
+
+
+.. automethod:: saealib.LevelBasedSet.take
 
 
 

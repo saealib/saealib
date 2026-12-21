@@ -16,10 +16,14 @@
 
 
    ~SklearnGPRSurrogate.__init__
-   ~SklearnGPRSurrogate.contract
+   ~SklearnGPRSurrogate.branch
+   ~SklearnGPRSurrogate.check_problem
    ~SklearnGPRSurrogate.fit
    ~SklearnGPRSurrogate.post_fit
    ~SklearnGPRSurrogate.predict
+   ~SklearnGPRSurrogate.set_params
+   ~SklearnGPRSurrogate.solve
+   ~SklearnGPRSurrogate.take
    ~SklearnGPRSurrogate.with_post_fit
 
 
@@ -33,7 +37,10 @@
 .. automethod:: saealib.SklearnGPRSurrogate.__init__
 
 
-.. automethod:: saealib.SklearnGPRSurrogate.contract
+.. automethod:: saealib.SklearnGPRSurrogate.branch
+
+
+.. automethod:: saealib.SklearnGPRSurrogate.check_problem
 
 
 .. automethod:: saealib.SklearnGPRSurrogate.fit
@@ -43,6 +50,15 @@
 
 
 .. automethod:: saealib.SklearnGPRSurrogate.predict
+
+
+.. automethod:: saealib.SklearnGPRSurrogate.set_params
+
+
+.. automethod:: saealib.SklearnGPRSurrogate.solve
+
+
+.. automethod:: saealib.SklearnGPRSurrogate.take
 
 
 .. automethod:: saealib.SklearnGPRSurrogate.with_post_fit

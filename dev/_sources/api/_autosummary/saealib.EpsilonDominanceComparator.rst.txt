@@ -16,12 +16,17 @@
 
 
    ~EpsilonDominanceComparator.__init__
+   ~EpsilonDominanceComparator.branch
+   ~EpsilonDominanceComparator.check_problem
    ~EpsilonDominanceComparator.compare
    ~EpsilonDominanceComparator.compare_population
    ~EpsilonDominanceComparator.get_required_attrs
    ~EpsilonDominanceComparator.prepare_population
    ~EpsilonDominanceComparator.rank_population
+   ~EpsilonDominanceComparator.set_params
+   ~EpsilonDominanceComparator.solve
    ~EpsilonDominanceComparator.sort_population
+   ~EpsilonDominanceComparator.take
 
 
 
@@ -32,6 +37,12 @@
 
 
 .. automethod:: saealib.EpsilonDominanceComparator.__init__
+
+
+.. automethod:: saealib.EpsilonDominanceComparator.branch
+
+
+.. automethod:: saealib.EpsilonDominanceComparator.check_problem
 
 
 .. automethod:: saealib.EpsilonDominanceComparator.compare
@@ -49,7 +60,16 @@
 .. automethod:: saealib.EpsilonDominanceComparator.rank_population
 
 
+.. automethod:: saealib.EpsilonDominanceComparator.set_params
+
+
+.. automethod:: saealib.EpsilonDominanceComparator.solve
+
+
 .. automethod:: saealib.EpsilonDominanceComparator.sort_population
+
+
+.. automethod:: saealib.EpsilonDominanceComparator.take
 
 
 

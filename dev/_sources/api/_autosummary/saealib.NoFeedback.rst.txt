@@ -16,8 +16,12 @@
 
 
    ~NoFeedback.__init__
+   ~NoFeedback.branch
    ~NoFeedback.build
-   ~NoFeedback.contract
+   ~NoFeedback.check_problem
+   ~NoFeedback.set_params
+   ~NoFeedback.solve
+   ~NoFeedback.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.NoFeedback.__init__
 
 
+.. automethod:: saealib.NoFeedback.branch
+
+
 .. automethod:: saealib.NoFeedback.build
 
 
-.. automethod:: saealib.NoFeedback.contract
+.. automethod:: saealib.NoFeedback.check_problem
+
+
+.. automethod:: saealib.NoFeedback.set_params
+
+
+.. automethod:: saealib.NoFeedback.solve
+
+
+.. automethod:: saealib.NoFeedback.take
 
 
 

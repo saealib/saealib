@@ -16,11 +16,15 @@
 
 
    ~CORSDistance.__init__
+   ~CORSDistance.branch
+   ~CORSDistance.check_problem
    ~CORSDistance.compute_reference
-   ~CORSDistance.contract
    ~CORSDistance.evaluate
    ~CORSDistance.prepare
    ~CORSDistance.score
+   ~CORSDistance.set_params
+   ~CORSDistance.solve
+   ~CORSDistance.take
 
 
 
@@ -33,10 +37,13 @@
 .. automethod:: saealib.CORSDistance.__init__
 
 
+.. automethod:: saealib.CORSDistance.branch
+
+
+.. automethod:: saealib.CORSDistance.check_problem
+
+
 .. automethod:: saealib.CORSDistance.compute_reference
-
-
-.. automethod:: saealib.CORSDistance.contract
 
 
 .. automethod:: saealib.CORSDistance.evaluate
@@ -46,6 +53,15 @@
 
 
 .. automethod:: saealib.CORSDistance.score
+
+
+.. automethod:: saealib.CORSDistance.set_params
+
+
+.. automethod:: saealib.CORSDistance.solve
+
+
+.. automethod:: saealib.CORSDistance.take
 
 
 

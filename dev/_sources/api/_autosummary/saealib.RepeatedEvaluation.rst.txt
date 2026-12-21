@@ -16,9 +16,12 @@
 
 
    ~RepeatedEvaluation.__init__
-   ~RepeatedEvaluation.contract
+   ~RepeatedEvaluation.branch
+   ~RepeatedEvaluation.check_problem
    ~RepeatedEvaluation.plan
-   ~RepeatedEvaluation.plan_replicates
+   ~RepeatedEvaluation.set_params
+   ~RepeatedEvaluation.solve
+   ~RepeatedEvaluation.take
 
 
 
@@ -31,13 +34,22 @@
 .. automethod:: saealib.RepeatedEvaluation.__init__
 
 
-.. automethod:: saealib.RepeatedEvaluation.contract
+.. automethod:: saealib.RepeatedEvaluation.branch
+
+
+.. automethod:: saealib.RepeatedEvaluation.check_problem
 
 
 .. automethod:: saealib.RepeatedEvaluation.plan
 
 
-.. automethod:: saealib.RepeatedEvaluation.plan_replicates
+.. automethod:: saealib.RepeatedEvaluation.set_params
+
+
+.. automethod:: saealib.RepeatedEvaluation.solve
+
+
+.. automethod:: saealib.RepeatedEvaluation.take
 
 
 

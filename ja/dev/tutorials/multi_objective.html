@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>多目的最適化 &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>多目的最適化 &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../_static/documentation_options.js?v=b586e378"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -495,8 +495,8 @@
 </ul>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="component_swap.html">ビルトインコンポーネントを選んで差し替える</a></li>
-<li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">Optimizerを低レベルAPIで組み立てる</a></li>
-<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Hook、Stage、Callbackを選ぶ</a></li>
+<li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">低レベルAPIでOptimizerを組み立てる</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Hook、Controller、Callbackを選ぶ</a></li>
 <li class="toctree-l1"><a class="reference internal" href="highlevel_api.html">高レベルAPIで最適化を実行する</a></li>
 <li class="toctree-l1"><a class="reference internal" href="custom_components.html">既存の契約に独自Componentを追加する</a></li>
 </ul>
@@ -561,66 +561,70 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>多目的最適化<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 1: Use</span></div><p><code class="docutils literal notranslate"><span class="pre">saealib</span></code> を使って、目的間のトレードオフがある多目的最適化問題を解きます。</p>
-<p><code class="docutils literal notranslate"><span class="pre">minimize()</span></code>は目的関数の数に応じたデフォルトのコンポーネントを使います。
-アルゴリズム、代理モデル、評価戦略を個別に設定する場合は <code class="docutils literal notranslate"><span class="pre">Optimizer.set_*()</span></code> を使います。</p>
-<p>このページでは、2つ以上の目的を持つ問題に固有の内容として、Comparatorの選択とParetoフロントの取得を扱います。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 1: Use</span></div><p>目的間にトレードオフがある多目的最適化問題を<code class="docutils literal notranslate"><span class="pre">saealib</span></code>で解きます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">minimize()</span></code>は目的数に応じた既定コンポーネントを使います。
+アルゴリズム、サロゲートモデル、比較器、評価戦略を個別に構成する場合は<code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">...)</span></code>を使います。</p>
+<p>このページでは、目的が2つ以上の問題に固有の内容として、比較器の選び方とParetoフロントの取り出し方を扱います。</p>
 <div class="tip admonition">
 <p class="admonition-title">このページでできるようになること</p>
-<p>このページを終えると、多目的問題でComparatorを選び、得られたParetoフロントを取り出せます。</p>
+<p>このページを終えると、多目的問題用のComparatorを選び、得られたParetoフロントを取り出せます。</p>
 </div>
-<p>単目的問題の基本手順は <a class="reference internal" href="single_objective.html"><span class="std std-doc">単目的最適化</span></a> を使い、独自の Comparator が必要な場合は <a class="reference internal" href="custom_components.html"><span class="std std-doc">独自コンポーネント</span></a> を参照してください。
-このページでは、多目的 <code class="docutils literal notranslate"><span class="pre">Problem</span></code> を実行し、Comparatorを選択してParetoフロントを取得します。</p>
-<section id="id2">
-<h2>問題を設定する<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p>複数の目的関数がトレードオフの関係にあると、一方を改善すると他方が悪化する解が存在します。</p>
-<p>この関係において、すべての目的で他の解に支配されない解の集合を <strong>Paretoフロント</strong> と呼びます。</p>
-<p>ここでは例として、<code class="docutils literal notranslate"><span class="pre">saealib</span></code> に組み込まれたZDT1関数を最小化します。</p>
+<p>基本的な単目的の手順は<a class="reference internal" href="single_objective.html"><span class="std std-doc">単目的最適化</span></a>を、独自Comparatorが必要な場合は<a class="reference internal" href="custom_components.html"><span class="std std-doc">独自コンポーネント</span></a>を参照してください。
+このページでは多目的の<code class="docutils literal notranslate"><span class="pre">Problem</span></code>を実行し、Comparatorを選び、Paretoフロントを取り出します。</p>
+<section id="problem">
+<h2>Problemを設定する<a class="headerlink" href="#problem" title="Link to this heading">#</a></h2>
+<p>複数の目的関数がトレードオフの関係にあるとき、一方を改善すると他方が悪化する解が存在します。</p>
+<p>その関係のもとで、どの目的でも他の解に支配されない解の集合を<strong>Paretoフロント</strong>と呼びます。</p>
+<p>ここでは例として、<code class="docutils literal notranslate"><span class="pre">saealib</span></code>に組み込まれているZDT1関数を最小化します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.benchmarks</span><span class="w"> </span><span class="kn">import</span> <span class="n">zdt1</span>
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">zdt1</span><span class="p">(</span><span class="n">n_var</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">zdt1</span></code> は、凸型のParetoフロントを持つ2目的のベンチマーク問題を返す <code class="docutils literal notranslate"><span class="pre">Problem</span></code> インスタンスです。</p>
+<p><code class="docutils literal notranslate"><span class="pre">zdt1</span></code>は、凸のParetoフロントを持つ2目的ベンチマーク問題を返す<code class="docutils literal notranslate"><span class="pre">Problem</span></code>インスタンスです。</p>
 </section>
 <section id="minimize">
-<h2>minimizeを実行する<a class="headerlink" href="#minimize" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Problem</span></code> インスタンスを直接渡すと、そこから目的数が引き継がれます。</p>
+<h2>minimizeで実行する<a class="headerlink" href="#minimize" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Problem</span></code>インスタンスを直接渡すと、その目的数がそのまま使われます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">minimize</span>
 
-<span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">max_fe</span><span class="o">=</span><span class="mi">2000</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">max_fe</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 
 <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>  <span class="c1"># (n_pareto, dim)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>  <span class="c1"># (n_pareto, n_obj)</span>
 </pre></div>
 </div>
-<p>単目的の場合に1点だった <code class="docutils literal notranslate"><span class="pre">result.x</span></code>/<code class="docutils literal notranslate"><span class="pre">result.f</span></code> は、多目的の場合にはParetoフロントを形成する複数の解になります。
-<code class="docutils literal notranslate"><span class="pre">x</span></code>と<code class="docutils literal notranslate"><span class="pre">f</span></code>は既定の基準で選んだ非劣解で、main archiveの真評価された行から計算し直しています。
-<code class="docutils literal notranslate"><span class="pre">result.best()</span></code>は1つの解を、<code class="docutils literal notranslate"><span class="pre">result.front()</span></code>は非劣解の集合を返します。
-どちらも<code class="docutils literal notranslate"><span class="pre">criterion</span></code>に<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>を受け取り、省略時は既定の基準を使います。既定の基準は実行可能解を優先し、実行可能性は制約ごとの違反量（不等式は<code class="docutils literal notranslate"><span class="pre">0.0</span></code>、等式はその<code class="docutils literal notranslate"><span class="pre">tolerance</span></code>）で判定したうえでPareto支配を使います。実行可能な解が1つもない場合は、<code class="docutils literal notranslate"><span class="pre">cv</span></code>が最小の行のうち非劣な解を使います。</p>
+<p>単目的の場合に<code class="docutils literal notranslate"><span class="pre">result.x</span></code>/<code class="docutils literal notranslate"><span class="pre">result.f</span></code>が1点だったのに対し、多目的の場合はParetoフロントを構成する複数の解になります。
+<code class="docutils literal notranslate"><span class="pre">x</span></code>と<code class="docutils literal notranslate"><span class="pre">f</span></code>は、実際に真の評価を受けた主アーカイブの行から既定の基準で再計算した非劣解を保持します。
+<code class="docutils literal notranslate"><span class="pre">result.best()</span></code>は1つの解を返し、<code class="docutils literal notranslate"><span class="pre">result.front()</span></code>は非劣解集合を返します。
+どちらも<code class="docutils literal notranslate"><span class="pre">criterion</span></code>として<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>を受け取り、省略時は既定の基準を使います。まず実行可能性で、制約ごとの違反量（不等式は<code class="docutils literal notranslate"><span class="pre">0.0</span></code>、等式はその<code class="docutils literal notranslate"><span class="pre">tolerance</span></code>で満たす）で判定し、次にPareto支配で選びます。
+実行可能な解がない場合は、最小<code class="docutils literal notranslate"><span class="pre">cv</span></code>の行のうち非劣な解を使います。</p>
 </section>
 <section id="optimizer">
 <h2>Optimizerを構成する<a class="headerlink" href="#optimizer" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem)</span></code>では、各コンポーネントを独立して設定できます。
-<code class="docutils literal notranslate"><span class="pre">set_*()</span></code>は連鎖呼び出しのために同じ <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> を返し、<code class="docutils literal notranslate"><span class="pre">run()</span></code>または <code class="docutils literal notranslate"><span class="pre">iterate()</span></code>で最適化を実行します。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">max_fe</span>
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">...)</span></code>では、コンストラクタ引数で各コンポーネントを構成します。
+省略されたコンポーネントは、<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>がコピーを準備するときに既定値へ解決されます。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">max_fe</span>
 
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">2000</span><span class="p">)))</span>
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="n">pareto_f</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">pareto_archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">))</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">state</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
+<span class="n">pareto_f</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">pareto_archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="n">pareto_f</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>未設定のコンポーネントはデフォルトに解決されます。
-多目的の順位付けは、次のComparatorの選択で設定します。</p>
+<p>未設定のコンポーネントは既定値に解決されます。
+多目的の順位付けは、次のComparatorから選んで設定します。</p>
 </section>
 <section id="comparator">
-<h2>Comparatorを選択する<a class="headerlink" href="#comparator" title="Link to this heading">#</a></h2>
-<p>多目的最適化では、<code class="docutils literal notranslate"><span class="pre">Comparator</span></code> が候補解同士の相対的な優劣を決めます。</p>
-<p>comparatorを設定しない場合、目的数に基づいて自動選択されます（<code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">==</span> <span class="pre">1</span></code> では <code class="docutils literal notranslate"><span class="pre">SingleObjectiveComparator</span></code>、<code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code> では <code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>）。</p>
+<h2>Comparatorを選ぶ<a class="headerlink" href="#comparator" title="Link to this heading">#</a></h2>
+<p>多目的最適化では、候補解同士の相対的な優劣を<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>が決めます。</p>
+<p>Comparatorを設定しない場合は、目的数に応じて自動選択されます（<code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">==</span> <span class="pre">1</span></code>なら<code class="docutils literal notranslate"><span class="pre">SingleObjectiveComparator</span></code>、<code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>なら<code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>）。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>クラス</p></th>
-<th class="head"><p>動作</p></th>
+<th class="head"><p>振る舞い</p></th>
 </tr>
 </thead>
 <tbody>
@@ -631,45 +635,48 @@
 <td><p>支配の強さと近傍密度に基づく適応度</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code></p></td>
-<td><p>ハイパーボリューム寄与で優劣を判定</p></td>
+<td><p>ハイパーボリューム寄与度による優劣判定</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">EpsilonDominanceComparator</span></code></p></td>
-<td><p>ε支配で優劣を判定</p></td>
+<td><p>ε支配による優劣判定</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">NSGA3Comparator</span></code></p></td>
-<td><p>参照点による多様性維持。<code class="docutils literal notranslate"><span class="pre">reference_points</span></code> が必要です</p></td>
+<td><p>参照点による多様性維持。<code class="docutils literal notranslate"><span class="pre">reference_points</span></code>が必要</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">RNSGA2Comparator</span></code></p></td>
-<td><p>指定した参照点の近くに解を集中させます。<code class="docutils literal notranslate"><span class="pre">reference_points</span></code> が必要です</p></td>
+<td><p>指定参照点の近くに解を集中させる。<code class="docutils literal notranslate"><span class="pre">reference_points</span></code>が必要</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>comparatorは <code class="docutils literal notranslate"><span class="pre">Optimizer.set_comparator()</span></code> で設定します。
-明示的に設定したcomparatorは既定より優先され、実行状態には <code class="docutils literal notranslate"><span class="pre">ctx.comparator</span></code> として現れます。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">max_fe</span>
+<p>Comparatorは<code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code>で渡します。
+明示的に渡したComparatorは既定より優先され、実行状態の<code class="docutils literal notranslate"><span class="pre">state.comparator</span></code>から参照できます。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">max_fe</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">HypervolumeComparator</span>
 
-<span class="n">optimizer</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_comparator</span><span class="p">(</span><span class="n">HypervolumeComparator</span><span class="p">())</span>
-    <span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">2000</span><span class="p">)))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">comparator</span><span class="o">=</span><span class="n">HypervolumeComparator</span><span class="p">(),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span>
 <span class="p">)</span>
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">state</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">comparator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">Problem(comparator=...)</span></code> も動作しますが非推奨です。<code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> が出て、その値はOptimizerの明示的なcomparatorとして扱われます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">Problem(comparator=...)</span></code>も動作しますが非推奨です。<code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>を出し、値をOptimizerの明示的なcomparatorとして採用します。</p>
 </section>
-<section id="id3">
-<h2>パレートフロントを抽出する<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p>実行後、<code class="docutils literal notranslate"><span class="pre">result.x</span></code>と<code class="docutils literal notranslate"><span class="pre">result.f</span></code>は既定の基準で選んだ非劣解を保持します。</p>
+<section id="pareto">
+<h2>Paretoフロントを取り出す<a class="headerlink" href="#pareto" title="Link to this heading">#</a></h2>
+<p>実行後、<code class="docutils literal notranslate"><span class="pre">result.x</span></code>と<code class="docutils literal notranslate"><span class="pre">result.f</span></code>は既定の基準による非劣解を保持します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">front_x</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">x</span>
 <span class="n">front_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">f</span>
 </pre></div>
 </div>
-<p>探索側の<code class="docutils literal notranslate"><span class="pre">result.ctx.pareto_archive</span></code>は独立したアーカイブで、行の追加ごとに設定済みの支配判定で刈り込みます。
-<code class="docutils literal notranslate"><span class="pre">result.front()</span></code>は選択した基準でmain archiveから非劣解集合を再計算するため、Paretoアーカイブに<code class="docutils literal notranslate"><span class="pre">EpsilonDominator</span></code>など別の支配判定を設定すると、集合が異なる場合があります。
-最終結果にはParetoアーカイブを直接読まず、<code class="docutils literal notranslate"><span class="pre">result.x</span></code>/<code class="docutils literal notranslate"><span class="pre">result.f</span></code>または<code class="docutils literal notranslate"><span class="pre">result.front()</span></code>を使ってください。</p>
+<p>探索側の<code class="docutils literal notranslate"><span class="pre">result.ctx.pareto_archive</span></code>は別のアーカイブで、行の追加時に設定された支配関係で刈り込まれます。
+<code class="docutils literal notranslate"><span class="pre">result.front()</span></code>は主アーカイブから選択した基準で非劣解集合を再計算するため、ParetoArchiveが<code class="docutils literal notranslate"><span class="pre">EpsilonDominator</span></code>のような別の支配規則を使う場合は集合が異なることがあります。
+最終結果にはParetoArchiveを直接読むのではなく<code class="docutils literal notranslate"><span class="pre">result.x</span></code>/<code class="docutils literal notranslate"><span class="pre">result.f</span></code>または<code class="docutils literal notranslate"><span class="pre">result.front()</span></code>を使います。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">ParetoComparator</span>
 
 <span class="n">front_x</span><span class="p">,</span> <span class="n">front_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">front</span><span class="p">()</span>
@@ -678,7 +685,7 @@
 <span class="p">)</span>
 </pre></div>
 </div>
-<p>任意の目的値配列からParetoフロントを計算するには、<code class="docutils literal notranslate"><span class="pre">non_dominated_sort</span></code> を直接使えます。</p>
+<p>任意の目的値配列からParetoフロントを計算するには、<code class="docutils literal notranslate"><span class="pre">non_dominated_sort</span></code>を直接使えます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">non_dominated_sort</span>
 
 <span class="n">archive_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
@@ -687,8 +694,8 @@
 </pre></div>
 </div>
 </section>
-<section id="id4">
-<h2>関連コンセプトと参考情報<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<section id="conceptreference">
+<h2>関連するConceptとReference<a class="headerlink" href="#conceptreference" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../api/highlevel.html#saealib.minimize" title="saealib.minimize"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.minimize()</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.Problem.html#saealib.Problem" title="saealib.Problem"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Problem</span></code></a></p></li>
@@ -745,12 +752,12 @@
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">問題を設定する</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#minimize">minimizeを実行する</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#problem">Problemを設定する</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#minimize">minimizeで実行する</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#optimizer">Optimizerを構成する</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#comparator">Comparatorを選択する</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">パレートフロントを抽出する</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">関連コンセプトと参考情報</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#comparator">Comparatorを選ぶ</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pareto">Paretoフロントを取り出す</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#conceptreference">関連するConceptとReference</a></li>
 </ul>
   </nav></div>
 

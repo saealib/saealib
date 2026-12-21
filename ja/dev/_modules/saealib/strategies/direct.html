@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.strategies.direct &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>saealib.strategies.direct &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -957,69 +957,39 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.strategies.direct のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Direct strategy expressed as a flow template.</span>
-
-<span class="sd">The strategy&#39;s flow is a declaration whose Stages reference components by</span>
-<span class="sd">``(slot, role)``; preparation resolves the references from the binding</span>
-<span class="sd">snapshot of each plan, so Direct lowers to the same structured plan shape</span>
-<span class="sd">as the other built-in strategies (a structured plan without regions).</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span></span><span class="sd">&quot;&quot;&quot;Direct evaluation of proposed candidates.&quot;&quot;&quot;</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">ComponentRef</span><span class="p">,</span> <span class="n">Pipeline</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.policies.evaluation</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluateAll</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.policies.feedback</span><span class="w"> </span><span class="kn">import</span> <span class="n">TrueOnlyFeedback</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.stages</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">ArchiveUpdateStage</span><span class="p">,</span>
-    <span class="n">AskStage</span><span class="p">,</span>
-    <span class="n">CountGenerationStage</span><span class="p">,</span>
-    <span class="n">EvaluationAcknowledgeStage</span><span class="p">,</span>
-    <span class="n">EvaluationApplyStage</span><span class="p">,</span>
-    <span class="n">EvaluationCollectStage</span><span class="p">,</span>
-    <span class="n">EvaluationPlanStage</span><span class="p">,</span>
-    <span class="n">EvaluationSubmitStage</span><span class="p">,</span>
-    <span class="n">FeedbackStage</span><span class="p">,</span>
-    <span class="n">TellStage</span><span class="p">,</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithms.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">_require_role</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.evaluators</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluationResult</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span><span class="p">,</span> <span class="n">ValidationError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.driving</span><span class="w"> </span><span class="kn">import</span> <span class="n">Proposal</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.feedback</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">TrueOnlyFeedback</span><span class="p">,</span>
+    <span class="n">_set_objective_source</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategies.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">TemplateStrategy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.planning</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluateAll</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategies.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationStrategy</span>
 
-
-<span class="k">def</span><span class="w"> </span><span class="nf">build_direct_template</span><span class="p">(</span><span class="n">n_offspring</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Pipeline</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build the direct flow declaration for ``n_offspring`` per step.</span>
-
-<span class="sd">    The declaration holds :class:`~saealib.pipeline.ComponentRef` references</span>
-<span class="sd">    only; components are resolved per plan at preparation time.  Its Stages</span>
-<span class="sd">    declare the optimization-state execution boundary: every Stage runs with</span>
-<span class="sd">    the run&#39;s own state as ctx, so component code and callback handlers see</span>
-<span class="sd">    the run state (callback events carry the state ctx, not the</span>
-<span class="sd">    declared-reads transaction ctx).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">steps</span> <span class="o">=</span> <span class="p">[</span>
-        <span class="n">CountGenerationStage</span><span class="p">(),</span>
-        <span class="n">AskStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;proposer&quot;</span><span class="p">),</span> <span class="n">n_offspring</span><span class="o">=</span><span class="n">n_offspring</span><span class="p">),</span>
-        <span class="n">EvaluationPlanStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;evaluation_planner&quot;</span><span class="p">)),</span>
-        <span class="n">EvaluationSubmitStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;evaluator&quot;</span><span class="p">)),</span>
-        <span class="n">EvaluationCollectStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;evaluator&quot;</span><span class="p">)),</span>
-        <span class="n">EvaluationApplyStage</span><span class="p">(),</span>
-        <span class="n">ArchiveUpdateStage</span><span class="p">(),</span>
-        <span class="n">FeedbackStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;feedback_builder&quot;</span><span class="p">)),</span>
-        <span class="n">TellStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;feedback_consumer&quot;</span><span class="p">)),</span>
-        <span class="n">EvaluationAcknowledgeStage</span><span class="p">(</span><span class="n">ComponentRef</span><span class="p">(</span><span class="s2">&quot;evaluator&quot;</span><span class="p">)),</span>
-    <span class="p">]</span>
-    <span class="k">for</span> <span class="n">stage</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">:</span>
-        <span class="n">stage</span><span class="o">.</span><span class="n">execution_boundary</span> <span class="o">=</span> <span class="s2">&quot;state&quot;</span>
-    <span class="k">return</span> <span class="n">Pipeline</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;direct&quot;</span><span class="p">,</span> <span class="n">steps</span><span class="o">=</span><span class="n">steps</span><span class="p">)</span>
+<span class="n">_OWNER</span> <span class="o">=</span> <span class="s2">&quot;a driven Direct strategy&quot;</span>
+<span class="n">_REFILL_ALGORITHM_REFUSAL</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">&quot;a refilling Direct strategy lets a plan outlive the step that proposed &quot;</span>
+    <span class="s2">&quot;it and cannot run an algorithm that has a single pending ask or updates &quot;</span>
+    <span class="s2">&quot;every row of the working population; DirectStrategy() waits for its &quot;</span>
+    <span class="s2">&quot;proposal and can run such an algorithm&quot;</span>
+<span class="p">)</span>
 
 
 <div class="viewcode-block" id="DirectStrategy">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.DirectStrategy.html#saealib.DirectStrategy">[ドキュメント]</a>
 <span class="nd">@register</span><span class="p">()</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">DirectStrategy</span><span class="p">(</span><span class="n">TemplateStrategy</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">DirectStrategy</span><span class="p">(</span><span class="n">OptimizationStrategy</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Plain EA strategy without surrogate scoring.</span>
 
 <span class="sd">    Every candidate produced by :meth:`~saealib.algorithms.Algorithm.ask` is</span>
@@ -1028,41 +998,188 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">requires_surrogate</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
-
-    <span class="n">evaluation_planner</span> <span class="o">=</span> <span class="n">EvaluateAll</span><span class="p">()</span>
-    <span class="n">feedback_builder</span> <span class="o">=</span> <span class="n">TrueOnlyFeedback</span><span class="p">()</span>
-
+    <span class="n">supports_async_refill</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="n">_node_namespace</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_default_components</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
-        <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span><span class="p">,</span>
-            <span class="s2">&quot;feedback_builder&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">feedback_builder</span><span class="p">,</span>
-        <span class="p">}</span>
+    <span class="n">_required_children</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">&quot;algorithm&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;feedback_builder&quot;</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">algorithm</span><span class="p">:</span> <span class="n">Any</span>
+    <span class="n">evaluation_planner</span><span class="p">:</span> <span class="n">Any</span>
+    <span class="n">feedback_builder</span><span class="p">:</span> <span class="n">Any</span>
 
 <div class="viewcode-block" id="DirectStrategy.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.DirectStrategy.html#saealib.DirectStrategy.__init__">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_offspring</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">n_offspring</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">algorithm</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">evaluation_planner</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">feedback_builder</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">n_offspring</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">n_offspring</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;n_offspring must be positive&quot;</span><span class="p">)</span>
+        <span class="n">provenance</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="n">algorithm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">algorithm</span> <span class="o">=</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">algorithm</span><span class="p">,</span> <span class="s2">&quot;algorithm&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">supports_async_refill</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_allows_refill</span><span class="p">(</span><span class="n">algorithm</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="n">_REFILL_ALGORITHM_REFUSAL</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">evaluation_planner</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">evaluation_planner</span> <span class="o">=</span> <span class="n">EvaluateAll</span><span class="p">()</span>
+            <span class="n">provenance</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="p">(</span>
+                    <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span>
+                    <span class="s2">&quot;framework default&quot;</span><span class="p">,</span>
+                    <span class="s2">&quot;EvaluateAll is the default evaluation planner for DirectStrategy.&quot;</span><span class="p">,</span>
+                    <span class="nb">id</span><span class="p">(</span><span class="n">evaluation_planner</span><span class="p">),</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">evaluation_planner</span> <span class="o">=</span> <span class="n">_require_role</span><span class="p">(</span>
+                <span class="n">evaluation_planner</span><span class="p">,</span> <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">feedback_builder</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">feedback_builder</span> <span class="o">=</span> <span class="n">TrueOnlyFeedback</span><span class="p">()</span>
+            <span class="n">provenance</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="p">(</span>
+                    <span class="s2">&quot;feedback_builder&quot;</span><span class="p">,</span>
+                    <span class="s2">&quot;framework default&quot;</span><span class="p">,</span>
+                    <span class="s2">&quot;TrueOnlyFeedback is the default feedback builder &quot;</span>
+                    <span class="s2">&quot;for DirectStrategy.&quot;</span><span class="p">,</span>
+                    <span class="nb">id</span><span class="p">(</span><span class="n">feedback_builder</span><span class="p">),</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">feedback_builder</span> <span class="o">=</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">feedback_builder</span><span class="p">,</span> <span class="s2">&quot;feedback&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_offspring</span> <span class="o">=</span> <span class="n">n_offspring</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">build_direct_template</span><span class="p">(</span><span class="n">n_offspring</span><span class="p">))</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_generated_ask</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">declaration</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">&quot;ask&quot;</span><span class="p">)</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span> <span class="o">=</span> <span class="n">algorithm</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span> <span class="o">=</span> <span class="n">evaluation_planner</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">feedback_builder</span> <span class="o">=</span> <span class="n">feedback_builder</span>
+        <span class="k">if</span> <span class="n">provenance</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_default_component_provenance</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">provenance</span><span class="p">)</span></div>
 
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_restore_missing_declaration</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Pipeline</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">build_direct_template</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;n_offspring&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
+<div class="viewcode-block" id="DirectStrategy.check_problem">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.DirectStrategy.html#saealib.DirectStrategy.check_problem">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">check_problem</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">population_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Refuse a refill capability the bound algorithm cannot honour.&quot;&quot;&quot;</span>
+        <span class="k">del</span> <span class="n">problem</span><span class="p">,</span> <span class="n">population_size</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">supports_async_refill</span>
+            <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="ow">not</span> <span class="n">_allows_refill</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="n">_REFILL_ALGORITHM_REFUSAL</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">()</span></div>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_restore_generated_node_references</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">declaration</span><span class="p">:</span> <span class="n">Pipeline</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">&quot;_generated_ask&quot;</span><span class="p">,</span> <span class="n">declaration</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">&quot;ask&quot;</span><span class="p">))</span>
 
-<div class="viewcode-block" id="DirectStrategy.build_template">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.DirectStrategy.html#saealib.DirectStrategy.build_template">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">build_template</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Pipeline</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the declaration with the current offspring count.&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_generated_ask</span><span class="p">,</span> <span class="n">AskStage</span><span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_generated_ask</span><span class="o">.</span><span class="n">_set_n_offspring</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_offspring</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">declaration</span></div>
+<div class="viewcode-block" id="DirectStrategy.propose">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.DirectStrategy.html#saealib.DirectStrategy.propose">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">propose</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Proposal</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the proposal of one step.&quot;&quot;&quot;</span>
+        <span class="k">del</span> <span class="n">progress</span>
+        <span class="k">if</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+                <span class="s2">&quot;a driven Direct strategy ranks its survivors with the root&#39;s &quot;</span>
+                <span class="s2">&quot;comparator, and the run holds none&quot;</span>
+            <span class="p">)</span>
+        <span class="n">full</span> <span class="o">=</span> <span class="n">_requires_full_population</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span><span class="n">candidates</span><span class="o">=</span><span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">generations</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">full</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">limit</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span>
+                    <span class="n">candidates</span><span class="o">=</span><span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">generations</span><span class="o">=</span><span class="mi">0</span>
+                <span class="p">)</span>
+            <span class="n">target</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">target</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">n_offspring</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_offspring</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">target</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
+        <span class="n">candidates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">ask</span><span class="p">(</span>
+            <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">n_offspring</span><span class="o">=</span><span class="n">target</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span><span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span> <span class="n">generations</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">full</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;an algorithm that updates every row of the working population &quot;</span>
+                <span class="s2">&quot;needs one candidate per row, and its proposal carries &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows&quot;</span>
+            <span class="p">)</span>
+        <span class="n">plan</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">_require_plan</span><span class="p">(</span>
+            <span class="n">plan</span><span class="p">,</span>
+            <span class="n">limit</span><span class="p">,</span>
+            <span class="n">ids</span><span class="o">=</span><span class="p">(</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span> <span class="k">if</span> <span class="n">full</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="p">),</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span><span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span> <span class="n">plan</span><span class="o">=</span><span class="n">plan</span><span class="p">,</span> <span class="n">generations</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="DirectStrategy.apply_results">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.DirectStrategy.html#saealib.DirectStrategy.apply_results">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">apply_results</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">results</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Feed the evaluated proposal back and select the survivors.&quot;&quot;&quot;</span>
+        <span class="k">del</span> <span class="n">archive</span><span class="p">,</span> <span class="n">progress</span>
+        <span class="k">if</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+                <span class="s2">&quot;a driven Direct strategy selects its survivors with the root&#39;s &quot;</span>
+                <span class="s2">&quot;comparator, and the run holds none&quot;</span>
+            <span class="p">)</span>
+        <span class="n">candidates</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">candidates</span>
+        <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+        <span class="n">arrived</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">arrived</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+            <span class="n">results</span><span class="o">.</span><span class="n">evaluated</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span>
+        <span class="p">)</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">arrived</span><span class="p">)</span>
+        <span class="n">evaluation</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">):</span>
+            <span class="n">evaluation</span> <span class="o">=</span> <span class="n">EvaluationResult</span><span class="p">(</span>
+                <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
+                <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
+                <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
+                <span class="n">candidate_ids</span><span class="o">=</span><span class="n">ids</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span>
+            <span class="p">)</span>
+        <span class="n">feedback</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">feedback_builder</span><span class="o">.</span><span class="n">build</span><span class="p">(</span>
+            <span class="n">candidates</span><span class="p">,</span>
+            <span class="kc">None</span><span class="p">,</span>
+            <span class="n">evaluation</span><span class="p">,</span>
+            <span class="n">ids</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span>
+            <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
+            <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">feedback</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="n">offspring</span> <span class="o">=</span> <span class="n">_offspring_for_feedback</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">ids</span><span class="p">,</span> <span class="n">rows</span><span class="p">,</span> <span class="n">feedback</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">_requires_full_population</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span>
+            <span class="n">feedback</span><span class="o">.</span><span class="n">candidate_ids</span>
+        <span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="n">feedback</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">)</span></div>
 </div>
 
 
@@ -1077,25 +1194,123 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="SteadyStateStrategy.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SteadyStateStrategy.html#saealib.SteadyStateStrategy.__init__">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">n_offspring</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span></div>
-
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_restore_missing_declaration</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Pipeline</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">build_direct_template</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_restore_generated_node_references</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">declaration</span><span class="p">:</span> <span class="n">Pipeline</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">&quot;_generated_ask&quot;</span><span class="p">,</span> <span class="n">declaration</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">&quot;ask&quot;</span><span class="p">))</span>
-
-<div class="viewcode-block" id="SteadyStateStrategy.build_template">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.SteadyStateStrategy.html#saealib.SteadyStateStrategy.build_template">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">build_template</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Pipeline</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Keep the flow at one candidate per step.&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_generated_ask</span><span class="p">,</span> <span class="n">AskStage</span><span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_generated_ask</span><span class="o">.</span><span class="n">_set_n_offspring</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">declaration</span></div>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">algorithm</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">evaluation_planner</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">feedback_builder</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="n">n_offspring</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+            <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
+            <span class="n">evaluation_planner</span><span class="o">=</span><span class="n">evaluation_planner</span><span class="p">,</span>
+            <span class="n">feedback_builder</span><span class="o">=</span><span class="n">feedback_builder</span><span class="p">,</span>
+        <span class="p">)</span></div>
 </div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_require_plan</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse a plan a Direct step cannot run to completion.</span>
+
+<span class="sd">    ``ids`` are the candidates of a proposal whose every row the algorithm</span>
+<span class="sd">    updates; the plan must then evaluate exactly that set.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValidationError</span>
+<span class="sd">        If the plan names an unknown completion rule, carries a malformed</span>
+<span class="sd">        promotion plan, carries an empty request, evaluates more rows than the</span>
+<span class="sd">        trial&#39;s remaining budget, or misses or replaces a candidate of ``ids``.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">completion_rule</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;all_requests_completed&quot;</span><span class="p">,</span> <span class="s2">&quot;fidelity_promotion&quot;</span><span class="p">}:</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+            <span class="s2">&quot;a driven Direct strategy waits for every request of its plan or &quot;</span>
+            <span class="s2">&quot;continues a fidelity promotion, so its completion rule cannot be &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">completion_rule</span><span class="si">!r}</span><span class="s2">&quot;</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">completion_rule</span> <span class="o">==</span> <span class="s2">&quot;fidelity_promotion&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">requests</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;a fidelity_promotion plan carries one low-fidelity request, &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;and this plan carries </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">requests</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">requests</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">replicates</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;a fidelity_promotion plan evaluates its low-fidelity rows once&quot;</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">requests</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;next_fidelity&quot;</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;a fidelity_promotion plan must name the next_fidelity of its &quot;</span>
+                <span class="s2">&quot;continuation&quot;</span>
+            <span class="p">)</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">request</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">requests</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;a driven Direct step returns EvaluationPlan() when its &quot;</span>
+                <span class="s2">&quot;proposal has nothing to evaluate, so a request cannot carry &quot;</span>
+                <span class="s2">&quot;an empty candidate ID list&quot;</span>
+            <span class="p">)</span>
+        <span class="n">rows</span> <span class="o">+=</span> <span class="nb">len</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">)</span> <span class="o">*</span> <span class="n">request</span><span class="o">.</span><span class="n">replicates</span>
+    <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">rows</span> <span class="o">&gt;</span> <span class="n">limit</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;the plan evaluates </span><span class="si">{</span><span class="n">rows</span><span class="si">}</span><span class="s2"> rows and the trial may evaluate </span><span class="si">{</span><span class="n">limit</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">ids</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="n">covered</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span> <span class="k">for</span> <span class="n">request</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">requests</span>
+    <span class="p">]</span>
+    <span class="n">planned</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">covered</span><span class="p">)</span> <span class="k">if</span> <span class="n">covered</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">planned</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">set</span><span class="p">(</span><span class="n">planned</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span> <span class="o">!=</span> <span class="nb">set</span><span class="p">(</span><span class="n">ids</span><span class="o">.</span><span class="n">tolist</span><span class="p">()):</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+            <span class="s2">&quot;an algorithm that updates every row of the working population needs &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;one evaluated row per candidate, and the plan evaluates &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">planned</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span><span class="si">}</span><span class="s2"> candidates&quot;</span>
+        <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_requires_full_population</span><span class="p">(</span><span class="n">algorithm</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether ``algorithm`` updates from a proposal whose rows all arrived.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">algorithm</span><span class="p">,</span> <span class="s2">&quot;_requires_full_population&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_allows_refill</span><span class="p">(</span><span class="n">algorithm</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether ``algorithm`` can run while an earlier ask is in flight.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="ow">not</span> <span class="n">_requires_full_population</span><span class="p">(</span><span class="n">algorithm</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span>
+        <span class="nb">getattr</span><span class="p">(</span><span class="n">algorithm</span><span class="p">,</span> <span class="s2">&quot;_allows_concurrent_asks&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_offspring_for_feedback</span><span class="p">(</span>
+    <span class="n">candidates</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">feedback</span><span class="p">:</span> <span class="n">Any</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the offspring rows a feedback return names, in its order.</span>
+
+<span class="sd">    A candidate that is not a successful row of the delivery is refused with</span>
+<span class="sd">    `ValidationError` before the selection runs.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">positions</span> <span class="o">=</span> <span class="p">{</span><span class="nb">int</span><span class="p">(</span><span class="n">ids</span><span class="p">[</span><span class="n">row</span><span class="p">]):</span> <span class="nb">int</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">}</span>
+    <span class="n">order</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">feedback</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">:</span>
+        <span class="n">candidate_id</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">candidate_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">positions</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;the feedback builder returned candidate </span><span class="si">{</span><span class="n">candidate_id</span><span class="si">}</span><span class="s2">, which &quot;</span>
+                <span class="s2">&quot;the delivery did not evaluate&quot;</span>
+            <span class="p">)</span>
+        <span class="n">order</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">positions</span><span class="p">[</span><span class="n">candidate_id</span><span class="p">])</span>
+    <span class="n">offspring</span> <span class="o">=</span> <span class="n">candidates</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">order</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">))</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">feedback</span><span class="o">.</span><span class="n">f</span><span class="p">}</span>
+    <span class="k">if</span> <span class="n">feedback</span><span class="o">.</span><span class="n">g</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">values</span><span class="p">[</span><span class="s2">&quot;g&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">feedback</span><span class="o">.</span><span class="n">g</span>
+    <span class="k">if</span> <span class="n">feedback</span><span class="o">.</span><span class="n">cv</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">values</span><span class="p">[</span><span class="s2">&quot;cv&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">feedback</span><span class="o">.</span><span class="n">cv</span>
+    <span class="n">_set_objective_source</span><span class="p">(</span><span class="n">offspring</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">feedback</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">offspring</span><span class="p">))</span>
+    <span class="n">offspring</span><span class="o">.</span><span class="n">update_rows</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">offspring</span><span class="p">)),</span> <span class="n">values</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">offspring</span>
 </pre></div>
 
                 </article>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationState &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>OptimizationState &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -66,7 +66,7 @@
     <link rel="index" title="索引" href="../../genindex.html" />
     <link rel="search" title="検索" href="../../search.html" />
     <link rel="next" title="Population" href="population.html" />
-    <link rel="prev" title="Stage" href="stage.html" />
+    <link rel="prev" title="フィードバック" href="feedback.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="ja"/>
   <meta name="docsearch:version" content="" />
@@ -508,7 +508,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html">サロゲート管理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/acquisition_functions.html">AcquisitionFunction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -522,7 +522,6 @@
 <li class="toctree-l2"><a class="reference internal" href="callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="diagnostics.html">診断と観測</a></li>
 <li class="toctree-l2"><a class="reference internal" href="feedback.html">フィードバック</a></li>
-<li class="toctree-l2"><a class="reference internal" href="stage.html">Stage</a></li>
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="population.html">Population</a></li>
 </ul>
@@ -592,43 +591,17 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="optimizationstate">
 <h1>OptimizationState<a class="headerlink" href="#optimizationstate" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>は、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>の実行コンテキストとチェックポイントを保持する値です。Stage互換経路では、<code class="docutils literal notranslate"><span class="pre">Stage</span></code>がこの状態を直接受け取り、<code class="docutils literal notranslate"><span class="pre">replace()</span></code>で更新したコピーを次の<code class="docutils literal notranslate"><span class="pre">Stage</span></code>へ渡します。</p>
-<p>構造化ランタイムでは、グラフネイティブコンポーネントが<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>全体を受け取ることはありません。コンポーネントは宣言した<code class="docutils literal notranslate"><span class="pre">StateKey</span></code>に限定された<code class="docutils literal notranslate"><span class="pre">StateView</span></code>を受け取り、変更を<code class="docutils literal notranslate"><span class="pre">StatePatch</span></code>として返します。ランタイムはそのパッチを<code class="docutils literal notranslate"><span class="pre">StateStore</span></code>へ適用し、次の実行境界を生成します。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>は、<code class="docutils literal notranslate"><span class="pre">Runtime</span></code>がステップ後に公開する読み取り専用の観測です。
+実行のカウンター、作業コレクション、問題のビュー、比較器、診断用のメタデータを保持し、コールバック、終了条件、コントローラーが利用します。</p>
 <section id="id1">
 <h2>OptimizationStateの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>は、Stage互換経路が実行に使う値、利用者が確認する結果、再開に必要な値の3つをまとめます。コンポーネント契約、グラフ構造、コンパイラの規則を保持する場所ではありません。状態の所有者は、Stage互換経路では<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>と状態自体、graph-native経路では<code class="docutils literal notranslate"><span class="pre">StateStore</span></code>です。</p>
-<p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>は<code class="docutils literal notranslate"><span class="pre">replace()</span></code>で新しい値を生成し、<code class="docutils literal notranslate"><span class="pre">StateStore</span></code>は<code class="docutils literal notranslate"><span class="pre">StatePatch</span></code>を適用して新しい世代を生成します。コンポーネントが<code class="docutils literal notranslate"><span class="pre">StateStore</span></code>や<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>を直接変更できると、コンパイラもランタイムも、契約外で行われた書き込みを追跡したり、もはや一致しない再開地点を検出したりできません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>は、<code class="docutils literal notranslate"><span class="pre">Runtime.iterate()</span></code>や<code class="docutils literal notranslate"><span class="pre">Runtime.run()</span></code>を通じて得られるスナップショットです。
+すべての属性は読み取り専用で、フィールドへの代入や削除は<code class="docutils literal notranslate"><span class="pre">AttributeError</span></code>になります。<code class="docutils literal notranslate"><span class="pre">population</span></code>、<code class="docutils literal notranslate"><span class="pre">archive</span></code>、<code class="docutils literal notranslate"><span class="pre">pareto_archive</span></code>のようなコレクションも読み取り専用ビューであり、配列は<code class="docutils literal notranslate"><span class="pre">get_array()</span></code>で読みます。
+コンポーネントは状態全体を変更可能なストアとして受け取りません。戦略は作業用PopulationとArchiveを引数として受け取り、コントローラーはコマンドを決めるためだけに観測を受け取ります。</p>
+<p>Runtimeは各公開境界で新しい観測を作ります。現在の観測を<code class="docutils literal notranslate"><span class="pre">x</span></code>、<code class="docutils literal notranslate"><span class="pre">f</span></code>、<code class="docutils literal notranslate"><span class="pre">fe</span></code>、<code class="docutils literal notranslate"><span class="pre">gen</span></code>、<code class="docutils literal notranslate"><span class="pre">history</span></code>、<code class="docutils literal notranslate"><span class="pre">ctx</span></code>を持つ<code class="docutils literal notranslate"><span class="pre">Result</span></code>に変換するには<code class="docutils literal notranslate"><span class="pre">runtime.result()</span></code>を使います。</p>
 </section>
 <section id="id2">
-<h2>二つの状態境界<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> と <code class="docutils literal notranslate"><span class="pre">StateView</span></code> は、異なる実行境界を表します。</p>
-<div class="pst-scrollable-table-container"><table class="table">
-<thead>
-<tr class="row-odd"><th class="head"><p>境界</p></th>
-<th class="head"><p>受け取る値</p></th>
-<th class="head"><p>返す値</p></th>
-<th class="head"><p>主な利用者</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>Stage互換境界</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code></p></td>
-<td><p>既存Stage、sequential compatibility ランタイム</p></td>
-</tr>
-<tr class="row-odd"><td><p>graph-native境界</p></td>
-<td><p>宣言済みの <code class="docutils literal notranslate"><span class="pre">StateView</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">StatePatch</span></code> または <code class="docutils literal notranslate"><span class="pre">NodeResult</span></code></p></td>
-<td><p>Component、Compiler、構造化ランタイム</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>この二つの境界を混同すると、グラフネイティブコンポーネントが任意の状態を読み書きできるように見えます。構造化パイプラインでは、<code class="docutils literal notranslate"><span class="pre">ComponentContract</span></code>が読み書きする<code class="docutils literal notranslate"><span class="pre">StateKey</span></code>を宣言し、ランタイムはその範囲だけをコンポーネントへ渡します。</p>
-</section>
-<section id="id3">
-<h2>OptimizationStateが保持する値<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> は、利用者が結果を確認したり、実行を再開したりするための値を保持します。</p>
+<h2>OptimizationStateが保持する値<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>値</p></th>
@@ -636,116 +609,158 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">problem</span></code></p></td>
-<td><p>最適化対象の<code class="docutils literal notranslate"><span class="pre">Problem</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step</span></code></p></td>
+<td><p>最後に公開されたステップ番号</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">population</span></code></p></td>
-<td><p>現在の<code class="docutils literal notranslate"><span class="pre">Population</span></code>への互換性用ショートカット</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">gen</span></code></p></td>
+<td><p>実行が数えた世代数</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">archive</span></code></p></td>
-<td><p>評価済み解の<code class="docutils literal notranslate"><span class="pre">Archive</span></code>への互換性用ショートカット</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fe</span></code></p></td>
+<td><p>公開時に問題へ計上された行数</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">pareto_archive</span></code></p></td>
-<td><p>非劣解集合への互換性用ショートカット</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">rng</span></code></p></td>
-<td><p>乱数生成器</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fe</span></code></p></td>
-<td><p>真の評価回数</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">gen</span></code></p></td>
-<td><p>世代数</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">step</span></code></p></td>
-<td><p>完了したフロー実行数（単位：回、初期値：0）</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">remaining_fe</span></code></p></td>
+<td><p>問題チェーンの残り予算の最小値、なければ<code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">decision_count</span></code></p></td>
-<td><p>確定した評価計画数（インフィル判断数、初期値：0）</p></td>
+<td><p>これまでに公開された評価計画数</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">region_counts</span></code></p></td>
-<td><p>修飾識別子ごとの名前付きRepeat領域とLoop領域の累積反復数（初期値：<code class="docutils literal notranslate"><span class="pre">{}</span></code>）</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">population</span></code></p></td>
+<td><p>現在の<code class="docutils literal notranslate"><span class="pre">Population</span></code>の読み取り専用ビュー</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">comparator</span></code></p></td>
-<td><p>Optimizer向けに解決された<code class="docutils literal notranslate"><span class="pre">Comparator</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">archive</span></code></p></td>
+<td><p>評価済み解の<code class="docutils literal notranslate"><span class="pre">Archive</span></code>の読み取り専用ビュー</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">data</span></code></p></td>
-<td><p>Stage互換拡張用の追加データ</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">pareto_archive</span></code></p></td>
+<td><p>ParetoArchiveの読み取り専用ビュー</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">problem</span></code></p></td>
+<td><p>読み取り専用の<code class="docutils literal notranslate"><span class="pre">ProblemView</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">direction</span></code></p></td>
+<td><p>読み取り専用の目的方向配列</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">n_obj</span></code></p></td>
+<td><p>目的数</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">comparator</span></code></p></td>
+<td><p>最適化向けに解決された<code class="docutils literal notranslate"><span class="pre">Comparator</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tree</span></code></p></td>
+<td><p>最適化の読み取り専用コンポーネントツリー</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">surrogate_accuracy</span></code></p></td>
+<td><p>コンポーネント位置から報告精度への読み取り専用マップ</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">key</span></code></p></td>
+<td><p>最適化のbranch/solveキー、なければ<code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">position</span></code></p></td>
+<td><p>実行内での最適化の型付き位置</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">seed</span></code></p></td>
+<td><p>不変のシードビュー</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">entropy</span></code></p></td>
+<td><p>実行のストリーム表のルートエントロピー</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">derivation_version</span></code></p></td>
+<td><p>乱数ストリームの導出の版</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">explicit_seeds</span></code></p></td>
+<td><p>コンポーネント位置から明示 seed への読み取り専用マップ</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">data</span></code></p></td>
+<td><p>実行に付随するユーザーデータのマップ</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">resumed</span></code></p></td>
+<td><p>保存状態から再開した実行か</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">finish_reason</span></code></p></td>
+<td><p>最適化が終了した理由、実行中は<code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">population</span></code>、<code class="docutils literal notranslate"><span class="pre">archive</span></code>、<code class="docutils literal notranslate"><span class="pre">pareto_archive</span></code>は、内部で名前付きのコレクションを参照します。新しいグラフネイティブコンポーネントが任意の値を<code class="docutils literal notranslate"><span class="pre">data</span></code>へ入れる設計にはせず、代わりに<code class="docutils literal notranslate"><span class="pre">StateContract</span></code>で<code class="docutils literal notranslate"><span class="pre">StateKey</span></code>を宣言します。</p>
+<p>記録された実行の<code class="docutils literal notranslate"><span class="pre">History</span></code>は、観測とは別に<code class="docutils literal notranslate"><span class="pre">runtime.histories</span></code>から参照できます。</p>
 </section>
-<section id="statestorestateviewstatepatch">
-<h2>StateStore、StateView、StatePatch<a class="headerlink" href="#statestorestateviewstatepatch" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">StateStore</span></code>は、型付きの<code class="docutils literal notranslate"><span class="pre">StateKey</span></code>を値に対応付ける状態ストアです。コンポーネントに渡される<code class="docutils literal notranslate"><span class="pre">StateView</span></code>は、<code class="docutils literal notranslate"><span class="pre">ComponentContract</span></code>が宣言した読み取りキーだけを公開します。</p>
-<p>Componentが状態を変更するときは、直接Storeを変更せずに <code class="docutils literal notranslate"><span class="pre">StatePatch</span></code> を返します。 RuntimeはPatchを現在のStoreへ適用し、次の状態を生成します。 この方式によって、Componentが宣言していないStateを偶然に読み書きすることを防ぎます。</p>
-<p>コンパイラは、<code class="docutils literal notranslate"><span class="pre">StateContract</span></code>のreads、writes、exportsが<code class="docutils literal notranslate"><span class="pre">StateBinding</span></code>と対応していることを確認します。ランタイムは<code class="docutils literal notranslate"><span class="pre">StateView</span></code>を宣言済みの読み取りキーに限定し、<code class="docutils literal notranslate"><span class="pre">StatePatch</span></code>の書き込みをストアの型付きキーと世代へ適用します。同じキーで競合するパッチや、存在しないキーを削除するパッチは、ランタイムの診断規則に従って扱います。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">StatePatch</span><span class="p">,</span> <span class="n">StateView</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">RUNTIME_GENERATION</span>
+<section id="id3">
+<h2>実行を読む<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">LHSInitializer</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
 
-
-<span class="k">def</span><span class="w"> </span><span class="nf">execute</span><span class="p">(</span><span class="n">view</span><span class="p">:</span> <span class="n">StateView</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">StatePatch</span><span class="p">:</span>
-    <span class="n">current</span> <span class="o">=</span> <span class="n">view</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RUNTIME_GENERATION</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">StatePatch</span><span class="p">(</span><span class="n">writes</span><span class="o">=</span><span class="p">{</span><span class="n">RUNTIME_GENERATION</span><span class="p">:</span> <span class="n">current</span> <span class="o">+</span> <span class="mi">1</span><span class="p">})</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span>
+<span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="n">counts</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+        <span class="n">GenerationEndEvent</span><span class="p">,</span>
+        <span class="k">lambda</span> <span class="n">event</span><span class="p">:</span> <span class="n">counts</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">event</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">step</span><span class="p">,</span> <span class="n">event</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="n">event</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="p">)),</span>
+    <span class="p">)</span>
+    <span class="n">final</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">final</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">counts</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>実際の<code class="docutils literal notranslate"><span class="pre">StateKey</span></code>は文字列ではなく、<code class="docutils literal notranslate"><span class="pre">saealib.core.state</span></code>が提供する型付きキーです。上のコードは、ビューから読み取り、パッチを返す境界だけを示すよう簡略化しています。</p>
-</section>
-<section id="stage">
-<h2>Stage互換経路での更新<a class="headerlink" href="#stage" title="Link to this heading">#</a></h2>
-<p>カスタム<code class="docutils literal notranslate"><span class="pre">Stage</span></code>は<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>を受け取り、<code class="docutils literal notranslate"><span class="pre">state.replace(...)</span></code>で更新後の状態を返します。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Stage</span>
-
-
-<span class="k">class</span><span class="w"> </span><span class="nc">LogGenerationStage</span><span class="p">(</span><span class="n">Stage</span><span class="p">):</span>
-    <span class="n">name</span> <span class="o">=</span> <span class="s2">&quot;log_generation&quot;</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">execute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">):</span>
-        <span class="nb">print</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">gen</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">state</span>
-</pre></div>
-</div>
-<p>Stage互換経路で追加の値を持たせる場合は、<code class="docutils literal notranslate"><span class="pre">state.data</span></code>をコピーしてから<code class="docutils literal notranslate"><span class="pre">replace()</span></code>に渡します。グラフネイティブコンポーネントで同じ値を扱う場合は、<code class="docutils literal notranslate"><span class="pre">StateKey</span></code>と<code class="docutils literal notranslate"><span class="pre">StatePatch</span></code>を使います。</p>
 </section>
 <section id="id4">
-<h2>更新とチェックポイント<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">replace(**kwargs)</span> <span class="pre">-&gt;</span> <span class="pre">OptimizationState</span></code> は、Stage互換経路で値を更新するためのメソッドです。 <code class="docutils literal notranslate"><span class="pre">archive</span></code> は評価結果を蓄積するために変更され、<code class="docutils literal notranslate"><span class="pre">rng</span></code> は乱数を生成するたびに内部状態が進みます。 これらは、他の値を <code class="docutils literal notranslate"><span class="pre">replace()</span></code> で渡す設計と異なる、明示された例外です。</p>
-<p><code class="docutils literal notranslate"><span class="pre">save(path)</span></code>と<code class="docutils literal notranslate"><span class="pre">load(path,</span> <span class="pre">problem)</span></code>は<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>のnpzチェックポイントを扱います。自動チェックポイントについては<a class="reference internal" href="../../tutorials/checkpoint.html"><span class="std std-doc">Checkpointing</span></a>を参照してください。pickle形式では<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>側の状態も必要なため、どの保存経路を使うかは<code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code>と<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>の組み合わせで決まります。</p>
+<h2>状態の境界<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>境界</p></th>
+<th class="head"><p>渡す値</p></th>
+<th class="head"><p>利用者</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>コールバックと終了条件への観測</p></td>
+<td><p>読み取り専用の<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>ハンドラー、終了条件、コントローラー</p></td>
+</tr>
+<tr class="row-odd"><td><p>戦略のロール</p></td>
+<td><p>作業用の<code class="docutils literal notranslate"><span class="pre">Population</span></code>と<code class="docutils literal notranslate"><span class="pre">Archive</span></code>引数</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.propose()</span></code> / <code class="docutils literal notranslate"><span class="pre">apply_results()</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>アルゴリズムのロール</p></td>
+<td><p>作業コレクションと<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code> / <code class="docutils literal notranslate"><span class="pre">tell()</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>公開コレクション</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">get_array()</span></code>、<code class="docutils literal notranslate"><span class="pre">get()</span></code>、<code class="docutils literal notranslate"><span class="pre">extract()</span></code>を持つ読み取り専用ビュー</p></td>
+<td><p>利用者の確認と結果選択</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>実行時の変更は<code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(...))</span></code>、<code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(...))</span></code>、<code class="docutils literal notranslate"><span class="pre">Controller</span></code>、<code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code>で行い、公開状態を変更するのではなく次のコミットポイントで適用します。</p>
 </section>
 <section id="id5">
-<h2>どの状態境界を使うか<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<h2>関連コンポーネント<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p>既存のStageを実装する：<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> と <code class="docutils literal notranslate"><span class="pre">replace()</span></code> を使う。</p></li>
-<li><p>新しいグラフネイティブComponentを実装する：<code class="docutils literal notranslate"><span class="pre">ComponentContract</span></code>、<code class="docutils literal notranslate"><span class="pre">StateView</span></code>、<code class="docutils literal notranslate"><span class="pre">StatePatch</span></code> を使う。</p></li>
-<li><p>Optimizerの実行結果を確認する：<code class="docutils literal notranslate"><span class="pre">Optimizer.run()</span></code> または <code class="docutils literal notranslate"><span class="pre">Optimizer.iterate()</span></code> が返す <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> を使う。</p></li>
-<li><p>実行を再開する：<code class="docutils literal notranslate"><span class="pre">saealib.context.OptimizationState.load()</span></code> と <code class="docutils literal notranslate"><span class="pre">Optimizer.run_from()</span></code> を使う。</p></li>
+<li><p><a class="reference internal" href="callbacks.html"><span class="std std-doc">CallbackManager</span></a>：<code class="docutils literal notranslate"><span class="pre">event.ctx</span></code>として観測を持つイベントを観測します</p></li>
+<li><p><a class="reference internal" href="population.html"><span class="std std-doc">Population</span></a>：<code class="docutils literal notranslate"><span class="pre">Population</span></code>、<code class="docutils literal notranslate"><span class="pre">Archive</span></code>、<code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code>のデータ構造</p></li>
+<li><p><a class="reference internal" href="../../framework/runtime.html"><span class="std std-doc">Runtime</span></a>：ステップ、コミットポイント、コントローラー、コマンド</p></li>
+<li><p><a class="reference internal" href="../../tutorials/highlevel_api.html"><span class="std std-doc">Result</span></a>：観測から作る最終結果の値</p></li>
+<li><p><a class="reference internal" href="../../tutorials/checkpoint.html"><span class="std std-doc">Checkpointing</span></a>：再現性と現在のチェックポイント対応</p></li>
 </ul>
 </section>
 <section id="id6">
-<h2>代表的な失敗<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
-<p>Stage互換経路で誤った対象に<code class="docutils literal notranslate"><span class="pre">replace()</span></code>を呼ぶと、次のStageが期待する値を受け取れません。graph-native経路で<code class="docutils literal notranslate"><span class="pre">StateContract</span></code>にないキーを読み取り、書き込み、または公開すると、コンパイラの状態効果検証で診断になります。別の<code class="docutils literal notranslate"><span class="pre">Problem</span></code>や互換性のない計画にチェックポイントを適用すると、保存された状態と実行境界がずれます。</p>
-</section>
-<section id="id7">
-<h2>関連コンポーネント<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
+<h2>参照<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="stage.html"><span class="std std-doc">Stage</span></a>：<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> を直接受け取る互換性用の実行単位</p></li>
-<li><p><a class="reference internal" href="../../framework/index.html"><span class="std std-doc">Framework</span></a>：Component、Contract、Graph、Compilerの関係</p></li>
-<li><p><a class="reference internal" href="../../framework/runtime.html"><span class="std std-doc">Runtime</span></a>：計画、ランタイム、<code class="docutils literal notranslate"><span class="pre">StatePatch</span></code>が適用される境界</p></li>
-<li><p><a class="reference internal" href="population.html"><span class="std std-doc">Population</span></a>：<code class="docutils literal notranslate"><span class="pre">Population</span></code>、<code class="docutils literal notranslate"><span class="pre">Archive</span></code>、<code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code>のデータ構造</p></li>
-<li><p><a class="reference internal" href="../../tutorials/checkpoint.html"><span class="std std-doc">Checkpointing</span></a>：チェックポイントの保存と再開</p></li>
-</ul>
-</section>
-<section id="id8">
-<h2>参照<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
-<ul class="simple">
-<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.context.OptimizationState</span></code></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.core.StateStore.html#saealib.core.StateStore" title="saealib.core.StateStore"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.core.StateStore</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.core.StateView.html#saealib.core.StateView" title="saealib.core.StateView"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.core.StateView</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.core.StatePatch.html#saealib.core.StatePatch" title="saealib.core.StatePatch"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.core.StatePatch</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../framework/contract.html"><span class="std std-doc">Framework ComponentContract</span></a>：状態宣言を含む契約</p></li>
-<li><p><a class="reference internal" href="../../framework/compiler.html"><span class="std std-doc">Framework Compiler</span></a>：状態効果の検証と診断</p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.OptimizationState</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.Runtime.html#saealib.Runtime" title="saealib.Runtime"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Runtime</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.Result.html#saealib.Result" title="saealib.Result"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Result</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.execution.History.html#saealib.execution.History" title="saealib.execution.History"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.execution.History</span></code></a></p></li>
 </ul>
 </section>
 </section>
@@ -761,12 +776,12 @@
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="stage.html"
+       href="feedback.html"
        title="前のページ">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">前へ</p>
-        <p class="prev-next-title">Stage</p>
+        <p class="prev-next-title">フィードバック</p>
       </div>
     </a>
     <a class="right-next"
@@ -798,15 +813,11 @@
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">OptimizationStateの役割</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">二つの状態境界</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">OptimizationStateが保持する値</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#statestorestateviewstatepatch">StateStore、StateView、StatePatch</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#stage">Stage互換経路での更新</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">更新とチェックポイント</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">どの状態境界を使うか</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">代表的な失敗</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">関連コンポーネント</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">参照</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">OptimizationStateが保持する値</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">実行を読む</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">状態の境界</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">関連コンポーネント</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">参照</a></li>
 </ul>
   </nav></div>
 

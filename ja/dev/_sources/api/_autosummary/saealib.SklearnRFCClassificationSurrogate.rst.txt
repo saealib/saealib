@@ -16,11 +16,15 @@
 
 
    ~SklearnRFCClassificationSurrogate.__init__
-   ~SklearnRFCClassificationSurrogate.contract
+   ~SklearnRFCClassificationSurrogate.branch
+   ~SklearnRFCClassificationSurrogate.check_problem
    ~SklearnRFCClassificationSurrogate.fit
    ~SklearnRFCClassificationSurrogate.post_fit
    ~SklearnRFCClassificationSurrogate.predict
    ~SklearnRFCClassificationSurrogate.predict_proba
+   ~SklearnRFCClassificationSurrogate.set_params
+   ~SklearnRFCClassificationSurrogate.solve
+   ~SklearnRFCClassificationSurrogate.take
    ~SklearnRFCClassificationSurrogate.with_post_fit
 
 
@@ -34,7 +38,10 @@
 .. automethod:: saealib.SklearnRFCClassificationSurrogate.__init__
 
 
-.. automethod:: saealib.SklearnRFCClassificationSurrogate.contract
+.. automethod:: saealib.SklearnRFCClassificationSurrogate.branch
+
+
+.. automethod:: saealib.SklearnRFCClassificationSurrogate.check_problem
 
 
 .. automethod:: saealib.SklearnRFCClassificationSurrogate.fit
@@ -47,6 +54,15 @@
 
 
 .. automethod:: saealib.SklearnRFCClassificationSurrogate.predict_proba
+
+
+.. automethod:: saealib.SklearnRFCClassificationSurrogate.set_params
+
+
+.. automethod:: saealib.SklearnRFCClassificationSurrogate.solve
+
+
+.. automethod:: saealib.SklearnRFCClassificationSurrogate.take
 
 
 .. automethod:: saealib.SklearnRFCClassificationSurrogate.with_post_fit

@@ -17,9 +17,12 @@
 
    ~PSO.__init__
    ~PSO.ask
-   ~PSO.contract
-   ~PSO.create_pareto_archive
+   ~PSO.branch
+   ~PSO.check_problem
    ~PSO.get_required_attrs
+   ~PSO.set_params
+   ~PSO.solve
+   ~PSO.take
    ~PSO.tell
 
 
@@ -36,13 +39,22 @@
 .. automethod:: saealib.PSO.ask
 
 
-.. automethod:: saealib.PSO.contract
+.. automethod:: saealib.PSO.branch
 
 
-.. automethod:: saealib.PSO.create_pareto_archive
+.. automethod:: saealib.PSO.check_problem
 
 
 .. automethod:: saealib.PSO.get_required_attrs
+
+
+.. automethod:: saealib.PSO.set_params
+
+
+.. automethod:: saealib.PSO.solve
+
+
+.. automethod:: saealib.PSO.take
 
 
 .. automethod:: saealib.PSO.tell

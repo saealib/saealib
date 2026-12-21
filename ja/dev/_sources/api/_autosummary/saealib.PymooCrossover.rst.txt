@@ -16,11 +16,15 @@
 
 
    ~PymooCrossover.__init__
-   ~PymooCrossover.contract
+   ~PymooCrossover.branch
+   ~PymooCrossover.check_problem
    ~PymooCrossover.crossover
    ~PymooCrossover.crossover_batch
    ~PymooCrossover.post_crossover
    ~PymooCrossover.post_crossover_batch
+   ~PymooCrossover.set_params
+   ~PymooCrossover.solve
+   ~PymooCrossover.take
    ~PymooCrossover.with_post
 
 
@@ -34,7 +38,10 @@
 .. automethod:: saealib.PymooCrossover.__init__
 
 
-.. automethod:: saealib.PymooCrossover.contract
+.. automethod:: saealib.PymooCrossover.branch
+
+
+.. automethod:: saealib.PymooCrossover.check_problem
 
 
 .. automethod:: saealib.PymooCrossover.crossover
@@ -47,6 +54,15 @@
 
 
 .. automethod:: saealib.PymooCrossover.post_crossover_batch
+
+
+.. automethod:: saealib.PymooCrossover.set_params
+
+
+.. automethod:: saealib.PymooCrossover.solve
+
+
+.. automethod:: saealib.PymooCrossover.take
 
 
 .. automethod:: saealib.PymooCrossover.with_post

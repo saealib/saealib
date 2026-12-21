@@ -16,35 +16,22 @@
 
 
    ~Optimizer.__init__
-   ~Optimizer.add_controller
-   ~Optimizer.contract_diagnostics
+   ~Optimizer.apply_results
+   ~Optimizer.branch
+   ~Optimizer.check_problem
+   ~Optimizer.create_runtime
    ~Optimizer.describe
-   ~Optimizer.dispatch
+   ~Optimizer.diagnose
    ~Optimizer.from_problem_file
-   ~Optimizer.iterate
-   ~Optimizer.iterate_from
-   ~Optimizer.load_pickle
-   ~Optimizer.resolve_defaults
-   ~Optimizer.run
-   ~Optimizer.run_from
-   ~Optimizer.save_pickle
-   ~Optimizer.save_preset
-   ~Optimizer.set_acquisition
-   ~Optimizer.set_algorithm
-   ~Optimizer.set_async_evaluation_scheduler
-   ~Optimizer.set_comparator
-   ~Optimizer.set_evaluation_planner
-   ~Optimizer.set_evaluator
-   ~Optimizer.set_feedback_builder
-   ~Optimizer.set_history
-   ~Optimizer.set_initializer
-   ~Optimizer.set_instance_name
-   ~Optimizer.set_preset
-   ~Optimizer.set_seed
-   ~Optimizer.set_strategy
-   ~Optimizer.set_surrogate
-   ~Optimizer.set_surrogate_manager
-   ~Optimizer.set_termination
+   ~Optimizer.initialize
+   ~Optimizer.propose
+   ~Optimizer.receive
+   ~Optimizer.request
+   ~Optimizer.set_params
+   ~Optimizer.should_stop
+   ~Optimizer.solve
+   ~Optimizer.step_once
+   ~Optimizer.take
    ~Optimizer.validate
 
 
@@ -58,91 +45,52 @@
 .. automethod:: saealib.Optimizer.__init__
 
 
-.. automethod:: saealib.Optimizer.add_controller
+.. automethod:: saealib.Optimizer.apply_results
 
 
-.. automethod:: saealib.Optimizer.contract_diagnostics
+.. automethod:: saealib.Optimizer.branch
+
+
+.. automethod:: saealib.Optimizer.check_problem
+
+
+.. automethod:: saealib.Optimizer.create_runtime
 
 
 .. automethod:: saealib.Optimizer.describe
 
 
-.. automethod:: saealib.Optimizer.dispatch
+.. automethod:: saealib.Optimizer.diagnose
 
 
 .. automethod:: saealib.Optimizer.from_problem_file
 
 
-.. automethod:: saealib.Optimizer.iterate
+.. automethod:: saealib.Optimizer.initialize
 
 
-.. automethod:: saealib.Optimizer.iterate_from
+.. automethod:: saealib.Optimizer.propose
 
 
-.. automethod:: saealib.Optimizer.load_pickle
+.. automethod:: saealib.Optimizer.receive
 
 
-.. automethod:: saealib.Optimizer.resolve_defaults
+.. automethod:: saealib.Optimizer.request
 
 
-.. automethod:: saealib.Optimizer.run
+.. automethod:: saealib.Optimizer.set_params
 
 
-.. automethod:: saealib.Optimizer.run_from
+.. automethod:: saealib.Optimizer.should_stop
 
 
-.. automethod:: saealib.Optimizer.save_pickle
+.. automethod:: saealib.Optimizer.solve
 
 
-.. automethod:: saealib.Optimizer.save_preset
+.. automethod:: saealib.Optimizer.step_once
 
 
-.. automethod:: saealib.Optimizer.set_acquisition
-
-
-.. automethod:: saealib.Optimizer.set_algorithm
-
-
-.. automethod:: saealib.Optimizer.set_async_evaluation_scheduler
-
-
-.. automethod:: saealib.Optimizer.set_comparator
-
-
-.. automethod:: saealib.Optimizer.set_evaluation_planner
-
-
-.. automethod:: saealib.Optimizer.set_evaluator
-
-
-.. automethod:: saealib.Optimizer.set_feedback_builder
-
-
-.. automethod:: saealib.Optimizer.set_history
-
-
-.. automethod:: saealib.Optimizer.set_initializer
-
-
-.. automethod:: saealib.Optimizer.set_instance_name
-
-
-.. automethod:: saealib.Optimizer.set_preset
-
-
-.. automethod:: saealib.Optimizer.set_seed
-
-
-.. automethod:: saealib.Optimizer.set_strategy
-
-
-.. automethod:: saealib.Optimizer.set_surrogate
-
-
-.. automethod:: saealib.Optimizer.set_surrogate_manager
-
-
-.. automethod:: saealib.Optimizer.set_termination
+.. automethod:: saealib.Optimizer.take
 
 
 .. automethod:: saealib.Optimizer.validate

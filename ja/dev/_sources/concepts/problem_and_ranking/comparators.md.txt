@@ -7,11 +7,11 @@ page_type: concept
 # Comparator
 
 `Optimizer`は、解の相対的な優劣を判断する処理を、差し替え可能なトップレベルコンポーネントである`Comparator`に委ねています。
-`Optimizer.set_comparator()`で渡します。
+`Optimizer(problem, comparator=...)`で渡すか、実行時に`ReplaceComponent("comparator", comparator)`で置き換えます。
 
 ```python
 import numpy as np
-from saealib import Optimizer, Problem
+from saealib import Optimizer, Problem, max_fe
 from saealib.comparators import HypervolumeComparator
 
 problem = Problem(
@@ -22,22 +22,27 @@ problem = Problem(
     lb=[0.0],
     ub=[1.0],
 )
-optimizer = Optimizer(problem, seed=0).set_comparator(HypervolumeComparator())
-ctx = optimizer.run()
-print(ctx.comparator is optimizer.comparator)  # True
+optimizer = Optimizer(
+    problem,
+    comparator=HypervolumeComparator(),
+    termination=max_fe(5),
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    state = runtime.run()
+print(state.comparator is not None)
 ```
 
 comparatorはProblemの一部ではなく、Optimizerの結びつけ枠です。
 comparatorを設定しない場合、`Optimizer`は目的数から既定（`n_obj == 1`なら`SingleObjectiveComparator`、`n_obj > 1`なら`NSGA2Comparator`）を選び、その出どころをframework defaultとして記録します。明示的に設定したcomparatorは常に優先されます。
 comparator自身の`direction`が未設定であれば、枠に入る時点でProblemの`direction`を受け取ります。
-direction、目的ごとの重み、参照点がProblemの目的数と一致しないcomparatorは、`Optimizer.validate()` や `contract_diagnostics()` によって診断コード `direction_length_mismatch`、`objective_count_mismatch`、`reference_points_dimension_mismatch` として報告されます。
+direction、目的ごとの重み、参照点がProblemの目的数と一致しないcomparatorは、`Optimizer.validate()`や`Optimizer.diagnose()`によって診断コード `direction_length_mismatch`、`objective_count_mismatch`、`reference_points_dimension_mismatch` として報告されます。
 実行中、各コンポーネントは有効なcomparatorを`state.comparator`から読みます。そのため、制約ハンドラが毎世代書き込むεの閾値は、探索が解の順序付けに使うのと同じオブジェクトに届きます。
 
 `Problem(comparator=...)`と`Problem(eps_obj=...)`は非推奨です。
 `Problem`に渡したcomparatorは`DeprecationWarning`を出したうえでOptimizerの明示的なcomparatorとして扱われ、`eps_obj`は既定のcomparatorの許容誤差を決めるだけです。
-`Problem`は目的数から導いた既定のcomparatorを引き続き公開しており、Optimizerを伴わずに状態を作成・読み込みした`OptimizationState`はそれを使います。実行を再開するときは`Optimizer.run_from()`または`Optimizer.iterate_from()`を使うと、そのOptimizerのcomparatorが使われます。
+`Problem`は目的数から導いた既定のcomparatorを引き続き公開しており、実行ではOptimizer向けに解決されたcomparatorが使われます。
 
-アイランドでは、既定のcomparatorは`Optimizer`ごとに作られるため、2つの島が1つを共有することはありません。`set_comparator()`に同じインスタンスを渡した場合は意図どおり共有されますが、ランタイムはそのインスタンスへハンドラの閾値を書き込むため、ハンドラの異なる島で1つを共有することは勧めません。
+アイランドでは、既定のcomparatorは`Optimizer`ごとに作られるため、2つの島が1つを共有することはありません。複数のOptimizerの`comparator`引数に同じインスタンスを渡した場合は意図どおり共有されますが、ランタイムはそのインスタンスへハンドラの閾値を書き込むため、ハンドラの異なる島で1つを共有することは勧めません。
 
 ## Comparatorの役割
 
@@ -114,9 +119,8 @@ PSOのpbest更新や`PairwiseComparisonSet`のように、2点だけの比較（
 ### 参照点を使うComparator
 
 `NSGA3Comparator(reference_points, direction=None, *, ...)`は、`reference_points`（`shape (n_ref, n_obj)`、単体シンプレックス上の点）が必須引数です。
-通常は`saealib.utils.weight_vectors.uniform_weight_vectors(n_obj, n_divisions)`で一様に生成したものを渡します。
-`rng`プロパティは遅延生成され、`Optimizer`実行時は`Runner`が`ctx.rng`からspawnした乱数生成器を注入します。
-この内部rngはチェックポイントの保存対象に含まれず、再開時は新しくspawnし直されます。
+通常は`saealib.uniform_weight_vectors(n_obj, n_divisions)`で一様に生成したものを渡します。
+ニッチの同点選択に使う乱数ストリームは`seed=`で制御でき、省略時は実行がストリームを供給します。
 `NSGA3Comparator`とは異なり、`RNSGA2Comparator(reference_points, epsilon=0.001, direction=None, *, ...)`は参照点が単体シンプレックス上にある必要はなく、ユーザーが望む目的関数値（aspiration point）をそのまま指定できます。
 `epsilon`は、同じ参照点に近い解同士を間引くε-clearingの半径です。
 `EpsilonDominanceComparator(eps, mode="additive", direction=None, *, ...)`は、`ParetoComparator`の`dominator`を[EpsilonDominator](dominance.md)に差し替えるだけの薄いラッパーです。

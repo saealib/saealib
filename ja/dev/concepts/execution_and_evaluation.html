@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>実行と評価 &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>実行と評価 &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../_static/documentation_options.js?v=b586e378"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -502,7 +502,7 @@ window.runMermaid = runMermaid;</script>
     <link rel="index" title="索引" href="../genindex.html" />
     <link rel="search" title="検索" href="../search.html" />
     <link rel="next" title="Initializer" href="execution_and_evaluation/initialization.html" />
-    <link rel="prev" title="AccuracyBasedSurrogateSwitcher" href="surrogate_modeling/surrogate_switching.html" />
+    <link rel="prev" title="サロゲート精度に基づく動的切り替え" href="surrogate_modeling/surrogate_switching.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="ja"/>
   <meta name="docsearch:version" content="" />
@@ -944,7 +944,7 @@ window.runMermaid = runMermaid;</script>
 <li class="toctree-l2"><a class="reference internal" href="surrogate_modeling/surrogate_manager.html">サロゲート管理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="surrogate_modeling/training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="surrogate_modeling/acquisition_functions.html">AcquisitionFunction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="surrogate_modeling/surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_modeling/surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 current active has-children"><a class="current reference internal" href="#">実行と評価</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -958,7 +958,6 @@ window.runMermaid = runMermaid;</script>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/diagnostics.html">診断と観測</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/feedback.html">フィードバック</a></li>
-<li class="toctree-l2"><a class="reference internal" href="observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="observation_and_state/population.html">Population</a></li>
 </ul>
@@ -1025,18 +1024,21 @@ window.runMermaid = runMermaid;</script>
                   
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>実行と評価<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>既存のStageベース経路では、Initializerが初期集団を作り、OptimizationStrategyが世代ごとの処理を進めます。 Algorithmが候補を生成し、SurrogateManagerとAcquisitionFunctionが予測とスコア計算を行った後、Evaluatorが高コストな真の評価を実行します。 評価結果はAlgorithmの集団とArchiveへ反映され、Terminationが停止条件を満たすまで世代処理を繰り返します。</p>
-<section id="id2">
-<h2>パイプラインの流れ<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p>次の図は、初期化から終了判定までのデータの流れを示します。 Surrogateを使わない構成では、予測とスコア計算の部分を省略できます。</p>
+<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>Initializerがステップ0の候補を提案し、OptimizationStrategyが各ステップの流れを記述します。
+Algorithmが候補を生成し、サロゲートを使う場合はSurrogateManagerとAcquisitionFunctionが予測とスコア計算を行い、Evaluatorが高コストな真の評価を実行します。
+結果は作業中のPopulationとArchiveを更新し、Terminationが停止を求めるまで実行を繰り返します。</p>
+<section id="runtime">
+<h2>Runtimeの流れ<a class="headerlink" href="#runtime" title="Link to this heading">#</a></h2>
+<p>次の図は、初期化から終了判定までのデータの流れを示します。
+Surrogateを使わない構成では、予測とスコア計算の部分を省略できます。</p>
 <pre  class="mermaid">
         flowchart TD
-    INIT[&quot;Initializer&lt;br/&gt;Create initial population&quot;] --&gt; STEP
-    subgraph STEP[&quot;OptimizationStrategy.step()&lt;br/&gt;Process one generation&quot;]
+    INIT[&quot;Initializer&lt;br/&gt;Propose initial candidates&quot;] --&gt; STEP
+    subgraph STEP[&quot;OptimizationStrategy.propose() / apply_results()&lt;br/&gt;One step&quot;]
         direction TB
         ASK[&quot;Algorithm.ask()&lt;br/&gt;Generate candidates&quot;] --&gt; PREDICT[&quot;SurrogateManager.predict()&lt;br/&gt;Predict&quot;]
         PREDICT --&gt; SCORE[&quot;AcquisitionFunction&lt;br/&gt;Score candidates&quot;]
-        SCORE --&gt; SEL[&quot;Select candidates for true evaluation&quot;]
+        SCORE --&gt; SEL[&quot;EvaluationPlanner&lt;br/&gt;Select candidates for true evaluation&quot;]
         SEL --&gt; EVAL[&quot;Evaluator → Problem&lt;br/&gt;Expensive evaluation&quot;]
         EVAL --&gt; TELL[&quot;Algorithm.tell()&lt;br/&gt;Update population&quot;]
     end
@@ -1045,10 +1047,11 @@ window.runMermaid = runMermaid;</script>
     TERM -- &quot;Yes&quot; --&gt; RESULT([Result])
     EVAL -- &quot;Evaluated points&quot; --&gt; ARC[(&quot;Archive&quot;)]
     ARC -. &quot;Training data&quot; .-&gt; PREDICT
-    </pre><p>各StageはCallbackManagerを通じて型付きイベントを発行します。 そのため、Stageをサブクラス化せずに進行状況を観測したり、実行時の差し替えを行ったりできます。</p>
+    </pre><p>各コンポーネントのロール呼び出しとライフサイクルイベントは、ランタイムの<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>で観測できます。
+<code class="docutils literal notranslate"><span class="pre">runtime.request</span></code>、コントローラー、<code class="docutils literal notranslate"><span class="pre">pending</span></code>による構成変更は、次のコミットポイントで適用されます。</p>
 </section>
-<section id="id3">
-<h2>コンポーネントの役割<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<section id="id2">
+<h2>コンポーネントの役割<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>コンポーネント</p></th>
@@ -1060,13 +1063,13 @@ window.runMermaid = runMermaid;</script>
 <td><p>目的関数、設計変数、探索範囲、制約、最適化方向を定義します。</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="execution_and_evaluation/initialization.html"><span class="std std-doc">Initializer</span></a></p></td>
-<td><p>ループ開始前の初期集団とArchiveを生成します。</p></td>
+<td><p>ステップ0の候補を提案します。</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ask()</span></code>で候補を生成し、<code class="docutils literal notranslate"><span class="pre">tell()</span></code>で評価結果を集団へ反映します。</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a></p></td>
-<td><p>一世代の処理を組み立て、真の評価へ送る候補を決めます。</p></td>
+<td><p>各ステップの提案を作り、評価結果を適用します。</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a></p></td>
 <td><p>Surrogateの学習と予測を調整します。</p></td>
@@ -1087,7 +1090,7 @@ window.runMermaid = runMermaid;</script>
 <td><p>世代処理を終了する条件を判定します。</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a></p></td>
-<td><p>パイプライン全体のイベントを観測し、記録します。</p></td>
+<td><p>実行全体のイベントを観測し、記録します。</p></td>
 </tr>
 </tbody>
 </table>
@@ -1099,7 +1102,7 @@ window.runMermaid = runMermaid;</script>
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-play sd-mr-1"></span> 初期化（Initializer）</div>
-<p class="sd-card-text">初期集団とArchiveを生成する方法を選びます。</p>
+<p class="sd-card-text">初期候補を提案する方法を選びます。</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="execution_and_evaluation/initialization.html"><span class="doc">Initializer</span></a></div>
 </div>
@@ -1117,7 +1120,7 @@ window.runMermaid = runMermaid;</script>
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-chess-knight sd-mr-1"></span> OptimizationStrategy</div>
-<p class="sd-card-text">候補生成、予測、評価計画、状態更新の流れを組み立てます。</p>
+<p class="sd-card-text">候補生成、予測、評価計画、集団更新の流れを組み立てます。</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="execution_and_evaluation/strategies.html"><span class="doc">OptimizationStrategy</span></a></div>
 </div>
@@ -1153,7 +1156,7 @@ window.runMermaid = runMermaid;</script>
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">前へ</p>
-        <p class="prev-next-title">AccuracyBasedSurrogateSwitcher</p>
+        <p class="prev-next-title">サロゲート精度に基づく動的切り替え</p>
       </div>
     </a>
     <a class="right-next"
@@ -1184,8 +1187,8 @@ window.runMermaid = runMermaid;</script>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">パイプラインの流れ</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">コンポーネントの役割</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#runtime">Runtimeの流れ</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">コンポーネントの役割</a></li>
 </ul>
   </nav></div>
 

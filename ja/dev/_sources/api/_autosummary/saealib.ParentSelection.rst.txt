@@ -16,8 +16,12 @@
 
 
    ~ParentSelection.__init__
-   ~ParentSelection.contract
+   ~ParentSelection.branch
+   ~ParentSelection.check_problem
    ~ParentSelection.select
+   ~ParentSelection.set_params
+   ~ParentSelection.solve
+   ~ParentSelection.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.ParentSelection.__init__
 
 
-.. automethod:: saealib.ParentSelection.contract
+.. automethod:: saealib.ParentSelection.branch
+
+
+.. automethod:: saealib.ParentSelection.check_problem
 
 
 .. automethod:: saealib.ParentSelection.select
+
+
+.. automethod:: saealib.ParentSelection.set_params
+
+
+.. automethod:: saealib.ParentSelection.solve
+
+
+.. automethod:: saealib.ParentSelection.take
 
 
 

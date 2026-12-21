@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>進捗のログ記録 &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>進捗のログ記録 &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../_static/documentation_options.js?v=b586e378"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -495,8 +495,8 @@
 </ul>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="component_swap.html">ビルトインコンポーネントを選んで差し替える</a></li>
-<li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">Optimizerを低レベルAPIで組み立てる</a></li>
-<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Hook、Stage、Callbackを選ぶ</a></li>
+<li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">低レベルAPIでOptimizerを組み立てる</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Hook、Controller、Callbackを選ぶ</a></li>
 <li class="toctree-l1"><a class="reference internal" href="highlevel_api.html">高レベルAPIで最適化を実行する</a></li>
 <li class="toctree-l1"><a class="reference internal" href="custom_components.html">既存の契約に独自Componentを追加する</a></li>
 </ul>
@@ -561,17 +561,18 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>進捗のログ記録<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p>標準の <code class="docutils literal notranslate"><span class="pre">logging</span></code> モジュールで最適化の進捗を記録します。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p>標準の<code class="docutils literal notranslate"><span class="pre">logging</span></code>モジュールで最適化の進捗を記録します。</p>
 <div class="tip admonition">
 <p class="admonition-title">このページでできるようになること</p>
-<p>このページを終えると、Python標準の <code class="docutils literal notranslate"><span class="pre">logging</span></code> モジュールで進捗、警告、独自イベントを記録できるようになります。</p>
+<p>このページを終えると、Python標準の<code class="docutils literal notranslate"><span class="pre">logging</span></code>モジュールで進捗、警告、独自イベントを記録できるようになります。</p>
 </div>
-<p>基本的な最適化の実行は <a class="reference internal" href="highlevel_api.html"><span class="std std-doc">高レベルAPI</span></a> を使い、世代単位の構成まで調整する場合は <a class="reference internal" href="lowlevel_api.html"><span class="std std-doc">低レベルAPI</span></a> を参照してください。
+<p>基本的な最適化の実行は<a class="reference internal" href="highlevel_api.html"><span class="std std-doc">高レベルAPI</span></a>を使い、世代単位の構成まで調整する場合は<a class="reference internal" href="lowlevel_api.html"><span class="std std-doc">低レベルAPI</span></a>を参照してください。
 このページでは、標準loggingの出力先とログレベルを設定し、組み込み・独自のイベントを記録する方法を扱います。</p>
 <section id="id2">
 <h2>既定のログ動作を使う<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> は各世代の開始時に進捗を記録するハンドラ（<code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>）を登録しますが、<code class="docutils literal notranslate"><span class="pre">minimize</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize</span></code> の <code class="docutils literal notranslate"><span class="pre">verbose=True</span></code>（既定値）の場合に限られます。</p>
-<p>ただし、このハンドラは <code class="docutils literal notranslate"><span class="pre">logging.getLogger(__name__).info(...)</span></code> を呼ぶだけなので、Pythonの <code class="docutils literal notranslate"><span class="pre">logging</span></code> モジュールでINFOレベルの出力を有効にしない限り何も表示されません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime()</span></code>は、実行の<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>に<code class="docutils literal notranslate"><span class="pre">GenerationStartEvent</span></code>向けの<code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>を登録します。
+<code class="docutils literal notranslate"><span class="pre">minimize</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize</span></code>は<code class="docutils literal notranslate"><span class="pre">verbose=True</span></code>（既定値）のときにそれを残し、<code class="docutils literal notranslate"><span class="pre">verbose=False</span></code>のときに登録を外します。</p>
+<p>ただし、このハンドラーは<code class="docutils literal notranslate"><span class="pre">logging.getLogger(__name__).info(...)</span></code>を呼ぶだけなので、Pythonの<code class="docutils literal notranslate"><span class="pre">logging</span></code>モジュールでINFOレベルの出力を有効にしない限り何も表示されません。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">minimize</span>
 
@@ -588,7 +589,7 @@
 <span class="p">)</span>
 </pre></div>
 </div>
-<p>進捗を表示するには、<code class="docutils literal notranslate"><span class="pre">logging.basicConfig</span></code> でINFOレベルを有効にします。</p>
+<p>進捗を表示するには、<code class="docutils literal notranslate"><span class="pre">logging.basicConfig</span></code>でINFOレベルを有効にします。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 
 <span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="s2">&quot;</span><span class="si">%(message)s</span><span class="s2">&quot;</span><span class="p">)</span>
@@ -601,8 +602,8 @@
 <span class="c1"># ...</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">logging_generation</span></code> は目的数に応じて記録内容を切り替えます。単目的では最良の目的値を記録し、多目的では最初の非劣フロントのサイズと目的ごとの値の範囲を記録します。</p>
-<p>進捗をまったく記録しない場合は、<code class="docutils literal notranslate"><span class="pre">verbose=False</span></code> を指定してハンドラの登録を停止します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>は目的数に応じて記録内容を切り替えます。単目的では最良目的値を記録し、多目的では最初の非劣フロントのサイズと目的ごとの値の範囲を記録します。</p>
+<p>進捗をまったく記録したくない場合は、<code class="docutils literal notranslate"><span class="pre">verbose=False</span></code>を指定してハンドラーを登録しないようにします。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span>
     <span class="n">expensive_func</span><span class="p">,</span>
     <span class="n">dim</span><span class="o">=</span><span class="n">DIM</span><span class="p">,</span>
@@ -616,7 +617,7 @@
 </div>
 </section>
 <section id="id3">
-<h2>進捗をファイルへ書き込む<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<h2>進捗をファイルへ書く<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">saealib</span></code>ロガーに<code class="docutils literal notranslate"><span class="pre">FileHandler</span></code>を追加すると、進捗をファイルへ書き出せます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 
@@ -635,40 +636,40 @@
 </section>
 <section id="id4">
 <h2>多目的問題のハイパーボリュームを記録する<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
-<p>多目的問題では、<code class="docutils literal notranslate"><span class="pre">logging_generation_hv(reference_point)</span></code> が返すハンドラを登録すると、各世代のハイパーボリュームを記録します。</p>
+<p>多目的問題では、<code class="docutils literal notranslate"><span class="pre">logging_generation_hv(reference_point)</span></code>が返すハンドラーを登録すると、世代ごとのハイパーボリュームを記録します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">Termination</span><span class="p">,</span>
-    <span class="n">max_fe</span><span class="p">,</span>
     <span class="n">GenerationStartEvent</span><span class="p">,</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
     <span class="n">logging_generation</span><span class="p">,</span>
     <span class="n">logging_generation_hv</span><span class="p">,</span>
+    <span class="n">max_fe</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.benchmarks</span><span class="w"> </span><span class="kn">import</span> <span class="n">zdt1</span>
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">zdt1</span><span class="p">(</span><span class="n">n_var</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">)))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">))</span>
 
-<span class="c1"># remove the default logging_generation and swap in the HV-based one</span>
-<span class="n">optimizer</span><span class="o">.</span><span class="n">cbmanager</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">logging_generation</span><span class="p">)</span>
-<span class="n">optimizer</span><span class="o">.</span><span class="n">cbmanager</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-    <span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">logging_generation_hv</span><span class="p">(</span><span class="n">reference_point</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.1</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">]))</span>
-<span class="p">)</span>
-
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="c1"># remove the default logging_generation and swap in the HV-based one</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">logging_generation</span><span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+        <span class="n">GenerationStartEvent</span><span class="p">,</span>
+        <span class="n">logging_generation_hv</span><span class="p">(</span><span class="n">reference_point</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.1</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">])),</span>
+    <span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 <span class="c1"># Generation 0. fe: 25. HV: 0.612345</span>
 <span class="c1"># ...</span>
 </pre></div>
 </div>
-<p>最小化の規約では、<code class="docutils literal notranslate"><span class="pre">reference_point</span></code> は各目的で達成可能な最良値より大きい値にします。</p>
+<p>最小化の慣例に従い、<code class="docutils literal notranslate"><span class="pre">reference_point</span></code>は各目的で達成可能な最良値より大きい値にします。</p>
 </section>
-<section id="warning">
-<h2>warningレベルのログを扱う<a class="headerlink" href="#warning" title="Link to this heading">#</a></h2>
-<p>一部のコンポーネントは <code class="docutils literal notranslate"><span class="pre">logger.warning(...)</span></code> で数値上の問題を記録します。</p>
-<p>たとえば <code class="docutils literal notranslate"><span class="pre">RBFSurrogate</span></code> は、カーネル行列の条件が悪くなったときに警告を発します。</p>
-<p>saealibは独自の出力ハンドラを構成しません。出力を生成しない<code class="docutils literal notranslate"><span class="pre">NullHandler</span></code>だけをインストールします。</p>
-<p>警告などの<code class="docutils literal notranslate"><span class="pre">saealib</span></code>ログを表示したい場合は、Pythonの<code class="docutils literal notranslate"><span class="pre">logging</span></code>モジュールを自分で構成します。たとえばWARNINGレベルのログを有効にすると、<code class="docutils literal notranslate"><span class="pre">RBFSurrogate</span></code>によるカーネル行列の悪条件警告が表示されます。</p>
+<section id="id5">
+<h2>警告レベルのログを扱う<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<p>一部のコンポーネントは数値的な問題を<code class="docutils literal notranslate"><span class="pre">logger.warning(...)</span></code>で記録します。</p>
+<p>たとえば<code class="docutils literal notranslate"><span class="pre">RBFSurrogate</span></code>は、カーネル行列の条件数が悪化すると警告を出します。</p>
+<p>saealibは出力ハンドラーを自分で設定せず、<code class="docutils literal notranslate"><span class="pre">NullHandler</span></code>だけを登録するため、既定では何も出力されません。</p>
+<p>警告やその他の<code class="docutils literal notranslate"><span class="pre">saealib</span></code>ログを表示するには、Pythonの<code class="docutils literal notranslate"><span class="pre">logging</span></code>モジュールを自分で設定します。たとえばWARNINGレベルを有効にすると、<code class="docutils literal notranslate"><span class="pre">RBFSurrogate</span></code>の条件数警告が表示されます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GaussianKernel</span><span class="p">,</span> <span class="n">RBFSurrogate</span>
@@ -680,13 +681,13 @@
 </pre></div>
 </div>
 </section>
-<section id="id5">
-<h2>独自のログ記録を追加する<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>/<code class="docutils literal notranslate"><span class="pre">logging_generation_hv</span></code> と異なる内容を記録したい場合は、<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code> に独自のハンドラを登録します。</p>
-<p>仕組みの詳細は <a class="reference internal" href="../concepts/observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a> を参照してください。</p>
-</section>
 <section id="id6">
-<h2>関連コンセプトと参考情報<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
+<h2>独自のログを追加する<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>/<code class="docutils literal notranslate"><span class="pre">logging_generation_hv</span></code>が記録する以外の内容を記録したい場合は、独自のハンドラーを<code class="docutils literal notranslate"><span class="pre">runtime.callbacks</span></code>に登録します。</p>
+<p>仕組みの詳細は<a class="reference internal" href="../concepts/observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a>を参照してください。</p>
+</section>
+<section id="conceptreference">
+<h2>関連するConceptとReference<a class="headerlink" href="#conceptreference" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../api/callbacks.html#saealib.logging_generation" title="saealib.logging_generation"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.logging_generation()</span></code></a> / <a class="reference internal" href="../api/callbacks.html#saealib.logging_generation_hv" title="saealib.logging_generation_hv"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.logging_generation_hv()</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.CallbackManager.html#saealib.CallbackManager" title="saealib.CallbackManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.CallbackManager</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.GenerationStartEvent.html#saealib.GenerationStartEvent" title="saealib.GenerationStartEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.GenerationStartEvent</span></code></a></p></li>
@@ -744,11 +745,11 @@
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">既定のログ動作を使う</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">進捗をファイルへ書き込む</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">進捗をファイルへ書く</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">多目的問題のハイパーボリュームを記録する</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#warning">warningレベルのログを扱う</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">独自のログ記録を追加する</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">関連コンセプトと参考情報</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">警告レベルのログを扱う</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">独自のログを追加する</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#conceptreference">関連するConceptとReference</a></li>
 </ul>
   </nav></div>
 

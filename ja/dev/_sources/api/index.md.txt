@@ -6,47 +6,48 @@ page_type: entry
 
 # APIリファレンス
 
-APIリファレンスは、公開ファサードを中心に構成します。
+APIリファレンスは、ルートパッケージと公開名前空間を中心に構成します。
 実装モジュールの深いパスはcanonical importとして案内しません。
 
 ## APIの公開層
 
 import経路を選ぶときは、次の公開層を使います。
 
-- **ルートの便利API**：日常的に使う安定したAPIです。
+- **ルートの便利API**：日常的に使う入口とコンポーネントクラスです。
 
   ```python
-  from saealib import minimize, Problem, GA
+  import saealib as sl
+
+  result = sl.minimize(sl.benchmarks.sphere(n_var=2), max_fe=50, seed=0)
   ```
 
-- **公開名前空間**：分野ごとにまとめた公開コンポーネントです。
+- **公開名前空間**：責務ごとにまとめたドメインパッケージです。
 
   ```python
   from saealib.surrogate import RBFSurrogate
-  from saealib.operators import MutationPolynomial
+  from saealib.mutation import MutationPolynomial
+  from saealib.controllers import ThresholdController
   ```
 
-探索空間、実行、Feedbackの名前は、それぞれ公開名前空間`saealib.space`、`saealib.execution`、`saealib.policies`から取得します。
-
-- **フレームワーク拡張API**：拡張に使う契約と構成要素です。
+- **フレームワーク拡張API**：実行を拡張するためのコンポーネント、ロール、構成、ランタイム制御です。
 
   ```python
-  from saealib.core import Component, ComponentGraph, ComponentContract
+  from saealib.component import Component, Role, runtime_parameters
+  from saealib.execution import ReplaceComponent, Runtime, SetParameter
   ```
 
-- 実装モジュールは公開ファサードの代わりに使うものではありません。
+- これらのファサードより下の実装モジュールは公開APIの代わりに使うものではありません。
+  先頭がアンダースコアの非公開モジュールに互換性の保証はありません。
 
-名前空間の公開名は、自動的にルートへ再公開されません。
-既存のルートimportを維持することと、新しい名前をルートへ追加することは別の判断です。
+名前空間の公開名は、自動的にルートへ再公開されません。既存のルートimportがあるからといって、すべての名前空間の名前がルート公開名になるわけではありません。
 
 新しいルート公開名は、広く使われ、安定性が見込まれ、一般的なimportを明確に改善する場合に限ります。
-それ以外の名前は、対応する公開名前空間またはフレームワーク拡張APIに置きます。
+それ以外の名前は、対応する公開名前空間に置きます。
 
 ```{toctree}
 :maxdepth: 2
 
 imports
-core
 execution
 space
 feedback
@@ -68,8 +69,6 @@ initialization
 evaluation
 termination
 callbacks
-pipeline
-stages
 utils
 ../references
 ```

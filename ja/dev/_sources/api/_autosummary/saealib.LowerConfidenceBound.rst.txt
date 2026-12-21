@@ -16,11 +16,15 @@
 
 
    ~LowerConfidenceBound.__init__
+   ~LowerConfidenceBound.branch
+   ~LowerConfidenceBound.check_problem
    ~LowerConfidenceBound.compute_reference
-   ~LowerConfidenceBound.contract
    ~LowerConfidenceBound.evaluate
    ~LowerConfidenceBound.prepare
    ~LowerConfidenceBound.score
+   ~LowerConfidenceBound.set_params
+   ~LowerConfidenceBound.solve
+   ~LowerConfidenceBound.take
 
 
 
@@ -33,10 +37,13 @@
 .. automethod:: saealib.LowerConfidenceBound.__init__
 
 
+.. automethod:: saealib.LowerConfidenceBound.branch
+
+
+.. automethod:: saealib.LowerConfidenceBound.check_problem
+
+
 .. automethod:: saealib.LowerConfidenceBound.compute_reference
-
-
-.. automethod:: saealib.LowerConfidenceBound.contract
 
 
 .. automethod:: saealib.LowerConfidenceBound.evaluate
@@ -46,6 +53,15 @@
 
 
 .. automethod:: saealib.LowerConfidenceBound.score
+
+
+.. automethod:: saealib.LowerConfidenceBound.set_params
+
+
+.. automethod:: saealib.LowerConfidenceBound.solve
+
+
+.. automethod:: saealib.LowerConfidenceBound.take
 
 
 

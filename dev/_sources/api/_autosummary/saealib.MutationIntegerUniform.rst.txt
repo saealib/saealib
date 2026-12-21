@@ -16,11 +16,15 @@
 
 
    ~MutationIntegerUniform.__init__
-   ~MutationIntegerUniform.contract
+   ~MutationIntegerUniform.branch
+   ~MutationIntegerUniform.check_problem
    ~MutationIntegerUniform.mutate
    ~MutationIntegerUniform.mutate_batch
    ~MutationIntegerUniform.post_mutation
    ~MutationIntegerUniform.post_mutation_batch
+   ~MutationIntegerUniform.set_params
+   ~MutationIntegerUniform.solve
+   ~MutationIntegerUniform.take
    ~MutationIntegerUniform.with_post
 
 
@@ -34,7 +38,10 @@
 .. automethod:: saealib.MutationIntegerUniform.__init__
 
 
-.. automethod:: saealib.MutationIntegerUniform.contract
+.. automethod:: saealib.MutationIntegerUniform.branch
+
+
+.. automethod:: saealib.MutationIntegerUniform.check_problem
 
 
 .. automethod:: saealib.MutationIntegerUniform.mutate
@@ -47,6 +54,15 @@
 
 
 .. automethod:: saealib.MutationIntegerUniform.post_mutation_batch
+
+
+.. automethod:: saealib.MutationIntegerUniform.set_params
+
+
+.. automethod:: saealib.MutationIntegerUniform.solve
+
+
+.. automethod:: saealib.MutationIntegerUniform.take
 
 
 .. automethod:: saealib.MutationIntegerUniform.with_post

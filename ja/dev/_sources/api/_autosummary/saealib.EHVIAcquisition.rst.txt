@@ -16,11 +16,15 @@
 
 
    ~EHVIAcquisition.__init__
+   ~EHVIAcquisition.branch
+   ~EHVIAcquisition.check_problem
    ~EHVIAcquisition.compute_reference
-   ~EHVIAcquisition.contract
    ~EHVIAcquisition.evaluate
    ~EHVIAcquisition.prepare
    ~EHVIAcquisition.score
+   ~EHVIAcquisition.set_params
+   ~EHVIAcquisition.solve
+   ~EHVIAcquisition.take
 
 
 
@@ -33,10 +37,13 @@
 .. automethod:: saealib.EHVIAcquisition.__init__
 
 
+.. automethod:: saealib.EHVIAcquisition.branch
+
+
+.. automethod:: saealib.EHVIAcquisition.check_problem
+
+
 .. automethod:: saealib.EHVIAcquisition.compute_reference
-
-
-.. automethod:: saealib.EHVIAcquisition.contract
 
 
 .. automethod:: saealib.EHVIAcquisition.evaluate
@@ -46,6 +53,15 @@
 
 
 .. automethod:: saealib.EHVIAcquisition.score
+
+
+.. automethod:: saealib.EHVIAcquisition.set_params
+
+
+.. automethod:: saealib.EHVIAcquisition.solve
+
+
+.. automethod:: saealib.EHVIAcquisition.take
 
 
 

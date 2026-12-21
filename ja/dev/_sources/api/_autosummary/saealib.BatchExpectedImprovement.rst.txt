@@ -16,9 +16,13 @@
 
 
    ~BatchExpectedImprovement.__init__
-   ~BatchExpectedImprovement.contract
+   ~BatchExpectedImprovement.branch
+   ~BatchExpectedImprovement.check_problem
    ~BatchExpectedImprovement.evaluate
    ~BatchExpectedImprovement.prepare
+   ~BatchExpectedImprovement.set_params
+   ~BatchExpectedImprovement.solve
+   ~BatchExpectedImprovement.take
 
 
 
@@ -31,13 +35,25 @@
 .. automethod:: saealib.BatchExpectedImprovement.__init__
 
 
-.. automethod:: saealib.BatchExpectedImprovement.contract
+.. automethod:: saealib.BatchExpectedImprovement.branch
+
+
+.. automethod:: saealib.BatchExpectedImprovement.check_problem
 
 
 .. automethod:: saealib.BatchExpectedImprovement.evaluate
 
 
 .. automethod:: saealib.BatchExpectedImprovement.prepare
+
+
+.. automethod:: saealib.BatchExpectedImprovement.set_params
+
+
+.. automethod:: saealib.BatchExpectedImprovement.solve
+
+
+.. automethod:: saealib.BatchExpectedImprovement.take
 
 
 

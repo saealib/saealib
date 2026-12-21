@@ -26,8 +26,9 @@ Generation end -> [on_generation_end(gen, population)]
 抽象メソッドは`compute_cv`だけであり、残りのフックはいずれも既定実装を持ちます。
 独自の`ConstraintHandler`は、必要なフックだけをオーバーライドすればよいです。
 
-**`repair(x, constraints, lb, ub, **kwargs)`**：交叉と突然変異の後、評価の前に呼ばれます。
+**`repair(x, constraints, lb, ub)`**：交叉と突然変異の後、評価の前に呼ばれます。
 既定は`np.clip(x, lb, ub)`で、境界にクリップするだけです。
+オーバーライドは末尾に独自のキーワード引数を追加できますが、基底は受け取りません。
 
 **`compute_cv(constraints, x, g)`**（抽象）：制約群を単一の`cv`値へ集約します。
 

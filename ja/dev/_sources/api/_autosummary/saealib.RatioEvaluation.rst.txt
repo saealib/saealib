@@ -16,8 +16,12 @@
 
 
    ~RatioEvaluation.__init__
-   ~RatioEvaluation.contract
+   ~RatioEvaluation.branch
+   ~RatioEvaluation.check_problem
    ~RatioEvaluation.plan
+   ~RatioEvaluation.set_params
+   ~RatioEvaluation.solve
+   ~RatioEvaluation.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.RatioEvaluation.__init__
 
 
-.. automethod:: saealib.RatioEvaluation.contract
+.. automethod:: saealib.RatioEvaluation.branch
+
+
+.. automethod:: saealib.RatioEvaluation.check_problem
 
 
 .. automethod:: saealib.RatioEvaluation.plan
+
+
+.. automethod:: saealib.RatioEvaluation.set_params
+
+
+.. automethod:: saealib.RatioEvaluation.solve
+
+
+.. automethod:: saealib.RatioEvaluation.take
 
 
 

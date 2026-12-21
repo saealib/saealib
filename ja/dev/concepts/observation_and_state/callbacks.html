@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>CallbackManager &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>CallbackManager &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -508,7 +508,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html">サロゲート管理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/acquisition_functions.html">AcquisitionFunction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -522,7 +522,6 @@
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="diagnostics.html">診断と観測</a></li>
 <li class="toctree-l2"><a class="reference internal" href="feedback.html">フィードバック</a></li>
-<li class="toctree-l2"><a class="reference internal" href="stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="population.html">Population</a></li>
 </ul>
@@ -592,16 +591,16 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="callbackmanager">
 <h1>CallbackManager<a class="headerlink" href="#callbackmanager" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>は、実行経過を外部へ通知する処理を<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>に委譲します。
-CallbackManagerは、ログ記録、収束履歴の収集、条件判断などの観測をサポートします。
-Eventは実行境界を観測するものであり、Eventのフィールドを変更してもPipelineの入力は差し替わりません。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">Runtime</span></code>は、実行の進捗を外部へ通知する<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>を公開します。
+CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判断などの観測をサポートします。
+イベントは実行境界を観測するものであり、イベントのフィールドを変更しても実行の入力は変わりません。</p>
 <section id="id1">
 <h2>CallbackManagerの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>は、イベント型ごとにハンドラのリストを保持します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>は、イベント型ごとにハンドラーのリストを保持します。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
-<tr class="row-odd"><th class="head"><p>Method</p></th>
-<th class="head"><p>Description</p></th>
+<tr class="row-odd"><th class="head"><p>メソッド</p></th>
+<th class="head"><p>説明</p></th>
 </tr>
 </thead>
 <tbody>
@@ -609,28 +608,28 @@ Eventは実行境界を観測するものであり、Eventのフィールドを�
 <td><p>イベント型<code class="docutils literal notranslate"><span class="pre">event_type</span></code>のイベントが発生するたびに呼び出す<code class="docutils literal notranslate"><span class="pre">func(event)</span></code>を登録します</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dispatch(event)</span></code></p></td>
-<td><p>登録順に、登録されたすべてのハンドラを呼び出します</p></td>
+<td><p>登録順に、登録されたすべてのハンドラーを呼び出します</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">unregister(event_type,</span> <span class="pre">func)</span></code></p></td>
-<td><p>登録されたハンドラを削除します</p></td>
+<td><p>登録されたハンドラーを削除します</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">replace(event_type,</span> <span class="pre">old,</span> <span class="pre">new)</span></code></p></td>
-<td><p>登録されたハンドラを別のハンドラに置き換えます</p></td>
+<td><p>登録されたハンドラーを別のハンドラーに置き換えます</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>Eventの<code class="docutils literal notranslate"><span class="pre">ctx</span></code>は、<code class="docutils literal notranslate"><span class="pre">archive</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">n_obj</span></code>、<code class="docutils literal notranslate"><span class="pre">gen</span></code>、<code class="docutils literal notranslate"><span class="pre">fe</span></code>などの値を読み取るための<code class="docutils literal notranslate"><span class="pre">_EventContext</span></code> Protocolです。
-通常のsequential実行では実体が<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>ですが、Eventの公開契約はそれらを読み取る能力に限定されます。
-<code class="docutils literal notranslate"><span class="pre">ctx</span></code>は読み取り専用として扱い、値を変更するときは<code class="docutils literal notranslate"><span class="pre">with_post</span></code>、Component、Stageなどの正式な境界を使います。</p>
+<p>イベントの<code class="docutils literal notranslate"><span class="pre">ctx</span></code>は、<code class="docutils literal notranslate"><span class="pre">archive</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">n_obj</span></code>、<code class="docutils literal notranslate"><span class="pre">gen</span></code>、<code class="docutils literal notranslate"><span class="pre">fe</span></code>、<code class="docutils literal notranslate"><span class="pre">problem</span></code>、<code class="docutils literal notranslate"><span class="pre">population</span></code>などを公開する読み取り専用の観測プロトコルです。
+ランタイムイベントでは実体が<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>です。
+<code class="docutils literal notranslate"><span class="pre">ctx</span></code>は読み取り専用として扱い、振る舞いを変えるには<code class="docutils literal notranslate"><span class="pre">with_post</span></code>、コントローラー、<code class="docutils literal notranslate"><span class="pre">pending</span></code>、<code class="docutils literal notranslate"><span class="pre">runtime.request</span></code>を使います。</p>
 </section>
 <section id="id2">
 <h2>利用可能なイベント一覧<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
-<tr class="row-odd"><th class="head"><p>Event</p></th>
-<th class="head"><p>Fired when</p></th>
-<th class="head"><p>Main fields</p></th>
+<tr class="row-odd"><th class="head"><p>イベント</p></th>
+<th class="head"><p>発火する時点</p></th>
+<th class="head"><p>主なフィールド</p></th>
 </tr>
 </thead>
 <tbody>
@@ -647,64 +646,75 @@ Eventは実行境界を観測するものであり、Eventのフィールドを�
 <td><p>—</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">GenerationEndEvent</span></code></p></td>
-<td><p>各世代の終了時（stateがyieldされる前）</p></td>
+<td><p>各世代の終了時</p></td>
 <td><p>—</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SurrogateStartEvent</span></code> / <code class="docutils literal notranslate"><span class="pre">SurrogateEndEvent</span></code></p></td>
-<td><p>Surrogateベースのスコアリングの前後</p></td>
+<td><p>サロゲートによるスコアリングの前後</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">offspring</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">AcquisitionStartEvent</span></code> / <code class="docutils literal notranslate"><span class="pre">AcquisitionEndEvent</span></code></p></td>
-<td><p>acquisitionスコアリングの前後</p></td>
+<td><p>獲得関数のスコアリングの前後</p></td>
 <td><p>開始時は<code class="docutils literal notranslate"><span class="pre">offspring</span></code>、終了時は<code class="docutils literal notranslate"><span class="pre">offspring</span></code>と<code class="docutils literal notranslate"><span class="pre">result</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PostCrossoverEvent</span></code></p></td>
-<td><p>crossoverとrepairの後</p></td>
+<td><p>交叉と修復の後</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">candidates</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PostMutationEvent</span></code></p></td>
-<td><p>mutationとrepairの後</p></td>
+<td><p>変異と修復の後</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">candidates</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ask()</span></code>（crossoverとmutation）のすべての処理の後</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ask()</span></code>全体（交叉と変異）の後</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">candidates</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PostSurrogateFitEvent</span></code></p></td>
-<td><p>surrogateのfit後</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">train_x</span></code>と<code class="docutils literal notranslate"><span class="pre">train_f</span></code>はoptional</p></td>
+<td><p>サロゲートのfit後</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">surrogate</span></code>、任意で<code class="docutils literal notranslate"><span class="pre">train_x</span></code>と<code class="docutils literal notranslate"><span class="pre">train_f</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PostEvaluationEvent</span></code></p></td>
-<td><p>評価計画ごとに1回、選択された候補のtrue evaluation後。コミット点でtransitionが要求した評価では発火しない（<code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code>を使う）</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">offspring</span></code></p></td>
+<td><p>評価計画ごとに1回、選択された候補の真の評価後。コミットポイントで遷移が要求した評価では代わりに<code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code>が発火します</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">offspring</span></code>、任意で<code class="docutils literal notranslate"><span class="pre">request_id</span></code>、<code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>、<code class="docutils literal notranslate"><span class="pre">status</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">InitialEvaluationStartEvent</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code></p></td>
+<td><p>結果が計上される各評価リクエストごとに1回。初期評価や遷移のリクエストも含みます</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">request_id</span></code>、<code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>、<code class="docutils literal notranslate"><span class="pre">size</span></code>、<code class="docutils literal notranslate"><span class="pre">status</span></code>、<code class="docutils literal notranslate"><span class="pre">origin_kind</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">InitialEvaluationStartEvent</span></code></p></td>
 <td><p>初期サンプリング後、初期評価前</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">candidates_x</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">InitialEvaluationEndEvent</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">InitialEvaluationEndEvent</span></code></p></td>
 <td><p>初期評価後、archiveのソート前</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">archive</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code></p></td>
+<td><p>バインディングバージョンを上げる公開の後</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">version</span></code>、<code class="docutils literal notranslate"><span class="pre">changes</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code></p></td>
+<td><p>結び付け済みコンポーネントのロールメソッド呼び出しの前後</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">position</span></code>、<code class="docutils literal notranslate"><span class="pre">role</span></code>、<code class="docutils literal notranslate"><span class="pre">method</span></code>、<code class="docutils literal notranslate"><span class="pre">phase</span></code>、<code class="docutils literal notranslate"><span class="pre">inputs</span></code>、<code class="docutils literal notranslate"><span class="pre">output</span></code>、<code class="docutils literal notranslate"><span class="pre">component</span></code></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">PostSurrogateFitEvent</span></code>は、Surrogateのfit後に組み込みStageから発火します。
-組み込みStageが発火するイベントでは、<code class="docutils literal notranslate"><span class="pre">train_x</span></code>と<code class="docutils literal notranslate"><span class="pre">train_f</span></code>が設定されない場合があります。
-<code class="docutils literal notranslate"><span class="pre">PostEvaluationEvent</span></code>には、評価済みの<code class="docutils literal notranslate"><span class="pre">offspring</span></code>に加えて<code class="docutils literal notranslate"><span class="pre">request_id</span></code>、<code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>、<code class="docutils literal notranslate"><span class="pre">status</span></code>が含まれる場合があります。
-これは計画単位のイベントなので、複数の評価要求を持つ計画では1回だけ発火し、部品の差し替えのコミット点でtransitionが要求した評価では代わりに<code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code>が要求ごとに1回発火します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code>は確認された各評価リクエストを、リクエストID、候補ID、件数、状態、<code class="docutils literal notranslate"><span class="pre">origin_kind</span></code>（フローのリクエストは<code class="docutils literal notranslate"><span class="pre">0</span></code>、遷移のリクエストは<code class="docutils literal notranslate"><span class="pre">1</span></code>）とともに報告します。
+<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent.changes</span></code>は置き換えられた位置ごとの<code class="docutils literal notranslate"><span class="pre">ConfigurationChange(slot,</span> <span class="pre">previous,</span> <span class="pre">current,</span> <span class="pre">source,</span> <span class="pre">position)</span></code>を保持します。
+構成が変わらないコミットポイントは何も公開せず、構成イベントも発火しません。</p>
 </section>
 <section id="id3">
 <h2>既定のログ出力<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>は構築時に<code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>を<code class="docutils literal notranslate"><span class="pre">GenerationStartEvent</span></code>へ自動登録します。
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime()</span></code>は実行のコールバックマネージャーに<code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>を<code class="docutils literal notranslate"><span class="pre">GenerationStartEvent</span></code>へ登録します。
 標準ライブラリの<code class="docutils literal notranslate"><span class="pre">logging</span></code>モジュールを設定すると、世代ごとの進捗（評価回数、最良目的値、または多目的の場合は第一フロントのサイズと範囲）がログに出力されます。</p>
 </section>
 <section id="id4">
-<h2>カスタムハンドラの登録と収束履歴の記録<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">cbmanager.register(EventType,</span> <span class="pre">handler)</span></code>で任意のハンドラを登録します。
-収束履歴を記録するには、クロージャで蓄積するリストを保持するハンドラを登録します。</p>
+<h2>カスタムハンドラーの登録と収束履歴の記録<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<p>任意のハンドラーは<code class="docutils literal notranslate"><span class="pre">runtime.callbacks.register(EventType,</span> <span class="pre">handler)</span></code>で登録します。
+収束履歴を記録するには、クロージャでリストを蓄積するハンドラーを登録します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">max_fe</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]]),</span>
@@ -714,7 +724,7 @@ Eventは実行境界を観測するものであり、Eventのフィールドを�
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">)))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">))</span>
 
 <span class="n">history</span> <span class="o">=</span> <span class="p">[]</span>
 
@@ -724,21 +734,21 @@ Eventは実行境界を観測するものであり、Eventのフィールドを�
     <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">f</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()))</span>
 
 
-<span class="n">optimizer</span><span class="o">.</span><span class="n">cbmanager</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">record_best</span><span class="p">)</span>
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">history</span><span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">record_best</span><span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">history</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
 <section id="id5">
 <h2>ハイパーボリュームの追跡<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">logging_generation_hv(reference_point)</span></code>は、指定したreference pointに対する第一フロントのhypervolumeを世代ごとにログへ出力するハンドラを返します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">logging_generation_hv(reference_point)</span></code>は、指定したreference pointに対する第一フロントのhypervolumeを世代ごとにログへ出力するハンドラーを返します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">GenerationStartEvent</span><span class="p">,</span>
     <span class="n">Optimizer</span><span class="p">,</span>
     <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">Termination</span><span class="p">,</span>
     <span class="n">logging_generation_hv</span><span class="p">,</span>
     <span class="n">max_fe</span><span class="p">,</span>
 <span class="p">)</span>
@@ -751,24 +761,25 @@ Eventは実行境界を観測するものであり、Eventのフィールドを�
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="mf">0.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">)))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">))</span>
 
-<span class="n">optimizer</span><span class="o">.</span><span class="n">cbmanager</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-    <span class="n">GenerationStartEvent</span><span class="p">,</span>
-    <span class="n">logging_generation_hv</span><span class="p">(</span><span class="n">reference_point</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.1</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">])),</span>
-<span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+        <span class="n">GenerationStartEvent</span><span class="p">,</span>
+        <span class="n">logging_generation_hv</span><span class="p">(</span><span class="n">reference_point</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.1</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">])),</span>
+    <span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 </pre></div>
 </div>
 </section>
 <section id="id6">
-<h2>既定ハンドラの差し替え<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
-<p>自動登録された<code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>は<code class="docutils literal notranslate"><span class="pre">unregister(event_type,</span> <span class="pre">func)</span></code>で削除でき、<code class="docutils literal notranslate"><span class="pre">replace(event_type,</span> <span class="pre">old,</span> <span class="pre">new)</span></code>で別のハンドラに置き換えられます。</p>
+<h2>既定ハンドラーの差し替え<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
+<p>自動登録された<code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>は<code class="docutils literal notranslate"><span class="pre">unregister(event_type,</span> <span class="pre">func)</span></code>で削除でき、<code class="docutils literal notranslate"><span class="pre">replace(event_type,</span> <span class="pre">old,</span> <span class="pre">new)</span></code>で別のハンドラーに置き換えられます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">GenerationStartEvent</span><span class="p">,</span>
     <span class="n">Optimizer</span><span class="p">,</span>
     <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">Termination</span><span class="p">,</span>
     <span class="n">logging_generation</span><span class="p">,</span>
     <span class="n">max_fe</span><span class="p">,</span>
 <span class="p">)</span>
@@ -781,77 +792,73 @@ Eventは実行境界を観測するものであり、Eventのフィールドを�
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="mf">0.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">)))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">))</span>
 
-<span class="n">optimizer</span><span class="o">.</span><span class="n">cbmanager</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">logging_generation</span><span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">logging_generation</span><span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 </pre></div>
 </div>
 </section>
 <section id="candidates">
 <h2>candidatesフィールドは観測専用<a class="headerlink" href="#candidates" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">PostCrossoverEvent</span></code>/<code class="docutils literal notranslate"><span class="pre">PostMutationEvent</span></code>/<code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code>の<code class="docutils literal notranslate"><span class="pre">candidates</span></code>フィールドは観測用です。ハンドラ内で再代入しても（<code class="docutils literal notranslate"><span class="pre">event.candidates</span> <span class="pre">=</span> <span class="pre">new_array</span></code>）、Pipelineの出力には影響しません。
-Event発火後も<code class="docutils literal notranslate"><span class="pre">GA</span></code>は自身のローカルな配列参照を使い続けるため、インプレースの変更（<code class="docutils literal notranslate"><span class="pre">event.candidates[:]</span> <span class="pre">=</span> <span class="pre">...</span></code>）は<code class="docutils literal notranslate"><span class="pre">GA</span></code>に反映されます。
+<p><code class="docutils literal notranslate"><span class="pre">PostCrossoverEvent</span></code>/<code class="docutils literal notranslate"><span class="pre">PostMutationEvent</span></code>/<code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code>の<code class="docutils literal notranslate"><span class="pre">candidates</span></code>フィールドは観測用です。ハンドラー内で再代入しても（<code class="docutils literal notranslate"><span class="pre">event.candidates</span> <span class="pre">=</span> <span class="pre">new_array</span></code>）、アルゴリズムの出力には影響しません。
+イベント発火後も<code class="docutils literal notranslate"><span class="pre">GA</span></code>は自身のローカルな配列参照を使い続けるため、インプレースの変更（<code class="docutils literal notranslate"><span class="pre">event.candidates[:]</span> <span class="pre">=</span> <span class="pre">...</span></code>）は<code class="docutils literal notranslate"><span class="pre">GA</span></code>に反映されます。
 一方、<code class="docutils literal notranslate"><span class="pre">PSO</span></code>は<code class="docutils literal notranslate"><span class="pre">Population.extend()</span></code>が候補をコピーし終えた後にこのイベントを発火するため、インプレースの変更でも遅すぎてまったく影響しません。</p>
 <p>候補配列そのものを差し替えたい場合は、<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>ではなく<a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a>/<a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a>の<code class="docutils literal notranslate"><span class="pre">with_post(fn)</span></code>を使ってください。
-<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>は設計上、観測（ログ、記録、条件付きの分岐判断）のための仕組みであり、Pipelineデータを書き換える手段ではありません。</p>
+<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>は設計上、観測（ログ、記録、条件付きの分岐判断）のための仕組みであり、アルゴリズムのデータを書き換える手段ではありません。</p>
 </section>
 <section id="id7">
 <h2>実行時の構成切り替え<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Event</span></code>は観測用であり、Callbackクロージャから<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>の内部を直接変更するのは標準的な手順ではありません。
-データフローを変更するには<code class="docutils literal notranslate"><span class="pre">with_post()</span></code>または<code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code>を使い、実行構成は<code class="docutils literal notranslate"><span class="pre">iterate()</span></code>または<code class="docutils literal notranslate"><span class="pre">run()</span></code>のステップ境界で切り替えます。
-ステップ境界で<code class="docutils literal notranslate"><span class="pre">optimizer.set_*()</span></code>またはコンポーネント属性が変更されると、実行環境が変更を検出してプランを再コンパイルし、次の世代から適用します。
-この手順はStage互換パスとgraph-nativeパスの両方で機能します。
-Componentが要求する再コンパイル経路については、<a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>の「実行時の差し替えの動作」を参照してください。
-Callbackハンドラは<code class="docutils literal notranslate"><span class="pre">RuntimeCommand</span></code>を返せません。
-Callbackクロージャで<code class="docutils literal notranslate"><span class="pre">optimizer.set_*()</span></code>を呼び出した変更は上述の経路で適用されますが、構成変更は<code class="docutils literal notranslate"><span class="pre">iterate()</span></code>側の手順として文書化されています。
-コールバック内でセッターを呼ぶ場合は、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>をキャプチャしたクロージャをハンドラとして登録します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">Event</span></code>は観測用であり、コールバックのクロージャから<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>の内部を直接変更するのは標準的な手順ではありません。
+データフローを変えるには<code class="docutils literal notranslate"><span class="pre">with_post()</span></code>または<code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code>を使い、実行構成は<code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(...))</span></code>、<code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(...))</span></code>、または<code class="docutils literal notranslate"><span class="pre">runtime.add_controller()</span></code>で変更します。
+変更は次のコミットポイントで適用され、新しいバインディングバージョンを公開するときに<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>を発火します。
+コールバックハンドラーはランタイムコマンドを返せません。条件付きの構成変更には別のコントローラーを登録します。</p>
 </section>
-<section id="callbackmanageriterate">
-<h2>CallbackManagerとiterate()の使い分け<a class="headerlink" href="#callbackmanageriterate" title="Link to this heading">#</a></h2>
+<section id="id8">
+<h2>CallbackManagerとコントローラーの使い分け<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
-<tr class="row-odd"><th class="head"><p>Aspect</p></th>
+<tr class="row-odd"><th class="head"><p>観点</p></th>
 <th class="head"><p>CallbackManager</p></th>
-<th class="head"><p><code class="docutils literal notranslate"><span class="pre">iterate()</span></code></p></th>
+<th class="head"><p>コントローラー / <code class="docutils literal notranslate"><span class="pre">iterate()</span></code></p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>呼び出しの粒度</p></td>
 <td><p>特定のイベントが発生したとき</p></td>
-<td><p>世代ごと（ホスト側の<code class="docutils literal notranslate"><span class="pre">for</span></code>ループ）</p></td>
+<td><p>コミット済みステップごとに1回（ホスト側の<code class="docutils literal notranslate"><span class="pre">for</span></code>ループまたは<code class="docutils literal notranslate"><span class="pre">Controller.decide</span></code>）</p></td>
 </tr>
 <tr class="row-odd"><td><p>主な用途</p></td>
 <td><p>ログ、観測、条件付きの副作用</p></td>
-<td><p>ループ構造そのものへの介入（例：surrogateの精度に基づくコンポーネントの切り替え）</p></td>
+<td><p>構成への介入（例：サロゲート精度に基づくコンポーネントの切り替え）</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">run()</span></code>との関係</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">run()</span></code>と<code class="docutils literal notranslate"><span class="pre">iterate()</span></code>のどちらでも動作</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">run()</span></code>の代わりに使用</p></td>
+<td><p>実行が進む間にコミットポイントで適用</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html"><span class="std std-doc">Surrogate accuracy evaluation and dynamic switching</span></a>のswitcherクラスは、<code class="docutils literal notranslate"><span class="pre">iterate()</span></code>ループ内で使うことを想定しています。</p>
-</section>
-<section id="id8">
-<h2>チェックポイントコールバック<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code>はCallback実装の例です。
-npz形式では<code class="docutils literal notranslate"><span class="pre">OptimizationState.save()</span></code>を使い、pickle形式では<code class="docutils literal notranslate"><span class="pre">Optimizer.save_pickle()</span></code>を使います。
-形式によって保存対象の値と再開条件が異なるため、詳細は<a class="reference internal" href="../../tutorials/checkpoint.html"><span class="std std-doc">Checkpointing</span></a>を参照してください。
-このCallbackをカスタムCallback登録の参考にしてください。</p>
+<p><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html"><span class="std std-doc">Surrogate accuracy evaluation and dynamic switching</span></a>のコントローラークラスはランタイムに登録して使います。</p>
 </section>
 <section id="id9">
-<h2>関連コンポーネント<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
-<ul class="simple">
-<li><p><a class="reference internal" href="../extension_guidelines.html"><span class="std std-doc">Extension guidelines</span></a>: <code class="docutils literal notranslate"><span class="pre">with_post</span></code>形式のフックを使う場面</p></li>
-<li><p><a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a> / <a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a>: 候補配列を差し替える実際の手段</p></li>
-<li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>: 実行時のコンポーネント差し替えが有効になる時点</p></li>
-<li><p><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html"><span class="std std-doc">Surrogate accuracy evaluation and dynamic switching</span></a>: <code class="docutils literal notranslate"><span class="pre">iterate()</span></code>ループ内での動的な切り替え</p></li>
-<li><p><a class="reference internal" href="../../tutorials/checkpoint.html"><span class="std std-doc">Checkpointing</span></a>: <code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code>の使い方</p></li>
-</ul>
+<h2>チェックポイントコールバック<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code>は互換性のために公開されていますが、現在のランタイムは実行の保存と再開に対応しておらず、構築すると<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。
+再現性と現在のチェックポイント対応は<a class="reference internal" href="../../tutorials/checkpoint.html"><span class="std std-doc">チェックポイント</span></a>を参照してください。</p>
 </section>
 <section id="id10">
-<h2>参照<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
+<h2>関連コンポーネント<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="../extension_guidelines.html"><span class="std std-doc">Extension guidelines</span></a>：<code class="docutils literal notranslate"><span class="pre">with_post</span></code>形式のフックやコントローラーを使う場面</p></li>
+<li><p><a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a> / <a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a>：候補配列を差し替える実際の手段</p></li>
+<li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>：提案と結果適用のロール</p></li>
+<li><p><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html"><span class="std std-doc">Surrogate accuracy evaluation and dynamic switching</span></a>：コントローラーによる動的な切り替え</p></li>
+<li><p><a class="reference internal" href="../../tutorials/checkpoint.html"><span class="std std-doc">Checkpointing</span></a>：チェックポイントの対応状況と再現性</p></li>
+</ul>
+</section>
+<section id="id11">
+<h2>参照<a class="headerlink" href="#id11" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.CallbackManager.html#saealib.CallbackManager" title="saealib.CallbackManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.CallbackManager</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.RunStartEvent.html#saealib.RunStartEvent" title="saealib.RunStartEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.RunStartEvent</span></code></a></p></li>
@@ -862,6 +869,8 @@ npz形式では<code class="docutils literal notranslate"><span class="pre">Opti
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.AcquisitionEndEvent.html#saealib.AcquisitionEndEvent" title="saealib.AcquisitionEndEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.AcquisitionEndEvent</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.PostSurrogateFitEvent.html#saealib.PostSurrogateFitEvent" title="saealib.PostSurrogateFitEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PostSurrogateFitEvent</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.PostEvaluationEvent.html#saealib.PostEvaluationEvent" title="saealib.PostEvaluationEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PostEvaluationEvent</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.PostEvaluationRequestEvent.html#saealib.PostEvaluationRequestEvent" title="saealib.PostEvaluationRequestEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PostEvaluationRequestEvent</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ConfigurationCommittedEvent.html#saealib.ConfigurationCommittedEvent" title="saealib.ConfigurationCommittedEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ConfigurationCommittedEvent</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.InitialEvaluationStartEvent.html#saealib.InitialEvaluationStartEvent" title="saealib.InitialEvaluationStartEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.InitialEvaluationStartEvent</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.InitialEvaluationEndEvent.html#saealib.InitialEvaluationEndEvent" title="saealib.InitialEvaluationEndEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.InitialEvaluationEndEvent</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/callbacks.html#saealib.logging_generation" title="saealib.logging_generation"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.logging_generation()</span></code></a></p></li>
@@ -921,15 +930,15 @@ npz形式では<code class="docutils literal notranslate"><span class="pre">Opti
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">CallbackManagerの役割</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">利用可能なイベント一覧</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">既定のログ出力</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">カスタムハンドラの登録と収束履歴の記録</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">カスタムハンドラーの登録と収束履歴の記録</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">ハイパーボリュームの追跡</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">既定ハンドラの差し替え</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">既定ハンドラーの差し替え</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#candidates">candidatesフィールドは観測専用</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">実行時の構成切り替え</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#callbackmanageriterate">CallbackManagerとiterate()の使い分け</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">チェックポイントコールバック</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">関連コンポーネント</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id10">参照</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">CallbackManagerとコントローラーの使い分け</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">チェックポイントコールバック</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id10">関連コンポーネント</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id11">参照</a></li>
 </ul>
   </nav></div>
 

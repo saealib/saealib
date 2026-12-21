@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Initializer &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Initializer &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -521,7 +521,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">Diagnostics and observation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -591,15 +590,23 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="initializer">
 <h1>Initializer<a class="headerlink" href="#initializer" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p>At the start of a run, <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> delegates construction of the initial <code class="docutils literal notranslate"><span class="pre">Population</span></code>, <code class="docutils literal notranslate"><span class="pre">Archive</span></code>, <code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code>, and <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> to <code class="docutils literal notranslate"><span class="pre">Initializer</span></code>.
-To change the sampling method, swap the Initializer rather than the entire Optimizer.</p>
-<p>On the current standard path, <code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code> samples Genomes from <code class="docutils literal notranslate"><span class="pre">Problem.space</span></code>.
-<code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code>, <code class="docutils literal notranslate"><span class="pre">RandomInitializer</span></code>, and <code class="docutils literal notranslate"><span class="pre">SobolInitializer</span></code> remain as compatibility Initializers that use vector <code class="docutils literal notranslate"><span class="pre">x</span></code> arrays.</p>
+<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p>At the start of a run, <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> delegates the proposal of the initial candidate rows to <code class="docutils literal notranslate"><span class="pre">Initializer</span></code>.
+To change the sampling method, pass a different Initializer to <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">initializer=...)</span></code>.</p>
 <section id="initializer-s-role">
 <h2>Initializer’s role<a class="headerlink" href="#initializer-s-role" title="Link to this heading">#</a></h2>
-<p>The implementation boundary for <code class="docutils literal notranslate"><span class="pre">Initializer</span></code> is <code class="docutils literal notranslate"><span class="pre">initialize(provider,</span> <span class="pre">problem)</span> <span class="pre">-&gt;</span> <span class="pre">OptimizationState</span></code>.
-<code class="docutils literal notranslate"><span class="pre">provider</span></code> gives access to already constructed Components such as the Algorithm and Evaluator.
-<code class="docutils literal notranslate"><span class="pre">problem</span></code> is the target <a class="reference internal" href="../problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a>.</p>
+<p>The implementation boundary for <code class="docutils literal notranslate"><span class="pre">Initializer</span></code> is:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">initial_candidates</span><span class="p">(</span>
+    <span class="n">population</span><span class="p">,</span>
+    <span class="n">archive</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">progress</span><span class="p">,</span>
+    <span class="n">limit</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span>
+</pre></div>
+</div>
+<p>The initializer returns candidate rows only. It does not evaluate them or count evaluations: the runtime evaluates the rows that do not carry objective values in one plan for step 0, then ranks the archive through the resolved comparator and keeps the head of that order as the initial population.
+<code class="docutils literal notranslate"><span class="pre">limit</span></code> is the number of rows the step may add to the hard evaluation budget, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when there is no hard budget; built-in initializers draw at most <code class="docutils literal notranslate"><span class="pre">min(n_init_archive,</span> <span class="pre">limit)</span></code> candidates.</p>
+<p><code class="docutils literal notranslate"><span class="pre">progress</span></code> gives the step counters of step 0 as a <code class="docutils literal notranslate"><span class="pre">Progress</span></code> object.</p>
 </section>
 <section id="built-in-initializers">
 <h2>Built-in Initializers<a class="headerlink" href="#built-in-initializers" title="Link to this heading">#</a></h2>
@@ -611,87 +618,82 @@ To change the sampling method, swap the Initializer rather than the entire Optim
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code></p></td>
-<td><p>Generate Genomes with <code class="docutils literal notranslate"><span class="pre">Problem.space.sample()</span></code></p></td>
+<td><p>Samples Genomes with <code class="docutils literal notranslate"><span class="pre">Problem.space.sample()</span></code> and validates them</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">scipy.stats.qmc.LatinHypercube</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">scipy.stats.qmc.LatinHypercube</span></code> samples in vector <code class="docutils literal notranslate"><span class="pre">x</span></code> form</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">RandomInitializer</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">rng.uniform</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rng.uniform</span></code> samples in vector <code class="docutils literal notranslate"><span class="pre">x</span></code> form</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SobolInitializer</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">scipy.stats.qmc.Sobol(scramble=True)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">scipy.stats.qmc.Sobol(scramble=True)</span></code> samples in vector <code class="docutils literal notranslate"><span class="pre">x</span></code> form</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code> registers the Genomes provided by SearchSpace directly in the Archive.
-The other three share the constructor <code class="docutils literal notranslate"><span class="pre">(n_init_archive,</span> <span class="pre">n_init_population,</span> <span class="pre">seed=None)</span></code> and generate initial points in vector form.
-All four evaluate the initial Archive, rank it with the Comparator, and pass the top candidates to the initial Population.</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Sample</span> <span class="p">(</span><span class="n">n_init_archive</span> <span class="n">points</span><span class="p">)</span>
-  <span class="o">-&gt;</span> <span class="n">Evaluate</span> <span class="n">via</span> <span class="n">provider</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">evaluate_batch</span>
-  <span class="o">-&gt;</span> <span class="n">add</span> <span class="n">to</span> <span class="n">archive</span> <span class="o">/</span> <span class="n">pareto_archive</span>
-  <span class="o">-&gt;</span> <span class="n">Rank</span> <span class="n">via</span> <span class="n">state</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">rank_population</span>
-  <span class="o">-&gt;</span> <span class="n">Feed</span> <span class="n">the</span> <span class="n">top</span> <span class="n">n_init_population</span> <span class="n">into</span> <span class="n">population</span>
-</pre></div>
-</div>
-<p>The comparator used here is the one resolved for the optimizer, which is created before the initializer because the default population size and the initial ranking both depend on it; it is the same object the run exposes as <code class="docutils literal notranslate"><span class="pre">state.comparator</span></code>.
-Because this ranks a freshly assembled Archive rather than reusing state from a prior selection, it calls <code class="docutils literal notranslate"><span class="pre">rank_population</span></code> rather than <code class="docutils literal notranslate"><span class="pre">sort_population</span></code> directly — see <a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">Comparator</span></a> for the distinction.
-For a Comparator like <code class="docutils literal notranslate"><span class="pre">SPEA2Comparator</span></code>, this is also what first populates its persisted ranking state (<code class="docutils literal notranslate"><span class="pre">spea2_fitness</span></code>) on the initial Population.</p>
-<p>The three classes’ implementations are nearly identical except for the one line doing the sampling — this is a deliberate choice for simplicity, a design that doesn’t over-abstract the shared processing.</p>
-</section>
-<section id="base-class-helper-methods">
-<h2>Base-class helper methods<a class="headerlink" href="#base-class-helper-methods" title="Link to this heading">#</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">Initializer</span></code> base provides two helper methods reusable in custom implementations.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">_create_attrs(problem,</span> <span class="pre">provider)</span></code></strong>: Builds the <code class="docutils literal notranslate"><span class="pre">PopulationAttribute</span></code> values for <code class="docutils literal notranslate"><span class="pre">Population</span></code> and <code class="docutils literal notranslate"><span class="pre">Archive</span></code>.
-The legacy vector path uses <code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">g</span></code>, <code class="docutils literal notranslate"><span class="pre">cv</span></code>, and <code class="docutils literal notranslate"><span class="pre">id</span></code>, then merges in auxiliary attributes required by both the Algorithm (<code class="docutils literal notranslate"><span class="pre">Algorithm.get_required_attrs</span></code>) and the Comparator (<code class="docutils literal notranslate"><span class="pre">Comparator.get_required_attrs</span></code>) — this is how, for example, <code class="docutils literal notranslate"><span class="pre">SPEA2Comparator</span></code>’s <code class="docutils literal notranslate"><span class="pre">spea2_fitness</span></code> attribute ends up in the schema.
-<code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code> manages Genomes in a dedicated column, so its standard attributes do not include <code class="docutils literal notranslate"><span class="pre">x</span></code>.
-The <code class="docutils literal notranslate"><span class="pre">objective_source</span></code> column records the source of each row’s objective values; its codes are documented in the <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> docstring.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">_create_context(problem,</span> <span class="pre">archive,</span> <span class="pre">pareto_archive,</span> <span class="pre">population,</span> <span class="pre">rng)</span></code></strong>: Builds the <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>.
-When the Comparator is an <code class="docutils literal notranslate"><span class="pre">NSGA3Comparator</span></code> without an internal random generator, this sets <code class="docutils literal notranslate"><span class="pre">rng.spawn(1)[0]</span></code>.</p>
+<p>All four share the constructor <code class="docutils literal notranslate"><span class="pre">(n_init_archive,</span> <span class="pre">n_init_population,</span> <span class="pre">seed=None)</span></code>.
+The vector initializers write candidates into the population’s <code class="docutils literal notranslate"><span class="pre">x</span></code> column; <code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code> writes <code class="docutils literal notranslate"><span class="pre">genome</span></code> through the problem’s <code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>.
+The runtime applies the archive and population sizes after ranking, using <code class="docutils literal notranslate"><span class="pre">n_init_population</span></code> to keep the top candidates.</p>
 </section>
 <section id="implementing-a-custom-initializer">
 <h2>Implementing a custom Initializer<a class="headerlink" href="#implementing-a-custom-initializer" title="Link to this heading">#</a></h2>
-<p>To add custom vector sampling, subclass <code class="docutils literal notranslate"><span class="pre">Initializer</span></code> and implement <code class="docutils literal notranslate"><span class="pre">initialize()</span></code>.
-For a new Genome representation, implement an Initializer that uses <code class="docutils literal notranslate"><span class="pre">Problem.space.sample()</span></code> and <code class="docutils literal notranslate"><span class="pre">Problem.space.validate()</span></code>.</p>
-<p>Genome-native initialization keeps the following order.</p>
-<ol class="arabic simple">
-<li><p>Create containers with the Algorithm’s <code class="docutils literal notranslate"><span class="pre">population_class</span></code>, <code class="docutils literal notranslate"><span class="pre">archive_class</span></code>, and <code class="docutils literal notranslate"><span class="pre">create_pareto_archive()</span></code>; the first two default to the standard <code class="docutils literal notranslate"><span class="pre">Population</span></code>/<code class="docutils literal notranslate"><span class="pre">Archive</span></code>.</p></li>
-<li><p>Build the <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>.</p></li>
-<li><p>Generate Genomes with <code class="docutils literal notranslate"><span class="pre">problem.space.sample(n,</span> <span class="pre">rng)</span></code> and validate them with <code class="docutils literal notranslate"><span class="pre">problem.space.validate()</span></code>.</p></li>
-<li><p>Evaluate them with <code class="docutils literal notranslate"><span class="pre">provider.evaluator.evaluate_batch(genomes,</span> <span class="pre">problem)</span></code>.</p></li>
-<li><p>Register candidate IDs, Genomes, and evaluation results in the Archive and ParetoArchive.</p></li>
-<li><p>Update the evaluation count and pass Comparator-sorted candidates to the Population.</p></li>
-</ol>
-<p>The following skeleton shows the input and output boundary used by a Genome-native Initializer.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenomeInitializer</span>
+<p>To add a custom sampling scheme, subclass <code class="docutils literal notranslate"><span class="pre">Initializer</span></code> and implement <code class="docutils literal notranslate"><span class="pre">initial_candidates()</span></code>.
+Return a <code class="docutils literal notranslate"><span class="pre">Population</span></code> with the same schema as the argument <code class="docutils literal notranslate"><span class="pre">population</span></code>, for example with <code class="docutils literal notranslate"><span class="pre">population.empty_like(capacity=...)</span></code> and <code class="docutils literal notranslate"><span class="pre">extend({&quot;x&quot;:</span> <span class="pre">rows})</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Initializer</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">CustomGenomeInitializer</span><span class="p">(</span><span class="n">GenomeInitializer</span><span class="p">):</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">initialize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">provider</span><span class="p">,</span> <span class="n">problem</span><span class="p">):</span>
-        <span class="c1"># Replace problem.space.sample() with custom sampling.</span>
-        <span class="c1"># Validate each generated Genome with space.validate() before passing it to the Evaluator.</span>
-        <span class="o">...</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">StoredSolutions</span><span class="p">(</span><span class="n">Initializer</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Start a run from stored decision vectors.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">initial_candidates</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">progress</span><span class="p">,</span> <span class="n">limit</span><span class="p">):</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">x</span> <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">x</span><span class="p">[:</span><span class="n">limit</span><span class="p">]</span>
+        <span class="n">candidates</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">))</span>
+        <span class="n">candidates</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">rows</span><span class="p">})</span>
+        <span class="k">return</span> <span class="n">candidates</span>
 </pre></div>
 </div>
-<p>The start and end of the initial evaluation can be observed through <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>.
-Because the evaluation Request must preserve candidate IDs and Genomes, do not manage Genomes by implicitly converting them to an <code class="docutils literal notranslate"><span class="pre">x</span></code> array.</p>
-<p>Swap the Initializer with <code class="docutils literal notranslate"><span class="pre">Optimizer.set_initializer(initializer)</span></code>.</p>
+<p>Because returned rows are evaluated by the runtime, a candidate may already carry objective values when it must not be evaluated again; in that case the runtime records it in the archive without charging an evaluation.</p>
+<p>The start and end of the initial evaluation can be observed through <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code> with <code class="docutils literal notranslate"><span class="pre">InitialEvaluationStartEvent</span></code> and <code class="docutils literal notranslate"><span class="pre">InitialEvaluationEndEvent</span></code>.
+Keep the candidate ID and Genome through the initial proposal instead of converting a non-vector Genome to an <code class="docutils literal notranslate"><span class="pre">x</span></code> array.</p>
+<p>Select the initializer with the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> constructor:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">LHSInitializer</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
+
+<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">v</span> <span class="o">*</span> <span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">x</span><span class="p">)),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">1.0</span><span class="p">],</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span>
+<span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">16</span><span class="p">),</span>
+<span class="p">)</span>
+</pre></div>
+</div>
 </section>
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../observation_and_state/optimization_state.html"><span class="std std-doc">OptimizationState</span></a>: The state object <code class="docutils literal notranslate"><span class="pre">initialize()</span></code> ultimately returns</p></li>
-<li><p><a class="reference internal" href="../observation_and_state/population.html"><span class="std std-doc">Population</span></a>: The <code class="docutils literal notranslate"><span class="pre">Population</span></code>/<code class="docutils literal notranslate"><span class="pre">Archive</span></code>/<code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code> being constructed</p></li>
-<li><p><a class="reference internal" href="evaluation.html"><span class="std std-doc">Evaluator</span></a>: Used to evaluate the initial samples</p></li>
+<li><p><a class="reference internal" href="../observation_and_state/optimization_state.html"><span class="std std-doc">OptimizationState</span></a>: The state the run publishes after each step</p></li>
+<li><p><a class="reference internal" href="../observation_and_state/population.html"><span class="std std-doc">Population</span></a>: The <code class="docutils literal notranslate"><span class="pre">Population</span></code>/<code class="docutils literal notranslate"><span class="pre">Archive</span></code>/<code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code> collections</p></li>
+<li><p><a class="reference internal" href="evaluation.html"><span class="std std-doc">Evaluator</span></a>: Evaluates the initial candidates</p></li>
 <li><p><a class="reference internal" href="../observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a>: Observing <code class="docutils literal notranslate"><span class="pre">InitialEvaluationStartEvent</span></code>/<code class="docutils literal notranslate"><span class="pre">InitialEvaluationEndEvent</span></code></p></li>
-<li><p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">Comparator</span></a>: <code class="docutils literal notranslate"><span class="pre">rank_population</span></code>, used to rank the initial Archive</p></li>
+<li><p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">Comparator</span></a>: Ranks the initial archive</p></li>
 </ul>
 </section>
 <section id="references">
 <h2>References<a class="headerlink" href="#references" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.Initializer.html#saealib.Initializer" title="saealib.Initializer"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Initializer</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.GenomeInitializer.html#saealib.GenomeInitializer" title="saealib.GenomeInitializer"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.GenomeInitializer</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.LHSInitializer.html#saealib.LHSInitializer" title="saealib.LHSInitializer"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.LHSInitializer</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.RandomInitializer.html#saealib.RandomInitializer" title="saealib.RandomInitializer"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.RandomInitializer</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.SobolInitializer.html#saealib.SobolInitializer" title="saealib.SobolInitializer"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SobolInitializer</span></code></a></p></li>
@@ -748,7 +750,6 @@ Because the evaluation Request must preserve candidate IDs and Genomes, do not m
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#initializer-s-role">Initializer’s role</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#built-in-initializers">Built-in Initializers</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#base-class-helper-methods">Base-class helper methods</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#implementing-a-custom-initializer">Implementing a custom Initializer</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#related-components">Related components</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#references">References</a></li>

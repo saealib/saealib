@@ -5,36 +5,31 @@ page_type: concept
 
 # サロゲート管理
 
-[Surrogate](surrogate.md)がfit/predictだけを扱うのに対し、`SurrogateManager`はモデルのフィットとバッチ予測を協調させます。オプティマイザに設定した獲得関数が、返された予測をスコア化します。
+[Surrogate](surrogate.md)がfit/predictだけを扱うのに対し、`SurrogateManager`はモデルのフィットとバッチ予測を協調させます。オプティマイザに渡したacquisitionが、返された予測をスコア化します。
 
-`Optimizer.set_surrogate_manager()`は、`Optimizer.set_surrogate()`（[Surrogate](surrogate.md)を`LocalSurrogateManager`でラップする簡易版）とは別のトップレベル差し替え点です。
+マネージャーは`Optimizer(problem, surrogate=manager)`で渡すか、実行時に`ReplaceComponent("strategy.surrogate_manager", manager)`で置き換えます。
+`surrogate=`に素の`Surrogate`を渡すと、問題向けの既定マネージャーで包まれます。学習データや精度評価を選ぶ場合はマネージャーを渡します。
 
 ## SurrogateManagerの役割
 
-`SurrogateManager`の抽象メソッドは`predict()`です。フィットと世代フックには既定実装があります。
+`SurrogateManager`は、学習データ、フィット、予測、精度報告を協調させます。
 
-**`predict(candidates_x, archive, *, refit=True, ctx) -> SurrogatePrediction`**（抽象メソッド）：候補を予測します。`refit=True`（既定値）の場合は、予測前にサロゲートを再学習します。
+**`fit(archive, *, population=None, comparator=None, feature_encoder=None, progress=None) -> None`**：現在のアーカイブと作業用Populationに対してサロゲートをフィットします。
+戦略が一連の予測呼び出しの前に呼びます。
 
-**`fit(archive, *, ctx) -> None`**：既定では何もしません。アーカイブが変化しない場合に、`predict(..., refit=False)`を連続して呼び出す前に1回だけ呼ぶ事前フィット用フックです。
+**`predict(candidates_x, archive, *, refit=True, population=None, comparator=None, feature_encoder=None, progress=None) -> SurrogatePrediction`**：候補を予測します。
+`refit=True`（既定値）では予測前にサロゲートを再学習し、`refit=False`ではアーカイブが変わっていないときに直近の学習済みモデルを再利用します。
 
-**`last_accuracy: SurrogateAccuracy | None`**（クラス属性）：直近の`fit`が計算した精度指標。詳細は[サロゲート精度評価と動的切り替え](surrogate_switching.md)で扱います。
+**`last_accuracy: SurrogateAccuracy | None`**：直近のfitまたはpredictが計算した精度指標です。詳細は[サロゲート精度評価と動的切り替え](surrogate_switching.md)で扱います。
+クラス属性`reports_surrogate_accuracy`は、マネージャーがこの値を公開するかを宣言します。
 
-**`on_generation_end(gen, archive, ctx=None)`** / **`with_on_generation_end(fn)`**：世代末フック。同じくコピー＋チェーン方式で拡張できます。
+**`on_generation_end(gen, archive)`**：世代末フックです。既定実装は何もしません。独自マネージャーがオーバーライドできます。
 
-二つの境界で受け取る値と返す値は次のとおりです。
-
-| 境界 | 受け取る値 | 返す値 | 主な利用者 |
-|---|---|---|---|
-| Stage互換境界 | `archive`、`candidates_x: np.ndarray`、`ctx`、`refit` | `SurrogatePrediction`、fit の完了状態 | 互換Stage、逐次互換ランタイム |
-| graph-native境界 | `GenomeBatch`、`FeatureEncoder`、`FeatureBatch`、宣言済みサービス | Surrogateがフィット・予測できる特徴と予測結果 | コンポーネント、Compiler、構造化ランタイム |
-
-Stage互換経路の現行vector形式のManager APIでは、`fit(archive, *, ctx)`と`predict(candidates_x: np.ndarray, archive, *, refit=True, ctx) -> SurrogatePrediction`を使います。現行APIには、`GlobalSurrogateManager(surrogate, training_set=None, accuracy_evaluator=None)`、`LocalSurrogateManager(surrogate, training_set=None, accuracy_evaluator=None)`、`PairwiseSurrogateManager(surrogate, training_set=None, n_ref=10)`などのコンストラクタも含まれます。
-構造化ランタイムでは、Surrogateの入力境界は`GenomeBatch → FeatureEncoder → FeatureBatch → Surrogate`です。
-`FeatureEncoder`は`saealib.space.services`で定義される`Protocol`で、`SearchSpace.services`のサービスとして解決されます。
-このエンコーダは意味変換を行い、Surrogateが学習できる特徴を決めます。
-実行準備は、選択した戦略が`FeatureEncoder`を使う場合にエンコーダを選びます。`VectorSpace`は恒等エンコーディングを既定にし、選択元と理由をINFOで報告します。`PermutationSpace`と`SequenceSpace`は組み込みの既定エンコーダを使い、エンコーディングがサロゲートの学習対象を決めることを示して、明示選択を勧めるWARNINGを報告します。このWARNINGは実行を妨げません。
+マネージャーは、結び付けられた`Problem.space`と戦略の任意の`feature_encoder`から特徴入力を受け取ります。
+`FeatureEncoder`は`saealib.space.FeatureEncoder`として公開される`Protocol`で、`SearchSpace.services`のサービスとして解決されます。
+実行準備は、準備済みの戦略が`FeatureEncoder`を使う場合にエンコーダを選びます。`VectorSpace`は恒等エンコーディングを既定にし、選択元と理由をINFOで報告します。`PermutationSpace`と`SequenceSpace`は組み込みの既定エンコーダを使い、エンコーディングがサロゲートの学習対象を決めることを示して、明示選択を勧めるWARNINGを報告します。このWARNINGは実行を妨げません。
 `SearchSpace.services`に明示されたエンコーダは既定より優先され、既定選択の診断は出ません。`ObjectSpace`と独自の空間はエンコーダを自動で補わないため、必要な戦略を使う場合は空間が提供します。
-診断ストリームは`optimizer.contract_diagnostics()`で確認できます。`optimizer.validate()`の後は`optimizer.last_contract_diagnostics`にも診断が残ります。`Optimizer.validate()`が返すのはERRORだけなので、INFOとWARNINGは診断ストリームで確認してください。
+診断ストリームは`optimizer.diagnose()`で確認できます。`Optimizer.validate()`が返すのはERRORだけなので、INFOとWARNINGは診断ストリームで確認してください。
 
 ## 組み込みSurrogateManager
 
@@ -49,15 +44,15 @@ Stage互換経路の現行vector形式のManager APIでは、`fit(archive, *, ct
 
 `LocalSurrogateManager(surrogate, training_set=None, accuracy_evaluator=None)`は、`training_set`省略時に`KNNObjectiveSet(n_neighbors=50)`が使われます。`n_neighbors`は`LocalSurrogateManager`自体のコンストラクタ引数ではなく、既定の`training_set`が持つパラメータです。候補間で同一の`surrogate`インスタンスを使い回して再フィットする実装のため、スレッドセーフではありません。
 
-`CompositeSurrogateManager(managers)`は各名前付きマネージャーの`predict()`を呼び出し、複数チャンネルの`SurrogatePrediction`を返します。`CompositeAcquisition`を使うとチャンネルごとに取得関数を評価し、結果のスコア配列を`product_combine`または`rank_weighted_combine(weights=None)`で組み合わせられます。
+`CompositeSurrogateManager(managers)`は各名前付きマネージャーの`predict()`を呼び出し、複数チャンネルの`SurrogatePrediction`を返します。`CompositeAcquisition`を使うとチャンネルごとにacquisitionを評価し、結果のスコア配列を`product_combine`または`rank_weighted_combine(weights=None)`で組み合わせられます。
 
 `PairwiseSurrogateManager(surrogate, training_set=None, n_ref=10)`は、`training_set`省略時に`PairwiseComparisonSet()`が使われます。
 
 各マネージャーの`training_set`/`accuracy_evaluator`引数の詳細は、それぞれ[TrainingSet](training_set.md)と[サロゲート精度評価と動的切り替え](surrogate_switching.md)を参照してください。
 
-### アーカイブベースの取得関数
+### アーカイブベースのacquisition
 
-これらの取得関数は候補の幾何学的な特徴をアーカイブと直接比較してスコア化するため、サロゲートの予測を必要としません。
+これらのacquisitionは候補の幾何学的な特徴をアーカイブと直接比較してスコア化するため、サロゲートの予測を必要としません。
 
 | クラス | パラメータ | スコアの意味 |
 |---|---|---|
@@ -65,13 +60,14 @@ Stage互換経路の現行vector形式のManager APIでは、`fit(archive, *, ct
 | `InverseDensityAcquisition` | `eps=1.0` | ε近傍密度の逆数 |
 | `MaximinDistanceAcquisition` | なし | 候補間の最小距離とアーカイブまでの最小距離の合計 |
 
-## SurrogateManagerとアーカイブベースの取得関数の拡張
+## SurrogateManagerとアーカイブベースacquisitionの拡張
 
-独自の予測方式が必要な場合は`SurrogateManager`を継承して`predict()`を実装します。独自のアーカイブベース基準が必要な場合は`AcquisitionFunction`を継承して評価契約を実装します。
+独自の予測方式が必要な場合は`SurrogateManager`を継承し、アーカイブと特徴入力に応じて`predict()`と`fit()`を実装します。
+独自のアーカイブベース基準が必要な場合は`AcquisitionFunction`を継承し、`prepare()`と`evaluate()`を実装します。
 
 ```python
 import numpy as np
-from saealib import AcquisitionFunction, AcquisitionResult, OptimizationState
+from saealib import AcquisitionFunction, AcquisitionResult
 
 
 class ConstantAcquisition(AcquisitionFunction):
@@ -82,9 +78,10 @@ class ConstantAcquisition(AcquisitionFunction):
         candidates_x,
         prediction,
         archive,
+        rng=None,
         *,
         prepared=None,
-        ctx: OptimizationState | None,
+        progress,
     ):
         return AcquisitionResult(scores=np.ones(len(candidates_x)))
 ```
@@ -93,9 +90,9 @@ class ConstantAcquisition(AcquisitionFunction):
 
 - [Surrogate](surrogate.md)：`SurrogateManager`が協調させるfit/predictの実体
 - [TrainingSet](training_set.md)：各`SurrogateManager`が学習データの抽出に使う
-- [AcquisitionFunction](acquisition_functions.md)：`AcquisitionStage`で予測をスコア化する
+- [AcquisitionFunction](acquisition_functions.md)：スコアリング戦略で予測をスコア化する
 - [サロゲート精度評価と動的切り替え](surrogate_switching.md)：`accuracy_evaluator`/`last_accuracy`の詳細
-- [strategies](../execution_and_evaluation/strategies.md)：`SurrogatePredictStage`と`AcquisitionStage`を組み立てる
+- [strategies](../execution_and_evaluation/strategies.md)：候補生成、スコアリング、評価計画を構成する
 
 ## 参照
 

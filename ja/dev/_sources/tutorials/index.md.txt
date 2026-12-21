@@ -47,14 +47,14 @@ page_type: entry
 :link: dynamic_optimization
 :link-type: doc
 
-サロゲートの予測精度に応じて、評価戦略や`SurrogateManager`を実行中に切り替えます。
+コントローラーでサロゲートの予測精度に応じて評価戦略や`SurrogateManager`を実行中に切り替えます。
 :::
 
 :::{grid-item-card} {fa}`floppy-disk;sd-mr-1` 再現性とチェックポイント
 :link: checkpoint
 :link-type: doc
 
-長時間実行する最適化を再現可能かつ再開可能にします。
+長時間実行する最適化を再現可能にし、現在のチェックポイント対応を示します。
 :::
 
 :::{grid-item-card} {fa}`file-lines;sd-mr-1` 進捗のログ記録
@@ -103,10 +103,10 @@ external_libraries
 :::{grid-item-card} {fa}`sliders;sd-mr-1` Optimizerを低レベルAPIで組み立てる
 :link: lowlevel_api
 :link-type: doc
-サロゲート込みの完全な構成、終了条件の組み合わせ、`iterate()` による世代ごとの取得を扱います。
+サロゲート込みの完全な構成、終了条件の組み合わせ、`iterate()` によるステップごとの観測を扱います。
 :::
 
-:::{grid-item-card} {fa}`eye;sd-mr-1` Hook、Stage、Callbackを選ぶ
+:::{grid-item-card} {fa}`eye;sd-mr-1` Hook、Controller、Callbackを選ぶ
 :link: interface_hooks
 :link-type: doc
 実行経路への追加と観測を選びます。

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition.mean &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>saealib.acquisition.mean &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -974,7 +974,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.prediction</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurrogatePrediction</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.driving</span><span class="w"> </span><span class="kn">import</span> <span class="n">Progress</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span>
 
 
@@ -1004,7 +1004,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Per-objective optimization directions (+1 = maximize, -1 = minimize).</span>
 <span class="sd">        Used for direction-only scalarization when magnitude does not matter.</span>
 <span class="sd">        Takes precedence over weights when both are provided. When unset,</span>
-<span class="sd">        it is auto-injected from ``problem.direction`` at run start.</span>
+<span class="sd">        it is the direction of the problem being solved.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
 <div class="viewcode-block" id="MeanPrediction.__init__">
@@ -1096,7 +1096,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    saealib accepts any non-empty finite sequence of beta values in ``[0, 1]``;</span>
 <span class="sd">    the paper&#39;s ordering and terminal-zero conditions are not required.</span>
 <span class="sd">    ``prepare()`` resolves the entry of ``search_pattern`` selected by</span>
-<span class="sd">    ``ctx.decision_count``; the first decision uses ``search_pattern[0]``.</span>
+<span class="sd">    ``progress.decision_count``; the first decision uses ``search_pattern[0]``.</span>
 <span class="sd">    The decision count is supplied by the runtime so repeated preparation</span>
 <span class="sd">    caused by archive changes cannot skip a CORS phase. ``compute_reference()``</span>
 <span class="sd">    remains available for context-free direct use and returns the first phase.</span>
@@ -1140,8 +1140,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        predicted means. shape: (n_obj,). See :class:`MeanPrediction`.</span>
 <span class="sd">    direction : np.ndarray or None</span>
 <span class="sd">        Per-objective optimization direction (+1 = maximize, -1 =</span>
-<span class="sd">        minimize). See :class:`MeanPrediction`. When unset, it is</span>
-<span class="sd">        auto-injected from ``problem.direction`` at run start.</span>
+<span class="sd">        minimize). See :class:`MeanPrediction`. When unset, it is the</span>
+<span class="sd">        direction of the problem being solved.</span>
 
 <span class="sd">    References</span>
 <span class="sd">    ----------</span>
@@ -1195,8 +1195,8 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CORSReference</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the archive reference using the first beta phase.</span>
 
-<span class="sd">        The runtime calls :meth:`prepare` with an ``OptimizationState`` so</span>
-<span class="sd">        that the beta phase is derived from ``ctx.decision_count``. Direct</span>
+<span class="sd">        The runtime calls :meth:`prepare` with the decision&#39;s progress so</span>
+<span class="sd">        that the beta phase is derived from ``progress.decision_count``. Direct</span>
 <span class="sd">        calls to this context-free hook use the first phase and do not retain</span>
 <span class="sd">        mutable cycle state.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
@@ -1209,28 +1209,19 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="CORSDistance.prepare">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CORSDistance.html#saealib.CORSDistance.prepare">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">prepare</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
+        <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">progress</span><span class="p">:</span> <span class="n">Progress</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CORSReference</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Resolve the CORS reference for the current runtime decision.</span>
 
-<span class="sd">        ``ctx.decision_count`` counts confirmed evaluation plans, so it is</span>
+<span class="sd">        ``progress.decision_count`` counts confirmed evaluation plans, so it is</span>
 <span class="sd">        unchanged by repeated preparation within a decision and advances by</span>
 <span class="sd">        one for each new synchronous or asynchronous decision.</span>
-
-<span class="sd">        Raises</span>
-<span class="sd">        ------</span>
-<span class="sd">        ValidationError</span>
-<span class="sd">            If no runtime context is supplied. The phase has no reliable</span>
-<span class="sd">            source without ``ctx.decision_count``; use ``compute_reference``</span>
-<span class="sd">            for context-free direct access to the first phase.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="n">ctx</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;CORSDistance requires ctx.decision_count; call evaluate() &quot;</span>
-                <span class="s2">&quot;with a real OptimizationState, not prepare() directly &quot;</span>
-                <span class="s2">&quot;without ctx.&quot;</span>
-            <span class="p">)</span>
-        <span class="n">beta</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">search_pattern</span><span class="p">[</span><span class="n">ctx</span><span class="o">.</span><span class="n">decision_count</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">search_pattern</span><span class="p">)]</span>
+        <span class="n">beta</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">search_pattern</span><span class="p">[</span><span class="n">progress</span><span class="o">.</span><span class="n">decision_count</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">search_pattern</span><span class="p">)]</span>
         <span class="k">return</span> <span class="n">CORSReference</span><span class="p">(</span><span class="n">evaluated_x</span><span class="o">=</span><span class="n">archive</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">beta</span><span class="o">=</span><span class="n">beta</span><span class="p">)</span></div>
 
 

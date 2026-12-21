@@ -16,8 +16,12 @@
 
 
    ~SequentialSelection.__init__
-   ~SequentialSelection.contract
+   ~SequentialSelection.branch
+   ~SequentialSelection.check_problem
    ~SequentialSelection.select
+   ~SequentialSelection.set_params
+   ~SequentialSelection.solve
+   ~SequentialSelection.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.SequentialSelection.__init__
 
 
-.. automethod:: saealib.SequentialSelection.contract
+.. automethod:: saealib.SequentialSelection.branch
+
+
+.. automethod:: saealib.SequentialSelection.check_problem
 
 
 .. automethod:: saealib.SequentialSelection.select
+
+
+.. automethod:: saealib.SequentialSelection.set_params
+
+
+.. automethod:: saealib.SequentialSelection.solve
+
+
+.. automethod:: saealib.SequentialSelection.take
 
 
 

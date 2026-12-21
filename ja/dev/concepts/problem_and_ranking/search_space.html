@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>SearchSpace &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>SearchSpace &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -508,7 +508,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html">サロゲート管理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/acquisition_functions.html">AcquisitionFunction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -522,7 +522,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">診断と観測</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">フィードバック</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -625,21 +624,22 @@
 このWARNINGは実行を妨げません。
 <code class="docutils literal notranslate"><span class="pre">ObjectSpace</span></code>と独自の空間にはエンコーダを推測して割り当てないため、選択した戦略が必要とする場合は空間が提供します。
 <code class="docutils literal notranslate"><span class="pre">encode_features()</span></code>を直接呼ぶ場合も、組み込み空間では同じ既定値を使い、その選択をPythonの<code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>で知らせます。対応する既定値がない独自空間では、引き続き明示エンコーダが必要です。
-構造化診断は<code class="docutils literal notranslate"><span class="pre">optimizer.contract_diagnostics()</span></code>で確認できます。<code class="docutils literal notranslate"><span class="pre">optimizer.validate()</span></code>を呼んだ後は<code class="docutils literal notranslate"><span class="pre">optimizer.last_contract_diagnostics</span></code>からも確認できます。<code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code>はERRORだけを返すため、INFOとWARNINGは診断ストリームで確認します。</p>
+構造化診断は<code class="docutils literal notranslate"><span class="pre">optimizer.diagnose()</span></code>で確認できます。<code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code>はERRORだけを返すため、INFOとWARNINGは診断ストリームで確認します。</p>
 </section>
 <section id="id4">
 <h2>SearchSpaceの拡張<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>は候補の表現、候補生成サービス、表現の妥当性を管理します。
-候補の目的関数値、観測の由来、コンポーネント状態、Graphの実行順序は管理しません。
+候補の目的関数値、観測の由来、コンポーネント状態、実行順序は管理しません。
 空間は<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>値の表現規則とサービスを管理し、<code class="docutils literal notranslate"><span class="pre">Population</span></code>は実行中のゲノム格納領域を管理します。
 <code class="docutils literal notranslate"><span class="pre">Population.genomes</span></code>はその格納領域を読み取り専用ビューとして公開しますが、不変スナップショットではありません。後続のPopulation更新で内容が変わることがあります。
 候補IDやFeedback結果を暗黙に追加することもありません。</p>
-<p>新しい候補表現を追加するときは、その<code class="docutils literal notranslate"><span class="pre">RepresentationSpec</span></code>、サンプリング、検証、必要なサービスを1つの<code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>境界内で定義します。<code class="docutils literal notranslate"><span class="pre">RepresentationSpec</span></code>を<code class="docutils literal notranslate"><span class="pre">ComponentContract</span></code>へ移さず、ポートの<code class="docutils literal notranslate"><span class="pre">DataSpec</span></code>との接続と必要なサービスをCompilerで宣言します。</p>
+<p>新しい候補表現を追加するときは、その<code class="docutils literal notranslate"><span class="pre">RepresentationSpec</span></code>、サンプリング、検証、必要なサービスを1つの<code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>境界内で定義します。
+コンポーネントは<code class="docutils literal notranslate"><span class="pre">SearchSpace.services</span></code>を通じて登録済みサービスを要求し、実行準備が問題の空間に対して必要なサービスと表現規則を検査します。</p>
 </section>
 <section id="id5">
 <h2>よくある失敗<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">RepresentationSpec</span></code>とサービス集合は空間の構築時に固定され、Compilerはコンポーネントの<code class="docutils literal notranslate"><span class="pre">ServiceRequirement</span></code>と照合します。<code class="docutils literal notranslate"><span class="pre">sample()</span></code>が返す<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>は空間の<code class="docutils literal notranslate"><span class="pre">RepresentationSpec</span></code>に適合し、<code class="docutils literal notranslate"><span class="pre">validate()</span></code>は不一致を黙って修復せず<code class="docutils literal notranslate"><span class="pre">ValidationResult</span></code>で報告します。<code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>はサービス実装の状態を所有し、コンポーネントは登録済みサービスを要求して使用します。種別や形状の不一致、必要なサービスの欠落、無効な<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>値は、Compilerまたは<code class="docutils literal notranslate"><span class="pre">ValidationResult</span></code>のDiagnosticsになります。</p>
-<p>候補表現の拡張は<a class="reference internal" href="../../framework/extensions.html"><span class="std std-doc">フレームワーク拡張</span></a>を、ポートと<code class="docutils literal notranslate"><span class="pre">DataSpec</span></code>の境界は<a class="reference internal" href="../../framework/specs.html"><span class="std std-doc">宣言要素（Specs）</span></a>を、候補に対する観測の対応は<a class="reference internal" href="../observation_and_state/feedback.html"><span class="std std-doc">Feedback</span></a>を参照してください。 公開型のimport経路は<a class="reference internal" href="../../api/index.html"><span class="std std-doc">APIリファレンス</span></a>で確認してください。</p>
+<p><code class="docutils literal notranslate"><span class="pre">RepresentationSpec</span></code>とサービス集合は空間の構築時に固定されます。<code class="docutils literal notranslate"><span class="pre">sample()</span></code>が返す<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>は空間の<code class="docutils literal notranslate"><span class="pre">RepresentationSpec</span></code>に適合し、<code class="docutils literal notranslate"><span class="pre">validate()</span></code>は不一致を黙って修復せず<code class="docutils literal notranslate"><span class="pre">ValidationResult</span></code>で報告します。<code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>はサービス実装の状態を所有し、コンポーネントは登録済みサービスを要求して使用します。種別や形状の不一致、必要なサービスの欠落、無効な<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>値は、準備時の<code class="docutils literal notranslate"><span class="pre">Diagnostic</span></code>所見または<code class="docutils literal notranslate"><span class="pre">ValidationResult</span></code>の項目になります。</p>
+<p>候補表現の拡張は<a class="reference internal" href="../../framework/extensions.html"><span class="std std-doc">フレームワーク拡張</span></a>を、候補に対する観測の対応は<a class="reference internal" href="../observation_and_state/feedback.html"><span class="std std-doc">Feedback</span></a>を参照してください。 公開型のimport経路は<a class="reference internal" href="../../api/index.html"><span class="std std-doc">APIリファレンス</span></a>で確認してください。</p>
 </section>
 <section id="id6">
 <h2>関連コンポーネント<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>

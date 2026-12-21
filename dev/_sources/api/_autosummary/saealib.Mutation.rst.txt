@@ -16,11 +16,15 @@
 
 
    ~Mutation.__init__
-   ~Mutation.contract
+   ~Mutation.branch
+   ~Mutation.check_problem
    ~Mutation.mutate
    ~Mutation.mutate_batch
    ~Mutation.post_mutation
    ~Mutation.post_mutation_batch
+   ~Mutation.set_params
+   ~Mutation.solve
+   ~Mutation.take
    ~Mutation.with_post
 
 
@@ -34,7 +38,10 @@
 .. automethod:: saealib.Mutation.__init__
 
 
-.. automethod:: saealib.Mutation.contract
+.. automethod:: saealib.Mutation.branch
+
+
+.. automethod:: saealib.Mutation.check_problem
 
 
 .. automethod:: saealib.Mutation.mutate
@@ -47,6 +54,15 @@
 
 
 .. automethod:: saealib.Mutation.post_mutation_batch
+
+
+.. automethod:: saealib.Mutation.set_params
+
+
+.. automethod:: saealib.Mutation.solve
+
+
+.. automethod:: saealib.Mutation.take
 
 
 .. automethod:: saealib.Mutation.with_post

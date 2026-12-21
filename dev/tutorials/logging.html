@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Logging Progress &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Logging Progress &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -495,7 +495,7 @@
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="component_swap.html">Choose and swap built-in components</a></li>
 <li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">Assembling an Optimizer with the Low-Level API</a></li>
-<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Stage, or Callback</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Controller, or Callback</a></li>
 <li class="toctree-l1"><a class="reference internal" href="highlevel_api.html">Run an optimization with the high-level API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="custom_components.html">Add a custom component to an existing contract</a></li>
 </ul>
@@ -569,7 +569,8 @@
 This page shows how to configure the destination and level for standard logging and record built-in or custom events.</p>
 <section id="use-the-default-logging-behavior">
 <h2>Use the default logging behavior<a class="headerlink" href="#use-the-default-logging-behavior" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> registers a handler (<code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>) that records progress at the start of every generation, but only when <code class="docutils literal notranslate"><span class="pre">minimize</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize</span></code>’s <code class="docutils literal notranslate"><span class="pre">verbose=True</span></code> (the default).</p>
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime()</span></code> registers <code class="docutils literal notranslate"><span class="pre">logging_generation</span></code> on the run’s <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code> for <code class="docutils literal notranslate"><span class="pre">GenerationStartEvent</span></code>.
+<code class="docutils literal notranslate"><span class="pre">minimize</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize</span></code> keep it when <code class="docutils literal notranslate"><span class="pre">verbose=True</span></code> (the default) and unregister it when <code class="docutils literal notranslate"><span class="pre">verbose=False</span></code>.</p>
 <p>However, this handler only calls <code class="docutils literal notranslate"><span class="pre">logging.getLogger(__name__).info(...)</span></code>, so nothing is displayed unless INFO-level output is enabled on Python’s <code class="docutils literal notranslate"><span class="pre">logging</span></code> module.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">minimize</span>
@@ -601,7 +602,7 @@ This page shows how to configure the destination and level for standard logging 
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">logging_generation</span></code> switches what it records based on the number of objectives: for single-objective it records the best objective value, and for multi-objective it records the size of the first non-dominated front and the range of values per objective.</p>
-<p>If you don’t want progress recorded at all, specify <code class="docutils literal notranslate"><span class="pre">verbose=False</span></code> to stop the handler from being registered.</p>
+<p>If you don’t want progress recorded at all, specify <code class="docutils literal notranslate"><span class="pre">verbose=False</span></code> to leave the handler unregistered.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span>
     <span class="n">expensive_func</span><span class="p">,</span>
     <span class="n">dim</span><span class="o">=</span><span class="n">DIM</span><span class="p">,</span>
@@ -637,25 +638,25 @@ This page shows how to configure the destination and level for standard logging 
 <p>For multi-objective problems, registering the handler returned by <code class="docutils literal notranslate"><span class="pre">logging_generation_hv(reference_point)</span></code> records the hypervolume for each generation.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">Termination</span><span class="p">,</span>
-    <span class="n">max_fe</span><span class="p">,</span>
     <span class="n">GenerationStartEvent</span><span class="p">,</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
     <span class="n">logging_generation</span><span class="p">,</span>
     <span class="n">logging_generation_hv</span><span class="p">,</span>
+    <span class="n">max_fe</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.benchmarks</span><span class="w"> </span><span class="kn">import</span> <span class="n">zdt1</span>
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">zdt1</span><span class="p">(</span><span class="n">n_var</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">)))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">))</span>
 
-<span class="c1"># remove the default logging_generation and swap in the HV-based one</span>
-<span class="n">optimizer</span><span class="o">.</span><span class="n">cbmanager</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">logging_generation</span><span class="p">)</span>
-<span class="n">optimizer</span><span class="o">.</span><span class="n">cbmanager</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-    <span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">logging_generation_hv</span><span class="p">(</span><span class="n">reference_point</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.1</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">]))</span>
-<span class="p">)</span>
-
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="c1"># remove the default logging_generation and swap in the HV-based one</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">logging_generation</span><span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+        <span class="n">GenerationStartEvent</span><span class="p">,</span>
+        <span class="n">logging_generation_hv</span><span class="p">(</span><span class="n">reference_point</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.1</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">])),</span>
+    <span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 <span class="c1"># Generation 0. fe: 25. HV: 0.612345</span>
 <span class="c1"># ...</span>
 </pre></div>
@@ -684,7 +685,7 @@ from <code class="docutils literal notranslate"><span class="pre">RBFSurrogate</
 </section>
 <section id="add-custom-logging">
 <h2>Add custom logging<a class="headerlink" href="#add-custom-logging" title="Link to this heading">#</a></h2>
-<p>If you want to log something other than what <code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>/<code class="docutils literal notranslate"><span class="pre">logging_generation_hv</span></code> record, register your own handler on <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>.</p>
+<p>If you want to log something other than what <code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>/<code class="docutils literal notranslate"><span class="pre">logging_generation_hv</span></code> record, register your own handler on <code class="docutils literal notranslate"><span class="pre">runtime.callbacks</span></code>.</p>
 <p>See <a class="reference internal" href="../concepts/observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a> for the underlying mechanism.</p>
 </section>
 <section id="related-concepts-and-reference">

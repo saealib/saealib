@@ -16,12 +16,17 @@
 
 
    ~WeightedSumComparator.__init__
+   ~WeightedSumComparator.branch
+   ~WeightedSumComparator.check_problem
    ~WeightedSumComparator.compare
    ~WeightedSumComparator.compare_population
    ~WeightedSumComparator.get_required_attrs
    ~WeightedSumComparator.prepare_population
    ~WeightedSumComparator.rank_population
+   ~WeightedSumComparator.set_params
+   ~WeightedSumComparator.solve
    ~WeightedSumComparator.sort_population
+   ~WeightedSumComparator.take
 
 
 
@@ -32,6 +37,12 @@
 
 
 .. automethod:: saealib.WeightedSumComparator.__init__
+
+
+.. automethod:: saealib.WeightedSumComparator.branch
+
+
+.. automethod:: saealib.WeightedSumComparator.check_problem
 
 
 .. automethod:: saealib.WeightedSumComparator.compare
@@ -49,7 +60,16 @@
 .. automethod:: saealib.WeightedSumComparator.rank_population
 
 
+.. automethod:: saealib.WeightedSumComparator.set_params
+
+
+.. automethod:: saealib.WeightedSumComparator.solve
+
+
 .. automethod:: saealib.WeightedSumComparator.sort_population
+
+
+.. automethod:: saealib.WeightedSumComparator.take
 
 
 

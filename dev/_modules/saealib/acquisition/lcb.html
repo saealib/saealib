@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition.lcb &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>saealib.acquisition.lcb &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -967,13 +967,14 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">_operator_rng</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition._kernels</span><span class="w"> </span><span class="kn">import</span> <span class="n">lower_confidence_bound_kernel</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointwiseAcquisition</span><span class="p">,</span> <span class="n">direction_to_minimize_sign</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition.kernels</span><span class="w"> </span><span class="kn">import</span> <span class="n">lower_confidence_bound_kernel</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.prediction</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurrogatePrediction</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.driving</span><span class="w"> </span><span class="kn">import</span> <span class="n">Progress</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span>
 
 
@@ -1006,7 +1007,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    beta_schedule : callable or None</span>
 <span class="sd">        Optional ``beta_t`` schedule ``schedule(t) -&gt; float`` (``kappa``</span>
 <span class="sd">        corresponds to ``sqrt(beta_t)`` in the cited bound). When set,</span>
-<span class="sd">        ``t = ctx.decision_count + 1`` -- the number of genuinely new</span>
+<span class="sd">        ``t = progress.decision_count + 1`` -- the number of genuinely new</span>
 <span class="sd">        evaluation plans the runtime has confirmed so far (synchronous or</span>
 <span class="sd">        async), plus one for the decision about to be made -- and</span>
 <span class="sd">        ``kappa_t = sqrt(schedule(t))`` replaces the fixed ``kappa``. This</span>
@@ -1018,8 +1019,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Per-objective optimization direction (+1 = maximize, -1 = minimize).</span>
 <span class="sd">        shape: (n_obj,). The predicted mean is converted to minimize-space</span>
 <span class="sd">        via ``direction_to_minimize_sign`` before the (minimize-only) LCB</span>
-<span class="sd">        formula above runs. ``None`` (default) means already-minimize; when</span>
-<span class="sd">        unset, it is auto-injected from ``problem.direction`` at run start.</span>
+<span class="sd">        formula above runs. ``None`` (default) uses the direction of the</span>
+<span class="sd">        problem being solved.</span>
 
 <span class="sd">    References</span>
 <span class="sd">    ----------</span>
@@ -1057,13 +1058,19 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="LowerConfidenceBound.prepare">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.LowerConfidenceBound.html#saealib.LowerConfidenceBound.prepare">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">prepare</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">prepare</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
+        <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">progress</span><span class="p">:</span> <span class="n">Progress</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">        Resolve the ``beta_schedule``-driven ``kappa`` for this decision, if set.</span>
 
 <span class="sd">        Overrides :meth:`PointwiseAcquisition.prepare` (rather than only</span>
 <span class="sd">        ``compute_reference()``) because resolving ``beta_schedule`` needs</span>
-<span class="sd">        ``ctx.decision_count``, which ``compute_reference()`` has no access</span>
+<span class="sd">        ``progress.decision_count``, which ``compute_reference()`` has no access</span>
 <span class="sd">        to. When ``beta_schedule`` is ``None``, delegates to</span>
 <span class="sd">        ``compute_reference()`` unchanged.</span>
 
@@ -1076,22 +1083,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
 <span class="sd">        ValidationError</span>
-<span class="sd">            If ``beta_schedule`` is set but ``ctx`` is ``None`` (``t`` has no</span>
-<span class="sd">            source). Call via ``evaluate()`` with a real ``ctx``, not</span>
-<span class="sd">            ``score()`` directly.</span>
 <span class="sd">            If ``beta_schedule`` returns a non-finite or negative value.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta_schedule</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_reference</span><span class="p">(</span>
-                <span class="n">archive</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">ctx</span><span class="o">.</span><span class="n">rng</span> <span class="k">if</span> <span class="n">ctx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-            <span class="p">)</span>
-        <span class="k">if</span> <span class="n">ctx</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;LowerConfidenceBound.beta_schedule requires ctx.decision_count; &quot;</span>
-                <span class="s2">&quot;call evaluate() with a real OptimizationState, not score() &quot;</span>
-                <span class="s2">&quot;directly with no ctx.&quot;</span>
-            <span class="p">)</span>
-        <span class="n">t</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">decision_count</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_reference</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">_operator_rng</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rng</span><span class="p">))</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="n">progress</span><span class="o">.</span><span class="n">decision_count</span> <span class="o">+</span> <span class="mi">1</span>
         <span class="n">beta</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta_schedule</span><span class="p">(</span><span class="n">t</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">beta</span><span class="p">)</span> <span class="ow">or</span> <span class="n">beta</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
@@ -1146,7 +1142,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
                     <span class="s2">&quot;LowerConfidenceBound.beta_schedule is set but score() was &quot;</span>
                     <span class="s2">&quot;called without a prepare()-resolved reference; call &quot;</span>
-                    <span class="s2">&quot;evaluate() with a real ctx, not score() directly.&quot;</span>
+                    <span class="s2">&quot;evaluate() with a prepared reference, not score() directly.&quot;</span>
                 <span class="p">)</span>
             <span class="n">kappa</span> <span class="o">=</span> <span class="n">reference</span>
         <span class="k">else</span><span class="p">:</span>

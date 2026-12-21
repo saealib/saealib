@@ -94,7 +94,8 @@ import numpy as np
 from pymoo.operators.crossover.sbx import SBX
 from pymoo.operators.mutation.pm import PM
 from saealib import GA, TournamentSelection, TruncationSelection, minimize
-from saealib.operators import PymooCrossover, PymooMutation
+from saealib.crossover import PymooCrossover
+from saealib.mutation import PymooMutation
 
 
 def expensive_func(x):
@@ -133,7 +134,6 @@ problem = PymooProblem(get_problem("zdt1"))
 result = minimize(
     problem,
     algorithm=PymooAlgorithm(NSGA2(pop_size=20)),
-    surrogate="rbf",
     strategy=DirectStrategy(),
     max_fe=200,
     pop_size=20,
@@ -141,8 +141,8 @@ result = minimize(
 )
 ```
 
-`PymooAlgorithm` runs in "engine mode": the wrapped pymoo algorithm owns its own population and internal survival state, and `ctx.population` is refreshed from it after every generation rather than being the source of truth.
-See [Algorithm](../concepts/search_algorithms/algorithm.md) for what this means in practice (no checkpoint/resume, `n_offspring` is ignored, and `PreSelectionStrategy`'s partial `tell()` needs an explicit opt-in).
+`PymooAlgorithm` runs in engine mode: the wrapped pymoo algorithm owns its own population and internal survival state, and the working population is refreshed from it after every generation rather than being the source of truth.
+See [Algorithm](../concepts/search_algorithms/algorithm.md) for what this means in practice (saving and resuming a run is not supported, `n_offspring` is ignored, and `PreSelectionStrategy`'s partial `tell()` needs an explicit opt-in).
 
 ## Use DEAP adapters
 
@@ -160,6 +160,6 @@ These adapters require the `deap` extra.
 - {py:class}`saealib.PymooCrossover` / {py:class}`saealib.PymooMutation`
 - {py:class}`saealib.PymooAlgorithm`
 - {py:class}`saealib.PymooProblem`
-- {py:class}`saealib.operators.DeapCrossover` / {py:class}`saealib.operators.DeapMutation`
+- {py:class}`saealib.crossover.DeapCrossover` / {py:class}`saealib.mutation.DeapMutation`
 - {py:class}`saealib.algorithms.DeapGenerateUpdateAlgorithm`
 - {py:func}`saealib.minimize`

@@ -17,9 +17,14 @@
 
    ~ConstraintHandler.__init__
    ~ConstraintHandler.augment_objective
+   ~ConstraintHandler.branch
+   ~ConstraintHandler.check_problem
    ~ConstraintHandler.compute_cv
    ~ConstraintHandler.on_generation_end
    ~ConstraintHandler.repair
+   ~ConstraintHandler.set_params
+   ~ConstraintHandler.solve
+   ~ConstraintHandler.take
 
 
 
@@ -35,6 +40,12 @@
 .. automethod:: saealib.ConstraintHandler.augment_objective
 
 
+.. automethod:: saealib.ConstraintHandler.branch
+
+
+.. automethod:: saealib.ConstraintHandler.check_problem
+
+
 .. automethod:: saealib.ConstraintHandler.compute_cv
 
 
@@ -42,6 +53,15 @@
 
 
 .. automethod:: saealib.ConstraintHandler.repair
+
+
+.. automethod:: saealib.ConstraintHandler.set_params
+
+
+.. automethod:: saealib.ConstraintHandler.solve
+
+
+.. automethod:: saealib.ConstraintHandler.take
 
 
 

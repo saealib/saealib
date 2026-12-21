@@ -16,11 +16,15 @@
 
 
    ~ProbabilityOfFeasibility.__init__
+   ~ProbabilityOfFeasibility.branch
+   ~ProbabilityOfFeasibility.check_problem
    ~ProbabilityOfFeasibility.compute_reference
-   ~ProbabilityOfFeasibility.contract
    ~ProbabilityOfFeasibility.evaluate
    ~ProbabilityOfFeasibility.prepare
    ~ProbabilityOfFeasibility.score
+   ~ProbabilityOfFeasibility.set_params
+   ~ProbabilityOfFeasibility.solve
+   ~ProbabilityOfFeasibility.take
 
 
 
@@ -33,10 +37,13 @@
 .. automethod:: saealib.ProbabilityOfFeasibility.__init__
 
 
+.. automethod:: saealib.ProbabilityOfFeasibility.branch
+
+
+.. automethod:: saealib.ProbabilityOfFeasibility.check_problem
+
+
 .. automethod:: saealib.ProbabilityOfFeasibility.compute_reference
-
-
-.. automethod:: saealib.ProbabilityOfFeasibility.contract
 
 
 .. automethod:: saealib.ProbabilityOfFeasibility.evaluate
@@ -46,6 +53,15 @@
 
 
 .. automethod:: saealib.ProbabilityOfFeasibility.score
+
+
+.. automethod:: saealib.ProbabilityOfFeasibility.set_params
+
+
+.. automethod:: saealib.ProbabilityOfFeasibility.solve
+
+
+.. automethod:: saealib.ProbabilityOfFeasibility.take
 
 
 

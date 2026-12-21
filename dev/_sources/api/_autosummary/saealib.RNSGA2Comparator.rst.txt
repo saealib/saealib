@@ -16,12 +16,17 @@
 
 
    ~RNSGA2Comparator.__init__
+   ~RNSGA2Comparator.branch
+   ~RNSGA2Comparator.check_problem
    ~RNSGA2Comparator.compare
    ~RNSGA2Comparator.compare_population
    ~RNSGA2Comparator.get_required_attrs
    ~RNSGA2Comparator.prepare_population
    ~RNSGA2Comparator.rank_population
+   ~RNSGA2Comparator.set_params
+   ~RNSGA2Comparator.solve
    ~RNSGA2Comparator.sort_population
+   ~RNSGA2Comparator.take
 
 
 
@@ -32,6 +37,12 @@
 
 
 .. automethod:: saealib.RNSGA2Comparator.__init__
+
+
+.. automethod:: saealib.RNSGA2Comparator.branch
+
+
+.. automethod:: saealib.RNSGA2Comparator.check_problem
 
 
 .. automethod:: saealib.RNSGA2Comparator.compare
@@ -49,7 +60,16 @@
 .. automethod:: saealib.RNSGA2Comparator.rank_population
 
 
+.. automethod:: saealib.RNSGA2Comparator.set_params
+
+
+.. automethod:: saealib.RNSGA2Comparator.solve
+
+
 .. automethod:: saealib.RNSGA2Comparator.sort_population
+
+
+.. automethod:: saealib.RNSGA2Comparator.take
 
 
 

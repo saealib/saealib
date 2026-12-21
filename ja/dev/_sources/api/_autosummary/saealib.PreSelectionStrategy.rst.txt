@@ -16,12 +16,13 @@
 
 
    ~PreSelectionStrategy.__init__
-   ~PreSelectionStrategy.build_graph
-   ~PreSelectionStrategy.build_pipeline
-   ~PreSelectionStrategy.build_template
-   ~PreSelectionStrategy.contract
-   ~PreSelectionStrategy.snapshot_bindings
-   ~PreSelectionStrategy.step
+   ~PreSelectionStrategy.apply_results
+   ~PreSelectionStrategy.branch
+   ~PreSelectionStrategy.check_problem
+   ~PreSelectionStrategy.propose
+   ~PreSelectionStrategy.set_params
+   ~PreSelectionStrategy.solve
+   ~PreSelectionStrategy.take
 
 
 
@@ -34,22 +35,25 @@
 .. automethod:: saealib.PreSelectionStrategy.__init__
 
 
-.. automethod:: saealib.PreSelectionStrategy.build_graph
+.. automethod:: saealib.PreSelectionStrategy.apply_results
 
 
-.. automethod:: saealib.PreSelectionStrategy.build_pipeline
+.. automethod:: saealib.PreSelectionStrategy.branch
 
 
-.. automethod:: saealib.PreSelectionStrategy.build_template
+.. automethod:: saealib.PreSelectionStrategy.check_problem
 
 
-.. automethod:: saealib.PreSelectionStrategy.contract
+.. automethod:: saealib.PreSelectionStrategy.propose
 
 
-.. automethod:: saealib.PreSelectionStrategy.snapshot_bindings
+.. automethod:: saealib.PreSelectionStrategy.set_params
 
 
-.. automethod:: saealib.PreSelectionStrategy.step
+.. automethod:: saealib.PreSelectionStrategy.solve
+
+
+.. automethod:: saealib.PreSelectionStrategy.take
 
 
 

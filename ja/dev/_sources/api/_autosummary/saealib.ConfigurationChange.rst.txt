@@ -1,0 +1,31 @@
+﻿saealib.ConfigurationChange
+===========================
+
+.. currentmodule:: saealib
+
+.. autoclass:: ConfigurationChange
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ConfigurationChange.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.ConfigurationChange.__init__
+
+
+

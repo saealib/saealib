@@ -16,12 +16,13 @@
 
 
    ~DirectStrategy.__init__
-   ~DirectStrategy.build_graph
-   ~DirectStrategy.build_pipeline
-   ~DirectStrategy.build_template
-   ~DirectStrategy.contract
-   ~DirectStrategy.snapshot_bindings
-   ~DirectStrategy.step
+   ~DirectStrategy.apply_results
+   ~DirectStrategy.branch
+   ~DirectStrategy.check_problem
+   ~DirectStrategy.propose
+   ~DirectStrategy.set_params
+   ~DirectStrategy.solve
+   ~DirectStrategy.take
 
 
 
@@ -34,22 +35,25 @@
 .. automethod:: saealib.DirectStrategy.__init__
 
 
-.. automethod:: saealib.DirectStrategy.build_graph
+.. automethod:: saealib.DirectStrategy.apply_results
 
 
-.. automethod:: saealib.DirectStrategy.build_pipeline
+.. automethod:: saealib.DirectStrategy.branch
 
 
-.. automethod:: saealib.DirectStrategy.build_template
+.. automethod:: saealib.DirectStrategy.check_problem
 
 
-.. automethod:: saealib.DirectStrategy.contract
+.. automethod:: saealib.DirectStrategy.propose
 
 
-.. automethod:: saealib.DirectStrategy.snapshot_bindings
+.. automethod:: saealib.DirectStrategy.set_params
 
 
-.. automethod:: saealib.DirectStrategy.step
+.. automethod:: saealib.DirectStrategy.solve
+
+
+.. automethod:: saealib.DirectStrategy.take
 
 
 

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>診断と観測 &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>診断と観測 &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -508,7 +508,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html">サロゲート管理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/acquisition_functions.html">AcquisitionFunction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -522,7 +522,6 @@
 <li class="toctree-l2"><a class="reference internal" href="callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">診断と観測</a></li>
 <li class="toctree-l2"><a class="reference internal" href="feedback.html">フィードバック</a></li>
-<li class="toctree-l2"><a class="reference internal" href="stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="population.html">Population</a></li>
 </ul>
@@ -593,7 +592,7 @@
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>診断と観測<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
 <div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>問題や実行時情報の種類ごとに、異なる報告機構を使います。
-次の境界により、プログラミングエラー、ユーザーが対処できる通知、実行時メッセージ、構造化データ、コンパイラ結果を区別します。</p>
+次の境界により、プログラミングエラー、ユーザーが対処できる通知、実行時メッセージ、構造化データ、準備時の診断を区別します。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>目的</p></th>
@@ -616,8 +615,8 @@
 <tr class="row-even"><td><p>実行の観測と拡張ポイント</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Compilerの解析結果の一方向の引き渡し</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Diagnostic</span></code> / <code class="docutils literal notranslate"><span class="pre">DiagnosticBag</span></code></p></td>
+<tr class="row-odd"><td><p>重大度、コード、パス、解決策を持つ準備時の所見</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Diagnostic</span></code> / <code class="docutils literal notranslate"><span class="pre">Severity</span></code></p></td>
 </tr>
 </tbody>
 </table>
@@ -627,9 +626,9 @@
 <p>saealibはロギング出力ハンドラーを設定せず、<code class="docutils literal notranslate"><span class="pre">NullHandler</span></code>だけを登録します。
 したがって、ログメッセージを表示するかどうかはユーザーの<code class="docutils literal notranslate"><span class="pre">logging</span></code>設定に依存します。
 レベルを有効にしてハンドラーを追加する例は<a class="reference internal" href="../../tutorials/logging.html"><span class="std std-doc">進捗のログ記録</span></a>を参照してください。</p>
-<p><code class="docutils literal notranslate"><span class="pre">verbose=False</span></code>は進捗コールバックハンドラーの登録を防ぐだけです。
+<p>ハイレベル実行で<code class="docutils literal notranslate"><span class="pre">verbose=False</span></code>を渡すと、<code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>の登録を外して進捗コールバック出力を抑えます。
 これはロギング出力の設定とは独立しており、ロギングハンドラーの登録解除や再設定は行いません。</p>
-<p>代表的な実行時メッセージには、実行の開始と終了を示すINFO、解決済み設定と実行時の動作を示すDEBUG、スケジューラーの復旧や数値問題を示すWARNINGがあります。
+<p>代表的な実行時メッセージには、実行の開始と終了を示すINFO、解決済み設定と実行時の動作を示すDEBUG、数値問題を示すWARNINGがあります。
 ロギングメッセージの文言とフィールドは安定したAPIとして保証されません。利用側は個々のメッセージを解析せず、レベルとロガー名前空間を設定してください。</p>
 </section>
 <section id="id3">
@@ -640,12 +639,14 @@
 進捗ハンドラー、カスタムロギング、履歴収集を駆動できますが、例外やユーザー向け警告の代替ではありません。
 イベントの登録と観測の詳細は<a class="reference internal" href="callbacks.html"><span class="std std-doc">CallbackManager</span></a>を参照してください。</p>
 </section>
-<section id="compiler">
-<h2>Compilerの診断<a class="headerlink" href="#compiler" title="Link to this heading">#</a></h2>
-<p>Compilerの規則は解析結果を一方向に渡します。規則は<code class="docutils literal notranslate"><span class="pre">Diagnostic</span></code>値を生成し、それらを<code class="docutils literal notranslate"><span class="pre">DiagnosticBag</span></code>に収集してコンパイル結果とともに返します。
-呼び出し側は、それらの診断をどのように表示または処理するかを決められます。
-Compilerの診断は実行時ログメッセージではないため、<code class="docutils literal notranslate"><span class="pre">logging</span></code>経由で送ってはいけません。
-コンパイルと検証の境界は<a class="reference internal" href="../../framework/compiler.html"><span class="std std-doc">Compiler</span></a>を参照してください。</p>
+<section id="id4">
+<h2>準備時の診断<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer.diagnose()</span></code>はオプティマイザーのコピーを準備し、すべての重大度の<code class="docutils literal notranslate"><span class="pre">Diagnostic</span></code>をタプルで返します。
+<code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code>はERRORの所見だけを整形した文字列のリストで返し、空のリストは準備済み構成にERRORレベルの所見がないことを意味します。
+各診断は<code class="docutils literal notranslate"><span class="pre">Severity</span></code>（<code class="docutils literal notranslate"><span class="pre">ERROR</span></code>、<code class="docutils literal notranslate"><span class="pre">WARNING</span></code>、<code class="docutils literal notranslate"><span class="pre">INFO</span></code>）、コード、メッセージ、パス、任意の解決策を持ちます。</p>
+<p>警告や情報レベルの既定選択を含む構造化されたストリームが必要なら<code class="docutils literal notranslate"><span class="pre">optimizer.diagnose()</span></code>を、実行前に阻止すべきエラーだけが必要なら<code class="docutils literal notranslate"><span class="pre">optimizer.validate()</span></code>を使います。
+準備時の診断は実行時ログメッセージではないため、<code class="docutils literal notranslate"><span class="pre">logging</span></code>経由で送ってはいけません。
+準備が行われる時点は<a class="reference internal" href="../../framework/runtime.html"><span class="std std-doc">Runtime</span></a>、コンポーネントごとの規則は<a class="reference internal" href="../../framework/component.html"><span class="std std-doc">Component</span></a>を参照してください。</p>
 </section>
 </section>
 
@@ -698,7 +699,7 @@ Compilerの診断は実行時ログメッセージではないため、<code cla
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">実行時のロギング</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">構造化された履歴とコールバック</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#compiler">Compilerの診断</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">準備時の診断</a></li>
 </ul>
   </nav></div>
 

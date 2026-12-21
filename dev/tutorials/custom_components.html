@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Add a custom component to an existing contract &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Add a custom component to an existing contract &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -495,7 +495,7 @@
 <ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="component_swap.html">Choose and swap built-in components</a></li>
 <li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">Assembling an Optimizer with the Low-Level API</a></li>
-<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Stage, or Callback</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Choose a Hook, Controller, or Callback</a></li>
 <li class="toctree-l1"><a class="reference internal" href="highlevel_api.html">Run an optimization with the high-level API</a></li>
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">Add a custom component to an existing contract</a></li>
 </ul>
@@ -560,17 +560,17 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="add-a-custom-component-to-an-existing-contract">
 <h1>Add a custom component to an existing contract<a class="headerlink" href="#add-a-custom-component-to-an-existing-contract" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p>This page assumes that you are implementing a replacement that fits an existing component contract.</p>
+<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p>This page assumes that you are implementing a replacement that fits an existing component role.</p>
 <div class="tip admonition">
 <p class="admonition-title">What you’ll be able to do</p>
 <p>By the end of this page, you’ll be able to choose an extension point, verify its minimal contract, register the component, and test it.</p>
 </div>
-<p>See <a class="reference internal" href="../concepts/extension_guidelines.html"><span class="std std-doc">Extension guidelines</span></a> for the extension-point categories. If you need to change a contract or the execution framework itself, continue to <a class="reference internal" href="../framework/extensions.html"><span class="std std-doc">Framework extensions</span></a>.</p>
+<p>See <a class="reference internal" href="../concepts/extension_guidelines.html"><span class="std std-doc">Extension guidelines</span></a> for the extension-point categories. If you need a new controller or replacement behavior, continue to <a class="reference internal" href="../framework/extensions.html"><span class="std std-doc">Framework extensions</span></a>.</p>
 <p>The import policy is collected in <a class="reference internal" href="../api/imports.html"><span class="std std-doc">Canonical Imports</span></a>.</p>
 <section id="choose-an-extension-point">
 <h2>Choose an extension point<a class="headerlink" href="#choose-an-extension-point" title="Link to this heading">#</a></h2>
 <p>If changing a built-in component’s settings is enough, use <a class="reference internal" href="component_swap.html"><span class="std std-doc">Swapping built-in components</span></a> or <a class="reference internal" href="interface_hooks.html"><span class="std std-doc">Hooks</span></a>.
-When you need new search, prediction, evaluation, or generation logic, choose the component with the corresponding contract.</p>
+When you need new search, prediction, evaluation, or generation logic, choose the component with the corresponding role.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>Change</p></th>
@@ -579,56 +579,53 @@ When you need new search, prediction, evaluation, or generation logic, choose th
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Generate candidates and consume evaluation results</p></td>
+<tr class="row-even"><td><p>Generate candidates and update the working population</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Algorithm</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ask()</span></code> and <code class="docutils literal notranslate"><span class="pre">tell()</span></code>, plus the required attributes and contract</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ask(population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">n_offspring,</span> <span class="pre">comparator)</span></code> and <code class="docutils literal notranslate"><span class="pre">tell(population,</span> <span class="pre">offspring,</span> <span class="pre">feedback,</span> <span class="pre">*,</span> <span class="pre">comparator)</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Prediction model</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Surrogate</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">fit()</span></code> and <code class="docutils literal notranslate"><span class="pre">predict()</span></code></p></td>
-</tr>
-<tr class="row-even"><td><p>Turn predictions into candidate scores</p></td>
+<tr class="row-odd"><td><p>Predicted values to candidate scores</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>, or the corresponding Pointwise <code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code> and <code class="docutils literal notranslate"><span class="pre">score()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">prepare()</span></code> and <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>, or <code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition.compute_reference()</span></code> and <code class="docutils literal notranslate"><span class="pre">score()</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Extend the evaluation backend on the graph-native path</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code> / <code class="docutils literal notranslate"><span class="pre">Evaluator</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">EvaluationRequestBatch</span></code> kind on <code class="docutils literal notranslate"><span class="pre">EvaluationPlanner</span></code>’s output port → candidate selection → <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> → <code class="docutils literal notranslate"><span class="pre">Evaluator</span></code> (<code class="docutils literal notranslate"><span class="pre">Problem.evaluation_adapter</span></code> set: <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter.transform()</span></code> return value; unset with a <code class="docutils literal notranslate"><span class="pre">DenseVectorBatch</span></code>: <code class="docutils literal notranslate"><span class="pre">DenseVectorBatch.array</span></code> payload) → <code class="docutils literal notranslate"><span class="pre">Problem.evaluate_batch()</span></code> → <code class="docutils literal notranslate"><span class="pre">ObservationBatch</span></code></p></td>
+<tr class="row-even"><td><p>Prediction model</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Surrogate</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">fit()</span></code> and <code class="docutils literal notranslate"><span class="pre">predict()</span></code> returning <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>Swap a synchronous Evaluator on the Stage compatibility path</p></td>
+<tr class="row-odd"><td><p>Evaluation backend</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Evaluator</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">evaluate_batch()</span></code> and <code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">evaluate_batch(x,</span> <span class="pre">problem)</span> <span class="pre">-&gt;</span> <span class="pre">EvaluationResult</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Generation execution policy</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Strategy</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">TemplateStrategy</span></code> with a declared <code class="docutils literal notranslate"><span class="pre">Pipeline</span></code></p></td>
+<tr class="row-even"><td><p>Step proposal and result application</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">propose()</span></code> returning <code class="docutils literal notranslate"><span class="pre">Proposal</span></code>, <code class="docutils literal notranslate"><span class="pre">apply_results()</span></code> updating the working population</p></td>
 </tr>
-<tr class="row-even"><td><p>Compatibility execution unit</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Stage</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">execute(state)</span> <span class="pre">-&gt;</span> <span class="pre">state</span></code></p></td>
+<tr class="row-odd"><td><p>Initial candidates of step 0</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Initializer</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">initial_candidates(population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">progress,</span> <span class="pre">limit)</span> <span class="pre">-&gt;</span> <span class="pre">Population</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>A runtime decision rule</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Controller</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">decide(observation)</span></code> returning <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> / <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code> commands</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>Check the exact required methods for each contract in the <a class="reference internal" href="../api/algorithms.html"><span class="std std-doc">Algorithm reference</span></a>, <a class="reference internal" href="../api/surrogate.html"><span class="std std-doc">Surrogate reference</span></a>, <a class="reference internal" href="../api/acquisition.html"><span class="std std-doc">Acquisition reference</span></a>, and <a class="reference internal" href="../api/stages.html"><span class="std std-doc">Stage reference</span></a>.
+<p>Check the exact required methods for each role in the <a class="reference internal" href="../concepts/search_algorithms/algorithm.html"><span class="std std-doc">Algorithm concept</span></a>, <a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogate concept</span></a>, <a class="reference internal" href="../concepts/surrogate_modeling/acquisition_functions.html"><span class="std std-doc">Acquisition concept</span></a>, <a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">Strategy concept</span></a>, and <a class="reference internal" href="../api/evaluation.html"><span class="std std-doc">Evaluation reference</span></a>.
 Similar names do not imply identical contracts, so a method from another component cannot be reused without checking the boundary.</p>
 </section>
 <section id="check-the-minimal-contract">
 <h2>Check the minimal contract<a class="headerlink" href="#check-the-minimal-contract" title="Link to this heading">#</a></h2>
-<p>Before implementing the component, inspect the abstract methods on the existing abstract base class, <code class="docutils literal notranslate"><span class="pre">contract()</span></code>, and the attributes read at runtime.
-<code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code> and <code class="docutils literal notranslate"><span class="pre">Algorithm.tell()</span></code> read a <code class="docutils literal notranslate"><span class="pre">StateView</span></code> and return a <code class="docutils literal notranslate"><span class="pre">ProposalBatch</span></code> or <code class="docutils literal notranslate"><span class="pre">StatePatch</span></code>.
-<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> receives arrays and returns a <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>.
-<code class="docutils literal notranslate"><span class="pre">Stage</span></code> receives an <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> and returns the updated state.</p>
+<p>Before implementing the component, inspect the methods on the base class and the attributes read at runtime.
+<code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code> receives the working population and archive and returns a candidate <code class="docutils literal notranslate"><span class="pre">Population</span></code>; its <code class="docutils literal notranslate"><span class="pre">tell()</span></code> updates the working population in place from <code class="docutils literal notranslate"><span class="pre">offspring</span></code> and <code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>.
+<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> receives arrays and returns a <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code> built from <code class="docutils literal notranslate"><span class="pre">PredictionChannel</span></code> values.
+<code class="docutils literal notranslate"><span class="pre">Evaluator.evaluate_batch(x,</span> <span class="pre">problem)</span></code> returns an <code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code>; the runtime assigns candidate IDs and matches returned rows.</p>
+<p>Components subclass <code class="docutils literal notranslate"><span class="pre">Component</span></code>; the run binds the reserved <code class="docutils literal notranslate"><span class="pre">rng</span></code> and <code class="docutils literal notranslate"><span class="pre">problem</span></code> attributes and uses <code class="docutils literal notranslate"><span class="pre">pending</span></code> for changes held until a commit point.
+Pass through <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> constructor arguments, or replace a component at runtime with <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>.</p>
 </section>
-<section id="extend-a-component-on-the-graph-native-path">
-<h2>Extend a component on the graph-native path<a class="headerlink" href="#extend-a-component-on-the-graph-native-path" title="Link to this heading">#</a></h2>
-<p>Extend graph-native components such as <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code> at the <code class="docutils literal notranslate"><span class="pre">ask(...)</span> <span class="pre">-&gt;</span> <span class="pre">ProposalBatch</span></code> and <code class="docutils literal notranslate"><span class="pre">tell(FeedbackBatch,</span> <span class="pre">StateView)</span> <span class="pre">-&gt;</span> <span class="pre">StatePatch</span></code> boundaries.
-To add evaluation, declare <code class="docutils literal notranslate"><span class="pre">EvaluationRequestBatch</span></code> as the data kind on the <code class="docutils literal notranslate"><span class="pre">EvaluationPlanner</span></code> output port and pass the <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> selected by candidate selection to the Evaluator. When <code class="docutils literal notranslate"><span class="pre">Problem.evaluation_adapter</span></code> is set, pass the return value of <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter.transform()</span></code> as the payload to <code class="docutils literal notranslate"><span class="pre">Problem.evaluate_batch()</span></code>; when it is unset and the input is a <code class="docutils literal notranslate"><span class="pre">DenseVectorBatch</span></code>, pass <code class="docutils literal notranslate"><span class="pre">DenseVectorBatch.array</span></code> as the payload.</p>
-</section>
-<section id="extend-a-synchronous-evaluator-on-the-stage-compatibility-path">
-<h2>Extend a synchronous Evaluator on the Stage compatibility path<a class="headerlink" href="#extend-a-synchronous-evaluator-on-the-stage-compatibility-path" title="Link to this heading">#</a></h2>
-<p>This example replaces only the evaluation step with an <code class="docutils literal notranslate"><span class="pre">Evaluator</span></code> on the Stage compatibility path.
-The implementation boundary is <code class="docutils literal notranslate"><span class="pre">evaluate_batch(x,</span> <span class="pre">problem)</span> <span class="pre">-&gt;</span> <span class="pre">EvaluationResult</span></code>; <code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code> accepts one- or two-dimensional <code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">g</span></code>, and <code class="docutils literal notranslate"><span class="pre">cv</span></code> arrays.</p>
+<section id="extend-an-evaluator">
+<h2>Extend an Evaluator<a class="headerlink" href="#extend-an-evaluator" title="Link to this heading">#</a></h2>
+<p>This example replaces the evaluation step with a custom synchronous Evaluator.
+The implementation boundary is <code class="docutils literal notranslate"><span class="pre">evaluate_batch(x,</span> <span class="pre">problem)</span> <span class="pre">-&gt;</span> <span class="pre">EvaluationResult</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluationResult</span><span class="p">,</span> <span class="n">Evaluator</span>
 
@@ -644,15 +641,16 @@ The implementation boundary is <code class="docutils literal notranslate"><span 
         <span class="p">)</span>
 </pre></div>
 </div>
-<p>When you pass a custom Evaluator to <code class="docutils literal notranslate"><span class="pre">Optimizer.set_evaluator()</span></code>, the built-in synchronous evaluation adapter calls it.
-<code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code> validates the number of rows and the array shapes.</p>
+<p>Pass a custom Evaluator to <code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code>.
+<code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code> validates the number of rows and the array shapes.
+For non-vector Genomes, define the payload passed to the evaluation function with <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code>.</p>
 </section>
 <section id="register-or-compose-the-component">
 <h2>Register or compose the component<a class="headerlink" href="#register-or-compose-the-component" title="Link to this heading">#</a></h2>
-<p>For direct use, pass an instance to the public <code class="docutils literal notranslate"><span class="pre">Optimizer.set_evaluator(evaluator)</span></code> method.
+<p>Pass a component instance directly to the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> constructor (<code class="docutils literal notranslate"><span class="pre">algorithm=</span></code>, <code class="docutils literal notranslate"><span class="pre">surrogate=</span></code>, <code class="docutils literal notranslate"><span class="pre">acquisition=</span></code>, <code class="docutils literal notranslate"><span class="pre">initializer=</span></code>, <code class="docutils literal notranslate"><span class="pre">strategy=</span></code>, <code class="docutils literal notranslate"><span class="pre">termination=</span></code>, <code class="docutils literal notranslate"><span class="pre">comparator=</span></code>) or to <code class="docutils literal notranslate"><span class="pre">create_runtime(evaluator=...)</span></code>.
 Add <code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code> and register the class with the Registry only when a configuration file or preset constructs it by name.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">register</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">register</span><span class="p">,</span> <span class="n">max_fe</span>
 
 
 <span class="nd">@register</span><span class="p">()</span>
@@ -668,15 +666,22 @@ Add <code class="docutils literal notranslate"><span class="pre">&#64;register()
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span><span class="o">.</span><span class="n">set_evaluator</span><span class="p">(</span><span class="n">NamedBatchSphereEvaluator</span><span class="p">())</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">12</span><span class="p">))</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span>
+    <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">evaluator</span><span class="o">=</span><span class="n">NamedBatchSphereEvaluator</span><span class="p">()</span>
+<span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>Because the <code class="docutils literal notranslate"><span class="pre">Problem</span></code> objective is not always replaced by this Evaluator, validate a configuration that actually calls <code class="docutils literal notranslate"><span class="pre">set_evaluator()</span></code>.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">Problem</span></code> objective is still evaluated by <code class="docutils literal notranslate"><span class="pre">Problem.evaluate_batch</span></code> unless a custom evaluator calls it or replaces the evaluation logic.
+Validate a configuration with <code class="docutils literal notranslate"><span class="pre">optimizer.validate()</span></code> and inspect all findings with <code class="docutils literal notranslate"><span class="pre">optimizer.diagnose()</span></code>.</p>
 </section>
 <section id="add-a-minimal-test">
 <h2>Add a minimal test<a class="headerlink" href="#add-a-minimal-test" title="Link to this heading">#</a></h2>
 <p>Start with a small unit test that fixes the shapes and values returned by <code class="docutils literal notranslate"><span class="pre">evaluate_batch()</span></code>.
-Then run <code class="docutils literal notranslate"><span class="pre">Optimizer(problem).set_evaluator(...)</span></code> with a short <code class="docutils literal notranslate"><span class="pre">max_fe</span></code> and check contract validation and the execution path.
+Then run a short optimization with <code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code> and check validation and the execution path.
 Listing abstract base classes and changing the execution framework are outside this guide; see the relevant API reference or framework-extension documentation.</p>
 </section>
 <section id="port-external-operators-to-native-saealib-components">
@@ -711,17 +716,17 @@ Both pymoo’s built-in mutations and DEAP’s <code class="docutils literal not
 <p>Ported to a native saealib <code class="docutils literal notranslate"><span class="pre">Mutation</span></code>, the batch axis stays in place.
 The <code class="docutils literal notranslate"><span class="pre">_do()</span></code> body maps almost directly to <code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code>; the main addition is saealib’s per-row <code class="docutils literal notranslate"><span class="pre">prob</span></code> gate:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mutation</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mutation</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">MyMutation</span><span class="p">(</span><span class="n">Mutation</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">prob_var</span><span class="o">=</span><span class="mf">0.5</span><span class="p">):</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">sigma</span> <span class="o">=</span> <span class="n">sigma</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="o">=</span> <span class="n">prob_var</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">mutate_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates_batch</span><span class="p">,</span> <span class="n">mutate_range</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">()):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">mutate_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates_batch</span><span class="p">,</span> <span class="n">mutate_range</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="n">rng</span> <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">()</span>
         <span class="n">candidates_batch</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates_batch</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">n</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="n">candidates_batch</span><span class="o">.</span><span class="n">shape</span>
         <span class="n">gate</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">prob</span>
@@ -753,18 +758,18 @@ A custom crossover:</p>
 </pre></div>
 </div>
 <p>becomes a native <code class="docutils literal notranslate"><span class="pre">Crossover</span></code> by vectorizing over both the parent pairs and dimensions.
-It also replaces <code class="docutils literal notranslate"><span class="pre">random.random()</span></code> with the <code class="docutils literal notranslate"><span class="pre">rng</span></code> saealib passes in, dropping DEAP’s implicit global RNG state in favor of saealib’s per-run <code class="docutils literal notranslate"><span class="pre">np.random.Generator</span></code> (kept reproducible via <code class="docutils literal notranslate"><span class="pre">minimize(...,</span> <span class="pre">seed=...)</span></code>):</p>
+It also replaces <code class="docutils literal notranslate"><span class="pre">random.random()</span></code> with the <code class="docutils literal notranslate"><span class="pre">rng</span></code> saealib passes in, dropping DEAP’s implicit global RNG state in favor of saealib’s per-run <code class="docutils literal notranslate"><span class="pre">np.random.Generator</span></code> (kept reproducible via <code class="docutils literal notranslate"><span class="pre">optimizer.create_runtime(seed=...)</span></code>):</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators</span><span class="w"> </span><span class="kn">import</span> <span class="n">Crossover</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">Crossover</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">MyCrossover</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">,</span> <span class="n">swap_rate</span><span class="o">=</span><span class="mf">0.5</span><span class="p">):</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">swap_rate</span> <span class="o">=</span> <span class="n">swap_rate</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">crossover_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parents_batch</span><span class="p">,</span> <span class="n">bounds</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">()):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">crossover_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parents_batch</span><span class="p">,</span> <span class="n">bounds</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="n">rng</span> <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">()</span>
         <span class="n">n_pair</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="o">.</span><span class="n">shape</span>
         <span class="n">p1</span><span class="p">,</span> <span class="n">p2</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">,</span> <span class="p">:],</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">,</span> <span class="p">:]</span>
         <span class="n">mask</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">((</span><span class="n">n_pair</span><span class="p">,</span> <span class="n">dim</span><span class="p">))</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">swap_rate</span>
@@ -782,7 +787,7 @@ It also replaces <code class="docutils literal notranslate"><span class="pre">ra
 </section>
 <section id="separate-component-responsibilities">
 <h2>Separate component responsibilities<a class="headerlink" href="#separate-component-responsibilities" title="Link to this heading">#</a></h2>
-<p>When extending an existing execution contract, define the component’s responsibility and state boundary first.</p>
+<p>When extending an existing role, define the component’s responsibility and state boundary first.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>Component</p></th>
@@ -792,51 +797,53 @@ It also replaces <code class="docutils literal notranslate"><span class="pre">ra
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Algorithm</span></code></p></td>
-<td><p>Propose candidates and consume feedback</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ProposalBatch</span></code>, <code class="docutils literal notranslate"><span class="pre">FeedbackBatch</span></code>, <code class="docutils literal notranslate"><span class="pre">StatePatch</span></code></p></td>
+<td><p>Generate candidates and update the working population</p></td>
+<td><p>Working <code class="docutils literal notranslate"><span class="pre">Population</span></code>/<code class="docutils literal notranslate"><span class="pre">Archive</span></code>, <code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>Operator</p></td>
 <td><p>Crossover, mutation, parent selection, and survivor selection</p></td>
-<td><p>Candidates and RNG passed by the Algorithm</p></td>
+<td><p>Candidate arrays and RNG passed by the Algorithm</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Surrogate</span></code></p></td>
 <td><p>Fit and predict with the prediction model</p></td>
-<td><p>Training data from the Archive and predictions</p></td>
+<td><p>Training arrays from the Archive and <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code></p></td>
-<td><p>Evaluation plan, candidate selection, and feedback flow</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">TemplateStrategy</span></code> with a declared <code class="docutils literal notranslate"><span class="pre">Pipeline</span></code></p></td>
+<td><p>Proposal, evaluation plan, and result application</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Proposal</span></code> and <code class="docutils literal notranslate"><span class="pre">ProposalResults</span></code> with working collections</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Stage</span></code></p></td>
-<td><p>One operation on the existing sequential path</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> and <code class="docutils literal notranslate"><span class="pre">replace()</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Evaluator</span></code></p></td>
+<td><p>Evaluate candidates</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">EvaluationRequest</span></code> and <code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Initializer</span></code></p></td>
+<td><p>Propose step-0 rows</p></td>
+<td><p>Candidate <code class="docutils literal notranslate"><span class="pre">Population</span></code> rows and <code class="docutils literal notranslate"><span class="pre">Progress</span></code></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>Check the contract and built-in implementation on the relevant concept page before implementing each component.
-<code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code> and <code class="docutils literal notranslate"><span class="pre">Algorithm.tell()</span></code>, the strategy’s declared <code class="docutils literal notranslate"><span class="pre">Pipeline</span></code>, and <code class="docutils literal notranslate"><span class="pre">Stage.execute()</span></code> are different boundaries.</p>
+<p>Check the role and built-in implementation on the relevant concept page before implementing each component.
+<code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code>/<code class="docutils literal notranslate"><span class="pre">tell()</span></code>, <code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.propose()</span></code>/<code class="docutils literal notranslate"><span class="pre">apply_results()</span></code>, and <code class="docutils literal notranslate"><span class="pre">Evaluator.evaluate_batch()</span></code> are different boundaries.</p>
 </section>
-<section id="plan-implementation-and-stage-migration">
-<h2>Plan implementation and Stage migration<a class="headerlink" href="#plan-implementation-and-stage-migration" title="Link to this heading">#</a></h2>
+<section id="implementation-and-validation">
+<h2>Implementation and validation<a class="headerlink" href="#implementation-and-validation" title="Link to this heading">#</a></h2>
 <ol class="arabic simple">
 <li><p>Check the data formats returned by <code class="docutils literal notranslate"><span class="pre">Problem</span></code> and <code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>.</p></li>
 <li><p>Obtain dependent components from the public namespaces.</p></li>
-<li><p>Implement the component’s contract and state access in isolation.</p></li>
-<li><p>Assemble it with the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> replacement API.</p></li>
-<li><p>Check feedback candidate IDs, evaluation provenance, and checkpoint behavior.</p></li>
+<li><p>Implement the component’s role methods without mutating published collections.</p></li>
+<li><p>Assemble it with the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> constructor or replace a child with <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>.</p></li>
+<li><p>Check feedback candidate IDs, evaluation provenance, and runtime validation with <code class="docutils literal notranslate"><span class="pre">optimizer.validate()</span></code> and <code class="docutils literal notranslate"><span class="pre">optimizer.diagnose()</span></code>.</p></li>
 </ol>
-<p>When connecting an existing Stage to a structured pipeline, make <code class="docutils literal notranslate"><span class="pre">stage_component(stage)</span></code> explicit.
-For a new graph-native component, do not reuse the Stage’s <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> boundary; implement <code class="docutils literal notranslate"><span class="pre">ComponentContract</span></code>, <code class="docutils literal notranslate"><span class="pre">StateView</span></code>, and <code class="docutils literal notranslate"><span class="pre">StatePatch</span></code>.</p>
-<p>For details, see <a class="reference internal" href="../concepts/search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>, <a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>, and <a class="reference internal" href="../concepts/observation_and_state/stage.html"><span class="std std-doc">Stage</span></a>.</p>
+<p>For details, see <a class="reference internal" href="../concepts/search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>, <a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>, and <a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a>.</p>
 </section>
 <section id="related-concepts-and-reference">
 <h2>Related concepts and reference<a class="headerlink" href="#related-concepts-and-reference" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../concepts/execution_and_evaluation/evaluation.html"><span class="std std-doc">Evaluator concept</span></a></p></li>
 <li><p><a class="reference internal" href="../concepts/extension_guidelines.html"><span class="std std-doc">Extension guidelines</span></a></p></li>
+<li><p><a class="reference internal" href="../framework/extensions.html"><span class="std std-doc">Framework extensions</span></a></p></li>
 <li><p><a class="reference internal" href="../api/evaluation.html"><span class="std std-doc">Evaluation reference</span></a></p></li>
-<li><p><a class="reference internal" href="../api/core.html"><span class="std std-doc">Core reference</span></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.Crossover.html#saealib.Crossover" title="saealib.Crossover"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Crossover</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.Mutation.html#saealib.Mutation" title="saealib.Mutation"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Mutation</span></code></a></p></li>
 </ul>
@@ -892,8 +899,7 @@ For a new graph-native component, do not reuse the Stage’s <code class="docuti
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choose-an-extension-point">Choose an extension point</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#check-the-minimal-contract">Check the minimal contract</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#extend-a-component-on-the-graph-native-path">Extend a component on the graph-native path</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#extend-a-synchronous-evaluator-on-the-stage-compatibility-path">Extend a synchronous Evaluator on the Stage compatibility path</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#extend-an-evaluator">Extend an Evaluator</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#register-or-compose-the-component">Register or compose the component</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#add-a-minimal-test">Add a minimal test</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#port-external-operators-to-native-saealib-components">Port external operators to native saealib components</a><ul class="nav section-nav flex-column">
@@ -903,7 +909,7 @@ For a new graph-native component, do not reuse the Stage’s <code class="docuti
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#separate-component-responsibilities">Separate component responsibilities</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#plan-implementation-and-stage-migration">Plan implementation and Stage migration</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#implementation-and-validation">Implementation and validation</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#related-concepts-and-reference">Related concepts and reference</a></li>
 </ul>
   </nav></div>

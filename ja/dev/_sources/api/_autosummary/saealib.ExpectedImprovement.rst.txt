@@ -16,11 +16,15 @@
 
 
    ~ExpectedImprovement.__init__
+   ~ExpectedImprovement.branch
+   ~ExpectedImprovement.check_problem
    ~ExpectedImprovement.compute_reference
-   ~ExpectedImprovement.contract
    ~ExpectedImprovement.evaluate
    ~ExpectedImprovement.prepare
    ~ExpectedImprovement.score
+   ~ExpectedImprovement.set_params
+   ~ExpectedImprovement.solve
+   ~ExpectedImprovement.take
 
 
 
@@ -33,10 +37,13 @@
 .. automethod:: saealib.ExpectedImprovement.__init__
 
 
+.. automethod:: saealib.ExpectedImprovement.branch
+
+
+.. automethod:: saealib.ExpectedImprovement.check_problem
+
+
 .. automethod:: saealib.ExpectedImprovement.compute_reference
-
-
-.. automethod:: saealib.ExpectedImprovement.contract
 
 
 .. automethod:: saealib.ExpectedImprovement.evaluate
@@ -46,6 +53,15 @@
 
 
 .. automethod:: saealib.ExpectedImprovement.score
+
+
+.. automethod:: saealib.ExpectedImprovement.set_params
+
+
+.. automethod:: saealib.ExpectedImprovement.solve
+
+
+.. automethod:: saealib.ExpectedImprovement.take
 
 
 

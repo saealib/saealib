@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>学習データ集合 &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>学習データ集合 &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -508,7 +508,7 @@
 <li class="toctree-l2"><a class="reference internal" href="surrogate_manager.html">サロゲート管理</a></li>
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="acquisition_functions.html">AcquisitionFunction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -522,7 +522,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">診断と観測</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">フィードバック</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -595,10 +594,22 @@
 <div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code>/<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>/<code class="docutils literal notranslate"><span class="pre">PairwiseSurrogateManager</span></code>は、交換可能なコンポーネントである<code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code>に学習データの構築を委譲します。<code class="docutils literal notranslate"><span class="pre">training_set</span></code>引数で渡します。</p>
 <section id="trainingset">
 <h2>TrainingSetの役割<a class="headerlink" href="#trainingset" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code>が実装する必要があるメソッドは<code class="docutils literal notranslate"><span class="pre">build(archive,</span> <span class="pre">population,</span> <span class="pre">candidate_x=None,</span> <span class="pre">*,</span> <span class="pre">ctx)</span> <span class="pre">-&gt;</span> <span class="pre">TrainingData</span></code>の1つだけです。<code class="docutils literal notranslate"><span class="pre">candidate_x</span></code>は、<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>が候補ごとのk-NN検索中心として渡す引数です。<code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code>は<code class="docutils literal notranslate"><span class="pre">None</span></code>を渡して呼び出します。</p>
-<p><code class="docutils literal notranslate"><span class="pre">ctx</span></code>に準備済みの<code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code>がなく、空間にも明示登録がない場合、<code class="docutils literal notranslate"><span class="pre">ArchiveObjectiveSet</span></code>は最適化の実行準備と同じ対応済みの既定エンコーダを使い、Pythonの<code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>を出します。準備済みまたは明示登録されたエンコーダは優先され、既定を使ったという警告は出ません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code>の実装境界は次のとおりです。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">build</span><span class="p">(</span>
+    <span class="n">archive</span><span class="p">,</span>
+    <span class="n">population</span><span class="p">,</span>
+    <span class="n">candidate_x</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">comparator</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">feature_encoder</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TrainingData</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">candidate_x</span></code>は<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>が候補ごとのk-NN検索中心として渡す引数で、<code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code>は<code class="docutils literal notranslate"><span class="pre">None</span></code>を渡して呼び出します。
+<code class="docutils literal notranslate"><span class="pre">comparator</span></code>は順位付けを使う集合が必要とし、<code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code>は準備済みマネージャーが特徴をエンコードするときに渡します。
+<code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code>は問題に結び付けられたコンポーネントであり、ラベルと特徴を作るときに問題の制約と空間を読みます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">TrainingData</span></code>は、<code class="docutils literal notranslate"><span class="pre">train_x</span></code>（通常は形状<code class="docutils literal notranslate"><span class="pre">(n_train,</span> <span class="pre">dim)</span></code>で、<code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>だけが<code class="docutils literal notranslate"><span class="pre">(n_train,</span> <span class="pre">2*dim)</span></code>を使います）と、回帰では<code class="docutils literal notranslate"><span class="pre">(n_train,</span> <span class="pre">n_obj)</span></code>、分類またはランキングでは<code class="docutils literal notranslate"><span class="pre">(n_train,)</span></code>となる<code class="docutils literal notranslate"><span class="pre">train_y</span></code>を保持するデータクラスです。</p>
-<p>組み込みの8クラスは、直交する2つの軸に沿って整理されています。</p>
+<p>組み込みの9クラスは、直交する2つの軸に沿って整理されています。</p>
 <ul class="simple">
 <li><p><strong>データソース軸</strong>：学習データの取得元 — アーカイブ / 個体群 / k近傍 / ペア / 参照点</p></li>
 <li><p><strong>ラベル付け軸</strong>：値の割り当て方 — 生の目的値（回帰） / 二値分類 / 多段階ランキング / ペア比較</p></li>
@@ -662,7 +673,7 @@
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ConstraintObjectiveSet</span></code></p></td>
 <td><p>なし</p></td>
-<td><p>アーカイブ全体を生の制約値とともに使います <code class="docutils literal notranslate"><span class="pre">g</span></code>。</p></td>
+<td><p>アーカイブ全体を生の制約値<code class="docutils literal notranslate"><span class="pre">g</span></code>とともに使います。</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">KNNConstraintObjectiveSet</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">n_neighbors=50</span></code></p></td>
@@ -681,7 +692,7 @@
 <td><p>ソート後、<code class="docutils literal notranslate"><span class="pre">n_levels</span></code>個の等分されたグループに複数レベルのラベルを割り当てます。</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">source=&quot;archive&quot;,</span> <span class="pre">n_pairs=None,</span> <span class="pre">rng=None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">source=&quot;archive&quot;,</span> <span class="pre">n_pairs=None</span></code></p></td>
 <td><p>2点をペアにし、比較の勝敗をラベル付けします</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ReferencePointComparisonSet</span></code></p></td>
@@ -691,20 +702,22 @@
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">ConstraintObjectiveSet</span></code>/<code class="docutils literal notranslate"><span class="pre">KNNConstraintObjectiveSet</span></code>は、問題に制約がない場合（<code class="docutils literal notranslate"><span class="pre">archive.g</span></code>の列数が0）に<code class="docutils literal notranslate"><span class="pre">ValueError</span></code>を送出します。</p>
-<p><code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code>は、<code class="docutils literal notranslate"><span class="pre">g</span></code>の制約ごとの違反量が許容幅の内側ですべて0のサンプルを実行可能とラベル付けします。<code class="docutils literal notranslate"><span class="pre">Result</span></code>とsummary履歴が使うのと同じ判定です。<code class="docutils literal notranslate"><span class="pre">ctx</span></code>が無い場合は制約が分からないため<code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">&lt;=</span> <span class="pre">0</span></code>にフォールバックします。</p>
-<p><code class="docutils literal notranslate"><span class="pre">source</span></code>引数を持つクラス（<code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code>/<code class="docutils literal notranslate"><span class="pre">TopKBipartitionSet</span></code>/<code class="docutils literal notranslate"><span class="pre">LevelBasedSet</span></code>/<code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>）は、<code class="docutils literal notranslate"><span class="pre">source=&quot;population&quot;</span></code>を指定したときに<code class="docutils literal notranslate"><span class="pre">population=None</span></code>であれば、いずれも<code class="docutils literal notranslate"><span class="pre">ValueError</span></code>を送出します。</p>
-<p><code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>は、各ペア<code class="docutils literal notranslate"><span class="pre">(a,</span> <span class="pre">b)</span></code>について<code class="docutils literal notranslate"><span class="pre">train_x</span> <span class="pre">=</span> <span class="pre">[x_a,</span> <span class="pre">x_b]</span></code>を連結し、形状<code class="docutils literal notranslate"><span class="pre">(n_pairs,</span> <span class="pre">2*dim)</span></code>の配列を構築します。<code class="docutils literal notranslate"><span class="pre">comparator.compare(f_a,</span> <span class="pre">cv_a,</span> <span class="pre">f_b,</span> <span class="pre">cv_b)</span> <span class="pre">&lt;=</span> <span class="pre">0</span></code>（aがbに勝つか同点）の場合は<code class="docutils literal notranslate"><span class="pre">1</span></code>、それ以外は<code class="docutils literal notranslate"><span class="pre">0</span></code>とラベル付けします。<code class="docutils literal notranslate"><span class="pre">n_pairs=None</span></code>の場合は、すべてのペア<code class="docutils literal notranslate"><span class="pre">n*(n-1)/2</span></code>個を使います。</p>
+<p><code class="docutils literal notranslate"><span class="pre">ConstraintObjectiveSet</span></code>/<code class="docutils literal notranslate"><span class="pre">KNNConstraintObjectiveSet</span></code>は、問題に制約がない場合（<code class="docutils literal notranslate"><span class="pre">archive.g</span></code>の列数が0）に<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code>は、<code class="docutils literal notranslate"><span class="pre">g</span></code>の制約ごとの違反量が許容幅の内側ですべて0のサンプルを実行可能とラベル付けします。<code class="docutils literal notranslate"><span class="pre">Result</span></code>とsummary履歴が使うのと同じ判定です。結び付けられた問題に制約がない場合は<code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">&lt;=</span> <span class="pre">0</span></code>にフォールバックします。</p>
+<p><code class="docutils literal notranslate"><span class="pre">source</span></code>引数を持つクラス（<code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code>/<code class="docutils literal notranslate"><span class="pre">TopKBipartitionSet</span></code>/<code class="docutils literal notranslate"><span class="pre">LevelBasedSet</span></code>/<code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>）は、<code class="docutils literal notranslate"><span class="pre">source=&quot;population&quot;</span></code>を指定したときに<code class="docutils literal notranslate"><span class="pre">population=None</span></code>であれば、いずれも<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。
+順位付けを使う集合は、比較器が利用できない場合も<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>は、各ペア<code class="docutils literal notranslate"><span class="pre">(a,</span> <span class="pre">b)</span></code>について<code class="docutils literal notranslate"><span class="pre">train_x</span> <span class="pre">=</span> <span class="pre">[x_a,</span> <span class="pre">x_b]</span></code>を連結し、形状<code class="docutils literal notranslate"><span class="pre">(n_pairs,</span> <span class="pre">2*dim)</span></code>の配列を構築します。<code class="docutils literal notranslate"><span class="pre">comparator.compare(f_a,</span> <span class="pre">cv_a,</span> <span class="pre">f_b,</span> <span class="pre">cv_b)</span> <span class="pre">&lt;=</span> <span class="pre">0</span></code>（aがbに勝つか同点）の場合は<code class="docutils literal notranslate"><span class="pre">1</span></code>、それ以外は<code class="docutils literal notranslate"><span class="pre">0</span></code>とラベル付けします。
+<code class="docutils literal notranslate"><span class="pre">n_pairs=None</span></code>の場合はすべてのペア<code class="docutils literal notranslate"><span class="pre">n*(n-1)/2</span></code>個を使い、<code class="docutils literal notranslate"><span class="pre">n_pairs</span></code>が小さい場合はコンポーネントに結び付けられた乱数ストリームでペアを抽出します。</p>
 <div class="admonition warning">
 <p class="admonition-title">警告</p>
-<p><code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>の<code class="docutils literal notranslate"><span class="pre">train_x</span></code>は<code class="docutils literal notranslate"><span class="pre">(n_pairs,</span> <span class="pre">2*dim)</span></code>という特殊な形状であり、<code class="docutils literal notranslate"><span class="pre">RBFSurrogate</span></code>のような標準的な回帰サロゲートとは形状が非互換です。 <a class="reference internal" href="surrogate.html"><span class="std std-doc">ComparisonSurrogate</span></a>系のペア比較専用サロゲートと組み合わせる必要があります。</p>
+<p><code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>の<code class="docutils literal notranslate"><span class="pre">train_x</span></code>は<code class="docutils literal notranslate"><span class="pre">(n_pairs,</span> <span class="pre">2*dim)</span></code>という特殊な形状であり、<code class="docutils literal notranslate"><span class="pre">RBFSurrogate</span></code>のような標準的な回帰サロゲートとは形状が非互換です。<a class="reference internal" href="surrogate.html"><span class="std std-doc">ComparisonSurrogate</span></a>系のペア比較専用サロゲートと組み合わせる必要があります。</p>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>と異なり、<code class="docutils literal notranslate"><span class="pre">ReferencePointComparisonSet</span></code>の<code class="docutils literal notranslate"><span class="pre">train_x</span></code>は<code class="docutils literal notranslate"><span class="pre">(n_archive,</span> <span class="pre">dim)</span></code>だけなので、<code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code>/<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>と互換性があります。</p>
 </section>
 <section id="id8">
 <h2>独自TrainingSetの実装方法<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
-<p>独自の学習データ抽出方式が必要な場合は、<code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code>をサブクラス化し、<code class="docutils literal notranslate"><span class="pre">build()</span></code>だけを実装します。次の例は、直近に追加された<code class="docutils literal notranslate"><span class="pre">k</span></code>件だけを学習データとして使う実装です。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">TrainingData</span><span class="p">,</span> <span class="n">TrainingSet</span>
+<p>独自の学習データ抽出方式が必要な場合は、<code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code>をサブクラス化し、<code class="docutils literal notranslate"><span class="pre">build()</span></code>を実装します。次の例は、直近に追加された<code class="docutils literal notranslate"><span class="pre">k</span></code>件だけを学習データとして使う実装です。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">TrainingData</span><span class="p">,</span> <span class="n">TrainingSet</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">RecentKSet</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
@@ -719,7 +732,8 @@
         <span class="n">population</span><span class="p">,</span>
         <span class="n">candidate_x</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">feature_encoder</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="n">x</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)[</span><span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">k</span> <span class="p">:]</span>
         <span class="n">y</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[</span><span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">k</span> <span class="p">:]</span>
@@ -730,7 +744,7 @@
 <section id="id9">
 <h2>関連コンポーネント<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>: managers と a <code class="docutils literal notranslate"><span class="pre">training_set</span></code> argument。</p></li>
+<li><p><a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>：<code class="docutils literal notranslate"><span class="pre">training_set</span></code>引数を持つマネージャー</p></li>
 <li><p><a class="reference internal" href="surrogate.html"><span class="std std-doc">Surrogate</span></a>：<code class="docutils literal notranslate"><span class="pre">TrainingData</span></code>の受け渡し先です。<code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>は<code class="docutils literal notranslate"><span class="pre">ComparisonSurrogate</span></code>系と組み合わせる必要があります。</p></li>
 <li><p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">TopKBipartitionSet</span></code>/<code class="docutils literal notranslate"><span class="pre">LevelBasedSet</span></code>/<code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>/<code class="docutils literal notranslate"><span class="pre">ReferencePointComparisonSet</span></code>で使うソートと比較。</p></li>
 </ul>

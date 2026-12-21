@@ -6,16 +6,16 @@ page_type: entry
 
 # Framework
 
-saealibのフレームワークはComponentの契約をComponentGraphに配置し、Compilerが検証済みのExecutablePlanへ変換するための実行基盤を提供します。
-契約構造と実行フローは別の関係として扱います。
+saealibのフレームワークは、`Optimizer`のコンポーネントツリーから実行を作り、`Runtime`で進めます。
+コンポーネントは子を通常の属性として保持し、ランタイムが各コンポーネントに乱数ストリームと問題を結び付け、構成を準備し、ステップ間のコミットポイントで要求された変更を適用します。
 
 ## 概念ページ
 
-Componentは`contract()`で静的な契約を返します。
-ComponentContractは、Componentが保持するコンポーネントの契約包含と必要な能力を記述するもので、Componentの継承階層を表すものではありません。
-`PortSpec`、`DataSpec`、`StateContract`は契約を構成する宣言的な値であり、Componentサブクラスではありません。
+コンポーネントは`Component`を継承し、基底クラスのロールメソッドを実装します。
+`rng`、`problem`、`pending`は予約済み属性で、実行が供給します。
+ランタイムは1ステップずつ実行し、`OptimizationState`の観測を公開し、次のコミットポイント向けに登録されたコマンド、コントローラー、遷移を評価します。
 
-次のページで、拡張時に必要な概念を分担して説明します。
+次のページで、拡張時に必要な概念を責務ごとに説明します。
 
 ::::{grid} 1 2 2 3
 :gutter: 3
@@ -23,43 +23,25 @@ ComponentContractは、Componentが保持するコンポーネントの契約包
 :::{grid-item-card} {fa}`puzzle-piece;sd-mr-1` Component
 :link: component
 :link-type: doc
-Component Protocol、`contract()`、PartSpecの関係。
-:::
-
-:::{grid-item-card} {fa}`file-signature;sd-mr-1` ComponentContract
-:link: contract
-:link-type: doc
-契約の構成要素と不変条件。
-:::
-
-:::{grid-item-card} {fa}`plug;sd-mr-1` Specs
-:link: specs
-:link-type: doc
-ポート、データ、サービス、互換性を表す宣言的な値
-:::
-
-:::{grid-item-card} {fa}`diagram-project;sd-mr-1` Graph
-:link: graph
-:link-type: doc
-ノード、エッジ、状態バインディング、構造化領域。
-:::
-
-:::{grid-item-card} {fa}`gears;sd-mr-1` Compiler
-:link: compiler
-:link-type: doc
-検証、解決、診断、ExecutablePlan。
+コンポーネント基底クラス、ロール、実行時パラメータ、保留中の変更。
 :::
 
 :::{grid-item-card} {fa}`microchip;sd-mr-1` Runtime
 :link: runtime
 :link-type: doc
-ExecutablePlanの実行、状態適用、再開、非同期待機。
+Runtimeのステップ、観測、コールバック、コントローラー、コミットコマンド。
+:::
+
+:::{grid-item-card} {fa}`gear;sd-mr-1` 拡張
+:link: extensions
+:link-type: doc
+独自コンポーネント、コマンド、遷移の実装方法。
 :::
 
 :::{grid-item-card} {fa}`square-root-variable;sd-mr-1` SearchSpace
 :link: ../concepts/problem_and_ranking/search_space
 :link-type: doc
-候補表現、サービス、RepresentationSpecの境界。
+候補表現、サービス、FeatureEncoderの境界。
 :::
 
 :::{grid-item-card} {fa}`comment-dots;sd-mr-1` Feedback
@@ -71,32 +53,29 @@ ExecutablePlanの実行、状態適用、再開、非同期待機。
 :::{grid-item-card} {fa}`database;sd-mr-1` OptimizationState
 :link: ../concepts/observation_and_state/optimization_state
 :link-type: doc
-Stage互換状態とgraph-native状態の所有境界。
+各ステップで公開される観測と確認に必要な値。
 :::
 
 ::::
 
 ## 実行フロー
 
-Runtime上の関係は`Component → ComponentNode → ComponentGraph → Compiler → ExecutablePlan → ExecutionRuntime`です。
-この流れは契約ツリーとは別であり、ComponentContractが実行順序を直接表すことはありません。
+`Optimizer.create_runtime()`はオプティマイザーをコピーして準備し、省略されたコンポーネントを補完して`Runtime`を返します。
+各`step()`は1回の提案と評価のサイクルを進めます。`iterate()`は前進する各観測を返し、`run()`は終了まで進め、`result()`は`Result`を返します。
+ステップ間のコミットポイントは、パラメータ書き込み、コンポーネント置換、コントローラー、置換時の遷移を適用し、構成が変わればバインディングバージョンを公開します。
 
-詳細な状態境界は[OptimizationState](../concepts/observation_and_state/optimization_state.md)と[Runtime](runtime.md)で、候補表現と観測の境界は[SearchSpace](../concepts/problem_and_ranking/search_space.md)と[Feedback](../concepts/observation_and_state/feedback.md)で説明します。
+状態境界は[OptimizationState](../concepts/observation_and_state/optimization_state.md)と[Runtime](runtime.md)で、候補表現と観測の境界は[SearchSpace](../concepts/problem_and_ranking/search_space.md)と[Feedback](../concepts/observation_and_state/feedback.md)で説明します。
 
 ## 拡張経路
 
-既存のビルトインコンポーネントの振る舞いだけを差し替える場合は、対応する拡張ページを選びます。
-新しい契約、候補表現、Graph接続、Compilerルール、Runtimeの意味論が必要な場合は[フレームワーク拡張](extensions.md)を参照してください。
+既存の組み込みコンポーネントの振る舞いだけを差し替える場合は、対応する概念ページを選びます。
+新しいロールの振る舞い、コンポーネント、探索空間、コントローラー、遷移が必要な場合は[フレームワーク拡張](extensions.md)を参照してください。
 公開型のimport経路は[APIリファレンス](../api/index.md)で確認します。
 
 ```{toctree}
 :hidden:
 
 component
-contract
-specs
-graph
-compiler
 runtime
 extensions
 ```

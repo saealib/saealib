@@ -1,0 +1,35 @@
+﻿saealib.space.DenseNumericView
+==============================
+
+.. currentmodule:: saealib.space
+
+.. autoclass:: DenseNumericView
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~DenseNumericView.__init__
+   ~DenseNumericView.get_view
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.space.DenseNumericView.__init__
+
+
+.. automethod:: saealib.space.DenseNumericView.get_view
+
+
+

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Component &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>Component &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -64,7 +64,7 @@
     <link rel="icon" href="../_static/icon.svg"/>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="ComponentContract" href="contract.html" />
+    <link rel="next" title="Runtime" href="runtime.html" />
     <link rel="prev" title="Framework" href="index.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
@@ -484,10 +484,6 @@
   <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
   <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">Component</a></li>
-<li class="toctree-l1"><a class="reference internal" href="contract.html">ComponentContract</a></li>
-<li class="toctree-l1"><a class="reference internal" href="specs.html">Specs</a></li>
-<li class="toctree-l1"><a class="reference internal" href="graph.html">Graph</a></li>
-<li class="toctree-l1"><a class="reference internal" href="compiler.html">Compiler</a></li>
 <li class="toctree-l1"><a class="reference internal" href="runtime.html">Runtime</a></li>
 <li class="toctree-l1"><a class="reference internal" href="extensions.html">Extend the framework</a></li>
 </ul>
@@ -552,70 +548,71 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="component">
 <h1>Component<a class="headerlink" href="#component" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>Components that execute optimization work keep execution behavior separate from the static contract.
-The <code class="docutils literal notranslate"><span class="pre">Component</span></code> Protocol defines only the boundary at which a component returns a <code class="docutils literal notranslate"><span class="pre">ComponentContract</span></code>.</p>
+<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>A component is an ordinary Python object whose execution behavior stays separate from the run that binds it.
+The <code class="docutils literal notranslate"><span class="pre">Component</span></code> base class defines the reserved runtime attributes and records how each instance was constructed.</p>
 <section id="component-s-role">
 <h2>Component’s role<a class="headerlink" href="#component-s-role" title="Link to this heading">#</a></h2>
-<p>Component owns the boundary between execution behavior and its static contract.
-The <code class="docutils literal notranslate"><span class="pre">Component</span></code> Protocol requires only returning a <code class="docutils literal notranslate"><span class="pre">ComponentContract</span></code> at compile time; it does not handle port compatibility or StateStore updates.</p>
+<p>Component owns the boundary between a configurable object and the run that drives it.
+It does not own the run’s collections or callbacks: an optimizer describes the work, while the runtime holds the published population, archive, Pareto archive, and observation.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Component</span></code> reserves three attribute names. <code class="docutils literal notranslate"><span class="pre">rng</span></code> and <code class="docutils literal notranslate"><span class="pre">problem</span></code> are read-only facts the run binds; reading them outside a bound run raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> with code <code class="docutils literal notranslate"><span class="pre">component_unbound</span></code>. <code class="docutils literal notranslate"><span class="pre">pending</span></code> is a view that holds a change for the run’s next commit point. On a component no running tree binds, reads are ordinary attribute reads and writes are refused with <code class="docutils literal notranslate"><span class="pre">component_unbound</span></code>; inside a run, <code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code> and <code class="docutils literal notranslate"><span class="pre">del</span> <span class="pre">component.pending.name</span></code> change or cancel a pending value.</p>
+<p>Subclasses keep settings in ordinary attributes and do not need to call <code class="docutils literal notranslate"><span class="pre">super().__init__()</span></code>.
+A component declares which settings may change during a run with <code class="docutils literal notranslate"><span class="pre">&#64;runtime_parameters(...)</span></code>; a method that must keep several values consistent is declared with <code class="docutils literal notranslate"><span class="pre">&#64;updates(...)</span></code>.
+A component without declarations keeps every setting fixed for the run.</p>
 </section>
-<section id="component-protocol-and-contract">
-<h2>Component Protocol and <code class="docutils literal notranslate"><span class="pre">contract()</span></code><a class="headerlink" href="#component-protocol-and-contract" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Component</span></code> provides <code class="docutils literal notranslate"><span class="pre">contract()</span> <span class="pre">-&gt;</span> <span class="pre">ComponentContract</span></code>.
-<code class="docutils literal notranslate"><span class="pre">contract()</span></code> returns a pure contract snapshot read at compile time; it is not a place to return mutable execution state.</p>
-<p>The <code class="docutils literal notranslate"><span class="pre">Component</span></code> Protocol itself does not define <code class="docutils literal notranslate"><span class="pre">execute()</span></code>.
-A graph-native execution component may provide <code class="docutils literal notranslate"><span class="pre">execute(StateView)</span></code> as a separate execution boundary used by the Runtime.</p>
-<p>ComponentContract is neither a Component base class nor a derived type.
-When a Component holds other components, it includes their contracts in the parent contract as <code class="docutils literal notranslate"><span class="pre">PartSpec</span></code> values.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span><span class="p">,</span> <span class="n">ComponentContract</span>
+<section id="roles-and-behavior">
+<h2>Roles and behavior<a class="headerlink" href="#roles-and-behavior" title="Link to this heading">#</a></h2>
+<p>Behavior is carried by role methods defined on a component base class such as <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>, <code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>, <code class="docutils literal notranslate"><span class="pre">Initializer</span></code>, <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>, <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>, <code class="docutils literal notranslate"><span class="pre">Evaluator</span></code>, or <code class="docutils literal notranslate"><span class="pre">Comparator</span></code>.
+<code class="docutils literal notranslate"><span class="pre">role_method</span></code>, <code class="docutils literal notranslate"><span class="pre">roles_of</span></code>, and <code class="docutils literal notranslate"><span class="pre">register_role</span></code> in <code class="docutils literal notranslate"><span class="pre">saealib.component</span></code> expose the role table; a user normally subclasses the base class instead of registering a new role.
+Role methods are validated for compatible overrides, and calls made through a role boundary are observed by the runtime.</p>
+<p>Components do not hold the working collections they update through <code class="docutils literal notranslate"><span class="pre">Population</span></code> arguments; a strategy receives the step’s working population and archive and returns a <code class="docutils literal notranslate"><span class="pre">Proposal</span></code> or modifies the population in place through its documented contract.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mutation</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component</span><span class="w"> </span><span class="kn">import</span> <span class="n">runtime_parameters</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">Normalize</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentContract</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">ComponentContract</span><span class="p">()</span>
+<span class="nd">@runtime_parameters</span><span class="p">(</span><span class="s2">&quot;step_scale&quot;</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ScaledMutation</span><span class="p">(</span><span class="n">Mutation</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">base_scale</span><span class="o">=</span><span class="mf">0.1</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">base_scale</span> <span class="o">=</span> <span class="n">base_scale</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">step_scale</span> <span class="o">=</span> <span class="mf">1.0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">mutate_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates_batch</span><span class="p">,</span> <span class="n">mutate_range</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="n">rng</span> <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">()</span>
+        <span class="n">span</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">mutate_range</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">mutate_range</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">noise</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">base_scale</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">step_scale</span> <span class="o">*</span> <span class="n">span</span><span class="p">,</span> <span class="n">candidates_batch</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">candidates_batch</span> <span class="o">+</span> <span class="n">noise</span><span class="p">,</span> <span class="o">*</span><span class="n">mutate_range</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>This example shows only the minimal Protocol boundary.
-Declare actual inputs, outputs, state, and services in <a class="reference internal" href="contract.html"><span class="std std-doc">ComponentContract</span></a> and <a class="reference internal" href="specs.html"><span class="std std-doc">Specs</span></a>.</p>
-</section>
-<section id="partspec-inclusion">
-<h2>PartSpec inclusion<a class="headerlink" href="#partspec-inclusion" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">PartSpec</span></code> declares the named contract of another Component held by a Component through a constructor or similar mechanism.
-The parent Component includes the child contract in <code class="docutils literal notranslate"><span class="pre">parts</span></code> rather than inheriting from the child Component.
-<code class="docutils literal notranslate"><span class="pre">optional=True</span></code> means that the component may be omitted from the configuration.</p>
-<p>This inclusion lets the Compiler verify the parent ports and state effects together with the held component’s contract in the same plan.
-The Component owns component instances at runtime, while <code class="docutils literal notranslate"><span class="pre">ComponentContract</span></code> preserves contract immutability.</p>
-<p>Declare every held child component.
-When a component attribute holds a child component that is not declared in <code class="docutils literal notranslate"><span class="pre">parts</span></code>, contract checking reports a non-blocking <code class="docutils literal notranslate"><span class="pre">undeclared_part</span></code> WARNING naming the parent type and the attribute.
-The warning never registers the child, changes <code class="docutils literal notranslate"><span class="pre">parts</span></code>, or stops execution; it only points at the missing declaration.
-Attributes that hold ordinary data — including collaborators that are not components — produce no warning.</p>
+<p>A run binds <code class="docutils literal notranslate"><span class="pre">rng</span></code> and <code class="docutils literal notranslate"><span class="pre">problem</span></code> while the component is active, and a change to <code class="docutils literal notranslate"><span class="pre">step_scale</span></code> through <code class="docutils literal notranslate"><span class="pre">pending</span></code> or <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> is applied at the next commit point.</p>
 </section>
 <section id="construction-time-and-use-time">
 <h2>Construction time and use time<a class="headerlink" href="#construction-time-and-use-time" title="Link to this heading">#</a></h2>
-<p>Component instances are placed in <code class="docutils literal notranslate"><span class="pre">ComponentNode</span></code> when the Graph is built.
-The Compiler reads <code class="docutils literal notranslate"><span class="pre">contract()</span></code> at the start of compilation and uses that snapshot for Resolution and Verification in the same compilation.
-The Runtime does not reinterpret contracts; it uses the ports, services, and state boundaries specified by the ExecutablePlan.</p>
+<p>The metaclass snapshots each construction call against the signature of <code class="docutils literal notranslate"><span class="pre">__init__</span></code> and stores the arguments in an internal construction record. Copy, deepcopy, and pickle carry that record, and rebuilding a component from it is how the runtime reconstructs a component whose non-declared argument changed.</p>
+<p>Components are bound when <code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime()</span></code> prepares the run’s copy. After that, writing a bound component’s attribute from outside its own role execution is refused: the root message points to <code class="docutils literal notranslate"><span class="pre">runtime.optimizer.pending</span></code>, and a descendant message points to a positioned <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> or <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code> request. The run applies accepted changes at the next commit point.</p>
 </section>
 <section id="invariants-and-diagnostics">
 <h2>Invariants and diagnostics<a class="headerlink" href="#invariants-and-diagnostics" title="Link to this heading">#</a></h2>
-<p>Component does not directly modify an arbitrary StateStore; it reads a StateView of declared StateKeys and returns a StatePatch or NodeResult.
-Component does not decide port compatibility; it delegates that decision to the Compiler after connection.
-If <code class="docutils literal notranslate"><span class="pre">contract()</span></code> does not return a ComponentContract, Graph construction or Compiler snapshotting reports <code class="docutils literal notranslate"><span class="pre">contract_unavailable</span></code>.</p>
+<p>Reserved names cannot be declared by a subclass or assigned on an instance; violations raise <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> with code <code class="docutils literal notranslate"><span class="pre">reserved_attribute</span></code>. Reading <code class="docutils literal notranslate"><span class="pre">rng</span></code> or <code class="docutils literal notranslate"><span class="pre">problem</span></code> while a column declaration runs raises <code class="docutils literal notranslate"><span class="pre">declaration_reads_bound_name</span></code>. A write to an undeclared setting is refused with <code class="docutils literal notranslate"><span class="pre">parameter_not_settable</span></code>.</p>
+<p>A component that changes a setting inside its own role method changes its ordinary attribute; a caller that wants a rollback-safe change uses <code class="docutils literal notranslate"><span class="pre">pending</span></code> or a runtime command so it is validated and recorded at the commit point.</p>
 </section>
 <section id="extension-points">
 <h2>Extension points<a class="headerlink" href="#extension-points" title="Link to this heading">#</a></h2>
-<p>The minimal extension for a new Component is to implement <code class="docutils literal notranslate"><span class="pre">contract()</span></code> and the execution boundary used by the Runtime, then return the required contract.</p>
+<p>Subclass the component base whose role implements the behavior you need and implement its documented methods.
+Use <code class="docutils literal notranslate"><span class="pre">register_role</span></code> only when defining a new kind of component base for a library extension; ordinary applications should use the existing roles.
+Use <code class="docutils literal notranslate"><span class="pre">Transition</span></code> on <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code> when a replacement also needs to stage population columns or request true evaluations.</p>
 </section>
 <section id="related-pages">
 <h2>Related pages<a class="headerlink" href="#related-pages" title="Link to this heading">#</a></h2>
-<p>Undeclared state access and inconsistencies between components are verified by <a class="reference internal" href="contract.html"><span class="std std-doc">Contract</span></a>, <a class="reference internal" href="graph.html"><span class="std std-doc">Graph</span></a>, and <a class="reference internal" href="compiler.html"><span class="std std-doc">Compiler</span></a>.
-See <a class="reference internal" href="extensions.html"><span class="std std-doc">Framework extensions</span></a> for extension procedures and the <a class="reference internal" href="../api/index.html"><span class="std std-doc">API reference</span></a> for public import paths.</p>
+<p>See <a class="reference internal" href="runtime.html"><span class="std std-doc">Runtime</span></a> for the run lifecycle and commit point, and <a class="reference internal" href="extensions.html"><span class="std std-doc">Framework extensions</span></a> for extension procedures.
+See the <a class="reference internal" href="../api/index.html"><span class="std std-doc">API reference</span></a> for public import paths.</p>
 </section>
 <section id="references">
 <h2>References<a class="headerlink" href="#references" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.core.Component.html#saealib.core.Component" title="saealib.core.Component"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.core.Component</span></code></a></p></li>
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.core.ComponentContract.html#saealib.core.ComponentContract" title="saealib.core.ComponentContract"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.core.ComponentContract</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.component.Component</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.component.Role</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.component.RoleMethod</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.component.runtime_parameters</span></code></p></li>
 </ul>
 </section>
 </section>
@@ -640,11 +637,11 @@ See <a class="reference internal" href="extensions.html"><span class="std std-do
       </div>
     </a>
     <a class="right-next"
-       href="contract.html"
+       href="runtime.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">ComponentContract</p>
+        <p class="prev-next-title">Runtime</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -668,8 +665,7 @@ See <a class="reference internal" href="extensions.html"><span class="std std-do
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#component-s-role">Component’s role</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#component-protocol-and-contract">Component Protocol and <code class="docutils literal notranslate"><span class="pre">contract()</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#partspec-inclusion">PartSpec inclusion</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#roles-and-behavior">Roles and behavior</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#construction-time-and-use-time">Construction time and use time</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#invariants-and-diagnostics">Invariants and diagnostics</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#extension-points">Extension points</a></li>

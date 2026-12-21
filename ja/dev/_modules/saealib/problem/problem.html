@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.problem.problem &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>saealib.problem.problem &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -961,6 +961,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">cast</span>
 
@@ -968,7 +969,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy.typing</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">npt</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.evaluator</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluationAdapter</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.evaluators</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluationAdapter</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space</span><span class="w"> </span><span class="kn">import</span> <span class="n">SearchSpace</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._deprecation</span><span class="w"> </span><span class="kn">import</span> <span class="n">warn_deprecated</span>
@@ -979,12 +980,60 @@ window.runMermaid = runMermaid;</script>
     <span class="n">InequalityConstraint</span><span class="p">,</span>
     <span class="n">StaticToleranceHandler</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.view</span><span class="w"> </span><span class="kn">import</span> <span class="n">_unwrap_problem</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.variables</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">CategoricalVariable</span><span class="p">,</span>
     <span class="n">ContinuousVariable</span><span class="p">,</span>
     <span class="n">IntegerVariable</span><span class="p">,</span>
     <span class="n">Variable</span><span class="p">,</span>
 <span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_ProblemIdentity</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Identity of one Problem, fixed when it is created.&quot;&quot;&quot;</span>
+
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;__weakref__&quot;</span><span class="p">,)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_problem_identity</span><span class="p">(</span><span class="n">problem</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_ProblemIdentity</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the identity of *problem*, unwrapping a ProblemView.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="s2">&quot;Problem&quot;</span><span class="p">,</span> <span class="n">_unwrap_problem</span><span class="p">(</span><span class="n">problem</span><span class="p">))</span><span class="o">.</span><span class="n">_identity</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_hard_max_fe_value</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a validated hard evaluation budget.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span>
+        <span class="ow">or</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">0</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;hard_max_fe must be a non-negative integer or None&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_normalize_bounds</span><span class="p">(</span>
+    <span class="n">dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">lb</span><span class="p">:</span> <span class="n">npt</span><span class="o">.</span><span class="n">ArrayLike</span><span class="p">,</span> <span class="n">ub</span><span class="p">:</span> <span class="n">npt</span><span class="o">.</span><span class="n">ArrayLike</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return broadcast one-dimensional bound arrays of length *dim*.&quot;&quot;&quot;</span>
+    <span class="n">raw_lb</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">raw_ub</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ub</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">raw_lb</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">raw_lb</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">raw_lb</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">raw_lb</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">raw_lb</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="n">dim</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;lb has shape=</span><span class="si">{</span><span class="n">raw_lb</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2"> and length=</span><span class="si">{</span><span class="n">raw_lb</span><span class="o">.</span><span class="n">size</span><span class="si">}</span><span class="s2">; &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;expected a scalar or a 1-D array with length dim=</span><span class="si">{</span><span class="n">dim</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">raw_ub</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">raw_ub</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">raw_ub</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">raw_ub</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">raw_ub</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="n">dim</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;ub has shape=</span><span class="si">{</span><span class="n">raw_ub</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2"> and length=</span><span class="si">{</span><span class="n">raw_ub</span><span class="o">.</span><span class="n">size</span><span class="si">}</span><span class="s2">; &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;expected a scalar or a 1-D array with length dim=</span><span class="si">{</span><span class="n">dim</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">raw_lb</span><span class="p">,</span> <span class="n">raw_ub</span>
 
 
 <div class="viewcode-block" id="Problem">
@@ -1009,9 +1058,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    variables : list[Variable]</span>
 <span class="sd">        Per-dimension variable definitions.</span>
 <span class="sd">    comparator : Comparator</span>
-<span class="sd">        Deprecated comparator instance of this problem. A run uses the</span>
-<span class="sd">        ``Optimizer`` comparator slot instead; this value is adopted as an</span>
-<span class="sd">        explicit ``Optimizer`` setting.</span>
+<span class="sd">        Deprecated comparator instance of this problem. A run adopts it as</span>
+<span class="sd">        an explicit ``Optimizer(comparator=...)`` setting when no comparator</span>
+<span class="sd">        is passed to ``Optimizer``; the run comparator slot is authoritative.</span>
 <span class="sd">    eps_cv : float</span>
 <span class="sd">        Deprecated search-time feasibility relaxation for the default</span>
 <span class="sd">        ``handler``/``comparator``. A run treats ``cv &lt;= eps_cv`` as feasible</span>
@@ -1028,7 +1077,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    eps_obj : float</span>
 <span class="sd">        Deprecated epsilon for objective value equality comparison. It seeds</span>
 <span class="sd">        the ``eps_obj`` of the default comparator; configure the comparator</span>
-<span class="sd">        with ``Optimizer.set_comparator()`` instead.</span>
+<span class="sd">        with ``Optimizer(comparator=...)`` instead.</span>
 <span class="sd">    func : callable -&gt; float</span>
 <span class="sd">        Objective function to evaluate solutions.</span>
 <span class="sd">    constraints : list[InequalityConstraint]</span>
@@ -1036,6 +1085,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    handler : ConstraintHandler</span>
 <span class="sd">        Constraint-handling strategy used to aggregate violations and augment</span>
 <span class="sd">        objectives.</span>
+<span class="sd">    source : Problem or None</span>
+<span class="sd">        Problem that is evaluated once for every row this problem evaluates.</span>
+<span class="sd">    hard_max_fe : int or None</span>
+<span class="sd">        Hard evaluation budget of this problem.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">cv_aggregator</span><span class="p">:</span> <span class="p">(</span>
@@ -1066,6 +1119,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">variables</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Variable</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">space</span><span class="p">:</span> <span class="n">SearchSpace</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">evaluation_adapter</span><span class="p">:</span> <span class="n">EvaluationAdapter</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">source</span><span class="p">:</span> <span class="n">Problem</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">hard_max_fe</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">        Initialize Problem instance.</span>
@@ -1090,11 +1145,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            dimensions; otherwise, the array must have length dim.</span>
 <span class="sd">            Required when *variables* is not provided.</span>
 <span class="sd">        comparator : Comparator, optional</span>
-<span class="sd">            Deprecated. Configure the comparator with</span>
-<span class="sd">            :meth:`saealib.Optimizer.set_comparator` instead. A value passed</span>
-<span class="sd">            here emits a ``DeprecationWarning`` and is adopted as an explicit</span>
-<span class="sd">            ``Optimizer`` comparator setting. If omitted, the default</span>
-<span class="sd">            comparator follows ``n_obj``: ``n_obj == 1`` uses</span>
+<span class="sd">            Deprecated. Pass the comparator as ``Optimizer(comparator=...)``</span>
+<span class="sd">            instead. A value passed here emits a ``DeprecationWarning`` and is</span>
+<span class="sd">            adopted as an explicit ``Optimizer`` comparator setting; a</span>
+<span class="sd">            comparator passed to ``Optimizer`` takes precedence. If omitted,</span>
+<span class="sd">            the default comparator follows ``n_obj``: ``n_obj == 1`` uses</span>
 <span class="sd">            ``SingleObjectiveComparator`` and ``n_obj &gt; 1`` uses</span>
 <span class="sd">            ``NSGA2Comparator``. If the passed comparator&#39;s ``direction`` is</span>
 <span class="sd">            unset, this problem&#39;s ``direction`` is injected.</span>
@@ -1105,10 +1160,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            handler and comparator; a run ranks ``cv &lt;= eps_cv`` solutions as</span>
 <span class="sd">            feasible, and reported feasibility ignores it. Default: 0.0.</span>
 <span class="sd">        eps_obj : float, optional</span>
-<span class="sd">            Deprecated. Configure the tolerance on the comparator with</span>
-<span class="sd">            :meth:`saealib.Optimizer.set_comparator` instead. A value passed</span>
-<span class="sd">            here emits a ``DeprecationWarning`` and is used as the</span>
-<span class="sd">            ``eps_obj`` of the default comparator. Default: 1e-6.</span>
+<span class="sd">            Deprecated. Pass the tolerance on the comparator with</span>
+<span class="sd">            ``Optimizer(comparator=...)`` instead. A value passed here emits a</span>
+<span class="sd">            ``DeprecationWarning`` and is used as the ``eps_obj`` of the</span>
+<span class="sd">            default comparator. Default: 1e-6.</span>
 <span class="sd">        handler : ConstraintHandler, optional</span>
 <span class="sd">            Constraint-handling strategy. If None, a StaticToleranceHandler</span>
 <span class="sd">            (sum-of-violations, fixed eps_cv) is used.</span>
@@ -1128,6 +1183,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            a :class:`VectorSpace` is constructed from ``variables`` or bounds.</span>
 <span class="sd">        evaluation_adapter : EvaluationAdapter, optional</span>
 <span class="sd">            Adapter that transforms genome batches into evaluation payloads.</span>
+<span class="sd">        source : Problem, optional</span>
+<span class="sd">            Problem that is evaluated once for every row this problem</span>
+<span class="sd">            evaluates.  Its evaluation count rises together with this one.</span>
+<span class="sd">        hard_max_fe : int, optional</span>
+<span class="sd">            Hard evaluation budget of this problem.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">direction</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">direction</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">):</span>
@@ -1155,22 +1215,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
                     <span class="s2">&quot;lb and ub are required when variables is not provided&quot;</span>
                 <span class="p">)</span>
-            <span class="n">raw_lb</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-            <span class="n">raw_ub</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ub</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">raw_lb</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-                <span class="n">raw_lb</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">raw_lb</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-            <span class="k">elif</span> <span class="n">raw_lb</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">raw_lb</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="n">dim</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;lb has shape=</span><span class="si">{</span><span class="n">raw_lb</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2"> and length=</span><span class="si">{</span><span class="n">raw_lb</span><span class="o">.</span><span class="n">size</span><span class="si">}</span><span class="s2">; &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;expected a scalar or a 1-D array with length dim=</span><span class="si">{</span><span class="n">dim</span><span class="si">}</span><span class="s2">&quot;</span>
-                <span class="p">)</span>
-            <span class="k">if</span> <span class="n">raw_ub</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-                <span class="n">raw_ub</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">raw_ub</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-            <span class="k">elif</span> <span class="n">raw_ub</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">raw_ub</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="n">dim</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;ub has shape=</span><span class="si">{</span><span class="n">raw_ub</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2"> and length=</span><span class="si">{</span><span class="n">raw_ub</span><span class="o">.</span><span class="n">size</span><span class="si">}</span><span class="s2">; &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;expected a scalar or a 1-D array with length dim=</span><span class="si">{</span><span class="n">dim</span><span class="si">}</span><span class="s2">&quot;</span>
-                <span class="p">)</span>
+            <span class="n">raw_lb</span><span class="p">,</span> <span class="n">raw_ub</span> <span class="o">=</span> <span class="n">_normalize_bounds</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">variables</span> <span class="o">=</span> <span class="p">[</span>
                 <span class="n">ContinuousVariable</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">raw_lb</span><span class="p">[</span><span class="n">i</span><span class="p">]),</span> <span class="nb">float</span><span class="p">(</span><span class="n">raw_ub</span><span class="p">[</span><span class="n">i</span><span class="p">]))</span>
                 <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">dim</span><span class="p">)</span>
@@ -1223,7 +1268,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">warn_deprecated</span><span class="p">(</span>
                 <span class="s2">&quot;Problem(eps_obj=...)&quot;</span><span class="p">,</span>
                 <span class="n">since</span><span class="o">=</span><span class="s2">&quot;0.2.0&quot;</span><span class="p">,</span>
-                <span class="n">replacement</span><span class="o">=</span><span class="s2">&quot;Optimizer.set_comparator()&quot;</span><span class="p">,</span>
+                <span class="n">replacement</span><span class="o">=</span><span class="s2">&quot;Optimizer(comparator=...)&quot;</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">eps_obj</span> <span class="o">=</span> <span class="n">eps_obj</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">func</span> <span class="o">=</span> <span class="n">func</span>
@@ -1239,7 +1284,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">warn_deprecated</span><span class="p">(</span>
                 <span class="s2">&quot;Problem(comparator=...)&quot;</span><span class="p">,</span>
                 <span class="n">since</span><span class="o">=</span><span class="s2">&quot;0.2.0&quot;</span><span class="p">,</span>
-                <span class="n">replacement</span><span class="o">=</span><span class="s2">&quot;Optimizer.set_comparator()&quot;</span><span class="p">,</span>
+                <span class="n">replacement</span><span class="o">=</span><span class="s2">&quot;Optimizer(comparator=...)&quot;</span><span class="p">,</span>
             <span class="p">)</span>
             <span class="k">if</span> <span class="n">comparator</span><span class="o">.</span><span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">comparator</span><span class="o">.</span><span class="n">direction</span> <span class="o">=</span> <span class="n">direction</span>
@@ -1247,13 +1292,86 @@ window.runMermaid = runMermaid;</script>
         <span class="k">else</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">comparator</span> <span class="o">=</span> <span class="n">default_comparator</span><span class="p">(</span>
                 <span class="n">n_obj</span><span class="p">,</span> <span class="n">direction</span><span class="p">,</span> <span class="n">eps_cv</span><span class="o">=</span><span class="n">eps_cv</span><span class="p">,</span> <span class="n">eps_obj</span><span class="o">=</span><span class="n">eps_obj</span>
-            <span class="p">)</span></div>
+            <span class="p">)</span>
+        <span class="n">source</span> <span class="o">=</span> <span class="n">_unwrap_problem</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">Problem</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;source must be a Problem or None&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_source</span><span class="p">:</span> <span class="n">Problem</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">source</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_hard_max_fe</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">_hard_max_fe_value</span><span class="p">(</span><span class="n">hard_max_fe</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_identity</span> <span class="o">=</span> <span class="n">_ProblemIdentity</span><span class="p">()</span></div>
 
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">space</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SearchSpace</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the SearchSpace owned by this problem.&quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_space</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">source</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Problem</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the problem evaluated together with this one, if any.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_source</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">hard_max_fe</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the hard evaluation budget of this problem, if any.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_hard_max_fe</span>
+
+<div class="viewcode-block" id="Problem.derive">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.Problem.html#saealib.Problem.derive">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">derive</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">lb</span><span class="p">:</span> <span class="n">npt</span><span class="o">.</span><span class="n">ArrayLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">ub</span><span class="p">:</span> <span class="n">npt</span><span class="o">.</span><span class="n">ArrayLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">hard_max_fe</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Problem</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a problem sharing the evaluation function with its own count.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        lb : array_like, optional</span>
+<span class="sd">            Lower bounds of the derived problem.  Defaults to this problem&#39;s.</span>
+<span class="sd">        ub : array_like, optional</span>
+<span class="sd">            Upper bounds of the derived problem.  Defaults to this problem&#39;s.</span>
+<span class="sd">        hard_max_fe : int, optional</span>
+<span class="sd">            Hard evaluation budget of the derived problem.  The budget of this</span>
+<span class="sd">            problem is not copied.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        Problem</span>
+<span class="sd">            A problem with the same evaluation function whose ``source`` is</span>
+<span class="sd">            this problem.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">budget</span> <span class="o">=</span> <span class="n">_hard_max_fe_value</span><span class="p">(</span><span class="n">hard_max_fe</span><span class="p">)</span>
+        <span class="n">cloned</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="n">cloned</span><span class="o">.</span><span class="n">_identity</span> <span class="o">=</span> <span class="n">_ProblemIdentity</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">lb</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">ub</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">method</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_space</span><span class="p">,</span> <span class="s2">&quot;_with_bounds&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">method</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_space</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> cannot change its bounds&quot;</span>
+                <span class="p">)</span>
+            <span class="n">raw_lb</span><span class="p">,</span> <span class="n">raw_ub</span> <span class="o">=</span> <span class="n">_normalize_bounds</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">lb</span> <span class="k">if</span> <span class="n">lb</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">lb</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">ub</span> <span class="k">if</span> <span class="n">ub</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ub</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variables</span><span class="p">:</span>
+                <span class="n">variables</span> <span class="o">=</span> <span class="p">[</span>
+                    <span class="n">variable</span><span class="o">.</span><span class="n">_with_bounds</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">raw_lb</span><span class="p">[</span><span class="n">i</span><span class="p">]),</span> <span class="nb">float</span><span class="p">(</span><span class="n">raw_ub</span><span class="p">[</span><span class="n">i</span><span class="p">]))</span>
+                    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">variable</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">variables</span><span class="p">)</span>
+                <span class="p">]</span>
+                <span class="n">space_lb</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">v</span><span class="o">.</span><span class="n">lb</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">variables</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+                <span class="n">space_ub</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">v</span><span class="o">.</span><span class="n">ub</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">variables</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+                <span class="n">cloned</span><span class="o">.</span><span class="n">variables</span> <span class="o">=</span> <span class="n">variables</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">space_lb</span><span class="p">,</span> <span class="n">space_ub</span> <span class="o">=</span> <span class="n">raw_lb</span><span class="p">,</span> <span class="n">raw_ub</span>
+            <span class="n">cloned</span><span class="o">.</span><span class="n">_space</span> <span class="o">=</span> <span class="n">method</span><span class="p">(</span><span class="n">space_lb</span><span class="p">,</span> <span class="n">space_ub</span><span class="p">)</span>
+        <span class="n">cloned</span><span class="o">.</span><span class="n">_source</span> <span class="o">=</span> <span class="bp">self</span>
+        <span class="n">cloned</span><span class="o">.</span><span class="n">_hard_max_fe</span> <span class="o">=</span> <span class="n">budget</span>
+        <span class="k">return</span> <span class="n">cloned</span></div>
+
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">dim</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>

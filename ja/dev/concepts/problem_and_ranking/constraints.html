@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>ConstraintHandler &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>ConstraintHandler &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -508,7 +508,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html">サロゲート管理</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/acquisition_functions.html">AcquisitionFunction</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -522,7 +522,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">診断と観測</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">フィードバック</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -609,8 +608,9 @@ Generation end -&gt; [on_generation_end(gen, population)]
 </div>
 <p>抽象メソッドは<code class="docutils literal notranslate"><span class="pre">compute_cv</span></code>だけであり、残りのフックはいずれも既定実装を持ちます。
 独自の<code class="docutils literal notranslate"><span class="pre">ConstraintHandler</span></code>は、必要なフックだけをオーバーライドすればよいです。</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">repair(x,</span> <span class="pre">constraints,</span> <span class="pre">lb,</span> <span class="pre">ub,</span> <span class="pre">**kwargs)</span></code></strong>：交叉と突然変異の後、評価の前に呼ばれます。
-既定は<code class="docutils literal notranslate"><span class="pre">np.clip(x,</span> <span class="pre">lb,</span> <span class="pre">ub)</span></code>で、境界にクリップするだけです。</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">repair(x,</span> <span class="pre">constraints,</span> <span class="pre">lb,</span> <span class="pre">ub)</span></code></strong>：交叉と突然変異の後、評価の前に呼ばれます。
+既定は<code class="docutils literal notranslate"><span class="pre">np.clip(x,</span> <span class="pre">lb,</span> <span class="pre">ub)</span></code>で、境界にクリップするだけです。
+オーバーライドは末尾に独自のキーワード引数を追加できますが、基底は受け取りません。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">compute_cv(constraints,</span> <span class="pre">x,</span> <span class="pre">g)</span></code></strong>（抽象）：制約群を単一の<code class="docutils literal notranslate"><span class="pre">cv</span></code>値へ集約します。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">augment_objective(f,</span> <span class="pre">constraints,</span> <span class="pre">x,</span> <span class="pre">g)</span></code></strong>：目的関数値を制約情報で変換します。
 既定は恒等関数（変換しない）で、ペナルティ関数法やaugmented Lagrangian法を実装する際にオーバーライドする場所です。

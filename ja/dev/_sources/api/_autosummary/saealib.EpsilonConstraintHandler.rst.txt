@@ -17,9 +17,14 @@
 
    ~EpsilonConstraintHandler.__init__
    ~EpsilonConstraintHandler.augment_objective
+   ~EpsilonConstraintHandler.branch
+   ~EpsilonConstraintHandler.check_problem
    ~EpsilonConstraintHandler.compute_cv
    ~EpsilonConstraintHandler.on_generation_end
    ~EpsilonConstraintHandler.repair
+   ~EpsilonConstraintHandler.set_params
+   ~EpsilonConstraintHandler.solve
+   ~EpsilonConstraintHandler.take
 
 
 
@@ -35,6 +40,12 @@
 .. automethod:: saealib.EpsilonConstraintHandler.augment_objective
 
 
+.. automethod:: saealib.EpsilonConstraintHandler.branch
+
+
+.. automethod:: saealib.EpsilonConstraintHandler.check_problem
+
+
 .. automethod:: saealib.EpsilonConstraintHandler.compute_cv
 
 
@@ -42,6 +53,15 @@
 
 
 .. automethod:: saealib.EpsilonConstraintHandler.repair
+
+
+.. automethod:: saealib.EpsilonConstraintHandler.set_params
+
+
+.. automethod:: saealib.EpsilonConstraintHandler.solve
+
+
+.. automethod:: saealib.EpsilonConstraintHandler.take
 
 
 

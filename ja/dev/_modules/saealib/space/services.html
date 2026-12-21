@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.space.services &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>saealib.space.services &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../../../_static/documentation_options.js?v=b586e378"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -960,16 +960,19 @@ window.runMermaid = runMermaid;</script>
 <span></span><span class="sd">&quot;&quot;&quot;Service protocols for SearchSpace requirements.</span>
 
 <span class="sd">This module defines the Protocol interfaces for the core services declared in</span>
-<span class="sd">SERVICE_VOCABULARY (src/saealib/core/contracts/ports.py).</span>
+<span class="sd">SERVICE_VOCABULARY in this module.</span>
 <span class="sd">&quot;&quot;&quot;</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Hashable</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Protocol</span><span class="p">,</span> <span class="n">runtime_checkable</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">Protocol</span><span class="p">,</span> <span class="n">TypeAlias</span><span class="p">,</span> <span class="n">runtime_checkable</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._vocabulary</span><span class="w"> </span><span class="kn">import</span> <span class="n">Vocabulary</span><span class="p">,</span> <span class="n">VocabularyDescriptor</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.genome</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenomeBatch</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
@@ -1082,13 +1085,19 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<div class="viewcode-block" id="DenseNumericView">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.space.DenseNumericView.html#saealib.space.DenseNumericView">[ドキュメント]</a>
 <span class="nd">@runtime_checkable</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">DenseNumericView</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Service providing zero-copy dense numeric array access for vector spaces.&quot;&quot;&quot;</span>
 
+<div class="viewcode-block" id="DenseNumericView.get_view">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.space.DenseNumericView.html#saealib.space.DenseNumericView.get_view">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">get_view</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a zero-copy 2D float64 NumPy array view of the genomes.&quot;&quot;&quot;</span>
-        <span class="o">...</span>
+        <span class="o">...</span></div>
+</div>
+
 
 
 <div class="viewcode-block" id="FeatureEncoder">
@@ -1106,6 +1115,8 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<div class="viewcode-block" id="BoundsService">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.space.BoundsService.html#saealib.space.BoundsService">[ドキュメント]</a>
 <span class="nd">@runtime_checkable</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">BoundsService</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Service providing lower and upper variable bounds for vector spaces.&quot;&quot;&quot;</span>
@@ -1113,7 +1124,8 @@ window.runMermaid = runMermaid;</script>
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">bounds</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return (lb, ub) array pair of lower and upper bounds.&quot;&quot;&quot;</span>
-        <span class="o">...</span>
+        <span class="o">...</span></div>
+
 
 
 <span class="nd">@runtime_checkable</span>
@@ -1147,6 +1159,59 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">compare</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">f1</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">f2</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Compare two objective vectors.&quot;&quot;&quot;</span>
         <span class="o">...</span>
+
+
+<span class="n">ServiceProvider</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;space&quot;</span><span class="p">,</span> <span class="s2">&quot;problem&quot;</span><span class="p">]</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ServiceDescriptor</span><span class="p">(</span><span class="n">VocabularyDescriptor</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Metadata for a named service and the object that provides it.&quot;&quot;&quot;</span>
+
+    <span class="n">provider</span><span class="p">:</span> <span class="n">ServiceProvider</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">__post_init__</span><span class="p">()</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">provider</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;space&quot;</span><span class="p">,</span> <span class="s2">&quot;problem&quot;</span><span class="p">}:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;Service providers must be either &#39;space&#39; or &#39;problem&#39;&quot;</span>
+            <span class="p">)</span>
+
+
+<span class="n">SERVICE_VOCABULARY</span><span class="p">:</span> <span class="n">Vocabulary</span><span class="p">[</span><span class="n">ServiceDescriptor</span><span class="p">]</span> <span class="o">=</span> <span class="n">Vocabulary</span><span class="p">()</span>
+<span class="k">for</span> <span class="n">_name</span><span class="p">,</span> <span class="n">_description</span> <span class="ow">in</span> <span class="p">(</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;SamplingService&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;draw genomes (initialization, restart, random immigrants)&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;ValidationService&quot;</span><span class="p">,</span> <span class="s2">&quot;is this genome well-formed for this space&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;CloneService&quot;</span><span class="p">,</span> <span class="s2">&quot;produce an independent copy&quot;</span><span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;FingerprintService&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;an exact, canonical, hashable identity for a genome&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;EquivalenceService&quot;</span><span class="p">,</span> <span class="s2">&quot;configurable approximate duplicate matching&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;GenomeCodec&quot;</span><span class="p">,</span> <span class="s2">&quot;genome ↔ persistable primitives&quot;</span><span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;DenseNumericView&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;zero-copy dense numeric access, where it exists&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;FeatureEncoder&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;explicit genome-to-feature conversion for surrogate consumers&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;BoundsService&quot;</span><span class="p">,</span> <span class="s2">&quot;per-variable bounds, where they exist&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;DistanceService&quot;</span><span class="p">,</span> <span class="s2">&quot;distance between genomes&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;ComparisonService&quot;</span><span class="p">,</span> <span class="s2">&quot;order candidates by their objective values&quot;</span><span class="p">),</span>
+<span class="p">):</span>
+    <span class="n">SERVICE_VOCABULARY</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+        <span class="n">_name</span><span class="p">,</span>
+        <span class="n">ServiceDescriptor</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">_name</span><span class="p">,</span>
+            <span class="n">description</span><span class="o">=</span><span class="n">_description</span><span class="p">,</span>
+            <span class="n">provider</span><span class="o">=</span><span class="s2">&quot;problem&quot;</span> <span class="k">if</span> <span class="n">_name</span> <span class="o">==</span> <span class="s2">&quot;ComparisonService&quot;</span> <span class="k">else</span> <span class="s2">&quot;space&quot;</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
 </pre></div>
 
                 </article>

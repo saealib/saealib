@@ -16,8 +16,12 @@
 
 
    ~TopKEvaluation.__init__
-   ~TopKEvaluation.contract
+   ~TopKEvaluation.branch
+   ~TopKEvaluation.check_problem
    ~TopKEvaluation.plan
+   ~TopKEvaluation.set_params
+   ~TopKEvaluation.solve
+   ~TopKEvaluation.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.TopKEvaluation.__init__
 
 
-.. automethod:: saealib.TopKEvaluation.contract
+.. automethod:: saealib.TopKEvaluation.branch
+
+
+.. automethod:: saealib.TopKEvaluation.check_problem
 
 
 .. automethod:: saealib.TopKEvaluation.plan
+
+
+.. automethod:: saealib.TopKEvaluation.set_params
+
+
+.. automethod:: saealib.TopKEvaluation.solve
+
+
+.. automethod:: saealib.TopKEvaluation.take
 
 
 

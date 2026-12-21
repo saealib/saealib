@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>GP-UCB (Gaussian Process Upper Confidence Bound) &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>GP-UCB (Gaussian Process Upper Confidence Bound) &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../_static/documentation_options.js?v=b586e378"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1079,11 +1079,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">SklearnGPRSurrogate</span><span class="p">,</span>
     <span class="n">LowerConfidenceBound</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverBLXAlpha</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">SequentialSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverBLXAlpha</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">SequentialSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">GlobalSurrogateManager</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">max_fe</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">max_fe</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">sphere</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
@@ -1101,15 +1101,17 @@ window.runMermaid = runMermaid;</script>
 <span class="n">surrogate_manager</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span><span class="n">SklearnGPRSurrogate</span><span class="p">())</span>
 <span class="n">strategy</span> <span class="o">=</span> <span class="n">IndividualBasedStrategy</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
 
-<span class="n">opt</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_algorithm</span><span class="p">(</span><span class="n">algorithm</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_surrogate_manager</span><span class="p">(</span><span class="n">surrogate_manager</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_acquisition</span><span class="p">(</span><span class="n">LowerConfidenceBound</span><span class="p">(</span><span class="n">kappa</span><span class="o">=</span><span class="mf">2.0</span><span class="p">))</span>
-    <span class="o">.</span><span class="n">set_strategy</span><span class="p">(</span><span class="n">strategy</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">)))</span>
+<span class="n">opt</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
+    <span class="n">surrogate</span><span class="o">=</span><span class="n">surrogate_manager</span><span class="p">,</span>
+    <span class="n">acquisition</span><span class="o">=</span><span class="n">LowerConfidenceBound</span><span class="p">(</span><span class="n">kappa</span><span class="o">=</span><span class="mf">2.0</span><span class="p">),</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span>
 <span class="p">)</span>
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="k">with</span> <span class="n">opt</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
 </pre></div>
 </div>
 </section>
@@ -1126,7 +1128,7 @@ saealibの既定値（<code class="docutils literal notranslate"><span class="pr
 <h2>パラメータと変種<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <p><strong>κ（探索と活用のトレードオフ）</strong>：<code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound(kappa=...)</span></code>で調整します。既定値は<code class="docutils literal notranslate"><span class="pre">2.0</span></code>。</p>
 <p><strong>β_tスケジュール</strong>：固定<code class="docutils literal notranslate"><span class="pre">kappa</span></code>の代わりに<code class="docutils literal notranslate"><span class="pre">beta_schedule=gp_ucb_beta_schedule(domain_size,</span> <span class="pre">delta)</span></code>を渡すと、「文献との差分」節の<span class="math notranslate nohighlight">\(β_t\)</span>の式を再現します。<code class="docutils literal notranslate"><span class="pre">domain_size</span></code>は有限の意思決定集合の要素数<span class="math notranslate nohighlight">\(|D|\)</span>であり、saealibの連続探索空間に対する離散化点数の代理値ではありません（以下を参照）。
-<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">ctx.decision_count</span> <span class="pre">+</span> <span class="pre">1</span></code>は、ランタイムがこれまでに（同期または非同期で）確定した新規の評価計画の数に、これから下す決定の分の1を加えた値です。
+<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">decision_count</span> <span class="pre">+</span> <span class="pre">1</span></code>は、ランタイムがこれまでに（同期または非同期で）確定した新規の評価計画の数に、これから下す決定の分の1を加えた値です。
 確定した評価計画1件は、それが評価する候補数によらず1決定として数えます。そのため、このページの例にある<code class="docutils literal notranslate"><span class="pre">GA</span></code>＋<code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code>構成では、<code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code>が世代ごとに複数候補を選ぶ場合、<code class="docutils literal notranslate"><span class="pre">t</span></code>は論文の観測ごとの反復回数とは一致しません。
 <code class="docutils literal notranslate"><span class="pre">t</span></code>が論文の反復回数と一致するのは、確定した評価計画がすべて1候補だけを評価する場合（同期実行、1決定につき1回の真の評価）に限られますが、<code class="docutils literal notranslate"><span class="pre">t</span></code>が一致するだけでは引用文献のリグレット上限は再現されません。
 定理1は、実際の有限集合<span class="math notranslate nohighlight">\(D\)</span>上で<span class="math notranslate nohighlight">\(\mu_{t-1}(x) + \sqrt{\beta_t}\,\sigma_{t-1}(x)\)</span>を網羅的に最適化することを仮定しています。saealibの<code class="docutils literal notranslate"><span class="pre">GA</span></code>が生成する候補プールは、各世代で再サンプリングされた部分集合上でこのargmaxを近似するだけです。また、<code class="docutils literal notranslate"><span class="pre">gp_ucb_beta_schedule(domain_size=...)</span></code>に整数を渡しても連続探索空間がその有限集合<span class="math notranslate nohighlight">\(D\)</span>になるわけではなく、式に数値を代入するだけです。

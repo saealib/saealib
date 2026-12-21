@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>SPEA2 (Strength Pareto Evolutionary Algorithm 2) &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>SPEA2 (Strength Pareto Evolutionary Algorithm 2) &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../_static/documentation_options.js?v=b586e378"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1032,7 +1032,7 @@ window.runMermaid = runMermaid;</script>
 <h2>フローチャート<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <pre  class="mermaid">
         flowchart TD
-    INIT[&quot;LHSInitializer&lt;br/&gt;Sample n_init_archive individuals (≈ literature P0) →&lt;br/&gt;rank_population() ranks them&lt;br/&gt;(fitness assignment + environmental selection) →&lt;br/&gt;take top n_init_population as&lt;br/&gt;initial ctx.population (≈ literature P̄1)&lt;br/&gt;(L1, L2, L3)&quot;] --&gt; GEN
+    INIT[&quot;LHSInitializer&lt;br/&gt;Propose n_init_archive individuals (≈ literature P0) →&lt;br/&gt;the optimizer ranks them&lt;br/&gt;(fitness assignment + environmental selection) →&lt;br/&gt;take top n_init_population as&lt;br/&gt;initial population (≈ literature P̄1)&lt;br/&gt;(L1, L2, L3)&quot;] --&gt; GEN
     subgraph GEN[&quot;One generation (DirectStrategy.step)&quot;]
         direction TB
         ASK[&quot;GA.ask()&lt;br/&gt;Binary tournament selection →&lt;br/&gt;SBX crossover →&lt;br/&gt;Polynomial mutation to generate&lt;br/&gt;N offspring&lt;br/&gt;(L5, L6)&quot;] --&gt; EVAL[&quot;True evaluation&lt;br/&gt;(no surrogate involved;&lt;br/&gt;no independent pseudocode step)&quot;]
@@ -1055,7 +1055,7 @@ window.runMermaid = runMermaid;</script>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>初期化</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code>（<code class="docutils literal notranslate"><span class="pre">n_init_archive</span></code>個体をサンプルし真の評価を行い、<code class="docutils literal notranslate"><span class="pre">rank_population()</span></code>を呼ぶ——原論文の初期fitness assignmentと最初のenvironmental selectionを初期化に畳み込んでいる——その後上位<code class="docutils literal notranslate"><span class="pre">n_init_population</span></code>個体を初期populationへ渡す）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code>（ステップ0で<code class="docutils literal notranslate"><span class="pre">n_init_archive</span></code>個体を提案し、optimizerが真の評価を行ってcomparatorでアーカイブをランク付けする——原論文の初期fitness assignmentと最初のenvironmental selectionをステップ0に畳み込んでいる——その後上位<code class="docutils literal notranslate"><span class="pre">n_init_population</span></code>個体を初期populationとする）</p></td>
 <td><p>「L1, L2, L3」</p></td>
 </tr>
 <tr class="row-odd"><td><p>探索アルゴリズム本体</p></td>
@@ -1087,11 +1087,11 @@ window.runMermaid = runMermaid;</script>
 </div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GA</span><span class="p">,</span> <span class="n">LHSInitializer</span><span class="p">,</span> <span class="n">SPEA2Comparator</span><span class="p">,</span> <span class="n">Optimizer</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.benchmarks</span><span class="w"> </span><span class="kn">import</span> <span class="n">zdt1</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverSBX</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationPolynomial</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">TournamentSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverSBX</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationPolynomial</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">TournamentSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategies</span><span class="w"> </span><span class="kn">import</span> <span class="n">DirectStrategy</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">max_fe</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">max_fe</span>
 
 
 <span class="n">N</span> <span class="o">=</span> <span class="mi">30</span>  <span class="c1"># offspring per generation, and the initial candidate pool size</span>
@@ -1106,22 +1106,24 @@ window.runMermaid = runMermaid;</script>
     <span class="n">TruncationSelection</span><span class="p">(),</span>
 <span class="p">)</span>
 
-<span class="n">opt</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_comparator</span><span class="p">(</span><span class="n">SPEA2Comparator</span><span class="p">())</span>
-    <span class="o">.</span><span class="n">set_initializer</span><span class="p">(</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="n">n_init_archive</span><span class="o">=</span><span class="n">N</span><span class="p">,</span> <span class="n">n_init_population</span><span class="o">=</span><span class="n">N_BAR</span><span class="p">))</span>
-    <span class="o">.</span><span class="n">set_algorithm</span><span class="p">(</span><span class="n">algorithm</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_strategy</span><span class="p">(</span><span class="n">DirectStrategy</span><span class="p">(</span><span class="n">n_offspring</span><span class="o">=</span><span class="n">N</span><span class="p">))</span>
-    <span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">2000</span><span class="p">)))</span>
+<span class="n">opt</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">comparator</span><span class="o">=</span><span class="n">SPEA2Comparator</span><span class="p">(),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="n">n_init_archive</span><span class="o">=</span><span class="n">N</span><span class="p">,</span> <span class="n">n_init_population</span><span class="o">=</span><span class="n">N_BAR</span><span class="p">),</span>
+    <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">DirectStrategy</span><span class="p">(</span><span class="n">n_offspring</span><span class="o">=</span><span class="n">N</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">2000</span><span class="p">),</span>
 <span class="p">)</span>
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="n">pareto_f</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">pareto_archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
+<span class="k">with</span> <span class="n">opt</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
+<span class="n">pareto_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">pareto_archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">set_comparator(SPEA2Comparator())</span></code>の呼び出しは省略できません。
+<p><code class="docutils literal notranslate"><span class="pre">comparator=SPEA2Comparator()</span></code>の指定は省略できません。
 NSGA-IIでは<code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>が<code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>のときの既定値なので同じ行を省略できましたが、SPEA2ではそうではありません。</p>
-<p><code class="docutils literal notranslate"><span class="pre">ctx.pareto_archive</span></code>はsaealib独自の累積非劣解アーカイブであり、特定のアルゴリズムとは独立に実行全体を通じて追跡されます。
-SPEA2の外部アーカイブ（<code class="docutils literal notranslate"><span class="pre">ctx.population</span></code>に対応）と同じ状態コンテナではありません。原論文の出力<span class="math notranslate nohighlight">\(A\)</span>（最終的な外部アーカイブ<span class="math notranslate nohighlight">\(\bar P_{t+1}\)</span>内の非劣解群）そのものが必要な場合は<code class="docutils literal notranslate"><span class="pre">ctx.population</span></code>を直接参照してください。</p>
+<p><code class="docutils literal notranslate"><span class="pre">result.pareto_archive</span></code>はsaealib独自の累積非劣解アーカイブであり、特定のアルゴリズムとは独立に実行全体を通じて追跡されます。
+SPEA2の外部アーカイブ（<code class="docutils literal notranslate"><span class="pre">result.population</span></code>に対応）と同じ状態コンテナではありません。原論文の出力<span class="math notranslate nohighlight">\(A\)</span>（最終的な外部アーカイブ<span class="math notranslate nohighlight">\(\bar P_{t+1}\)</span>内の非劣解群）そのものが必要な場合は<code class="docutils literal notranslate"><span class="pre">result.population</span></code>を直接参照してください。</p>
 </section>
 <section id="id5">
 <h2>文献との差分<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
@@ -1129,7 +1131,7 @@ SPEA2の外部アーカイブ（<code class="docutils literal notranslate"><span
 実行構造については、文献と異なる点が2箇所あります。</p>
 <p><strong>初期化</strong>：原論文は初期個体群<span class="math notranslate nohighlight">\(P_0\)</span>（サイズ<span class="math notranslate nohighlight">\(N\)</span>）を生成し、空のアーカイブ<span class="math notranslate nohighlight">\(\bar P_0 = \emptyset\)</span>から始めます。
 最初の適応度割り当てと環境選択（L2, L3）は、メインループが<span class="math notranslate nohighlight">\(t=0\)</span>で始まって初めて実行されます。
-saealibの<code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code>は、この最初の適応度割り当てと環境選択を構築処理そのものに畳み込みます。<code class="docutils literal notranslate"><span class="pre">n_init_archive</span></code>個体をサンプルし（原論文の<span class="math notranslate nohighlight">\(P_0\)</span>の役割を担う）、真の評価を行い、<code class="docutils literal notranslate"><span class="pre">rank_population()</span></code>を呼んでランク付けした上で、上位<code class="docutils literal notranslate"><span class="pre">n_init_population</span></code>個体を初期<code class="docutils literal notranslate"><span class="pre">ctx.population</span></code>へ渡します。したがって<span class="math notranslate nohighlight">\(t=0\)</span>時点の<code class="docutils literal notranslate"><span class="pre">ctx.population</span></code>は、空の<span class="math notranslate nohighlight">\(\bar P_0\)</span>ではなく、原論文の選択後のアーカイブ<span class="math notranslate nohighlight">\(\bar P_1\)</span>に既に対応しています。</p>
+saealibは、この最初の適応度割り当てと環境選択をステップ0に畳み込みます。<code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code>が<code class="docutils literal notranslate"><span class="pre">n_init_archive</span></code>個体を提案し（原論文の<span class="math notranslate nohighlight">\(P_0\)</span>の役割を担う）、optimizerが真の評価を行ってcomparatorでランク付けし、上位<code class="docutils literal notranslate"><span class="pre">n_init_population</span></code>個体を初期populationとします。したがって<span class="math notranslate nohighlight">\(t=0\)</span>時点の初期populationは、空の<span class="math notranslate nohighlight">\(\bar P_0\)</span>ではなく、原論文の選択後のアーカイブ<span class="math notranslate nohighlight">\(\bar P_1\)</span>に既に対応しています。</p>
 <p><strong>制約処理</strong>：制約付き問題に対して、<code class="docutils literal notranslate"><span class="pre">SPEA2Comparator</span></code>はさらにDeb (2000)のfeasibility-firstルール<span class="bibtex-citation" id="id6">[<a class="reference internal" href="../references.html#id34" title="Kalyanmoy Deb. An efficient constraint handling method for genetic algorithms. Computer Methods in Applied Mechanics and Engineering, 186(2–4):311–338, 2000. doi:10.1016/S0045-7825(99)00389-8.">10</a>]</span>を適用します——feasible個体は常にinfeasible個体より優先され、infeasible個体同士は制約違反量の昇順で並びます。
 発表されたSPEA2アルゴリズムは制約処理を扱っておらず、これはsaealib側の拡張です。</p>
 </section>
@@ -1139,8 +1141,8 @@ saealibの<code class="docutils literal notranslate"><span class="pre">LHSInitia
 <h3>計算量<a class="headerlink" href="#id8" title="Link to this heading">#</a></h3>
 <p>適応度計算(<span class="math notranslate nohighlight">\(S(i)\)</span>/<span class="math notranslate nohighlight">\(R(i)\)</span>/<span class="math notranslate nohighlight">\(D(i)\)</span>)は<span class="math notranslate nohighlight">\(O(M^2)\)</span>（<span class="math notranslate nohighlight">\(M=N+\bar N\)</span>）で、密度推定のための距離ソートを含めると<span class="math notranslate nohighlight">\(O(M^2\log M)\)</span>になります。
 打ち切り演算子は最悪<span class="math notranslate nohighlight">\(O(M^3)\)</span>、平均では<span class="math notranslate nohighlight">\(O(M^2\log M)\)</span>です<span class="bibtex-citation" id="id9">[<a class="reference internal" href="../references.html#id24" title="Eckart Zitzler, Marco Laumanns, and Lothar Thiele. Spea2: improving the strength pareto evolutionary algorithm. Technical Report 103, Computer Engineering and Networks Laboratory (TIK), ETH Zurich, 2001.">4</a>]</span>。</p>
-<p><strong><span class="math notranslate nohighlight">\(N\)</span>と<span class="math notranslate nohighlight">\(\bar N\)</span>の独立設定</strong>：<code class="docutils literal notranslate"><span class="pre">ctx.population</span></code>はSPEA2のアーカイブ<span class="math notranslate nohighlight">\(\bar P\)</span>の役割を担います——<code class="docutils literal notranslate"><span class="pre">GA.tell()</span></code>がこれを子個体群と統合し、<code class="docutils literal notranslate"><span class="pre">TruncationSelection</span></code>（<code class="docutils literal notranslate"><span class="pre">set_comparator()</span></code>で設定した<code class="docutils literal notranslate"><span class="pre">SPEA2Comparator</span></code>を利用）がその結果に対して環境選択を行います——そのため<code class="docutils literal notranslate"><span class="pre">LHSInitializer(n_init_population=...)</span></code>が<span class="math notranslate nohighlight">\(\bar N\)</span>を、<code class="docutils literal notranslate"><span class="pre">DirectStrategy(n_offspring=...)</span></code>が各世代で生成（かつ真の評価が行われる）子個体数<span class="math notranslate nohighlight">\(N\)</span>を設定します。
-<code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code>のもう一方のサイズパラメータ<code class="docutils literal notranslate"><span class="pre">n_init_archive</span></code>は、saealib自身の累積<code class="docutils literal notranslate"><span class="pre">Archive</span></code>（<code class="docutils literal notranslate"><span class="pre">ctx.archive</span></code>）——SPEA2の外部アーカイブとは異なり、以降の各世代の評価によって増え続ける、より長命なコンテナ——に最初に評価されるエントリ数を設定します。
+<p><strong><span class="math notranslate nohighlight">\(N\)</span>と<span class="math notranslate nohighlight">\(\bar N\)</span>の独立設定</strong>：<code class="docutils literal notranslate"><span class="pre">result.population</span></code>はSPEA2のアーカイブ<span class="math notranslate nohighlight">\(\bar P\)</span>の役割を担います——<code class="docutils literal notranslate"><span class="pre">GA.tell()</span></code>がこれを子個体群と統合し、<code class="docutils literal notranslate"><span class="pre">TruncationSelection</span></code>（<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>の<code class="docutils literal notranslate"><span class="pre">comparator</span></code>引数に渡した<code class="docutils literal notranslate"><span class="pre">SPEA2Comparator</span></code>を利用）がその結果に対して環境選択を行います——そのため<code class="docutils literal notranslate"><span class="pre">LHSInitializer(n_init_population=...)</span></code>が<span class="math notranslate nohighlight">\(\bar N\)</span>を、<code class="docutils literal notranslate"><span class="pre">DirectStrategy(n_offspring=...)</span></code>が各世代で生成（かつ真の評価が行われる）子個体数<span class="math notranslate nohighlight">\(N\)</span>を設定します。
+<code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code>のもう一方のサイズパラメータ<code class="docutils literal notranslate"><span class="pre">n_init_archive</span></code>は、saealib自身の累積<code class="docutils literal notranslate"><span class="pre">Archive</span></code>（<code class="docutils literal notranslate"><span class="pre">result.archive</span></code>）——SPEA2の外部アーカイブとは異なり、以降の各世代の評価によって増え続ける、より長命なコンテナ——に最初に評価されるエントリ数を設定します。
 <span class="math notranslate nohighlight">\(t=0\)</span>時点に限っては、これは最初の適応度割り当てと環境選択の対象となる候補プールのサイズも兼ねるため（前述の<em>Differences from the source</em>参照）、文献に忠実な初期化では<code class="docutils literal notranslate"><span class="pre">n_init_archive=N</span></code>とします。
 組み込みのInitializerは<code class="docutils literal notranslate"><span class="pre">n_init_population</span> <span class="pre">&lt;=</span> <span class="pre">n_init_archive</span></code>を前提とするため、<span class="math notranslate nohighlight">\(\bar N &gt; N\)</span>という初期状態を直接構成することはできません。</p>
 <p><strong>支配述語の差し替え</strong>：<code class="docutils literal notranslate"><span class="pre">SPEA2Comparator(dominator=...)</span></code>では、既定の<code class="docutils literal notranslate"><span class="pre">ParetoDominator</span></code>以外の<a class="reference internal" href="../concepts/problem_and_ranking/dominance.html"><span class="std std-doc">Dominator</span></a>を注入できます。

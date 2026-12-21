@@ -17,9 +17,11 @@
 
    ~Algorithm.__init__
    ~Algorithm.ask
-   ~Algorithm.contract
-   ~Algorithm.create_pareto_archive
-   ~Algorithm.get_required_attrs
+   ~Algorithm.branch
+   ~Algorithm.check_problem
+   ~Algorithm.set_params
+   ~Algorithm.solve
+   ~Algorithm.take
    ~Algorithm.tell
 
 
@@ -36,13 +38,19 @@
 .. automethod:: saealib.Algorithm.ask
 
 
-.. automethod:: saealib.Algorithm.contract
+.. automethod:: saealib.Algorithm.branch
 
 
-.. automethod:: saealib.Algorithm.create_pareto_archive
+.. automethod:: saealib.Algorithm.check_problem
 
 
-.. automethod:: saealib.Algorithm.get_required_attrs
+.. automethod:: saealib.Algorithm.set_params
+
+
+.. automethod:: saealib.Algorithm.solve
+
+
+.. automethod:: saealib.Algorithm.take
 
 
 .. automethod:: saealib.Algorithm.tell

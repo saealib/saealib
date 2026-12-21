@@ -16,8 +16,12 @@
 
 
    ~EvaluateAll.__init__
-   ~EvaluateAll.contract
+   ~EvaluateAll.branch
+   ~EvaluateAll.check_problem
    ~EvaluateAll.plan
+   ~EvaluateAll.set_params
+   ~EvaluateAll.solve
+   ~EvaluateAll.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.EvaluateAll.__init__
 
 
-.. automethod:: saealib.EvaluateAll.contract
+.. automethod:: saealib.EvaluateAll.branch
+
+
+.. automethod:: saealib.EvaluateAll.check_problem
 
 
 .. automethod:: saealib.EvaluateAll.plan
+
+
+.. automethod:: saealib.EvaluateAll.set_params
+
+
+.. automethod:: saealib.EvaluateAll.solve
+
+
+.. automethod:: saealib.EvaluateAll.take
 
 
 

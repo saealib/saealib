@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>AccuracyBasedSurrogateSwitcher &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>AccuracyBasedSurrogateSwitcher &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -521,7 +521,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">Diagnostics and observation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -591,19 +590,14 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="accuracybasedsurrogateswitcher">
 <h1>AccuracyBasedSurrogateSwitcher<a class="headerlink" href="#accuracybasedsurrogateswitcher" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p>The mechanism for dynamically switching <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> or <code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code> based on surrogate accuracy is made of three independent concerns, combined.</p>
+<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p>Dynamic switching of a <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>, an <code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>, or a strategy parameter based on surrogate accuracy combines three independent concerns.</p>
 <ul class="simple">
 <li><p><strong>Accuracy metric</strong> (<code class="docutils literal notranslate"><span class="pre">SurrogateAccuracyMetric</span></code>): Computes a scalar value from a single fit/predict pair</p></li>
 <li><p><strong>Accuracy evaluation method</strong> (<code class="docutils literal notranslate"><span class="pre">AccuracyEvaluator</span></code>): Decides how to measure the surrogate’s generalization performance using the accuracy metric (cross-validation, held-out, etc.)</p></li>
-<li><p><strong>Switching decision</strong> (<code class="docutils literal notranslate"><span class="pre">AccuracyBasedSurrogateSwitcher</span></code>): Takes the evaluation result and decides which component or parameter to use next</p></li>
+<li><p><strong>Switching decision</strong>: A <code class="docutils literal notranslate"><span class="pre">Controller</span></code> such as <code class="docutils literal notranslate"><span class="pre">ThresholdController</span></code> or <code class="docutils literal notranslate"><span class="pre">SmoothedController</span></code>, or a custom <code class="docutils literal notranslate"><span class="pre">Controller</span></code> that reads the reported accuracy</p></li>
 </ul>
-<p>The accuracy evaluation method is injected as the <code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code> argument on things like <code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code>, and its result is passed to the switching decision via the <code class="docutils literal notranslate"><span class="pre">surrogate_manager.last_accuracy</span></code> property.
-This whole mechanism is meant to be used inside an <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> loop.
-Because the high-level API (<code class="docutils literal notranslate"><span class="pre">minimize</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize</span></code>) provides no way to swap components mid-run, these Switchers can’t be used there.</p>
-<section id="surrogateswitcher-s-role">
-<h2>SurrogateSwitcher’s role<a class="headerlink" href="#surrogateswitcher-s-role" title="Link to this heading">#</a></h2>
-<p>It separates and combines the accuracy metric, accuracy evaluation, and switching decision to choose the next <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> or <code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code> configuration.</p>
-</section>
+<p>The accuracy evaluation method is injected as the <code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code> argument on a manager such as <code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code>. Its result is available in the observation’s <code class="docutils literal notranslate"><span class="pre">surrogate_accuracy</span></code> mapping and on the manager’s <code class="docutils literal notranslate"><span class="pre">last_accuracy</span></code>.
+A run publishes <code class="docutils literal notranslate"><span class="pre">surrogate_accuracy</span></code> at generation end when controllers are registered, so a controller can read the latest fit before its decision.</p>
 <section id="accuracy-metric-surrogateaccuracymetric">
 <h2>Accuracy metric: SurrogateAccuracyMetric<a class="headerlink" href="#accuracy-metric-surrogateaccuracymetric" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">SurrogateAccuracyMetric</span></code> requires two things to be implemented: <code class="docutils literal notranslate"><span class="pre">name</span></code> (a property) and <code class="docutils literal notranslate"><span class="pre">compute(y_true,</span> <span class="pre">y_pred)</span> <span class="pre">-&gt;</span> <span class="pre">float</span></code>.</p>
@@ -661,19 +655,18 @@ Because the high-level API (<code class="docutils literal notranslate"><span cla
 <p><code class="docutils literal notranslate"><span class="pre">HeldOutAccuracyEvaluator</span></code> is used for comparison against recent true evaluation points <span class="bibtex-citation" id="id2">[<a class="reference internal" href="../../references.html#id54" title="Yuki Hanawa, Tomohiro Harada, and Yukiya Miura. Impact of surrogate model accuracy on performance and model management strategy in surrogate-assisted evolutionary algorithms. Array, 27:100461, 2025. doi:10.1016/j.array.2025.100461.">34</a>]</span>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">SurrogateAccuracy</span></code> (<code class="docutils literal notranslate"><span class="pre">metrics:</span> <span class="pre">dict[str,</span> <span class="pre">float]</span></code>, <code class="docutils literal notranslate"><span class="pre">n_samples:</span> <span class="pre">int</span></code>) is a simple container holding the evaluation result, with <code class="docutils literal notranslate"><span class="pre">get(name,</span> <span class="pre">default=nan)</span></code> to retrieve a value by metric name.</p>
 </section>
-<section id="switching-decision-accuracybasedsurrogateswitcher">
-<h2>Switching decision: AccuracyBasedSurrogateSwitcher<a class="headerlink" href="#switching-decision-accuracybasedsurrogateswitcher" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">AccuracyBasedSurrogateSwitcher</span></code> requires only one method, <code class="docutils literal notranslate"><span class="pre">switch(accuracy:</span> <span class="pre">SurrogateAccuracy</span> <span class="pre">|</span> <span class="pre">None)</span> <span class="pre">-&gt;</span> <span class="pre">T</span></code>, to be implemented.
-It chooses the next component or parameter from the accuracy result. Applying that choice to the Runtime plan is a separate operation.</p>
-<p>The following example changes the configuration with <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> and <code class="docutils literal notranslate"><span class="pre">optimizer.set_*()</span></code>. The execution environment detects the change, recompiles the plan, and applies it from the next generation.
-This procedure works on both the Stage compatibility path and the graph-native path.</p>
+<section id="switching-with-controllers">
+<h2>Switching with controllers<a class="headerlink" href="#switching-with-controllers" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">ThresholdController(position,</span> <span class="pre">levels,</span> <span class="pre">metric=&quot;spearman&quot;,</span> <span class="pre">source=&quot;strategy.surrogate_manager&quot;)</span></code> replaces the component at <code class="docutils literal notranslate"><span class="pre">position</span></code> when the metric crosses ascending <code class="docutils literal notranslate"><span class="pre">(lower_bound,</span> <span class="pre">component)</span></code> levels. The highest bound that does not exceed the metric wins; a missing or non-finite metric selects the first level as the fallback.
+<code class="docutils literal notranslate"><span class="pre">SmoothedController</span></code> smooths the metric and writes an integer parameter such as <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code>.
+Register a controller with <code class="docutils literal notranslate"><span class="pre">runtime.add_controller(controller)</span></code>; it decides once per committed step and returns <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code> or <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> commands.</p>
+<p>The following example replaces a surrogate manager with <code class="docutils literal notranslate"><span class="pre">ThresholdController</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">max_fe</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">ThresholdController</span><span class="p">,</span> <span class="n">max_fe</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ArchiveObjectiveSet</span><span class="p">,</span>
     <span class="n">GlobalSurrogateManager</span><span class="p">,</span>
     <span class="n">KFoldAccuracyEvaluator</span><span class="p">,</span>
-    <span class="n">ManagerSwitcher</span><span class="p">,</span>
     <span class="n">SklearnGPRSurrogate</span><span class="p">,</span>
 <span class="p">)</span>
 
@@ -690,80 +683,88 @@ This procedure works on both the Stage compatibility path and the graph-native p
     <span class="n">SklearnGPRSurrogate</span><span class="p">(),</span> <span class="n">ArchiveObjectiveSet</span><span class="p">(),</span> <span class="n">accuracy_evaluator</span><span class="o">=</span><span class="n">evaluator</span>
 <span class="p">)</span>
 <span class="n">fallback</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span><span class="n">SklearnGPRSurrogate</span><span class="p">(),</span> <span class="n">ArchiveObjectiveSet</span><span class="p">())</span>
-<span class="n">switcher</span> <span class="o">=</span> <span class="n">ManagerSwitcher</span><span class="p">(</span><span class="n">primary</span><span class="p">,</span> <span class="n">fallback</span><span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_surrogate_manager</span><span class="p">(</span><span class="n">primary</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">30</span><span class="p">)))</span>
-<span class="p">)</span>
-
-<span class="k">for</span> <span class="n">ctx</span> <span class="ow">in</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">iterate</span><span class="p">():</span>
-    <span class="n">optimizer</span><span class="o">.</span><span class="n">set_surrogate_manager</span><span class="p">(</span>
-        <span class="n">switcher</span><span class="o">.</span><span class="n">switch</span><span class="p">(</span><span class="n">optimizer</span><span class="o">.</span><span class="n">surrogate_manager</span><span class="o">.</span><span class="n">last_accuracy</span><span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">surrogate</span><span class="o">=</span><span class="n">primary</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">30</span><span class="p">))</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">add_controller</span><span class="p">(</span>
+        <span class="n">ThresholdController</span><span class="p">(</span>
+            <span class="n">position</span><span class="o">=</span><span class="s2">&quot;strategy.surrogate_manager&quot;</span><span class="p">,</span>
+            <span class="n">levels</span><span class="o">=</span><span class="p">[(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">fallback</span><span class="p">),</span> <span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">primary</span><span class="p">)],</span>
+        <span class="p">)</span>
     <span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
-<tr class="row-odd"><th class="head"><p>Class</p></th>
+<tr class="row-odd"><th class="head"><p>Controller</p></th>
 <th class="head"><p>Parameters</p></th>
 <th class="head"><p>What it switches</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ManagerSwitcher</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">primary,</span> <span class="pre">fallback,</span> <span class="pre">*,</span> <span class="pre">metric=&quot;spearman&quot;,</span> <span class="pre">threshold=0.5</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ThresholdController</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">position,</span> <span class="pre">levels,</span> <span class="pre">metric=&quot;spearman&quot;,</span> <span class="pre">source=&quot;strategy.surrogate_manager&quot;</span></code></p></td>
+<td><p>The component at <code class="docutils literal notranslate"><span class="pre">position</span></code> when the metric crosses a level</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">StrategySwitcher</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">primary,</span> <span class="pre">fallback,</span> <span class="pre">*,</span> <span class="pre">metric=&quot;spearman&quot;,</span> <span class="pre">threshold=0.56,</span> <span class="pre">mid=None,</span> <span class="pre">mid_threshold=None</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SmoothedController</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">position=&quot;strategy&quot;,</span> <span class="pre">name=&quot;gen_ctrl&quot;,</span> <span class="pre">gm_max=5,</span> <span class="pre">gm_min=0,</span> <span class="pre">update_rate=0.5,</span> <span class="pre">metric=&quot;spearman&quot;,</span> <span class="pre">initial_error=0.5,</span> <span class="pre">source=&quot;strategy.surrogate_manager&quot;</span></code></p></td>
+<td><p>An integer parameter smoothed from the metric</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GenCtrlSwitcher</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">*,</span> <span class="pre">gm_max=5,</span> <span class="pre">gm_min=0,</span> <span class="pre">update_rate=0.5,</span> <span class="pre">metric=&quot;spearman&quot;,</span> <span class="pre">initial_error=0.5</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code> (an integer)</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">StagnationController</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">patience,</span> <span class="pre">commands,</span> <span class="pre">measure</span></code></p></td>
+<td><p>Arbitrary commands after steps without improvement</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">FixedSchedule</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">schedule,</span> <span class="pre">key=&quot;step&quot;</span></code></p></td>
+<td><p>Fixed commands at chosen steps or generations</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">ManagerSwitcher</span></code> returns <code class="docutils literal notranslate"><span class="pre">primary</span></code> when the specified metric is at or above the threshold, and <code class="docutils literal notranslate"><span class="pre">fallback</span></code> otherwise. <code class="docutils literal notranslate"><span class="pre">StrategySwitcher</span></code> also uses this binary split; when both <code class="docutils literal notranslate"><span class="pre">mid</span></code> and <code class="docutils literal notranslate"><span class="pre">mid_threshold</span></code> are specified, it returns <code class="docutils literal notranslate"><span class="pre">fallback</span></code> below <code class="docutils literal notranslate"><span class="pre">threshold</span></code>, <code class="docutils literal notranslate"><span class="pre">mid</span></code> from <code class="docutils literal notranslate"><span class="pre">threshold</span></code> up to but not including <code class="docutils literal notranslate"><span class="pre">mid_threshold</span></code>, and <code class="docutils literal notranslate"><span class="pre">primary</span></code> at or above <code class="docutils literal notranslate"><span class="pre">mid_threshold</span></code>.
-To use three branches, specify both <code class="docutils literal notranslate"><span class="pre">mid</span></code> and <code class="docutils literal notranslate"><span class="pre">mid_threshold</span></code>; specifying only one raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.
-<code class="docutils literal notranslate"><span class="pre">StrategySwitcher</span></code>’s default threshold <code class="docutils literal notranslate"><span class="pre">0.56</span></code> is based on the PS/IB-GB switching setting from <span class="bibtex-citation" id="id3">[<a class="reference internal" href="../../references.html#id54" title="Yuki Hanawa, Tomohiro Harada, and Yukiya Miura. Impact of surrogate model accuracy on performance and model management strategy in surrogate-assisted evolutionary algorithms. Array, 27:100461, 2025. doi:10.1016/j.array.2025.100461.">34</a>]</span>.</p>
-<p>Rather than a binary switch, <code class="docutils literal notranslate"><span class="pre">GenCtrlSwitcher</span></code> continuously adjusts <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code> via exponential smoothing <span class="bibtex-citation" id="id4">[<a class="reference internal" href="../../references.html#id55" title="Jiří Repický, Lukas Bajer, Zbyněk Pitra, and Martin Holeňa. Adaptive generation-based evolution control for gaussian process surrogate models. In Proceedings of the 17th Conference on Information Technologies – Applications and Theory (ITAT 2017), volume 1885 of CEUR Workshop Proceedings, 136–143. 2017.">35</a>]</span>.
-Because it holds state — a smoothed error estimate in the public attribute <code class="docutils literal notranslate"><span class="pre">smoothed_error</span></code> — use one instance per <code class="docutils literal notranslate"><span class="pre">run</span></code>.
-The <code class="docutils literal notranslate"><span class="pre">int</span></code> returned by <code class="docutils literal notranslate"><span class="pre">GenCtrlSwitcher.switch()</span></code> is meant to be passed directly to <a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">GenerationBasedStrategy</span></a>’s <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code> argument.</p>
-<p>For the path where a component requests recompilation, see <a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>’s “Behavior of runtime swapping”.</p>
+<p><code class="docutils literal notranslate"><span class="pre">ThresholdController</span></code> with two levels gives a binary switch; three or more levels give a multi-way split. For a strategy switch, pass <code class="docutils literal notranslate"><span class="pre">position=&quot;strategy&quot;</span></code> and the fallback and primary strategy instances as levels. <code class="docutils literal notranslate"><span class="pre">SmoothedController</span></code> continuously adjusts <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code> via exponential smoothing <span class="bibtex-citation" id="id3">[<a class="reference internal" href="../../references.html#id55" title="Jiří Repický, Lukas Bajer, Zbyněk Pitra, and Martin Holeňa. Adaptive generation-based evolution control for gaussian process surrogate models. In Proceedings of the 17th Conference on Information Technologies – Applications and Theory (ITAT 2017), volume 1885 of CEUR Workshop Proceedings, 136–143. 2017.">35</a>]</span>; it keeps its smoothed error on the controller instance, so use one instance per run.</p>
+<p>The switcher classes <code class="docutils literal notranslate"><span class="pre">ManagerSwitcher</span></code>, <code class="docutils literal notranslate"><span class="pre">StrategySwitcher</span></code>, and <code class="docutils literal notranslate"><span class="pre">GenCtrlSwitcher</span></code> remain exported for compatibility but emit a <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>; use the corresponding controllers for new runs.</p>
 </section>
-<section id="implementing-a-custom-switcher">
-<h2>Implementing a custom Switcher<a class="headerlink" href="#implementing-a-custom-switcher" title="Link to this heading">#</a></h2>
-<p>If you need custom switching logic, subclass <code class="docutils literal notranslate"><span class="pre">AccuracyBasedSurrogateSwitcher</span></code> and implement only <code class="docutils literal notranslate"><span class="pre">switch()</span></code>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">AccuracyBasedSurrogateSwitcher</span>
+<section id="implementing-a-custom-controller">
+<h2>Implementing a custom Controller<a class="headerlink" href="#implementing-a-custom-controller" title="Link to this heading">#</a></h2>
+<p>For custom switching logic, subclass <code class="docutils literal notranslate"><span class="pre">Controller</span></code> and implement <code class="docutils literal notranslate"><span class="pre">decide(observation)</span></code>, returning <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> or <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code> commands:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Controller</span><span class="p">,</span> <span class="n">ReplaceComponent</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">ThresholdIntSwitcher</span><span class="p">(</span><span class="n">AccuracyBasedSurrogateSwitcher</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A custom integer-parameter switch: increase n_neighbors if the Spearman correlation is at or above 0.7.&quot;&quot;&quot;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SpearmanIntController</span><span class="p">(</span><span class="n">Controller</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Replace a component when Spearman correlation crosses a threshold.&quot;&quot;&quot;</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">switch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">accuracy</span><span class="p">):</span>
-        <span class="k">if</span> <span class="n">accuracy</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="mi">20</span>
-        <span class="k">return</span> <span class="mi">50</span> <span class="k">if</span> <span class="n">accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;spearman&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mf">0.7</span> <span class="k">else</span> <span class="mi">20</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">position</span><span class="p">,</span> <span class="n">fallback</span><span class="p">,</span> <span class="n">primary</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="mf">0.7</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">position</span> <span class="o">=</span> <span class="n">position</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fallback</span> <span class="o">=</span> <span class="n">fallback</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">primary</span> <span class="o">=</span> <span class="n">primary</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span> <span class="o">=</span> <span class="n">threshold</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">decide</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">observation</span><span class="p">):</span>
+        <span class="n">accuracy</span> <span class="o">=</span> <span class="n">observation</span><span class="o">.</span><span class="n">surrogate_accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;strategy.surrogate_manager&quot;</span><span class="p">)</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;spearman&quot;</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)))</span> <span class="k">if</span> <span class="n">accuracy</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)</span>
+        <span class="n">chosen</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">primary</span> <span class="k">if</span> <span class="n">value</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">fallback</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">position</span><span class="p">,</span> <span class="n">chosen</span><span class="p">),)</span>
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">AccuracyBasedSurrogateSwitcher</span></code> remains available as a base for a reusable <code class="docutils literal notranslate"><span class="pre">switch(accuracy)</span></code> policy; the controller is the boundary that applies the result at a commit point.</p>
 </section>
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>: The <code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code> argument and <code class="docutils literal notranslate"><span class="pre">last_accuracy</span></code> property</p></li>
-<li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>: What <code class="docutils literal notranslate"><span class="pre">StrategySwitcher</span></code>/<code class="docutils literal notranslate"><span class="pre">GenCtrlSwitcher</span></code> switch</p></li>
+<li><p><a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>: The <code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code> argument and <code class="docutils literal notranslate"><span class="pre">last_accuracy</span></code></p></li>
+<li><p><a class="reference internal" href="../../framework/runtime.html"><span class="std std-doc">Runtime</span></a>: Controller registration and commit points</p></li>
+<li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>: Strategy parameters such as <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code></p></li>
 </ul>
 </section>
 <section id="references">
 <h2>References<a class="headerlink" href="#references" title="Link to this heading">#</a></h2>
 <ul class="simple">
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ThresholdController</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SmoothedController</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Controller</span></code></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.AccuracyBasedSurrogateSwitcher.html#saealib.AccuracyBasedSurrogateSwitcher" title="saealib.AccuracyBasedSurrogateSwitcher"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.AccuracyBasedSurrogateSwitcher</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ManagerSwitcher.html#saealib.ManagerSwitcher" title="saealib.ManagerSwitcher"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ManagerSwitcher</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.StrategySwitcher.html#saealib.StrategySwitcher" title="saealib.StrategySwitcher"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.StrategySwitcher</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.GenCtrlSwitcher.html#saealib.GenCtrlSwitcher" title="saealib.GenCtrlSwitcher"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.GenCtrlSwitcher</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.SurrogateAccuracyMetric.html#saealib.SurrogateAccuracyMetric" title="saealib.SurrogateAccuracyMetric"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SurrogateAccuracyMetric</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.SpearmanCorrelation.html#saealib.SpearmanCorrelation" title="saealib.SpearmanCorrelation"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SpearmanCorrelation</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.RMSE.html#saealib.RMSE" title="saealib.RMSE"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.RMSE</span></code></a></p></li>
@@ -824,11 +825,10 @@ The <code class="docutils literal notranslate"><span class="pre">int</span></cod
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#surrogateswitcher-s-role">SurrogateSwitcher’s role</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#accuracy-metric-surrogateaccuracymetric">Accuracy metric: SurrogateAccuracyMetric</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#accuracy-evaluation-method-accuracyevaluator">Accuracy evaluation method: AccuracyEvaluator</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#switching-decision-accuracybasedsurrogateswitcher">Switching decision: AccuracyBasedSurrogateSwitcher</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#implementing-a-custom-switcher">Implementing a custom Switcher</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#switching-with-controllers">Switching with controllers</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#implementing-a-custom-controller">Implementing a custom Controller</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#related-components">Related components</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#references">References</a></li>
 </ul>

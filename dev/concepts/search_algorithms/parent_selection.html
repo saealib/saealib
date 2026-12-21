@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>ParentSelection &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>ParentSelection &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -521,7 +521,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/callbacks.html">CallbackManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/diagnostics.html">Diagnostics and observation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/feedback.html">Feedback</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../observation_and_state/stage.html">Stage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/optimization_state.html">OptimizationState</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../observation_and_state/population.html">Population</a></li>
 </ul>
@@ -595,7 +594,7 @@
 To change the selection pressure (how much better individuals are favored), you only need to swap out this <code class="docutils literal notranslate"><span class="pre">ParentSelection</span></code>, not <code class="docutils literal notranslate"><span class="pre">GA</span></code> itself.</p>
 <section id="parentselection-s-role">
 <h2>ParentSelection’s role<a class="headerlink" href="#parentselection-s-role" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">ParentSelection</span></code> requires only one method, <code class="docutils literal notranslate"><span class="pre">select(population,</span> <span class="pre">n_pair,</span> <span class="pre">n_parents,</span> <span class="pre">rng,</span> <span class="pre">*,</span> <span class="pre">ctx)</span></code>, to be implemented.
+<p><code class="docutils literal notranslate"><span class="pre">ParentSelection</span></code> requires only one method, <code class="docutils literal notranslate"><span class="pre">select(population,</span> <span class="pre">n_pair,</span> <span class="pre">n_parents,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">comparator)</span></code>, to be implemented.
 It returns the indices of <code class="docutils literal notranslate"><span class="pre">n_pair</span></code> groups of parents, each consisting of <code class="docutils literal notranslate"><span class="pre">n_parents</span></code> individuals, as an array of shape <code class="docutils literal notranslate"><span class="pre">(n_pair,</span> <span class="pre">n_parents)</span></code>.</p>
 </section>
 <section id="built-in-parentselections">
@@ -623,11 +622,11 @@ It returns the indices of <code class="docutils literal notranslate"><span class
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">TournamentSelection</span></code> selects the best individual within each tournament by repeating 1-vs-1 comparisons via <code class="docutils literal notranslate"><span class="pre">ctx.comparator.compare_population</span></code> <span class="bibtex-citation" id="id2">[<a class="reference internal" href="../../references.html#id20" title="Tobias Blickle and Lothar Thiele. A comparison of selection schemes used in evolutionary algorithms. Evolutionary Computation, 4(4):361–394, 1996. doi:10.1162/evco.1996.4.4.361.">15</a>]</span>.
+<p><code class="docutils literal notranslate"><span class="pre">TournamentSelection</span></code> selects the best individual within each tournament by repeating 1-vs-1 comparisons via <code class="docutils literal notranslate"><span class="pre">comparator.compare_population</span></code> <span class="bibtex-citation" id="id2">[<a class="reference internal" href="../../references.html#id20" title="Tobias Blickle and Lothar Thiele. A comparison of selection schemes used in evolutionary algorithms. Evolutionary Computation, 4(4):361–394, 1996. doi:10.1162/evco.1996.4.4.361.">15</a>]</span>.
 Because <code class="docutils literal notranslate"><span class="pre">compare_population</span></code> is also defined on Comparators that can’t use a direct two-point comparison (<code class="docutils literal notranslate"><span class="pre">compare()</span></code>), such as <a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">SPEA2Comparator</span></a> or <a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">HypervolumeComparator</span></a>, it works correctly regardless of which <code class="docutils literal notranslate"><span class="pre">Comparator</span></code> it’s paired with.</p>
 <p><code class="docutils literal notranslate"><span class="pre">SequentialSelection</span></code> performs no comparison at all, making it the simplest selection scheme, with no notion of selection pressure.
 It can be paired with any <code class="docutils literal notranslate"><span class="pre">Comparator</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">LinearRankSelection</span></code> converts the rank returned by <code class="docutils literal notranslate"><span class="pre">ctx.comparator.sort_population</span></code> into probabilities, rather than using raw fitness.
+<p><code class="docutils literal notranslate"><span class="pre">LinearRankSelection</span></code> converts the rank returned by <code class="docutils literal notranslate"><span class="pre">comparator.sort_population</span></code> into probabilities, rather than using raw fitness.
 This lets it compute selection probabilities without numerical issues, even for problems where objective values can be negative or vary wildly in scale.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
@@ -640,7 +639,7 @@ Keep this difference in mind if you resolve classes from strings via the Registr
 <p>If you need a custom selection scheme, subclass <code class="docutils literal notranslate"><span class="pre">ParentSelection</span></code> and implement only <code class="docutils literal notranslate"><span class="pre">select()</span></code>.
 The following example is a selection scheme that chooses parents completely at random, with no comparison.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">ParentSelection</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span><span class="p">,</span> <span class="n">ParentSelection</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">RandomPairSelection</span><span class="p">(</span><span class="n">ParentSelection</span><span class="p">):</span>
@@ -651,21 +650,22 @@ The following example is a selection scheme that chooses parents completely at r
         <span class="n">population</span><span class="p">,</span>
         <span class="n">n_pair</span><span class="p">,</span>
         <span class="n">n_parents</span><span class="p">,</span>
-        <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span>
+        <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">ctx</span><span class="p">:</span> <span class="n">OptimizationState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">):</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span> <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">rng</span>
         <span class="n">n_pop</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">n_pop</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">n_pair</span><span class="p">,</span> <span class="n">n_parents</span><span class="p">))</span>
 </pre></div>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p><code class="docutils literal notranslate"><span class="pre">ctx</span></code> is a trailing, keyword-only, required argument annotated <code class="docutils literal notranslate"><span class="pre">OptimizationState</span> <span class="pre">|</span> <span class="pre">None</span></code>, and the same rule applies to every context-dependent hook (<code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>, <code class="docutils literal notranslate"><span class="pre">EvaluationPlanner</span></code>, <code class="docutils literal notranslate"><span class="pre">FeedbackBuilder</span></code>, <code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code>, <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>, <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>).
-Selection needs comparison and randomness, so every concrete built-in selection raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> when called with <code class="docutils literal notranslate"><span class="pre">ctx=None</span></code>.
-Standalone calls made outside a run therefore always pass an explicit <code class="docutils literal notranslate"><span class="pre">ctx=None</span></code> (or a real state) by keyword.</p>
+<p><code class="docutils literal notranslate"><span class="pre">rng</span></code> defaults to the generator the run bound to the selection, so a standalone call passes its own generator.
+<code class="docutils literal notranslate"><span class="pre">comparator</span></code> is a trailing, keyword-only, required argument the selection borrows; it never stores or copies it.
+Both selections take it, and the context-dependent hooks (<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner</span></code>, <code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code>, <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>) keep their trailing, keyword-only, required <code class="docutils literal notranslate"><span class="pre">ctx</span></code>.</p>
 </div>
-<p>Implementing it to reference <code class="docutils literal notranslate"><span class="pre">ctx.comparator</span></code> lets you build a custom scheme with selection pressure, like <code class="docutils literal notranslate"><span class="pre">TournamentSelection</span></code>.</p>
+<p>A custom scheme that compares candidates through <code class="docutils literal notranslate"><span class="pre">comparator</span></code> builds selection pressure, like <code class="docutils literal notranslate"><span class="pre">TournamentSelection</span></code>.</p>
 </section>
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>

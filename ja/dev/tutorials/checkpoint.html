@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>再現性とチェックポイント &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>再現性とチェックポイント &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../_static/documentation_options.js?v=b586e378"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -495,8 +495,8 @@
 </ul>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="component_swap.html">ビルトインコンポーネントを選んで差し替える</a></li>
-<li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">Optimizerを低レベルAPIで組み立てる</a></li>
-<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Hook、Stage、Callbackを選ぶ</a></li>
+<li class="toctree-l1"><a class="reference internal" href="lowlevel_api.html">低レベルAPIでOptimizerを組み立てる</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interface_hooks.html">Hook、Controller、Callbackを選ぶ</a></li>
 <li class="toctree-l1"><a class="reference internal" href="highlevel_api.html">高レベルAPIで最適化を実行する</a></li>
 <li class="toctree-l1"><a class="reference internal" href="custom_components.html">既存の契約に独自Componentを追加する</a></li>
 </ul>
@@ -561,32 +561,32 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>再現性とチェックポイント<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p>長時間実行する最適化を再現可能にし、途中から再開できるようにします。</p>
-<p>チェックポイント機能は低レベルの <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> APIで使います。 <code class="docutils literal notranslate"><span class="pre">Optimizer(problem)</span></code>を構築し、<code class="docutils literal notranslate"><span class="pre">set_*()</span></code>を連鎖させてコンポーネントを設定し、<code class="docutils literal notranslate"><span class="pre">run()</span></code>で実行します。 保存した状態からは <code class="docutils literal notranslate"><span class="pre">run_from()</span></code>で再開できます。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p>長時間実行する最適化を再現可能にし、現在のチェックポイント対応を示します。</p>
 <div class="tip admonition">
 <p class="admonition-title">このページでできるようになること</p>
-<p>このページを終えると、乱数シードで再現性を確保し、チェックポイントを保存・読み込みして最適化を再開できます。</p>
+<p>このページを終えると、乱数シードで実行を再現でき、現在のチェックポイント境界を理解できます。</p>
 </div>
-<p>高レベルAPIでの一回実行だけで足りる場合は <a class="reference internal" href="highlevel_api.html"><span class="std std-doc">高レベルAPI</span></a> を使い、実行状態を細かく構成する場合は <a class="reference internal" href="lowlevel_api.html"><span class="std std-doc">低レベルAPI</span></a> を参照してください。 このページでは、低レベルAPIで再現可能な実行を保存し、途中から再開する手順を扱います。</p>
+<p>高レベルAPIでの一回実行だけで足りる場合は<a class="reference internal" href="highlevel_api.html"><span class="std std-doc">高レベルAPI</span></a>を使い、実行状態を細かく構成する場合は<a class="reference internal" href="lowlevel_api.html"><span class="std std-doc">低レベルAPI</span></a>を参照してください。
+このページでは、<code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime</span></code>による再現性と、実行の保存・再開の現在の対応を扱います。</p>
 <section id="id2">
 <h2>乱数シードで実行を再現する<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p>同じ <code class="docutils literal notranslate"><span class="pre">seed</span></code> を <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">seed=...)</span></code> に渡すと、乱数を使うすべての処理が同じ順序で初期化され、同一の結果が得られます。</p>
+<p>使用するコンポーネントを指定して<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>を作り、同じシードを<code class="docutils literal notranslate"><span class="pre">create_runtime(seed=...)</span></code>に渡します。
+シードは実行に属するため、同じ構成のオプティマイザーから同じシードで作った2つのruntimeは同一の結果を返します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">GA</span><span class="p">,</span>
     <span class="n">CrossoverBLXAlpha</span><span class="p">,</span>
-    <span class="n">MutationUniform</span><span class="p">,</span>
-    <span class="n">SequentialSelection</span><span class="p">,</span>
-    <span class="n">TruncationSelection</span><span class="p">,</span>
-    <span class="n">RBFSurrogate</span><span class="p">,</span>
+    <span class="n">GA</span><span class="p">,</span>
     <span class="n">GaussianKernel</span><span class="p">,</span>
-    <span class="n">LocalSurrogateManager</span><span class="p">,</span>
-    <span class="n">MeanPrediction</span><span class="p">,</span>
     <span class="n">IndividualBasedStrategy</span><span class="p">,</span>
     <span class="n">LHSInitializer</span><span class="p">,</span>
-    <span class="n">Termination</span><span class="p">,</span>
+    <span class="n">LocalSurrogateManager</span><span class="p">,</span>
+    <span class="n">MeanPrediction</span><span class="p">,</span>
+    <span class="n">MutationUniform</span><span class="p">,</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
+    <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">RBFSurrogate</span><span class="p">,</span>
+    <span class="n">SequentialSelection</span><span class="p">,</span>
+    <span class="n">TruncationSelection</span><span class="p">,</span>
     <span class="n">max_fe</span><span class="p">,</span>
 <span class="p">)</span>
 
@@ -609,118 +609,58 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">build_optimizer</span><span class="p">(</span><span class="n">max_fe_value</span><span class="p">):</span>
-    <span class="k">return</span> <span class="p">(</span>
-        <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">)</span>
-        <span class="o">.</span><span class="n">set_initializer</span><span class="p">(</span>
-            <span class="n">LHSInitializer</span><span class="p">(</span><span class="n">n_init_archive</span><span class="o">=</span><span class="mi">5</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">n_init_population</span><span class="o">=</span><span class="mi">4</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">)</span>
-        <span class="p">)</span>
-        <span class="o">.</span><span class="n">set_algorithm</span><span class="p">(</span>
-            <span class="n">GA</span><span class="p">(</span>
-                <span class="n">crossover</span><span class="o">=</span><span class="n">CrossoverBLXAlpha</span><span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span>
-                <span class="n">mutation</span><span class="o">=</span><span class="n">MutationUniform</span><span class="p">(</span><span class="mf">0.3</span><span class="p">),</span>
-                <span class="n">parent_selection</span><span class="o">=</span><span class="n">SequentialSelection</span><span class="p">(),</span>
-                <span class="n">survivor_selection</span><span class="o">=</span><span class="n">TruncationSelection</span><span class="p">(),</span>
-            <span class="p">)</span>
-        <span class="p">)</span>
-        <span class="o">.</span><span class="n">set_surrogate_manager</span><span class="p">(</span>
-            <span class="n">LocalSurrogateManager</span><span class="p">(</span><span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">()))</span>
-        <span class="p">)</span>
-        <span class="o">.</span><span class="n">set_acquisition</span><span class="p">(</span><span class="n">MeanPrediction</span><span class="p">())</span>
-        <span class="o">.</span><span class="n">set_strategy</span><span class="p">(</span><span class="n">IndividualBasedStrategy</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.1</span><span class="p">))</span>
-        <span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="n">max_fe_value</span><span class="p">)))</span>
+    <span class="n">algorithm</span> <span class="o">=</span> <span class="n">GA</span><span class="p">(</span>
+        <span class="n">crossover</span><span class="o">=</span><span class="n">CrossoverBLXAlpha</span><span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span>
+        <span class="n">mutation</span><span class="o">=</span><span class="n">MutationUniform</span><span class="p">(</span><span class="mf">0.3</span><span class="p">),</span>
+        <span class="n">parent_selection</span><span class="o">=</span><span class="n">SequentialSelection</span><span class="p">(),</span>
+        <span class="n">survivor_selection</span><span class="o">=</span><span class="n">TruncationSelection</span><span class="p">(),</span>
+    <span class="p">)</span>
+    <span class="n">manager</span> <span class="o">=</span> <span class="n">LocalSurrogateManager</span><span class="p">(</span><span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">()))</span>
+    <span class="n">strategy</span> <span class="o">=</span> <span class="n">IndividualBasedStrategy</span><span class="p">(</span>
+        <span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span>
+        <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
+        <span class="n">surrogate_manager</span><span class="o">=</span><span class="n">manager</span><span class="p">,</span>
+        <span class="n">acquisition</span><span class="o">=</span><span class="n">MeanPrediction</span><span class="p">(),</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">Optimizer</span><span class="p">(</span>
+        <span class="n">problem</span><span class="p">,</span>
+        <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span>
+        <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span>
+            <span class="n">n_init_archive</span><span class="o">=</span><span class="mi">5</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">n_init_population</span><span class="o">=</span><span class="mi">4</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span>
+        <span class="p">),</span>
+        <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="n">max_fe_value</span><span class="p">),</span>
     <span class="p">)</span>
 
 
-<span class="n">ctx1</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="n">ctx2</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">run_once</span><span class="p">(</span><span class="n">max_fe_value</span><span class="p">):</span>
+    <span class="k">with</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="n">max_fe_value</span><span class="p">)</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+        <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">ctx1</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">ctx2</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)))</span>  <span class="c1"># True</span>
+
+<span class="n">result1</span> <span class="o">=</span> <span class="n">run_once</span><span class="p">(</span><span class="mi">100</span><span class="p">)</span>
+<span class="n">result2</span> <span class="o">=</span> <span class="n">run_once</span><span class="p">(</span><span class="mi">100</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">result1</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">result2</span><span class="o">.</span><span class="n">x</span><span class="p">),</span> <span class="n">result1</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="n">result2</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>以降の節でも、同じコンポーネント構成で <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> を再構築するために <code class="docutils literal notranslate"><span class="pre">build_optimizer</span></code> を使います。</p>
-<p>再現性を保つには、SurrogateManagerとAcquisitionFunctionを同じ構成で再生成します。 <code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>の引数にAcquisitionFunctionを渡す構成は現行APIでは使いません。</p>
+<p>再現性を保つには、実行ごとに同じ構成で<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>と<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>を作り直し、同じシードを<code class="docutils literal notranslate"><span class="pre">create_runtime</span></code>に渡します。
+<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>はacquisition関数を受け取らないため、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>または戦略の<code class="docutils literal notranslate"><span class="pre">acquisition</span></code>引数として別に渡します。</p>
 </section>
 <section id="id3">
-<h2>チェックポイントを保存して再開する<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">run()</span></code> が返す <code class="docutils literal notranslate"><span class="pre">ctx</span></code> は、<code class="docutils literal notranslate"><span class="pre">ctx.save(path)</span></code> によって1つのnpzファイルに保存できます。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">200</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="n">ctx</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="s2">&quot;checkpoint.npz&quot;</span><span class="p">)</span>
-</pre></div>
-</div>
-<p>保存できるのはstep境界です。<code class="docutils literal notranslate"><span class="pre">iterate()</span></code> が返すstate、<code class="docutils literal notranslate"><span class="pre">GenerationEndEvent</span></code>または<code class="docutils literal notranslate"><span class="pre">RunEndEvent</span></code>のcallback（<code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code>を含む）、および<code class="docutils literal notranslate"><span class="pre">run()</span></code>の終了後が対象です。<code class="docutils literal notranslate"><span class="pre">run()</span></code>はregionが開いた状態で終了することがありますが、再開可能なstateなら保存できます。非同期評価では、<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>のrunが世代の途中で実行中の評価を残したまま終了条件に達することがあります。このとき<code class="docutils literal notranslate"><span class="pre">run()</span></code>が返したstateから再開しても同じ結果にならない場合があります。<code class="docutils literal notranslate"><span class="pre">GenerationEndEvent</span></code>で保存するか、<code class="docutils literal notranslate"><span class="pre">RunEndEvent</span></code> callbackから保存してください。非同期評価を待っている間に、その位置から実行を続けられる停止点も保存できます。step実行中に<code class="docutils literal notranslate"><span class="pre">Repeat</span></code>などのregionが開いている間や、それ以外のcallback内での保存は<code class="docutils literal notranslate"><span class="pre">CheckpointError</span></code>となります。投入待ちの要求がない<code class="docutils literal notranslate"><span class="pre">RunEndEvent</span></code> callbackからは保存できます。投入待ちの要求が残る場合は拒否されるため、<code class="docutils literal notranslate"><span class="pre">GenerationEndEvent</span></code>で保存してください。<code class="docutils literal notranslate"><span class="pre">run()</span></code>が世代境界で終了した場合は、返されたstateを保存できます。非同期の保留要求は、すべての要求を再接続でき、feedback accumulatorが要求と整合する場合に限り保存できます。callbackまたはfeedback更新が開始済みの要求や、<code class="docutils literal notranslate"><span class="pre">set_*()</span></code>または属性代入によるコンポーネント差し替えが保留中の場合も保存できません。pickle保存時にEvaluatorをシリアライズできない場合は、その型名を示して失敗します。portable形式にはEvaluatorを含めません。
-<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>で<code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code>を使う場合、保留評価の残るstateは組み込み<code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code>で再接続できないため、チェックポイントから再開できません。
-<code class="docutils literal notranslate"><span class="pre">GenerationEndEvent</span></code>を受ける<code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code>で保存すると、再開可能な世代境界から再開できます。</p>
-<p>保存したチェックポイントは <code class="docutils literal notranslate"><span class="pre">OptimizationState.load(path,</span> <span class="pre">problem)</span></code> で読み込めます。これを <code class="docutils literal notranslate"><span class="pre">Optimizer.run_from(ctx)</span></code> に渡すと、中断した箇所から再開します。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span>
-
-<span class="n">loaded_ctx</span> <span class="o">=</span> <span class="n">OptimizationState</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">&quot;checkpoint.npz&quot;</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
-
-<span class="n">resumed_ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">600</span><span class="p">)</span><span class="o">.</span><span class="n">run_from</span><span class="p">(</span><span class="n">loaded_ctx</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">resumed_ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>  <span class="c1"># includes the evaluations from before saving</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">resumed_ctx</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;resumed&quot;</span><span class="p">])</span>  <span class="c1"># True</span>
-</pre></div>
-</div>
-<p><code class="docutils literal notranslate"><span class="pre">ctx.data[&quot;resumed&quot;]</span></code> は、<code class="docutils literal notranslate"><span class="pre">run_from()</span></code> で再開したコンテキストだけで <code class="docutils literal notranslate"><span class="pre">True</span></code> になるフラグです。</p>
-<p><code class="docutils literal notranslate"><span class="pre">RunStartEvent</span></code> などのコールバックからは、<code class="docutils literal notranslate"><span class="pre">event.ctx.data[&quot;resumed&quot;]</span></code> として参照できます。</p>
-</section>
-<section id="id4">
-<h2>チェックポイントを自動保存する<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">run()</span></code>/<code class="docutils literal notranslate"><span class="pre">iterate()</span></code> に <code class="docutils literal notranslate"><span class="pre">checkpoint_path</span></code> を渡すと、<code class="docutils literal notranslate"><span class="pre">checkpoint_interval</span></code> 世代ごとに自動保存します。</p>
-<p><code class="docutils literal notranslate"><span class="pre">checkpoint_path</span></code> は単一ファイルではなくディレクトリとして扱われ、世代ごとに <code class="docutils literal notranslate"><span class="pre">checkpoint_{gen:06d}.npz</span></code> という名前のスナップショットが作成されます。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">checkpoint_path</span><span class="o">=</span><span class="s2">&quot;checkpoints&quot;</span><span class="p">,</span> <span class="n">checkpoint_interval</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
-</pre></div>
-</div>
-<p>再開するには、ディレクトリ内の最新のスナップショットを読み込みます。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-
-<span class="n">latest</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">&quot;checkpoints&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">&quot;checkpoint_*.npz&quot;</span><span class="p">))[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-<span class="n">loaded_ctx</span> <span class="o">=</span> <span class="n">OptimizationState</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">latest</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
-</pre></div>
-</div>
-<p>実行成功後にスナップショットを残したくない場合は、<code class="docutils literal notranslate"><span class="pre">checkpoint_delete_on_success=True</span></code> を指定します（ディレクトリ自体は残り、その中のファイルだけが削除されます）。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ctx</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-    <span class="n">checkpoint_path</span><span class="o">=</span><span class="s2">&quot;checkpoints&quot;</span><span class="p">,</span>
-    <span class="n">checkpoint_interval</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
-    <span class="n">checkpoint_delete_on_success</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-<span class="p">)</span>
-</pre></div>
-</div>
-</section>
-<section id="pickle">
-<h2>pickle形式で保存する<a class="headerlink" href="#pickle" title="Link to this heading">#</a></h2>
-<p>npz形式では <code class="docutils literal notranslate"><span class="pre">ctx</span></code> だけを保存しますが、pickle形式では学習済みサロゲートのパラメータを含む <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> 全体を保存できます。
-pickleは<code class="docutils literal notranslate"><span class="pre">Problem.eps_cv</span></code>も保存します。
-再開時の探索側の実行可能性閾値はハンドラから決まり、既定のハンドラではpickleに保存された<code class="docutils literal notranslate"><span class="pre">Problem.eps_cv</span></code>が使われ、明示したハンドラではその閾値が維持されます。
-既定のハンドラと<code class="docutils literal notranslate"><span class="pre">Problem.eps_cv=1e-6</span></code>を保存したpickleを再開すると、探索側の閾値は<code class="docutils literal notranslate"><span class="pre">1e-6</span></code>になります。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">optimizer</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">200</span><span class="p">)</span>
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="n">optimizer</span><span class="o">.</span><span class="n">save_pickle</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="s2">&quot;checkpoint.pkl&quot;</span><span class="p">)</span>
-
-<span class="n">loaded_optimizer</span><span class="p">,</span> <span class="n">loaded_ctx</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="o">.</span><span class="n">load_pickle</span><span class="p">(</span><span class="s2">&quot;checkpoint.pkl&quot;</span><span class="p">)</span>
-</pre></div>
-</div>
-<p>実行時にPythonまたはライブラリのバージョンについての <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> が表示されることがあります。</p>
-<p><code class="docutils literal notranslate"><span class="pre">Termination</span></code> で使うlambdaなど、標準の <code class="docutils literal notranslate"><span class="pre">pickle</span></code> でシリアライズできないオブジェクトを含む <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> はpickle形式で保存できません。</p>
-</section>
-<section id="checkpointcallback">
-<h2>CheckpointCallbackを直接使う<a class="headerlink" href="#checkpointcallback" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">run()</span></code> の <code class="docutils literal notranslate"><span class="pre">checkpoint_path</span></code> 引数は、内部で <code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code> を登録するだけです。</p>
-<p>同じ動作を明示的に接続するには、<code class="docutils literal notranslate"><span class="pre">cbmanager</span></code> に <code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code> を登録します。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">CheckpointCallback</span>
-
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">build_optimizer</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span>
-<span class="n">callback</span> <span class="o">=</span> <span class="n">CheckpointCallback</span><span class="p">(</span><span class="s2">&quot;checkpoints&quot;</span><span class="p">,</span> <span class="n">interval</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="n">optimizer</span><span class="p">)</span>
-<span class="n">callback</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">optimizer</span><span class="o">.</span><span class="n">cbmanager</span><span class="p">)</span>
-
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-</pre></div>
-</div>
-<p><code class="docutils literal notranslate"><span class="pre">format=&quot;pickle&quot;</span></code> または <code class="docutils literal notranslate"><span class="pre">format=&quot;both&quot;</span></code> を指定する場合は、<code class="docutils literal notranslate"><span class="pre">optimizer</span></code> 引数が必要です。</p>
+<h2>このバージョンのチェックポイント対応<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<p>現在のランタイムは実行の保存と再開に対応していません。
+<code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code>は互換性のために公開されていますが、構築すると<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。また<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>には<code class="docutils literal notranslate"><span class="pre">save</span></code>や<code class="docutils literal notranslate"><span class="pre">load</span></code>メソッドがありません。
+<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>にも<code class="docutils literal notranslate"><span class="pre">run_from</span></code>や<code class="docutils literal notranslate"><span class="pre">checkpoint_path</span></code>引数はありません。</p>
+<p>同じ構成で実験を再実行するには、同じコンポーネント設定で<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>を作り直し、上記のように同じシードで新しいruntimeを作ります。
+実行中に記録した<code class="docutils literal notranslate"><span class="pre">Result.history_series()</span></code>やHistoryチャンネルは完了した実行の解析に利用できますが、再開用の形式ではありません。</p>
 </section>
 <section id="conceptreference">
 <h2>関連するConceptとReference<a class="headerlink" href="#conceptreference" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.Optimizer.html#saealib.Optimizer" title="saealib.Optimizer"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Optimizer</span></code></a></p></li>
+<li><p><a class="reference internal" href="../api/_autosummary/saealib.Runtime.html#saealib.Runtime" title="saealib.Runtime"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Runtime</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.OptimizationState</span></code></p></li>
+<li><p><a class="reference internal" href="../api/_autosummary/saealib.Result.html#saealib.Result" title="saealib.Result"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Result</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.CheckpointCallback.html#saealib.CheckpointCallback" title="saealib.CheckpointCallback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.CheckpointCallback</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/highlevel.html#saealib.minimize" title="saealib.minimize"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.minimize()</span></code></a></p></li>
 </ul>
@@ -775,10 +715,7 @@ pickleは<code class="docutils literal notranslate"><span class="pre">Problem.ep
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">乱数シードで実行を再現する</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">チェックポイントを保存して再開する</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">チェックポイントを自動保存する</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pickle">pickle形式で保存する</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#checkpointcallback">CheckpointCallbackを直接使う</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">このバージョンのチェックポイント対応</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#conceptreference">関連するConceptとReference</a></li>
 </ul>
   </nav></div>

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.api &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>saealib.api &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -960,23 +960,30 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Sequence</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">AcquisitionFunction</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.callback</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">logging_generation</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.initializer</span><span class="w"> </span><span class="kn">import</span> <span class="n">LHSInitializer</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.optimizer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">_default_acquisition_spec</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.tree</span><span class="w"> </span><span class="kn">import</span> <span class="n">_instance_dictionary</span><span class="p">,</span> <span class="n">_slot_values</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span><span class="p">,</span> <span class="n">ValidationError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._bindings</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_build_components_from_spec_static</span><span class="p">,</span>
+    <span class="n">_default_acquisition_spec</span><span class="p">,</span>
+    <span class="n">_strategy_accepts_slot</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.driving</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.initializers</span><span class="w"> </span><span class="kn">import</span> <span class="n">LHSInitializer</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">Problem</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.result</span><span class="w"> </span><span class="kn">import</span> <span class="n">Result</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategies.gb</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationBasedStrategy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategies.ib</span><span class="w"> </span><span class="kn">import</span> <span class="n">IndividualBasedStrategy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategies.ps</span><span class="w"> </span><span class="kn">import</span> <span class="n">PreSelectionStrategy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.manager</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurrogateManager</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">Termination</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">max_fe</span> <span class="k">as</span> <span class="n">max_fe_cond</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
@@ -985,11 +992,11 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithms.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Algorithm</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategies.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationStrategy</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Surrogate</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">TerminationCondition</span>
 
 
 <span class="c1"># Sentinel distinguishing &quot;argument omitted&quot; (defer to Optimizer&#39;s own</span>
-<span class="c1"># default resolution) from an explicit ``None`` passed by the caller (which</span>
-<span class="c1"># keeps its pre-existing meaning, e.g. surrogate=None raises ValidationError).</span>
+<span class="c1"># default resolution) from an explicit ``None`` passed by the caller.</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">_UnsetType</span><span class="p">:</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">&quot;UNSET&quot;</span>
@@ -1054,8 +1061,8 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_resolve_algorithm</span><span class="p">(</span>
-    <span class="n">algorithm</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Algorithm</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">preset</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Algorithm</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">algorithm</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Algorithm</span><span class="p">,</span> <span class="n">preset</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Algorithm</span><span class="p">:</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">algorithm</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">_inject_params</span><span class="p">,</span> <span class="n">build</span><span class="p">,</span> <span class="n">get</span>
 
@@ -1093,14 +1100,14 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">surrogate</span><span class="p">,</span> <span class="n">acquisition</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">surrogate</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">&quot;rbf&quot;</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">Optimizer</span><span class="o">.</span><span class="n">_build_components_from_spec_static</span><span class="p">(</span>
+            <span class="k">return</span> <span class="n">_build_components_from_spec_static</span><span class="p">(</span>
                 <span class="n">preset</span><span class="p">[</span><span class="s2">&quot;surrogate_manager&quot;</span><span class="p">],</span> <span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">direction</span>
             <span class="p">)</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">&quot;Unknown surrogate: </span><span class="si">{</span><span class="n">surrogate</span><span class="si">!r}</span><span class="s2">. &quot;</span>
             <span class="s2">&quot;Use &#39;rbf&#39; or a Surrogate/SurrogateManager instance.&quot;</span>
         <span class="p">)</span>
-    <span class="k">return</span> <span class="n">Optimizer</span><span class="o">.</span><span class="n">_build_components_from_spec_static</span><span class="p">(</span>
+    <span class="k">return</span> <span class="n">_build_components_from_spec_static</span><span class="p">(</span>
         <span class="n">preset</span><span class="p">[</span><span class="s2">&quot;surrogate_manager&quot;</span><span class="p">],</span>
         <span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span>
         <span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span>
@@ -1137,6 +1144,36 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">PreSelectionStrategy</span><span class="p">(</span><span class="n">n_candidates</span><span class="o">=</span><span class="n">pop_size</span><span class="p">,</span> <span class="n">n_select</span><span class="o">=</span><span class="n">n_select</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_driven_strategy_children</span><span class="p">(</span><span class="n">strategy</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+    <span class="n">attributes</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_instance_dictionary</span><span class="p">(</span><span class="n">strategy</span><span class="p">)</span>
+    <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">attributes</span> <span class="ow">or</span> <span class="p">{})</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">_slot_values</span><span class="p">(</span><span class="n">strategy</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">values</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+    <span class="n">children</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">values</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">str</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">name</span><span class="o">.</span><span class="n">isidentifier</span><span class="p">():</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Component</span><span class="p">):</span>
+            <span class="n">children</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+    <span class="k">return</span> <span class="n">children</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_strategy_children</span><span class="p">(</span><span class="n">strategy</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">strategy</span><span class="p">,</span> <span class="n">Component</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">_driven_strategy_children</span><span class="p">(</span><span class="n">strategy</span><span class="p">)</span>
+    <span class="n">children</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">strategy</span><span class="p">,</span> <span class="s2">&quot;children&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">children</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">children</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_default_strategy</span><span class="p">(</span><span class="n">bundled_preset</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">_inject_params</span><span class="p">,</span> <span class="n">build</span>
+
+    <span class="n">spec</span> <span class="o">=</span> <span class="n">bundled_preset</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;strategy&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">build</span><span class="p">(</span><span class="n">_inject_params</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">IndividualBasedStrategy</span><span class="p">()</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_run</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">,</span>
     <span class="n">algorithm</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Algorithm</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
@@ -1147,64 +1184,140 @@ window.runMermaid = runMermaid;</script>
     <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
     <span class="n">preset</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">history_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">history_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+    <span class="o">|</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span>
+    <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">evaluator</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">termination</span><span class="p">:</span> <span class="n">Termination</span> <span class="o">|</span> <span class="n">TerminationCondition</span> <span class="o">|</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="p">:</span>
     <span class="n">dim</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">dim</span>
 
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.defaults</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_defaults</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.defaults.loader</span><span class="w"> </span><span class="kn">import</span> <span class="n">select_preset_name</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._defaults.builtin</span><span class="w"> </span><span class="kn">import</span> <span class="n">_default_composition</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._defaults.presets</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+        <span class="n">_bind_preset_optimizer</span><span class="p">,</span>
+        <span class="n">_load_preset_kwargs</span><span class="p">,</span>
+        <span class="n">_read_nested</span><span class="p">,</span>
+    <span class="p">)</span>
 
-    <span class="k">if</span> <span class="n">algorithm</span> <span class="ow">is</span> <span class="n">_UNSET</span> <span class="ow">or</span> <span class="n">algorithm</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">algorithm_name</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">algorithm</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-        <span class="n">algorithm_name</span> <span class="o">=</span> <span class="n">algorithm</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">algorithm_name</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">algorithm</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
-    <span class="n">defaults</span> <span class="o">=</span> <span class="n">load_defaults</span><span class="p">()</span>
-    <span class="n">preset_name</span> <span class="o">=</span> <span class="n">select_preset_name</span><span class="p">(</span><span class="n">defaults</span><span class="p">,</span> <span class="n">problem</span><span class="p">,</span> <span class="n">algorithm_name</span><span class="p">)</span>
-    <span class="n">bundled_preset</span> <span class="o">=</span> <span class="n">defaults</span><span class="p">[</span><span class="s2">&quot;presets&quot;</span><span class="p">][</span><span class="n">preset_name</span><span class="p">]</span>
-
-    <span class="n">opt</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">pop_size</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">initializer</span> <span class="o">=</span> <span class="n">LHSInitializer</span><span class="p">(</span>
-            <span class="n">n_init_archive</span><span class="o">=</span><span class="nb">max</span><span class="p">(</span><span class="mi">5</span> <span class="o">*</span> <span class="n">dim</span><span class="p">,</span> <span class="n">pop_size</span><span class="p">),</span>
-            <span class="n">n_init_population</span><span class="o">=</span><span class="n">pop_size</span><span class="p">,</span>
-            <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">,</span>
+    <span class="n">termination_given</span> <span class="o">=</span> <span class="n">termination</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_UNSET</span> <span class="ow">and</span> <span class="n">termination</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">max_fe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">termination_given</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+            <span class="s2">&quot;max_fe and termination cannot both be given; pass one of them.&quot;</span>
         <span class="p">)</span>
-        <span class="n">opt</span><span class="o">.</span><span class="n">set_initializer</span><span class="p">(</span><span class="n">initializer</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">max_fe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">opt</span><span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe_cond</span><span class="p">(</span><span class="n">max_fe</span><span class="p">)))</span>
-    <span class="k">if</span> <span class="n">history_channels</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">opt</span><span class="o">.</span><span class="n">set_history</span><span class="p">(</span><span class="n">history_channels</span><span class="p">)</span>
 
-    <span class="k">if</span> <span class="n">preset</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">opt</span><span class="o">.</span><span class="n">set_preset</span><span class="p">(</span><span class="n">preset</span><span class="p">)</span>
+    <span class="n">algorithm_given</span> <span class="o">=</span> <span class="n">algorithm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_UNSET</span> <span class="ow">and</span> <span class="n">algorithm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+    <span class="n">surrogate_given</span> <span class="o">=</span> <span class="n">surrogate</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_UNSET</span>
+    <span class="n">strategy_given</span> <span class="o">=</span> <span class="n">strategy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_UNSET</span> <span class="ow">and</span> <span class="n">strategy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
 
-    <span class="c1"># Arguments left at _UNSET are not passed to set_*(); Optimizer.run()&#39;s</span>
-    <span class="c1"># resolve_defaults() then fills them from the library&#39;s bundled preset.</span>
-    <span class="k">if</span> <span class="n">algorithm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_UNSET</span><span class="p">:</span>
-        <span class="c1"># An explicit None resolves to None here, same as never calling</span>
-        <span class="c1"># set_algorithm(); Optimizer.resolve_defaults() then fills it in.</span>
-        <span class="n">opt</span><span class="o">.</span><span class="n">set_algorithm</span><span class="p">(</span><span class="n">_resolve_algorithm</span><span class="p">(</span><span class="n">algorithm</span><span class="p">,</span> <span class="n">bundled_preset</span><span class="p">,</span> <span class="n">problem</span><span class="p">))</span>  <span class="c1"># type: ignore</span>
-    <span class="k">if</span> <span class="n">surrogate</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_UNSET</span><span class="p">:</span>
-        <span class="n">manager</span><span class="p">,</span> <span class="n">acquisition</span> <span class="o">=</span> <span class="n">_resolve_surrogate</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">problem</span><span class="p">,</span> <span class="n">bundled_preset</span><span class="p">)</span>
-        <span class="n">opt</span><span class="o">.</span><span class="n">set_surrogate_manager</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">opt</span><span class="o">.</span><span class="n">acquisition</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">acquisition</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">opt</span><span class="o">.</span><span class="n">set_acquisition</span><span class="p">(</span><span class="n">acquisition</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">strategy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_UNSET</span><span class="p">:</span>
-        <span class="n">opt</span><span class="o">.</span><span class="n">set_strategy</span><span class="p">(</span>
-            <span class="n">_resolve_strategy</span><span class="p">(</span>
+    <span class="n">nested</span> <span class="o">=</span> <span class="n">_read_nested</span><span class="p">(</span><span class="n">preset</span><span class="p">)</span> <span class="k">if</span> <span class="n">preset</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="s2">&quot;optimizer&quot;</span> <span class="ow">in</span> <span class="n">nested</span><span class="p">:</span>
+        <span class="n">given</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+            <span class="n">name</span>
+            <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">is_given</span> <span class="ow">in</span> <span class="p">(</span>
+                <span class="p">(</span><span class="s2">&quot;algorithm&quot;</span><span class="p">,</span> <span class="n">algorithm_given</span><span class="p">),</span>
+                <span class="p">(</span><span class="s2">&quot;surrogate&quot;</span><span class="p">,</span> <span class="n">surrogate_given</span><span class="p">),</span>
+                <span class="p">(</span><span class="s2">&quot;strategy&quot;</span><span class="p">,</span> <span class="n">strategy_given</span><span class="p">),</span>
+                <span class="p">(</span><span class="s2">&quot;pop_size&quot;</span><span class="p">,</span> <span class="n">pop_size</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">),</span>
+                <span class="p">(</span><span class="s2">&quot;max_fe&quot;</span><span class="p">,</span> <span class="n">max_fe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">),</span>
+                <span class="p">(</span><span class="s2">&quot;termination&quot;</span><span class="p">,</span> <span class="n">termination_given</span><span class="p">),</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">is_given</span>
+        <span class="p">)</span>
+        <span class="n">opt</span> <span class="o">=</span> <span class="n">_bind_preset_optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">nested</span><span class="p">[</span><span class="s2">&quot;optimizer&quot;</span><span class="p">],</span> <span class="n">given</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">loaded</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">_load_preset_kwargs</span><span class="p">(</span><span class="n">nested</span><span class="p">)</span> <span class="k">if</span> <span class="n">preset</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{}</span>
+        <span class="p">)</span>
+
+        <span class="k">if</span> <span class="s2">&quot;termination&quot;</span> <span class="ow">in</span> <span class="n">loaded</span> <span class="ow">and</span> <span class="p">(</span><span class="n">max_fe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">termination_given</span><span class="p">):</span>
+            <span class="n">which</span> <span class="o">=</span> <span class="s2">&quot;max_fe&quot;</span> <span class="k">if</span> <span class="n">max_fe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">&quot;termination&quot;</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;preset provides &#39;termination&#39; and </span><span class="si">{</span><span class="n">which</span><span class="si">}</span><span class="s2"> was also given; &quot;</span>
+                <span class="s2">&quot;pass one of them.&quot;</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="s2">&quot;initializer&quot;</span> <span class="ow">in</span> <span class="n">loaded</span> <span class="ow">and</span> <span class="n">pop_size</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;preset provides &#39;initializer&#39; and pop_size was also given; &quot;</span>
+                <span class="s2">&quot;pass one of them.&quot;</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="s2">&quot;strategy&quot;</span> <span class="ow">in</span> <span class="n">loaded</span> <span class="ow">and</span> <span class="n">strategy_given</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;preset provides &#39;strategy&#39; and strategy was also given; &quot;</span>
+                <span class="s2">&quot;pass one of them.&quot;</span>
+            <span class="p">)</span>
+
+        <span class="n">bundled_preset</span> <span class="o">=</span> <span class="n">_default_composition</span><span class="p">()</span>
+
+        <span class="n">strategy_in_preset</span> <span class="o">=</span> <span class="s2">&quot;strategy&quot;</span> <span class="ow">in</span> <span class="n">loaded</span>
+        <span class="n">strategy_value</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">loaded</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;strategy&quot;</span><span class="p">)</span> <span class="k">if</span> <span class="n">strategy_in_preset</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">strategy_given</span><span class="p">:</span>
+            <span class="n">strategy_value</span> <span class="o">=</span> <span class="n">_resolve_strategy</span><span class="p">(</span>
                 <span class="n">strategy</span><span class="p">,</span>
                 <span class="n">pop_size</span> <span class="k">if</span> <span class="n">pop_size</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">4</span> <span class="o">*</span> <span class="n">dim</span><span class="p">,</span>
                 <span class="n">bundled_preset</span><span class="p">,</span>
                 <span class="n">problem</span><span class="p">,</span>
-            <span class="p">)</span>  <span class="c1"># type: ignore</span>
-        <span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">elif</span> <span class="ow">not</span> <span class="n">strategy_in_preset</span> <span class="ow">and</span> <span class="p">(</span><span class="n">algorithm_given</span> <span class="ow">or</span> <span class="n">surrogate_given</span><span class="p">):</span>
+            <span class="n">strategy_value</span> <span class="o">=</span> <span class="n">_default_strategy</span><span class="p">(</span><span class="n">bundled_preset</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
 
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">verbose</span><span class="p">:</span>
-        <span class="n">opt</span><span class="o">.</span><span class="n">cbmanager</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">logging_generation</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">algorithm_given</span> <span class="ow">or</span> <span class="n">surrogate_given</span><span class="p">)</span> <span class="ow">and</span> <span class="n">strategy_value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">which</span> <span class="o">=</span> <span class="s2">&quot;algorithm&quot;</span> <span class="k">if</span> <span class="n">algorithm_given</span> <span class="k">else</span> <span class="s2">&quot;surrogate&quot;</span>
+            <span class="n">source</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="s2">&quot;preset &#39;strategy&#39; is None&quot;</span>
+                <span class="k">if</span> <span class="n">strategy_in_preset</span>
+                <span class="k">else</span> <span class="s2">&quot;strategy is None&quot;</span>
+            <span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">which</span><span class="si">}</span><span class="s2"> was given but </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">; pass a strategy or drop </span><span class="si">{</span><span class="n">which</span><span class="si">}</span><span class="s2">.&quot;</span>
+            <span class="p">)</span>
 
-    <span class="k">return</span> <span class="n">Result</span><span class="o">.</span><span class="n">from_state</span><span class="p">(</span><span class="n">opt</span><span class="o">.</span><span class="n">run</span><span class="p">())</span>
+        <span class="n">children</span> <span class="o">=</span> <span class="n">_strategy_children</span><span class="p">(</span><span class="n">strategy_value</span><span class="p">)</span>
+        <span class="n">placement</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="n">algorithm_given</span><span class="p">:</span>
+            <span class="n">placement</span><span class="p">[</span><span class="s2">&quot;algorithm&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_resolve_algorithm</span><span class="p">(</span>
+                <span class="n">algorithm</span><span class="p">,</span> <span class="n">bundled_preset</span><span class="p">,</span> <span class="n">problem</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">surrogate_given</span><span class="p">:</span>
+            <span class="n">manager</span><span class="p">,</span> <span class="n">acquisition</span> <span class="o">=</span> <span class="n">_resolve_surrogate</span><span class="p">(</span>
+                <span class="n">surrogate</span><span class="p">,</span> <span class="n">problem</span><span class="p">,</span> <span class="n">bundled_preset</span>
+            <span class="p">)</span>
+            <span class="n">placement</span><span class="p">[</span><span class="s2">&quot;surrogate&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">manager</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="n">acquisition</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="ow">and</span> <span class="s2">&quot;acquisition&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">children</span>
+                <span class="ow">and</span> <span class="n">_strategy_accepts_slot</span><span class="p">(</span><span class="n">strategy_value</span><span class="p">,</span> <span class="s2">&quot;acquisition&quot;</span><span class="p">)</span>
+            <span class="p">):</span>
+                <span class="n">placement</span><span class="p">[</span><span class="s2">&quot;acquisition&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">acquisition</span>
+
+        <span class="n">optimizer_kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;strategy&quot;</span><span class="p">,</span> <span class="s2">&quot;initializer&quot;</span><span class="p">,</span> <span class="s2">&quot;termination&quot;</span><span class="p">,</span> <span class="s2">&quot;comparator&quot;</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">loaded</span><span class="p">:</span>
+                <span class="n">optimizer_kwargs</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">loaded</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">strategy_given</span> <span class="ow">or</span> <span class="n">placement</span><span class="p">:</span>
+            <span class="n">optimizer_kwargs</span><span class="p">[</span><span class="s2">&quot;strategy&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">strategy_value</span>
+        <span class="n">optimizer_kwargs</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">placement</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">pop_size</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">optimizer_kwargs</span><span class="p">[</span><span class="s2">&quot;initializer&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">LHSInitializer</span><span class="p">(</span>
+                <span class="nb">max</span><span class="p">(</span><span class="mi">5</span> <span class="o">*</span> <span class="n">dim</span><span class="p">,</span> <span class="n">pop_size</span><span class="p">),</span> <span class="n">pop_size</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">max_fe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">optimizer_kwargs</span><span class="p">[</span><span class="s2">&quot;termination&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">max_fe_cond</span><span class="p">(</span><span class="n">max_fe</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">termination_given</span><span class="p">:</span>
+            <span class="n">optimizer_kwargs</span><span class="p">[</span><span class="s2">&quot;termination&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">termination</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">opt</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="o">**</span><span class="n">optimizer_kwargs</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">ConfigurationError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">))</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+    <span class="k">with</span> <span class="n">opt</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span>
+        <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">,</span>
+        <span class="n">evaluator</span><span class="o">=</span><span class="n">evaluator</span><span class="p">,</span>
+        <span class="n">history_channels</span><span class="o">=</span><span class="n">history_channels</span><span class="p">,</span>
+    <span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">verbose</span><span class="p">:</span>
+            <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">logging_generation</span><span class="p">)</span>
+        <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
 
 
 <span class="c1"># ---------------------------------------------------------------------------</span>
@@ -1229,7 +1342,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">max_fe</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">pop_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">history_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">history_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+    <span class="o">|</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span>
+    <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">evaluator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">termination</span><span class="p">:</span> <span class="n">Termination</span> <span class="o">|</span> <span class="n">TerminationCondition</span> <span class="o">|</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">_UNSET</span><span class="p">,</span>  <span class="c1"># type: ignore</span>
     <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Run surrogate-assisted minimization.</span>
@@ -1267,21 +1384,33 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        omitted, the library&#39;s bundled default preset resolves it (currently</span>
 <span class="sd">        individual-based).</span>
 <span class="sd">    preset : str, Path, dict, or None, optional</span>
-<span class="sd">        A preset (YAML file path or dict) providing default component</span>
-<span class="sd">        configuration. See :meth:`Optimizer.set_preset`. Components explicitly</span>
-<span class="sd">        passed via *algorithm*/*surrogate*/*strategy* still take precedence.</span>
+<span class="sd">        A preset (YAML file path or dict) providing component configuration.</span>
+<span class="sd">        See :func:`saealib.load_preset`. Passing a preset key</span>
+<span class="sd">        together with an explicit argument for the same part is an error.</span>
 <span class="sd">    max_fe : int or None</span>
-<span class="sd">        Maximum true function evaluations. If omitted, semantic defaults or the</span>
-<span class="sd">        ``200 * dim`` fallback are used.</span>
+<span class="sd">        Maximum true function evaluations, as the soft termination</span>
+<span class="sd">        ``max_fe(max_fe)``. Cannot be combined with ``termination`` or a</span>
+<span class="sd">        preset ``termination``.</span>
 <span class="sd">    pop_size : int or None</span>
-<span class="sd">        Population size. Semantic defaults from the configured composition are</span>
-<span class="sd">        used when omitted, with ``4 * dim`` as the fallback.</span>
+<span class="sd">        Population size. Uses an :class:`LHSInitializer` sized for the</span>
+<span class="sd">        population and authoritative archive when given.</span>
 <span class="sd">    seed : int or None</span>
-<span class="sd">        Random seed for :class:`LHSInitializer`.</span>
-<span class="sd">    history_channels : sequence of str or None</span>
+<span class="sd">        Random seed of the run&#39;s stream table.</span>
+<span class="sd">    history_channels : sequence of str, mapping, or None</span>
 <span class="sd">        Execution history channels to record. ``None`` keeps the default</span>
-<span class="sd">        summary history. Include ``&quot;evaluation&quot;`` to record every true</span>
-<span class="sd">        evaluation result.</span>
+<span class="sd">        summary history for the outermost optimization; ``()`` records nothing.</span>
+<span class="sd">        A sequence records the outermost optimization only. A mapping maps</span>
+<span class="sd">        optimization position strings (as shown by ``Optimizer.describe()``) or</span>
+<span class="sd">        ``re.compile(...)`` patterns matched against the whole position to</span>
+<span class="sd">        channel sequences; the first matching key wins, and a key no</span>
+<span class="sd">        optimization uses is an error listing the optimization positions.</span>
+<span class="sd">        Include ``&quot;evaluation&quot;`` to record every true evaluation result.</span>
+<span class="sd">    evaluator : Evaluator or None</span>
+<span class="sd">        Evaluator the run submits to. ``None`` uses a serial evaluator.</span>
+<span class="sd">    termination : Termination, TerminationCondition, callable, or None</span>
+<span class="sd">        Stopping condition. ``None`` means omitted, so the default stop</span>
+<span class="sd">        condition applies. Cannot be combined with ``max_fe`` or a preset</span>
+<span class="sd">        ``termination``.</span>
 <span class="sd">    verbose : bool</span>
 <span class="sd">        If ``False``, suppress per-generation log output. Default: ``True``.</span>
 
@@ -1311,6 +1440,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">verbose</span><span class="p">,</span>
         <span class="n">preset</span><span class="p">,</span>
         <span class="n">history_channels</span><span class="p">,</span>
+        <span class="n">evaluator</span><span class="p">,</span>
+        <span class="n">termination</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
@@ -1332,7 +1463,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">max_fe</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">pop_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">history_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">history_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+    <span class="o">|</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span>
+    <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">evaluator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">termination</span><span class="p">:</span> <span class="n">Termination</span> <span class="o">|</span> <span class="n">TerminationCondition</span> <span class="o">|</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">_UNSET</span><span class="p">,</span>  <span class="c1"># type: ignore</span>
     <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Run surrogate-assisted maximization.</span>
@@ -1374,21 +1509,33 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        omitted, the library&#39;s bundled default preset resolves it (currently</span>
 <span class="sd">        individual-based).</span>
 <span class="sd">    preset : str, Path, dict, or None, optional</span>
-<span class="sd">        A preset (YAML file path or dict) providing default component</span>
-<span class="sd">        configuration. See :meth:`Optimizer.set_preset`. Components explicitly</span>
-<span class="sd">        passed via *algorithm*/*surrogate*/*strategy* still take precedence.</span>
+<span class="sd">        A preset (YAML file path or dict) providing component configuration.</span>
+<span class="sd">        See :func:`saealib.load_preset`. Passing a preset key</span>
+<span class="sd">        together with an explicit argument for the same part is an error.</span>
 <span class="sd">    max_fe : int or None</span>
-<span class="sd">        Maximum true function evaluations. If omitted, semantic defaults or the</span>
-<span class="sd">        ``200 * dim`` fallback are used.</span>
+<span class="sd">        Maximum true function evaluations, as the soft termination</span>
+<span class="sd">        ``max_fe(max_fe)``. Cannot be combined with ``termination`` or a</span>
+<span class="sd">        preset ``termination``.</span>
 <span class="sd">    pop_size : int or None</span>
-<span class="sd">        Population size. Semantic defaults from the configured composition are</span>
-<span class="sd">        used when omitted, with ``4 * dim`` as the fallback.</span>
+<span class="sd">        Population size. Uses an :class:`LHSInitializer` sized for the</span>
+<span class="sd">        population and authoritative archive when given.</span>
 <span class="sd">    seed : int or None</span>
-<span class="sd">        Random seed for :class:`LHSInitializer`.</span>
-<span class="sd">    history_channels : sequence of str or None</span>
+<span class="sd">        Random seed of the run&#39;s stream table.</span>
+<span class="sd">    history_channels : sequence of str, mapping, or None</span>
 <span class="sd">        Execution history channels to record. ``None`` keeps the default</span>
-<span class="sd">        summary history. Include ``&quot;evaluation&quot;`` to record every true</span>
-<span class="sd">        evaluation result.</span>
+<span class="sd">        summary history for the outermost optimization; ``()`` records nothing.</span>
+<span class="sd">        A sequence records the outermost optimization only. A mapping maps</span>
+<span class="sd">        optimization position strings (as shown by ``Optimizer.describe()``) or</span>
+<span class="sd">        ``re.compile(...)`` patterns matched against the whole position to</span>
+<span class="sd">        channel sequences; the first matching key wins, and a key no</span>
+<span class="sd">        optimization uses is an error listing the optimization positions.</span>
+<span class="sd">        Include ``&quot;evaluation&quot;`` to record every true evaluation result.</span>
+<span class="sd">    evaluator : Evaluator or None</span>
+<span class="sd">        Evaluator the run submits to. ``None`` uses a serial evaluator.</span>
+<span class="sd">    termination : Termination, TerminationCondition, callable, or None</span>
+<span class="sd">        Stopping condition. ``None`` means omitted, so the default stop</span>
+<span class="sd">        condition applies. Cannot be combined with ``max_fe`` or a preset</span>
+<span class="sd">        ``termination``.</span>
 <span class="sd">    verbose : bool</span>
 <span class="sd">        If ``False``, suppress per-generation log output. Default: ``True``.</span>
 
@@ -1418,6 +1565,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">verbose</span><span class="p">,</span>
         <span class="n">preset</span><span class="p">,</span>
         <span class="n">history_channels</span><span class="p">,</span>
+        <span class="n">evaluator</span><span class="p">,</span>
+        <span class="n">termination</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 </pre></div>

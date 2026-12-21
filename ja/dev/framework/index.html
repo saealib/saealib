@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Framework &#8212; saealib 0.1.1.dev73+g176274b1d ドキュメント</title>
+    <title>Framework &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3314f0ab"></script>
+    <script src="../_static/documentation_options.js?v=b586e378"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -485,10 +485,6 @@
   <p class="bd-links__title" role="heading" aria-level="1">セクションナビゲーション</p>
   <div class="bd-toc-item navbar-nav"><ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="component.html">Component</a></li>
-<li class="toctree-l1"><a class="reference internal" href="contract.html">ComponentContract</a></li>
-<li class="toctree-l1"><a class="reference internal" href="specs.html">Specs</a></li>
-<li class="toctree-l1"><a class="reference internal" href="graph.html">Graph</a></li>
-<li class="toctree-l1"><a class="reference internal" href="compiler.html">Compiler</a></li>
 <li class="toctree-l1"><a class="reference internal" href="runtime.html">Runtime</a></li>
 <li class="toctree-l1"><a class="reference internal" href="extensions.html">フレームワークを拡張する</a></li>
 </ul>
@@ -550,14 +546,14 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="framework">
 <h1>Framework<a class="headerlink" href="#framework" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>saealibのフレームワークはComponentの契約をComponentGraphに配置し、Compilerが検証済みのExecutablePlanへ変換するための実行基盤を提供します。
-契約構造と実行フローは別の関係として扱います。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>saealibのフレームワークは、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>のコンポーネントツリーから実行を作り、<code class="docutils literal notranslate"><span class="pre">Runtime</span></code>で進めます。
+コンポーネントは子を通常の属性として保持し、ランタイムが各コンポーネントに乱数ストリームと問題を結び付け、構成を準備し、ステップ間のコミットポイントで要求された変更を適用します。</p>
 <section id="id1">
 <h2>概念ページ<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p>Componentは<code class="docutils literal notranslate"><span class="pre">contract()</span></code>で静的な契約を返します。
-ComponentContractは、Componentが保持するコンポーネントの契約包含と必要な能力を記述するもので、Componentの継承階層を表すものではありません。
-<code class="docutils literal notranslate"><span class="pre">PortSpec</span></code>、<code class="docutils literal notranslate"><span class="pre">DataSpec</span></code>、<code class="docutils literal notranslate"><span class="pre">StateContract</span></code>は契約を構成する宣言的な値であり、Componentサブクラスではありません。</p>
-<p>次のページで、拡張時に必要な概念を分担して説明します。</p>
+<p>コンポーネントは<code class="docutils literal notranslate"><span class="pre">Component</span></code>を継承し、基底クラスのロールメソッドを実装します。
+<code class="docutils literal notranslate"><span class="pre">rng</span></code>、<code class="docutils literal notranslate"><span class="pre">problem</span></code>、<code class="docutils literal notranslate"><span class="pre">pending</span></code>は予約済み属性で、実行が供給します。
+ランタイムは1ステップずつ実行し、<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>の観測を公開し、次のコミットポイント向けに登録されたコマンド、コントローラー、遷移を評価します。</p>
+<p>次のページで、拡張時に必要な概念を責務ごとに説明します。</p>
 <div class="sd-container-fluid sd-sphinx-override sd-mb-4 docutils">
 <div class="sd-row sd-row-cols-1 sd-row-cols-xs-1 sd-row-cols-sm-2 sd-row-cols-md-2 sd-row-cols-lg-3 sd-g-3 sd-g-xs-3 sd-g-sm-3 sd-g-md-3 sd-g-lg-3 docutils">
 <div class="sd-col sd-d-flex-row docutils">
@@ -565,7 +561,7 @@ ComponentContractは、Componentが保持するコンポーネントの契約包
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-puzzle-piece sd-mr-1"></span> Component</div>
-<p class="sd-card-text">Component Protocol、<code class="docutils literal notranslate"><span class="pre">contract()</span></code>、PartSpecの関係。</p>
+<p class="sd-card-text">コンポーネント基底クラス、ロール、実行時パラメータ、保留中の変更。</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="component.html"><span class="doc">Component</span></a></div>
 </div>
@@ -573,44 +569,8 @@ ComponentContractは、Componentが保持するコンポーネントの契約包
 <div class="sd-card sd-sphinx-override sd-w-100 sd-shadow-sm sd-card-hover docutils">
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
-<span class="fa fa-file-signature sd-mr-1"></span> ComponentContract</div>
-<p class="sd-card-text">契約の構成要素と不変条件。</p>
-</div>
-<a class="sd-stretched-link sd-hide-link-text reference internal" href="contract.html"><span class="doc">ComponentContract</span></a></div>
-</div>
-<div class="sd-col sd-d-flex-row docutils">
-<div class="sd-card sd-sphinx-override sd-w-100 sd-shadow-sm sd-card-hover docutils">
-<div class="sd-card-body docutils">
-<div class="sd-card-title sd-font-weight-bold docutils">
-<span class="fa fa-plug sd-mr-1"></span> Specs</div>
-<p class="sd-card-text">ポート、データ、サービス、互換性を表す宣言的な値</p>
-</div>
-<a class="sd-stretched-link sd-hide-link-text reference internal" href="specs.html"><span class="doc">Specs</span></a></div>
-</div>
-<div class="sd-col sd-d-flex-row docutils">
-<div class="sd-card sd-sphinx-override sd-w-100 sd-shadow-sm sd-card-hover docutils">
-<div class="sd-card-body docutils">
-<div class="sd-card-title sd-font-weight-bold docutils">
-<span class="fa fa-diagram-project sd-mr-1"></span> Graph</div>
-<p class="sd-card-text">ノード、エッジ、状態バインディング、構造化領域。</p>
-</div>
-<a class="sd-stretched-link sd-hide-link-text reference internal" href="graph.html"><span class="doc">Graph</span></a></div>
-</div>
-<div class="sd-col sd-d-flex-row docutils">
-<div class="sd-card sd-sphinx-override sd-w-100 sd-shadow-sm sd-card-hover docutils">
-<div class="sd-card-body docutils">
-<div class="sd-card-title sd-font-weight-bold docutils">
-<span class="fa fa-gears sd-mr-1"></span> Compiler</div>
-<p class="sd-card-text">検証、解決、診断、ExecutablePlan。</p>
-</div>
-<a class="sd-stretched-link sd-hide-link-text reference internal" href="compiler.html"><span class="doc">Compiler</span></a></div>
-</div>
-<div class="sd-col sd-d-flex-row docutils">
-<div class="sd-card sd-sphinx-override sd-w-100 sd-shadow-sm sd-card-hover docutils">
-<div class="sd-card-body docutils">
-<div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-microchip sd-mr-1"></span> Runtime</div>
-<p class="sd-card-text">ExecutablePlanの実行、状態適用、再開、非同期待機。</p>
+<p class="sd-card-text">Runtimeのステップ、観測、コールバック、コントローラー、コミットコマンド。</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="runtime.html"><span class="doc">Runtime</span></a></div>
 </div>
@@ -618,8 +578,17 @@ ComponentContractは、Componentが保持するコンポーネントの契約包
 <div class="sd-card sd-sphinx-override sd-w-100 sd-shadow-sm sd-card-hover docutils">
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
+<span class="fa fa-gear sd-mr-1"></span> 拡張</div>
+<p class="sd-card-text">独自コンポーネント、コマンド、遷移の実装方法。</p>
+</div>
+<a class="sd-stretched-link sd-hide-link-text reference internal" href="extensions.html"><span class="doc">フレームワークを拡張する</span></a></div>
+</div>
+<div class="sd-col sd-d-flex-row docutils">
+<div class="sd-card sd-sphinx-override sd-w-100 sd-shadow-sm sd-card-hover docutils">
+<div class="sd-card-body docutils">
+<div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-square-root-variable sd-mr-1"></span> SearchSpace</div>
-<p class="sd-card-text">候補表現、サービス、RepresentationSpecの境界。</p>
+<p class="sd-card-text">候補表現、サービス、FeatureEncoderの境界。</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="../concepts/problem_and_ranking/search_space.html"><span class="doc">SearchSpace</span></a></div>
 </div>
@@ -637,7 +606,7 @@ ComponentContractは、Componentが保持するコンポーネントの契約包
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-database sd-mr-1"></span> OptimizationState</div>
-<p class="sd-card-text">Stage互換状態とgraph-native状態の所有境界。</p>
+<p class="sd-card-text">各ステップで公開される観測と確認に必要な値。</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="../concepts/observation_and_state/optimization_state.html"><span class="doc">OptimizationState</span></a></div>
 </div>
@@ -646,14 +615,15 @@ ComponentContractは、Componentが保持するコンポーネントの契約包
 </section>
 <section id="id2">
 <h2>実行フロー<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p>Runtime上の関係は<code class="docutils literal notranslate"><span class="pre">Component</span> <span class="pre">→</span> <span class="pre">ComponentNode</span> <span class="pre">→</span> <span class="pre">ComponentGraph</span> <span class="pre">→</span> <span class="pre">Compiler</span> <span class="pre">→</span> <span class="pre">ExecutablePlan</span> <span class="pre">→</span> <span class="pre">ExecutionRuntime</span></code>です。
-この流れは契約ツリーとは別であり、ComponentContractが実行順序を直接表すことはありません。</p>
-<p>詳細な状態境界は<a class="reference internal" href="../concepts/observation_and_state/optimization_state.html"><span class="std std-doc">OptimizationState</span></a>と<a class="reference internal" href="runtime.html"><span class="std std-doc">Runtime</span></a>で、候補表現と観測の境界は<a class="reference internal" href="../concepts/problem_and_ranking/search_space.html"><span class="std std-doc">SearchSpace</span></a>と<a class="reference internal" href="../concepts/observation_and_state/feedback.html"><span class="std std-doc">Feedback</span></a>で説明します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime()</span></code>はオプティマイザーをコピーして準備し、省略されたコンポーネントを補完して<code class="docutils literal notranslate"><span class="pre">Runtime</span></code>を返します。
+各<code class="docutils literal notranslate"><span class="pre">step()</span></code>は1回の提案と評価のサイクルを進めます。<code class="docutils literal notranslate"><span class="pre">iterate()</span></code>は前進する各観測を返し、<code class="docutils literal notranslate"><span class="pre">run()</span></code>は終了まで進め、<code class="docutils literal notranslate"><span class="pre">result()</span></code>は<code class="docutils literal notranslate"><span class="pre">Result</span></code>を返します。
+ステップ間のコミットポイントは、パラメータ書き込み、コンポーネント置換、コントローラー、置換時の遷移を適用し、構成が変わればバインディングバージョンを公開します。</p>
+<p>状態境界は<a class="reference internal" href="../concepts/observation_and_state/optimization_state.html"><span class="std std-doc">OptimizationState</span></a>と<a class="reference internal" href="runtime.html"><span class="std std-doc">Runtime</span></a>で、候補表現と観測の境界は<a class="reference internal" href="../concepts/problem_and_ranking/search_space.html"><span class="std std-doc">SearchSpace</span></a>と<a class="reference internal" href="../concepts/observation_and_state/feedback.html"><span class="std std-doc">Feedback</span></a>で説明します。</p>
 </section>
 <section id="id3">
 <h2>拡張経路<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p>既存のビルトインコンポーネントの振る舞いだけを差し替える場合は、対応する拡張ページを選びます。
-新しい契約、候補表現、Graph接続、Compilerルール、Runtimeの意味論が必要な場合は<a class="reference internal" href="extensions.html"><span class="std std-doc">フレームワーク拡張</span></a>を参照してください。
+<p>既存の組み込みコンポーネントの振る舞いだけを差し替える場合は、対応する概念ページを選びます。
+新しいロールの振る舞い、コンポーネント、探索空間、コントローラー、遷移が必要な場合は<a class="reference internal" href="extensions.html"><span class="std std-doc">フレームワーク拡張</span></a>を参照してください。
 公開型のimport経路は<a class="reference internal" href="../api/index.html"><span class="std std-doc">APIリファレンス</span></a>で確認します。</p>
 <div class="toctree-wrapper compound">
 </div>

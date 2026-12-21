@@ -76,11 +76,11 @@ from saealib import (
     SklearnGPRSurrogate,
     LowerConfidenceBound,
 )
-from saealib.operators.crossover import CrossoverBLXAlpha
-from saealib.operators.mutation import MutationUniform
-from saealib.operators.selection import SequentialSelection, TruncationSelection
+from saealib.crossover import CrossoverBLXAlpha
+from saealib.mutation import MutationUniform
+from saealib.selection import SequentialSelection, TruncationSelection
 from saealib.surrogate import GlobalSurrogateManager
-from saealib.termination import Termination, max_fe
+from saealib.termination import max_fe
 
 
 def sphere(x: np.ndarray) -> float:
@@ -98,15 +98,17 @@ algorithm = GA(
 surrogate_manager = GlobalSurrogateManager(SklearnGPRSurrogate())
 strategy = IndividualBasedStrategy(evaluation_ratio=0.2)
 
-opt = (
-    Optimizer(problem)
-    .set_algorithm(algorithm)
-    .set_surrogate_manager(surrogate_manager)
-    .set_acquisition(LowerConfidenceBound(kappa=2.0))
-    .set_strategy(strategy)
-    .set_termination(Termination(max_fe(200)))
+opt = Optimizer(
+    problem,
+    algorithm=algorithm,
+    surrogate=surrogate_manager,
+    acquisition=LowerConfidenceBound(kappa=2.0),
+    strategy=strategy,
+    termination=max_fe(200),
 )
-ctx = opt.run()
+with opt.create_runtime(seed=0) as runtime:
+    runtime.run()
+    result = runtime.result()
 ```
 
 ## Differences from the source
@@ -125,7 +127,7 @@ saealib's default (`kappa=2.0`, fixed regardless of $t$) does not follow this sc
 **κ (exploration–exploitation trade-off)**: Adjusted via `LowerConfidenceBound(kappa=...)`. The default is `2.0`.
 
 **β_t schedule**: Pass `beta_schedule=gp_ucb_beta_schedule(domain_size, delta)` to reproduce the $\beta_t$ formula from "Differences from the source" above instead of a fixed `kappa`; `domain_size` is the cardinality $|D|$ of a finite decision set, not a discretization-count proxy for saealib's continuous search space (see below).
-`t = ctx.decision_count + 1` -- the number of genuinely new evaluation plans the runtime has confirmed so far (synchronous or async), plus one for the decision about to be made.
+`t = decision_count + 1` -- the number of genuinely new evaluation plans the runtime has confirmed so far (synchronous or async), plus one for the decision about to be made.
 One confirmed plan is one decision regardless of how many candidates it evaluates, so under the `GA` + `evaluation_ratio` configuration in this page's own example, `t` is not the paper's per-observation round index whenever `evaluation_ratio` selects more than one candidate per generation.
 `t` matches the paper's round index only when every confirmed plan evaluates exactly one candidate (synchronous execution, one true evaluation per decision) -- but a matching `t` alone does not reproduce the cited regret bound.
 Theorem 1 assumes exhaustively optimizing $\mu_{t-1}(x) + \sqrt{\beta_t}\,\sigma_{t-1}(x)$ over an actual finite set $D$; saealib's `GA`-generated candidate pool only approximates this argmax over a resampled subset each generation, and passing an integer to `gp_ucb_beta_schedule(domain_size=...)` does not turn the continuous search space into that finite $D$ -- it only substitutes a number into the formula.

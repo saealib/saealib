@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>GP-UCB (Gaussian Process Upper Confidence Bound) &#8212; saealib 0.1.1.dev73+g176274b1d documentation</title>
+    <title>GP-UCB (Gaussian Process Upper Confidence Bound) &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=aa0e4b05"></script>
+    <script src="../_static/documentation_options.js?v=2c9c58d6"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1078,11 +1078,11 @@ Therefore, <code class="docutils literal notranslate"><span class="pre">LowerCon
     <span class="n">SklearnGPRSurrogate</span><span class="p">,</span>
     <span class="n">LowerConfidenceBound</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverBLXAlpha</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">SequentialSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverBLXAlpha</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">SequentialSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">GlobalSurrogateManager</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">max_fe</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">max_fe</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">sphere</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
@@ -1100,15 +1100,17 @@ Therefore, <code class="docutils literal notranslate"><span class="pre">LowerCon
 <span class="n">surrogate_manager</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span><span class="n">SklearnGPRSurrogate</span><span class="p">())</span>
 <span class="n">strategy</span> <span class="o">=</span> <span class="n">IndividualBasedStrategy</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
 
-<span class="n">opt</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_algorithm</span><span class="p">(</span><span class="n">algorithm</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_surrogate_manager</span><span class="p">(</span><span class="n">surrogate_manager</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_acquisition</span><span class="p">(</span><span class="n">LowerConfidenceBound</span><span class="p">(</span><span class="n">kappa</span><span class="o">=</span><span class="mf">2.0</span><span class="p">))</span>
-    <span class="o">.</span><span class="n">set_strategy</span><span class="p">(</span><span class="n">strategy</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">)))</span>
+<span class="n">opt</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
+    <span class="n">surrogate</span><span class="o">=</span><span class="n">surrogate_manager</span><span class="p">,</span>
+    <span class="n">acquisition</span><span class="o">=</span><span class="n">LowerConfidenceBound</span><span class="p">(</span><span class="n">kappa</span><span class="o">=</span><span class="mf">2.0</span><span class="p">),</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span>
 <span class="p">)</span>
-<span class="n">ctx</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="k">with</span> <span class="n">opt</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
 </pre></div>
 </div>
 </section>
@@ -1125,7 +1127,7 @@ saealib’s default (<code class="docutils literal notranslate"><span class="pre
 <h2>Parameters and variants<a class="headerlink" href="#parameters-and-variants" title="Link to this heading">#</a></h2>
 <p><strong>κ (exploration–exploitation trade-off)</strong>: Adjusted via <code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound(kappa=...)</span></code>. The default is <code class="docutils literal notranslate"><span class="pre">2.0</span></code>.</p>
 <p><strong>β_t schedule</strong>: Pass <code class="docutils literal notranslate"><span class="pre">beta_schedule=gp_ucb_beta_schedule(domain_size,</span> <span class="pre">delta)</span></code> to reproduce the <span class="math notranslate nohighlight">\(\beta_t\)</span> formula from “Differences from the source” above instead of a fixed <code class="docutils literal notranslate"><span class="pre">kappa</span></code>; <code class="docutils literal notranslate"><span class="pre">domain_size</span></code> is the cardinality <span class="math notranslate nohighlight">\(|D|\)</span> of a finite decision set, not a discretization-count proxy for saealib’s continuous search space (see below).
-<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">ctx.decision_count</span> <span class="pre">+</span> <span class="pre">1</span></code> – the number of genuinely new evaluation plans the runtime has confirmed so far (synchronous or async), plus one for the decision about to be made.
+<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">decision_count</span> <span class="pre">+</span> <span class="pre">1</span></code> – the number of genuinely new evaluation plans the runtime has confirmed so far (synchronous or async), plus one for the decision about to be made.
 One confirmed plan is one decision regardless of how many candidates it evaluates, so under the <code class="docutils literal notranslate"><span class="pre">GA</span></code> + <code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code> configuration in this page’s own example, <code class="docutils literal notranslate"><span class="pre">t</span></code> is not the paper’s per-observation round index whenever <code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code> selects more than one candidate per generation.
 <code class="docutils literal notranslate"><span class="pre">t</span></code> matches the paper’s round index only when every confirmed plan evaluates exactly one candidate (synchronous execution, one true evaluation per decision) – but a matching <code class="docutils literal notranslate"><span class="pre">t</span></code> alone does not reproduce the cited regret bound.
 Theorem 1 assumes exhaustively optimizing <span class="math notranslate nohighlight">\(\mu_{t-1}(x) + \sqrt{\beta_t}\,\sigma_{t-1}(x)\)</span> over an actual finite set <span class="math notranslate nohighlight">\(D\)</span>; saealib’s <code class="docutils literal notranslate"><span class="pre">GA</span></code>-generated candidate pool only approximates this argmax over a resampled subset each generation, and passing an integer to <code class="docutils literal notranslate"><span class="pre">gp_ucb_beta_schedule(domain_size=...)</span></code> does not turn the continuous search space into that finite <span class="math notranslate nohighlight">\(D\)</span> – it only substitutes a number into the formula.

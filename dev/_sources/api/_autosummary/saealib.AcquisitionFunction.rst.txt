@@ -16,9 +16,13 @@
 
 
    ~AcquisitionFunction.__init__
-   ~AcquisitionFunction.contract
+   ~AcquisitionFunction.branch
+   ~AcquisitionFunction.check_problem
    ~AcquisitionFunction.evaluate
    ~AcquisitionFunction.prepare
+   ~AcquisitionFunction.set_params
+   ~AcquisitionFunction.solve
+   ~AcquisitionFunction.take
 
 
 
@@ -31,13 +35,25 @@
 .. automethod:: saealib.AcquisitionFunction.__init__
 
 
-.. automethod:: saealib.AcquisitionFunction.contract
+.. automethod:: saealib.AcquisitionFunction.branch
+
+
+.. automethod:: saealib.AcquisitionFunction.check_problem
 
 
 .. automethod:: saealib.AcquisitionFunction.evaluate
 
 
 .. automethod:: saealib.AcquisitionFunction.prepare
+
+
+.. automethod:: saealib.AcquisitionFunction.set_params
+
+
+.. automethod:: saealib.AcquisitionFunction.solve
+
+
+.. automethod:: saealib.AcquisitionFunction.take
 
 
 

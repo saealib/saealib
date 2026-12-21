@@ -1,0 +1,31 @@
+﻿saealib.EvaluationOutcome
+=========================
+
+.. currentmodule:: saealib
+
+.. autoclass:: EvaluationOutcome
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~EvaluationOutcome.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.EvaluationOutcome.__init__
+
+
+

@@ -16,8 +16,12 @@
 
 
    ~TopKBipartitionSet.__init__
+   ~TopKBipartitionSet.branch
    ~TopKBipartitionSet.build
-   ~TopKBipartitionSet.contract
+   ~TopKBipartitionSet.check_problem
+   ~TopKBipartitionSet.set_params
+   ~TopKBipartitionSet.solve
+   ~TopKBipartitionSet.take
 
 
 
@@ -30,10 +34,22 @@
 .. automethod:: saealib.TopKBipartitionSet.__init__
 
 
+.. automethod:: saealib.TopKBipartitionSet.branch
+
+
 .. automethod:: saealib.TopKBipartitionSet.build
 
 
-.. automethod:: saealib.TopKBipartitionSet.contract
+.. automethod:: saealib.TopKBipartitionSet.check_problem
+
+
+.. automethod:: saealib.TopKBipartitionSet.set_params
+
+
+.. automethod:: saealib.TopKBipartitionSet.solve
+
+
+.. automethod:: saealib.TopKBipartitionSet.take
 
 
 

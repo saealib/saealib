@@ -1,0 +1,31 @@
+﻿saealib.EvaluateRequest
+=======================
+
+.. currentmodule:: saealib
+
+.. autoclass:: EvaluateRequest
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~EvaluateRequest.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.EvaluateRequest.__init__
+
+
+

@@ -82,6 +82,16 @@ class _LimitedScripted(ScriptedEvaluator):
         return self._test_limits
 
 
+class _Clock:
+    """Monotonic clock whose value a test advances explicitly."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
 def _drive(runtime: _Runtime) -> list[StepStatus]:
     statuses: list[StepStatus] = []
     for _ in range(80):
@@ -97,7 +107,6 @@ def _settle(runtime: _Runtime) -> StepStatus:
         status = runtime.step()
         if status is not StepStatus.WAITING:
             return status
-        time.sleep(0.002)
     raise AssertionError("the trial stayed open")
 
 
@@ -250,24 +259,28 @@ def test_async_evaluator_alone_runs_four_at_once_and_matches_serial() -> None:
     active = {"now": 0, "peak": 0}
     lock = threading.Lock()
 
-    def objective(x: Any) -> float:
-        with lock:
-            active["now"] += 1
-            active["peak"] = max(active["peak"], active["now"])
-        try:
-            time.sleep(0.02)
-            return float(np.sum(np.asarray(x, dtype=float) ** 2))
-        finally:
-            with lock:
-                active["now"] -= 1
-
-    problem = _row_problem(objective)
-
-    def run(evaluator: Evaluator) -> Any:
+    def run(evaluator: Evaluator, barrier: threading.Barrier | None = None) -> Any:
         active["now"] = 0
         active["peak"] = 0
+        calls = {"n": 0}
+
+        def objective(x: Any) -> float:
+            with lock:
+                active["now"] += 1
+                active["peak"] = max(active["peak"], active["now"])
+                calls["n"] += 1
+                number = calls["n"]
+            try:
+                if barrier is not None and number <= 4:
+                    barrier.wait()
+                return float(np.sum(np.asarray(x, dtype=float) ** 2))
+            finally:
+                with lock:
+                    active["now"] -= 1
+
+        run_problem = _row_problem(objective)
         root = _direct_root(n=4, archive=8)
-        runtime = _Runtime(root, problem, evaluator, seed=11)
+        runtime = _Runtime(root, run_problem, evaluator, seed=11)
         try:
             runtime.run()
             observation = runtime.optimization.observation
@@ -285,8 +298,9 @@ def test_async_evaluator_alone_runs_four_at_once_and_matches_serial() -> None:
 
     serial_obs, serial_x, serial_f = run(SerialEvaluator())
     evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=4)
+    barrier = threading.Barrier(4, timeout=5.0)
     try:
-        _, async_x, async_f = run(evaluator)
+        _, async_x, async_f = run(evaluator, barrier)
     finally:
         evaluator.close()
     assert active["peak"] == 4
@@ -299,16 +313,22 @@ def test_async_evaluator_alone_runs_four_at_once_and_matches_serial() -> None:
 
 
 @allows_skipped_evaluation
-def test_timeout_starts_when_work_starts_and_waiting_work_never_times_out() -> None:
+def test_timeout_starts_when_work_starts_and_waiting_work_never_times_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = _Clock()
+    monkeypatch.setattr(time, "monotonic", clock)
     calls = {"n": 0}
     lock = threading.Lock()
-    delays = {1: 0.12, 2: 0.03, 3: 0.04, 4: 0.01}
+    started = [threading.Event() for _ in range(4)]
+    release = [threading.Event() for _ in range(4)]
 
     def objective(x: Any) -> float:
         with lock:
-            calls["n"] += 1
             number = calls["n"]
-        time.sleep(delays.get(number, 0.01))
+            calls["n"] += 1
+        started[number].set()
+        release[number].wait(5.0)
         return float(np.sum(np.asarray(x, dtype=float) ** 2))
 
     problem = _row_problem(objective)
@@ -322,15 +342,25 @@ def test_timeout_starts_when_work_starts_and_waiting_work_never_times_out() -> N
     root = _optimizer(Strategy(n=4, plan_factory=_one_row_requests), max_gen(1))
     runtime = _Runtime(root, problem, evaluator, seed=5)
     try:
-        start = time.perf_counter()
+        runtime.step()
+        assert started[0].wait(5.0)
+        assert started[1].wait(5.0)
+        clock.now = 0.04
+        release[1].set()
+        assert started[2].wait(5.0)
+        runtime.step()
+        clock.now = 0.08
+        release[2].set()
+        assert started[3].wait(5.0)
+        release[3].set()
         status = _settle(runtime)
-        elapsed = time.perf_counter() - start
         assert status is StepStatus.ADVANCED
-        assert elapsed < 1.0
         observation = runtime.optimization.observation
         assert len(observation.archive) == 3
         assert calls["n"] == 4
     finally:
+        for event in release:
+            event.set()
         runtime.close()
         evaluator.close()
 
@@ -350,27 +380,32 @@ def _one_row_requests(strategy: Strategy, offspring: Any) -> Any:
 
 
 @allows_skipped_evaluation
-def test_one_hung_slot_still_computes_waiting_work() -> None:
+def test_one_hung_slot_still_computes_waiting_work(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = _Clock()
+    monkeypatch.setattr(time, "monotonic", clock)
     calls = {"n": 0}
     completed = {"n": 0}
     active = {"now": 0, "peak": 0}
     lock = threading.Lock()
-    hung = threading.Event()
+    started = [threading.Event() for _ in range(8)]
+    release = [threading.Event() for _ in range(8)]
 
     def objective(x: Any) -> float:
         with lock:
-            calls["n"] += 1
             number = calls["n"]
+            calls["n"] += 1
             active["now"] += 1
             active["peak"] = max(active["peak"], active["now"])
         try:
-            if number == 1:
-                hung.wait(2.0)
-                return 0.0
-            time.sleep(0.03)
-            with lock:
-                completed["n"] += 1
-            return float(np.sum(np.asarray(x, dtype=float) ** 2))
+            started[number].set()
+            release[number].wait(5.0)
+            if number != 0:
+                with lock:
+                    completed["n"] += 1
+                return float(np.sum(np.asarray(x, dtype=float) ** 2))
+            return 0.0
         finally:
             with lock:
                 active["now"] -= 1
@@ -386,31 +421,50 @@ def test_one_hung_slot_still_computes_waiting_work() -> None:
     root = _optimizer(Strategy(n=8, plan_factory=_one_row_requests), max_gen(1))
     runtime = _Runtime(root, problem, evaluator, seed=7)
     try:
-        start = time.perf_counter()
+        runtime.step()
+        for index in range(4):
+            assert started[index].wait(5.0)
+        clock.now = 0.03
+        for index in range(1, 4):
+            release[index].set()
+        for index in range(4, 7):
+            assert started[index].wait(5.0)
+        assert runtime.step() is StepStatus.WAITING
+        clock.now = 0.06
+        for index in range(4, 7):
+            release[index].set()
+        assert started[7].wait(5.0)
+        release[7].set()
         status = _settle(runtime)
         assert status is StepStatus.ADVANCED
-        assert time.perf_counter() - start < 1.0
         assert completed["n"] == 7
         assert active["peak"] <= 4
         assert len(runtime.optimization.observation.archive) == 7
     finally:
-        hung.set()
+        for event in release:
+            event.set()
         runtime.close()
         evaluator.close()
 
 
 @allows_skipped_evaluation
-def test_all_hung_slots_stop_the_run_also_when_skipping() -> None:
+def test_all_hung_slots_stop_the_run_also_when_skipping(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = _Clock()
+    monkeypatch.setattr(time, "monotonic", clock)
     calls = {"n": 0}
     lock = threading.Lock()
     hung = threading.Event()
+    started = [threading.Event() for _ in range(4)]
 
     def objective(x: Any) -> float:
         with lock:
             calls["n"] += 1
             number = calls["n"]
         if number <= 4:
-            hung.wait(2.0)
+            started[number - 1].set()
+            hung.wait(5.0)
         return float(np.sum(np.asarray(x, dtype=float) ** 2))
 
     problem = _row_problem(objective)
@@ -424,18 +478,27 @@ def test_all_hung_slots_stop_the_run_also_when_skipping() -> None:
     root = _optimizer(Strategy(n=8, plan_factory=_one_row_requests), max_gen(1))
     runtime = _Runtime(root, problem, evaluator, seed=9)
     try:
-        start = time.perf_counter()
+        runtime.step()
+        for event in started:
+            assert event.wait(5.0)
+        clock.now = 0.06
         with pytest.raises(RuntimeError, match="worker slot"):
             for _ in range(100):
                 status = runtime.step()
                 if status is StepStatus.ADVANCED:
                     break
-                time.sleep(0.002)
-        assert time.perf_counter() - start < 1.5
         assert not runtime.fatal
         assert not runtime.ledger.fatal
+        with evaluator._condition:
+            workers = [
+                job.thread
+                for job in evaluator._active.values()
+                if job.thread is not None
+            ]
         hung.set()
-        time.sleep(0.05)
+        for worker in workers:
+            worker.join(5.0)
+            assert not worker.is_alive()
         assert _settle(runtime) in {StepStatus.ADVANCED, StepStatus.FINISHED}
     finally:
         hung.set()
@@ -444,8 +507,12 @@ def test_all_hung_slots_stop_the_run_also_when_skipping() -> None:
 
 
 def test_close_and_interpreter_exit_do_not_wait_for_detached_hung_work() -> None:
+    started = threading.Event()
+    release = threading.Event()
+
     def slow(x: Any) -> float:
-        time.sleep(0.2)
+        started.set()
+        release.wait(5.0)
         return float(np.sum(np.asarray(x, dtype=float) ** 2))
 
     evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=1)
@@ -455,33 +522,59 @@ def test_close_and_interpreter_exit_do_not_wait_for_detached_hung_work() -> None
         DenseVectorBatch(np.asarray([[0.5, 0.5]])),
     )
     handle = evaluator.submit(request, _row_problem(slow))
-    time.sleep(0.03)
-    start = time.perf_counter()
-    evaluator.close()
-    elapsed = time.perf_counter() - start
-    assert elapsed >= 0.1
+    assert started.wait(5.0)
     assert handle.started_at is not None
+    worker = handle.backend_token.thread
+    assert worker is not None
+    joined = threading.Event()
+    original_join = worker.join
+
+    def tracked_join(*args: Any, **kwargs: Any) -> None:
+        joined.set()
+        original_join(*args, **kwargs)
+
+    worker.join = tracked_join  # type: ignore[method-assign]
+    close_thread = threading.Thread(target=evaluator.close)
+    close_thread.start()
+    try:
+        assert joined.wait(5.0)
+        assert close_thread.is_alive()
+    finally:
+        release.set()
+    close_thread.join(5.0)
+    assert not close_thread.is_alive()
+
+    hung_started = threading.Event()
+    hung_release = threading.Event()
+    expired = {"value": False}
+
+    def hung(x: Any) -> float:
+        hung_started.set()
+        expired["value"] = not hung_release.wait(5.0)
+        return 0.0
 
     hung_evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=1)
-    hung_handle = hung_evaluator.submit(
-        request, _row_problem(lambda x: time.sleep(30) or 0.0)
-    )
-    while hung_handle.started_at is None:
-        time.sleep(0.001)
-    assert hung_evaluator.detach(hung_handle)
-    start = time.perf_counter()
-    hung_evaluator.close()
-    assert time.perf_counter() - start < 0.2
+    try:
+        hung_handle = hung_evaluator.submit(request, _row_problem(hung))
+        assert hung_started.wait(5.0)
+        assert hung_handle.started_at is not None
+        assert hung_evaluator.detach(hung_handle)
+        hung_evaluator.close()
+        assert not expired["value"]
+    finally:
+        hung_release.set()
+        hung_evaluator.close()
 
     script = (
-        "import time, threading, numpy as np\n"
+        "import threading, numpy as np\n"
         "from saealib import AsyncEvaluator, Problem, SerialEvaluator\n"
         "from saealib.evaluators import EvaluationRequest\n"
         "from saealib.population.genome import DenseVectorBatch\n"
         "started = threading.Event()\n"
+        "release = threading.Event()\n"
         "def f(x):\n"
         "    started.set()\n"
-        "    time.sleep(30.0)\n"
+        "    release.wait()\n"
         "    return 0.0\n"
         "p = Problem(\n"
         "    func=f, dim=2, n_obj=1, direction=np.array([-1.0]),\n"
@@ -493,13 +586,12 @@ def test_close_and_interpreter_exit_do_not_wait_for_detached_hung_work() -> None
         "    DenseVectorBatch(np.array([[0.5, 0.5]])),\n"
         ")\n"
         "h = ev.submit(req, p)\n"
-        "assert started.wait(2.0)\n"
+        "assert started.wait(5.0)\n"
         "assert ev.detach(h)\n"
         "ev.close()\n"
+        "assert not release.is_set()\n"
     )
-    start = time.perf_counter()
-    subprocess.run([sys.executable, "-c", script], timeout=8, check=True)
-    assert time.perf_counter() - start < 4.0
+    subprocess.run([sys.executable, "-c", script], timeout=10, check=True)
 
 
 def test_final_failure_raises_the_original_object_or_evaluation_error() -> None:
@@ -522,7 +614,7 @@ def test_final_failure_raises_the_original_object_or_evaluation_error() -> None:
         )
         try:
             with pytest.raises(RuntimeError) as raised:
-                runtime.step()
+                _settle(runtime)
             assert raised.value is failure
         finally:
             runtime.close()
@@ -546,14 +638,20 @@ def test_final_failure_raises_the_original_object_or_evaluation_error() -> None:
         runtime.close()
 
 
-def test_timeout_is_retried_then_raises_timeout_error() -> None:
+def test_timeout_is_retried_then_raises_timeout_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = _Clock()
+    monkeypatch.setattr(time, "monotonic", clock)
     calls = {"n": 0}
     lock = threading.Lock()
+    release = threading.Event()
 
     def objective(x: Any) -> float:
         with lock:
             calls["n"] += 1
-        time.sleep(0.2)
+        clock.now += 0.03
+        release.wait(5.0)
         return 0.0
 
     evaluator = AsyncEvaluator(
@@ -569,13 +667,12 @@ def test_timeout_is_retried_then_raises_timeout_error() -> None:
         seed=3,
     )
     try:
-        start = time.perf_counter()
         with pytest.raises(TimeoutError):
             _settle(runtime)
-        assert time.perf_counter() - start < 1.0
         assert calls["n"] == 2
         assert runtime.ledger.charged == 2
     finally:
+        release.set()
         runtime.close()
         evaluator.close()
 
@@ -872,11 +969,10 @@ def test_single_pending_algorithm_replacement_is_refused_at_the_commit_point() -
         position = runtime.tree.position_of(first)
         runtime.request(ReplaceComponent(position, replacement))
         with pytest.warns(RuntimeWarning, match="refused a change"):
-            for _ in range(30):
+            for _ in range(80):
                 status = runtime.step()
                 if status is not StepStatus.WAITING:
                     break
-                time.sleep(0.001)
         assert status is not StepStatus.WAITING
         assert root_strategy(runtime, SteadyStateStrategy).algorithm is first
         assert all(component is not replacement for component in runtime.tree.values())
@@ -968,11 +1064,15 @@ def test_islands_refuse_an_algorithm_that_takes_no_rows_under_migration() -> Non
 
 def test_async_collect_delivers_a_finished_job_while_slots_are_stalled() -> None:
     gate = threading.Event()
+    started = {9.0: threading.Event(), 10.0: threading.Event()}
 
     def objective(x: Any) -> float:
-        if float(np.asarray(x)[0]) in {9.0, 10.0}:
-            gate.wait(2.0)
-        return float(np.asarray(x)[0])
+        value = float(np.asarray(x)[0])
+        event = started.get(value)
+        if event is not None:
+            event.set()
+            gate.wait(5.0)
+        return value
 
     problem = _row_problem(objective)
     evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=2, timeout=0.02)
@@ -985,24 +1085,26 @@ def test_async_collect_delivers_a_finished_job_while_slots_are_stalled() -> None
             DenseVectorBatch(np.asarray([[value, 0.0]])),
         )
 
+    handles: list[Any] = []
     try:
         finished = evaluator.submit(request(1, 3.0), problem)
-        deadline = time.monotonic() + 2.0
-        while not finished.backend_token.done:
-            if time.monotonic() > deadline:
-                raise AssertionError("the fast computation did not finish")
-            time.sleep(0.002)
+        handles.append(finished)
+        thread = finished.backend_token.thread
+        assert thread is not None
+        thread.join(5.0)
+        assert not thread.is_alive()
         stalled = [
             evaluator.submit(request(2, 9.0), problem),
             evaluator.submit(request(3, 10.0), problem),
         ]
-        while any(handle.started_at is None for handle in stalled):
-            if time.monotonic() > deadline:
-                raise AssertionError("the stalled computations did not start")
-            time.sleep(0.002)
+        handles.extend(stalled)
+        for value, handle in zip((9.0, 10.0), stalled, strict=True):
+            assert started[value].wait(5.0)
+            assert handle.started_at is not None
         for handle in stalled:
             assert evaluator.detach(handle)
         waiting = evaluator.submit(request(4, 4.0), problem)
+        handles.append(waiting)
         assert evaluator.collect(finished, wait=False)[0].status is (
             EvaluationStatus.COMPLETED
         )
@@ -1015,6 +1117,10 @@ def test_async_collect_delivers_a_finished_job_while_slots_are_stalled() -> None
             evaluator.collect(waiting, wait=False)
     finally:
         gate.set()
+        for handle in handles:
+            thread = handle.backend_token.thread
+            if thread is not None:
+                thread.join(5.0)
         evaluator.close()
 
 
@@ -1242,10 +1348,13 @@ def test_a_base_exception_from_an_objective_retries(
 ) -> None:
     marker = error_type("objective stopped")
     calls = {"n": 0}
+    lock = threading.Lock()
 
     def objective(x: Any) -> float:
-        calls["n"] += 1
-        if calls["n"] == 1:
+        with lock:
+            calls["n"] += 1
+            first = calls["n"] == 1
+        if first:
             raise marker
         return float(np.sum(np.asarray(x, dtype=float) ** 2))
 
@@ -1264,7 +1373,7 @@ def test_a_base_exception_from_an_objective_retries(
     )
     try:
         with pytest.raises(error_type) as raised:
-            runtime.step()
+            _settle(runtime)
         assert raised.value is marker
         assert not runtime.fatal
         assert _settle(runtime) in {StepStatus.ADVANCED, StepStatus.FINISHED}
@@ -1278,9 +1387,11 @@ def test_a_base_exception_from_an_objective_retries(
 
 def test_async_collect_returns_nothing_for_a_cancelled_or_closed_job() -> None:
     gate = threading.Event()
+    started = threading.Event()
 
     def objective(x: Any) -> float:
-        gate.wait(2.0)
+        started.set()
+        gate.wait(5.0)
         return float(np.sum(np.asarray(x, dtype=float) ** 2))
 
     problem = _row_problem(objective)
@@ -1296,11 +1407,8 @@ def test_async_collect_returns_nothing_for_a_cancelled_or_closed_job() -> None:
     try:
         running = evaluator.submit(request(1), problem)
         queued = evaluator.submit(request(2), problem)
-        deadline = time.monotonic() + 2.0
-        while running.started_at is None:
-            if time.monotonic() > deadline:
-                raise AssertionError("the running job did not start")
-            time.sleep(0.002)
+        assert started.wait(5.0)
+        assert running.started_at is not None
         assert evaluator.cancel(queued)
         assert queued.status is EvaluationStatus.CANCELLED
         assert evaluator.collect(queued, wait=False) == []
@@ -1309,9 +1417,11 @@ def test_async_collect_returns_nothing_for_a_cancelled_or_closed_job() -> None:
         evaluator.close()
 
     closed_gate = threading.Event()
+    closed_started = threading.Event()
 
     def closed_objective(x: Any) -> float:
-        closed_gate.wait(2.0)
+        closed_started.set()
+        closed_gate.wait(5.0)
         return float(np.sum(np.asarray(x, dtype=float) ** 2))
 
     closed_problem = _row_problem(closed_objective)
@@ -1319,20 +1429,20 @@ def test_async_collect_returns_nothing_for_a_cancelled_or_closed_job() -> None:
     try:
         running = closing.submit(request(1), closed_problem)
         queued = closing.submit(request(2), closed_problem)
-        deadline = time.monotonic() + 2.0
-        while running.started_at is None:
-            if time.monotonic() > deadline:
-                raise AssertionError("the closing job did not start")
-            time.sleep(0.002)
+        assert closed_started.wait(5.0)
+        assert running.started_at is not None
         thread = threading.Thread(target=closing.close)
         thread.start()
-        while queued.status is not EvaluationStatus.CANCELLED:
-            if time.monotonic() > deadline:
-                raise AssertionError("the queued job was not cancelled by close")
-            time.sleep(0.002)
-        assert closing.collect(queued, wait=False) == []
-        closed_gate.set()
-        thread.join(2.0)
+        try:
+            with closing._condition:
+                assert closing._condition.wait_for(
+                    lambda: queued.status is EvaluationStatus.CANCELLED,
+                    timeout=5.0,
+                )
+            assert closing.collect(queued, wait=False) == []
+        finally:
+            closed_gate.set()
+            thread.join(5.0)
         assert not thread.is_alive()
     finally:
         closed_gate.set()

@@ -1288,17 +1288,28 @@ def test_a_terminal_result_completed_at_or_after_its_timeout_is_timed_out(
     monkeypatch: pytest.MonkeyPatch,
     completed_at: float,
 ) -> None:
-    clock = SimpleNamespace(now=0.0)
-    monkeypatch.setattr("saealib.execution._ledger.time.monotonic", lambda: clock.now)
-    evaluator = _ScriptedEvaluator()
-    evaluator.completion_times = {1: completed_at}
-    ledger = _ledger(evaluator, timeout=0.1)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
-    require(ticket.requests[0].handle).started_at = 0.0
-    evaluator.available = 1
-    clock.now = 1.0
+    def poll_completion(at: float) -> tuple[Any, Any, list[Any]]:
+        clock = SimpleNamespace(now=0.0)
+        monkeypatch.setattr(
+            "saealib.execution._ledger.time.monotonic", lambda: clock.now
+        )
+        evaluator = _ScriptedEvaluator()
+        evaluator.completion_times = {1: at}
+        ledger = _ledger(evaluator, timeout=0.1)
+        ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+        require(ticket.requests[0].handle).started_at = 0.0
+        evaluator.available = 1
+        clock.now = 1.0
+        return evaluator, ticket, ledger.poll()
 
-    arrivals = ledger.poll()
+    timely_evaluator, timely_ticket, timely_arrivals = poll_completion(0.05)
+    assert [arrival.size for arrival in timely_arrivals] == [1]
+    assert timely_arrivals[0].final
+    assert timely_arrivals[0].block_status is EvaluationStatus.COMPLETED
+    assert timely_evaluator.cancelled == []
+    assert timely_ticket.settled
+
+    evaluator, ticket, arrivals = poll_completion(completed_at)
 
     assert [arrival.size for arrival in arrivals] == [0]
     assert arrivals[0].final

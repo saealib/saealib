@@ -128,6 +128,18 @@ def test_an_explicit_optimizer_comparator_wins_over_a_problem_comparator(
         problem = _single_objective_problem(comparator=problem_marker)
 
     with checked_runtime(
+        Optimizer(problem, termination=max_fe(30)),
+        seed=0,
+    ) as adopted_runtime:
+        adopted_runtime.run()
+        adopted_state = adopted_runtime.optimizer.observation
+
+    assert adopted_state.comparator is adopted_runtime.optimizer.comparator
+    np.testing.assert_array_equal(adopted_state.comparator.direction, [1.0])
+    assert adopted_state.comparator.eps_obj == pytest.approx(0.123)
+    assert adopted_state.comparator is not problem_marker
+
+    with checked_runtime(
         Optimizer(
             problem,
             comparator=optimizer_marker,

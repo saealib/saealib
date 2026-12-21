@@ -358,21 +358,8 @@ def test_source_has_no_hidden_randomness() -> None:
     assert not messages, "\n\n".join(messages)
 
 
-def test_allowlists_do_not_overlap() -> None:
-    assert not set(_PERMANENT) & set(_PENDING)
-
-
 def test_pending_allowlist_is_empty() -> None:
     assert _PENDING == {}
-
-
-def test_pending_allowlist_paths_exist() -> None:
-    missing = sorted(
-        {path for path, _, _ in _PENDING if not (SOURCE_ROOT / path).is_file()}
-    )
-    assert not missing, "PENDING allowlist refers to missing files: " + ", ".join(
-        missing
-    )
 
 
 def _scan_rules(source: str) -> list[tuple[int, str, str]]:

@@ -1942,8 +1942,7 @@ class _Optimization:
         """Apply a population edit command to this child optimization at once."""
         if not isinstance(command, ReplaceInPopulation):
             raise ValidationError(
-                "Optimizer.request() accepts ReplaceInPopulation, not "
-                f"{type(command).__name__}"
+                f"request() accepts ReplaceInPopulation, not {type(command).__name__}"
             )
         self._require_child_call("request()")
         self._check_takes_rows(_POPULATION_TARGET)
@@ -4421,6 +4420,7 @@ class _Optimization:
             if attempted
             else ledger.remaining_fe(self.problem)
         )
+        stream_record = self.tables.streams.record()
         observation = OptimizationState(
             step=step,
             gen=gen,
@@ -4433,8 +4433,10 @@ class _Optimization:
             problem=self.tables.store.problem_view(self.problem),
             direction=direction,
             n_obj=n_obj,
-            entropy=self.tables.streams.entropy,
+            entropy=stream_record["entropy"],
             seed=self._run.seed,
+            derivation_version=stream_record["derivation_version"],
+            explicit_seeds=stream_record["explicit_seeds"],
             data=self._run.data,
             position=self.position,
             key=self.tables.call_key,

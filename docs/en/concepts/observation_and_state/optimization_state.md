@@ -39,6 +39,8 @@ The runtime creates a new observation at each publication boundary. Use `runtime
 | `position` | Typed position of the optimization in the run |
 | `seed` | Immutable seed view |
 | `entropy` | Root entropy of the run's stream table |
+| `derivation_version` | Version of the random-stream derivation |
+| `explicit_seeds` | Read-only mapping from component position to explicit seed |
 | `data` | User data mapping attached to the run |
 | `resumed` | Whether the run continued from saved state |
 | `finish_reason` | Reason the optimization finished, or `None` while running |

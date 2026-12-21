@@ -3,9 +3,9 @@
 An :class:`OptimizationState` is the value a driven run hands to termination
 conditions, to its step iterator, and to later observers.  It is built once per
 publication from the working state and holds read-only views of the published
-collections and frozen copies of the seed and the problem facts, so it never
-changes when the run publishes again and a caller cannot change the published
-values through it.
+collections, frozen copies of the seed and the problem facts, and the random
+stream record of that publication, so it never changes when the run publishes
+again and a caller cannot change the published values through it.
 
 Protection covers the values the runtime owns and a caller cannot reach
 otherwise: the published population, archive, and Pareto archive, and the arrays
@@ -27,6 +27,7 @@ import numpy as np
 
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
+from saealib.execution._random_streams import _DERIVATION_VERSION
 from saealib.population import Population
 from saealib.problem.view import (
     ProblemView,
@@ -93,6 +94,11 @@ class OptimizationState:
     seed : int, tuple of int, numpy.ndarray, or None
         Immutable value of the seed the run was given; ``None`` when it drew
         fresh entropy.
+    derivation_version : int
+        Version of the stream derivation used by the run.
+    explicit_seeds : Mapping
+        Read-only mapping from component position text to the explicit seed
+        recorded for that position.
     data : dict
         User data of the run; the only writable member.
     resumed : bool
@@ -111,8 +117,10 @@ class OptimizationState:
         "_comparator",
         "_data",
         "_decision_count",
+        "_derivation_version",
         "_direction",
         "_entropy",
+        "_explicit_seeds",
         "_fe",
         "_finish_reason",
         "_gen",
@@ -148,6 +156,8 @@ class OptimizationState:
     _n_obj: int
     _entropy: Any
     _seed: Any
+    _derivation_version: int
+    _explicit_seeds: Mapping[str, Any]
     _data: dict[str, Any]
     _resumed: bool
     _finish_reason: str | None
@@ -168,6 +178,8 @@ class OptimizationState:
         n_obj: int,
         entropy: Any,
         seed: Any,
+        derivation_version: int = _DERIVATION_VERSION,
+        explicit_seeds: Any = (),
         data: dict[str, Any],
         position: Any,
         comparator: Any = None,
@@ -204,6 +216,8 @@ class OptimizationState:
             ),
             ("_entropy", _immutable_value(entropy)),
             ("_seed", _immutable_value(seed)),
+            ("_derivation_version", _immutable_value(derivation_version)),
+            ("_explicit_seeds", _explicit_seed_map(explicit_seeds)),
             ("_data", data),
             ("_resumed", False),
             ("_finish_reason", None),
@@ -356,6 +370,16 @@ class OptimizationState:
     def seed(self) -> Any:
         """Return a fresh read-only view of the immutable seed."""
         return _fresh(self._seed)
+
+    @property
+    def derivation_version(self) -> int:
+        """Return the version of the stream derivation used by the run."""
+        return self._derivation_version
+
+    @property
+    def explicit_seeds(self) -> Mapping[str, Any]:
+        """Return a read-only mapping of component positions to explicit seeds."""
+        return self._explicit_seeds
 
     @property
     def data(self) -> dict[str, Any]:
@@ -528,6 +552,13 @@ class _ReadOnlyCollection:
 def _backing(view: _ReadOnlyCollection) -> Any:
     """Return the collection one read-only view wraps."""
     return object.__getattribute__(view, "_ReadOnlyCollection__collection")
+
+
+def _explicit_seed_map(entries: Any) -> Mapping[str, Any]:
+    """Return a read-only mapping from position text to explicit seed."""
+    return MappingProxyType(
+        {str(entry["position"]): _immutable_value(entry["seed"]) for entry in entries}
+    )
 
 
 def _immutable_value(value: Any) -> Any:

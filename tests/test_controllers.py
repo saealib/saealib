@@ -85,6 +85,8 @@ def _state(
         n_obj=problem.n_obj,
         entropy=0,
         seed=0,
+        derivation_version=1,
+        explicit_seeds=(),
         data={},
         position=Position.root(),
         comparator=None,

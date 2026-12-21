@@ -87,7 +87,7 @@ custom_x, custom_f = result.best(
 )
 ```
 
-`result.ctx` は完全な `OptimizationState` です。 世代ごとの状態取得、途中の停止、コンポーネントの組み立てが必要になったら [低レベルAPI](lowlevel_api.md) に進みます。
+`result.ctx` は完全な `OptimizationState` です。実行の乱数記録も `result.entropy`、`result.seed`、`result.derivation_version`、コンポーネント位置から明示 seed への読み取り専用マップ `result.explicit_seeds` として取得できます。世代ごとの状態取得、途中の停止、コンポーネントの組み立てが必要になったら [低レベルAPI](lowlevel_api.md) に進みます。
 
 ## 関連するConceptとReference
 

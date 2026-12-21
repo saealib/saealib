@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib.acquisition._kernels import expected_improvement_kernel
 from saealib.acquisition.base import PointwiseAcquisition, direction_to_minimize_sign
-from saealib.acquisition.kernels import expected_improvement_kernel
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:

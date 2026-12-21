@@ -8,7 +8,7 @@ import numpy as np
 
 from saealib.callback.events import GenerationStartEvent, _EventContext
 from saealib.comparators import non_dominated_sort
-from saealib.utils.indicators import hypervolume
+from saealib.indicators import hypervolume
 
 logger = logging.getLogger(__name__)
 

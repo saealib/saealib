@@ -11,8 +11,15 @@ import pytest
 from saealib.acquisition.base import direction_to_minimize_sign
 from saealib.exceptions import ValidationError
 from saealib.execution.history import History
+from saealib.indicators import (
+    gd,
+    gd_plus,
+    hypervolume,
+    igd,
+    igd_plus,
+    spread,
+)
 from saealib.result import Result
-from saealib.utils import gd, gd_plus, hypervolume, igd, igd_plus, spread
 
 
 def _result(channels=("summary",), n_obj=1):

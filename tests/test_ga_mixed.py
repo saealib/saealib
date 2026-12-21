@@ -29,18 +29,22 @@ from saealib.algorithms.ga import (
     _route_crossover,
     _route_mutation,
 )
-from saealib.operators import (
+from saealib.crossover import (
     CrossoverCategorical,
     CrossoverIntegerSBX,
     CrossoverSBX,
+)
+from saealib.crossover.crossover import Crossover
+from saealib.mutation import (
     MutationCategorical,
     MutationIntegerUniform,
     MutationPolynomial,
     MutationUniform,
+)
+from saealib.selection import (
     TournamentSelection,
     TruncationSelection,
 )
-from saealib.operators.crossover import Crossover
 
 
 def _make_ga(**kwargs):
@@ -686,7 +690,8 @@ class TestGASequentialDispatch:
 @pytest.mark.parametrize("mode", ["batch", "sequential"])
 @pytest.mark.parametrize("wrapped", [True, False])
 def test_mixed_post_hooks_process_only_produced_columns(mode, wrapped):
-    from saealib.operators import PostCrossover, PostMutation
+    from saealib.crossover import PostCrossover
+    from saealib.mutation import PostMutation
 
     problem = _make_problem_mixed()
     ctx = _make_ctx_for(problem)
@@ -831,7 +836,8 @@ def test_unused_integer_hook_is_refused_at_configuration():
 
 @pytest.mark.parametrize("role", ["crossover", "mutation"])
 def test_inner_lifecycle_hooks_cannot_be_hidden_by_wrapper(role):
-    from saealib.operators import PostCrossover, PostMutation
+    from saealib.crossover import PostCrossover
+    from saealib.mutation import PostMutation
 
     operator = getattr(_make_ga(), role).with_post(lambda rows, *args: rows)
     wrapper = PostCrossover if role == "crossover" else PostMutation

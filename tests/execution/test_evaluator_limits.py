@@ -26,23 +26,29 @@ from test_driver import (
 from test_steady_state_runtime import _recording_ga, _sphere_problem
 
 from saealib import GA, AsyncEvaluator, JoblibEvaluator, SerialEvaluator
-from saealib.exceptions import (
-    EvaluationError,
-    ReplacementRejectedError,
-    ValidationError,
-)
-from saealib.execution.commit import ReplaceComponent, _AppendUnevaluatedRows
-from saealib.execution.driver import _Runtime
-from saealib.execution.driving import Optimizer, StepStatus
-from saealib.execution.evaluator import (
+from saealib.evaluators import (
     EvaluationLimits,
     EvaluationRequest,
     EvaluationStatus,
     EvaluationUpdate,
     Evaluator,
 )
-from saealib.execution.initializer import LHSInitializer, RandomInitializer
+from saealib.exceptions import (
+    EvaluationError,
+    ReplacementRejectedError,
+    ValidationError,
+)
+from saealib.execution._driver import _Runtime
+from saealib.execution.commit import ReplaceComponent, _AppendUnevaluatedRows
+from saealib.execution.driving import (
+    Optimizer,
+    StepStatus,
+)
 from saealib.execution.islands import Islands
+from saealib.initializers import (
+    LHSInitializer,
+    RandomInitializer,
+)
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
 from saealib.strategies.direct import DirectStrategy, SteadyStateStrategy
@@ -324,7 +330,10 @@ def test_timeout_starts_when_work_starts_and_waiting_work_never_times_out() -> N
 
 
 def _one_row_requests(strategy: Strategy, offspring: Any) -> Any:
-    from saealib.execution.ledger import EvaluationPlan, PlannedEvaluation
+    from saealib.execution._ledger import (
+        EvaluationPlan,
+        PlannedEvaluation,
+    )
 
     ids = np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
     return EvaluationPlan(
@@ -461,7 +470,7 @@ def test_close_and_interpreter_exit_do_not_wait_for_detached_hung_work() -> None
     script = (
         "import time, threading, numpy as np\n"
         "from saealib import AsyncEvaluator, Problem, SerialEvaluator\n"
-        "from saealib.execution.evaluator import EvaluationRequest\n"
+        "from saealib.evaluators import EvaluationRequest\n"
         "from saealib.population.genome import DenseVectorBatch\n"
         "started = threading.Event()\n"
         "def f(x):\n"
@@ -656,7 +665,7 @@ def test_failed_step_retry_reuses_rows_and_restarts_the_retry_count() -> None:
             ]
 
     def _error_info(message: str) -> Any:
-        from saealib.execution.evaluator import EvaluationErrorInfo
+        from saealib.evaluators import EvaluationErrorInfo
 
         return EvaluationErrorInfo("Boom", message)
 
@@ -1093,7 +1102,7 @@ def test_a_child_receive_row_failure_retries_on_the_next_step() -> None:
     from test_receive_rows import _child_strategy, _open, _Relay
     from test_receive_rows import _problem as _receive_problem
 
-    from saealib.execution.evaluator import (
+    from saealib.evaluators import (
         ORIGIN_KIND_APPENDED_ROWS,
         ORIGIN_KIND_METADATA,
         EvaluationErrorInfo,

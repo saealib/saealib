@@ -9,8 +9,7 @@ import pytest
 
 from saealib.comparators import NSGA2Comparator
 from saealib.exceptions import ValidationError
-from saealib.identity import PopulationAttribute
-from saealib.population import Archive, ParetoArchive, Population
+from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 
 DIM = 2
 

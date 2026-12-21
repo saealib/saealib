@@ -24,7 +24,7 @@ from saealib.callback import (
 )
 from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ReplacementRejectedError
-from saealib.execution.archive_rows import rows_for
+from saealib.execution._archive_rows import rows_for
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import StepStatus
 from saealib.execution.transition import (
@@ -33,7 +33,10 @@ from saealib.execution.transition import (
     Transition,
     TransitionContext,
 )
-from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, SURROGATE
+from saealib.feedback import (
+    OBJECTIVE_SOURCE_CODES,
+    SURROGATE,
+)
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 
 

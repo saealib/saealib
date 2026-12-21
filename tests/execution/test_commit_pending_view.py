@@ -15,8 +15,8 @@ from test_commit import Breaks, Tuned, _make, _problem
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
+from saealib.execution._component_streams import _standalone
 from saealib.execution.commit import SetParameter
-from saealib.execution.component_streams import _standalone
 from saealib.execution.driving import StepStatus
 
 

@@ -13,7 +13,11 @@ from test_driver import Strategy, _make
 from saealib.comparators import SingleObjectiveComparator
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import StepStatus
-from saealib.policies.feedback import ComparatorWorstFallback, MixedFeedback, NoFeedback
+from saealib.feedback import (
+    ComparatorWorstFallback,
+    MixedFeedback,
+    NoFeedback,
+)
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import ProblemView
 

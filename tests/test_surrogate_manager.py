@@ -28,7 +28,7 @@ from saealib.acquisition.base import AcquisitionResult
 from saealib.acquisition.winrate import WinRateAcquisition
 from saealib.comparators import SingleObjectiveComparator
 from saealib.exceptions import ValidationError
-from saealib.execution.component_streams import _standalone
+from saealib.execution._component_streams import _standalone
 from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.problem import Problem

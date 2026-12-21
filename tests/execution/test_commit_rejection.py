@@ -16,6 +16,7 @@ from test_driver_refill import _make as _refill_make
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters
 from saealib.component.position import Position
+from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
@@ -24,7 +25,6 @@ from saealib.exceptions import (
 from saealib.execution import commit as commit_module
 from saealib.execution.commit import MISSING, ReplaceComponent, SetParameter
 from saealib.execution.driving import StepStatus
-from saealib.execution.evaluator import SerialEvaluator
 from saealib.population import PopulationAttribute
 
 
@@ -260,7 +260,7 @@ def test_a_configuration_error_from_the_commit_point_propagates() -> None:
     error = ConfigurationError("the copy failed")
     try:
         runtime.request(ReplaceComponent("strategy.first.second", ScoreColumns()))
-        from saealib.execution import driver as driver_module
+        from saealib.execution import _driver as driver_module
 
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(driver_module, "_copy_collection", _raiser(error))
@@ -558,7 +558,7 @@ def test_the_payload_reports_a_child_written_after_its_parent() -> None:
 
 
 def test_an_invalid_on_rejection_does_not_preempt_an_existing_failure() -> None:
-    from saealib.component.bindings import _binding_of
+    from saealib.component._bindings import _binding_of
 
     root = ScriptedOptimizer(strategy=Node())
     with pytest.raises(ValidationError, match="failed_trial_results"):
@@ -589,7 +589,7 @@ class Planner(Node):
     """Declare the refill capability and carry a promotion planner."""
 
     def __init__(self) -> None:
-        from saealib.policies.evaluation import FidelityPromotion
+        from saealib.planning import FidelityPromotion
 
         super().__init__()
         self.supports_async_refill = False

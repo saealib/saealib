@@ -7,11 +7,14 @@ from typing import Any
 import numpy as np
 
 from saealib.algorithms.base import _require_role
+from saealib.evaluators import EvaluationResult
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import Proposal
-from saealib.execution.evaluator import EvaluationResult
-from saealib.policies.evaluation import EvaluateAll
-from saealib.policies.feedback import TrueOnlyFeedback, _set_objective_source
+from saealib.feedback import (
+    TrueOnlyFeedback,
+    _set_objective_source,
+)
+from saealib.planning import EvaluateAll
 from saealib.registry import register
 from saealib.strategies.base import OptimizationStrategy
 

@@ -21,12 +21,15 @@ from saealib._observations import (
     ObservationSchema,
 )
 from saealib.comparators import SingleObjectiveComparator
-from saealib.component.bindings import _binding_of, _BindingStore
+from saealib.component._bindings import (
+    _binding_of,
+    _BindingStore,
+)
 from saealib.component.position import Position
 from saealib.component.roles import ParameterKind, role_method, roles_of
+from saealib.evaluators import EvaluationResult
 from saealib.exceptions import ConfigurationError
-from saealib.execution.evaluator import EvaluationResult
-from saealib.policies.feedback import (
+from saealib.feedback import (
     ComparatorWorstFallback,
     FeedbackBuilder,
     MixedFeedback,

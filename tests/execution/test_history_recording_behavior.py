@@ -20,9 +20,12 @@ from saealib import (
 )
 from saealib.callback import GenerationEndEvent
 from saealib.controllers import EpsilonSchedule
+from saealib.evaluators import (
+    EvaluationResult,
+    Evaluator,
+)
 from saealib.execution.driving import Optimizer
-from saealib.execution.evaluator import EvaluationResult, Evaluator
-from saealib.execution.initializer import RandomInitializer
+from saealib.initializers import RandomInitializer
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import InequalityConstraint, linear_epsilon_schedule
 from saealib.problem.constraint import _feasible_mask

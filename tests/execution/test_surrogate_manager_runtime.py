@@ -19,9 +19,12 @@ from saealib.exceptions import (
     ReplacementRejectedError,
     ValidationError,
 )
+from saealib.execution._component_streams import _standalone
 from saealib.execution.commit import SetParameter
-from saealib.execution.component_streams import _standalone
-from saealib.execution.driving import Proposal, StepStatus
+from saealib.execution.driving import (
+    Proposal,
+    StepStatus,
+)
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.genome import PermutationBatch
 from saealib.problem import Problem

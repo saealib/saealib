@@ -17,7 +17,7 @@ from saealib.callback import (
     PostAskEvent,
     SurrogateStartEvent,
 )
-from saealib.execution import event_translation
+from saealib.execution import _event_translation as event_translation
 from saealib.execution.driving import StepStatus
 
 

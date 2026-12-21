@@ -9,7 +9,7 @@ import numpy as np
 
 if TYPE_CHECKING:
     from saealib.acquisition.base import AcquisitionResult
-    from saealib.execution.evaluator import EvaluationStatus
+    from saealib.evaluators import EvaluationStatus
     from saealib.population import Archive, Population
     from saealib.problem import Problem
     from saealib.surrogate.base import Surrogate

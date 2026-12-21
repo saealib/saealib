@@ -13,11 +13,14 @@ from test_driver import Strategy
 from saealib import Problem, RandomInitializer, SerialEvaluator, max_gen
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import (
-    Initializer,
     Optimizer,
     StepStatus,
 )
-from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, TRUE
+from saealib.feedback import (
+    OBJECTIVE_SOURCE_CODES,
+    TRUE,
+)
+from saealib.initializers import Initializer
 
 
 def _archive_rows(archive: Any) -> tuple[list[int], list[Any], list[Any]]:

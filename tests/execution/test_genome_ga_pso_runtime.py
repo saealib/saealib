@@ -26,21 +26,34 @@ from saealib.algorithms.genome_ga import GenomeGA
 from saealib.algorithms.pso import PSO, _particle_columns
 from saealib.component.base import Component
 from saealib.component.position import Position
+from saealib.crossover import OrderCrossover
+from saealib.evaluators import (
+    EvaluationResult,
+    SerialEvaluator,
+)
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution._driver import _Runtime
+from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
+from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driver import _Runtime
-from saealib.execution.driving import Optimizer, StepStatus
-from saealib.execution.evaluator import EvaluationResult, SerialEvaluator
-from saealib.execution.initializer import GenomeInitializer, RandomInitializer
-from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
-from saealib.execution.ledger import PlannedEvaluation
-from saealib.operators import OrderCrossover, SequenceMutation, SwapMutation
-from saealib.policies.evaluation import EvaluationPlanner
-from saealib.policies.feedback import (
+from saealib.execution.driving import (
+    Optimizer,
+    StepStatus,
+)
+from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     NoFeedback,
     TrueOnlyFeedback,
 )
+from saealib.initializers import (
+    GenomeInitializer,
+    RandomInitializer,
+)
+from saealib.mutation import (
+    SequenceMutation,
+    SwapMutation,
+)
+from saealib.planning import EvaluationPlanner
 from saealib.population import Population, PopulationAttribute
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem

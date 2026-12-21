@@ -20,11 +20,14 @@ from saealib.callback import GenerationStartEvent, logging_generation
 from saealib.component import Component
 from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.diagnostics import Severity
+from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import ConfigurationError
 from saealib.execution import Runtime as ExecutionRuntime
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import Optimizer, Proposal
-from saealib.execution.evaluator import SerialEvaluator
+from saealib.execution.driving import (
+    Optimizer,
+    Proposal,
+)
 from saealib.execution.islands import Islands
 from saealib.problem import Problem
 

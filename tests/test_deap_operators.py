@@ -15,8 +15,9 @@ base = import_module("deap.base")
 tools = import_module("deap.tools")
 
 from saealib import GA, TournamentSelection, TruncationSelection, minimize  # noqa: E402
-from saealib.operators import DeapCrossover, DeapMutation  # noqa: E402
-from saealib.operators._deap_rng import seeded_global_random  # noqa: E402
+from saealib._rng import seeded_global_random  # noqa: E402
+from saealib.crossover import DeapCrossover  # noqa: E402
+from saealib.mutation import DeapMutation  # noqa: E402
 
 
 def _operators(dim: int, calls: dict[str, int] | None = None):

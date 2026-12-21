@@ -21,8 +21,7 @@ import pytest
 from _support.warnings import allows_skipped_evaluation
 from test_driver_refill import Node, PollEvaluator, _make
 
-from saealib.execution.driving import StepStatus
-from saealib.execution.evaluator import (
+from saealib.evaluators import (
     EvaluationErrorInfo,
     EvaluationHandle,
     EvaluationRequest,
@@ -30,8 +29,12 @@ from saealib.execution.evaluator import (
     EvaluationUpdate,
     SerialEvaluator,
 )
-from saealib.execution.ledger import EvaluationPlan, PlannedEvaluation
-from saealib.policies.evaluation import _aggregate_repeated_updates
+from saealib.execution._ledger import (
+    EvaluationPlan,
+    PlannedEvaluation,
+)
+from saealib.execution.driving import StepStatus
+from saealib.planning import _aggregate_repeated_updates
 from saealib.problem import Problem
 
 _SHAPES = ("single", "multi", "split", "native_replicate", "metadata_replicate")

@@ -33,21 +33,19 @@ from saealib.acquisition import MeanPrediction
 from saealib.algorithms import pso as pso_module
 from saealib.comparators import SPEA2Comparator
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driver import _Runtime
+from saealib.execution._driver import _Runtime
+from saealib.execution._ledger import EvaluationPlan
 from saealib.execution.driving import (
-    Initializer,
-    OptimizationStrategy,
     Optimizer,
     Proposal,
     StepStatus,
 )
-from saealib.execution.initializer import GenomeInitializer
 from saealib.execution.islands import Islands
-from saealib.execution.ledger import EvaluationPlan
-from saealib.policies.feedback import TrueOnlyFeedback
+from saealib.feedback import TrueOnlyFeedback
+from saealib.initializers import GenomeInitializer, Initializer
 from saealib.population import PopulationAttribute
 from saealib.problem import Problem
-from saealib.strategies import GenerationBasedStrategy
+from saealib.strategies import GenerationBasedStrategy, OptimizationStrategy
 from saealib.strategies.direct import DirectStrategy
 from saealib.strategies.ib import _apply_completed_results
 from saealib.surrogate import GaussianKernel, GlobalSurrogateManager, RBFSurrogate

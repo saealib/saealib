@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import saealib.defaults
-from saealib.defaults.builtin import ga_rbf_ib
+import saealib._defaults
+from saealib._defaults.builtin import ga_rbf_ib
 
 
 def test_bundled_composition_is_available_without_a_preset_file() -> None:
-    package = Path(saealib.defaults.__file__).parent
+    package = Path(saealib._defaults.__file__).parent
     assert not (package / "presets.yaml").exists()
 
     composition = ga_rbf_ib()

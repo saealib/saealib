@@ -12,11 +12,14 @@ from _algorithm_boundary import ask as algorithm_ask
 
 from saealib.algorithms.ga import GA
 from saealib.algorithms.pso import PSO
-from saealib.operators.crossover import CrossoverSBX
-from saealib.operators.mutation import MutationPolynomial
-from saealib.operators.selection import TournamentSelection, TruncationSelection
+from saealib.crossover.crossover import CrossoverSBX
+from saealib.mutation.mutation import MutationPolynomial
 from saealib.population import PopulationAttribute
 from saealib.problem import Problem
+from saealib.selection.selection import (
+    TournamentSelection,
+    TruncationSelection,
+)
 
 
 def _state(extra_attrs: list[PopulationAttribute] | None = None) -> StandaloneState:

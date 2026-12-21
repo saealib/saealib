@@ -4,5 +4,5 @@ import pytest
 
 allows_skipped_evaluation = pytest.mark.filterwarnings(
     "default:^an evaluation failed and was skipped.*"
-    ":RuntimeWarning:^saealib[.]execution[.]driver$"
+    ":RuntimeWarning:^saealib[.]execution[.]_driver$"
 )

@@ -43,20 +43,23 @@ from saealib.acquisition import (
     WinRateAcquisition,
 )
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
+from saealib.component._bindings import _observe
 from saealib.component.base import Component
-from saealib.component.bindings import _observe
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
 from saealib.diagnostics import Severity
+from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution._optimization_parts import _optimization_parts
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driving import Optimizer, StepStatus
-from saealib.execution.evaluator import SerialEvaluator
-from saealib.execution.initializer import GenomeInitializer
-from saealib.execution.initializer import RandomInitializer as DrivenRandom
+from saealib.execution.driving import (
+    Optimizer,
+    StepStatus,
+)
 from saealib.execution.preparation import _problem_checks, preparation_diagnostics
+from saealib.initializers import GenomeInitializer
+from saealib.initializers import RandomInitializer as DrivenRandom
 from saealib.space import PermutationSpace, SequenceSpace
 from saealib.surrogate import SklearnGPRSurrogate
 

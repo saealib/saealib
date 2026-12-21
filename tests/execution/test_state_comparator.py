@@ -10,7 +10,7 @@ from test_driver import ScriptedEvaluator, Strategy
 
 from saealib import RandomInitializer, max_gen
 from saealib.comparators import NSGA2Comparator, ParetoComparator
-from saealib.execution.driver import _Runtime
+from saealib.execution._driver import _Runtime
 from saealib.execution.driving import Optimizer
 from saealib.problem import Problem
 

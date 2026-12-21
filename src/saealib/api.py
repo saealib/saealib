@@ -14,12 +14,12 @@ from saealib.callback import GenerationStartEvent, logging_generation
 from saealib.component.base import Component
 from saealib.component.tree import _instance_dictionary, _slot_values
 from saealib.exceptions import ValidationError
-from saealib.execution.bindings import (
+from saealib.execution._bindings import (
     _build_components_from_spec_static,
     _default_acquisition_spec,
 )
 from saealib.execution.driving import Optimizer
-from saealib.execution.initializer import LHSInitializer
+from saealib.initializers import LHSInitializer
 from saealib.problem import Problem
 from saealib.result import Result
 from saealib.strategies.gb import GenerationBasedStrategy
@@ -268,8 +268,8 @@ def _run(
 ) -> Result:
     dim = problem.dim
 
-    from saealib.defaults.builtin import _default_composition
-    from saealib.defaults.presets import (
+    from saealib._defaults.builtin import _default_composition
+    from saealib._defaults.presets import (
         _bind_preset_optimizer,
         _load_preset_kwargs,
         _read_nested,
@@ -489,7 +489,7 @@ def minimize(
         individual-based).
     preset : str, Path, dict, or None, optional
         A preset (YAML file path or dict) providing component configuration.
-        See :func:`saealib.defaults.load_preset`. Passing a preset key
+        See :func:`saealib.load_preset`. Passing a preset key
         together with an explicit argument for the same part is an error.
     max_fe : int or None
         Maximum true function evaluations, as the soft termination
@@ -611,7 +611,7 @@ def maximize(
         individual-based).
     preset : str, Path, dict, or None, optional
         A preset (YAML file path or dict) providing component configuration.
-        See :func:`saealib.defaults.load_preset`. Passing a preset key
+        See :func:`saealib.load_preset`. Passing a preset key
         together with an explicit argument for the same part is an error.
     max_fe : int or None
         Maximum true function evaluations, as the soft termination

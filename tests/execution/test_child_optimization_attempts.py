@@ -15,9 +15,13 @@ from saealib import Problem, RandomInitializer, max_fe, max_gen
 from saealib.callback import InitialEvaluationStartEvent, RunStartEvent
 from saealib.component.base import Component
 from saealib.exceptions import ReplacementRejectedError
+from saealib.execution._driver import _Runtime
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driver import _Runtime
-from saealib.execution.driving import Optimizer, Proposal, StepStatus
+from saealib.execution.driving import (
+    Optimizer,
+    Proposal,
+    StepStatus,
+)
 
 
 def _problem(dim: int, *, n_obj: int = 1) -> Problem:

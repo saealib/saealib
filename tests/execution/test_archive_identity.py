@@ -18,17 +18,15 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
+from saealib.crossover.crossover import Crossover
+from saealib.evaluators import EvaluationQuery
 from saealib.exceptions import ValidationError
-from saealib.execution.driver import _copy_collection
+from saealib.execution._driver import _copy_collection
 from saealib.execution.driving import Optimizer as DrivenOptimizer
 from saealib.execution.driving import StepStatus
-from saealib.execution.evaluator import EvaluationQuery
-from saealib.execution.initializer import GenomeInitializer
-from saealib.execution.initializer import (
-    RandomInitializer as DrivenRandomInitializer,
-)
-from saealib.operators.crossover import Crossover
-from saealib.operators.mutation import Mutation
+from saealib.initializers import GenomeInitializer
+from saealib.initializers import RandomInitializer as DrivenRandomInitializer
+from saealib.mutation.mutation import Mutation
 from saealib.population.genome import (
     DenseVectorBatch,
     ObjectBatch,

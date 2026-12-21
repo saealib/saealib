@@ -10,7 +10,7 @@ import pytest
 from saealib import (
     InequalityConstraint,
 )
-from saealib.execution.component_streams import _standalone
+from saealib.execution._component_streams import _standalone
 from saealib.space import VectorSpace
 from saealib.surrogate.training_set import ConstraintObjectiveSet
 

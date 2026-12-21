@@ -36,15 +36,18 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
+from saealib._rng import seeded_global_numpy_random
 from saealib.algorithms import DeapGenerateUpdateAlgorithm
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
+from saealib.crossover import DeapCrossover
 from saealib.diagnostics import Severity
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
     ValidationError,
 )
+from saealib.execution._random_streams import _derive_stream
 from saealib.execution.commit import (
     ReplaceComponent,
     SetParameter,
@@ -53,16 +56,12 @@ from saealib.execution.commit import (
 )
 from saealib.execution.driving import Optimizer as DrivenOptimizer
 from saealib.execution.driving import StepStatus
-from saealib.execution.initializer import (
-    RandomInitializer as DrivenRandom,
-)
 from saealib.execution.preparation import (
     preparation_diagnostics,
     validate_preparation,
 )
-from saealib.execution.random_streams import _derive_stream
-from saealib.operators import DeapCrossover, DeapMutation
-from saealib.operators._deap_rng import seeded_global_numpy_random
+from saealib.initializers import RandomInitializer as DrivenRandom
+from saealib.mutation import DeapMutation
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
 from saealib.strategies.direct import DirectStrategy

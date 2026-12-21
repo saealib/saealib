@@ -37,17 +37,19 @@ from test_ledger import (
     _ScriptedEvaluator as LedgerEvaluator,
 )
 
-import saealib.execution.driver as driver_module
+import saealib.execution._driver as driver_module
 from saealib.callback import (
     GenerationEndEvent,
     PostEvaluationEvent,
     PostEvaluationRequestEvent,
 )
+from saealib.evaluators import (
+    EvaluationErrorInfo,
+    EvaluationStatus,
+)
 from saealib.exceptions import EvaluationFatalError
-from saealib.execution.driver import _Runtime
-from saealib.execution.driving import StepStatus
-from saealib.execution.evaluator import EvaluationErrorInfo, EvaluationStatus
-from saealib.execution.ledger import (
+from saealib.execution._driver import _Runtime
+from saealib.execution._ledger import (
     EvaluationPlan,
     PlannedEvaluation,
     _ClosingReason,
@@ -56,6 +58,7 @@ from saealib.execution.ledger import (
     _RetryFailure,
     _TicketState,
 )
+from saealib.execution.driving import StepStatus
 
 
 class DistinctPlans(Strategy):
@@ -1222,7 +1225,10 @@ def test_the_commit_stage_reraises_an_interrupt_with_its_own_type(
 
 
 def test_arrivals_and_suspended_failures_serialize_error_details_the_same() -> None:
-    from saealib.execution.ledger import _export_error_info, _export_retry_failure
+    from saealib.execution._ledger import (
+        _export_error_info,
+        _export_retry_failure,
+    )
 
     evaluator = LedgerEvaluator()
     ledger = _ledger(evaluator, retry_limit=1)

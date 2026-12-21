@@ -11,7 +11,7 @@ from _evaluator_limits import _runtime_configured
 from test_branch_solve import Caller, _drive, _problem, _run, _template
 from test_driver import ScriptedEvaluator, Strategy
 
-import saealib.execution.driver as driver_module
+import saealib.execution._driver as driver_module
 from saealib import (
     InequalityConstraint,
     Problem,
@@ -21,11 +21,11 @@ from saealib import (
 )
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import (
-    OptimizationStrategy,
     Optimizer,
     Proposal,
     StepStatus,
 )
+from saealib.strategies import OptimizationStrategy
 
 
 def _counting_problem(**kwargs: Any) -> tuple[Problem, dict[str, int]]:
@@ -605,7 +605,7 @@ def test_run_ledger_branch_refuses_problem_counted_by_given_evaluator() -> None:
 
 
 def test_async_evaluator_waits_for_branch_run_requests() -> None:
-    from saealib.execution.evaluator import AsyncEvaluator
+    from saealib.evaluators import AsyncEvaluator
 
     problem, calls = _counting_problem()
     inner = _template(1, 1)

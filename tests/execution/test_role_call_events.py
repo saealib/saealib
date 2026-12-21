@@ -16,14 +16,14 @@ from test_islands_runtime import _problem as _island_problem
 from saealib import RandomInitializer, RoleCallEvent, SerialEvaluator, max_gen
 from saealib.component import Component, boundary, register_role, roles_of
 from saealib.component.position import Position
-from saealib.execution.driver import _Runtime
+from saealib.execution._driver import _Runtime
 from saealib.execution.driving import (
-    OptimizationStrategy,
     Optimizer,
     Proposal,
     StepStatus,
 )
 from saealib.execution.islands import Islands
+from saealib.strategies import OptimizationStrategy
 
 
 def test_role_call_events_reach_the_root_with_positions() -> None:

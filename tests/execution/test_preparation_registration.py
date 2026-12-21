@@ -6,10 +6,10 @@ from test_individual_based_runtime import _ib, _problem
 from test_preparation_diagnostics import _root
 
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
-from saealib.execution.evaluator import SerialEvaluator
+from saealib.evaluators import SerialEvaluator
 from saealib.execution.preparation import (
     _checks,
-    components,
+    _components,
     preparation_diagnostics,
     validate_preparation,
 )
@@ -85,7 +85,7 @@ def test_validate_entry_passes_evaluator_to_evaluator_check(monkeypatch) -> None
         seen.append(evaluator)
         return (diagnostic,)
 
-    monkeypatch.setattr(components, "_evaluator_diagnostics", check)
+    monkeypatch.setattr(_components, "_evaluator_diagnostics", check)
     problem = _problem()
     root = _root(_ib(problem))
     evaluator = SerialEvaluator()

@@ -25,9 +25,9 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
+from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import StepStatus
-from saealib.execution.evaluator import SerialEvaluator
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
 

@@ -9,7 +9,7 @@ import pytest
 
 from saealib.component import Component
 from saealib.exceptions import ValidationError
-from saealib.execution.component_streams import _standalone
+from saealib.execution._component_streams import _standalone
 from saealib.problem import Problem, ProblemView
 from saealib.variables import ContinuousVariable, IntegerVariable
 

@@ -12,9 +12,12 @@ from test_islands_runtime import _problem as _island_problem
 
 from saealib import RandomInitializer, SerialEvaluator, max_gen
 from saealib.exceptions import ReplacementRejectedError
+from saealib.execution._driver import _Runtime
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driver import _Runtime
-from saealib.execution.driving import Optimizer, StepStatus
+from saealib.execution.driving import (
+    Optimizer,
+    StepStatus,
+)
 from saealib.execution.islands import Islands
 
 

@@ -20,7 +20,7 @@ from saealib.decomposition import (
     DecompositionComparator,
     TchebycheffDecomposition,
 )
-from saealib.execution import SerialEvaluator
+from saealib.evaluators import SerialEvaluator
 from saealib.population import ParetoArchive, PopulationAttribute
 from saealib.problem import PymooProblem, sum_violation
 from saealib.problem.constraint import _feasible_mask

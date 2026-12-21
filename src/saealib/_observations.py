@@ -12,7 +12,8 @@ from typing_extensions import Self
 
 from saealib._vocabulary import Vocabulary, VocabularyDescriptor
 from saealib.exceptions import ValidationError
-from saealib.identity import CandidateIds, PopulationAttribute
+from saealib.identity import CandidateIds
+from saealib.population.population import PopulationAttribute
 from saealib.space.services import GenomeCodec
 from saealib.space.space import ValidationResult
 
@@ -40,7 +41,6 @@ __all__ = [
     "SURROGATE",
     "TIMEOUT",
     "TRUE",
-    "ColumnSpec",
     "ObservationBatch",
     "ObservationRecord",
     "ObservationRecords",
@@ -55,7 +55,6 @@ __all__ = [
     "PortableValue",
     "QuantityKind",
     "QuantityRef",
-    "StateCodec",
 ]
 
 ObservationSource: TypeAlias = str
@@ -63,9 +62,6 @@ ObservationStatus: TypeAlias = str
 QuantityKind: TypeAlias = str
 ObservationSubjectArity: TypeAlias = str
 ObservationSubjectPayload: TypeAlias = np.ndarray
-StateCodec: TypeAlias = GenomeCodec
-ColumnSpec: TypeAlias = PopulationAttribute
-
 OBSERVATION_SUBJECT_ONE: ObservationSubjectArity = "ONE"
 OBSERVATION_SUBJECT_MANY: ObservationSubjectArity = "MANY"
 
@@ -101,10 +97,10 @@ class ObservationSubjectKind(VocabularyDescriptor):
 
     arity: ObservationSubjectArity
     ordered: bool
-    codec: StateCodec
+    codec: GenomeCodec
     candidate_ids: Callable[[ObservationSubjectPayload], ObservationSubjectPayload]
     validate: Callable[[ObservationSubjectPayload], ValidationResult]
-    columns: tuple[ColumnSpec, ...]
+    columns: tuple[PopulationAttribute, ...]
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -200,7 +196,7 @@ OBSERVATION_SUBJECT_KINDS.register(
         description="A candidate identified by candidate IDs.",
         arity=OBSERVATION_SUBJECT_ONE,
         ordered=False,
-        codec=cast(StateCodec, GenomeCodec),
+        codec=cast(GenomeCodec, GenomeCodec),
         candidate_ids=_identity_candidate_ids,
         validate=_validate_candidate_ids,
         columns=(PopulationAttribute(name="id", dtype=np.int64, default=-1),),

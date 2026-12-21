@@ -9,10 +9,13 @@ import pytest
 from saealib.acquisition import MeanPrediction
 from saealib.algorithms.ga import GA
 from saealib.algorithms.pso import PSO
-from saealib.operators.crossover import CrossoverBLXAlpha
-from saealib.operators.mutation import MutationUniform
-from saealib.operators.selection import SequentialSelection, TruncationSelection
+from saealib.crossover.crossover import CrossoverBLXAlpha
+from saealib.mutation.mutation import MutationUniform
 from saealib.registry import build, get
+from saealib.selection.selection import (
+    SequentialSelection,
+    TruncationSelection,
+)
 from saealib.strategies.gb import GenerationBasedStrategy
 from saealib.strategies.ib import IndividualBasedStrategy
 from saealib.strategies.ps import PreSelectionStrategy

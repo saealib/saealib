@@ -261,7 +261,7 @@ class _AllowlistEntry:
 
 _PERMANENT: dict[tuple[str, str, str], _AllowlistEntry] = {
     (
-        "execution/driver.py",
+        "execution/_driver.py",
         "_Runtime.__init__",
         "os-entropy",
     ): _AllowlistEntry(
@@ -270,21 +270,21 @@ _PERMANENT: dict[tuple[str, str, str], _AllowlistEntry] = {
         "randomness and never enters a plan's logical identity",
     ),
     (
-        "execution/random_streams.py",
+        "execution/_random_streams.py",
         "_fresh_entropy",
         "unseeded-generator",
     ): _AllowlistEntry(
         1, "a run or a standalone call without a seed draws fresh entropy here"
     ),
     (
-        "operators/_deap_rng.py",
+        "_rng.py",
         "<module>",
         "stdlib-random",
     ): _AllowlistEntry(
         1, "bridge saves and restores Python's process-global random state"
     ),
     (
-        "operators/_deap_rng.py",
+        "_rng.py",
         "seeded_global_numpy_random",
         "global-numpy-random",
     ): _AllowlistEntry(
@@ -292,7 +292,7 @@ _PERMANENT: dict[tuple[str, str, str], _AllowlistEntry] = {
         "bridge seeds and restores NumPy's process-global RNG from the run's generator",
     ),
     (
-        "operators/_deap_rng.py",
+        "_rng.py",
         "seeded_global_random",
         "stdlib-random",
     ): _AllowlistEntry(
@@ -352,7 +352,7 @@ _PENDING: dict[tuple[str, str, str], _AllowlistEntry] = {
         1, "lazy helper creates an unseeded generator when no seed was supplied"
     ),
     (
-        "execution/initializer.py",
+        "initializers/initializer.py",
         "_lhs_samples",
         "runtime-creation",
     ): _AllowlistEntry(
@@ -362,7 +362,7 @@ _PENDING: dict[tuple[str, str, str], _AllowlistEntry] = {
         runtime_only=True,
     ),
     (
-        "execution/initializer.py",
+        "initializers/initializer.py",
         "_sobol_samples",
         "runtime-creation",
     ): _AllowlistEntry(

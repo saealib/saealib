@@ -10,37 +10,39 @@ from _evaluator_limits import _runtime_configured
 from _support.warnings import allows_skipped_evaluation
 from test_driver import ScriptedEvaluator
 
-import saealib.execution.initializer as initializer_module
+import saealib.initializers.initializer as initializer_module
 from saealib.comparators import (
     NSGA3Comparator,
     SingleObjectiveComparator,
     SPEA2Comparator,
 )
-from saealib.component.bindings import _BindingStore
+from saealib.component._bindings import _BindingStore
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
+from saealib.evaluators import (
+    EvaluationResult,
+    SerialEvaluator,
+)
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution._driver import _Runtime
 from saealib.execution.commit import SetParameter
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
-    Initializer,
-    OptimizationStrategy,
     Optimizer,
     Proposal,
     StepStatus,
 )
-from saealib.execution.evaluator import EvaluationResult, SerialEvaluator
-from saealib.execution.initializer import (
+from saealib.initializers import (
     GenomeInitializer,
+    Initializer,
     LHSInitializer,
     RandomInitializer,
     SobolInitializer,
 )
-from saealib.identity import PopulationAttribute
-from saealib.population import Population
+from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.space import PermutationSpace
+from saealib.strategies import OptimizationStrategy
 
 LOWER = [-5.0, -5.0]
 UPPER = [5.0, 5.0]

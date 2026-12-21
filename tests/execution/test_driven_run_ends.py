@@ -15,10 +15,18 @@ from test_driver_refill import _make as _make_refill
 from saealib import RandomInitializer, SerialEvaluator, max_fe, max_gen
 from saealib.callback import InitialEvaluationStartEvent, PostEvaluationRequestEvent
 from saealib.exceptions import ConfigurationError
-from saealib.execution.driver import _Runtime
-from saealib.execution.driving import Initializer, Optimizer, Proposal, StepStatus
+from saealib.execution._driver import _Runtime
+from saealib.execution._ledger import (
+    EvaluationPlan,
+    PlannedEvaluation,
+)
+from saealib.execution.driving import (
+    Optimizer,
+    Proposal,
+    StepStatus,
+)
 from saealib.execution.islands import Islands
-from saealib.execution.ledger import EvaluationPlan, PlannedEvaluation
+from saealib.initializers import Initializer
 from saealib.problem import Problem
 
 

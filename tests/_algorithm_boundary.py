@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 
 from saealib.comparators import default_comparator
-from saealib.execution.component_streams import _standalone
+from saealib.execution._component_streams import _standalone
 
 
 class StandaloneState:

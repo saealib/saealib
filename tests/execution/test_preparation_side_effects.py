@@ -9,11 +9,14 @@ from _evaluator_limits import _runtime_configured
 from test_individual_based_runtime import _drive, _ib, _problem, _same
 from test_preparation_diagnostics import _root
 
+from saealib.component._bindings import (
+    _binding_of,
+    _BindingStore,
+)
 from saealib.component.base import Component
-from saealib.component.bindings import _binding_of, _BindingStore
 from saealib.component.config import _CONSTRUCTION_KEY, capture_configuration
 from saealib.component.tree import _instance_dictionary, build_tree
-from saealib.execution.evaluator import SerialEvaluator
+from saealib.evaluators import SerialEvaluator
 from saealib.execution.preparation import preparation_diagnostics
 
 _COLUMNS = ("x", "f", "g", "cv", "id", "objective_source")

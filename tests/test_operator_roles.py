@@ -15,30 +15,37 @@ import numpy as np
 import pytest
 
 from saealib.comparators import SingleObjectiveComparator
-from saealib.component.bindings import _binding_of, _BindingStore
+from saealib.component._bindings import (
+    _binding_of,
+    _BindingStore,
+)
 from saealib.component.parameters import settable_parameters
 from saealib.component.position import Position
 from saealib.component.roles import ParameterKind, role_method, roles_of
-from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.operators import (
+from saealib.crossover import (
     Crossover,
     CrossoverSBX,
     DeapCrossover,
+    PymooCrossover,
+)
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.mutation import (
     DeapMutation,
-    DuplicateElimination,
-    LinearRankSelection,
     Mutation,
     MutationUniform,
-    ParentSelection,
-    PymooCrossover,
     PymooMutation,
+)
+from saealib.population import Population, PopulationAttribute
+from saealib.registry import to_spec
+from saealib.selection import (
+    DuplicateElimination,
+    LinearRankSelection,
+    ParentSelection,
     SequentialSelection,
     SurvivorSelection,
     TournamentSelection,
     TruncationSelection,
 )
-from saealib.population import Population, PopulationAttribute
-from saealib.registry import to_spec
 
 
 class _ProblemDouble:

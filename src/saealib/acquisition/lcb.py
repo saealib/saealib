@@ -9,10 +9,10 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._rng import _operator_rng
+from saealib.acquisition._kernels import lower_confidence_bound_kernel
 from saealib.acquisition.base import PointwiseAcquisition, direction_to_minimize_sign
-from saealib.acquisition.kernels import lower_confidence_bound_kernel
 from saealib.exceptions import ValidationError
-from saealib.operators._rng import _operator_rng
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:

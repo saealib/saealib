@@ -24,16 +24,17 @@ from saealib import (
     ValidationError,
     max_gen,
     minimize,
+    save_preset,
 )
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.comparators import SingleObjectiveComparator
 from saealib.component.position import Position
-from saealib.defaults import save_preset
 from saealib.execution import same_evaluated_problem
 from saealib.execution.commit import _AppendUnevaluatedRows
-from saealib.execution.driving import OptimizationStrategy, Proposal
+from saealib.execution.driving import Proposal
 from saealib.experiment._config import AlgorithmEntry, ExperimentConfig, TrialSpec
 from saealib.population import DenseVectorBatch
+from saealib.strategies import OptimizationStrategy
 
 
 def _sphere(x: np.ndarray) -> float:

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 
-from saealib.component.bindings import _binding_of
+from saealib.component._bindings import _binding_of
 from saealib.exceptions import ValidationError
 from saealib.surrogate.base import RegressionSurrogate
 from saealib.surrogate.prediction import SurrogatePrediction
@@ -138,7 +138,7 @@ class TorchSurrogate(RegressionSurrogate):
         """
         import torch
 
-        from saealib.execution.random_streams import _external_seed
+        from saealib.execution._random_streams import _external_seed
 
         bound = _binding_of(self) is not None
         working = copy.deepcopy(self.model)

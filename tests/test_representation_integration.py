@@ -11,20 +11,25 @@ import numpy as np
 import pytest
 
 from saealib.algorithms import GA, GenomeGA
-from saealib.exceptions import ValidationError
-from saealib.operators import (
+from saealib.crossover import (
     CrossoverSBX,
-    MutationUniform,
     OrderCrossover,
+)
+from saealib.crossover.crossover import Crossover
+from saealib.exceptions import ValidationError
+from saealib.mutation import (
+    MutationUniform,
     SequenceMutation,
     SwapMutation,
 )
-from saealib.operators.crossover import Crossover
-from saealib.operators.mutation import Mutation
-from saealib.operators.selection import SequentialSelection, TruncationSelection
+from saealib.mutation.mutation import Mutation
 from saealib.population import ObjectBatch
 from saealib.population.genome import GenomeBatch, PermutationBatch, VariableLengthBatch
 from saealib.problem import Problem
+from saealib.selection.selection import (
+    SequentialSelection,
+    TruncationSelection,
+)
 from saealib.space import (
     PermutationSpace,
     SequenceSpace,

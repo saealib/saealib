@@ -5,6 +5,7 @@ from __future__ import annotations
 import warnings
 import weakref
 from collections.abc import Hashable, Iterable, Mapping
+from dataclasses import dataclass
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Generic, TypeVar, overload
 
@@ -13,7 +14,6 @@ from typing_extensions import Self
 
 from saealib._deprecation import deprecated_argument_alias
 from saealib.exceptions import ValidationError
-from saealib.identity import PopulationAttribute
 from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
 from saealib.space.services import DenseNumericView
 
@@ -32,7 +32,16 @@ T_Individual = TypeVar("T_Individual", bound="Individual")
 _T_Default = TypeVar("_T_Default")
 
 ColumnStore = Mapping[str, np.ndarray]
-CandidateIds = np.ndarray
+
+
+@dataclass(frozen=True)
+class PopulationAttribute:
+    """Definition of one named attribute in a population-like table."""
+
+    name: str
+    dtype: type | np.dtype
+    shape: tuple[int, ...] = ()
+    default: Any = np.nan
 
 
 def _same_column_spec(left: PopulationAttribute, right: PopulationAttribute) -> bool:
@@ -1070,7 +1079,7 @@ class Population(Generic[T_Individual]):
         return self._genome_batch.take(np.arange(self._size, dtype=np.intp))
 
     @property
-    def candidate_ids(self) -> CandidateIds:
+    def candidate_ids(self) -> np.ndarray:
         """Return candidate IDs as a read-only row-aligned array."""
         if "id" in self._data:
             return self.get_array("id")

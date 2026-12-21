@@ -37,12 +37,21 @@ from saealib.acquisition import MeanPrediction
 from saealib.algorithms.base import Algorithm
 from saealib.algorithms.genome_ga import GenomeGA
 from saealib.component.parameters import runtime_parameters
+from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import ValidationError
 from saealib.execution.commit import SetParameter
-from saealib.execution.driving import Optimizer, StepStatus
-from saealib.execution.evaluator import SerialEvaluator
-from saealib.execution.initializer import GenomeInitializer, RandomInitializer
-from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, MixedFeedback
+from saealib.execution.driving import (
+    Optimizer,
+    StepStatus,
+)
+from saealib.feedback import (
+    OBJECTIVE_SOURCE_CODES,
+    MixedFeedback,
+)
+from saealib.initializers import (
+    GenomeInitializer,
+    RandomInitializer,
+)
 from saealib.population import PopulationAttribute, VariableLengthBatch
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem, ProblemView

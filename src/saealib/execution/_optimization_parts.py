@@ -98,7 +98,7 @@ def _prepare_child_comparators(
         component = tree[position]
         if entering is not None and id(component) not in entering:
             continue
-        from saealib.execution.bindings import _ensure_comparator
+        from saealib.execution._bindings import _ensure_comparator
 
         if not hasattr(component, "comparator"):
             continue

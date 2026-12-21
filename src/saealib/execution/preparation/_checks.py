@@ -20,15 +20,17 @@ from typing import Any
 
 from saealib.diagnostics import Diagnostic
 from saealib.execution._optimization_parts import _OptimizationPart
-from saealib.execution.preparation.components import (
+from saealib.execution.preparation._components import (
     _component_checks,
     _problem_component_checks,
 )
-from saealib.execution.preparation.delivery import _delivery_checks
-from saealib.execution.preparation.provenance import _check_default_component_provenance
-from saealib.execution.preparation.representation import _check_representation
-from saealib.execution.preparation.requirements import _requirement_checks
-from saealib.execution.preparation.uncertainty import _check_acquisition_uncertainty
+from saealib.execution.preparation._delivery import _delivery_checks
+from saealib.execution.preparation._provenance import (
+    _check_default_component_provenance,
+)
+from saealib.execution.preparation._representation import _check_representation
+from saealib.execution.preparation._requirements import _requirement_checks
+from saealib.execution.preparation._uncertainty import _check_acquisition_uncertainty
 
 _Check = Callable[[_OptimizationPart], Iterable[Diagnostic]]
 _ProblemCheck = Callable[[_OptimizationPart, Any], Iterable[Diagnostic]]

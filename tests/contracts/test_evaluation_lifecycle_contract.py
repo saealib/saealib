@@ -1,8 +1,11 @@
 import numpy as np
 import pytest
 
+from saealib.evaluators import (
+    EvaluationRequest,
+    EvaluationResult,
+)
 from saealib.exceptions import ValidationError
-from saealib.execution.evaluator import EvaluationRequest, EvaluationResult
 
 
 def test_request_owns_read_only_snapshot():

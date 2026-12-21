@@ -15,13 +15,13 @@ from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import (
-    OptimizationStrategy,
     Optimizer,
     Proposal,
     StepStatus,
 )
 from saealib.problem import Problem
 from saealib.registry import build, to_spec
+from saealib.strategies import OptimizationStrategy
 from saealib.termination import Termination, max_gen
 
 

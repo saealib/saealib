@@ -22,11 +22,11 @@ from saealib import (
 )
 from saealib.acquisition import MeanPrediction
 from saealib.execution.driving import (
-    OptimizationStrategy,
     Optimizer,
     Proposal,
     StepStatus,
 )
+from saealib.strategies import OptimizationStrategy
 from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate import GaussianKernel, GlobalSurrogateManager, RBFSurrogate
 

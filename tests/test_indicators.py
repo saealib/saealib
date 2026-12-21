@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from saealib.exceptions import ValidationError
-from saealib.utils import (
+from saealib.indicators import (
     gd,
     gd_plus,
     hypervolume,

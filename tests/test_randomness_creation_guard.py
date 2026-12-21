@@ -42,7 +42,7 @@ def _restore_records(before):
 
 
 def test_frame_filter_walks_past_dependency_and_stdlib_frames():
-    library = _frame(f"{guard.ROOT}/operators/crossover.py", "Crossover.crossover")
+    library = _frame(f"{guard.ROOT}/crossover/crossover.py", "Crossover.crossover")
     dependency = _frame(
         "/venv/lib/python3.12/site-packages/scipy/stats/_qmc.py",
         "random",
@@ -50,7 +50,7 @@ def test_frame_filter_walks_past_dependency_and_stdlib_frames():
     )
     stdlib = _frame(f"{guard._STDLIB_PREFIX}random.py", "seed", back=dependency)
     assert guard._site_for_frame(stdlib) == (
-        "operators/crossover.py",
+        "crossover/crossover.py",
         "Crossover.crossover",
     )
 
@@ -124,11 +124,11 @@ def test_record_counts_library_frames_and_ignores_dependencies():
         assert not guard._records
         guard._record(
             "unseeded-generator",
-            _frame(f"{guard.ROOT}/operators/crossover.py", "Crossover.crossover"),
+            _frame(f"{guard.ROOT}/crossover/crossover.py", "Crossover.crossover"),
         )
         guard._record(
             "unseeded-generator",
-            _frame(f"{guard.ROOT}/operators/crossover.py", "Crossover.crossover"),
+            _frame(f"{guard.ROOT}/crossover/crossover.py", "Crossover.crossover"),
         )
         guard._record(
             "unseeded-generator",
@@ -137,7 +137,7 @@ def test_record_counts_library_frames_and_ignores_dependencies():
             ),
         )
         assert guard.recorded() == {
-            ("operators/crossover.py", "Crossover.crossover", "unseeded-generator"): 2
+            ("crossover/crossover.py", "Crossover.crossover", "unseeded-generator"): 2
         }
     finally:
         _restore_records(before)
@@ -358,11 +358,11 @@ def test_unrelated_rule_at_an_allowlisted_site_is_reported():
     before = _records_scope()
     try:
         exec(
-            compile(source, str(guard.ROOT / "operators" / "_deap_rng.py"), "exec"),
+            compile(source, str(guard.ROOT / "_rng.py"), "exec"),
             {"np": np},
         )
         assert guard.unexpected() == [
-            "operators/_deap_rng.py::seeded_global_random unseeded-generator (count=1)"
+            "_rng.py::seeded_global_random unseeded-generator (count=1)"
         ]
     finally:
         _restore_records(before)
@@ -372,7 +372,7 @@ def test_recorded_sites_in_the_stream_module_are_allowed():
     before = _records_scope()
     try:
         guard._records[
-            ("execution/random_streams.py", "SeedStream.generator", "runtime-creation")
+            ("execution/_random_streams.py", "SeedStream.generator", "runtime-creation")
         ] = 1
         assert guard.unexpected() == []
     finally:
@@ -383,10 +383,10 @@ def test_unexpected_reports_sites_outside_the_allowlist():
     before = _records_scope()
     try:
         guard._records[
-            ("operators/unknown.py", "Unknown.cross", "unseeded-generator")
+            ("unknown/unknown.py", "Unknown.cross", "unseeded-generator")
         ] = 1
         assert guard.unexpected() == [
-            "operators/unknown.py::Unknown.cross unseeded-generator (count=1)"
+            "unknown/unknown.py::Unknown.cross unseeded-generator (count=1)"
         ]
     finally:
         _restore_records(before)
@@ -413,7 +413,7 @@ def test_stdlib_public_functions_are_wrapped():
 
 
 def test_stdlib_bridge_suppresses_draws_inside_its_block():
-    from saealib.operators._deap_rng import seeded_global_random
+    from saealib._rng import seeded_global_random
 
     path = str(guard.ROOT / "review_probe.py")
     source = "import random\nrandom.random()"
@@ -442,7 +442,7 @@ def test_stdlib_bridge_suppresses_draws_inside_its_block():
 
 
 def test_numpy_bridge_suppresses_draws_inside_its_block():
-    from saealib.operators._deap_rng import seeded_global_numpy_random
+    from saealib._rng import seeded_global_numpy_random
 
     path = str(guard.ROOT / "review_probe.py")
     source = "import numpy as np\nnp.random.standard_normal()"

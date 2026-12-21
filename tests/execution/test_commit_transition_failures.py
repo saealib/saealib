@@ -23,6 +23,12 @@ from saealib.callback import (
     ConfigurationCommittedEvent,
     PostEvaluationRequestEvent,
 )
+from saealib.evaluators import (
+    EvaluationErrorInfo,
+    EvaluationRequest,
+    EvaluationStatus,
+    EvaluationUpdate,
+)
 from saealib.exceptions import (
     EvaluationError,
     EvaluationFatalError,
@@ -30,22 +36,19 @@ from saealib.exceptions import (
     ReplacementRejectedError,
 )
 from saealib.execution import commit as commit_module
+from saealib.execution._driver import _Runtime
 from saealib.execution.commit import ReplaceComponent, _AppendUnevaluatedRows
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import StepStatus
-from saealib.execution.evaluator import (
-    EvaluationErrorInfo,
-    EvaluationRequest,
-    EvaluationStatus,
-    EvaluationUpdate,
-)
 from saealib.execution.transition import (
     EvaluateRequest,
     EvaluationOutcome,
     Transition,
     TransitionContext,
 )
-from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, SURROGATE
+from saealib.feedback import (
+    OBJECTIVE_SOURCE_CODES,
+    SURROGATE,
+)
 from saealib.population.genome import DenseVectorBatch
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem
@@ -549,7 +552,7 @@ def test_a_keyboard_interrupt_while_polling_publishes_the_delivered_rows() -> No
 def test_a_keyboard_interrupt_while_building_a_values_copy_keeps_the_arrivals(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from saealib.execution import driver as driver_module
+    from saealib.execution import _driver as driver_module
 
     original = driver_module._copy_collection
     calls: list[int] = []

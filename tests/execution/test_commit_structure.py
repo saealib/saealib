@@ -13,9 +13,9 @@ from saealib.component import Component
 from saealib.component.parameters import runtime_parameters
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
+from saealib.execution._random_streams import _derive_stream
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driving import StepStatus
-from saealib.execution.random_streams import _derive_stream
 
 
 class Leaf(Component):
@@ -452,7 +452,7 @@ def test_a_drift_with_a_changed_key_set_is_after_the_change(raises: bool) -> Non
 def test_a_same_key_write_is_accepted_after_the_live_place_disappears() -> None:
     from test_commit import Node, ScriptedOptimizer, _problem
 
-    from saealib.execution.evaluator import SerialEvaluator
+    from saealib.evaluators import SerialEvaluator
 
     accepted: list[bool] = []
 

@@ -24,8 +24,11 @@ from saealib import (
     max_fe,
 )
 from saealib.callback import PostEvaluationRequestEvent
+from saealib.evaluators import (
+    AsyncEvaluator,
+    SerialEvaluator,
+)
 from saealib.execution.driving import Progress
-from saealib.execution.evaluator import AsyncEvaluator, SerialEvaluator
 from saealib.surrogate import ArchiveObjectiveSet, Surrogate
 
 

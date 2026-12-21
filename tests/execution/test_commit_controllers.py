@@ -149,7 +149,7 @@ def test_a_declared_child_cannot_be_removed_and_a_root_value_change_is_accepted(
 
     from test_commit import Node, _problem
 
-    from saealib.execution.evaluator import SerialEvaluator
+    from saealib.evaluators import SerialEvaluator
 
     runtime = _runtime_configured(
         Root(Node(first=DeclaredChild())),

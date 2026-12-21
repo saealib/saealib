@@ -13,15 +13,19 @@ from test_commit_structure import Box
 from test_driver import ScriptedEvaluator
 
 from saealib.component import Component
-from saealib.component.bindings import _binding_of
+from saealib.component._bindings import _binding_of
 from saealib.component.parameters import updates
 from saealib.component.position import Position
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import OptimizationStrategy, Optimizer, StepStatus
+from saealib.execution.driving import (
+    Optimizer,
+    StepStatus,
+)
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 from saealib.problem import ProblemView
+from saealib.strategies import OptimizationStrategy
 
 
 class HookRecorder(Component):

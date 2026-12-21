@@ -9,7 +9,7 @@ import numpy as np
 from saealib import DirectStrategy, Problem, max_fe
 from saealib.algorithms.pso import PSO
 from saealib.execution.driving import Optimizer
-from saealib.execution.initializer import LHSInitializer
+from saealib.initializers import LHSInitializer
 
 DIMENSION = 4
 COORDINATE_BLOCKS = ((0, 1), (2, 3))

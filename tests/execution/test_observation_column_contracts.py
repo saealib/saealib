@@ -16,10 +16,13 @@ from saealib._observations import (
     ObservationSchema,
 )
 from saealib.comparators import SingleObjectiveComparator
+from saealib.evaluators import (
+    EvaluationResult,
+    SerialEvaluator,
+)
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import StepStatus
-from saealib.execution.evaluator import EvaluationResult, SerialEvaluator
-from saealib.policies.feedback import (
+from saealib.feedback import (
     ComparatorWorstFallback,
     FallbackPolicy,
     FeedbackResult,

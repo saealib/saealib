@@ -37,8 +37,8 @@ _DEPENDENCY_MARKERS = ("site-packages", "dist-packages")
 _OPT_OUT = "SAEALIB_RANDOMNESS_GUARD"
 RUNTIME_RULE = "runtime-creation"
 _SEEDED_SCAN_RULES = frozenset({"default-argument-generator", "literal-seed"})
-_ALLOWED_PATHS = frozenset({"execution/random_streams.py"})
-_BRIDGE_FILE = str(ROOT / "operators" / "_deap_rng.py")
+_ALLOWED_PATHS = frozenset({"execution/_random_streams.py"})
+_BRIDGE_FILE = str(ROOT / "_rng.py")
 
 _records: Counter[tuple[str, str, str]] = Counter()
 _trees: dict[str, ast.Module | None] = {}

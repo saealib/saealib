@@ -140,9 +140,11 @@ def test_hdf5_preserves_variable_length_history_blocks(tmp_path):
 def test_hdf5_omits_x_for_non_dense_space(tmp_path):
     space = PermutationSpace(8)
     from saealib.algorithms import GenomeGA
-    from saealib.execution.initializer import GenomeInitializer
-    from saealib.operators import OrderCrossover, SequentialSelection, SwapMutation
-    from saealib.operators.selection import TruncationSelection
+    from saealib.crossover import OrderCrossover
+    from saealib.initializers import GenomeInitializer
+    from saealib.mutation import SwapMutation
+    from saealib.selection import SequentialSelection
+    from saealib.selection.selection import TruncationSelection
     from saealib.strategies import DirectStrategy
     from saealib.termination import max_gen
 

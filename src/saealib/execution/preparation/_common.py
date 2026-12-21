@@ -7,10 +7,10 @@ from inspect import getattr_static
 
 from saealib.component.base import Component
 from saealib.component.position import Attribute, Position
+from saealib.crossover.crossover import PostCrossover
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.execution._optimization_parts import _carries_role, _OptimizationPart
-from saealib.operators.crossover import PostCrossover
-from saealib.operators.mutation import PostMutation
+from saealib.mutation.mutation import PostMutation
 from saealib.surrogate.base import PostFitSurrogate
 
 _MISSING = object()

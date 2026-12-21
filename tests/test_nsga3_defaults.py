@@ -33,7 +33,7 @@ def test_comparator_exposes_reference_points_without_resolving_population_size()
     module = inspect.getmodule(NSGA3Comparator)
     assert module is not None
     source = inspect.getsource(module)
-    assert "saealib.defaults" not in source
+    assert "saealib._defaults" not in source
 
 
 def test_reference_point_alignment_is_a_comparator_fact() -> None:

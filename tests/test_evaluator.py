@@ -18,14 +18,14 @@ import numpy as np
 import pytest
 
 from saealib import EvaluationResult, Evaluator, SerialEvaluator
-from saealib.exceptions import EvaluationProtocolError, ValidationError
-from saealib.execution.evaluator import (
+from saealib.evaluators import (
     EvaluationRequest,
     EvaluationStatus,
     EvaluationUpdate,
     JoblibEvaluator,
     PendingEvaluation,
 )
+from saealib.exceptions import EvaluationProtocolError, ValidationError
 from saealib.problem import InequalityConstraint, Problem
 
 

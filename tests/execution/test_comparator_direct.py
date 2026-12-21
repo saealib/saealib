@@ -22,10 +22,10 @@ from saealib import (
 from saealib.comparators import NSGA3Comparator
 from saealib.component.position import Position
 from saealib.diagnostics import Severity
+from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import ConfigurationError
 from saealib.execution.commit import SetParameter
 from saealib.execution.driving import StepStatus
-from saealib.execution.evaluator import SerialEvaluator
 
 
 def _sphere_problem() -> Problem:

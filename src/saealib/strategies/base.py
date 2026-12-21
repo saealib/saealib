@@ -14,7 +14,11 @@ from saealib.component.roles import (
 )
 
 if TYPE_CHECKING:
-    from saealib.execution.driving import Progress, Proposal, ProposalResults
+    from saealib.execution.driving import (
+        Progress,
+        Proposal,
+        ProposalResults,
+    )
     from saealib.population.population import Population
 
 

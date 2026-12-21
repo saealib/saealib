@@ -18,7 +18,7 @@ from saealib import (
     registry,
 )
 from saealib.exceptions import ValidationError
-from saealib.execution.initializer import (
+from saealib.initializers import (
     GenomeInitializer,
     RandomInitializer,
     SobolInitializer,
@@ -81,14 +81,14 @@ def test_sobol_initializer_importable_from_top_level():
     assert saealib.SobolInitializer is SobolInitializer  # type: ignore[attr-defined]
 
 
-def test_random_initializer_importable_from_execution():
-    import saealib.execution.initializer as m
+def test_random_initializer_importable_from_initializers():
+    import saealib.initializers as m
 
     assert m.RandomInitializer is RandomInitializer
 
 
-def test_sobol_initializer_importable_from_execution():
-    import saealib.execution.initializer as m
+def test_sobol_initializer_importable_from_initializers():
+    import saealib.initializers as m
 
     assert m.SobolInitializer is SobolInitializer
 
@@ -120,7 +120,7 @@ def test_a_builtin_initializer_round_trips_through_a_spec_and_a_pickle(initializ
     )
     payload = pickle.dumps(initializer)
     restored = pickle.loads(payload)
-    assert b"saealib.execution.initializer" in payload
+    assert b"saealib.initializers" in payload
     assert type(initializer).__name__.encode() in payload
     assert type(restored) is type(initializer)
     assert (restored.n_init_archive, restored.n_init_population, restored.seed) == (

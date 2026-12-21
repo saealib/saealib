@@ -14,14 +14,16 @@ from saealib import (
     Problem,
     RandomInitializer,
     ReplaceInPopulation,
+    load_preset,
     max_gen,
+    save_preset,
 )
-from saealib.defaults.presets import load_preset, save_preset
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.commit import _AppendUnevaluatedRows
-from saealib.execution.driving import OptimizationStrategy, Proposal
+from saealib.execution.driving import Proposal
 from saealib.population import DenseVectorBatch, Population, PopulationAttribute
 from saealib.registry import register
+from saealib.strategies import OptimizationStrategy
 
 
 def _sphere(x: Any) -> Any:

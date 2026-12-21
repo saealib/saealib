@@ -12,8 +12,7 @@ from saealib._deprecation import (
     deprecated_function,
     warn_deprecated,
 )
-from saealib.identity import PopulationAttribute
-from saealib.population import Archive, ParetoArchive, Population
+from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
 
 

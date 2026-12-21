@@ -8,9 +8,12 @@ from typing import Any, cast
 
 import numpy as np
 
+from saealib.evaluators import EvaluationStatus
 from saealib.exceptions import ValidationError
-from saealib.execution.evaluator import EvaluationStatus
-from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, TRUE
+from saealib.feedback import (
+    OBJECTIVE_SOURCE_CODES,
+    TRUE,
+)
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem.constraint import _feasible_rows
 from saealib.space import DenseNumericView

@@ -45,10 +45,13 @@ from saealib.component.roles import (
 from saealib.component.tree import _instance_dictionary, _slot_values
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.archive_rows import _STANDARD_COLUMNS, append_archive_rows
-from saealib.execution.ledger import EvaluationPlan
+from saealib.execution._archive_rows import (
+    _STANDARD_COLUMNS,
+    append_archive_rows,
+)
+from saealib.execution._ledger import EvaluationPlan
 from saealib.execution.observation import OptimizationState, _StopPredicate
-from saealib.policies.evaluation import FidelityPromotion
+from saealib.planning import FidelityPromotion
 from saealib.population import Population
 from saealib.registry import register
 from saealib.termination import Termination
@@ -84,8 +87,6 @@ def _optimizer_runtime(component: Any) -> Any:
 
 
 __all__ = [
-    "Initializer",
-    "OptimizationStrategy",
     "Optimizer",
     "Progress",
     "Proposal",
@@ -191,9 +192,6 @@ class ProposalResults:
     final: bool
 
 
-from saealib.strategies.base import OptimizationStrategy  # noqa: E402
-
-
 class StepStatus(enum.Enum):
     """Outcome of one :meth:`_Runtime.step` call.
 
@@ -210,58 +208,6 @@ class StepStatus(enum.Enum):
     ADVANCED = "advanced"
     WAITING = "waiting"
     FINISHED = "finished"
-
-
-class Initializer(Component):
-    """The candidates of step 0 of a driven run.
-
-    An initializer produces candidate rows only: it evaluates nothing and
-    charges nothing, and the optimizer decides what the run evaluates.
-    """
-
-    def initial_candidates(
-        self,
-        population: Population,
-        archive: Any,
-        *,
-        progress: Progress,
-        limit: int | None,
-    ) -> Population:
-        """Return the candidate rows the run starts from.
-
-        Parameters
-        ----------
-        population : Population
-            Working population of the step.
-        archive : Archive
-            Working archive of the step.
-        progress : Progress
-            Step counters of the run.
-        limit : int or None
-            Rows the step may add to the evaluation budget, or ``None`` when
-            the run has no hard budget.
-        """
-        raise NotImplementedError
-
-
-register_role(
-    Initializer,
-    Role(
-        name="initialization",
-        methods=(
-            RoleMethod(
-                name="initial_candidates",
-                parameters=(
-                    ParameterSpec("population"),
-                    ParameterSpec("archive"),
-                    ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
-                    ParameterSpec("limit", kind=ParameterKind.KEYWORD_ONLY),
-                ),
-                returns="the candidate rows of step 0",
-            ),
-        ),
-    ),
-)
 
 
 def _declare_required_comparator(optimizer: Any) -> None:
@@ -411,7 +357,7 @@ class Optimizer(Component):
         termination: Any = _OMITTED,
         comparator: Comparator | None = None,
     ) -> None:
-        from saealib.execution.bindings import _place_strategy_children
+        from saealib.execution._bindings import _place_strategy_children
 
         omitted: set[str] = set()
         if strategy is _OMITTED:
@@ -490,7 +436,7 @@ class Optimizer(Component):
             Seed of the run's stream table.
         evaluator : Evaluator or None, optional
             Evaluator the run submits to.  ``None`` uses a
-            :class:`~saealib.execution.evaluator.SerialEvaluator`.
+            :class:`~saealib.evaluators.SerialEvaluator`.
         history_channels : sequence of str, mapping, or None, optional
             History channels to record.  ``None`` records ``"summary"`` for the
             outermost optimization; an empty sequence records nothing.  A
@@ -571,14 +517,14 @@ class Optimizer(Component):
     ) -> Optimizer:
         import importlib.util
 
-        from saealib.algorithms.base import Algorithm
-        from saealib.defaults.presets import (
+        from saealib._defaults.presets import (
             _bind_preset_optimizer,
             _load_preset_kwargs,
             _read_nested,
         )
-        from saealib.policies.evaluation import EvaluationPlanner
-        from saealib.policies.feedback import FeedbackBuilder
+        from saealib.algorithms.base import Algorithm
+        from saealib.feedback import FeedbackBuilder
+        from saealib.planning import EvaluationPlanner
         from saealib.problem import Problem
         from saealib.strategies.base import OptimizationStrategy
         from saealib.surrogate.manager import SurrogateManager
@@ -647,7 +593,7 @@ class Optimizer(Component):
         ----------
         evaluator : Evaluator or None, optional
             Evaluator checked with the configuration.  ``None`` uses a
-            :class:`~saealib.execution.evaluator.SerialEvaluator`.
+            :class:`~saealib.evaluators.SerialEvaluator`.
 
         Returns
         -------
@@ -671,7 +617,7 @@ class Optimizer(Component):
         ----------
         evaluator : Evaluator or None, optional
             Evaluator checked with the configuration.  ``None`` uses a
-            :class:`~saealib.execution.evaluator.SerialEvaluator`.
+            :class:`~saealib.evaluators.SerialEvaluator`.
 
         Returns
         -------

@@ -15,27 +15,28 @@ from saealib import CrossoverBLXAlpha, MutationUniform
 from saealib.acquisition import MeanPrediction
 from saealib.component.base import Component
 from saealib.component.position import Position
+from saealib.crossover import PostCrossover
 from saealib.diagnostics import ContractPath, Severity
-from saealib.execution.driving import OptimizationStrategy
-from saealib.execution.evaluator import SerialEvaluator
+from saealib.evaluators import SerialEvaluator
 from saealib.execution.preparation import (
     preparation_diagnostics,
     validate_preparation,
 )
-from saealib.operators import PostCrossover, PostMutation
-from saealib.policies.evaluation import (
+from saealib.feedback import (
+    ComparatorWorstFallback,
+    FeedbackBuilder,
+    NoFeedback,
+    PredictedFeedback,
+)
+from saealib.mutation import PostMutation
+from saealib.planning import (
     EvaluationPlanner,
     FidelityEvaluation,
     RatioEvaluation,
     RepeatedEvaluation,
     TopKEvaluation,
 )
-from saealib.policies.feedback import (
-    ComparatorWorstFallback,
-    FeedbackBuilder,
-    NoFeedback,
-    PredictedFeedback,
-)
+from saealib.strategies import OptimizationStrategy
 from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate import PostFitSurrogate
 from saealib.surrogate.rbf import RBFSurrogate

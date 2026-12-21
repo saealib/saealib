@@ -25,11 +25,11 @@ from saealib.component import (
     RoleMethod,
     register_role,
 )
+from saealib.component._bindings import _BindingStore
 from saealib.component.base import _RoleFrame
-from saealib.component.bindings import _BindingStore
 from saealib.component.boundary import RoleCallEvent, _RoleHooks
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.component_streams import _standalone
+from saealib.execution._component_streams import _standalone
 from saealib.identity import IDAllocator
 from saealib.population import Population, PopulationAttribute
 

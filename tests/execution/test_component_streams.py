@@ -9,10 +9,16 @@ import numpy as np
 import pytest
 
 from saealib.component import Component, Position, build_tree
-from saealib.component.bindings import _binding_of, _BindingStore
+from saealib.component._bindings import (
+    _binding_of,
+    _BindingStore,
+)
 from saealib.exceptions import ConfigurationError
-from saealib.execution.component_streams import _bind_tree, _standalone
-from saealib.execution.random_streams import _RandomStreams
+from saealib.execution._component_streams import (
+    _bind_tree,
+    _standalone,
+)
+from saealib.execution._random_streams import _RandomStreams
 from saealib.problem import ProblemView
 from saealib.space import PermutationSpace, SequenceSpace, VectorSpace
 
@@ -719,7 +725,7 @@ def test_an_unseeded_sample_takes_its_generator_from_the_stream_module(
         return np.random.default_rng(0)
 
     monkeypatch.setattr(
-        "saealib.execution.random_streams._standalone_generator", generator
+        "saealib.execution._random_streams._standalone_generator", generator
     )
 
     VectorSpace(dim=2, lb=[0.0, 0.0], ub=[1.0, 1.0]).sample(2)

@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from saealib.operators._deap_rng import (
+from saealib._rng import (
     seeded_global_numpy_random,
     seeded_global_random,
 )

@@ -51,12 +51,15 @@ from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 import numpy as np
 
+from saealib.component._bindings import (
+    _binding_of,
+    _TrialJournal,
+)
 from saealib.component.base import (
     _ACTIVE_ROLE,
     _RoleFrame,
     _suspended_role_context,
 )
-from saealib.component.bindings import _binding_of, _TrialJournal
 from saealib.component.position import Position
 from saealib.component.roles import (
     Role,
@@ -69,8 +72,8 @@ from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.identity import IDAllocator
 
 if TYPE_CHECKING:
+    from saealib.component._bindings import _Binding
     from saealib.component.base import Component
-    from saealib.component.bindings import _Binding
     from saealib.population import Population
 
 _BEFORE: Final = "before"

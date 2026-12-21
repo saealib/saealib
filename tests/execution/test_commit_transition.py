@@ -13,10 +13,13 @@ from test_driver import ScoreColumns
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.component.position import Position
 from saealib.exceptions import ReplacementRejectedError, ValidationError
+from saealib.execution._driver import _Runtime
+from saealib.execution._random_streams import (
+    _derive_stream,
+    _normalize_seed,
+)
 from saealib.execution.commit import MISSING, ReplaceComponent, SetParameter
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import StepStatus
-from saealib.execution.random_streams import _derive_stream, _normalize_seed
 from saealib.execution.transition import (
     Chain,
     EvaluateRequest,
@@ -25,7 +28,7 @@ from saealib.execution.transition import (
     TransitionContext,
     chain,
 )
-from saealib.identity import PopulationAttribute
+from saealib.population import PopulationAttribute
 
 
 class Recorder(Transition):

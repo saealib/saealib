@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from saealib.execution.driver import _Runtime
-from saealib.execution.evaluator import EvaluationLimits
+from saealib.evaluators import EvaluationLimits
+from saealib.execution._driver import _Runtime
 
 _LIMIT_KEYS = (
     "max_pending",

@@ -9,7 +9,11 @@ from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator, Strategy
 
 from saealib import Problem, RandomInitializer, max_gen
-from saealib.execution.driving import Optimizer, Proposal, StepStatus
+from saealib.execution.driving import (
+    Optimizer,
+    Proposal,
+    StepStatus,
+)
 
 
 class _Alternating(Optimizer):

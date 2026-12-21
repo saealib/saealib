@@ -50,36 +50,35 @@ from saealib.acquisition import (
     gp_ucb_beta_schedule,
 )
 from saealib.component.position import Position
+from saealib.crossover import OrderCrossover
 from saealib.diagnostics import Severity
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
     ValidationError,
 )
+from saealib.execution._driver import _Runtime
+from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
+from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
     Optimizer,
     Progress,
     ProposalResults,
     StepStatus,
 )
-from saealib.execution.initializer import GenomeInitializer
-from saealib.execution.initializer import (
-    RandomInitializer as DrivenRandom,
-)
-from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
-from saealib.execution.ledger import PlannedEvaluation
 from saealib.execution.preparation import preparation_diagnostics
-from saealib.operators import OrderCrossover, SwapMutation
-from saealib.policies.evaluation import EvaluateAll
-from saealib.policies.feedback import (
+from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     ComparatorWorstFallback,
     MixedFeedback,
     NoFeedback,
     TrueOnlyFeedback,
 )
+from saealib.initializers import GenomeInitializer
+from saealib.initializers import RandomInitializer as DrivenRandom
+from saealib.mutation import SwapMutation
+from saealib.planning import EvaluateAll
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem.constraint import InequalityConstraint
 from saealib.space import ObjectSpace, PermutationSpace, SequenceSpace, VectorSpace
@@ -522,7 +521,7 @@ def _fixed(monkeypatch) -> list[Any]:
         captured.append(copy.deepcopy(rng.bit_generator.state))
         return _X[:count].copy()
 
-    monkeypatch.setattr("saealib.execution.initializer._uniform_samples", sample)
+    monkeypatch.setattr("saealib.initializers.initializer._uniform_samples", sample)
     return captured
 
 

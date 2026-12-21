@@ -364,7 +364,7 @@ class TestResolvedConfiguration:
         assert _resolution_descriptor(captured["prepared"]) == expected
 
     def test_api_and_optimizer_bundle_inject_problem_params(self, monkeypatch):
-        import saealib.defaults.builtin as bundled
+        import saealib._defaults.builtin as bundled
         import saealib.registry as registry
         from saealib.algorithms.base import Algorithm
         from saealib.registry import register
@@ -654,7 +654,7 @@ class TestSurrogateResolution:
         assert manager.surrogate is surrogate
 
     def test_same_spec_builds_do_not_share_surrogate_instances(self):
-        from saealib.defaults.builtin import ga_rbf_ib
+        from saealib._defaults.builtin import ga_rbf_ib
 
         default_spec = ga_rbf_ib()["surrogate_manager"]
         default_spec_snapshot = copy.deepcopy(default_spec)

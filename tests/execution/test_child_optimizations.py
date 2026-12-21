@@ -9,17 +9,17 @@ import pytest
 from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator, Strategy
 
-import saealib.execution.driver as driver_module
+import saealib.execution._driver as driver_module
 from saealib import Problem, RandomInitializer, max_gen
 from saealib.callback import PostEvaluationEvent, PostEvaluationRequestEvent
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import (
-    OptimizationStrategy,
     Optimizer,
     Proposal,
     StepStatus,
 )
+from saealib.strategies import OptimizationStrategy
 
 
 class _NoOp(OptimizationStrategy):

@@ -9,6 +9,14 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
+from saealib._wrappers import (
+    _copy_declarations,
+    _fit_hooks,
+    _SurrogateHook,
+    _wrapper_copy,
+    _wrapper_deepcopy,
+    _wrapper_state,
+)
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterSpec,
@@ -17,14 +25,6 @@ from saealib.component.roles import (
     register_role,
 )
 from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.wrappers import (
-    _copy_declarations,
-    _fit_hooks,
-    _SurrogateHook,
-    _wrapper_copy,
-    _wrapper_deepcopy,
-    _wrapper_state,
-)
 
 if TYPE_CHECKING:
     from saealib.execution.driving import Progress

@@ -13,10 +13,14 @@ import numpy as np
 import pytest
 from test_driver import Strategy, _make
 
+from saealib.crossover import (
+    Crossover,
+    CrossoverSBX,
+)
 from saealib.exceptions import ConfigurationError
 from saealib.execution.commit import SetParameter
 from saealib.execution.driving import StepStatus
-from saealib.operators import Crossover, CrossoverSBX, MutationUniform
+from saealib.mutation import MutationUniform
 
 CANDIDATES = np.array([[0.1, 0.2], [0.3, 0.4]])
 PARENTS = np.stack([CANDIDATES, CANDIDATES[::-1]], axis=0)

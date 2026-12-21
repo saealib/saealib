@@ -20,14 +20,18 @@ from saealib.comparators import (
 )
 from saealib.component.position import Position
 from saealib.diagnostics import ContractPath, Severity
-from saealib.execution.driving import OptimizationStrategy, Optimizer
-from saealib.execution.evaluator import Evaluator, SerialEvaluator
-from saealib.execution.initializer import RandomInitializer as DrivenRandom
+from saealib.evaluators import (
+    Evaluator,
+    SerialEvaluator,
+)
+from saealib.execution.driving import Optimizer
 from saealib.execution.preparation import (
     preparation_diagnostics,
     validate_preparation,
 )
+from saealib.initializers import RandomInitializer as DrivenRandom
 from saealib.problem.constraint import ConstraintHandler, StaticToleranceHandler
+from saealib.strategies import OptimizationStrategy
 from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate.manager import product_combine
 
@@ -118,7 +122,7 @@ def _root_with_comparator(
         termination=max_gen(2),
         comparator=comparator,
     )
-    from saealib.execution.bindings import _ensure_comparator
+    from saealib.execution._bindings import _ensure_comparator
 
     _ensure_comparator(root, problem)
     return root

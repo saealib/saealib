@@ -75,7 +75,7 @@ import numpy as np
 # module: importing its names here would see it half initialized when a caller
 # imports the diagnostics module before this package.
 import saealib.diagnostics as _diagnostics
-from saealib.component.bindings import _binding_of
+from saealib.component._bindings import _binding_of
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 

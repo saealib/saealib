@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-from saealib.policies import EvaluateAll, RatioEvaluation
+from saealib.planning import (
+    EvaluateAll,
+    RatioEvaluation,
+)
 
 
 def test_evaluation_planner_defaults_are_constructible() -> None:

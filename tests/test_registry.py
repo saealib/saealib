@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from saealib.exceptions import ValidationError
-from saealib.policies.evaluation import RatioEvaluation
+from saealib.planning import RatioEvaluation
 from saealib.registry import (
     _inject_params,
     _strip_params,

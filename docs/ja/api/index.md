@@ -18,7 +18,7 @@ import経路を選ぶときは、次の公開層を使います。
   ```python
   import saealib as sl
 
-  result = sl.minimize(sl.benchmarks.sphere, dim=2, lb=-5, ub=5, max_fe=50, seed=0)
+  result = sl.minimize(sl.benchmarks.sphere(n_var=2), max_fe=50, seed=0)
   ```
 
 - **公開名前空間**：責務ごとにまとめたドメインパッケージです。

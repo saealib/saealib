@@ -520,10 +520,12 @@ def _to_spec(
     (numpy arrays become lists); a dictionary whose keys could be read as a
     spec marker is wrapped in ``{"type": "$literal", "value": mapping}``. Functions and
     builtins become a ``{"callable": "dotted.path"}`` marker.
-    Components serialize their recorded construction arguments; other objects
-    are reflected via their constructor signature. A ``*args`` parameter
-    becomes a params list, while a ``**kwargs`` parameter's same-named mapping
-    is merged into params. Cycles and shared object instances raise
+    Components prefer a same-named attribute over their recorded construction
+    arguments, and an explicit ``_registry_spec`` attribute overrides the
+    generic walk; other objects are reflected via their constructor signature.
+    A ``*args`` parameter becomes a params list, while a ``**kwargs``
+    parameter's same-named mapping is merged into params. Cycles and shared
+    object instances raise
     :exc:`ValidationError`; ``active`` tracks cycles and ``seen`` retains strong
     references throughout traversal. ``root`` names the source of the reported
     path.

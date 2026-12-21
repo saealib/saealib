@@ -18,7 +18,7 @@ Use the following public layers when choosing an import path.
   ```python
   import saealib as sl
 
-  result = sl.minimize(sl.benchmarks.sphere, dim=2, lb=-5, ub=5, max_fe=50, seed=0)
+  result = sl.minimize(sl.benchmarks.sphere(n_var=2), max_fe=50, seed=0)
   ```
 
 - **Public namespaces**: domain packages grouped by responsibility.

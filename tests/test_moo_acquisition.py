@@ -114,6 +114,48 @@ class TestParEGOAcquisition:
         assert scores[0] >= 0.0
 
 
+def test_ehvi_standalone_generator_uses_shared_entry(monkeypatch) -> None:
+    from saealib.execution import _random_streams
+
+    calls: list[int | None] = []
+    sentinel = np.random.default_rng(7)
+
+    def generator(seed: int | None = None) -> np.random.Generator:
+        calls.append(seed)
+        return sentinel
+
+    monkeypatch.setattr(_random_streams, "_standalone_generator", generator)
+    acquisition = EHVIAcquisition(n_samples=4, reference_point=[3.0, 3.0])
+    assert acquisition._rng is sentinel
+    assert calls == [None]
+
+    explicit = np.random.default_rng(5)
+    other = EHVIAcquisition(rng=explicit)
+    assert other._rng is explicit
+    assert calls == [None]
+
+
+def test_parego_standalone_generator_uses_shared_entry(monkeypatch) -> None:
+    from saealib.execution import _random_streams
+
+    calls: list[int | None] = []
+    sentinel = np.random.default_rng(7)
+
+    def generator(seed: int | None = None) -> np.random.Generator:
+        calls.append(seed)
+        return sentinel
+
+    monkeypatch.setattr(_random_streams, "_standalone_generator", generator)
+    acquisition = ParEGOAcquisition(alpha=0.1)
+    assert acquisition._rng is sentinel
+    assert calls == [None]
+
+    explicit = np.random.default_rng(5)
+    other = ParEGOAcquisition(rng=explicit)
+    assert other._rng is explicit
+    assert calls == [None]
+
+
 # ===========================================================================
 # SMSEGOAcquisition
 # ===========================================================================

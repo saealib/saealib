@@ -320,58 +320,7 @@ _PERMANENT: dict[tuple[str, str, str], _AllowlistEntry] = {
     ),
 }
 
-_PENDING: dict[tuple[str, str, str], _AllowlistEntry] = {
-    (
-        "acquisition/ehvi.py",
-        "EHVIAcquisition.__init__",
-        "unseeded-generator",
-    ): _AllowlistEntry(
-        1, "fallback creates an unseeded generator when no generator is passed"
-    ),
-    (
-        "acquisition/parego.py",
-        "ParEGOAcquisition.__init__",
-        "unseeded-generator",
-    ): _AllowlistEntry(
-        1, "fallback creates an unseeded generator when no generator is passed"
-    ),
-    (
-        "comparators/comparators.py",
-        "NSGA3Comparator.__init__",
-        "runtime-creation",
-    ): _AllowlistEntry(
-        1,
-        "comparator seeds its private tie-breaking generator from the configured seed",
-        runtime_only=True,
-    ),
-    (
-        "comparators/comparators.py",
-        "NSGA3Comparator._tie_rng",
-        "unseeded-generator",
-    ): _AllowlistEntry(
-        1, "lazy helper creates an unseeded generator when no seed was supplied"
-    ),
-    (
-        "initializers/initializer.py",
-        "_lhs_samples",
-        "runtime-creation",
-    ): _AllowlistEntry(
-        1,
-        "the sampler builds its sequence generator from the integer seed drawn "
-        "from the position's stream",
-        runtime_only=True,
-    ),
-    (
-        "initializers/initializer.py",
-        "_sobol_samples",
-        "runtime-creation",
-    ): _AllowlistEntry(
-        1,
-        "the sampler builds its sequence generator from the integer seed drawn "
-        "from the position's stream",
-        runtime_only=True,
-    ),
-}
+_PENDING: dict[tuple[str, str, str], _AllowlistEntry] = {}
 
 
 def _allowed() -> dict[tuple[str, str, str], _AllowlistEntry]:
@@ -409,17 +358,8 @@ def test_source_has_no_hidden_randomness() -> None:
     assert not messages, "\n\n".join(messages)
 
 
-def test_allowlists_do_not_overlap() -> None:
-    assert not set(_PERMANENT) & set(_PENDING)
-
-
-def test_pending_allowlist_paths_exist() -> None:
-    missing = sorted(
-        {path for path, _, _ in _PENDING if not (SOURCE_ROOT / path).is_file()}
-    )
-    assert not missing, "PENDING allowlist refers to missing files: " + ", ".join(
-        missing
-    )
+def test_pending_allowlist_is_empty() -> None:
+    assert _PENDING == {}
 
 
 def _scan_rules(source: str) -> list[tuple[int, str, str]]:

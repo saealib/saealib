@@ -67,7 +67,11 @@ class EHVIAcquisition(PointwiseAcquisition):
             if reference_point is not None
             else None
         )
-        self._rng = rng if rng is not None else np.random.default_rng()
+        if rng is None:
+            from saealib.execution._random_streams import _standalone_generator
+
+            rng = _standalone_generator()
+        self._rng = rng
         self.direction = direction
 
     def compute_reference(

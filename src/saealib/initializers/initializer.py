@@ -35,9 +35,11 @@ def _candidate_count(initializer: Any, limit: int | None) -> int:
 
 def _lhs_samples(problem: Problem, source: Any, count: int) -> np.ndarray:
     """Return ``count`` Latin-hypercube samples scaled to the bounds."""
+    from saealib.execution._random_streams import _qmc_latin_hypercube
+
     bounds_srv = cast(BoundsService, problem.space.services.require("BoundsService"))
     lb, ub = bounds_srv.bounds
-    samples = scipy.stats.qmc.LatinHypercube(d=problem.dim, rng=source).random(count)
+    samples = _qmc_latin_hypercube(problem.dim, source, count)
     return scipy.stats.qmc.scale(samples, lb, ub)
 
 
@@ -52,11 +54,11 @@ def _uniform_samples(
 
 def _sobol_samples(problem: Problem, source: Any, count: int) -> np.ndarray:
     """Return ``count`` scrambled Sobol samples scaled to the bounds."""
+    from saealib.execution._random_streams import _qmc_sobol_samples
+
     bounds_srv = cast(BoundsService, problem.space.services.require("BoundsService"))
     lb, ub = bounds_srv.bounds
-    samples = scipy.stats.qmc.Sobol(d=problem.dim, scramble=True, seed=source).random(
-        count
-    )
+    samples = _qmc_sobol_samples(problem.dim, source, count)
     return scipy.stats.qmc.scale(samples, lb, ub)
 
 

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import pickle
+import threading
 
 import numpy as np
 import pytest
@@ -24,6 +26,7 @@ from saealib import (
     IntegerVariable,
     Problem,
     TrueOnlyFeedback,
+    ValidationError,
 )
 from saealib.algorithms.ga import (
     _crossover_pairs,
@@ -255,12 +258,87 @@ class TestGADefaults:
             pytest.approx(0.3)
         )
 
-        mutated = _make_ga()
-        mutated.integer_mutation.prob = 0.6
-        mutated_spec = to_spec(mutated)
-        assert mutated_spec["params"]["integer_mutation"]["params"]["prob"] == (
-            pytest.approx(0.6)
+    @pytest.mark.parametrize(
+        "change",
+        [
+            pytest.param(
+                lambda ga: setattr(ga.integer_crossover, "eta", 42.0),
+                id="integer_crossover_eta",
+            ),
+            pytest.param(
+                lambda ga: setattr(ga.integer_crossover, "prob_var", 0.4),
+                id="integer_crossover_prob_var",
+            ),
+            pytest.param(
+                lambda ga: setattr(ga.integer_mutation, "prob", 0.6),
+                id="integer_mutation_prob",
+            ),
+            pytest.param(
+                lambda ga: setattr(ga.categorical_mutation, "prob", 0.6),
+                id="categorical_mutation_prob",
+            ),
+        ],
+    )
+    def test_changed_following_default_operator_is_refused_to_serialize(self, change):
+        ga = _make_ga()
+        change(ga)
+
+        with pytest.raises(ValidationError, match="follows the current rate"):
+            to_spec(ga)
+
+    def test_a_handed_off_default_typed_operator_is_fixed_for_the_recipient(self):
+        ga = _make_ga()
+        ga.crossover.prob = 0.9
+        handed = ga.integer_crossover
+        other = GA(
+            crossover=CrossoverSBX(0.1, eta=20.0),
+            mutation=MutationPolynomial(eta=20.0, prob_var=0.3),
+            parent_selection=TournamentSelection(2),
+            survivor_selection=TruncationSelection(),
+            integer_crossover=handed,
         )
+
+        assert other.integer_crossover is not handed
+        assert handed.prob == pytest.approx(0.9)
+        assert other.integer_crossover.prob == pytest.approx(0.9)
+
+        ga.crossover.prob = 0.45
+        assert ga.integer_crossover.prob == pytest.approx(0.45)
+        assert other.integer_crossover.prob == pytest.approx(0.9)
+
+        other.crossover.prob = 0.7
+        assert other.integer_crossover.prob == pytest.approx(0.9)
+
+    def test_copied_default_typed_operators_survive_uncopyable_ga_children(self):
+        ga = _make_ga()
+        ga.crossover.prob = 0.25
+        ga.mutation.prob_var = 0.2
+        ga.parent_selection._lock = threading.Lock()
+
+        for operator, attribute, expected in (
+            (ga.integer_crossover, "prob", 0.25),
+            (ga.categorical_crossover, "prob", 0.25),
+            (ga.integer_mutation, "prob_var", 0.2),
+            (ga.categorical_mutation, "prob_var", 0.2),
+        ):
+            copied = copy.deepcopy(operator)
+            restored = pickle.loads(pickle.dumps(operator))
+            assert getattr(copied, attribute) == pytest.approx(expected)
+            assert getattr(restored, attribute) == pytest.approx(expected)
+
+    def test_copied_ga_keeps_default_typed_operators_following(self):
+        ga = _make_ga()
+        for clone in (
+            copy.deepcopy(ga),
+            pickle.loads(pickle.dumps(ga)),
+            build(to_spec(ga)),
+        ):
+            clone.crossover.prob = 0.31
+            clone.mutation.prob_var = 0.24
+            assert clone.integer_crossover.prob == pytest.approx(0.31)
+            assert clone.categorical_crossover.prob == pytest.approx(0.31)
+            assert clone.integer_mutation.prob_var == pytest.approx(0.24)
+            assert clone.categorical_mutation.prob_var == pytest.approx(0.24)
 
     def test_custom_integer_crossover(self):
         custom = CrossoverIntegerSBX(0.5, eta=5.0)

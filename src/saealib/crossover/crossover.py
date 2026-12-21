@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from typing_extensions import Self
 
+from saealib._followed_rate import FOLLOW_OWNED
 from saealib._rng import _operator_rng
 from saealib._wrappers import (
     _checked_hook_result,
@@ -57,7 +58,16 @@ class Crossover(Component):
 
     n_parents: int = 2
     n_children: int = 2
-    prob: float = 1.0
+
+    @property
+    def prob(self) -> float:
+        """Return the individual-level crossover probability."""
+        return self.__dict__.get("prob", 1.0)
+
+    @prob.setter
+    def prob(self, value: float) -> None:
+        self.__dict__.pop(FOLLOW_OWNED, None)
+        self.__dict__["prob"] = value
 
     def crossover(
         self,
@@ -771,20 +781,6 @@ class CrossoverIntegerSBX(Crossover):
 
     _representation_requirement = RepresentationSpec(kind="vector")
 
-    @property
-    def prob(self) -> float:
-        """Return the stored probability or the followed crossover's value."""
-        followed = self.__dict__.get("_followed")
-        fallback = self.__dict__.get("prob", 1.0)
-        if followed is not None:
-            return followed.get(fallback)
-        return fallback
-
-    @prob.setter
-    def prob(self, value: float) -> None:
-        self.__dict__.pop("_followed", None)
-        self.__dict__["prob"] = value
-
     def __init__(self, prob: float, eta: float, *, prob_var: float = 0.5):
         """
         Initialize integer SBX crossover operator.
@@ -910,20 +906,6 @@ class CrossoverCategorical(Crossover):
     """
 
     _representation_requirement = RepresentationSpec(kind="vector")
-
-    @property
-    def prob(self) -> float:
-        """Return the stored probability or the followed crossover's value."""
-        followed = self.__dict__.get("_followed")
-        fallback = self.__dict__.get("prob", 1.0)
-        if followed is not None:
-            return followed.get(fallback)
-        return fallback
-
-    @prob.setter
-    def prob(self, value: float) -> None:
-        self.__dict__.pop("_followed", None)
-        self.__dict__["prob"] = value
 
     def __init__(self, prob: float):
         """

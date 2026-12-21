@@ -8,6 +8,12 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 
+from saealib._followed_rate import (
+    UnrepresentableFollowedDefaultError,
+    _follows_default,
+    _freeze_followed_copy,
+    _mark_following,
+)
 from saealib._rng import _operator_rng
 from saealib.algorithms.base import (
     Algorithm,
@@ -39,41 +45,6 @@ if TYPE_CHECKING:
         ParentSelection,
         SurvivorSelection,
     )
-
-
-class _FollowedValue:
-    """Read one rate attribute from a slot of the owning component."""
-
-    __slots__ = ("_attribute", "_owner", "_slot")
-
-    def __init__(self, owner: Any, slot: str, attribute: str) -> None:
-        self._owner = owner
-        self._slot = slot
-        self._attribute = attribute
-
-    def get(self, fallback: Any) -> Any:
-        """Return the current value of the followed attribute or ``fallback``."""
-        source = getattr(self._owner, self._slot, None)
-        return getattr(source, self._attribute, fallback)
-
-    def is_default(self, owner: Any, operator: Any) -> bool:
-        """Return whether this operator still has its other initial settings."""
-        from saealib.component.config import _construction_of
-
-        if self._owner is not owner:
-            return False
-        record = _construction_of(operator)
-        return record is not None and all(
-            argument.name == self._attribute
-            or getattr(operator, argument.name, None) == argument.value
-            for argument in record.arguments
-        )
-
-
-def _follow_rate(operator: Any, owner: GA, slot: str, attribute: str) -> Any:
-    """Link a default operator to the rate in the current slot."""
-    operator._followed = _FollowedValue(owner, slot, attribute)
-    return operator
 
 
 def _resolve_variation_execution(
@@ -570,6 +541,18 @@ def _select_survivors(
         population._extend_internal(pool.extract(survivor_idx), preserve_ids=True)
 
 
+_TYPED_FOLLOW: dict[str, tuple[str, str, dict[str, float]]] = {
+    "integer_crossover": (
+        "crossover",
+        "prob",
+        {"eta": 20.0, "prob_var": 0.5},
+    ),
+    "categorical_crossover": ("crossover", "prob", {}),
+    "integer_mutation": ("mutation", "prob_var", {"prob": 1.0}),
+    "categorical_mutation": ("mutation", "prob_var", {"prob": 1.0}),
+}
+
+
 @register()
 class GA(Algorithm):
     """
@@ -662,16 +645,20 @@ class GA(Algorithm):
             mode to preserve it.
         integer_crossover : Crossover, optional
             Crossover operator for integer dimensions.
-            Defaults to ``CrossoverIntegerSBX`` with the same rate as *crossover*.
+            Defaults to ``CrossoverIntegerSBX`` following the current rate of
+            *crossover*; an explicit operator keeps its own rate.
         integer_mutation : Mutation, optional
             Mutation operator for integer dimensions.
-            Defaults to ``MutationIntegerUniform`` with the same rate as *mutation*.
+            Defaults to ``MutationIntegerUniform`` following the current rate of
+            *mutation*; an explicit operator keeps its own rate.
         categorical_crossover : Crossover, optional
             Crossover operator for categorical dimensions.
-            Defaults to ``CrossoverCategorical`` with the same rate as *crossover*.
+            Defaults to ``CrossoverCategorical`` following the current rate of
+            *crossover*; an explicit operator keeps its own rate.
         categorical_mutation : Mutation, optional
             Mutation operator for categorical dimensions.
-            Defaults to ``MutationCategorical`` with the same rate as *mutation*.
+            Defaults to ``MutationCategorical`` following the current rate of
+            *mutation*; an explicit operator keeps its own rate.
         """
         super().__init__()
         self.crossover = crossover
@@ -685,35 +672,97 @@ class GA(Algorithm):
         _cr = getattr(crossover, "prob", 1.0)
         _pv = getattr(mutation, "prob_var", None)
         if integer_crossover is None:
-            integer_crossover = _follow_rate(
-                CrossoverIntegerSBX(_cr, eta=20.0), self, "crossover", "prob"
-            )
+            integer_crossover = _mark_following(CrossoverIntegerSBX(_cr, eta=20.0))
+        else:
+            integer_crossover = _freeze_followed_copy(integer_crossover)
         if integer_mutation is None:
-            integer_mutation = _follow_rate(
-                MutationIntegerUniform(prob_var=_pv), self, "mutation", "prob_var"
-            )
+            integer_mutation = _mark_following(MutationIntegerUniform(prob_var=_pv))
+        else:
+            integer_mutation = _freeze_followed_copy(integer_mutation)
         if categorical_crossover is None:
-            categorical_crossover = _follow_rate(
-                CrossoverCategorical(_cr), self, "crossover", "prob"
-            )
+            categorical_crossover = _mark_following(CrossoverCategorical(_cr))
+        else:
+            categorical_crossover = _freeze_followed_copy(categorical_crossover)
         if categorical_mutation is None:
-            categorical_mutation = _follow_rate(
-                MutationCategorical(prob_var=_pv), self, "mutation", "prob_var"
-            )
-        self.integer_crossover = integer_crossover
-        self.integer_mutation = integer_mutation
-        self.categorical_crossover = categorical_crossover
-        self.categorical_mutation = categorical_mutation
+            categorical_mutation = _mark_following(MutationCategorical(prob_var=_pv))
+        else:
+            categorical_mutation = _freeze_followed_copy(categorical_mutation)
+        self.__dict__["integer_crossover"] = integer_crossover
+        self.__dict__["integer_mutation"] = integer_mutation
+        self.__dict__["categorical_crossover"] = categorical_crossover
+        self.__dict__["categorical_mutation"] = categorical_mutation
 
         _require_typed_crossover(
-            self.crossover, self.integer_crossover, self.categorical_crossover
+            self.crossover, integer_crossover, categorical_crossover
         )
 
+    def _sync_typed_operator(self, name: str) -> Any:
+        operator = self.__dict__[name]
+        if _follows_default(operator):
+            source_name, attribute, _defaults = _TYPED_FOLLOW[name]
+            source = getattr(self, source_name)
+            vars(operator)[attribute] = getattr(source, attribute)
+        return operator
+
+    def _set_typed_operator(self, name: str, operator: Any) -> None:
+        if operator is not None:
+            operator = _freeze_followed_copy(operator)
+        self.__dict__[name] = operator
+
+    @property
+    def integer_crossover(self) -> Crossover:
+        """Return the integer crossover, following the current rate by default."""
+        return cast(Crossover, self._sync_typed_operator("integer_crossover"))
+
+    @integer_crossover.setter
+    def integer_crossover(self, operator: Crossover) -> None:
+        self._set_typed_operator("integer_crossover", operator)
+
+    @property
+    def integer_mutation(self) -> Mutation:
+        """Return the integer mutation, following the current rate by default."""
+        return cast(Mutation, self._sync_typed_operator("integer_mutation"))
+
+    @integer_mutation.setter
+    def integer_mutation(self, operator: Mutation) -> None:
+        self._set_typed_operator("integer_mutation", operator)
+
+    @property
+    def categorical_crossover(self) -> Crossover:
+        """Return the categorical crossover, following the current rate by default."""
+        return cast(Crossover, self._sync_typed_operator("categorical_crossover"))
+
+    @categorical_crossover.setter
+    def categorical_crossover(self, operator: Crossover) -> None:
+        self._set_typed_operator("categorical_crossover", operator)
+
+    @property
+    def categorical_mutation(self) -> Mutation:
+        """Return the categorical mutation, following the current rate by default."""
+        return cast(Mutation, self._sync_typed_operator("categorical_mutation"))
+
+    @categorical_mutation.setter
+    def categorical_mutation(self, operator: Mutation) -> None:
+        self._set_typed_operator("categorical_mutation", operator)
+
     def _registry_skip_parameter(self, name: str) -> bool:
-        """Omit a typed operator parameter while it is a linked GA default."""
-        operator = getattr(self, name, None)
-        link = getattr(operator, "_followed", None)
-        return isinstance(link, _FollowedValue) and link.is_default(self, operator)
+        """Omit an untouched default typed operator or refuse changed settings."""
+        if name not in _TYPED_FOLLOW:
+            return False
+        operator = self.__dict__[name]
+        if not _follows_default(operator):
+            return False
+        _source, _attribute, defaults = _TYPED_FOLLOW[name]
+        if all(
+            getattr(operator, attribute, None) == value
+            for attribute, value in defaults.items()
+        ):
+            return True
+        raise UnrepresentableFollowedDefaultError(
+            f"Cannot serialize GA parameter {name!r}: its default operator follows "
+            "the current rate and has other changed settings. Restore those "
+            "settings or give the parameter an explicit operator."
+        )
 
     _representation_requirement = RepresentationSpec(kind="vector")
 

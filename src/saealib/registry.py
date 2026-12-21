@@ -57,6 +57,7 @@ from typing import Any, Protocol, TypeVar, cast
 
 import numpy as np
 
+from saealib._followed_rate import UnrepresentableFollowedDefaultError
 from saealib.component.base import _RESERVED_DESCRIPTORS, Component
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
@@ -605,7 +606,9 @@ def _to_spec(
                 obj, path, active, seen, root, position=position, policy=policy
             )
         except ValidationError as error:
-            if policy is not None:
+            if policy is not None and not isinstance(
+                error, UnrepresentableFollowedDefaultError
+            ):
                 return policy.unknown_component(obj, position, str(error))
             raise
     finally:

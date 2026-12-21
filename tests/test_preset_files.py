@@ -766,6 +766,21 @@ def test_saved_preset_keeps_default_typed_operators_following(tmp_path: Path) ->
     assert algorithm.categorical_mutation.prob_var == pytest.approx(0.2)
 
 
+def test_saved_preset_refuses_changed_following_default_typed_operator(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    ga = _ga()
+    ga.integer_crossover.eta = 42.0
+    ga.integer_mutation.prob = 0.6
+    optimizer = driving.Optimizer(problem, strategy=DirectStrategy(algorithm=ga))
+    path = tmp_path / "changed_typed.yaml"
+
+    with pytest.raises(ValidationError, match="follows the current rate"):
+        save_preset(optimizer, path)
+    assert not path.exists()
+
+
 def test_saved_preset_keeps_explicit_typed_operators(tmp_path: Path) -> None:
     problem = _problem()
     ga = GA(

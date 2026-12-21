@@ -2514,10 +2514,6 @@ def _refuse_place_shape(runtime: Any, position: Position) -> NoReturn:
     raise _config_error(position, message, _PLACEMENT)
 
 
-def _place_shape_ok(value: Any) -> bool:
-    return _structural_value_ok(value)
-
-
 def _check_place_position(
     runtime: Any,
     position: Position,
@@ -2928,14 +2924,6 @@ def _enclosing_problems(
             node = getattr(node, "source", None)
         parent = tree.parent_of(parent)
     return tuple(found)
-
-
-def _same_value(left: Any, right: Any) -> bool:
-    """Return whether two values are the same or ``==`` returns boolean true."""
-    if left is right:
-        return True
-    result = left == right
-    return (type(result) is bool or type(result) is np.bool_) and bool(result)
 
 
 def _same_callable_identity(left: Any, right: Any) -> bool:

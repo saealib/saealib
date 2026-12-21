@@ -46,28 +46,31 @@ from saealib.acquisition import MeanPrediction
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
+from saealib.crossover import PymooCrossover
 from saealib.diagnostics import Severity
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
     ValidationError,
 )
+from saealib.execution._component_streams import _standalone
+from saealib.execution._random_streams import _derive_stream
 from saealib.execution.commit import (
     ReplaceComponent,
     SetParameter,
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
 )
-from saealib.execution.component_streams import _standalone
+from saealib.execution.driving import Optimizer as DrivenOptimizer
 from saealib.execution.driving import (
-    Optimizer as DrivenOptimizer,
+    Progress,
+    ProposalResults,
+    StepStatus,
 )
-from saealib.execution.driving import Progress, ProposalResults, StepStatus
-from saealib.execution.initializer import RandomInitializer as DrivenRandom
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
-from saealib.execution.random_streams import _derive_stream
-from saealib.operators import PymooCrossover, PymooMutation
-from saealib.policies.feedback import MixedFeedback
+from saealib.feedback import MixedFeedback
+from saealib.initializers import RandomInitializer as DrivenRandom
+from saealib.mutation import PymooMutation
 from saealib.population import Population, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem, ProblemView

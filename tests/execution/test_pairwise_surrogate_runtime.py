@@ -9,11 +9,17 @@ from test_surrogate_manager_runtime import RecordingComparison
 
 from saealib.acquisition import MeanPrediction, WinRateAcquisition
 from saealib.comparators import SingleObjectiveComparator
-from saealib.execution.bindings import _fill_defaults
-from saealib.execution.driving import Optimizer, StepStatus
-from saealib.execution.evaluator import SerialEvaluator
-from saealib.execution.initializer import RandomInitializer
-from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, TRUE
+from saealib.evaluators import SerialEvaluator
+from saealib.execution._bindings import _fill_defaults
+from saealib.execution.driving import (
+    Optimizer,
+    StepStatus,
+)
+from saealib.feedback import (
+    OBJECTIVE_SOURCE_CODES,
+    TRUE,
+)
+from saealib.initializers import RandomInitializer
 from saealib.strategies.ib import IndividualBasedStrategy
 from saealib.surrogate import PairwiseComparisonSet, PairwiseSurrogateManager
 from saealib.termination import max_gen

@@ -3,8 +3,8 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+from saealib.evaluators import EvaluationRequest
 from saealib.exceptions import ValidationError
-from saealib.execution.evaluator import EvaluationRequest
 from saealib.population.genome import ObjectBatch
 
 

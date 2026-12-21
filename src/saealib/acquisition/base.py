@@ -14,8 +14,12 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._rng import _operator_rng
+from saealib.component._bindings import (
+    _APPLYING,
+    _binding_of,
+)
 from saealib.component.base import Component
-from saealib.component.bindings import _APPLYING, _binding_of
 from saealib.component.roles import (
     ParameterKind,
     ParameterSpec,
@@ -24,7 +28,6 @@ from saealib.component.roles import (
     register_role,
 )
 from saealib.exceptions import ValidationError
-from saealib.operators._rng import _operator_rng
 
 if TYPE_CHECKING:
     from saealib.execution.driving import Progress

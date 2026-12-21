@@ -19,15 +19,15 @@ from saealib import (
     max_gen,
 )
 from saealib.algorithms import GenomeGA
+from saealib.crossover import OrderCrossover
 from saealib.execution.driving import Optimizer
-from saealib.execution.initializer import GenomeInitializer
-from saealib.operators import (
-    OrderCrossover,
+from saealib.initializers import GenomeInitializer
+from saealib.mutation import SwapMutation
+from saealib.result import HistorySeries, Result
+from saealib.selection import (
     SequentialSelection,
-    SwapMutation,
     TruncationSelection,
 )
-from saealib.result import HistorySeries, Result
 from saealib.space import PermutationSpace
 from saealib.viz import plot_history
 

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from saealib.execution import (
+from saealib.evaluators import (
     EvaluationHandle,
     EvaluationRequest,
     EvaluationStatus,

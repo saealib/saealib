@@ -14,13 +14,13 @@ from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.diagnostics import Severity
-from saealib.execution.driving import OptimizationStrategy
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
-from saealib.policies.evaluation import (
+from saealib.planning import (
     EvaluationPlanner,
     FidelityPromotion,
     RepeatedEvaluation,
 )
+from saealib.strategies import OptimizationStrategy
 from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate import PostFitSurrogate, RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel

@@ -13,10 +13,10 @@ from test_commit_structure import Box, Leaf
 from test_driver import ColumnSource, ScoreColumns
 
 from saealib.component.parameters import runtime_parameters
+from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driving import StepStatus
-from saealib.execution.evaluator import SerialEvaluator
 from saealib.population import PopulationAttribute
 
 
@@ -334,7 +334,7 @@ class InvalidDeclarer(Declares):
 
 
 def test_an_invalid_column_default_precedes_an_invalid_rejection_mode() -> None:
-    from saealib.component.bindings import _binding_of
+    from saealib.component._bindings import _binding_of
 
     for mode in ("continue", "bad"):
         child = InvalidDeclarer()

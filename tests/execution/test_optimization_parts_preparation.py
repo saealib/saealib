@@ -21,13 +21,14 @@ from saealib.acquisition import MeanPrediction
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
 from saealib.diagnostics import Severity
+from saealib.evaluators import SerialEvaluator
+from saealib.execution._driver import _columns
 from saealib.execution._optimization_parts import _optimization_parts
-from saealib.execution.driver import _columns
-from saealib.execution.driving import OptimizationStrategy, Optimizer
-from saealib.execution.evaluator import SerialEvaluator
+from saealib.execution.driving import Optimizer
 from saealib.execution.preparation import validate_preparation
-from saealib.policies.evaluation import RepeatedEvaluation
-from saealib.policies.feedback import PredictedFeedback
+from saealib.feedback import PredictedFeedback
+from saealib.planning import RepeatedEvaluation
+from saealib.strategies import OptimizationStrategy
 
 
 class _ValidStrategy(OptimizationStrategy):

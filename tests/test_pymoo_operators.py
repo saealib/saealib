@@ -24,10 +24,11 @@ from saealib import (
 )
 from saealib.algorithms.ga import _canonical_merge_pool
 from saealib.comparators import SingleObjectiveComparator
-from saealib.operators import PymooCrossover, PymooMutation
-from saealib.operators.dedup import DuplicateElimination
+from saealib.crossover import PymooCrossover
+from saealib.mutation import PymooMutation
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
+from saealib.selection.dedup import DuplicateElimination
 
 DIM = 6
 

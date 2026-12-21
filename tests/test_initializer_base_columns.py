@@ -16,10 +16,14 @@ from saealib import (
 )
 from saealib.algorithms.genome_ga import GenomeGA
 from saealib.algorithms.pso import PSO
+from saealib.crossover import OrderCrossover
 from saealib.execution.driving import Optimizer
-from saealib.execution.initializer import GenomeInitializer, RandomInitializer
 from saealib.execution.observation import OptimizationState
-from saealib.operators import OrderCrossover, SwapMutation
+from saealib.initializers import (
+    GenomeInitializer,
+    RandomInitializer,
+)
+from saealib.mutation import SwapMutation
 from saealib.population import PopulationAttribute
 from saealib.space import PermutationSpace
 
@@ -112,7 +116,7 @@ def test_genome_initializer_uses_genome_storage(
 
 def test_public_initializer_supplies_the_initial_rows(checked_runtime):
     from saealib import Initializer
-    from saealib.execution import Initializer as ExecutionInitializer
+    from saealib.initializers import Initializer as ExecutionInitializer
 
     assert Initializer is ExecutionInitializer
 

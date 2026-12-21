@@ -24,12 +24,10 @@ from saealib import (
     max_gen,
     minimize,
 )
+from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import (
-    OptimizationStrategy as DrivingOptimizationStrategy,
-)
 from saealib.execution.driving import StepStatus
-from saealib.execution.evaluator import SerialEvaluator
+from saealib.strategies import OptimizationStrategy as DrivingOptimizationStrategy
 from saealib.strategies.base import OptimizationStrategy as BaseOptimizationStrategy
 
 

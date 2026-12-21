@@ -14,7 +14,15 @@ from saealib.acquisition.base import direction_to_minimize_sign
 from saealib.exceptions import ValidationError
 from saealib.experiment._config import INDICATOR_SPECS
 from saealib.experiment._trial import RunResult
-from saealib.utils import gd, gd_plus, hypervolume, igd, igd_plus, spacing, spread
+from saealib.indicators import (
+    gd,
+    gd_plus,
+    hypervolume,
+    igd,
+    igd_plus,
+    spacing,
+    spread,
+)
 
 SUMMARY_FILE = "summary.csv"
 AGGREGATE_FILE = "aggregate.json"

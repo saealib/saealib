@@ -24,14 +24,15 @@ from saealib import (
     SequentialSelection,
     Termination,
     TruncationSelection,
+    load_preset,
     max_fe,
+    save_preset,
 )
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
-from saealib.defaults.presets import load_preset, save_preset
 from saealib.exceptions import ValidationError
 from saealib.execution import driving
-from saealib.execution.driving import OptimizationStrategy
 from saealib.registry import register, to_spec
+from saealib.strategies import OptimizationStrategy
 from saealib.surrogate.rbf_kernels import GaussianKernel
 from saealib.termination import max_gen
 
@@ -112,7 +113,7 @@ def test_saved_preset_omits_filled_defaults(tmp_path: Path) -> None:
     assert (
         saved["strategy"]["params"].get("evaluation_planner") is None
         or saved["strategy"]["params"]["evaluation_planner"]["type"]
-        == "saealib.policies.evaluation._StrategyRatioPlanner"
+        == "saealib.planning._StrategyRatioPlanner"
     )
 
 

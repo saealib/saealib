@@ -20,7 +20,7 @@ from _algorithm_boundary import tell as _tell
 
 from saealib.algorithms.pso import PSO
 from saealib.comparators import SingleObjectiveComparator
-from saealib.execution.component_streams import _standalone
+from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
 

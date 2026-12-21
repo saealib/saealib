@@ -7,7 +7,7 @@ import pytest
 from saealib.exceptions import ValidationError
 from saealib.experiment import RunResult
 from saealib.experiment._summary import write_aggregate, write_summary
-from saealib.utils import hypervolume
+from saealib.indicators import hypervolume
 
 
 def _result(seed, value, direction=(-1.0,), labels=None):
@@ -118,7 +118,7 @@ def test_multi_objective_without_indicator_has_no_metric_or_aggregate(tmp_path):
 
 
 def test_spacing_passes_non_reference_params_to_indicator(tmp_path):
-    from saealib.utils import spacing
+    from saealib.indicators import spacing
 
     result = _result(
         0,

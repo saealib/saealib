@@ -1,0 +1,298 @@
+"""Public package layout, root access, and implementation-module boundaries."""
+
+from __future__ import annotations
+
+import ast
+import importlib
+import importlib.util
+import subprocess
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import saealib
+
+SOURCE_ROOT = Path(saealib.__file__).resolve().parent
+
+PUBLIC_PACKAGES = {
+    "acquisition": "ExpectedImprovement",
+    "algorithms": "GA",
+    "benchmarks": "sphere",
+    "callback": "CallbackManager",
+    "comparators": "Comparator",
+    "component": "Component",
+    "controllers": "Controller",
+    "crossover": "CrossoverSBX",
+    "decomposition": "Decomposition",
+    "evaluators": "SerialEvaluator",
+    "execution": "Runtime",
+    "experiment": "ExperimentConfig",
+    "feedback": "TrueOnlyFeedback",
+    "indicators": "hypervolume",
+    "initializers": "LHSInitializer",
+    "mutation": "MutationUniform",
+    "planning": "EvaluateAll",
+    "population": "Population",
+    "problem": "Problem",
+    "registry": "register",
+    "repair": "repair_clipping",
+    "selection": "TournamentSelection",
+    "space": "VectorSpace",
+    "strategies": "DirectStrategy",
+    "surrogate": "RBFSurrogate",
+    "variables": "ContinuousVariable",
+    "viz": "plot_result",
+}
+
+PRIVATE_MODULES = (
+    "saealib._defaults",
+    "saealib._observations",
+    "saealib._rng",
+    "saealib._wrappers",
+    "saealib.acquisition._kernels",
+    "saealib.component._bindings",
+    "saealib.component._pending",
+    "saealib.component._representation",
+    "saealib.execution._archive_rows",
+    "saealib.execution._bindings",
+    "saealib.execution._branch",
+    "saealib.execution._component_streams",
+    "saealib.execution._continuation",
+    "saealib.execution._driven_history",
+    "saealib.execution._driver",
+    "saealib.execution._event_translation",
+    "saealib.execution._events",
+    "saealib.execution._ledger",
+    "saealib.execution._random_streams",
+    "saealib.execution.preparation._components",
+    "saealib.execution.preparation._delivery",
+    "saealib.execution.preparation._problem_hooks",
+    "saealib.execution.preparation._provenance",
+    "saealib.execution.preparation._representation",
+    "saealib.execution.preparation._requirements",
+    "saealib.execution.preparation._uncertainty",
+)
+
+REMOVED_PUBLIC_MODULES = (
+    "saealib.operators",
+    "saealib.policies",
+    "saealib.utils",
+    "saealib.defaults",
+    "saealib.wrappers",
+    "saealib.acquisition.kernels",
+    "saealib.component.bindings",
+    "saealib.component.pending",
+    "saealib.component.representation",
+    "saealib.execution.driver",
+    "saealib.execution.ledger",
+    "saealib.execution.bindings",
+    "saealib.execution.branch",
+    "saealib.execution.component_streams",
+    "saealib.execution.event_translation",
+    "saealib.execution.random_streams",
+    "saealib.execution.archive_rows",
+    "saealib.execution.continuation",
+    "saealib.execution.driven_history",
+    "saealib.execution.events",
+    "saealib.execution.evaluator",
+    "saealib.execution.initializer",
+    "saealib.execution.preparation.components",
+    "saealib.execution.preparation.delivery",
+    "saealib.execution.preparation.problem_hooks",
+    "saealib.execution.preparation.provenance",
+    "saealib.execution.preparation.representation",
+    "saealib.execution.preparation.requirements",
+    "saealib.execution.preparation.uncertainty",
+)
+
+REMOVED_ALIASES = {"ThreadPoolEvaluator", "ColumnSpec", "StateCodec"}
+
+OBSERVATION_CONSTANTS = {
+    "TRUE",
+    "SURROGATE",
+    "HUMAN",
+    "SIMULATOR",
+    "IMPUTED",
+    "OK",
+    "FAILED",
+    "CANCELLED",
+    "TIMEOUT",
+    "OBJECTIVE",
+    "CONSTRAINT",
+    "CV",
+    "FEATURE",
+    "BEHAVIOR",
+    "COST",
+}
+
+
+def _public_package_modules() -> list[str]:
+    return sorted(saealib._SUBPACKAGES)
+
+
+def test_fresh_interpreter_rejects_no_optional_dependency_and_reaches_public_packages():
+    package_checks = "\n".join(
+        f"assert getattr(sl, {name!r}).__name__ == 'saealib.{name}'\n"
+        f"assert hasattr(getattr(sl, {name!r}), {attr!r})"
+        for name, attr in sorted(PUBLIC_PACKAGES.items())
+    )
+    script = (
+        "import sys\n"
+        "import saealib as sl\n"
+        f"{package_checks}\n"
+        "assert sl.TRUE == 'true' and sl.SURROGATE == 'surrogate'\n"
+        "assert callable(sl.load_preset) and callable(sl.save_preset)\n"
+        "optional = ('sklearn', 'pymoo', 'deap', 'torch', 'h5py', "
+        "'matplotlib', 'joblib', 'rich', 'tqdm')\n"
+        "loaded = [name for name in optional if any(\n"
+        "    module == name or module.startswith(name + '.')\n"
+        "    for module in sys.modules)]\n"
+        "assert not loaded, loaded\n"
+    )
+    subprocess.run([sys.executable, "-c", script], check=True, timeout=60)
+
+
+def test_root_exports_stub_and_package_list_are_synchronized():
+    exports = saealib.__all__
+    assert len(exports) == len(set(exports))
+    assert dir(saealib) == sorted(exports)
+    assert set(saealib._LAZY_EXPORTS) <= set(exports)
+    assert set(saealib._SUBPACKAGES) <= set(exports)
+    assert set(saealib._SUBPACKAGES) == set(PUBLIC_PACKAGES)
+    assert set(exports) >= OBSERVATION_CONSTANTS
+    assert {"load_preset", "save_preset"} <= set(exports)
+    assert not any(name.startswith("_") for name in exports)
+    for name in exports:
+        assert hasattr(saealib, name), f"{name} is listed but does not resolve"
+
+    stub = Path(saealib.__file__).with_suffix(".pyi")
+    nodes = ast.parse(stub.read_text(encoding="utf-8")).body
+    stub_all = next(
+        ast.literal_eval(node.value)
+        for node in nodes
+        if isinstance(node, ast.Assign)
+        and any(
+            isinstance(target, ast.Name) and target.id == "__all__"
+            for target in node.targets
+        )
+    )
+    assert sorted(stub_all) == sorted(exports)
+
+    stub_sources: dict[str, tuple[str, str]] = {}
+    for node in nodes:
+        if not isinstance(node, ast.ImportFrom) or node.module is None:
+            continue
+        for alias in node.names:
+            stub_sources[alias.asname or alias.name] = (node.module, alias.name)
+    assert set(exports) <= set(stub_sources)
+    for package in PUBLIC_PACKAGES:
+        assert stub_sources[package] == ("saealib", package)
+    for name in exports:
+        module_name, imported_name = stub_sources[name]
+        module = importlib.import_module(module_name)
+        assert getattr(module, imported_name) is getattr(saealib, name), name
+
+
+def test_single_public_path_and_removed_alias_routes():
+    owners: dict[str, list[str]] = defaultdict(list)
+    for packagename in saealib._SUBPACKAGES:
+        package = importlib.import_module(f"saealib.{packagename}")
+        namespace = getattr(package, "__all__", ())
+        assert not any(name.startswith("_") for name in namespace)
+        for name in namespace:
+            owners[name].append(packagename)
+    duplicates = {name: modules for name, modules in owners.items() if len(modules) > 1}
+    assert duplicates == {}
+    for name, modules in owners.items():
+        for packagename in modules:
+            package = importlib.import_module(f"saealib.{packagename}")
+            if hasattr(saealib, name):
+                assert getattr(saealib, name) is getattr(package, name)
+
+    for alias in REMOVED_ALIASES:
+        assert not hasattr(saealib, alias)
+        assert alias not in saealib.__all__
+        for packagename in saealib._SUBPACKAGES:
+            package = importlib.import_module(f"saealib.{packagename}")
+            assert not hasattr(package, alias), f"{packagename}.{alias}"
+    assert hasattr(saealib.identity, "CandidateIds")
+    assert not hasattr(saealib.population, "CandidateIds")
+    assert not hasattr(
+        importlib.import_module("saealib.population.population"), "CandidateIds"
+    )
+    assert not hasattr(saealib.identity, "PopulationAttribute")
+    assert saealib.PopulationAttribute is saealib.population.PopulationAttribute
+
+
+def test_base_classes_live_beside_their_concrete_components():
+    import saealib.algorithms.base as algorithms_base
+    import saealib.initializers.base as initializers_base
+    import saealib.strategies.base as strategies_base
+
+    assert saealib.Algorithm is algorithms_base.Algorithm
+    assert saealib.algorithms.Algorithm is algorithms_base.Algorithm
+    assert saealib.OptimizationStrategy is strategies_base.OptimizationStrategy
+    assert (
+        saealib.strategies.OptimizationStrategy is strategies_base.OptimizationStrategy
+    )
+    assert saealib.Initializer is initializers_base.Initializer
+    assert saealib.initializers.Initializer is initializers_base.Initializer
+    assert issubclass(saealib.GA, saealib.Algorithm)
+    assert issubclass(saealib.DirectStrategy, saealib.OptimizationStrategy)
+    for name in (
+        "IndividualBasedStrategy",
+        "GenerationBasedStrategy",
+        "PreSelectionStrategy",
+        "SteadyStateStrategy",
+    ):
+        assert issubclass(getattr(saealib, name), saealib.OptimizationStrategy)
+    for name in (
+        "GenomeInitializer",
+        "LHSInitializer",
+        "RandomInitializer",
+        "SobolInitializer",
+    ):
+        assert issubclass(getattr(saealib, name), saealib.Initializer)
+    driving = importlib.import_module("saealib.execution.driving")
+    assert not hasattr(driving, "OptimizationStrategy")
+    assert not hasattr(driving, "Initializer")
+
+
+def test_private_module_boundaries_and_removed_public_modules():
+    assert all(importlib.util.find_spec(name) is not None for name in PRIVATE_MODULES)
+    for name in REMOVED_PUBLIC_MODULES:
+        assert importlib.util.find_spec(name) is None, name
+    allowed_private_lazy = {"saealib._observations", "saealib._defaults.presets"}
+    for name, module_name in saealib._LAZY_EXPORTS.items():
+        if any(part.startswith("_") for part in module_name.split(".")[1:]):
+            assert module_name in allowed_private_lazy, (name, module_name)
+
+    for path in sorted(SOURCE_ROOT.rglob("*.py")):
+        relative = path.relative_to(SOURCE_ROOT)
+        if "__pycache__" in relative.parts:
+            continue
+        if any(part.startswith("_") for part in relative.parts[:-1]):
+            continue
+        if path.name.startswith("_"):
+            continue
+        if path.name == "__init__.py":
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        public_definitions: list[str] = []
+        for node in tree.body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                if not node.name.startswith("_"):
+                    public_definitions.append(node.name)
+            elif isinstance(node, ast.Assign):
+                for target in node.targets:
+                    if isinstance(target, ast.Name) and not target.id.startswith("_"):
+                        public_definitions.append(target.id)
+            elif (
+                isinstance(node, ast.AnnAssign)
+                and isinstance(node.target, ast.Name)
+                and not node.target.id.startswith("_")
+            ):
+                public_definitions.append(node.target.id)
+        assert public_definitions, (
+            f"{relative} is a public module with only private definitions"
+        )

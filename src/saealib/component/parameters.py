@@ -69,8 +69,11 @@ from typing import Any, Final, TypeVar, cast
 
 import saealib.component.base as _base
 import saealib.diagnostics as _diagnostics
+from saealib.component._bindings import (
+    _RESTORING,
+    _binding_of,
+)
 from saealib.component.base import Component, _HandlerDeclaration, _role_context
-from saealib.component.bindings import _RESTORING, _binding_of
 from saealib.component.config import (
     _CONSTRUCTION_KEY,
     _class_namespace,

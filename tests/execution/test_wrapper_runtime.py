@@ -9,15 +9,17 @@ import numpy as np
 import pytest
 from test_driver import Strategy, _make
 
+from saealib.crossover import (
+    Crossover,
+    CrossoverBLXAlpha,
+    PostCrossover,
+)
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution.commit import SetParameter
 from saealib.execution.driving import StepStatus
-from saealib.operators import (
-    Crossover,
-    CrossoverBLXAlpha,
+from saealib.mutation import (
     Mutation,
     MutationUniform,
-    PostCrossover,
     PostMutation,
 )
 from saealib.surrogate import (

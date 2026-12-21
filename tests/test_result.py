@@ -18,9 +18,10 @@ from saealib import (
     maximize,
     minimize,
 )
+from saealib.crossover import OrderCrossover
 from saealib.exceptions import ValidationError
 from saealib.execution.observation import OptimizationState as DrivenObservation
-from saealib.operators import OrderCrossover, SwapMutation
+from saealib.mutation import SwapMutation
 from saealib.result import _result_from_observation
 from saealib.space import PermutationSpace, VectorSpace
 

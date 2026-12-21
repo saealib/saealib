@@ -11,7 +11,7 @@ import pytest
 from _evaluator_limits import _runtime_configured
 from _support.warnings import allows_skipped_evaluation
 
-import saealib.execution.driver as driver_module
+import saealib.execution._driver as driver_module
 from saealib.callback import (
     GenerationEndEvent,
     GenerationStartEvent,
@@ -28,16 +28,7 @@ from saealib.component import (
     register_role,
 )
 from saealib.component.parameters import runtime_parameters
-from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driver import _Optimization, _Runtime
-from saealib.execution.driving import (
-    OptimizationStrategy,
-    Optimizer,
-    Progress,
-    Proposal,
-    StepStatus,
-)
-from saealib.execution.evaluator import (
+from saealib.evaluators import (
     EvaluationErrorInfo,
     EvaluationHandle,
     EvaluationRequest,
@@ -47,10 +38,28 @@ from saealib.execution.evaluator import (
     Evaluator,
     SerialEvaluator,
 )
-from saealib.execution.ledger import EvaluationPlan, PlannedEvaluation
-from saealib.policies.evaluation import FidelityPromotion, _combine_plan_updates
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution._driver import (
+    _Optimization,
+    _Runtime,
+)
+from saealib.execution._ledger import (
+    EvaluationPlan,
+    PlannedEvaluation,
+)
+from saealib.execution.driving import (
+    Optimizer,
+    Progress,
+    Proposal,
+    StepStatus,
+)
+from saealib.planning import (
+    FidelityPromotion,
+    _combine_plan_updates,
+)
 from saealib.population import Population
 from saealib.problem import Problem
+from saealib.strategies import OptimizationStrategy
 
 # --------------------------------------------------------------------- setup
 

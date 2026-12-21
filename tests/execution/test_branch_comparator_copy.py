@@ -9,15 +9,15 @@ from test_driver import Strategy
 
 from saealib import RandomInitializer, SerialEvaluator, max_gen
 from saealib.comparators import SingleObjectiveComparator
+from saealib.execution._driver import _Runtime
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
-    OptimizationStrategy,
     Optimizer,
     Proposal,
     StepStatus,
 )
 from saealib.execution.islands import Islands
+from saealib.strategies import OptimizationStrategy
 
 
 class _Branching(Caller):

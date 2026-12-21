@@ -30,18 +30,21 @@ from test_steady_state_runtime import (
     _runtime as _steady_runtime,
 )
 
-import saealib.execution.driver as driver_module
+import saealib.execution._driver as driver_module
 from saealib import GenerationBasedStrategy, MeanPrediction, RandomInitializer
 from saealib.callback import GenerationEndEvent
+from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution.driving import StepStatus
-from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.transition import (
     EvaluateRequest,
     Transition,
     TransitionContext,
 )
-from saealib.policies.evaluation import FidelityPromotion, RepeatedEvaluation
+from saealib.planning import (
+    FidelityPromotion,
+    RepeatedEvaluation,
+)
 from saealib.result import _result_from_observation
 from saealib.strategies.direct import SteadyStateStrategy
 from saealib.termination import max_gen

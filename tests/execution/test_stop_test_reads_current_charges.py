@@ -9,7 +9,11 @@ from _evaluator_limits import _runtime_configured
 from test_driver import Strategy
 
 from saealib import RandomInitializer, SerialEvaluator, max_fe
-from saealib.execution.driving import Optimizer, Proposal, StepStatus
+from saealib.execution.driving import (
+    Optimizer,
+    Proposal,
+    StepStatus,
+)
 from saealib.execution.islands import Islands
 from saealib.problem import Problem
 

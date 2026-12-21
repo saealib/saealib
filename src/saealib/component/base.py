@@ -67,13 +67,14 @@ from inspect import Signature, getattr_static, signature
 from types import MethodType
 from typing import TYPE_CHECKING, Any, Final, NoReturn, cast
 
-from saealib.component.bindings import (
+from saealib.component._bindings import (
     _APPLYING,
     MISSING,
     _binding_of,
     _deliver,
     _ExternalWrite,
 )
+from saealib.component._pending import _PendingView
 from saealib.component.config import (
     _CONSTRUCTION_KEY,
     _ConstructionRecord,
@@ -81,7 +82,6 @@ from saealib.component.config import (
     _record_construction,
     _snapshot_arguments,
 )
-from saealib.component.pending import _PendingView
 from saealib.component.roles import (
     _bind_component_base,
     _check_class_roles,
@@ -539,7 +539,7 @@ class Component(metaclass=ComponentMeta):
         Optimizer
             The copy.
         """
-        from saealib.execution.branch import _branch_from_component
+        from saealib.execution._branch import _branch_from_component
 
         return _branch_from_component(
             self,
@@ -587,7 +587,7 @@ class Component(metaclass=ComponentMeta):
         OptimizationState
             Last observation of the copy.
         """
-        from saealib.execution.branch import _branch_from_component
+        from saealib.execution._branch import _branch_from_component
 
         return _branch_from_component(
             self,
@@ -663,7 +663,7 @@ class Component(metaclass=ComponentMeta):
             self.take(result)
             self.surrogate_manager.fit(archive, population=population)
         """
-        from saealib.execution.driver import _take_from_component
+        from saealib.execution._driver import _take_from_component
 
         _take_from_component(self, result)
 

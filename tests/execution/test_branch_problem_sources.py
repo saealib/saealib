@@ -21,14 +21,17 @@ from saealib import (
 )
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution._ledger import (
+    EvaluationPlan,
+    _EvaluationLedger,
+)
 from saealib.execution.driving import (
-    OptimizationStrategy,
     Optimizer,
     Proposal,
     StepStatus,
 )
-from saealib.execution.ledger import EvaluationPlan, _EvaluationLedger
 from saealib.population import Population, PopulationAttribute
+from saealib.strategies import OptimizationStrategy
 
 
 def _problem_with_func(func: Any, **kwargs: Any) -> Problem:

@@ -14,8 +14,9 @@ from deap import cma
 
 from saealib.algorithms import DeapGenerateUpdateAlgorithm
 from saealib.component import Component, build_tree, capture_configuration
+from saealib.crossover import DeapCrossover
 from saealib.exceptions import ValidationError
-from saealib.operators import DeapCrossover, DeapMutation
+from saealib.mutation import DeapMutation
 from saealib.problem import Problem
 
 

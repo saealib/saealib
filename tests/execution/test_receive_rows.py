@@ -14,7 +14,7 @@ from test_driver import ScriptedEvaluator, Strategy
 from test_genome_ga_pso_runtime import _genome_algorithm, _permutation_problem
 from test_individual_based_runtime import _ga, _ib
 
-import saealib.execution.driver as driver_module
+import saealib.execution._driver as driver_module
 from saealib import (
     PSO,
     Problem,
@@ -29,11 +29,15 @@ from saealib.callback import (
 )
 from saealib.component import Component
 from saealib.component.position import Position
+from saealib.evaluators import ORIGIN_KIND_APPENDED_ROWS
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driver import _Runtime
-from saealib.execution.driving import Optimizer, Proposal, StepStatus
-from saealib.execution.evaluator import ORIGIN_KIND_APPENDED_ROWS
-from saealib.execution.initializer import GenomeInitializer
+from saealib.execution._driver import _Runtime
+from saealib.execution.driving import (
+    Optimizer,
+    Proposal,
+    StepStatus,
+)
+from saealib.initializers import GenomeInitializer
 from saealib.population.genome import DenseVectorBatch
 from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate import GlobalSurrogateManager, RBFSurrogate

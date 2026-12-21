@@ -3,27 +3,14 @@
 from __future__ import annotations
 
 import threading
-from dataclasses import dataclass
-from typing import Any
 
 import numpy as np
 
 from saealib.exceptions import ValidationError
 
-__all__ = ["CandidateIds", "IDAllocator", "PopulationAttribute"]
+__all__ = ["CandidateIds", "IDAllocator"]
 
-# Keep the identity alias identical across the core and compatibility import paths.
 CandidateIds = np.ndarray
-
-
-@dataclass(frozen=True)
-class PopulationAttribute:
-    """Definition of one named attribute in a population-like table."""
-
-    name: str
-    dtype: type | np.dtype
-    shape: tuple[int, ...] = ()
-    default: Any = np.nan
 
 
 class IDAllocator:

@@ -12,8 +12,11 @@ from test_branch_solve import Caller, _drive, _problem, _run, _template
 from test_driver import ScriptedEvaluator, Strategy
 
 from saealib import RandomInitializer, max_gen
-from saealib.execution.driver import _Runtime
-from saealib.execution.driving import Optimizer, StepStatus
+from saealib.execution._driver import _Runtime
+from saealib.execution.driving import (
+    Optimizer,
+    StepStatus,
+)
 from saealib.problem import Problem, ProblemView
 
 

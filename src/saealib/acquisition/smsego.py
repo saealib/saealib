@@ -8,8 +8,11 @@ import numpy as np
 import numpy.typing as npt
 
 from saealib.acquisition.base import PointwiseAcquisition, direction_to_minimize_sign
+from saealib.indicators import (
+    _non_dominated,
+    hypervolume,
+)
 from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.utils.indicators import _non_dominated, hypervolume
 
 if TYPE_CHECKING:
     from saealib.population import Archive

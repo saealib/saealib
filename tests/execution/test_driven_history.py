@@ -12,13 +12,27 @@ from test_individual_based_runtime import _runtime as _driven_runtime
 from test_observation_result import _observation
 
 from saealib import Problem
+from saealib.evaluators import EvaluationStatus
 from saealib.exceptions import ValidationError
-from saealib.execution.driven_history import record_commit_point, record_publication
-from saealib.execution.driving import Progress, StepStatus
-from saealib.execution.evaluator import EvaluationStatus
+from saealib.execution._driven_history import (
+    record_commit_point,
+    record_publication,
+)
+from saealib.execution._ledger import (
+    EvaluationPlan,
+    _Arrival,
+    _ProblemRecord,
+)
+from saealib.execution.driving import (
+    Progress,
+    StepStatus,
+)
 from saealib.execution.history import History
-from saealib.execution.ledger import EvaluationPlan, _Arrival, _ProblemRecord
-from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
+from saealib.feedback import (
+    OBJECTIVE_SOURCE_CODES,
+    SURROGATE,
+    TRUE,
+)
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.space import ObjectSpace

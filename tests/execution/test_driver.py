@@ -12,7 +12,7 @@ import pytest
 from _evaluator_limits import _runtime_configured
 from _support.warnings import allows_skipped_evaluation
 
-import saealib.execution.driver as driver_module
+import saealib.execution._driver as driver_module
 from saealib.comparators import SingleObjectiveComparator
 from saealib.component import (
     Component,
@@ -21,30 +21,12 @@ from saealib.component import (
     RoleMethod,
     register_role,
 )
-from saealib.component.bindings import _BindingStore
+from saealib.component._bindings import _BindingStore
 from saealib.component.boundary import _assign_ids
 from saealib.component.config import _construction_of
 from saealib.component.parameters import runtime_parameters
 from saealib.component.roles import roles_of
-from saealib.exceptions import (
-    ConfigurationError,
-    EvaluationFatalError,
-    ReplacementRejectedError,
-    TrialRollbackError,
-    ValidationError,
-)
-from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driver import _Runtime
-from saealib.execution.driving import (
-    Initializer,
-    OptimizationStrategy,
-    Optimizer,
-    Progress,
-    Proposal,
-    StepStatus,
-    _intake,
-)
-from saealib.execution.evaluator import (
+from saealib.evaluators import (
     EvaluationErrorInfo,
     EvaluationHandle,
     EvaluationRequest,
@@ -54,10 +36,32 @@ from saealib.execution.evaluator import (
     Evaluator,
     SerialEvaluator,
 )
-from saealib.execution.ledger import EvaluationPlan, PlannedEvaluation, _TicketState
-from saealib.policies.evaluation import _aggregate_repeated_updates
+from saealib.exceptions import (
+    ConfigurationError,
+    EvaluationFatalError,
+    ReplacementRejectedError,
+    TrialRollbackError,
+    ValidationError,
+)
+from saealib.execution._driver import _Runtime
+from saealib.execution._ledger import (
+    EvaluationPlan,
+    PlannedEvaluation,
+    _TicketState,
+)
+from saealib.execution.commit import ReplaceComponent, SetParameter
+from saealib.execution.driving import (
+    Optimizer,
+    Progress,
+    Proposal,
+    StepStatus,
+    _intake,
+)
+from saealib.initializers import Initializer
+from saealib.planning import _aggregate_repeated_updates
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
+from saealib.strategies import OptimizationStrategy
 from saealib.termination import (
     Termination,
     f_target,
@@ -2822,7 +2826,7 @@ def test_a_retry_applies_the_first_chunk_count_to_the_plan_it_returns() -> None:
 
 
 def test_a_reevaluated_candidate_keeps_the_archived_value() -> None:
-    from saealib.execution.archive_rows import append_archive_rows
+    from saealib.execution._archive_rows import append_archive_rows
 
     runtime = _make(Strategy(), seed=173)
     try:
@@ -3150,7 +3154,10 @@ def test_a_restore_setter_holds_the_pending_change() -> None:
 
 
 def test_a_restore_outside_a_trial_reports_the_external_write() -> None:
-    from saealib.component.bindings import _binding_of, _ExternalWrite
+    from saealib.component._bindings import (
+        _binding_of,
+        _ExternalWrite,
+    )
 
     class DirectWriter(Component):
         def __init__(self) -> None:
@@ -3497,7 +3504,7 @@ def test_a_retry_that_returns_replicates_is_never_split() -> None:
 
 
 def test_the_archive_update_keeps_its_field_selection_for_declared_columns() -> None:
-    from saealib.execution.archive_rows import append_archive_rows
+    from saealib.execution._archive_rows import append_archive_rows
     from saealib.population import Archive, ParetoArchive
 
     base = [

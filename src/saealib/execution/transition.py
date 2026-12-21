@@ -31,21 +31,24 @@ from typing import Any, Final
 import numpy as np
 
 from saealib.component.position import Position
-from saealib.exceptions import (
-    BudgetExhaustedError,
-    ValidationError,
-)
-from saealib.execution.archive_rows import rows_for
-from saealib.execution.evaluator import (
+from saealib.evaluators import (
     ORIGIN_KIND_APPENDED_ROWS,
     ORIGIN_KIND_METADATA,
     ORIGIN_KIND_TRANSITION,
     EvaluationStatus,
     request_origin_kind,
 )
-from saealib.execution.ledger import EvaluationPlan
-from saealib.identity import PopulationAttribute
-from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, TRUE
+from saealib.exceptions import (
+    BudgetExhaustedError,
+    ValidationError,
+)
+from saealib.execution._archive_rows import rows_for
+from saealib.execution._ledger import EvaluationPlan
+from saealib.feedback import (
+    OBJECTIVE_SOURCE_CODES,
+    TRUE,
+)
+from saealib.population import PopulationAttribute
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 
 __all__ = [
@@ -515,7 +518,7 @@ def _split_request(
     row count, by the row-reservation limit; the ledger's queue waits when the
     free capacity is momentarily empty.
     """
-    from saealib.execution.driver import _split_plan
+    from saealib.execution._driver import _split_plan
 
     tables = optimization.tables
     plan = EvaluationPlan.of(ids, metadata=dict(metadata))
@@ -531,7 +534,7 @@ def _split_request(
 
 def _copy_values(optimization: Any, values: dict[str, Any]) -> None:
     """Fill *values* with copies of the optimization's published collections."""
-    from saealib.execution.driver import _copy_collection
+    from saealib.execution._driver import _copy_collection
 
     for slot in _SLOTS:
         values[slot] = _copy_collection(getattr(optimization.published, slot))
@@ -543,7 +546,7 @@ def _apply_arrival(values: dict[str, Any], arrival: Any) -> None:
     The next copies are built before any of the three references is rebound, so
     an interrupt leaves the copies built so far in place.
     """
-    from saealib.execution.driver import (
+    from saealib.execution._driver import (
         _apply_true_rows,
         _arrival_rows,
         _copy_collection,

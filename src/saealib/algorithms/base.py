@@ -22,7 +22,7 @@ from saealib.space import BoundsService
 
 if TYPE_CHECKING:
     from saealib.comparators import Comparator
-    from saealib.policies.feedback import FeedbackResult
+    from saealib.feedback import FeedbackResult
 
 
 class Algorithm(Component):

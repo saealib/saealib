@@ -15,17 +15,18 @@ from typing import Any
 
 import pytest
 
-from saealib.component import Component, bindings
-from saealib.component.base import (
-    ComponentMeta,
-    _role_context,
-    _suspended_role_context,
-)
-from saealib.component.bindings import (
+from saealib.component import Component
+from saealib.component import _bindings as bindings
+from saealib.component._bindings import (
     MISSING,
     _BindingStore,
     _ExternalWrite,
     _Observation,
+)
+from saealib.component.base import (
+    ComponentMeta,
+    _role_context,
+    _suspended_role_context,
 )
 from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.component.position import Position

@@ -6,11 +6,11 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from saealib.acquisition.base import PointwiseAcquisition
-from saealib.acquisition.kernels import (
+from saealib.acquisition._kernels import (
     probability_of_feasibility_kernel,
     product_of_feasibility_kernel,
 )
+from saealib.acquisition.base import PointwiseAcquisition
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:

@@ -1,5 +1,4 @@
 # ruff: noqa: I001
-from saealib.identity import PopulationAttribute
 from saealib.population.genome import (
     DenseVectorBatch,
     GenomeBatch,
@@ -8,8 +7,8 @@ from saealib.population.genome import (
     VariableLengthBatch,
 )
 from saealib.population.population import (
-    CandidateIds,
     ColumnStore,
+    PopulationAttribute,
     Individual,
     Population,
     bind_property,
@@ -25,7 +24,6 @@ from saealib.population.archive import (
 __all__ = [
     "Archive",
     "ArchiveMixin",
-    "CandidateIds",
     "DenseVectorBatch",
     "GenomeBatch",
     "Individual",

@@ -11,7 +11,11 @@ from test_driver import Strategy
 
 from saealib import RandomInitializer, SerialEvaluator, max_gen
 from saealib.component.position import Position
-from saealib.execution.driving import Optimizer, Proposal, StepStatus
+from saealib.execution.driving import (
+    Optimizer,
+    Proposal,
+    StepStatus,
+)
 from saealib.execution.islands import Islands
 from saealib.problem import Problem
 

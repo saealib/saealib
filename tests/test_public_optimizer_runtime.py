@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 import saealib
-import saealib.defaults
+import saealib._defaults
 from saealib import (
     GA,
     PSO,
@@ -32,9 +32,9 @@ from saealib import (
     minimize,
 )
 from saealib.acquisition.mean import MeanPrediction
+from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import Optimizer as DrivenOptimizer
-from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.observation import OptimizationState as DrivenObservation
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
@@ -309,7 +309,7 @@ def test_minimize_verbose_false_removes_generation_log(
 
 def test_minimize_preset_reads_nested_preset_file(tmp_path: Any) -> None:
     problem = _problem(dim=2)
-    path = saealib.defaults.save_preset(
+    path = saealib.save_preset(
         Optimizer(
             problem,
             strategy=GenerationBasedStrategy(gen_ctrl=2),
@@ -422,13 +422,9 @@ def test_minimize_max_fe_with_termination_none_matches_omitted() -> None:
 
 
 def test_public_optimizer_names_driven_class_and_keeps_other_names() -> None:
-    from saealib.defaults import load_preset, save_preset
-    from saealib.defaults.presets import (
-        load_preset as nested_load_preset,
-    )
-    from saealib.defaults.presets import (
-        save_preset as nested_save_preset,
-    )
+    from saealib import load_preset, save_preset
+    from saealib._defaults.presets import load_preset as source_load_preset
+    from saealib._defaults.presets import save_preset as source_save_preset
 
     assert saealib.Optimizer is DrivenOptimizer
     assert "seed" not in inspect.signature(saealib.Optimizer).parameters
@@ -446,8 +442,8 @@ def test_public_optimizer_names_driven_class_and_keeps_other_names() -> None:
     assert saealib.Islands is not None
     assert not hasattr(saealib, "IslandModel")
     assert not hasattr(saealib, "AsyncEvaluationScheduler")
-    assert load_preset is nested_load_preset
-    assert save_preset is nested_save_preset
+    assert load_preset is source_load_preset
+    assert save_preset is source_save_preset
 
 
 def test_preset_strategy_without_algorithm_child_accepts_explicit_algorithm() -> None:

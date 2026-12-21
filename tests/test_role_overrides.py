@@ -21,9 +21,10 @@ from saealib import (
     max_fe,
 )
 from saealib.acquisition import MeanPrediction
-from saealib.execution.evaluator import SerialEvaluator
-from saealib.operators import OrderCrossover, SwapMutation
-from saealib.policies.evaluation import EvaluateAll
+from saealib.crossover import OrderCrossover
+from saealib.evaluators import SerialEvaluator
+from saealib.mutation import SwapMutation
+from saealib.planning import EvaluateAll
 from saealib.space import PermutationSpace
 from saealib.surrogate import ArchiveObjectiveSet, GlobalSurrogateManager, RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel

@@ -37,13 +37,22 @@ from saealib.callback import (
     SurrogateEndEvent,
     SurrogateStartEvent,
 )
+from saealib.crossover.crossover import Crossover
 from saealib.exceptions import EvaluationFatalError
-from saealib.execution.driver import _Runtime
-from saealib.execution.driving import Optimizer, StepStatus
-from saealib.execution.events import register_role_event, unregister_role_event
-from saealib.execution.initializer import GenomeInitializer, RandomInitializer
-from saealib.operators.crossover import Crossover
-from saealib.operators.mutation import Mutation
+from saealib.execution._driver import _Runtime
+from saealib.execution._events import (
+    register_role_event,
+    unregister_role_event,
+)
+from saealib.execution.driving import (
+    Optimizer,
+    StepStatus,
+)
+from saealib.initializers import (
+    GenomeInitializer,
+    RandomInitializer,
+)
+from saealib.mutation.mutation import Mutation
 from saealib.surrogate import (
     CompositeSurrogateManager,
     GlobalSurrogateManager,

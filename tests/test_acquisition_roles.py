@@ -36,7 +36,10 @@ from saealib.acquisition.pof import ProbabilityOfFeasibility, ProductOfFeasibili
 from saealib.acquisition.smsego import SMSEGOAcquisition
 from saealib.acquisition.uncertainty import MaxUncertainty
 from saealib.acquisition.winrate import WinRateAcquisition
-from saealib.component.bindings import _binding_of, _BindingStore
+from saealib.component._bindings import (
+    _binding_of,
+    _BindingStore,
+)
 from saealib.component.position import Position
 from saealib.component.roles import ParameterKind, role_method, roles_of
 from saealib.exceptions import ConfigurationError

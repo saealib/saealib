@@ -24,39 +24,37 @@ from saealib import (
     TruncationSelection,
 )
 from saealib._observations import IMPUTED, TRUE
+from saealib._rng import _operator_rng
 from saealib.algorithms.base import Algorithm
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
+from saealib.crossover.crossover import Crossover
+from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution._driver import _Runtime
+from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
+from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import SetParameter
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
-    Initializer,
     Optimizer,
     Progress,
     Proposal,
     ProposalResults,
     StepStatus,
 )
-from saealib.execution.evaluator import SerialEvaluator
-from saealib.execution.initializer import RandomInitializer
-from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
-from saealib.execution.ledger import PlannedEvaluation
-from saealib.operators._rng import _operator_rng
-from saealib.operators.crossover import Crossover
-from saealib.operators.dedup import DuplicateElimination
-from saealib.operators.mutation import Mutation
-from saealib.policies.evaluation import (
-    EvaluateAll,
-    EvaluationPlanner,
-    TopKEvaluation,
-)
-from saealib.policies.feedback import (
+from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     FeedbackResult,
     NoFeedback,
     TrueOnlyFeedback,
+)
+from saealib.initializers import Initializer, RandomInitializer
+from saealib.mutation.mutation import Mutation
+from saealib.planning import (
+    EvaluateAll,
+    EvaluationPlanner,
+    TopKEvaluation,
 )
 from saealib.problem import Problem
 from saealib.problem.constraint import (
@@ -64,6 +62,7 @@ from saealib.problem.constraint import (
     InequalityConstraint,
     sum_violation,
 )
+from saealib.selection.dedup import DuplicateElimination
 from saealib.space import PermutationSpace, ServiceRegistry, VectorSpace
 from saealib.strategies.direct import DirectStrategy
 from saealib.termination import max_gen

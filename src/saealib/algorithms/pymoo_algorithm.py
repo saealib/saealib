@@ -16,7 +16,7 @@ from saealib.algorithms.base import (
     Algorithm,
     _driver_bounds,
 )
-from saealib.component.bindings import _binding_of
+from saealib.component._bindings import _binding_of
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError
 from saealib.population import Archive, Population, PopulationAttribute
@@ -33,7 +33,7 @@ if TYPE_CHECKING:
     from pymoo.core.problem import Problem as PymooCoreProblem
 
     from saealib.comparators import Comparator
-    from saealib.policies.feedback import FeedbackResult
+    from saealib.feedback import FeedbackResult
     from saealib.problem import Problem
 
 

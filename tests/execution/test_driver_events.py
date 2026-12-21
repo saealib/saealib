@@ -28,7 +28,7 @@ from test_driver import _make as _plain_make
 from test_driver_refill import Node as RefillNode
 from test_driver_refill import PollEvaluator
 
-import saealib.execution.driver as driver_module
+import saealib.execution._driver as driver_module
 from saealib.callback import (
     ConfigurationCommittedEvent,
     Event,
@@ -47,22 +47,28 @@ from saealib.component import (
     register_role,
 )
 from saealib.component.parameters import runtime_parameters
-from saealib.exceptions import ConfigurationError, EvaluationFatalError
-from saealib.execution.commit import _CloseRequestedError
-from saealib.execution.driver import _Runtime
-from saealib.execution.driving import Proposal, StepStatus
-from saealib.execution.evaluator import (
+from saealib.evaluators import (
     EvaluationResult,
     EvaluationStatus,
     EvaluationUpdate,
 )
-from saealib.execution.events import (
+from saealib.exceptions import ConfigurationError, EvaluationFatalError
+from saealib.execution._driver import _Runtime
+from saealib.execution._events import (
     CollectionView,
     borrow_array,
     register_role_event,
     unregister_role_event,
 )
-from saealib.execution.ledger import EvaluationPlan, PlannedEvaluation
+from saealib.execution._ledger import (
+    EvaluationPlan,
+    PlannedEvaluation,
+)
+from saealib.execution.commit import _CloseRequestedError
+from saealib.execution.driving import (
+    Proposal,
+    StepStatus,
+)
 from saealib.execution.observation import _ReadOnlyCollection
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import InequalityConstraint, Problem

@@ -18,7 +18,10 @@ from saealib.execution.transition import (
     Transition,
     TransitionContext,
 )
-from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, SURROGATE
+from saealib.feedback import (
+    OBJECTIVE_SOURCE_CODES,
+    SURROGATE,
+)
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 
 

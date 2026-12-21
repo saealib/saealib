@@ -100,7 +100,10 @@ def _optimizer() -> Optimizer:
 
 def test_the_public_command_and_transition_families_are_the_driven_ones() -> None:
     import saealib
-    from saealib.execution import commit, transition
+    from saealib.execution import (
+        commit,
+        transition,
+    )
 
     assert saealib.ReplaceComponent is commit.ReplaceComponent
     assert saealib.SetParameter is commit.SetParameter

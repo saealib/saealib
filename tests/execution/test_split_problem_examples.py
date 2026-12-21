@@ -21,12 +21,11 @@ from saealib import (
 )
 from saealib.decomposition import TchebycheffDecomposition
 from saealib.execution.driving import (
-    OptimizationStrategy,
     Optimizer,
     Proposal,
     StepStatus,
 )
-from saealib.strategies import DirectStrategy
+from saealib.strategies import DirectStrategy, OptimizationStrategy
 from saealib.surrogate import GaussianKernel, GlobalSurrogateManager, RBFSurrogate
 
 

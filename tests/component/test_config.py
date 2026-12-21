@@ -22,7 +22,7 @@ from saealib.component import (
     build_tree,
     capture_configuration,
 )
-from saealib.component.bindings import _BindingStore
+from saealib.component._bindings import _BindingStore
 from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError, ValidationError

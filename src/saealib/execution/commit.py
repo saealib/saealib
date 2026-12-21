@@ -56,7 +56,7 @@ from saealib.callback import (
     ConfigurationCommittedEvent,
     PostEvaluationRequestEvent,
 )
-from saealib.component.bindings import (
+from saealib.component._bindings import (
     MISSING,
     _binding_of,
     _bound_elsewhere,
@@ -86,6 +86,7 @@ from saealib.component.tree import (
     build_tree,
 )
 from saealib.diagnostics import Diagnostic, Severity
+from saealib.evaluators import request_origin_kind
 from saealib.exceptions import (
     ConfigurationError,
     EvaluationFatalError,
@@ -93,6 +94,7 @@ from saealib.exceptions import (
     TrialRollbackError,
     ValidationError,
 )
+from saealib.execution._driven_history import record_commit_point
 from saealib.execution._optimization_parts import (
     _optimization_parts,
     _OptimizationPart,
@@ -100,9 +102,7 @@ from saealib.execution._optimization_parts import (
     _problem_decided,
     position_problems,
 )
-from saealib.execution.driven_history import record_commit_point
-from saealib.execution.evaluator import request_origin_kind
-from saealib.execution.random_streams import _normalize_seed
+from saealib.execution._random_streams import _normalize_seed
 from saealib.execution.transition import (
     _ADD,
     EvaluateRequest,
@@ -522,7 +522,7 @@ class _PreparedOptimization:
 
     def prepare_facts(self) -> None:
         """Read the declarations and facts of this optimization's new tree."""
-        from saealib.execution.driver import _columns
+        from saealib.execution._driver import _columns
 
         part = _optimization_parts(self.commit.applied_tree)[self.position]
         attributes, declared, first = _columns(
@@ -538,7 +538,7 @@ class _PreparedOptimization:
         declared: dict[Position, frozenset[str]],
         first: dict[str, Position],
     ) -> None:
-        from saealib.execution.driver import _copy_collection
+        from saealib.execution._driver import _copy_collection
 
         declared_now = (
             frozenset().union(*declared.values()) if declared else frozenset()
@@ -659,7 +659,10 @@ class _PreparedOptimization:
         return add, drop
 
     def _read_facts(self) -> None:
-        from saealib.execution.driver import _mode_facts, _refill_planner_conflict
+        from saealib.execution._driver import (
+            _mode_facts,
+            _refill_planner_conflict,
+        )
 
         runtime = self.runtime
         root = self.owner.root
@@ -1453,7 +1456,7 @@ class _CommitPoint:
                 if not parts_prefix:
                     break
                 parts_prefix = parts_prefix[:-1]
-        from saealib.execution.preparation.components import (
+        from saealib.execution.preparation._components import (
             _required_component_diagnostics,
         )
 
@@ -3216,7 +3219,7 @@ def _run_commit_point(optimization: Any) -> None:
 
 def _request_payloads(optimization: Any, tickets: list[Any]) -> list[tuple[Any, ...]]:
     """Return one request event payload and origin per final arrival, in order."""
-    from saealib.execution.driver import _request_payload
+    from saealib.execution._driver import _request_payload
 
     payloads: list[tuple[Any, ...]] = []
     for ticket in tickets:

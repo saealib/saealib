@@ -25,10 +25,9 @@ from saealib.component.parameters import runtime_parameters
 from saealib.component.position import Position
 from saealib.diagnostics import DIAGNOSTIC_CODES
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution import branch as branch_module
-from saealib.execution.driver import _Runtime
+from saealib.execution import _branch as branch_module
+from saealib.execution._driver import _Runtime
 from saealib.execution.driving import (
-    OptimizationStrategy,
     Optimizer,
     Proposal,
     StepStatus,
@@ -37,6 +36,7 @@ from saealib.execution.islands import Islands
 from saealib.problem import ProblemView
 from saealib.space import PermutationSpace
 from saealib.space.representation import RepresentationSpec
+from saealib.strategies import OptimizationStrategy
 
 
 def _problem(

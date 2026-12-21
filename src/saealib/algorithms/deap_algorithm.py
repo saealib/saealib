@@ -14,12 +14,12 @@ from saealib._external import (
     _external_settings,
     _pristine_copy_diagnostic,
 )
+from saealib._rng import seeded_global_numpy_random
 from saealib.algorithms.base import (
     Algorithm,
 )
 from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError
-from saealib.operators._deap_rng import seeded_global_numpy_random
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem, ProblemView
 from saealib.space.representation import RepresentationSpec

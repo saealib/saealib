@@ -10,7 +10,7 @@ from typing import Any
 import numpy as np
 from test_driver import Strategy, _make
 
-from saealib.execution.driver import _Optimization
+from saealib.execution._driver import _Optimization
 
 
 def _is_scalar(value: Any) -> bool:

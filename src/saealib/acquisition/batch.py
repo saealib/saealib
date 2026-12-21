@@ -6,13 +6,13 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from saealib._rng import _operator_rng
 from saealib.acquisition.base import (
     AcquisitionFunction,
     AcquisitionResult,
     direction_to_minimize_sign,
 )
 from saealib.exceptions import ValidationError
-from saealib.operators._rng import _operator_rng
 from saealib.registry import register
 
 if TYPE_CHECKING:

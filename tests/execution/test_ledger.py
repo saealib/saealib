@@ -13,14 +13,7 @@ import numpy as np
 import pytest
 
 from saealib.component.position import Position
-from saealib.exceptions import (
-    BudgetExhaustedError,
-    CheckpointError,
-    EvaluationFatalError,
-    EvaluationProtocolError,
-    ValidationError,
-)
-from saealib.execution.evaluator import (
+from saealib.evaluators import (
     EvaluationErrorInfo,
     EvaluationHandle,
     EvaluationRequest,
@@ -30,7 +23,14 @@ from saealib.execution.evaluator import (
     Evaluator,
     SerialEvaluator,
 )
-from saealib.execution.ledger import (
+from saealib.exceptions import (
+    BudgetExhaustedError,
+    CheckpointError,
+    EvaluationFatalError,
+    EvaluationProtocolError,
+    ValidationError,
+)
+from saealib.execution._ledger import (
     EvaluationPlan,
     PlannedEvaluation,
     _EvaluationLedger,
@@ -2312,7 +2312,7 @@ def test_a_restored_arrival_keeps_the_record_it_was_delivered_for() -> None:
 
 
 def test_the_ledger_module_imports_no_runtime_state() -> None:
-    module = Path(__file__).parents[2] / "src" / "saealib" / "execution" / "ledger.py"
+    module = Path(__file__).parents[2] / "src" / "saealib" / "execution" / "_ledger.py"
     tree = ast.parse(module.read_text())
     package = "saealib.execution"
     imported: set[str] = set()

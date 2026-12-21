@@ -12,10 +12,13 @@ from saealib.component.parameters import updates
 from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import Proposal
-from saealib.policies.evaluation import EvaluateAll, _validate_non_negative_int
-from saealib.policies.feedback import (
+from saealib.feedback import (
     PredictedFeedback,
     TrueOnlyFeedback,
+)
+from saealib.planning import (
+    EvaluateAll,
+    _validate_non_negative_int,
 )
 from saealib.registry import register
 from saealib.space.space import _encode_features

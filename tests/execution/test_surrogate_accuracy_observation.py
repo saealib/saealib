@@ -32,7 +32,7 @@ from saealib import (
     max_gen,
 )
 from saealib.component import Component
-from saealib.execution.bindings import _fill_defaults
+from saealib.execution._bindings import _fill_defaults
 from saealib.execution.driving import Optimizer as DrivingOptimizer
 from saealib.execution.islands import Islands
 from saealib.surrogate import ArchiveObjectiveSet

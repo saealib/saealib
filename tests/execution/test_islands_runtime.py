@@ -38,12 +38,20 @@ from saealib.exceptions import (
     ReplacementRejectedError,
     ValidationError,
 )
+from saealib.execution._driver import _replace_row_values
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driver import _replace_row_values
-from saealib.execution.driving import Initializer, Optimizer, Proposal, StepStatus
-from saealib.execution.initializer import GenomeInitializer, RandomInitializer
+from saealib.execution.driving import (
+    Optimizer,
+    Proposal,
+    StepStatus,
+)
 from saealib.execution.islands import Islands
 from saealib.execution.preparation import validate_preparation
+from saealib.initializers import (
+    GenomeInitializer,
+    Initializer,
+    RandomInitializer,
+)
 from saealib.population import Population, PopulationAttribute
 from saealib.population.genome import genome_value
 from saealib.population.population import (

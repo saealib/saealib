@@ -7,15 +7,7 @@ import pytest
 
 import saealib
 from saealib.exceptions import ValidationError
-from saealib.operators.selection import (
-    LinearRankSelection,
-    ParentSelection,
-    SequentialSelection,
-    SurvivorSelection,
-    TournamentSelection,
-    TruncationSelection,
-)
-from saealib.policies.evaluation import (
+from saealib.planning import (
     EvaluateAll,
     EvaluationPlanner,
     FidelityEvaluation,
@@ -25,6 +17,14 @@ from saealib.policies.evaluation import (
     TopKEvaluation,
 )
 from saealib.population import Archive, Population
+from saealib.selection.selection import (
+    LinearRankSelection,
+    ParentSelection,
+    SequentialSelection,
+    SurvivorSelection,
+    TournamentSelection,
+    TruncationSelection,
+)
 from saealib.surrogate.manager import (
     CompositeSurrogateManager,
     GlobalSurrogateManager,

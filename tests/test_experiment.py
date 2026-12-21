@@ -6,11 +6,13 @@ import pytest
 
 from saealib import Optimizer, Problem
 from saealib.algorithms import GenomeGA
+from saealib.crossover import OrderCrossover
 from saealib.exceptions import ValidationError
-from saealib.execution.initializer import GenomeInitializer
 from saealib.experiment import RunResult, run_trial
-from saealib.operators import OrderCrossover, SequentialSelection, SwapMutation
-from saealib.operators.selection import TruncationSelection
+from saealib.initializers import GenomeInitializer
+from saealib.mutation import SwapMutation
+from saealib.selection import SequentialSelection
+from saealib.selection.selection import TruncationSelection
 from saealib.space import PermutationSpace
 from saealib.strategies import DirectStrategy
 from saealib.termination import Termination, max_fe, max_gen

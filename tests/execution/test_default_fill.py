@@ -20,10 +20,13 @@ from saealib import (
 from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError
 from saealib.execution import driving
-from saealib.execution.bindings import _fill_defaults
-from saealib.execution.initializer import LHSInitializer, RandomInitializer
+from saealib.execution._bindings import _fill_defaults
 from saealib.execution.islands import Islands
 from saealib.execution.preparation import preparation_diagnostics
+from saealib.initializers import (
+    LHSInitializer,
+    RandomInitializer,
+)
 from saealib.registry import to_spec
 from saealib.termination import Termination
 from saealib.variables import CategoricalVariable, ContinuousVariable, IntegerVariable
@@ -115,7 +118,7 @@ def test_default_composition_and_sizes_are_explicit(problem_factory, expected_si
     assert type(strategy.algorithm).__name__ == "GA"
     assert type(strategy.surrogate_manager).__name__ == "LocalSurrogateManager"
     assert type(strategy.acquisition).__name__ == "MeanPrediction"
-    from saealib.policies.evaluation import RatioEvaluation
+    from saealib.planning import RatioEvaluation
 
     assert isinstance(strategy.evaluation_planner, RatioEvaluation)
     assert type(optimizer.initializer).__name__ == "LHSInitializer"

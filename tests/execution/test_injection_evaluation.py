@@ -16,27 +16,13 @@ from test_driver import (
 )
 from test_driver import _make as _make
 
-import saealib.execution.driver as driver_module
+import saealib.execution._driver as driver_module
 from saealib.callback import (
     ConfigurationCommittedEvent,
     PostEvaluationRequestEvent,
 )
 from saealib.component.position import Position
-from saealib.exceptions import (
-    ConfigurationError,
-    EvaluationFatalError,
-    EvaluationProtocolError,
-    ReplacementRejectedError,
-    ValidationError,
-)
-from saealib.execution.commit import (
-    ReplaceComponent,
-    SetParameter,
-    _AppendEvaluatedRows,
-    _AppendUnevaluatedRows,
-)
-from saealib.execution.driving import Proposal, StepStatus
-from saealib.execution.evaluator import (
+from saealib.evaluators import (
     ORIGIN_KIND_APPENDED_ROWS,
     ORIGIN_KIND_METADATA,
     ORIGIN_KIND_TRANSITION,
@@ -45,13 +31,34 @@ from saealib.execution.evaluator import (
     EvaluationStatus,
     EvaluationUpdate,
 )
-from saealib.execution.ledger import EvaluationPlan
+from saealib.exceptions import (
+    ConfigurationError,
+    EvaluationFatalError,
+    EvaluationProtocolError,
+    ReplacementRejectedError,
+    ValidationError,
+)
+from saealib.execution._ledger import EvaluationPlan
+from saealib.execution.commit import (
+    ReplaceComponent,
+    SetParameter,
+    _AppendEvaluatedRows,
+    _AppendUnevaluatedRows,
+)
+from saealib.execution.driving import (
+    Proposal,
+    StepStatus,
+)
 from saealib.execution.transition import (
     EvaluateRequest,
     Transition,
     TransitionContext,
 )
-from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
+from saealib.feedback import (
+    OBJECTIVE_SOURCE_CODES,
+    SURROGATE,
+    TRUE,
+)
 from saealib.population.genome import DenseVectorBatch
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 

@@ -15,23 +15,29 @@ from saealib.component.config import _CONSTRUCTION_KEY, _ConstructionRecord
 from saealib.component.position import Attribute, Index, Key, Position
 from saealib.component.tree import _instance_dictionary, _slot_values, build_tree
 from saealib.diagnostics import Diagnostic, Severity
+from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution._bindings import _fill_defaults
 from saealib.execution._optimization_parts import (
     _carries_optimization_role,
     _explicit_problem,
     _optimization_parts,
 )
-from saealib.execution.bindings import _fill_defaults
 from saealib.execution.commit import same_evaluated_problem
-from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.problem import Problem
 from saealib.result import Result, _result_from_observation
 
 if TYPE_CHECKING:
     from saealib.component.base import Component
-    from saealib.execution.driver import _HistoryEntry, _Runtime
-    from saealib.execution.driving import Optimizer, StepStatus
+    from saealib.execution._driver import (
+        _HistoryEntry,
+        _Runtime,
+    )
+    from saealib.execution.driving import (
+        Optimizer,
+        StepStatus,
+    )
     from saealib.execution.observation import OptimizationState
 
 __all__ = ["Runtime"]
@@ -328,7 +334,7 @@ def _create_runtime(
     channels = ("summary",) if history_channels is None else history_channels
     callbacks = CallbackManager()
     callbacks.register(GenerationStartEvent, logging_generation)
-    from saealib.execution.driver import _Runtime
+    from saealib.execution._driver import _Runtime
 
     return Runtime(
         _Runtime(

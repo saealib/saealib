@@ -44,11 +44,14 @@ from saealib.comparators import (
     SPEA2Comparator,
 )
 from saealib.comparators.comparators import _normalize_objectives
+from saealib.indicators import (
+    _non_dominated,
+    hypervolume_contributions,
+)
 from saealib.population import (
     Population,
     PopulationAttribute,
 )
-from saealib.utils.indicators import _non_dominated, hypervolume_contributions
 
 logging.getLogger("saealib.surrogate.rbf").setLevel(logging.CRITICAL)
 
@@ -2291,7 +2294,7 @@ class TestHypervolumeContributions:
         f = np.array([[0.0, 2.0], [1.0, 0.0]])
         ref = np.array([2.0, 3.0])
 
-        from saealib.utils.indicators import hypervolume
+        from saealib.indicators import hypervolume
 
         contrib = hypervolume_contributions(f, reference_point=ref)
         total = hypervolume(f, ref)
@@ -2401,7 +2404,7 @@ class TestHypervolumeContributions:
         f = np.array([[1.0, 2.0]])
         ref = np.array([3.0, 4.0])
 
-        from saealib.utils.indicators import hypervolume
+        from saealib.indicators import hypervolume
 
         contrib = hypervolume_contributions(f, reference_point=ref)
         assert contrib.shape == (1,)
@@ -2424,7 +2427,7 @@ class TestHypervolumeContributions:
         assert np.all(contrib >= 0.0)
 
     # -----------------------------------------------------------------------
-    # 6. Import from both saealib and saealib.utils
+    # 6. Import from both saealib and saealib.indicators
     # -----------------------------------------------------------------------
     def test_import_from_saealib(self) -> None:
         """hypervolume_contributions is importable from top-level saealib."""
@@ -2432,9 +2435,9 @@ class TestHypervolumeContributions:
 
         assert hvc is not None
 
-    def test_import_from_saealib_utils(self) -> None:
-        """hypervolume_contributions is importable from saealib.utils."""
-        from saealib.utils import hypervolume_contributions as hvc
+    def test_import_from_saealib_indicators(self) -> None:
+        """hypervolume_contributions is importable from saealib.indicators."""
+        from saealib.indicators import hypervolume_contributions as hvc
 
         assert hvc is not None
 
@@ -2678,7 +2681,7 @@ class TestHypervolumeComparator:
         increased by 1.0, not the old margin-scaled relative padding.
         """
         from saealib.comparators import HypervolumeComparator
-        from saealib.utils.indicators import hypervolume_contributions
+        from saealib.indicators import hypervolume_contributions
 
         f = np.array([[0.0, 4.0], [3.9, 0.1], [4.0, 0.0]])
         pop = _make_pop(f)
@@ -2763,7 +2766,7 @@ class TestNSGA3Comparator:
 
     def test_three_objectives_uniform_refs(self) -> None:
         """Works with 3-objective uniform reference points from Das-Dennis method."""
-        from saealib.utils.weight_vectors import uniform_weight_vectors
+        from saealib.indicators.weight_vectors import uniform_weight_vectors
 
         ref = uniform_weight_vectors(3, 4)
         f = np.random.default_rng(42).random((10, 3))

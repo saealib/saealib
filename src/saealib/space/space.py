@@ -110,7 +110,7 @@ def _sampling_generator(rng: np.random.Generator | None) -> np.random.Generator:
     """
     if rng is not None:
         return rng
-    from saealib.execution.random_streams import _standalone_generator
+    from saealib.execution._random_streams import _standalone_generator
 
     return _standalone_generator()
 
@@ -138,7 +138,7 @@ def _encode_features_with_default(
     if explicit is not None:
         return _encode_features(space, genomes, explicit)
 
-    from saealib.execution.bindings import _feature_encoder_default
+    from saealib.execution._bindings import _feature_encoder_default
 
     default = _feature_encoder_default(space)
     if default is None:

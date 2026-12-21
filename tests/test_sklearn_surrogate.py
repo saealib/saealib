@@ -17,9 +17,12 @@ import pytest
 
 from saealib.acquisition import MeanPrediction
 from saealib.component import Position
-from saealib.execution.component_streams import _standalone
+from saealib.execution._component_streams import _standalone
+from saealib.execution._random_streams import (
+    _external_seed,
+    _RandomStreams,
+)
 from saealib.execution.driving import Progress
-from saealib.execution.random_streams import _external_seed, _RandomStreams
 from saealib.population import Archive, PopulationAttribute
 from saealib.space import VectorSpace
 from saealib.surrogate.manager import GlobalSurrogateManager

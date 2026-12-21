@@ -4,21 +4,23 @@ from _algorithm_boundary import StandaloneState
 
 from saealib.acquisition import AcquisitionResult
 from saealib.acquisition.mean import MeanPrediction
+from saealib.evaluators import EvaluationResult
 from saealib.exceptions import ValidationError
-from saealib.execution.evaluator import EvaluationResult
-from saealib.policies import (
+from saealib.feedback import (
     ComparatorWorstFallback,
+    MixedFeedback,
+    NoFeedback,
+    PredictedFeedback,
+    TrueOnlyFeedback,
+)
+from saealib.planning import (
     EvaluateAll,
     EvaluationPlan,
     FidelityEvaluation,
     FidelityPromotion,
-    MixedFeedback,
-    NoFeedback,
-    PredictedFeedback,
     RatioEvaluation,
     RepeatedEvaluation,
     TopKEvaluation,
-    TrueOnlyFeedback,
     aggregate_replicates,
     select_ratio,
     select_top_k,
@@ -308,7 +310,7 @@ def test_mixed_missing_rows_are_available_to_explicit_fallback():
 
 def test_feedback_result_rejects_misaligned_and_object_arrays():
     with pytest.raises(ValidationError):
-        from saealib.policies import FeedbackResult
+        from saealib.feedback import FeedbackResult
 
         FeedbackResult(
             np.array([1, 2], dtype=np.int64),
@@ -320,7 +322,7 @@ def test_feedback_result_rejects_misaligned_and_object_arrays():
             {"artifact": np.ones(1, dtype=np.float64)},
         )
     with pytest.raises(ValidationError):
-        from saealib.policies import FeedbackResult
+        from saealib.feedback import FeedbackResult
 
         FeedbackResult(
             np.array([1, 1], dtype=np.int64),
@@ -331,7 +333,7 @@ def test_feedback_result_rejects_misaligned_and_object_arrays():
             np.ones(2, dtype=np.uint8),
         )
     with pytest.raises(ValidationError):
-        from saealib.policies import FeedbackResult
+        from saealib.feedback import FeedbackResult
 
         FeedbackResult(
             np.array([1], dtype=np.int64),

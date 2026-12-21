@@ -20,7 +20,7 @@ from saealib.registry import register
 from saealib.space.representation import RepresentationSpec
 
 if TYPE_CHECKING:
-    from saealib.policies.feedback import FeedbackResult
+    from saealib.feedback import FeedbackResult
 
 
 def _particle_columns(problem: Problem) -> list[PopulationAttribute]:

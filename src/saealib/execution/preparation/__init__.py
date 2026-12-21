@@ -29,8 +29,8 @@ from saealib.execution._optimization_parts import (
     _problem_decided,
     position_problems,
 )
-from saealib.execution.preparation import _checks, components
-from saealib.execution.preparation.problem_hooks import _problem_hook_checks
+from saealib.execution.preparation import _checks, _components
+from saealib.execution.preparation._problem_hooks import _problem_hook_checks
 from saealib.problem.view import ProblemView
 
 if TYPE_CHECKING:
@@ -142,7 +142,7 @@ def preparation_diagnostics(
     """
     tree = build_tree(root)
     diagnostics: list[Diagnostic] = list(tree.diagnostics)
-    diagnostics.extend(components._evaluator_diagnostics(evaluator))
+    diagnostics.extend(_components._evaluator_diagnostics(evaluator))
     parts = _optimization_parts(tree)
     for part in parts.values():
         for check in _checks._CHECKS:

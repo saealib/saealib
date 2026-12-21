@@ -15,7 +15,15 @@ import numpy as np
 
 from saealib.acquisition.base import direction_to_minimize_sign
 from saealib.exceptions import ValidationError
-from saealib.utils import gd, gd_plus, hypervolume, igd, igd_plus, spacing, spread
+from saealib.indicators import (
+    gd,
+    gd_plus,
+    hypervolume,
+    igd,
+    igd_plus,
+    spacing,
+    spread,
+)
 
 
 @dataclass(frozen=True)

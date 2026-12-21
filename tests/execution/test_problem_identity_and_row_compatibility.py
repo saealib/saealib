@@ -27,16 +27,16 @@ from saealib import (
 )
 from saealib.component import runtime_parameters
 from saealib.exceptions import ConfigurationError
-from saealib.execution.driver import _Runtime
+from saealib.execution._driver import _Runtime
 from saealib.execution.driving import (
-    OptimizationStrategy,
     Optimizer,
     Proposal,
 )
-from saealib.execution.initializer import GenomeInitializer
 from saealib.execution.islands import Islands
+from saealib.initializers import GenomeInitializer
 from saealib.problem.constraint import ConstraintHandler, sum_violation
 from saealib.space import PermutationSpace
+from saealib.strategies import OptimizationStrategy
 from saealib.strategies.direct import DirectStrategy
 
 

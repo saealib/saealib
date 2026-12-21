@@ -16,8 +16,8 @@ from saealib.component.position import Position
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import Optimizer
-from saealib.execution.initializer import RandomInitializer as DrivenRandom
 from saealib.execution.preparation import _checks, preparation_diagnostics
+from saealib.initializers import RandomInitializer as DrivenRandom
 
 
 class _PropertyInitializer(DrivenRandom):

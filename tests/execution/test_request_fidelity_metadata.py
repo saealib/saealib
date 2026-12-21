@@ -11,10 +11,13 @@ from test_driver import ScriptedEvaluator, Strategy
 
 from saealib import RandomInitializer, max_gen
 from saealib.exceptions import ValidationError
-from saealib.execution.driver import _Runtime
-from saealib.execution.driving import Optimizer, StepStatus
-from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
-from saealib.execution.ledger import PlannedEvaluation
+from saealib.execution._driver import _Runtime
+from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
+from saealib.execution._ledger import PlannedEvaluation
+from saealib.execution.driving import (
+    Optimizer,
+    StepStatus,
+)
 
 
 def test_a_planned_evaluation_refuses_fidelity_in_metadata() -> None:

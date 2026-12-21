@@ -38,7 +38,7 @@ class AlgorithmEntry:
         Label used for the result directory and the summary column.
     preset : str, Path, dict, or None
         Preset applied when building the optimizer, in any form
-        :func:`~saealib.defaults.load_preset` accepts. ``None`` leaves the
+        :func:`~saealib.load_preset` accepts. ``None`` leaves the
         problem file's own components and saealib's defaults in place.
     """
 

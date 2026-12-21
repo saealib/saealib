@@ -8,21 +8,20 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 
+from saealib._rng import _operator_rng
 from saealib.algorithms.base import (
     Algorithm,
     _driver_bounds,
 )
 from saealib.callback import PostCrossoverEvent, PostMutationEvent
-from saealib.diagnostics import Diagnostic
-from saealib.exceptions import ConfigurationError
-from saealib.operators._rng import _operator_rng
-from saealib.operators.crossover import (
+from saealib.crossover.crossover import (
     Crossover,
     CrossoverCategorical,
     CrossoverIntegerSBX,
 )
-from saealib.operators.dedup import DuplicateElimination
-from saealib.operators.mutation import (
+from saealib.diagnostics import Diagnostic
+from saealib.exceptions import ConfigurationError
+from saealib.mutation.mutation import (
     Mutation,
     MutationCategorical,
     MutationIntegerUniform,
@@ -31,11 +30,15 @@ from saealib.population import Archive, Population
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem, ProblemView
 from saealib.registry import register
+from saealib.selection.dedup import DuplicateElimination
 from saealib.space.representation import RepresentationSpec
 
 if TYPE_CHECKING:
     from saealib.comparators import Comparator
-    from saealib.operators.selection import ParentSelection, SurvivorSelection
+    from saealib.selection.selection import (
+        ParentSelection,
+        SurvivorSelection,
+    )
 
 
 def _resolve_variation_execution(

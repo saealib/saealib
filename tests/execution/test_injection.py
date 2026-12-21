@@ -12,7 +12,7 @@ import pytest
 import test_driver_refill as refill
 from _evaluator_limits import _runtime_configured
 
-import saealib.execution.driver as driver
+import saealib.execution._driver as driver
 from saealib.component import (
     Component,
     ParameterSpec,
@@ -21,6 +21,10 @@ from saealib.component import (
     register_role,
 )
 from saealib.component.parameters import runtime_parameters
+from saealib.evaluators import (
+    EvaluationUpdate,
+    SerialEvaluator,
+)
 from saealib.exceptions import (
     ConfigurationError,
     EvaluationFatalError,
@@ -28,23 +32,20 @@ from saealib.exceptions import (
     ReplacementRejectedError,
     ValidationError,
 )
+from saealib.execution._driver import _Runtime
+from saealib.execution._ledger import EvaluationPlan
 from saealib.execution.commit import (
     ReplaceComponent,
     SetParameter,
     _AppendEvaluatedRows,
 )
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
-    Initializer,
-    OptimizationStrategy,
     Optimizer,
     Proposal,
     StepStatus,
 )
-from saealib.execution.evaluator import EvaluationUpdate, SerialEvaluator
-from saealib.execution.ledger import EvaluationPlan
-from saealib.identity import PopulationAttribute
-from saealib.population import Population
+from saealib.initializers import Initializer
+from saealib.population import Population, PopulationAttribute
 from saealib.population.genome import (
     DenseVectorBatch,
     ObjectBatch,
@@ -54,6 +55,7 @@ from saealib.population.genome import (
 from saealib.problem import Problem
 from saealib.problem.constraint import InequalityConstraint
 from saealib.space import PermutationSpace, SequenceSpace
+from saealib.strategies import OptimizationStrategy
 
 _UNKNOWN_CANDIDATE = 10_000
 

@@ -18,11 +18,14 @@ from saealib.population.genome import GenomeBatch
 
 if TYPE_CHECKING:
     from saealib.comparators import Comparator
-    from saealib.operators.selection import ParentSelection, SurvivorSelection
-    from saealib.policies.feedback import FeedbackResult
+    from saealib.feedback import FeedbackResult
     from saealib.population import Archive, Population
     from saealib.problem import Problem
     from saealib.problem.view import ProblemView
+    from saealib.selection.selection import (
+        ParentSelection,
+        SurvivorSelection,
+    )
 
 __all__ = ["GenomeGA"]
 

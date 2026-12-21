@@ -21,6 +21,10 @@ from saealib.component.config import capture_configuration
 from saealib.component.parameters import runtime_parameters, updates
 from saealib.component.position import Position
 from saealib.diagnostics import Diagnostic, Severity
+from saealib.evaluators import (
+    EvaluationUpdate,
+    SerialEvaluator,
+)
 from saealib.exceptions import (
     ConfigurationError,
     EvaluationFatalError,
@@ -30,6 +34,8 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution import commit as commit_module
+from saealib.execution._driver import _Runtime
+from saealib.execution._ledger import EvaluationPlan
 from saealib.execution.commit import (
     MISSING,
     RejectedParameterChange,
@@ -37,17 +43,14 @@ from saealib.execution.commit import (
     SetParameter,
     _CommitPoint,
 )
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
-    OptimizationStrategy,
     Optimizer,
     Proposal,
     StepStatus,
 )
-from saealib.execution.evaluator import EvaluationUpdate, SerialEvaluator
-from saealib.execution.ledger import EvaluationPlan
 from saealib.population import Population
 from saealib.problem import Problem
+from saealib.strategies import OptimizationStrategy
 
 _UNKNOWN_CANDIDATE = 10_000
 
@@ -3329,7 +3332,7 @@ def test_an_interrupt_while_stopping_the_collector_after_a_value_change_is_fatal
 
 
 def test_on_rejection_validation_follows_every_existing_check() -> None:
-    from saealib.component.bindings import _binding_of
+    from saealib.component._bindings import _binding_of
 
     root = ScriptedOptimizer(strategy=Node())
     with pytest.raises(ConfigurationError) as existing:

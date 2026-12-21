@@ -12,18 +12,11 @@ from saealib.algorithms import (
     PymooAlgorithm,
 )
 from saealib.component import Component
-from saealib.component.representation import (
+from saealib.component._representation import (
     _component_representation_match,
     _component_representation_requirement,
 )
-from saealib.exceptions import ValidationError
-from saealib.execution.initializer import (
-    GenomeInitializer,
-    LHSInitializer,
-    RandomInitializer,
-    SobolInitializer,
-)
-from saealib.operators import (
+from saealib.crossover import (
     CrossoverBLXAlpha,
     CrossoverCategorical,
     CrossoverIntegerSBX,
@@ -31,20 +24,32 @@ from saealib.operators import (
     CrossoverSBX,
     CrossoverTwoPoint,
     CrossoverUniform,
-    DuplicateElimination,
+    OrderCrossover,
+    PostCrossover,
+)
+from saealib.exceptions import ValidationError
+from saealib.initializers import (
+    GenomeInitializer,
+    LHSInitializer,
+    RandomInitializer,
+    SobolInitializer,
+)
+from saealib.mutation import (
     MutationCategorical,
     MutationGaussian,
     MutationIntegerUniform,
     MutationPolynomial,
     MutationUniform,
-    OrderCrossover,
-    PostCrossover,
     PostMutation,
     SequenceMutation,
     SwapMutation,
 )
-from saealib.operators.selection import SequentialSelection, TruncationSelection
 from saealib.problem import Problem
+from saealib.selection import DuplicateElimination
+from saealib.selection.selection import (
+    SequentialSelection,
+    TruncationSelection,
+)
 from saealib.space import PermutationSpace, SequenceSpace, VectorSpace
 from saealib.space.representation import (
     Contained,

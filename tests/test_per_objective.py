@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 
 from saealib.acquisition import MeanPrediction
-from saealib.execution.component_streams import _standalone
+from saealib.execution._component_streams import _standalone
 from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.space import VectorSpace

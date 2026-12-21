@@ -12,7 +12,7 @@ import pickle
 import numpy as np
 import pytest
 
-from saealib.component.bindings import _binding_of
+from saealib.component._bindings import _binding_of
 from saealib.component.roles import ParameterKind, role_method, roles_of
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.problem.constraint import (

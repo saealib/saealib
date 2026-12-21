@@ -9,18 +9,18 @@ import numpy as np
 from saealib.algorithms.base import _require_role
 from saealib.component.parameters import updates
 from saealib.diagnostics import ContractPath, Diagnostic
+from saealib.evaluators import EvaluationResult
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.bindings import (
+from saealib.execution._bindings import (
     _feature_encoder_default,
     _feature_encoder_default_diagnostic,
 )
 from saealib.execution.driving import Proposal
-from saealib.execution.evaluator import EvaluationResult
-from saealib.policies.evaluation import (
+from saealib.feedback import MixedFeedback
+from saealib.planning import (
     _StrategyRatioPlanner,
     _validate_ratio,
 )
-from saealib.policies.feedback import MixedFeedback
 from saealib.registry import register
 from saealib.space.space import _encode_features
 from saealib.strategies.base import OptimizationStrategy

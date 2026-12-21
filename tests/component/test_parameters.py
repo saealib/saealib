@@ -22,8 +22,8 @@ from saealib.component import (
     settable_parameters,
     updates,
 )
+from saealib.component._bindings import _BindingStore
 from saealib.component.base import ComponentMeta
-from saealib.component.bindings import _BindingStore
 from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.component.parameters import _CLASS_DECLARATIONS, _HandlerEntry
 from saealib.diagnostics import (

@@ -16,15 +16,15 @@ from test_preparation_side_effects import _tree_state
 
 from saealib import MutationUniform, SequenceMutation, SwapMutation
 from saealib.acquisition import MeanPrediction
+from saealib.component._bindings import _binding_of
 from saealib.component.base import Component
-from saealib.component.bindings import _binding_of
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
 from saealib.diagnostics import ContractPath, Severity
-from saealib.execution.driving import OptimizationStrategy, Optimizer
+from saealib.execution.driving import Optimizer
 from saealib.execution.preparation import validate_preparation
-from saealib.operators import PostMutation
+from saealib.mutation import PostMutation
 from saealib.problem import Problem
 from saealib.space import ObjectSpace
 from saealib.space.representation import (
@@ -33,6 +33,7 @@ from saealib.space.representation import (
     RepresentationSpec,
     Var,
 )
+from saealib.strategies import OptimizationStrategy
 
 
 class _Strategy(OptimizationStrategy):

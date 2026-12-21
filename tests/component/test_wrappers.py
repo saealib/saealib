@@ -20,18 +20,23 @@ from saealib.component import (
     build_tree,
     capture_configuration,
 )
-from saealib.component.bindings import _BindingStore
+from saealib.component._bindings import _BindingStore
 from saealib.component.boundary import _RoleHooks
 from saealib.component.roles import roles_of
-from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.component_streams import _bind_tree, _standalone
-from saealib.execution.random_streams import _RandomStreams
-from saealib.operators import (
+from saealib.crossover import (
     Crossover,
     CrossoverBLXAlpha,
+    PostCrossover,
+)
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution._component_streams import (
+    _bind_tree,
+    _standalone,
+)
+from saealib.execution._random_streams import _RandomStreams
+from saealib.mutation import (
     Mutation,
     MutationUniform,
-    PostCrossover,
     PostMutation,
 )
 from saealib.surrogate import PostFitComparisonSurrogate, PostFitSurrogate

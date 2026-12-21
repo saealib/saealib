@@ -25,17 +25,24 @@ SCANNED_SUBPACKAGES = [
     "saealib.benchmarks",
     "saealib.callback",
     "saealib.comparators",
+    "saealib.component",
     "saealib.controllers",
-    "saealib.defaults",
+    "saealib.crossover",
+    "saealib.evaluators",
     "saealib.exceptions",
     "saealib.execution",
-    "saealib.operators",
+    "saealib.feedback",
+    "saealib.indicators",
+    "saealib.initializers",
+    "saealib.mutation",
+    "saealib.planning",
     "saealib.population",
     "saealib.problem",
+    "saealib.repair",
+    "saealib.selection",
     "saealib.space",
     "saealib.strategies",
     "saealib.surrogate",
-    "saealib.utils",
     "saealib.variables",
 ]
 
@@ -72,6 +79,9 @@ REMOVED_CANONICAL_ALIASES = {
     "AsyncScheduler",
     "AsyncEvaluationScheduler",
     "IslandModel",
+    "ThreadPoolEvaluator",
+    "ColumnSpec",
+    "StateCodec",
 }
 
 
@@ -98,12 +108,21 @@ def test_root_subpackages_are_explicit_and_resolvable():
         "comparators",
         "component",
         "controllers",
+        "crossover",
         "decomposition",
+        "evaluators",
         "execution",
         "experiment",
+        "feedback",
+        "indicators",
+        "initializers",
+        "mutation",
+        "planning",
         "population",
         "problem",
         "registry",
+        "repair",
+        "selection",
         "space",
         "strategies",
         "surrogate",
@@ -136,12 +155,7 @@ def test_experimental_generality_code_is_not_a_library_export():
 def test_removed_aliases_are_not_importable():
     for name in REMOVED_CANONICAL_ALIASES:
         assert not hasattr(saealib, name)
-    for module_name in (
-        "saealib.acquisition",
-        "saealib.execution",
-        "saealib.operators",
-        "saealib.policies",
-    ):
+    for module_name in SCANNED_SUBPACKAGES:
         module = importlib.import_module(module_name)
         assert all(not hasattr(module, name) for name in REMOVED_CANONICAL_ALIASES)
 

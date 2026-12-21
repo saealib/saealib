@@ -8,8 +8,8 @@ import numpy as np
 
 from saealib.component.parameters import updates
 from saealib.exceptions import ValidationError
-from saealib.policies.evaluation import _StrategyTopKPlanner
-from saealib.policies.feedback import TrueOnlyFeedback
+from saealib.feedback import TrueOnlyFeedback
+from saealib.planning import _StrategyTopKPlanner
 from saealib.registry import register
 from saealib.strategies.ib import _ScoredStrategyComponent
 

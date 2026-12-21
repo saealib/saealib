@@ -8,7 +8,7 @@ from typing import Any
 
 import numpy as np
 
-from saealib.component.bindings import _binding_of
+from saealib.component._bindings import _binding_of
 from saealib.component.config import _ExternalRebuild
 from saealib.surrogate.base import ComparisonSurrogate, RegressionSurrogate
 from saealib.surrogate.prediction import SurrogatePrediction
@@ -193,7 +193,7 @@ class SklearnSurrogate(RegressionSurrogate):
             _random_state_is_unset(self.estimator) and _binding_of(self) is not None
         )
         if seeded:
-            from saealib.execution.random_streams import _external_seed
+            from saealib.execution._random_streams import _external_seed
 
         for i, model in enumerate(working):
             if seeded:
@@ -477,7 +477,7 @@ class SklearnClassificationSurrogate(ComparisonSurrogate):
             working = copy.deepcopy(self._model)
 
         if _random_state_is_unset(self.estimator) and _binding_of(self) is not None:
-            from saealib.execution.random_streams import _external_seed
+            from saealib.execution._random_streams import _external_seed
 
             working.set_params(random_state=_external_seed(self.rng))
         working.fit(train_x, labels)

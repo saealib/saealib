@@ -1496,21 +1496,22 @@ def test_many_short_branches_are_released_and_flat() -> None:
 
     inner = Optimizer(strategy=Strategy(n=1), initializer=None, termination=max_gen(0))
     weak_refs: list[Any] = []
-    commit_times: list[float] = []
+    batch_times: list[float] = []
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
-            start = time.perf_counter()
-            for index in range(1000):
-                run = strategy.branch(
-                    strategy.inner,
-                    key=index,
-                    problem=_inner_problem(),
-                    evaluator=SerialEvaluator(),
-                )
-                weak_refs.append(weakref.ref(run))
-                run.step_once()
-            commit_times.append(time.perf_counter() - start)
+            for batch in range(10):
+                start = time.perf_counter()
+                for offset in range(100):
+                    run = strategy.branch(
+                        strategy.inner,
+                        key=batch * 100 + offset,
+                        problem=_inner_problem(),
+                        evaluator=SerialEvaluator(),
+                    )
+                    weak_refs.append(weakref.ref(run))
+                    run.step_once()
+                batch_times.append(time.perf_counter() - start)
 
     runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
     try:
@@ -1518,7 +1519,8 @@ def test_many_short_branches_are_released_and_flat() -> None:
         runtime.step()
         gc.collect()
         assert sum(ref() is not None for ref in weak_refs) == 0
-        assert commit_times and commit_times[0] < 10.0
+        assert len(batch_times) == 10
+        assert min(batch_times[-3:]) < 4 * min(batch_times[:3])
     finally:
         runtime.close()
 

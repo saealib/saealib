@@ -202,6 +202,45 @@ def test_private_factory_and_refill_constructor_parameter_are_absent() -> None:
     )
 
 
+def test_user_strategy_with_direct_positions_runs_in_both_entries() -> None:
+    class UserStrategy(OptimizationStrategy):
+        _required_children = DirectStrategy._required_children
+        supports_async_refill = False
+        completion = DirectStrategy.completion
+
+        def __init__(self) -> None:
+            DirectStrategy.__init__(self)
+
+        propose = DirectStrategy.propose
+        apply_results = DirectStrategy.apply_results
+
+    problem = _sphere_problem()
+    user = UserStrategy()
+    optimizer = Optimizer(
+        problem,
+        strategy=user,
+        algorithm=_ga(prob_var=0.25),
+        initializer=RandomInitializer(6, 4),
+        termination=max_gen(2),
+    )
+    assert user.algorithm is None
+    assert optimizer.strategy is not user
+    runtime = optimizer.create_runtime(evaluator=SerialEvaluator(), seed=7)
+    _run_to_end(runtime)
+
+    minimized = UserStrategy()
+    result = minimize(
+        problem,
+        strategy=minimized,
+        algorithm=_ga(prob_var=0.35),
+        max_fe=12,
+        seed=11,
+        verbose=False,
+    )
+    assert minimized.algorithm is None
+    assert result.fe > 0
+
+
 def test_minimize_accepts_direct_strategy_with_algorithm() -> None:
     result = minimize(
         lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),

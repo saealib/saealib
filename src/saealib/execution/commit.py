@@ -65,6 +65,7 @@ from saealib.component._bindings import (
 )
 from saealib.component.config import (
     _construction_argument_names,
+    _live_public_argument,
     _rebuild_construction,
     capture_configuration,
 )
@@ -2130,7 +2131,7 @@ def _accept_command(
 
 def _is_plain_value(value: Any) -> bool:
     """Return whether a value is neither a component nor a container of them."""
-    return not _is_component(value) and not _holds_component(value, set())
+    return not _holds_component(value, set())
 
 
 def _is_child_position(
@@ -2181,12 +2182,52 @@ def _staged_records(runtime: Any) -> tuple[_Record, ...]:
     return tuple(runtime._records.take())
 
 
+def _value_at_relative(storage: Any, parts: tuple[Any, ...]) -> tuple[bool, Any]:
+    """Return whether one relative path resolves inside a value and its value."""
+    for segment in parts:
+        if type(segment) is Attribute:
+            if not _is_component(storage):
+                return False, None
+            instance, _hidden = _instance_dictionary(storage)
+            if instance is None or segment.name not in instance:
+                return False, None
+            storage = instance[segment.name]
+        elif type(segment) is Index:
+            if type(storage) is list or type(storage) is tuple:
+                try:
+                    storage = _raw_child(storage, segment)
+                except IndexError:
+                    return False, None
+            else:
+                return False, None
+        elif type(segment) is Key:
+            if type(storage) is not dict or segment.value not in storage:
+                return False, None
+            storage = dict.__getitem__(storage, segment.value)
+        else:
+            return False, None
+    return True, storage
+
+
+def _staged_place_retains_target(
+    record: _Record, component: Any, position: Position
+) -> bool:
+    """Return whether a staged ancestor replacement keeps ``component`` in place."""
+    remaining = position.parts[len(record.position.parts) :]
+    if not remaining:
+        return record.value is component
+    found, resolved = _value_at_relative(record.value, remaining)
+    return found and resolved is component
+
+
 def _refuse_staged_constructor_conflict(
     runtime: Any, position: Position, component: Any, name: str
 ) -> None:
-    """Refuse a constructor write that follows a staged place in its subtree."""
+    """Refuse a constructor write that conflicts with a staged place record."""
     for record in _staged_records(runtime):
-        if record.kind is _PLACE and _in_subtree(record.position, position):
+        if record.kind is not _PLACE:
+            continue
+        if _in_subtree(record.position, position):
             raise _config_error(
                 position,
                 f"{position}: cannot rebuild {type(component).__name__} for "
@@ -2195,6 +2236,75 @@ def _refuse_staged_constructor_conflict(
                 "this step",
                 _REFUSED,
             )
+        if _in_subtree(position, record.position) and not _staged_place_retains_target(
+            record, component, position
+        ):
+            raise _config_error(
+                position,
+                f"{position}: cannot rebuild {type(component).__name__} for "
+                f"constructor argument {name!r}, because {record.position} "
+                "already has a staged replacement that changes the component "
+                f"at {position}",
+                _REFUSED,
+            )
+
+
+def _contains_same_component(value: Any, target: Any, seen: set[int]) -> bool:
+    """Return whether a built-in container or value holds ``target`` by identity."""
+    if value is target:
+        return True
+    if _is_component(value):
+        return False
+    marker = id(value)
+    if marker in seen:
+        return False
+    seen.add(marker)
+    if type(value) is dict:
+        return any(
+            _contains_same_component(key, target, seen)
+            or _contains_same_component(item, target, seen)
+            for key, item in dict.items(value)
+        )
+    if type(value) is list or type(value) is tuple:
+        return any(_contains_same_component(item, target, seen) for item in value)
+    if isinstance(value, np.ndarray) and value.dtype.hasobject:
+        return any(_contains_same_component(item, target, seen) for item in value.flat)
+    return False
+
+
+def _refuse_dropped_declared_child(
+    runtime: Any, position: Position, component: Any, name: str
+) -> None:
+    """Refuse a rebuild that would drop a live declared child not in its arguments."""
+    argument_names = _construction_argument_names(component)
+    if argument_names is None:
+        return
+    values: list[Any] = []
+    for argument in argument_names:
+        found, live = _live_public_argument(component, argument)
+        if not found:
+            return
+        values.append(live)
+    declared = set(_declared_children(type(component)))
+    if not declared:
+        return
+    for child_position in sorted(runtime._tables.tree.children_of(position)):
+        remainder = child_position.parts[len(position.parts) :]
+        if not remainder or type(remainder[0]) is not Attribute:
+            continue
+        slot = remainder[0].name
+        if slot not in declared or slot in argument_names:
+            continue
+        child = runtime._tables.tree[child_position]
+        if any(_contains_same_component(value, child, set()) for value in values):
+            continue
+        raise _config_error(
+            position,
+            f"{position}: cannot rebuild {type(component).__name__} for "
+            f"constructor argument {name!r}, because {child_position} is not a "
+            "constructor argument and would be lost",
+            _REFUSED,
+        )
 
 
 def _refuse_strategy_owned_constructor_argument(
@@ -2225,6 +2335,7 @@ def _rebuild_parameter_record(
         raise _config_error(position, "the root cannot be replaced", _PLACEMENT)
     _refuse_strategy_owned_constructor_argument(position, component, name)
     _refuse_staged_constructor_conflict(runtime, position, component, name)
+    _refuse_dropped_declared_child(runtime, position, component, name)
     rebuilt = _rebuild_component_or_error(component, name, value, position)
     record = _accept_command(
         runtime, ReplaceComponent(position, rebuilt), source, earlier
@@ -2277,17 +2388,6 @@ def _parameter_change_record(
     raise AssertionError("an undeclared parameter refusal must raise")
 
 
-def _owning_problem(runtime: Any, position: Position) -> Any:
-    """Return the problem of the optimization that owns ``position``."""
-    tree = runtime._tables.tree
-    parts = _optimization_parts(tree)
-    roots = [root for root in parts if root.parts == position.parts[: len(root.parts)]]
-    if not roots:
-        return runtime.optimization.problem
-    owner = max(roots, key=lambda root: len(root.parts))
-    return position_problems(tree, runtime.optimization.problem)[owner]
-
-
 def _outside_tree_message(component: Any) -> str:
     return (
         f"{type(component).__name__} is outside the run's tree, as a copy made by "
@@ -2313,8 +2413,6 @@ def _record_pending(
             _outside_tree_message(component),
             _NOT_PLACED,
         ) from None
-    if name in _RESERVED_PARAMETER_NAMES:
-        raise _reserved_error(component, name)
     if not name.isidentifier():
         raise _config_error(
             position,

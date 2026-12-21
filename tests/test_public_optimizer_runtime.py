@@ -390,6 +390,22 @@ def test_minimize_refuses_added_child_on_driven_strategy() -> None:
     assert "children are given when it is built" in message
 
 
+def test_minimize_copies_given_strategy_before_placing_children() -> None:
+    shared = IndividualBasedStrategy(0.1)
+    result = minimize(
+        _problem(dim=2),
+        strategy=shared,
+        algorithm=_ga(),
+        max_fe=10,
+        seed=0,
+        verbose=False,
+    )
+    assert result.fe > 0
+    assert shared.algorithm is None
+    assert shared.surrogate_manager is None
+    assert shared.acquisition is None
+
+
 def test_minimize_termination_none_uses_default_stop_condition(monkeypatch) -> None:
     captured: dict[str, Any] = {}
     original = Optimizer.create_runtime

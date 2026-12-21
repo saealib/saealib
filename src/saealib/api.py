@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 import re
 from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
@@ -13,10 +12,11 @@ from saealib.acquisition.base import AcquisitionFunction
 from saealib.callback import GenerationStartEvent, logging_generation
 from saealib.component.base import Component
 from saealib.component.tree import _instance_dictionary, _slot_values
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._bindings import (
     _build_components_from_spec_static,
     _default_acquisition_spec,
+    _strategy_accepts_slot,
 )
 from saealib.execution.driving import Optimizer
 from saealib.initializers import LHSInitializer
@@ -207,40 +207,6 @@ def _strategy_children(strategy: Any) -> Mapping[str, Any]:
     return children if isinstance(children, Mapping) else {}
 
 
-def _builtin_strategy_types() -> tuple[type, ...]:
-    from saealib.strategies.direct import DirectStrategy
-    from saealib.strategies.gb import GenerationBasedStrategy
-    from saealib.strategies.ib import IndividualBasedStrategy
-    from saealib.strategies.ps import PreSelectionStrategy
-
-    return (
-        DirectStrategy,
-        IndividualBasedStrategy,
-        GenerationBasedStrategy,
-        PreSelectionStrategy,
-    )
-
-
-def _with_strategy_children(strategy: Any, updates: Mapping[str, Any]) -> Any:
-    if not updates:
-        return strategy
-    if isinstance(strategy, Component):
-        if isinstance(strategy, _builtin_strategy_types()):
-            copied = copy.copy(strategy)
-            for name, value in updates.items():
-                object.__setattr__(copied, name, value)
-            return copied
-        raise ValidationError(
-            "cannot add children to a driven strategy component; its children are "
-            "given when it is built."
-        )
-    children = dict(_strategy_children(strategy))
-    children.update(updates)
-    copied = copy.copy(strategy)
-    object.__setattr__(copied, "children", children)
-    return copied
-
-
 def _default_strategy(bundled_preset: dict, problem: Problem) -> Any:
     from saealib.registry import _inject_params, build
 
@@ -348,63 +314,30 @@ def _run(
             )
 
         children = _strategy_children(strategy_value)
-        if algorithm_given and "algorithm" in children:
-            raise ValidationError(
-                "algorithm was given and the strategy already has an algorithm "
-                "child; pass one of them."
-            )
-        if surrogate_given and "surrogate_manager" in children:
-            raise ValidationError(
-                "surrogate was given and the strategy already has a "
-                "surrogate_manager child; pass one of them."
-            )
-
-        from saealib.strategies.direct import DirectStrategy
-
-        if isinstance(strategy_value, Component) and (
-            algorithm_given or surrogate_given
-        ):
-            if isinstance(strategy_value, DirectStrategy) and surrogate_given:
-                raise ValidationError(
-                    "surrogate cannot be added to DirectStrategy; this strategy "
-                    "evaluates candidates directly without a surrogate and its "
-                    "children are given when it is built."
-                )
-            if not isinstance(strategy_value, _builtin_strategy_types()):
-                given = " and ".join(
-                    name
-                    for flag, name in (
-                        (algorithm_given, "algorithm"),
-                        (surrogate_given, "surrogate"),
-                    )
-                    if flag
-                )
-                raise ValidationError(
-                    f"{given} cannot be added to a driven strategy component; its "
-                    "children are given when it is built."
-                )
-
-        updates: dict[str, Any] = {}
+        placement: dict[str, Any] = {}
         if algorithm_given:
-            updates["algorithm"] = _resolve_algorithm(
+            placement["algorithm"] = _resolve_algorithm(
                 algorithm, bundled_preset, problem
             )
         if surrogate_given:
             manager, acquisition = _resolve_surrogate(
                 surrogate, problem, bundled_preset
             )
-            updates["surrogate_manager"] = manager
-            if acquisition is not None and "acquisition" not in children:
-                updates["acquisition"] = acquisition
+            placement["surrogate"] = manager
+            if (
+                acquisition is not None
+                and "acquisition" not in children
+                and _strategy_accepts_slot(strategy_value, "acquisition")
+            ):
+                placement["acquisition"] = acquisition
 
         optimizer_kwargs: dict[str, Any] = {}
         for key in ("strategy", "initializer", "termination", "comparator"):
             if key in loaded:
                 optimizer_kwargs[key] = loaded[key]
-        if strategy_given or updates:
-            optimizer_kwargs["strategy"] = _with_strategy_children(
-                strategy_value, updates
-            )
+        if strategy_given or placement:
+            optimizer_kwargs["strategy"] = strategy_value
+        optimizer_kwargs.update(placement)
         if pop_size is not None:
             optimizer_kwargs["initializer"] = LHSInitializer(
                 max(5 * dim, pop_size), pop_size
@@ -414,7 +347,10 @@ def _run(
         elif termination_given:
             optimizer_kwargs["termination"] = termination
 
-        opt = Optimizer(problem, **optimizer_kwargs)
+        try:
+            opt = Optimizer(problem, **optimizer_kwargs)
+        except ConfigurationError as error:
+            raise ValidationError(str(error)) from error
     with opt.create_runtime(
         seed=seed,
         evaluator=evaluator,

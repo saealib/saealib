@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from _support.narrowing import random_state_tuple
 
 from saealib.acquisition import MeanPrediction
 from saealib.component import Position
@@ -25,6 +26,7 @@ from saealib.execution._random_streams import (
 from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.space import VectorSpace
+from saealib.surrogate.accuracy import RMSE, KFoldAccuracyEvaluator
 from saealib.surrogate.manager import GlobalSurrogateManager
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.sklearn_surrogate import (
@@ -388,6 +390,62 @@ class TestSklearnSurrogate:
             assert not np.array_equal(third.predict(test_x).value, expected)
         finally:
             np.random.set_state(global_state)  # noqa: NPY002
+
+    def test_accuracy_evaluation_uses_run_stream_not_global_rng(
+        self, train_data_1obj
+    ) -> None:
+        from sklearn.ensemble import RandomForestRegressor
+
+        X, y = train_data_1obj
+
+        def run(global_seed: int) -> float:
+            saved = np.random.get_state()  # noqa: NPY002
+            try:
+                np.random.seed(global_seed)  # noqa: NPY002
+                before = random_state_tuple(
+                    np.random.get_state()  # noqa: NPY002
+                )[1].copy()
+                surrogate = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
+                with _standalone(surrogate, _ProblemDouble(), seed=23):
+                    stream_before = surrogate.rng.bit_generator.state
+                    accuracy = KFoldAccuracyEvaluator(
+                        metrics=[RMSE()], n_splits=2
+                    ).evaluate(surrogate, X, y)
+                    assert surrogate.rng.bit_generator.state == stream_before
+                assert np.array_equal(
+                    before,
+                    random_state_tuple(np.random.get_state())[1],  # noqa: NPY002
+                )
+            finally:
+                np.random.set_state(saved)  # noqa: NPY002
+            return accuracy.metrics["rmse"]
+
+        first = run(0)
+        assert first > 0.0
+        assert run(999) == first
+
+    def test_accuracy_evaluation_keeps_explicit_random_state(
+        self, train_data_1obj
+    ) -> None:
+        from sklearn.ensemble import RandomForestRegressor
+
+        X, y = train_data_1obj
+
+        def run(seed: int) -> float:
+            surrogate = SklearnSurrogate(
+                RandomForestRegressor(n_estimators=5, random_state=3)
+            )
+            with _standalone(surrogate, _ProblemDouble(), seed=seed):
+                before = surrogate.rng.bit_generator.state
+                accuracy = KFoldAccuracyEvaluator(
+                    metrics=[RMSE()], n_splits=2
+                ).evaluate(surrogate, X, y)
+                assert surrogate.rng.bit_generator.state == before
+            return accuracy.metrics["rmse"]
+
+        first = run(7)
+        assert first > 0.0
+        assert run(23) == first
 
 
 # ===========================================================================

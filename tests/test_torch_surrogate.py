@@ -31,6 +31,7 @@ from saealib.execution._random_streams import (
 from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.space import VectorSpace
+from saealib.surrogate.accuracy import RMSE, KFoldAccuracyEvaluator
 from saealib.surrogate.manager import GlobalSurrogateManager
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.torch_surrogate import TorchSurrogate
@@ -224,6 +225,34 @@ class TestTorchSurrogate:
             _external_seed(reference)
             s.fit(X, y)
             assert s.rng.bit_generator.state == reference.bit_generator.state
+
+    def test_accuracy_evaluation_uses_run_stream_and_restores_global_rng(
+        self, train_data_1obj
+    ) -> None:
+        X, y = train_data_1obj
+        torch.manual_seed(123)
+        template = _make_dropout_model()
+        saved = torch.get_rng_state().clone()
+
+        def run(global_seed: int) -> float:
+            try:
+                torch.manual_seed(global_seed)
+                before = torch.get_rng_state().clone()
+                surrogate = TorchSurrogate(copy.deepcopy(template), epochs=5)
+                with _standalone(surrogate, _ProblemDouble(), seed=23):
+                    stream_before = surrogate.rng.bit_generator.state
+                    accuracy = KFoldAccuracyEvaluator(
+                        metrics=[RMSE()], n_splits=2
+                    ).evaluate(surrogate, X, y)
+                    assert surrogate.rng.bit_generator.state == stream_before
+                assert torch.equal(torch.get_rng_state(), before)
+            finally:
+                torch.set_rng_state(saved)
+            return accuracy.metrics["rmse"]
+
+        first = run(0)
+        assert first > 0.0
+        assert run(999) == first
 
     def test_bound_fit_restores_global_cpu_generator_state(
         self, train_data_1obj

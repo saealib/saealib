@@ -1,104 +1,91 @@
 ---
 primary_layer: cross
+page_type: reference
 ---
 
 # Canonical Imports
 
-saealib is still pre-1.0, so public APIs may evolve before the first stable
-release. Within that constraint, use these four layers when choosing an import
-path:
+`saealib` is still pre-1.0, so public APIs may evolve before the first stable
+release. Within that constraint, use the following public layers when choosing
+an import path.
 
-## 1. Root convenience API
+## 1. Root package
 
-Use the root package for common, user-facing entry points and convenience
-examples:
+`import saealib as sl` exposes the common entry points, component classes,
+events, commands, and controllers. The same names are available through
+`from saealib import ...`:
 
 ```python
-from saealib import minimize, Problem, GA
+import saealib as sl
+
+result = sl.minimize(sl.benchmarks.sphere, lb=[-5.0] * 2, ub=[5.0] * 2, max_fe=50, seed=0)
+optimizer = sl.Optimizer(
+    sl.benchmarks.zdt1(dim=6),
+    surrogate=sl.RBFSurrogate(kernel=sl.GaussianKernel()),
+    termination=sl.max_fe(100),
+)
 ```
 
-Root exports are intended to make the common path easy. An existing root import
-is preserved as part of the root compatibility surface, but a name being
-available elsewhere does not automatically make it a root export.
+Benchmark functions are available through the `sl.benchmarks` subpackage
+attribute without a separate import.
 
 ## 2. Domain namespaces
 
-Use public namespaces when an object belongs to a particular domain. Examples
-include `saealib.surrogate`, `saealib.acquisition`, and
-`saealib.operators`:
+Each public domain namespace is also available as a subpackage of `saealib`.
+Examples include:
 
 ```python
 from saealib.surrogate import RBFSurrogate
 from saealib.acquisition import MeanPrediction
-from saealib.operators import MutationPolynomial
+from saealib.mutation import MutationPolynomial
+from saealib.crossover import CrossoverSBX
+from saealib.selection import TournamentSelection
+from saealib.controllers import ThresholdController
+from saealib.evaluators import AsyncEvaluator, SerialEvaluator
+from saealib.strategies import IndividualBasedStrategy
 ```
 
-Import SearchSpace, execution, and Feedback names from the public namespaces `saealib.space`, `saealib.execution`, and `saealib.policies`, respectively.
+The public namespaces are `saealib.acquisition`, `saealib.algorithms`,
+`saealib.benchmarks`, `saealib.callback`, `saealib.comparators`,
+`saealib.component`, `saealib.controllers`, `saealib.crossover`,
+`saealib.evaluators`, `saealib.execution`, `saealib.feedback`, `saealib.indicators`,
+`saealib.initializers`, `saealib.mutation`, `saealib.planning`,
+`saealib.population`, `saealib.problem`, `saealib.repair`, `saealib.selection`,
+`saealib.space`, `saealib.strategies`, `saealib.surrogate`,
+`saealib.termination`, and `saealib.variables`.
 
-Other public domain namespaces follow the same rule. Prefer the namespace
-export over a deeper module path when both are available.
+Prefer the namespace or root export over a deeper module path when both are
+available.
 
 ## 3. Framework and runtime extension APIs
 
-Use `saealib.core` as the framework extension facade for contracts and
-composition primitives:
+Use `saealib.component` for the component base class, roles, parameters,
+positions, and configuration values:
 
 ```python
-from saealib.core import (
-    AssumptionSet,
-    Component,
-    ComponentContract,
-    ComponentGraph,
-    DataSpec,
-    ExecutionContract,
-    LifecycleContract,
-    PartSpec,
-    PortContract,
-    PortSpec,
-    StateContract,
-)
+from saealib.component import Component, Role, RoleMethod, runtime_parameters
 ```
 
-The facade contains the contract vocabulary needed for an ordinary custom
-component. More specialized contract descriptors remain under
-`saealib.core.contracts`.
-`saealib.core.contracts` is a public specialized submodule, not a
-compatibility-only path; treat it as an advanced API when the `saealib.core`
-facade does not expose the descriptor you need.
-
-Use `saealib.execution` for runtime extension points. The canonical
-provider-author surface consists of `RuntimeRegistry`, `RuntimeRegistration`,
-and `create_runtime`:
+Use `saealib.execution` for runtime handles and commit commands:
 
 ```python
 from saealib.execution import (
-    RuntimeRegistration,
-    RuntimeRegistry,
-    create_runtime,
+    History,
+    Islands,
+    ReplaceComponent,
+    Runtime,
+    SetParameter,
 )
 ```
 
-`RuntimeFactory` and `default_runtime_registry` remain beta compatibility and
-advanced customization hooks. They are available from `saealib.execution`,
-but are distinct from the canonical three-name provider-author surface. The
-deeper `saealib.execution.runtime` module is an implementation path, not a
-canonical import path.
-
-Asynchronous provider boundaries report nonblocking poll progress explicitly:
-
-```python
-from saealib.execution import PollResult
-
-return PollResult(state=state, progressed=False)
-```
-
-These facades are the supported starting points for framework and runtime
-extensions. Their detailed behavior may still change while saealib remains
-pre-1.0.
+`Transition`, `TransitionContext`, `Chain`, `EvaluateRequest`,
+`EvaluationOutcome`, and `StagedColumns` are available from the root package
+and `saealib.execution.transition` when implementing a replacement transition.
+`Runtime` is created by `Optimizer.create_runtime()`, not constructed directly.
 
 ## 4. Deep implementation paths
 
-Paths below the public facades, such as `saealib.core.compiler.compiler`, are
-deep implementation paths. They are non-canonical and have no compatibility
-guarantee; do not use them as the basis for application imports or extension
-documentation.
+Paths below the public facades, such as `saealib.execution._driver`, are
+implementation paths. Modules beginning with an underscore are private and
+carry no compatibility guarantee; do not use them as the basis for application
+imports or extension documentation.

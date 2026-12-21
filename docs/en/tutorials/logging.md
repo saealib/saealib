@@ -18,7 +18,8 @@ This page shows how to configure the destination and level for standard logging 
 
 ## Use the default logging behavior
 
-`Optimizer` registers a handler (`logging_generation`) that records progress at the start of every generation, but only when `minimize`/`maximize`'s `verbose=True` (the default).
+`Optimizer.create_runtime()` registers `logging_generation` on the run's `CallbackManager` for `GenerationStartEvent`.
+`minimize`/`maximize` keep it when `verbose=True` (the default) and unregister it when `verbose=False`.
 
 However, this handler only calls `logging.getLogger(__name__).info(...)`, so nothing is displayed unless INFO-level output is enabled on Python's `logging` module.
 
@@ -56,7 +57,7 @@ result = minimize(
 
 `logging_generation` switches what it records based on the number of objectives: for single-objective it records the best objective value, and for multi-objective it records the size of the first non-dominated front and the range of values per objective.
 
-If you don't want progress recorded at all, specify `verbose=False` to stop the handler from being registered.
+If you don't want progress recorded at all, specify `verbose=False` to leave the handler unregistered.
 
 ```python
 result = minimize(
@@ -96,25 +97,25 @@ For multi-objective problems, registering the handler returned by `logging_gener
 ```python
 import numpy as np
 from saealib import (
-    Optimizer,
-    Termination,
-    max_fe,
     GenerationStartEvent,
+    Optimizer,
     logging_generation,
     logging_generation_hv,
+    max_fe,
 )
 from saealib.benchmarks import zdt1
 
 problem = zdt1(n_var=5)
-optimizer = Optimizer(problem, seed=0).set_termination(Termination(max_fe(200)))
+optimizer = Optimizer(problem, termination=max_fe(200))
 
-# remove the default logging_generation and swap in the HV-based one
-optimizer.cbmanager.unregister(GenerationStartEvent, logging_generation)
-optimizer.cbmanager.register(
-    GenerationStartEvent, logging_generation_hv(reference_point=np.array([1.1, 1.1]))
-)
-
-ctx = optimizer.run()
+with optimizer.create_runtime(seed=0) as runtime:
+    # remove the default logging_generation and swap in the HV-based one
+    runtime.callbacks.unregister(GenerationStartEvent, logging_generation)
+    runtime.callbacks.register(
+        GenerationStartEvent,
+        logging_generation_hv(reference_point=np.array([1.1, 1.1])),
+    )
+    runtime.run()
 # Generation 0. fe: 25. HV: 0.612345
 # ...
 ```
@@ -147,7 +148,7 @@ surrogate.fit(np.array([[0.0], [0.0], [0.0]]), np.array([1.0, 2.0, 3.0]))
 
 ## Add custom logging
 
-If you want to log something other than what `logging_generation`/`logging_generation_hv` record, register your own handler on `CallbackManager`.
+If you want to log something other than what `logging_generation`/`logging_generation_hv` record, register your own handler on `runtime.callbacks`.
 
 See [CallbackManager](../concepts/observation_and_state/callbacks.md) for the underlying mechanism.
 

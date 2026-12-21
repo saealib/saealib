@@ -76,11 +76,11 @@ from saealib import (
     SklearnGPRSurrogate,
     LowerConfidenceBound,
 )
-from saealib.operators.crossover import CrossoverBLXAlpha
-from saealib.operators.mutation import MutationUniform
-from saealib.operators.selection import SequentialSelection, TruncationSelection
+from saealib.crossover import CrossoverBLXAlpha
+from saealib.mutation import MutationUniform
+from saealib.selection import SequentialSelection, TruncationSelection
 from saealib.surrogate import GlobalSurrogateManager
-from saealib.termination import Termination, max_fe
+from saealib.termination import max_fe
 
 
 def sphere(x: np.ndarray) -> float:
@@ -98,15 +98,17 @@ algorithm = GA(
 surrogate_manager = GlobalSurrogateManager(SklearnGPRSurrogate())
 strategy = IndividualBasedStrategy(evaluation_ratio=0.2)
 
-opt = (
-    Optimizer(problem)
-    .set_algorithm(algorithm)
-    .set_surrogate_manager(surrogate_manager)
-    .set_acquisition(LowerConfidenceBound(kappa=2.0))
-    .set_strategy(strategy)
-    .set_termination(Termination(max_fe(200)))
+opt = Optimizer(
+    problem,
+    algorithm=algorithm,
+    surrogate=surrogate_manager,
+    acquisition=LowerConfidenceBound(kappa=2.0),
+    strategy=strategy,
+    termination=max_fe(200),
 )
-ctx = opt.run()
+with opt.create_runtime(seed=0) as runtime:
+    runtime.run()
+    result = runtime.result()
 ```
 
 ## 文献との差分
@@ -125,7 +127,7 @@ saealibの既定値（`kappa=2.0`、$t$によらず固定）はこのスケジ�
 **κ（探索と活用のトレードオフ）**：`LowerConfidenceBound(kappa=...)`で調整します。既定値は`2.0`。
 
 **β_tスケジュール**：固定`kappa`の代わりに`beta_schedule=gp_ucb_beta_schedule(domain_size, delta)`を渡すと、「文献との差分」節の$β_t$の式を再現します。`domain_size`は有限の意思決定集合の要素数$|D|$であり、saealibの連続探索空間に対する離散化点数の代理値ではありません（以下を参照）。
-`t = ctx.decision_count + 1`は、ランタイムがこれまでに（同期または非同期で）確定した新規の評価計画の数に、これから下す決定の分の1を加えた値です。
+`t = decision_count + 1`は、ランタイムがこれまでに（同期または非同期で）確定した新規の評価計画の数に、これから下す決定の分の1を加えた値です。
 確定した評価計画1件は、それが評価する候補数によらず1決定として数えます。そのため、このページの例にある`GA`＋`evaluation_ratio`構成では、`evaluation_ratio`が世代ごとに複数候補を選ぶ場合、`t`は論文の観測ごとの反復回数とは一致しません。
 `t`が論文の反復回数と一致するのは、確定した評価計画がすべて1候補だけを評価する場合（同期実行、1決定につき1回の真の評価）に限られますが、`t`が一致するだけでは引用文献のリグレット上限は再現されません。
 定理1は、実際の有限集合$D$上で$\mu_{t-1}(x) + \sqrt{\beta_t}\,\sigma_{t-1}(x)$を網羅的に最適化することを仮定しています。saealibの`GA`が生成する候補プールは、各世代で再サンプリングされた部分集合上でこのargmaxを近似するだけです。また、`gp_ucb_beta_schedule(domain_size=...)`に整数を渡しても連続探索空間がその有限集合$D$になるわけではなく、式に数値を代入するだけです。

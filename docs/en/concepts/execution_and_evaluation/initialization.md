@@ -6,100 +6,101 @@ page_type: concept
 
 # Initializer
 
-At the start of a run, `Optimizer` delegates construction of the initial `Population`, `Archive`, `ParetoArchive`, and `OptimizationState` to `Initializer`.
-To change the sampling method, swap the Initializer rather than the entire Optimizer.
-
-On the current standard path, `GenomeInitializer` samples Genomes from `Problem.space`.
-`LHSInitializer`, `RandomInitializer`, and `SobolInitializer` remain as compatibility Initializers that use vector `x` arrays.
+At the start of a run, `Optimizer` delegates the proposal of the initial candidate rows to `Initializer`.
+To change the sampling method, pass a different Initializer to `Optimizer(problem, initializer=...)`.
 
 ## Initializer's role
 
-The implementation boundary for `Initializer` is `initialize(provider, problem) -> OptimizationState`.
-`provider` gives access to already constructed Components such as the Algorithm and Evaluator.
-`problem` is the target [Problem](../problem_and_ranking/problem.md).
+The implementation boundary for `Initializer` is:
+
+```python
+initial_candidates(
+    population,
+    archive,
+    *,
+    progress,
+    limit,
+) -> Population
+```
+
+The initializer returns candidate rows only. It does not evaluate them or count evaluations: the runtime evaluates the rows that do not carry objective values in one plan for step 0, then ranks the archive through the resolved comparator and keeps the head of that order as the initial population.
+`limit` is the number of rows the step may add to the hard evaluation budget, or `None` when there is no hard budget; built-in initializers draw at most `min(n_init_archive, limit)` candidates.
+
+`progress` gives the step counters of step 0 as a `Progress` object.
 
 ## Built-in Initializers
 
 | Class | Sampling method |
 |---|---|
-| `GenomeInitializer` | Generate Genomes with `Problem.space.sample()` |
-| `LHSInitializer` | `scipy.stats.qmc.LatinHypercube` |
-| `RandomInitializer` | `rng.uniform` |
-| `SobolInitializer` | `scipy.stats.qmc.Sobol(scramble=True)` |
+| `GenomeInitializer` | Samples Genomes with `Problem.space.sample()` and validates them |
+| `LHSInitializer` | `scipy.stats.qmc.LatinHypercube` samples in vector `x` form |
+| `RandomInitializer` | `rng.uniform` samples in vector `x` form |
+| `SobolInitializer` | `scipy.stats.qmc.Sobol(scramble=True)` samples in vector `x` form |
 
-`GenomeInitializer` registers the Genomes provided by SearchSpace directly in the Archive.
-The other three share the constructor `(n_init_archive, n_init_population, seed=None)` and generate initial points in vector form.
-All four evaluate the initial Archive, rank it with the Comparator, and pass the top candidates to the initial Population.
-
-```
-Sample (n_init_archive points)
-  -> Evaluate via provider.evaluator.evaluate_batch
-  -> add to archive / pareto_archive
-  -> Rank via state.comparator.rank_population
-  -> Feed the top n_init_population into population
-```
-
-The comparator used here is the one resolved for the optimizer, which is created before the initializer because the default population size and the initial ranking both depend on it; it is the same object the run exposes as `state.comparator`.
-Because this ranks a freshly assembled Archive rather than reusing state from a prior selection, it calls `rank_population` rather than `sort_population` directly — see [Comparator](../problem_and_ranking/comparators.md) for the distinction.
-For a Comparator like `SPEA2Comparator`, this is also what first populates its persisted ranking state (`spea2_fitness`) on the initial Population.
-
-The three classes' implementations are nearly identical except for the one line doing the sampling — this is a deliberate choice for simplicity, a design that doesn't over-abstract the shared processing.
-
-## Base-class helper methods
-
-The `Initializer` base provides two helper methods reusable in custom implementations.
-
-**`_create_attrs(problem, provider)`**: Builds the `PopulationAttribute` values for `Population` and `Archive`.
-The legacy vector path uses `x`, `f`, `g`, `cv`, and `id`, then merges in auxiliary attributes required by both the Algorithm (`Algorithm.get_required_attrs`) and the Comparator (`Comparator.get_required_attrs`) — this is how, for example, `SPEA2Comparator`'s `spea2_fitness` attribute ends up in the schema.
-`GenomeInitializer` manages Genomes in a dedicated column, so its standard attributes do not include `x`.
-The `objective_source` column records the source of each row's objective values; its codes are documented in the `OptimizationState` docstring.
-
-**`_create_context(problem, archive, pareto_archive, population, rng)`**: Builds the `OptimizationState`.
-When the Comparator is an `NSGA3Comparator` without an internal random generator, this sets `rng.spawn(1)[0]`.
+All four share the constructor `(n_init_archive, n_init_population, seed=None)`.
+The vector initializers write candidates into the population's `x` column; `GenomeInitializer` writes `genome` through the problem's `SearchSpace`.
+The runtime applies the archive and population sizes after ranking, using `n_init_population` to keep the top candidates.
 
 ## Implementing a custom Initializer
 
-To add custom vector sampling, subclass `Initializer` and implement `initialize()`.
-For a new Genome representation, implement an Initializer that uses `Problem.space.sample()` and `Problem.space.validate()`.
-
-Genome-native initialization keeps the following order.
-
-1. Create containers with the Algorithm's `population_class`, `archive_class`, and `create_pareto_archive()`; the first two default to the standard `Population`/`Archive`.
-2. Build the `OptimizationState`.
-3. Generate Genomes with `problem.space.sample(n, rng)` and validate them with `problem.space.validate()`.
-4. Evaluate them with `provider.evaluator.evaluate_batch(genomes, problem)`.
-5. Register candidate IDs, Genomes, and evaluation results in the Archive and ParetoArchive.
-6. Update the evaluation count and pass Comparator-sorted candidates to the Population.
-
-The following skeleton shows the input and output boundary used by a Genome-native Initializer.
+To add a custom sampling scheme, subclass `Initializer` and implement `initial_candidates()`.
+Return a `Population` with the same schema as the argument `population`, for example with `population.empty_like(capacity=...)` and `extend({"x": rows})`.
 
 ```python
-from saealib import GenomeInitializer
+import numpy as np
+from saealib import Initializer
 
 
-class CustomGenomeInitializer(GenomeInitializer):
-    def initialize(self, provider, problem):
-        # Replace problem.space.sample() with custom sampling.
-        # Validate each generated Genome with space.validate() before passing it to the Evaluator.
-        ...
+class StoredSolutions(Initializer):
+    """Start a run from stored decision vectors."""
+
+    def __init__(self, x: np.ndarray) -> None:
+        self.x = np.array(x, dtype=np.float64, copy=True)
+
+    def initial_candidates(self, population, archive, *, progress, limit):
+        rows = self.x if limit is None else self.x[:limit]
+        candidates = population.empty_like(capacity=len(rows))
+        candidates.extend({"x": rows})
+        return candidates
 ```
 
-The start and end of the initial evaluation can be observed through `CallbackManager`.
-Because the evaluation Request must preserve candidate IDs and Genomes, do not manage Genomes by implicitly converting them to an `x` array.
+Because returned rows are evaluated by the runtime, a candidate may already carry objective values when it must not be evaluated again; in that case the runtime records it in the archive without charging an evaluation.
 
-Swap the Initializer with `Optimizer.set_initializer(initializer)`.
+The start and end of the initial evaluation can be observed through `CallbackManager` with `InitialEvaluationStartEvent` and `InitialEvaluationEndEvent`.
+Keep the candidate ID and Genome through the initial proposal instead of converting a non-vector Genome to an `x` array.
+
+Select the initializer with the `Optimizer` constructor:
+
+```python
+from saealib import LHSInitializer, Optimizer, Problem, max_fe
+
+problem = Problem(
+    lambda x: float(sum(v * v for v in x)),
+    dim=2,
+    n_obj=1,
+    direction=[-1.0],
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+)
+optimizer = Optimizer(
+    problem,
+    initializer=LHSInitializer(8, 4),
+    termination=max_fe(16),
+)
+```
 
 ## Related components
 
-- [OptimizationState](../observation_and_state/optimization_state.md): The state object `initialize()` ultimately returns
-- [Population](../observation_and_state/population.md): The `Population`/`Archive`/`ParetoArchive` being constructed
-- [Evaluator](evaluation.md): Used to evaluate the initial samples
+- [OptimizationState](../observation_and_state/optimization_state.md): The state the run publishes after each step
+- [Population](../observation_and_state/population.md): The `Population`/`Archive`/`ParetoArchive` collections
+- [Evaluator](evaluation.md): Evaluates the initial candidates
 - [CallbackManager](../observation_and_state/callbacks.md): Observing `InitialEvaluationStartEvent`/`InitialEvaluationEndEvent`
-- [Comparator](../problem_and_ranking/comparators.md): `rank_population`, used to rank the initial Archive
+- [Comparator](../problem_and_ranking/comparators.md): Ranks the initial archive
 
 ## References
 
 - {py:class}`saealib.Initializer`
+- {py:class}`saealib.GenomeInitializer`
 - {py:class}`saealib.LHSInitializer`
 - {py:class}`saealib.RandomInitializer`
 - {py:class}`saealib.SobolInitializer`

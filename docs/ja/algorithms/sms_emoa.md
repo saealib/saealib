@@ -74,10 +74,10 @@ from saealib import (
     SteadyStateStrategy,
 )
 from saealib.benchmarks import zdt1
-from saealib.operators.crossover import CrossoverSBX
-from saealib.operators.mutation import MutationPolynomial
-from saealib.operators.selection import TournamentSelection, TruncationSelection
-from saealib.termination import Termination, max_fe
+from saealib.crossover import CrossoverSBX
+from saealib.mutation import MutationPolynomial
+from saealib.selection import TournamentSelection, TruncationSelection
+from saealib.termination import max_fe
 
 
 problem = zdt1(n_var=10)
@@ -90,35 +90,36 @@ algorithm = GA(
 )
 evaluator = SerialEvaluator()
 
-opt = (
-    Optimizer(problem)
-    .set_comparator(HypervolumeComparator())
-    .set_algorithm(algorithm)
-    .set_strategy(SteadyStateStrategy())
-    .set_evaluator(evaluator)
-    .set_termination(Termination(max_fe(2000)))
+opt = Optimizer(
+    problem,
+    comparator=HypervolumeComparator(),
+    algorithm=algorithm,
+    strategy=SteadyStateStrategy(),
+    termination=max_fe(2000),
 )
-ctx = opt.run()
-pareto_f = ctx.pareto_archive.get_array("f")
+with opt.create_runtime(seed=0, evaluator=evaluator) as runtime:
+    runtime.run()
+    result = runtime.result()
+pareto_f = result.pareto_archive.get_array("f")
 ```
 
-`set_comparator(HypervolumeComparator())`の呼び出しは省略できません。 NSGA-IIでは`NSGA2Comparator`が`n_obj > 1`のときの既定値なので同じ呼び出しを省略できましたが、SPEA2やNSGA-IIIと同様、SMS-EMOAでも明示的なcomparatorの設定が必要になります。
+`comparator=HypervolumeComparator()`の指定は省略できません。 NSGA-IIでは`NSGA2Comparator`が`n_obj > 1`のときの既定値なので同じ呼び出しを省略できましたが、SPEA2やNSGA-IIIと同様、SMS-EMOAでも明示的なcomparatorの設定が必要になります。
 
-**非同期拡張**：評価時間が異なる場合は、`SteadyStateStrategy`を`AsyncEvaluator`と`AsyncEvaluationScheduler`（例：`max_workers=2`、`max_pending=2`）と組み合わせられます。ただし、これは上の逐次構成とは評価順序が異なる拡張です。
+**非同期拡張**：評価時間が異なる場合は、`SteadyStateStrategy`を`AsyncEvaluator`（例：`max_workers=2`、`max_pending=2`）と組み合わせられます。ただし、これは上の逐次構成とは評価順序が異なる拡張です。
 
 ```python
-from saealib import AsyncEvaluator, AsyncEvaluationScheduler
+from saealib import AsyncEvaluator
 
-async_evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=2)
-async_schedule = AsyncEvaluationScheduler(async_evaluator, max_pending=2)
-async_opt = (
-    Optimizer(problem)
-    .set_comparator(HypervolumeComparator())
-    .set_algorithm(algorithm)
-    .set_strategy(SteadyStateStrategy())
-    .set_evaluator(async_evaluator)
-    .set_async_evaluation_scheduler(async_schedule)
+async_evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=2, max_pending=2)
+async_opt = Optimizer(
+    problem,
+    comparator=HypervolumeComparator(),
+    algorithm=algorithm,
+    strategy=SteadyStateStrategy(),
 )
+with async_opt.create_runtime(seed=0, evaluator=async_evaluator) as runtime:
+    runtime.run()
+    result = runtime.result()
 ```
 
 ## 原法との差分
@@ -149,6 +150,6 @@ async_opt = (
 - [Mutation](../concepts/search_algorithms/mutation.md): `MutationPolynomial`を含む突然変異演算子の一覧
 - [ParentSelection](../concepts/search_algorithms/parent_selection.md)：`TournamentSelection`の詳しい使い方
 - [SurvivorSelection](../concepts/search_algorithms/survivor_selection.md)：`TruncationSelection`の詳しい使い方
-- [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md)：独自Strategyの実装方法、`AskStage`の`n_offspring`
+- [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md)：独自Strategyの実装方法、`ask()`の`n_offspring`引数
 - [NonDominatedSorting](../concepts/problem_and_ranking/nondominated_sorting.md)：非劣ソートの実装詳細
 - [Dominator](../concepts/problem_and_ranking/dominance.md)：`dominator`引数で差し替えられる支配述語の一覧

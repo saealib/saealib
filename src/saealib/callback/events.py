@@ -99,7 +99,7 @@ class SurrogateEndEvent(Event):
 
 @dataclass
 class AcquisitionStartEvent(Event):
-    """Fired before acquisition scoring, inside ``AcquisitionStage``.
+    """Fired before acquisition scoring of a proposal.
 
     Attributes
     ----------
@@ -114,7 +114,7 @@ class AcquisitionStartEvent(Event):
 
 @dataclass
 class AcquisitionEndEvent(Event):
-    """Fired after acquisition scoring succeeds, inside ``AcquisitionStage``.
+    """Fired after acquisition scoring succeeds.
 
     Not dispatched if ``AcquisitionFunction.evaluate()`` raises.
 
@@ -139,7 +139,7 @@ class PostCrossoverEvent(Event):
     Fired after crossover and repair.
 
     ``candidates`` is exposed for observation only; reassigning it does not
-    change the pipeline's output (algorithms keep using their own local
+    change the algorithm's output (algorithms keep using their own local
     array reference after dispatch). To actually alter crossover output, use
     ``with_post(fn)`` on the ``Crossover`` instance instead.
     """
@@ -153,7 +153,7 @@ class PostMutationEvent(Event):
     Fired after mutation and repair.
 
     ``candidates`` is exposed for observation only; reassigning it does not
-    change the pipeline's output (algorithms keep using their own local
+    change the algorithm's output (algorithms keep using their own local
     array reference after dispatch). To actually alter mutation output, use
     ``with_post(fn)`` on the ``Mutation`` instance instead.
     """
@@ -167,7 +167,7 @@ class PostAskEvent(Event):
     Fired after the full ask step (post crossover and mutation).
 
     ``candidates`` is exposed for observation only; reassigning it does not
-    change the pipeline's output. Whether an in-place edit is picked up
+    change the algorithm's output. Whether an in-place edit is picked up
     depends on the algorithm: some (e.g. ``PSO``) dispatch this event after
     the candidates have already been copied into the offspring population,
     so even in-place changes have no effect. Do not rely on either form of
@@ -316,10 +316,9 @@ class PostEvaluationRequestEvent(Event):
 
     - the initial evaluation of an initializer, with the request ID the
       reporting runtime gives it (see ``request_id``);
-    - ``TrueEvaluationStage`` in a classic ``Pipeline``;
-    - the synchronous plan's evaluation and acknowledgment stages, including
-      the remaining requests of a multi-request plan;
-    - the asynchronous scheduler's commit of a request;
+    - each evaluation request of a driven plan, including the remaining
+      requests of a multi-request plan;
+    - the asynchronous evaluator's commit of a request;
     - an evaluation a transition requested at a component replacement's commit
       point, with ``origin_kind = 1``;
     - the evaluation of rows that a row request added without values, with

@@ -47,27 +47,27 @@ An encoder explicitly registered in `SearchSpace.services` always takes preceden
 This WARNING does not prevent execution.
 `ObjectSpace` and custom spaces do not receive an inferred encoder, so they must provide one when the selected strategy consumes it.
 Direct calls to `encode_features()` use the same defaults for built-in spaces and emit a Python `UserWarning` when they do; custom spaces without a supported default still require an explicit encoder.
-Use `optimizer.contract_diagnostics()` to inspect the structured stream, or inspect `optimizer.last_contract_diagnostics` after `optimizer.validate()`. `Optimizer.validate()` returns ERROR findings only; INFO and WARNING selections remain in the diagnostic stream.
+Use `optimizer.diagnose()` to inspect the structured stream. `Optimizer.validate()` returns ERROR findings only; INFO and WARNING selections remain in the diagnostic stream.
 
 ## Extending SearchSpace
 
 `SearchSpace` owns candidate representation, candidate-generation services, and representation validity.
-It does not own candidate objective values, observation provenance, component state, or Graph execution order.
+It does not own candidate objective values, observation provenance, component state, or execution order.
 The space owns the representation rules and services for `GenomeBatch` values, while `Population` owns the live genome storage.
 `Population.genomes` exposes that storage as a read-only view, not an immutable snapshot; subsequent Population updates may change its contents.
 It does not implicitly add candidate IDs or Feedback results.
 
 When adding a new candidate representation, define its `RepresentationSpec`, sampling, validation, and required services within one `SearchSpace` boundary.
-Do not move `RepresentationSpec` into `ComponentContract`; declare connections to the port's `DataSpec` and required services in the Compiler.
+Components request registered services through `SearchSpace.services`; runtime preparation checks required services and representation rules against the problem's space.
 
 ## Common failures
 
-The `RepresentationSpec` and service set are fixed when the space is constructed, and the Compiler checks them against the component's `ServiceRequirement`.
+The `RepresentationSpec` and service set are fixed when the space is constructed.
 The `GenomeBatch` returned by `sample()` conforms to the space's `RepresentationSpec`, and `validate()` reports mismatches in a `ValidationResult` instead of silently repairing them.
 `SearchSpace` owns service implementation state, while components request and use registered services.
-Mismatched kinds or shapes, missing required services, and invalid `GenomeBatch` values become Diagnostics from the Compiler or `ValidationResult`.
+Mismatched kinds or shapes, missing required services, and invalid `GenomeBatch` values become `Diagnostic` findings from preparation or entries in `ValidationResult`.
 
-See [Framework extensions](../../framework/extensions.md) for extending candidate representations, [Declarative elements (Specs)](../../framework/specs.md) for port and `DataSpec` boundaries, and [Feedback](../observation_and_state/feedback.md) for observations associated with candidates.
+See [Framework extensions](../../framework/extensions.md) for extending candidate representations, and [Feedback](../observation_and_state/feedback.md) for observations associated with candidates.
 See the [API reference](../../api/index.md) for public type import paths.
 
 ## Related components

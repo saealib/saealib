@@ -5,41 +5,31 @@ page_type: concept
 
 # SurrogateManager
 
-Where [Surrogate](surrogate.md) handles only fit/predict, `SurrogateManager` coordinates model fitting and batched prediction. An acquisition configured on the optimizer scores the returned predictions.
+Where [Surrogate](surrogate.md) handles only fit/predict, `SurrogateManager` coordinates model fitting and batched prediction. An acquisition passed to the optimizer scores the returned predictions.
 
-`Optimizer.set_surrogate_manager()` is a separate top-level swap point from `Optimizer.set_surrogate()` (a simplified version that wraps a [Surrogate](surrogate.md) in `LocalSurrogateManager`).
+Pass a manager with `Optimizer(problem, surrogate=manager)` or replace it at runtime with `ReplaceComponent("strategy.surrogate_manager", manager)`.
+Passing a bare `Surrogate` as `surrogate=` wraps it in the default manager for the problem; pass a manager to choose its training data or accuracy evaluator.
 
 ## SurrogateManager's role
 
-`SurrogateManager`'s abstract method is `predict()`; fitting and generation hooks have default implementations.
+`SurrogateManager` coordinates training data, fitting, prediction, and accuracy reporting.
 
-**`predict(candidates_x, archive, *, refit=True, ctx) -> SurrogatePrediction`** (abstract): Predicts the candidates.
-With `refit=True` (the default), the surrogate is retrained before prediction.
+**`fit(archive, *, population=None, comparator=None, feature_encoder=None, progress=None) -> None`**: Fits the surrogate for the current archive and working population.
+A strategy calls it before a series of prediction calls.
 
-**`fit(archive, *, ctx) -> None`**: A no-op by default.
-A pre-fit hook meant to be called once before a series of `predict(..., refit=False)` calls, used when the archive does not change.
+**`predict(candidates_x, archive, *, refit=True, population=None, comparator=None, feature_encoder=None, progress=None) -> SurrogatePrediction`**: Predicts candidates.
+With `refit=True` (the default), the surrogate is retrained before prediction; `refit=False` reuses the latest fitted model when the archive has not changed.
 
-**`last_accuracy: SurrogateAccuracy | None`** (class attribute): The accuracy metric computed by the most recent `fit`.
-Covered in detail in [Surrogate accuracy evaluation and dynamic switching](surrogate_switching.md).
+**`last_accuracy: SurrogateAccuracy | None`**: The accuracy computed by the most recent fit or prediction. Covered in detail in [Surrogate accuracy evaluation and dynamic switching](surrogate_switching.md).
+`reports_surrogate_accuracy` is the class attribute that declares whether the manager exposes this value.
 
-**`on_generation_end(gen, archive, ctx=None)`** / **`with_on_generation_end(fn)`**: An end-of-generation hook.
-Also extensible via the same copy-and-chain approach.
+**`on_generation_end(gen, archive)`**: An end-of-generation hook. The default implementation is a no-op; a custom manager can override it.
 
-The values received and returned at the two boundaries are:
-
-| Boundary | Receives | Returns | Main users |
-|---|---|---|---|
-| Stage compatibility boundary | `archive`, `candidates_x: np.ndarray`, `ctx`, `refit` | `SurrogatePrediction`, fit completion state | compatibility Stages, sequential compatibility runtime |
-| graph-native boundary | `GenomeBatch`, `FeatureEncoder`, `FeatureBatch`, declared services | Features the Surrogate can fit and predict, plus predictions | Components, Compiler, structured runtime |
-
-The current vector-form Manager API on the Stage compatibility path uses `fit(archive, *, ctx)` and `predict(candidates_x: np.ndarray, archive, *, refit=True, ctx) -> SurrogatePrediction`.
-The current API also includes constructors such as `GlobalSurrogateManager(surrogate, training_set=None, accuracy_evaluator=None)`, `LocalSurrogateManager(surrogate, training_set=None, accuracy_evaluator=None)`, and `PairwiseSurrogateManager(surrogate, training_set=None, n_ref=10)`.
-In the structured runtime, the Surrogate input boundary is `GenomeBatch → FeatureEncoder → FeatureBatch → Surrogate`.
-`FeatureEncoder` is a `Protocol` defined in `saealib.space.services` and is resolved as a service in `SearchSpace.services`.
-This encoder performs semantic conversion and determines the features the surrogate can learn.
-Execution preparation selects an encoder only when the prepared strategy consumes it. `VectorSpace` defaults to identity encoding and reports INFO with the selection source and reason; `PermutationSpace` and `SequenceSpace` retain their built-in encodings and report a non-blocking WARNING recommending an explicit choice because encoding affects what the surrogate learns.
-An encoder explicitly provided through `SearchSpace.services` takes priority and does not produce a default-selection diagnostic. `ObjectSpace` and custom spaces need to provide an encoder when the selected strategy consumes one.
-Inspect the structured diagnostics with `optimizer.contract_diagnostics()`, or read `optimizer.last_contract_diagnostics` after `optimizer.validate()`. `Optimizer.validate()` returns ERROR findings only; INFO and WARNING remain available in the diagnostic stream.
+The manager receives feature inputs from the bound `Problem.space` and the strategy's optional `feature_encoder`.
+`FeatureEncoder` is a `Protocol` exposed as `saealib.space.FeatureEncoder` and resolved as a service in `SearchSpace.services`.
+Execution preparation selects an encoder when the prepared strategy consumes one. `VectorSpace` defaults to identity encoding and reports INFO with the source and reason; `PermutationSpace` and `SequenceSpace` use their built-in encodings and report a non-blocking WARNING recommending an explicit choice because encoding affects what the surrogate learns.
+An encoder explicitly provided through `SearchSpace.services` takes priority and produces no default-selection diagnostic. `ObjectSpace` and custom spaces need to provide an encoder when the selected strategy consumes one.
+Inspect diagnostics with `optimizer.diagnose()`. `Optimizer.validate()` returns ERROR findings only; INFO and WARNING remain in the diagnostic stream.
 
 ## Built-in SurrogateManagers
 
@@ -75,8 +65,8 @@ These acquisitions score candidate geometry directly against the archive and do 
 
 ## Extending SurrogateManager and archive-based acquisitions
 
-If you need a custom prediction scheme, subclass `SurrogateManager` and implement `predict()`.
-For a custom archive-based criterion, subclass `AcquisitionFunction` and implement its evaluation contract.
+If you need a custom prediction scheme, subclass `SurrogateManager` and implement `predict()` and `fit()` for the archive and feature inputs it uses.
+For a custom archive-based criterion, subclass `AcquisitionFunction` and implement `prepare()` and `evaluate()`.
 
 ```python
 import numpy as np
@@ -103,9 +93,9 @@ class ConstantAcquisition(AcquisitionFunction):
 
 - [Surrogate](surrogate.md): The fit/predict implementation `SurrogateManager` coordinates
 - [TrainingSet](training_set.md): Used by each `SurrogateManager` to extract training data
-- [AcquisitionFunction](acquisition_functions.md): Scores the predictions in `AcquisitionStage`
+- [AcquisitionFunction](acquisition_functions.md): Scores the predictions in a scored strategy
 - [Surrogate accuracy evaluation and dynamic switching](surrogate_switching.md): Details of `accuracy_evaluator`/`last_accuracy`
-- [strategies](../execution_and_evaluation/strategies.md): Assemble `SurrogatePredictStage` and `AcquisitionStage`
+- [strategies](../execution_and_evaluation/strategies.md): Compose candidate generation, scoring, and evaluation planning
 
 ## References
 

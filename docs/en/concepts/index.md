@@ -8,7 +8,7 @@ page_type: entry
 
 This section organizes the components that make up an optimization, including Component, Problem, Population, and Comparator.
 The pages grouped by responsibility provide details about the built-in components.
-See [Framework](../framework/index.md) for how contracts become execution plans.
+See [Framework](../framework/index.md) for how components are bound and advanced by the Runtime.
 
 ::::{grid} 1 2 2 3
 :gutter: 3
@@ -40,13 +40,13 @@ Initialization, candidate evaluation, generation processing, and termination.
 :::{grid-item-card} {fa}`eye;sd-mr-1` Observation and state
 :link: observation_and_state
 :link-type: doc
-Event observation, the Stage compatibility boundary, execution state, and population data.
+Event observation, runtime commands, execution state, and population data.
 :::
 
 :::{grid-item-card} {fa}`wand-magic-sparkles;sd-mr-1` Extension guidelines
 :link: extension_guidelines
 :link-type: doc
-How to choose among swapping components, hooks, Stages, Callbacks, and framework extensions.
+How to choose among swapping components, hooks, controllers, callbacks, and framework extensions.
 :::
 
 ::::

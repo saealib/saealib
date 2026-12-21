@@ -7,7 +7,6 @@ from saealib import (
     LHSInitializer,
     Optimizer,
     PreSelectionStrategy,
-    Termination,
     max_fe,
 )
 from saealib.surrogate import (
@@ -57,21 +56,20 @@ class CorrelatedQuadraticSurrogate(Surrogate):
 def main():
     """Run joint batch expected improvement."""
     problem = reference_problem()
-    return (
-        Optimizer(problem, seed=29)
-        .set_initializer(LHSInitializer(2, 2, 29))
-        .set_algorithm(PSO())
-        .set_surrogate_manager(
-            GlobalSurrogateManager(
-                CorrelatedQuadraticSurrogate(correlation=0.75),
-                ArchiveObjectiveSet(),
-            )
-        )
-        .set_acquisition(BatchExpectedImprovement(n_draws=512))
-        .set_strategy(PreSelectionStrategy(4, 2))
-        .set_termination(Termination(max_fe(6)))
-        .run()
+    optimizer = Optimizer(
+        problem,
+        initializer=LHSInitializer(2, 2, 29),
+        algorithm=PSO(),
+        surrogate=GlobalSurrogateManager(
+            CorrelatedQuadraticSurrogate(correlation=0.75),
+            ArchiveObjectiveSet(),
+        ),
+        acquisition=BatchExpectedImprovement(n_draws=512),
+        strategy=PreSelectionStrategy(4, 2),
+        termination=max_fe(6),
     )
+    with optimizer.create_runtime(seed=29) as runtime:
+        return runtime.run()
 
 
 if __name__ == "__main__":

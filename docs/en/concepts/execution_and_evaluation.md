@@ -6,23 +6,23 @@ page_type: entry
 
 # Execution and evaluation
 
-On the existing Stage-based path, the Initializer creates the initial population and the OptimizationStrategy advances the work for each generation.
-The Algorithm generates candidates, the SurrogateManager and AcquisitionFunction predict and score them, and the Evaluator performs the expensive true evaluation.
-The results update the Algorithm's population and Archive, and generation processing repeats until Termination meets its stopping condition.
+The Initializer proposes the candidates of step 0, and the OptimizationStrategy describes each step's flow.
+The Algorithm generates candidates, the SurrogateManager and AcquisitionFunction predict and score them when a surrogate is used, and the Evaluator performs the expensive true evaluation.
+The results update the working Population and Archive, and the run repeats until Termination asks it to stop.
 
-## Pipeline flow
+## Runtime flow
 
 The diagram shows the data flow from initialization through the termination check.
 A configuration without a Surrogate can omit prediction and scoring.
 
 ```{mermaid}
 flowchart TD
-    INIT["Initializer<br/>Create initial population"] --> STEP
-    subgraph STEP["OptimizationStrategy.step()<br/>Process one generation"]
+    INIT["Initializer<br/>Propose initial candidates"] --> STEP
+    subgraph STEP["OptimizationStrategy.propose() / apply_results()<br/>One step"]
         direction TB
         ASK["Algorithm.ask()<br/>Generate candidates"] --> PREDICT["SurrogateManager.predict()<br/>Predict"]
         PREDICT --> SCORE["AcquisitionFunction<br/>Score candidates"]
-        SCORE --> SEL["Select candidates for true evaluation"]
+        SCORE --> SEL["EvaluationPlanner<br/>Select candidates for true evaluation"]
         SEL --> EVAL["Evaluator → Problem<br/>Expensive evaluation"]
         EVAL --> TELL["Algorithm.tell()<br/>Update population"]
     end
@@ -33,24 +33,24 @@ flowchart TD
     ARC -. "Training data" .-> PREDICT
 ```
 
-Each Stage emits typed events through the CallbackManager.
-This lets you observe progress or swap behavior at runtime without subclassing a Stage.
+Each component's role calls and lifecycle events are observable through the runtime's `CallbackManager`.
+Configuration changes requested with `runtime.request`, controllers, or `pending` are applied at the next commit point.
 
 ## Component roles
 
 | Component | Role |
 |---|---|
 | [Problem](problem_and_ranking/problem.md) | Defines the objective function, design variables, search bounds, constraints, and optimization direction. |
-| [Initializer](execution_and_evaluation/initialization.md) | Creates the initial population and Archive before the loop starts. |
+| [Initializer](execution_and_evaluation/initialization.md) | Proposes the candidates of step 0. |
 | [Algorithm](search_algorithms/algorithm.md) | Generates candidates with `ask()` and applies evaluation results to the population with `tell()`. |
-| [OptimizationStrategy](execution_and_evaluation/strategies.md) | Builds one generation's processing and decides which candidates receive true evaluation. |
+| [OptimizationStrategy](execution_and_evaluation/strategies.md) | Builds each step's proposal and applies evaluation results. |
 | [SurrogateManager](surrogate_modeling/surrogate_manager.md) | Coordinates Surrogate training and prediction. |
 | [Surrogate](surrogate_modeling/surrogate.md) | Predicts from training data; it does not define scoring. |
 | [AcquisitionFunction](surrogate_modeling/acquisition_functions.md) | Converts predictions into scores for candidate selection. |
 | [Evaluator](execution_and_evaluation/evaluation.md) | Evaluates the objective function sequentially or in parallel. |
 | [Population](observation_and_state/population.md) | Holds evaluated individuals and population data. |
 | [Termination](execution_and_evaluation/termination.md) | Determines when generation processing ends. |
-| [CallbackManager](observation_and_state/callbacks.md) | Observes and records events from the entire pipeline. |
+| [CallbackManager](observation_and_state/callbacks.md) | Observes and records events from the run. |
 
 ::::{grid} 1 2 2 3
 :gutter: 3
@@ -58,7 +58,7 @@ This lets you observe progress or swap behavior at runtime without subclassing a
 :::{grid-item-card} {fa}`play;sd-mr-1` Initialization (Initializer)
 :link: execution_and_evaluation/initialization
 :link-type: doc
-Choose how to create the initial population and Archive.
+Choose how to propose the initial candidates.
 :::
 
 :::{grid-item-card} {fa}`microchip;sd-mr-1` Evaluator
@@ -70,7 +70,7 @@ Run sequential and parallel objective evaluations.
 :::{grid-item-card} {fa}`chess-knight;sd-mr-1` OptimizationStrategy
 :link: execution_and_evaluation/strategies
 :link-type: doc
-Assemble candidate generation, prediction, evaluation planning, and state updates.
+Assemble candidate generation, prediction, evaluation planning, and population updates.
 :::
 
 :::{grid-item-card} {fa}`stop;sd-mr-1` Termination

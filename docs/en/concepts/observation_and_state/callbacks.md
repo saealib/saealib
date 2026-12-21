@@ -6,9 +6,9 @@ page_type: concept
 
 # CallbackManager
 
-`Optimizer` delegates notifications about execution progress to `CallbackManager`.
+`Runtime` exposes a `CallbackManager` that notifies external code about execution progress.
 CallbackManager supports observation such as logging, collecting convergence history, and making conditional decisions.
-Events observe execution boundaries; changing an Event field does not replace a Pipeline input.
+Events observe execution boundaries; changing an Event field does not change the run's inputs.
 
 ## CallbackManager's role
 
@@ -21,9 +21,9 @@ Events observe execution boundaries; changing an Event field does not replace a 
 | `unregister(event_type, func)` | Removes a registered handler |
 | `replace(event_type, old, new)` | Replaces a registered handler with a different one |
 
-An Event's `ctx` is an `_EventContext` Protocol for reading values such as `archive`, `comparator`, `n_obj`, `gen`, and `fe`.
-In ordinary sequential execution its concrete value is `OptimizationState`, but the Event's public contract is limited to those read capabilities.
-Treat `ctx` as read-only; use an official boundary such as `with_post`, Component, or Stage to change values.
+An Event's `ctx` is a read-only observation protocol exposing values such as `archive`, `comparator`, `n_obj`, `gen`, `fe`, `problem`, and `population`.
+Its concrete value is an `OptimizationState` for runtime events.
+Treat `ctx` as read-only; use `with_post`, a controller, `pending`, or `runtime.request` to change behavior.
 
 ## List of available events
 
@@ -32,35 +32,37 @@ Treat `ctx` as read-only; use an official boundary such as `with_post`, Componen
 | `RunStartEvent` | Once, at the start of a run | — |
 | `RunEndEvent` | Once, at the end of a run | — |
 | `GenerationStartEvent` | At the start of each generation | — |
-| `GenerationEndEvent` | At the end of each generation (before the state is yielded) | — |
+| `GenerationEndEvent` | At the end of each generation | — |
 | `SurrogateStartEvent` / `SurrogateEndEvent` | Before/after surrogate-based scoring | `offspring` |
 | `AcquisitionStartEvent` / `AcquisitionEndEvent` | Before/after acquisition scoring | `offspring` at start; `offspring` and `result` at end |
 | `PostCrossoverEvent` | After crossover and repair | `candidates` |
 | `PostMutationEvent` | After mutation and repair | `candidates` |
 | `PostAskEvent` | After all of `ask()` (crossover and mutation) | `candidates` |
 | `PostSurrogateFitEvent` | After the surrogate is fitted | `surrogate`; `train_x` and `train_f` are optional |
-| `PostEvaluationEvent` | Once per evaluation plan, after true evaluation of the chosen candidates; evaluations a transition requests at a commit point do not fire it (use `PostEvaluationRequestEvent`) | `offspring` |
+| `PostEvaluationEvent` | Once per evaluation plan, after true evaluation of the chosen candidates; evaluations a transition requests at a commit point fire `PostEvaluationRequestEvent` instead | `offspring`, optional `request_id`, `candidate_ids`, `status` |
+| `PostEvaluationRequestEvent` | Once for every evaluation request whose results are counted, including initial evaluation and transition requests | `request_id`, `candidate_ids`, `size`, `status`, `origin_kind` |
 | `InitialEvaluationStartEvent` | After initial sampling, before initial evaluation | `candidates_x` |
 | `InitialEvaluationEndEvent` | After initial evaluation, before the archive is sorted | `archive` |
+| `ConfigurationCommittedEvent` | After a publication raises the binding version | `version`, `changes` |
+| `RoleCallEvent` | Before and after a role-method call of a bound component | `position`, `role`, `method`, `phase`, `inputs`, `output`, `component` |
 
-`PostSurrogateFitEvent` is fired by the built-in Stage after the Surrogate is fit.
-Events fired by built-in Stages may not set `train_x` and `train_f`.
-`PostEvaluationEvent` may include `request_id`, `candidate_ids`, and `status` in addition to the evaluated `offspring`.
-It is a plan-level event, so a plan with several evaluation requests fires it once, and an evaluation that a transition requests at a component replacement's commit point fires `PostEvaluationRequestEvent` instead (once per request).
+`PostEvaluationRequestEvent` reports each confirmed evaluation request with its request ID, candidate IDs, size, status, and `origin_kind` (`0` for a request of the flow, `1` for a transition request).
+`ConfigurationCommittedEvent.changes` holds `ConfigurationChange(slot, previous, current, source, position)` entries for the replaced positions.
+A commit point that leaves the configuration unchanged publishes nothing and fires no configuration event.
 
 ## Default logging output
 
-`Optimizer` automatically registers `logging_generation` on `GenerationStartEvent` at construction time.
+`Optimizer.create_runtime()` registers `logging_generation` on `GenerationStartEvent` for the run's callback manager.
 Configuring the standard library's `logging` module makes per-generation progress (evaluation count, best objective value, or for multi-objective, the size and range of the first front) appear in the log.
 
 ## Registering custom handlers and recording convergence history
 
-Register any handler with `cbmanager.register(EventType, handler)`.
+Register any handler with `runtime.callbacks.register(EventType, handler)`.
 To record convergence history, register a handler holding a list accumulated via closure.
 
 ```python
 import numpy as np
-from saealib import GenerationEndEvent, Optimizer, Problem, Termination, max_fe
+from saealib import GenerationEndEvent, Optimizer, Problem, max_fe
 
 problem = Problem(
     lambda x: np.array([x[0], 1.0 - x[0]]),
@@ -70,7 +72,7 @@ problem = Problem(
     lb=[0.0, 0.0],
     ub=[1.0, 1.0],
 )
-optimizer = Optimizer(problem, seed=0).set_termination(Termination(max_fe(20)))
+optimizer = Optimizer(problem, termination=max_fe(20))
 
 history = []
 
@@ -80,9 +82,10 @@ def record_best(event):
     history.append(float(f[:, 0].min()))
 
 
-optimizer.cbmanager.register(GenerationEndEvent, record_best)
-ctx = optimizer.run()
-print(history)
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.callbacks.register(GenerationEndEvent, record_best)
+    runtime.run()
+print(len(history) > 0)
 ```
 
 ## Tracking hypervolume
@@ -95,7 +98,6 @@ from saealib import (
     GenerationStartEvent,
     Optimizer,
     Problem,
-    Termination,
     logging_generation_hv,
     max_fe,
 )
@@ -108,12 +110,14 @@ problem = Problem(
     lb=[0.0],
     ub=[1.0],
 )
-optimizer = Optimizer(problem, seed=0).set_termination(Termination(max_fe(20)))
+optimizer = Optimizer(problem, termination=max_fe(20))
 
-optimizer.cbmanager.register(
-    GenerationStartEvent,
-    logging_generation_hv(reference_point=np.array([1.1, 1.1])),
-)
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.callbacks.register(
+        GenerationStartEvent,
+        logging_generation_hv(reference_point=np.array([1.1, 1.1])),
+    )
+    runtime.run()
 ```
 
 ## Replacing the default handler
@@ -126,7 +130,6 @@ from saealib import (
     GenerationStartEvent,
     Optimizer,
     Problem,
-    Termination,
     logging_generation,
     max_fe,
 )
@@ -139,56 +142,51 @@ problem = Problem(
     lb=[0.0],
     ub=[1.0],
 )
-optimizer = Optimizer(problem, seed=0).set_termination(Termination(max_fe(20)))
+optimizer = Optimizer(problem, termination=max_fe(20))
 
-optimizer.cbmanager.unregister(GenerationStartEvent, logging_generation)
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.callbacks.unregister(GenerationStartEvent, logging_generation)
+    runtime.run()
 ```
 
 ## The candidates field is for observation only
 
-The `candidates` field on `PostCrossoverEvent`/`PostMutationEvent`/`PostAskEvent` is for observation; reassigning it inside a handler (`event.candidates = new_array`) has no effect on the pipeline's output.
+The `candidates` field on `PostCrossoverEvent`/`PostMutationEvent`/`PostAskEvent` is for observation; reassigning it inside a handler (`event.candidates = new_array`) has no effect on the algorithm's output.
 `GA` keeps using its own local array reference after the event fires, so an in-place change (`event.candidates[:] = ...`) does reach `GA`.
 `PSO`, on the other hand, fires this event after `Population.extend()` has already finished copying the candidates, so even an in-place change is too late and has no effect at all.
 
 If you want to actually swap out the candidate array, use `with_post(fn)` on [Crossover](../search_algorithms/crossover.md)/[Mutation](../search_algorithms/mutation.md) instead of `CallbackManager`.
-Think of `CallbackManager` as a mechanism for observation (logging, recording, conditional branching decisions) by design, not a means of rewriting pipeline data.
+Think of `CallbackManager` as a mechanism for observation (logging, recording, conditional branching decisions) by design, not a means of rewriting algorithm data.
 
 ## Switching configuration at runtime
 
-`Event` is for observation, and directly changing `Optimizer` internals from a Callback closure is not the standard procedure.
-Use `with_post()` or `with_post_fit()` to change data flow, and switch execution configuration at a step boundary in `iterate()` or `run()`.
+`Event` is for observation, and directly changing `Optimizer` internals from a callback closure is not the standard procedure.
+Use `with_post()` or `with_post_fit()` to change data flow, and queue a runtime change with `runtime.request(SetParameter(...))` or `runtime.request(ReplaceComponent(...))`, or register a `Controller` with `runtime.add_controller()`.
+Changes are applied at the next commit point and raise `ConfigurationCommittedEvent` when they publish a new binding version.
+A callback handler cannot return a runtime command; register a separate controller for conditional configuration changes.
 
-When `optimizer.set_*()` or a component attribute changes at a step boundary, the execution environment detects the change, recompiles the plan, and applies it from the next generation.
-This procedure works on both the Stage compatibility path and the graph-native path.
-For a Component-requested recompilation path, see [OptimizationStrategy](../execution_and_evaluation/strategies.md)'s "Behavior of runtime swapping".
-A Callback handler cannot return a `RuntimeCommand`.
-A change made by calling `optimizer.set_*()` in a Callback closure is applied through the path above, but configuration changes are documented as a procedure on the `iterate()` side.
-When calling a setter inside a callback, register a handler closure that captures the `Optimizer`.
+## When to use CallbackManager vs. a controller
 
-## When to use CallbackManager vs. iterate()
-
-| Aspect | CallbackManager | `iterate()` |
+| Aspect | CallbackManager | Controller / `iterate()` |
 |---|---|---|
-| Granularity of invocation | When a specific event occurs | Per generation (a `for` loop on the host side) |
-| Main use | Logging, observation, conditional side effects | Intervening in the loop structure itself, e.g. switching components based on surrogate accuracy |
-| Relationship to `run()` | Works with either `run()` or `iterate()` | Used in place of `run()` |
+| Granularity of invocation | When a specific event occurs | Once per committed step (a `for` loop on the host side or `Controller.decide`) |
+| Main use | Logging, observation, conditional side effects | Intervening in configuration, e.g. switching components based on surrogate accuracy |
+| Relationship to `run()` | Works with either `run()` or `iterate()` | Applied at commit points while the run advances |
 
-The switcher classes in [Surrogate accuracy evaluation and dynamic switching](../surrogate_modeling/surrogate_switching.md) are meant to be used inside an `iterate()` loop.
+The controller classes in [Surrogate accuracy evaluation and dynamic switching](../surrogate_modeling/surrogate_switching.md) are meant to be registered on a runtime.
 
 ## CheckpointCallback
 
-`CheckpointCallback` is an example Callback implementation.
-The npz format uses `OptimizationState.save()`, while the pickle format uses `Optimizer.save_pickle()`.
-Because the saved values and resumption conditions differ by format, see [Checkpointing](../../tutorials/checkpoint.md) for details.
-Use this Callback as a reference for registering a custom Callback.
+`CheckpointCallback` is exported for compatibility, but the current runtime does not support saving or resuming a run; constructing it raises `ConfigurationError`.
+See [Checkpointing](../../tutorials/checkpoint.md) for reproducibility and the current checkpoint status.
 
 ## Related components
 
-- [Extension guidelines](../extension_guidelines.md): When to use `with_post`-style hooks instead
+- [Extension guidelines](../extension_guidelines.md): When to use `with_post`-style hooks or controllers instead
 - [Crossover](../search_algorithms/crossover.md) / [Mutation](../search_algorithms/mutation.md): The actual means of swapping the candidate array
-- [strategies](../execution_and_evaluation/strategies.md): When a runtime component swap takes effect
-- [Surrogate accuracy evaluation and dynamic switching](../surrogate_modeling/surrogate_switching.md): Dynamic switching inside an `iterate()` loop
-- [Checkpointing](../../tutorials/checkpoint.md): How to use `CheckpointCallback`
+- [strategies](../execution_and_evaluation/strategies.md): Proposal and result-application roles
+- [Surrogate accuracy evaluation and dynamic switching](../surrogate_modeling/surrogate_switching.md): Dynamic switching with controllers
+- [Checkpointing](../../tutorials/checkpoint.md): Checkpoint status and reproducibility
 
 ## References
 
@@ -201,6 +199,8 @@ Use this Callback as a reference for registering a custom Callback.
 - {py:class}`saealib.AcquisitionEndEvent`
 - {py:class}`saealib.PostSurrogateFitEvent`
 - {py:class}`saealib.PostEvaluationEvent`
+- {py:class}`saealib.PostEvaluationRequestEvent`
+- {py:class}`saealib.ConfigurationCommittedEvent`
 - {py:class}`saealib.InitialEvaluationStartEvent`
 - {py:class}`saealib.InitialEvaluationEndEvent`
 - {py:func}`saealib.logging_generation`

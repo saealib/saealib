@@ -74,11 +74,11 @@ flowchart TD
 ```python
 from saealib import GA, NSGA2Comparator, Optimizer
 from saealib.benchmarks import zdt1
-from saealib.operators.crossover import CrossoverSBX
-from saealib.operators.mutation import MutationPolynomial
-from saealib.operators.selection import TournamentSelection, TruncationSelection
+from saealib.crossover import CrossoverSBX
+from saealib.mutation import MutationPolynomial
+from saealib.selection import TournamentSelection, TruncationSelection
 from saealib.strategies import DirectStrategy
-from saealib.termination import Termination, max_fe
+from saealib.termination import max_fe
 
 
 problem = zdt1(n_var=10)
@@ -90,18 +90,20 @@ algorithm = GA(
     TruncationSelection(),
 )
 
-opt = (
-    Optimizer(problem)
-    .set_algorithm(algorithm)
-    .set_strategy(DirectStrategy())
-    .set_termination(Termination(max_fe(2000)))
+opt = Optimizer(
+    problem,
+    algorithm=algorithm,
+    strategy=DirectStrategy(),
+    termination=max_fe(2000),
 )
-ctx = opt.run()
-pareto_f = ctx.pareto_archive.get_array("f")
+with opt.create_runtime(seed=0) as runtime:
+    runtime.run()
+    result = runtime.result()
+pareto_f = result.pareto_archive.get_array("f")
 ```
 
 The `NSGA2Comparator` is the default when `n_obj > 1`, so setting it explicitly is optional.
-Because no surrogate is used at all, there's no need to call `set_surrogate_manager()` on the `Optimizer`.
+Because no surrogate is used at all, the `Optimizer` needs no `surrogate` argument.
 
 ## Differences from the source
 

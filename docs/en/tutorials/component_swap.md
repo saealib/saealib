@@ -25,12 +25,14 @@ Components are swap points for choosing another implementation of the same opera
 | What to change | Component to swap | Where to look |
 |---|---|---|
 | Search method that generates candidates | `Algorithm` | [Algorithm concept](../concepts/search_algorithms/algorithm.md), [Algorithm reference](../api/algorithms.md) |
-| Crossover, mutation, and selection | `Operator` | [Crossover concept](../concepts/search_algorithms/crossover.md), [Mutation concept](../concepts/search_algorithms/mutation.md), [Operator reference](../api/operators.md) |
+| Crossover, mutation, and selection | Operator | [Crossover concept](../concepts/search_algorithms/crossover.md), [Mutation concept](../concepts/search_algorithms/mutation.md), [Operator reference](../api/operators.md) |
 | Prediction model | `Surrogate` | [Surrogate concept](../concepts/surrogate_modeling/surrogate.md), [Surrogate reference](../api/surrogate.md) |
 | Training data and prediction process | `SurrogateManager` | [SurrogateManager concept](../concepts/surrogate_modeling/surrogate_manager.md), [Reference](../api/surrogate.md) |
 | Rule that converts predictions into candidate scores | `AcquisitionFunction` | [AcquisitionFunction concept](../concepts/surrogate_modeling/acquisition_functions.md), [Reference](../api/acquisition.md) |
-| Fraction or order of surrogate candidates sent for true evaluation | `Strategy` | [Strategy concept](../concepts/execution_and_evaluation/strategies.md), [Reference](../api/strategies.md) |
+| Fraction or order of surrogate candidates sent for true evaluation | `OptimizationStrategy` | [Strategy concept](../concepts/execution_and_evaluation/strategies.md), [Reference](../api/strategies.md) |
+| Initial candidates of step 0 | `Initializer` | [Initializer concept](../concepts/execution_and_evaluation/initialization.md), [Reference](../api/initialization.md) |
 | Solution ranking | `Comparator` | [Comparator concept](../concepts/problem_and_ranking/comparators.md), [Reference](../api/comparators.md) |
+| Evaluation backend | `Evaluator` | [Evaluator concept](../concepts/execution_and_evaluation/evaluation.md), [Reference](../api/evaluation.md) |
 
 ## Swap through the high-level API
 
@@ -59,17 +61,17 @@ result = minimize(
 )
 ```
 
-A standalone Surrogate instance is wrapped in a `LocalSurrogateManager` internally.
+A standalone Surrogate instance is wrapped in the default surrogate manager internally.
 Use `Optimizer` when configuring a Manager or AcquisitionFunction separately.
 
 ## Configure independent swap points with Optimizer
 
-`Optimizer.set_*()` is a builder for configuring components independently.
-For example, `set_surrogate_manager()` and `set_acquisition()` are separate calls.
+`Optimizer` takes components as constructor arguments.
+For example, `surrogate=` and `acquisition=` are separate arguments; `surrogate` accepts a `Surrogate` or a `SurrogateManager`.
 
 ```python
 import numpy as np
-from saealib import MeanPrediction, Optimizer, Problem
+from saealib import MeanPrediction, Optimizer, Problem, max_fe
 from saealib.surrogate import GaussianKernel, GlobalSurrogateManager, RBFSurrogate
 
 
@@ -87,20 +89,21 @@ problem = Problem(
 )
 manager = GlobalSurrogateManager(RBFSurrogate(kernel=GaussianKernel()))
 
-optimizer = (
-    Optimizer(problem, seed=0)
-    .set_surrogate_manager(manager)
-    .set_acquisition(MeanPrediction())
+optimizer = Optimizer(
+    problem,
+    surrogate=manager,
+    acquisition=MeanPrediction(),
+    termination=max_fe(20),
 )
 ```
 
-Other components required by `Optimizer` can be resolved from defaults.
-Components configured with `set_*()` and omitted components are validated after `run()` or `iterate()` resolves the defaults.
-When every required component is explicit, you can also call `validate()` directly before running.
+Omitted components are filled from the bundled composition and strategy defaults when `create_runtime()` prepares a copy.
+`optimizer.validate()` returns formatted ERROR findings for the prepared configuration, `optimizer.diagnose()` returns every diagnostic severity, and `optimizer.describe()` lists the prepared component tree with positions.
 Continue to [Implement custom components](custom_components.md) only when built-in components cannot meet the responsibility.
 
 ## Related concepts and reference
 
 - [Optimization components overview](../concepts/index.md)
 - [Optimizer reference](../api/optimizer.md)
+- [Runtime](../framework/runtime.md)
 - [Registry reference](../api/registry.md)

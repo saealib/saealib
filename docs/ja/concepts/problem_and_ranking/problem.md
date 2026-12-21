@@ -29,7 +29,7 @@ Problem(
 
 **`lb`**/**`ub`**：ベクトル設計空間の下限と上限です。`variables`も`space`も表現を提供しない場合に必要です。`variables`が指定されると、境界は各変数の範囲から導出されます。
 
-**`comparator`**：非推奨です。 解を比較する[Comparator](comparators.md)は`Optimizer.set_comparator()`で設定してください。comparatorはProblemではなくOptimizerが持ちます。 ここに値を渡すと`DeprecationWarning`が出て、このProblemから作られる`Optimizer`の明示的なcomparatorとして扱われます。`set_comparator()`で設定したcomparatorが優先されます。 明示的なcomparatorがない場合、`Optimizer`は目的数から既定（`n_obj == 1`なら`SingleObjectiveComparator`、`n_obj > 1`なら`NSGA2Comparator`）を選び、その選択をframework defaultとして記録します。 `Problem`自身の`comparator`属性は、このProblemから導かれる既定として残ります。`OptimizationState.load()`を単体で使うときに使われる値であり、実行中に比較に使われるオブジェクトではありません。 `direction`が未設定（`None`）のcomparatorは、Optimizerの枠に入る時点でProblemの`direction`を受け取ります。
+**`comparator`**：非推奨です。 解を比較する[Comparator](comparators.md)は`Optimizer`の`comparator`引数で設定してください。comparatorはProblemではなくOptimizerが持ちます。 ここに値を渡すと`DeprecationWarning`が出て、このProblemから作られる`Optimizer`の明示的なcomparatorとして扱われます。`Optimizer`に渡したcomparatorが優先されます。 明示的なcomparatorがない場合、`Optimizer`は目的数から既定（`n_obj == 1`なら`SingleObjectiveComparator`、`n_obj > 1`なら`NSGA2Comparator`）を選び、その選択をframework defaultとして記録します。 `Problem`自身の`comparator`属性は、このProblemから導かれる既定として残ります。実行中に比較に使われるオブジェクトではありません。 `direction`が未設定（`None`）のcomparatorは、Optimizerの枠に入る時点でProblemの`direction`を受け取ります。
 
 **`constraints`**：不等式制約（`InequalityConstraint`）のリストです。定義方法は[制約付き最適化](../../tutorials/constraints.md)で説明します。
 
@@ -39,7 +39,7 @@ Problem(
 渡された値は既定のハンドラの探索側の緩和として設定され、ランタイムはその値を毎世代comparatorの`eps_cv`へ書き写します。
 探索が実行可能とみなす範囲は広がりますが、報告される実行可能性は変わりません。
 省略時の既定は`0.0`で、制約による判定と一致します。実際に使われる緩和値は`handler.feasibility_threshold`です。
-`eps_obj`も既定のcomparatorの許容誤差を決めるだけで、ここに値を渡すと`DeprecationWarning`が出ます。許容誤差は`Optimizer.set_comparator()`で設定するcomparatorに渡してください。
+`eps_obj`も既定のcomparatorの許容誤差を決めるだけで、ここに値を渡すと`DeprecationWarning`が出ます。許容誤差は`Optimizer(problem, comparator=...)`に渡すcomparatorに渡してください。
 
 **`cv_aggregator`**：`cv_aggregator(constraints, x, g) -> float`というcallableで、`cv`を計算して`handler.compute_cv`を置き換えます。通常の関数も使えます。
 既定の集約は制約ごとの違反量の和である`sum_violation`で、すべての違反が0のとき、かつそのときに限り`cv`が0になります。
@@ -119,7 +119,7 @@ pymooの問題はバッチ評価（`_evaluate(X, out)`）を前提としてお�
 
 ## 関連コンポーネント
 
-- [Comparator](comparators.md)：`Optimizer.set_comparator()`で解の比較方法を差し替える
+- [Comparator](comparators.md)：`Optimizer`の`comparator`引数で解の比較方法を差し替える
 - [ConstraintHandler](constraints.md)：`handler`引数で制約違反の扱い方を差し替える
 - [Crossover](../search_algorithms/crossover.md) / [Mutation](../search_algorithms/mutation.md)：`variables`で定義した変数型ごとに適用される演算子
 - [制約付き最適化](../../tutorials/constraints.md)：制約の定義方法と組み込みの`ConstraintHandler`の選び方

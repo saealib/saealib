@@ -72,11 +72,11 @@ flowchart TD
 ```python
 from saealib import GA, NSGA2Comparator, Optimizer
 from saealib.benchmarks import zdt1
-from saealib.operators.crossover import CrossoverSBX
-from saealib.operators.mutation import MutationPolynomial
-from saealib.operators.selection import TournamentSelection, TruncationSelection
+from saealib.crossover import CrossoverSBX
+from saealib.mutation import MutationPolynomial
+from saealib.selection import TournamentSelection, TruncationSelection
 from saealib.strategies import DirectStrategy
-from saealib.termination import Termination, max_fe
+from saealib.termination import max_fe
 
 
 problem = zdt1(n_var=10)
@@ -88,17 +88,19 @@ algorithm = GA(
     TruncationSelection(),
 )
 
-opt = (
-    Optimizer(problem)
-    .set_algorithm(algorithm)
-    .set_strategy(DirectStrategy())
-    .set_termination(Termination(max_fe(2000)))
+opt = Optimizer(
+    problem,
+    algorithm=algorithm,
+    strategy=DirectStrategy(),
+    termination=max_fe(2000),
 )
-ctx = opt.run()
-pareto_f = ctx.pareto_archive.get_array("f")
+with opt.create_runtime(seed=0) as runtime:
+    runtime.run()
+    result = runtime.result()
+pareto_f = result.pareto_archive.get_array("f")
 ```
 
-`NSGA2Comparator`は`n_obj > 1`のときの既定値なので、明示的に設定する必要はありません。サロゲートを一切使わないため、`Optimizer`に`set_surrogate_manager()`を呼ぶ必要はありません。
+`NSGA2Comparator`は`n_obj > 1`のときの既定値なので、明示的に設定する必要はありません。サロゲートを一切使わないため、`Optimizer`に`surrogate`引数を渡す必要はありません。
 
 ## 原法との差分
 

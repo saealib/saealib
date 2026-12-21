@@ -14,11 +14,11 @@ This page covers how to switch the evaluation strategy or the `SurrogateManager`
 :::{admonition} What you'll be able to do
 :class: tip
 
-By the end of this page, you'll be able to track Surrogate accuracy by generation and switch Strategy or SurrogateManager during a run based on that value.
+By the end of this page, you'll be able to track surrogate accuracy and switch `OptimizationStrategy` or `SurrogateManager` during a run with a controller.
 :::
 
-For a fixed evaluation strategy, use the [low-level API](lowlevel_api.md); to implement custom switching conditions, see [Custom components](custom_components.md).
-This page shows how to switch the run configuration during `iterate()` while reading Surrogate accuracy.
+For a fixed evaluation strategy, use the [low-level API](lowlevel_api.md); for the accuracy metric and evaluator reference, see [AccuracyBasedSurrogateSwitcher](../concepts/surrogate_modeling/surrogate_switching.md).
+This page shows how to register a controller while reading surrogate accuracy.
 
 ## Set up the problem
 
@@ -39,29 +39,29 @@ SEED = 0
 ## Track surrogate accuracy
 
 Passing an `accuracy_evaluator` to `SurrogateManager` computes accuracy on every fit and records it in `surrogate_manager.last_accuracy`.
+When a controller is registered, the run also publishes `state.surrogate_accuracy` at generation end.
 
 `LOOAccuracyEvaluator` computes accuracy via leave-one-out cross-validation on the current training data, without preparing any additional held-out data.
 
-Pass the Surrogate and accuracy evaluator to the `LocalSurrogateManager` constructor.
-Configure AcquisitionFunction separately with `Optimizer.set_acquisition()`.
-
 ```python
 from saealib import (
-    Problem,
-    Optimizer,
-    GA,
     CrossoverBLXAlpha,
-    MutationUniform,
-    SequentialSelection,
-    TruncationSelection,
-    RBFSurrogate,
+    GA,
     GaussianKernel,
+    IndividualBasedStrategy,
+    LHSInitializer,
+    LOOAccuracyEvaluator,
     LocalSurrogateManager,
     MeanPrediction,
-    LHSInitializer,
-    Termination,
+    MutationUniform,
+    Optimizer,
+    PreSelectionStrategy,
+    Problem,
+    RBFSurrogate,
+    SequentialSelection,
+    ThresholdController,
+    TruncationSelection,
     max_fe,
-    LOOAccuracyEvaluator,
 )
 
 problem = Problem(
@@ -73,92 +73,96 @@ problem = Problem(
     ub=[5.0] * DIM,
 )
 
-algorithm = GA(
-    crossover=CrossoverBLXAlpha(0.7, 0.4),
-    mutation=MutationUniform(0.3),
-    parent_selection=SequentialSelection(),
-    survivor_selection=TruncationSelection(),
-)
 
-surrogate_manager = LocalSurrogateManager(
-    RBFSurrogate(kernel=GaussianKernel()),
-    accuracy_evaluator=LOOAccuracyEvaluator(),
-)
+def make_algorithm():
+    return GA(
+        crossover=CrossoverBLXAlpha(0.7, 0.4),
+        mutation=MutationUniform(0.3),
+        parent_selection=SequentialSelection(),
+        survivor_selection=TruncationSelection(),
+    )
 
-initializer = LHSInitializer(
-    n_init_archive=5 * DIM, n_init_population=4 * DIM, seed=SEED
+
+def make_manager():
+    return LocalSurrogateManager(
+        RBFSurrogate(kernel=GaussianKernel()),
+        accuracy_evaluator=LOOAccuracyEvaluator(),
+    )
+
+
+ib_strategy = IndividualBasedStrategy(
+    evaluation_ratio=0.1,
+    algorithm=make_algorithm(),
+    surrogate_manager=make_manager(),
+    acquisition=MeanPrediction(),
+)
+ps_strategy = PreSelectionStrategy(
+    n_candidates=40,
+    n_select=4,
+    algorithm=make_algorithm(),
+    surrogate_manager=make_manager(),
+    acquisition=MeanPrediction(),
 )
 ```
 
-`last_accuracy` is a `SurrogateAccuracy` instance, from which you can retrieve a value by specifying a metric name, e.g. `.get("spearman")`.
+`last_accuracy` is a `SurrogateAccuracy` instance; retrieve a value by metric name with `.get("spearman")`.
+On the first generation the reported accuracy can be missing until a fit has happened.
 
-Note that `last_accuracy` is `None` in the first generation.
+## Switch the evaluation strategy with ThresholdController
 
-## Switch the evaluation strategy with StrategySwitcher
+`ThresholdController(position, levels, metric="spearman", source="strategy.surrogate_manager")` replaces the component at `position` when the accuracy metric crosses ascending `(lower_bound, component)` levels.
+The first level is the fallback when accuracy is unavailable; each higher bound selects its component when the metric is at or above it.
 
-`StrategySwitcher(primary, fallback, metric="spearman", threshold=0.56)` returns `primary` if accuracy is at or above the threshold, and `fallback` otherwise.
-
-The following example changes the configuration by calling `set_strategy()` at each `iterate()` step. The runtime detects the change and recompiles the plan, so the Strategy returned by `switch()` takes effect from the next generation.
-This procedure works on both the Stage compatibility path and the graph-native path.
+The following example switches between `IndividualBasedStrategy` and `PreSelectionStrategy` at each committed step.
+Register the controller before the run advances:
 
 ```python
-from saealib import PreSelectionStrategy, IndividualBasedStrategy, StrategySwitcher
-
-ps_strategy = PreSelectionStrategy(n_candidates=40, n_select=4)
-ib_strategy = IndividualBasedStrategy(evaluation_ratio=0.1)
-switcher = StrategySwitcher(primary=ps_strategy, fallback=ib_strategy)
-
-optimizer = (
-    Optimizer(problem, seed=SEED)
-    .set_initializer(initializer)
-    .set_algorithm(algorithm)
-    .set_surrogate_manager(surrogate_manager)
-    .set_acquisition(MeanPrediction())
-    .set_strategy(ib_strategy)
-    .set_termination(Termination(max_fe(600)))
+optimizer = Optimizer(
+    problem,
+    strategy=ib_strategy,
+    initializer=LHSInitializer(
+        n_init_archive=5 * DIM,
+        n_init_population=4 * DIM,
+        seed=SEED,
+    ),
+    termination=max_fe(120),
 )
+with optimizer.create_runtime(seed=SEED) as runtime:
+    runtime.add_controller(
+        ThresholdController(
+            position="strategy",
+            levels=[(0.0, ib_strategy), (0.56, ps_strategy)],
+        )
+    )
+    runtime.run()
+    result = runtime.result()
 
-for ctx in optimizer.iterate():
-    accuracy = optimizer.surrogate_manager.last_accuracy
-    optimizer.set_strategy(switcher.switch(accuracy))
-
-print(ctx.fe)
+print(result.fe)
 ```
 
-Running this, the search stays on `IndividualBasedStrategy` early on while accuracy is low, and switches to `PreSelectionStrategy` once accuracy exceeds the threshold.
+Running this, the search stays on `IndividualBasedStrategy` while accuracy is unavailable or below the threshold, and switches to `PreSelectionStrategy` once accuracy is at or above the threshold.
+The controller applies the replacement at the next commit point; a component replacement is validated there and can be rejected if the new configuration is incompatible.
 
-If the search progresses, the gap between objective values narrows, and accuracy drops again, it switches back to `IndividualBasedStrategy`.
+## Switch the surrogate manager or a parameter
 
-For the path where a Component requests recompilation, see [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md), "Behavior of runtime swapping."
+Use the same controller with a different position for a surrogate manager or a runtime parameter:
 
-## Choose another switcher
+| Controller | What it changes |
+|---|---|
+| `ThresholdController(position="strategy.surrogate_manager", levels=[(0.0, fallback), (0.56, primary)])` | Replaces the manager when accuracy crosses the threshold |
+| `ThresholdController(position="strategy", levels=[(0.0, ib_strategy), (0.56, ps_strategy)])` | Replaces the strategy when accuracy crosses the threshold |
+| `SmoothedController(position="strategy", name="gen_ctrl", gm_max=5, gm_min=0)` | Smooths the accuracy into an integer parameter such as `GenerationBasedStrategy.gen_ctrl` |
+| `StagnationController(patience, commands, measure)` | Fires a command sequence after steps without improvement |
 
-Switchers with the same `switch()` interface are available besides `StrategySwitcher`.
+For `SmoothedController`, the target strategy must declare `gen_ctrl` as a runtime parameter, as `GenerationBasedStrategy` does.
+`SmoothedController` keeps its smoothed error on the controller instance, so use one instance per run.
 
-| Class | What it switches |
-|--------|--------|
-| `StrategySwitcher` | Between two `OptimizationStrategy` instances (whether accuracy is at or above the threshold) |
-| `ManagerSwitcher` | Between two `SurrogateManager` instances (whether accuracy is at or above the threshold) |
-| `GenCtrlSwitcher` | `GenerationBasedStrategy`'s `gen_ctrl` (smooths accuracy with an exponential moving average and maps it to a continuous value) |
-
-`GenCtrlSwitcher` returns a number, so assign it directly to the `gen_ctrl` attribute of a `GenerationBasedStrategy` instance.
-The next example also updates the configuration during `iterate()`.
-
-```python
-from saealib import GenerationBasedStrategy, GenCtrlSwitcher
-
-gen_ctrl_switcher = GenCtrlSwitcher(gm_max=5, gm_min=0)
-strategy = GenerationBasedStrategy(gen_ctrl=gen_ctrl_switcher.switch(None))
-
-optimizer.set_strategy(strategy)
-for ctx in optimizer.iterate():
-    accuracy = optimizer.surrogate_manager.last_accuracy
-    strategy.gen_ctrl = gen_ctrl_switcher.switch(accuracy)
-```
+The `ManagerSwitcher`, `StrategySwitcher`, and `GenCtrlSwitcher` classes remain available but emit a `DeprecationWarning`; use the controllers in new configurations.
 
 ## Related concepts and reference
 
-- {py:class}`saealib.StrategySwitcher` / {py:class}`saealib.ManagerSwitcher` / {py:class}`saealib.GenCtrlSwitcher`
+- {py:class}`saealib.ThresholdController` / {py:class}`saealib.SmoothedController` / {py:class}`saealib.StagnationController`
+- [AccuracyBasedSurrogateSwitcher](../concepts/surrogate_modeling/surrogate_switching.md)
 - {py:class}`saealib.LOOAccuracyEvaluator` / {py:class}`saealib.HeldOutAccuracyEvaluator` / {py:class}`saealib.KFoldAccuracyEvaluator`
 - {py:class}`saealib.SurrogateAccuracy`
 - {py:class}`saealib.Optimizer`

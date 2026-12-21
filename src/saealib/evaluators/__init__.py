@@ -1,11 +1,11 @@
 """
 Evaluator abstraction.
 
-An ``Evaluator`` is the single entry point through which Strategies and
-Initializers turn a batch of design vectors into objective values, raw
-constraint values, and aggregate constraint violations. Centralizing
-evaluation here enables pluggable execution backends (serial, parallel, ...)
-without touching the pipeline code.
+An ``Evaluator`` is the single entry point through which the driven runtime
+turns a batch of candidates into objective values, raw constraint values, and
+aggregate constraint violations. Centralizing evaluation here enables
+pluggable execution backends (serial, parallel, asynchronous, ...) without
+changing strategy or algorithm code.
 """
 
 from __future__ import annotations

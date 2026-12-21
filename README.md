@@ -39,7 +39,7 @@ Designed for expensive optimization problems where function evaluations are cost
 ## Why saealib
 
 `saealib` is designed around composable components for surrogate-assisted evolutionary optimization.
-Surrogates, acquisition functions, model-management strategies, and optimization pipelines can be replaced
+Surrogates, acquisition functions, model-management strategies, evaluation strategies, and operators can be replaced
 independently, making it suitable for researchers and practitioners who want to experiment with SAEA
 structure rather than treat an algorithm as monolithic.
 
@@ -53,11 +53,11 @@ component reference, tutorials, and API.
 
 ## Key Features
 
-- **Composable SAEA architecture**: major optimization components — Algorithm, Surrogate, SurrogateManager, AcquisitionFunction, OptimizationStrategy, EvaluationPlanner, Evaluator, and more — are independently replaceable and can be assembled fluently with `Optimizer.set_*()`.
+- **Composable SAEA architecture**: major optimization components — Algorithm, Surrogate, SurrogateManager, AcquisitionFunction, OptimizationStrategy, EvaluationPlanner, Evaluator, and more — are independently replaceable and are configured through `Optimizer` constructor arguments and runtime commit-point commands.
 
 - **First-class evaluation decisions**: separate candidate generation, surrogate scoring, and true-evaluation planning. New surrogate-assisted strategies or batch-selection ideas can often be implemented by replacing a single component without rewriting the optimization loop.
 
-- **Validated composition**: component contracts and the graph compiler check structural compatibility — including data flow, required services, lifecycle, state access, and runtime capabilities — before optimization begins, with structured diagnostics for invalid configurations.
+- **Validated composition**: execution preparation checks structural compatibility — including required services, strategy children, directions, planner and evaluator setup — before optimization begins, with structured `Diagnostic` findings and a concise `Optimizer.validate()` error list.
 
 - **Surrogate and model-management toolkit**: built-in RBF plus adapters for scikit-learn, XGBoost, LightGBM, and PyTorch, with regression, feasibility-classification, and pairwise-comparison workflows.
 
@@ -67,7 +67,7 @@ component reference, tutorials, and API.
 
 - **Interoperability**: reuse implementations from other optimization ecosystems through adapters for pymoo and DEAP, from individual crossover/mutation operators to complete algorithms and problems.
 
-- **Experimentation and observability**: typed pipeline callbacks, execution history, result visualization, asynchronous evaluation, and experiment tooling for multi-trial sweeps, parallel execution, checkpointing, and resume.
+- **Experimentation and observability**: typed callbacks, controllers for commit-point configuration changes, execution history, result visualization, asynchronous evaluation, and experiment tooling for multi-trial sweeps and parallel execution.
 
 ## Installation
 
@@ -139,9 +139,9 @@ print(result.x, result.f)
 Every default is overridable — pass `algorithm='PSO'`, `surrogate='rbf'`, `strategy='gb'`/`'ps'`, or
 your own component instances (`Algorithm`, `Surrogate`/`SurrogateManager`, `OptimizationStrategy`).
 
-For per-generation inspection, custom pipelines, or research-style control loops, build an `Optimizer`
-directly and drive it with `.iterate()` instead of `.run()`. See
-[the documentation](https://saealib.github.io/saealib/index.html) for the low-level API and full component
+For per-step inspection, custom components, or research-style control loops, build an `Optimizer`
+directly and drive `optimizer.create_runtime(seed=...)` with `runtime.iterate()` or `runtime.run()`.
+See [the documentation](https://saealib.github.io/saealib/index.html) for the low-level API and full component
 reference.
 
 ## Contributing

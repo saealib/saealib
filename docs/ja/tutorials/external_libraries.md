@@ -93,7 +93,8 @@ import numpy as np
 from pymoo.operators.crossover.sbx import SBX
 from pymoo.operators.mutation.pm import PM
 from saealib import GA, TournamentSelection, TruncationSelection, minimize
-from saealib.operators import PymooCrossover, PymooMutation
+from saealib.crossover import PymooCrossover
+from saealib.mutation import PymooMutation
 
 
 def expensive_func(x):
@@ -132,7 +133,6 @@ problem = PymooProblem(get_problem("zdt1"))
 result = minimize(
     problem,
     algorithm=PymooAlgorithm(NSGA2(pop_size=20)),
-    surrogate="rbf",
     strategy=DirectStrategy(),
     max_fe=200,
     pop_size=20,
@@ -140,8 +140,8 @@ result = minimize(
 )
 ```
 
-`PymooAlgorithm`は「エンジンモード」で動作します。
-ラップしたpymooアルゴリズムが自身の個体群と内部の生存選択状態を保持し、`ctx.population`は基準となるデータではなく、各世代後にそこから更新されます。実際の意味（チェックポイントと再開には非対応、`n_offspring`は無視される、`PreSelectionStrategy`の部分的な`tell()`には明示的なオプトインが必要）については[Algorithm](../concepts/search_algorithms/algorithm.md)を参照してください。
+`PymooAlgorithm`はエンジンモードで動作します。
+ラップしたpymooアルゴリズムが自身の個体群と内部の生存選択状態を保持し、作業用Populationは基準となるデータではなく各世代後にそこから更新されます。実際の意味（実行の保存と再開には非対応、`n_offspring`は無視される、`PreSelectionStrategy`の部分的な`tell()`には明示的なオプトインが必要）については[Algorithm](../concepts/search_algorithms/algorithm.md)を参照してください。
 
 ## DEAPアダプターを使う
 
@@ -159,6 +159,6 @@ result = minimize(
 - {py:class}`saealib.PymooCrossover` / {py:class}`saealib.PymooMutation`
 - {py:class}`saealib.PymooAlgorithm`
 - {py:class}`saealib.PymooProblem`
-- {py:class}`saealib.operators.DeapCrossover` / {py:class}`saealib.operators.DeapMutation`
+- {py:class}`saealib.crossover.DeapCrossover` / {py:class}`saealib.mutation.DeapMutation`
 - {py:class}`saealib.algorithms.DeapGenerateUpdateAlgorithm`
 - {py:func}`saealib.minimize`

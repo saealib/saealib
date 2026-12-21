@@ -5,13 +5,13 @@ page_type: concept
 
 # AcquisitionFunction
 
-`SurrogatePredictStage`は[Surrogate](surrogate.md)の予測を`AcquisitionStage`へ渡し、スカラー化を`AcquisitionFunction`へ委譲します。
+サロゲート支援戦略は[Surrogate](surrogate.md)の予測を渡し、`AcquisitionFunction`で候補をスコア化します。
 `AcquisitionFunction`は候補、予測、アーカイブ、その判断のカウンター、準備済みデータを受け取りますが、Surrogateの内部実装や予測を生成したアルゴリズムは知りません。
 
 ## AcquisitionFunctionの役割
 
 `AcquisitionFunction`が実装するメソッドは`prepare(archive, rng=None, *, progress)`と`evaluate(candidates_x, prediction, archive, rng=None, *, prepared=..., progress) -> AcquisitionResult`です。
-`progress`はその判断のカウンター（step、評価回数、決定回数、世代）で、`rng`は呼び出し元が渡さないときrunがそのコンポーネントに束縛した生成器です。
+`progress`はその判断のカウンター（step、評価回数、決定回数、世代）を持つ`Progress`で、`rng`は呼び出し元が渡さないとき実行がそのコンポーネントに束縛した生成器です。
 点ごとの基準には、便利な基底クラス`PointwiseAcquisition`がこの処理を2つのメソッドに分けます。
 
 **`compute_reference(archive, rng=None) -> Any`**：`PointwiseAcquisition`で、スコアリングに使う参照値（現在の最良値など）をアーカイブから計算します。
@@ -20,10 +20,10 @@ page_type: concept
 **`score(prediction, reference, rng=None) -> np.ndarray`**：`PointwiseAcquisition`で、`SurrogatePrediction`と参照値からスコアを計算します。
 saealib全体の規約どおり、スコアは高いほど良いです。
 
-`compute_reference()`は`progress`を受け取らないため、その判断のカウンターが必要なサブクラス（`progress.decision_count`を読む`LowerConfidenceBound`の `beta_schedule`など）は代わりに`prepare(archive, rng=None, *, progress)`を直接オーバーライドします。その戻り値は`reference`として`score()`にそのまま渡されます。
+`compute_reference()`は`progress`を受け取らないため、その判断のカウンターが必要なサブクラス（`progress.decision_count`を読む`LowerConfidenceBound`の`beta_schedule`など）は代わりに`prepare(archive, rng=None, *, progress)`を直接オーバーライドします。その戻り値は`reference`として`score()`にそのまま渡されます。
 
-クラス属性`requires_uncertainty: bool`は、この獲得関数が`SurrogatePrediction.std`（不確実性）を必要とするかを示します。
-`direction_sensitive: bool`（既定`True`）は、`Optimizer`が実行開始時に`problem.direction`をこの獲得関数へ自動注入する対象かどうかを示します。
+クラス属性`requires_uncertainty: bool`は、この獲得関数が`SurrogatePrediction.std`を必要とするかを示します。
+`direction_sensitive: bool`（既定`True`）は、runtimeが問題の`direction`をこの獲得関数へ自動注入する対象かどうかを示します。
 実行可能性確率のように目的の方向という概念を持たない獲得関数は、`direction_sensitive = False`にしてこの自動注入を無効化します。
 
 ## 組み込みAcquisitionFunction
@@ -36,7 +36,7 @@ saealib全体の規約どおり、スコアは高いほど良いです。
 | `LowerConfidenceBound` | 信頼下限（LCB）{cite}`srinivas2012gpucb` | `True` |
 | `MaxUncertainty` | 予測の不確実性が大きいほど良い（探索寄り） | `True` |
 | `EHVIAcquisition` | 期待ハイパーボリューム改善量{cite}`emmerich2006ehvi,hupkens2015ehvi,daulton2020ehvi`。多目的向け | `True` |
-| `SMSEGOAcquisition` | SMS-EMOA風のハイパーボリューム指標（Ponweiser et al., 2008が提案するSMS-EGO）。多目的向け | `True` |
+| `SMSEGOAcquisition` | SMS-EMOA風のハイパーボリューム指標（SMS-EGO、Ponweiser et al., 2008）。多目的向け | `True` |
 | `ParEGOAcquisition` | ランダムスカラー化によるParEGO{cite}`knowles2006parego,chugh2020scalarizing`。多目的向け | `True` |
 | `ProbabilityOfFeasibility` | 単一制約の実行可能性確率{cite}`schonlau1997pof,gelbart2014pof` | `True` |
 | `ProductOfFeasibility` | 複数制約の実行可能性確率の積{cite}`gelbart2014pof` | `True` |
@@ -58,7 +58,13 @@ saealib全体の規約どおり、スコアは高いほど良いです。
 
 ```python
 import numpy as np
-from saealib import InequalityConstraint, Optimizer, Problem
+from saealib import (
+    InequalityConstraint,
+    MeanPrediction,
+    Optimizer,
+    Problem,
+    max_fe,
+)
 from saealib.acquisition import (
     CompositeAcquisition,
     ExpectedImprovement,
@@ -89,21 +95,21 @@ problem = Problem(
 gp_surrogate = SklearnGPRSurrogate()
 gp_g1 = SklearnGPRSurrogate()
 gp_g2 = SklearnGPRSurrogate()
-optimizer = Optimizer(problem, seed=0)
-
 ei_manager = GlobalSurrogateManager(gp_surrogate, ArchiveObjectiveSet())
 pof_manager = GlobalSurrogateManager(
     PerObjectiveSurrogate([gp_g1, gp_g2]),
     ConstraintObjectiveSet(),
 )
-optimizer.set_surrogate_manager(
-    CompositeSurrogateManager({"objective": ei_manager, "feasibility": pof_manager})
-)
-optimizer.set_acquisition(
-    CompositeAcquisition(
+optimizer = Optimizer(
+    problem,
+    surrogate=CompositeSurrogateManager(
+        {"objective": ei_manager, "feasibility": pof_manager}
+    ),
+    acquisition=CompositeAcquisition(
         {"objective": ExpectedImprovement(), "feasibility": ProductOfFeasibility()},
         product_combine,
-    )
+    ),
+    termination=max_fe(10),
 )
 ```
 
@@ -113,7 +119,7 @@ optimizer.set_acquisition(
 `weights=np.array([-1.0])`のように、最小化したい目的には負の重みを使います。
 
 `direction`引数を指定すると、大きさを持たない符号だけのスカラー化になり、`weights`よりも優先されます。
-`direction`を明示しない場合、実行開始時に`problem.direction`が自動的に注入されます（`direction_sensitive`が`True`の獲得関数のみ）。
+`direction`を明示しない場合、`direction_sensitive`が`True`の獲得関数には問題の`direction`が自動的に注入されます。
 
 ## 独自AcquisitionFunctionの実装方法
 
@@ -138,10 +144,10 @@ class ThresholdAcquisition(PointwiseAcquisition):
         return self.threshold - m
 ```
 
-`Optimizer.set_acquisition()`へ渡して組み込みます。
+`Optimizer(problem, acquisition=ThresholdAcquisition())`に渡すか、`ReplaceComponent`でacquisitionの子を置き換えて組み込みます。
 
 ```{note}
-`Optimizer.validate()`は予測チャネルごとに不確実性の対応を確認します。獲得関数が不確実性を必要とし、対応するサロゲートが不確実性を提供しない場合、エラー診断を報告します。
+`Optimizer.validate()`は予測チャネルごとに不確実性の対応を確認します。獲得関数が不確実性を必要とし、対応するサロゲートが不確実性を提供しない場合、ERROR診断を報告します。
 ```
 
 ## 関連コンポーネント
@@ -149,10 +155,12 @@ class ThresholdAcquisition(PointwiseAcquisition):
 - [Surrogate](surrogate.md)：`SurrogatePrediction`の提供元。不確実性対応表もこちらを参照する
 - [SurrogateManager](surrogate_manager.md)：`AcquisitionFunction`へ予測を提供する
 - [TrainingSet](training_set.md)：`ProbabilityOfFeasibility`/`ProductOfFeasibility`と組み合わせる制約用データ抽出
+- [OptimizationStrategy](../execution_and_evaluation/strategies.md)：acquisitionを戦略のスコアリングフローに配置します
 
 ## 参照
 
 - {py:class}`saealib.AcquisitionFunction`
+- {py:class}`saealib.PointwiseAcquisition`
 - {py:class}`saealib.MeanPrediction`
 - {py:class}`saealib.ExpectedImprovement`
 - {py:class}`saealib.BatchExpectedImprovement`

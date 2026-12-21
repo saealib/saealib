@@ -1,8 +1,8 @@
 """Custom Evaluator example: parallel batch evaluation.
 
 Demonstrates how to plug a custom Evaluator into the optimizer via
-``Optimizer.set_evaluator()``. The ``ParallelEvaluator`` below evaluates the
-candidate batch concurrently with a thread pool; swap in a process pool,
+``Optimizer.create_runtime(evaluator=...)``. The ``ParallelEvaluator`` below
+evaluates the candidate batch concurrently with a thread pool; swap in a process pool,
 joblib, or an MPI backend for true parallelism with picklable objectives.
 """
 
@@ -16,9 +16,13 @@ from saealib.execution.evaluator import EvaluationResult, Evaluator
 from saealib import (
     GA,
     CrossoverBLXAlpha,
+    EvaluationResult,
+    Evaluator,
     GaussianKernel,
     IndividualBasedStrategy,
+    KNNObjectiveSet,
     LHSInitializer,
+    LocalSurrogateManager,
     MutationUniform,
     Optimizer,
     Problem,
@@ -47,7 +51,7 @@ class ParallelEvaluator(Evaluator):
 
     def evaluate_batch(self, x: np.ndarray, problem: Problem) -> EvaluationResult:
         """Evaluate every row of ``x`` in parallel, preserving input order."""
-        x = np.atleast_2d(np.asarray(x, dtype=float))
+        x = np.atleast_2d(np.asarray(getattr(x, "array", x), dtype=float))
         n = len(x)
         f = np.empty((n, problem.n_obj), dtype=float)
         g = np.empty((n, problem.n_constraints), dtype=float)
@@ -90,7 +94,6 @@ def main():
     initializer = LHSInitializer(
         n_init_archive=5 * dim,
         n_init_population=4 * dim,
-        seed=seed,
     )
     algorithm = GA(
         crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
@@ -102,16 +105,19 @@ def main():
     surrogate = RBFSurrogate(kernel=GaussianKernel())
     strategy = IndividualBasedStrategy(evaluation_ratio=rsm)
 
-    opt = (
-        Optimizer(problem)
-        .set_initializer(initializer)
-        .set_algorithm(algorithm)
-        .set_termination(termination)
-        .set_surrogate(surrogate, n_neighbors=knn)
-        .set_strategy(strategy)
-        .set_evaluator(ParallelEvaluator(max_workers=4))
+    optimizer = Optimizer(
+        problem,
+        initializer=initializer,
+        algorithm=algorithm,
+        termination=termination,
+        surrogate=LocalSurrogateManager(
+            surrogate, training_set=KNNObjectiveSet(n_neighbors=knn)
+        ),
+        strategy=strategy,
     )
-    opt.run()
+    evaluator = ParallelEvaluator(max_workers=4)
+    with optimizer.create_runtime(seed=seed, evaluator=evaluator) as runtime:
+        runtime.run()
 
 
 if __name__ == "__main__":

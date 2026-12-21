@@ -9,7 +9,7 @@ page_type: tutorial
 Solve multi-objective optimization problems with trade-offs between objectives, using `saealib`.
 
 `minimize()` uses default components based on the number of objectives.
-Use `Optimizer.set_*()` to configure the algorithm, surrogate model, or evaluation strategy individually.
+Use `Optimizer(problem, ...)` to configure the algorithm, surrogate model, comparator, or evaluation strategy individually.
 
 This page covers what's specific to problems with two or more objectives: choosing a comparator and extracting the Pareto front.
 
@@ -45,7 +45,7 @@ Passing a `Problem` instance directly carries over the number of objectives from
 ```python
 from saealib import minimize
 
-result = minimize(problem, max_fe=2000, seed=0)
+result = minimize(problem, max_fe=200, seed=0)
 
 print(result.x.shape)  # (n_pareto, dim)
 print(result.f.shape)  # (n_pareto, n_obj)
@@ -59,15 +59,18 @@ When no solution is feasible, the non-dominated solutions among the minimum-`cv`
 
 ## Configure an Optimizer
 
-With `Optimizer(problem)`, you can configure each component independently.
-`set_*()` returns the same `Optimizer` for chaining, and `run()` or `iterate()` executes the optimization.
+With `Optimizer(problem, ...)`, you configure each component through constructor arguments.
+Omitted components resolve to their defaults when `create_runtime()` prepares the copy.
 
 ```python
-from saealib import Optimizer, Termination, max_fe
+from saealib import Optimizer, max_fe
 
-optimizer = Optimizer(problem, seed=0).set_termination(Termination(max_fe(2000)))
-ctx = optimizer.run()
-pareto_f = ctx.pareto_archive.get_array("f")
+optimizer = Optimizer(problem, termination=max_fe(200))
+with optimizer.create_runtime(seed=0) as runtime:
+    state = runtime.run()
+    result = runtime.result()
+pareto_f = state.pareto_archive.get_array("f")
+print(result.fe, pareto_f.shape)
 ```
 
 Unconfigured components resolve to their defaults.
@@ -88,19 +91,22 @@ If no comparator is set, one is auto-selected based on the number of objectives 
 | `NSGA3Comparator` | Diversity maintenance via reference points. Requires `reference_points` |
 | `RNSGA2Comparator` | Concentrates solutions near specified reference points. Requires `reference_points` |
 
-Set the comparator on the `Optimizer` with `Optimizer.set_comparator()`.
-An explicitly set comparator takes precedence over the default, and the comparator is recorded on the run state as `ctx.comparator`.
+Pass the comparator to `Optimizer(problem, comparator=...)`.
+An explicitly passed comparator takes precedence over the default, and the comparator is available on the run state as `state.comparator`.
 
 ```python
-from saealib import Optimizer, Termination, max_fe
+from saealib import Optimizer, max_fe
 from saealib.comparators import HypervolumeComparator
 
-optimizer = (
-    Optimizer(problem, seed=0)
-    .set_comparator(HypervolumeComparator())
-    .set_termination(Termination(max_fe(2000)))
+optimizer = Optimizer(
+    problem,
+    comparator=HypervolumeComparator(),
+    termination=max_fe(200),
 )
-ctx = optimizer.run()
+with optimizer.create_runtime(seed=0) as runtime:
+    state = runtime.run()
+    result = runtime.result()
+print(state.comparator is not None, result.fe)
 ```
 
 `Problem(comparator=...)` still works but is deprecated; it emits a `DeprecationWarning` and the value is adopted as the optimizer's explicit comparator.

@@ -6,6 +6,8 @@ effect is inherent to this cooperative coevolution mechanism, not a saealib
 bug.
 """
 
+from contextlib import ExitStack
+
 import numpy as np
 
 from saealib import (
@@ -14,7 +16,6 @@ from saealib import (
     LHSInitializer,
     Optimizer,
     Problem,
-    Termination,
     max_fe,
 )
 
@@ -66,12 +67,11 @@ def make_block_optimizer(
     shared: SharedVector, coordinates: tuple[int, ...], seed: int
 ) -> Optimizer:
     """Build one optimizer for a disjoint coordinate block."""
-    return (
-        Optimizer(make_block_problem(shared, coordinates), seed=seed)
-        .set_initializer(LHSInitializer(4, len(coordinates), seed))
-        .set_algorithm(PSO())
-        .set_strategy(DirectStrategy(n_offspring=4))
-        .set_termination(Termination(max_fe(EVALUATION_BUDGET)))
+    return Optimizer(
+        make_block_problem(shared, coordinates),
+        initializer=LHSInitializer(4, len(coordinates), seed),
+        strategy=DirectStrategy(n_offspring=4, algorithm=PSO()),
+        termination=max_fe(EVALUATION_BUDGET),
     )
 
 
@@ -88,7 +88,12 @@ def main():
         make_block_optimizer(shared, block, 11 + i)
         for i, block in enumerate(COORDINATE_BLOCKS)
     ]
-    generators = [optimizer.iterate() for optimizer in optimizers]
+    stack = ExitStack()
+    runtimes = [
+        stack.enter_context(optimizer.create_runtime(seed=11 + i))
+        for i, optimizer in enumerate(optimizers)
+    ]
+    generators = [runtime.iterate() for runtime in runtimes]
     states = [next(generator) for generator in generators]
     live = [True] * len(generators)
     trace = [sphere_value(shared.values)]
@@ -105,6 +110,7 @@ def main():
             shared.replace(COORDINATE_BLOCKS[i], best_candidate(states[i]))
             trace.append(sphere_value(shared.values))
 
+    stack.close()
     return shared, states, trace
 
 

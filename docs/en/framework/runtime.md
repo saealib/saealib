@@ -6,75 +6,90 @@ page_type: concept
 
 # Runtime
 
-The runtime receives a compiled plan and state, then advances execution to an observable state boundary.
-The compiler that builds a plan and the runtime that advances it have separate responsibilities.
+`Optimizer.create_runtime()` prepares a run and returns a `Runtime`.
+The runtime advances the optimization one step at a time and exposes the published observation, callbacks, and result.
 
-## ExecutionRuntime's role
+## Runtime's role
 
-`ExecutionRuntime` connects an `ExecutablePlan` to an execution position and state, and orders `StatePatch` values, events, and waits.
-Contract compatibility and service resolution belong to the Compiler; the Runtime does not repair an unverified Graph.
-`RuntimeSession` owns the current state and execution position, while `StateStore` owns persistent values.
+`Runtime` owns the executing copy of the optimizer, the evaluation ledger, the published `OptimizationState`, and the callback manager.
+It drives a component tree: the root optimizer holds a strategy, initializer, termination, comparator and child components; the runtime calls the role methods, evaluates proposals through the selected evaluator, and publishes an observation at every boundary.
 
-## ExecutablePlan and ExecutionRuntime
+A `Runtime` does not evaluate anything until `step()`, `iterate()`, or `run()` asks it to advance.
+Use it as a context manager so resources and bindings are closed:
 
-`ExecutablePlan` is a verified representation of a `ComponentGraph` that carries required runtime capabilities and diagnostics.
-`ExecutionRuntime` is the protocol for initializing a plan, advancing state by one step, and handling requests such as completion or recompilation.
-The runtime applies `StatePatch` values, events, and commands from node results in order.
+```python
+import numpy as np
+from saealib import GenerationEndEvent, LHSInitializer, Optimizer, Problem, max_fe
 
-## RuntimeSession and RuntimeStep
+problem = Problem(
+    lambda x: float(np.sum(np.asarray(x) ** 2)),
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+)
+optimizer = Optimizer(
+    problem,
+    initializer=LHSInitializer(8, 4),
+    termination=max_fe(20),
+)
+seen = []
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.callbacks.register(GenerationEndEvent, lambda event: seen.append(event.ctx.gen))
+    runtime.run()
+    result = runtime.result()
+print(result.fe, len(seen) > 0)
+```
 
-`RuntimeSession` is a resumable session containing the plan, current state, execution position, and completion status.
-`RuntimeStep` is the result of one advance operation and returns the next session, state, and observability.
-This separation lets checkpoints and asynchronous-evaluation waits use the same execution model.
+## Step, iterate, run, and result
 
-Only a boundary where StatePatches have been applied, events delivered, and commands processed is exposed as the next step.
-
-| Value | Information held |
+| Call | What it does |
 |---|---|
-| `RuntimeSession` | `ExecutablePlan`, current `OptimizationState`, execution position, completion status, and the structured-region frame |
-| `RuntimeStep` | Updated state, executed nodes, `NodeResult`, wait status, and the next session |
+| `runtime.step()` | Advances one step and returns a `StepStatus`: `ADVANCED`, `WAITING`, or `FINISHED`. |
+| `runtime.iterate()` | Yields the `OptimizationState` observation of every advancing publication until the run ends. |
+| `runtime.run()` | Drives the run to its end and returns its last observation. |
+| `runtime.result()` | Returns the current `Result` of the outermost optimization or another long-lived optimization given by argument. |
+| `runtime.close()` | Releases the run's resources and bindings. The context manager calls it. |
 
-`ExecutionRuntime.initialize(plan, state)` creates a session, and `advance(session)` returns one `RuntimeStep`.
-Applications use the step's `finished`, `observable`, and `session` fields to choose the next operation or resume position.
-
-## PipelineRuntime and asynchronous waiting
-
-`PipelineRuntime` executes an ordinary pipeline in order, while `AsyncPipelineRuntime` handles wait states for submitting and collecting asynchronous evaluations.
-Because a submitted asynchronous request may not complete immediately, the runtime retains its state and returns to the next poll.
-When evaluation completes, it applies the resulting update as a patch before resuming later stages.
-
-`RuntimeSession` retains this wait position, and `RuntimeStep` reports whether progress occurred and returns the next session.
-`AsyncEvaluator` and the scheduler implement asynchronous evaluation; `AsyncPipelineRuntime` connects them to the plan's execution boundary.
-
-### Runner
-
-`Runner` obtains a plan and initial state from `Optimizer`, iterates the runtime, and exposes only state boundaries as a thin internal implementation.
-Treat it as an internal component for driving the execution runtime, not as a stable configuration API for applications.
-For ordinary use, call `minimize()`, `maximize()`, `Optimizer.run()`, or `Optimizer.iterate()`.
+`runtime.optimizer` is the run's prepared copy of the optimizer. `runtime.callbacks` is the run's `CallbackManager`. `runtime.histories` returns the recorded histories of the run.
 
 ## Construction time and use time
 
-`ExecutionRuntime.initialize(plan, state)` creates a session, and `advance(session)` returns one `RuntimeStep`.
-`RuntimeSession` is an immutable execution snapshot; the Runtime makes the resume position explicit by returning the next session.
+`Optimizer.create_runtime(seed=..., evaluator=..., history_channels=..., on_rejection=...)` copies the optimizer, fills omitted components from the bundled composition and strategy defaults, binds `rng` and `problem`, and validates the configuration.
+The original optimizer is not modified by the run. A seed belongs to the run; pass the same seed to `create_runtime` (or to `minimize`/`maximize`) to reproduce a run.
 
-## Invariants and diagnostics
+`Optimizer.validate()` returns formatted ERROR findings for a prepared copy; `Optimizer.diagnose()` returns every diagnostic severity; `Optimizer.describe()` lists the prepared component tree with positions, classes, and parents.
 
-The Runtime verifies that the environment provides the capabilities required by the plan, that `NodeResult` StatePatches stay within declared state effects, and that a waiting request is not applied twice.
-ERROR-level plan diagnostics, undeclared state writes, invalid execution positions, and uncollectable asynchronous requests stop execution and are reported as Diagnostics or failure results. INFO and WARNING plan diagnostics do not stop execution.
-Missing runtime capabilities become the Compiler diagnostic `missing_runtime_capability`.
+## Changing configuration at runtime
 
-## Extension points
+Changes made while a run is active are applied at the next commit point, after the current step completes and before the next proposal:
 
-When adding an execution capability or wait state, define the `execution` contract in `ComponentContract` together with the `RuntimeSession` transition.
-When integrating an existing Stage, connect its `OptimizationState` boundary through an adapter and keep it distinct from a graph-native Component's `StateView` boundary.
+- `runtime.request(SetParameter(position, name, value))` queues a parameter write.
+- `runtime.request(ReplaceComponent(position, component, transition=None))` queues a structural replacement. A `Transition` can stage population, archive, or Pareto-archive column changes and request true evaluation of population rows with `EvaluateRequest`.
+- `runtime.add_controller(controller)` registers a `Controller` whose `decide(state)` returns `SetParameter` and `ReplaceComponent` commands once per committed step. Built-in controllers include `FixedSchedule`, `ThresholdController`, `SmoothedController`, `StagnationController`, and `EpsilonSchedule`.
+- `component.pending.name = value` and `del component.pending.name` hold or cancel a change on a bound component. For the root, use `runtime.optimizer.pending.name`. For a descendant, use a positioned command so the target path is explicit.
+
+A parameter write that no contract declares changes the component's value without republishing the binding version when the component's role reads it directly; a structural replacement publishes a new binding version and fires `ConfigurationCommittedEvent` when the configuration changes.
+A replacement that lacks required population columns can be rejected; use a transition that stages the columns, or add them with `Population.add_columns()`.
+An explicit assignment to a component attribute from outside its role method is refused while the component is bound; use `pending` or a command instead.
+
+## Callbacks and observation
+
+`runtime.callbacks.register(EventType, handler)` receives lifecycle events such as `RunStartEvent`, `RunEndEvent`, `GenerationStartEvent`, `GenerationEndEvent`, `PostEvaluationEvent`, `PostEvaluationRequestEvent`, and `ConfigurationCommittedEvent`.
+Handlers receive an event with `event.ctx`, a read-only observation protocol exposing `archive`, `comparator`, `n_obj`, `gen`, `fe`, `problem`, and `population`.
+Observation fields such as `state.population`, `state.archive`, and `state.pareto_archive` are read-only views; read arrays with `get_array()`.
 
 ## Related pages
 
-See [Compiler](compiler.md) for assembling an execution plan and [OptimizationState](../concepts/observation_and_state/optimization_state.md) for state ownership and updates.
-See [Framework extensions](extensions.md) for extension procedures and the [API reference](../api/index.md) for public import paths for concrete Runtime types.
+See [OptimizationState](../concepts/observation_and_state/optimization_state.md) for observation fields, [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md) for strategy proposals, and [Framework extensions](extensions.md) for extension procedures.
+See the [API reference](../api/index.md) for public import paths.
 
 ## References
 
-- {py:class}`saealib.core.ExecutionRuntime`
-- {py:class}`saealib.core.ExecutablePlan`
-- {py:class}`saealib.core.StatePatch`
+- {py:class}`saealib.Runtime`
+- {py:class}`saealib.Optimizer`
+- {py:class}`saealib.SetParameter`
+- {py:class}`saealib.ReplaceComponent`
+- {py:class}`saealib.Controller`
+- {py:class}`saealib.Transition`

@@ -6,7 +6,6 @@ from saealib import (
     PairwiseComparisonSet,
     PairwiseSurrogateManager,
     SklearnRFCClassificationSurrogate,
-    Termination,
     WinRateAcquisition,
     max_fe,
 )
@@ -24,16 +23,17 @@ def main():
         SklearnRFCClassificationSurrogate(n_estimators=8, random_state=37),
         training_set=PairwiseComparisonSet(),
     )
-    return (
-        Optimizer(problem, seed=37)
-        .set_initializer(LHSInitializer(6, 4, 37))
-        .set_algorithm(PSO())
-        .set_surrogate_manager(manager)
-        .set_acquisition(WinRateAcquisition())
-        .set_strategy(IndividualBasedStrategy(0.5))
-        .set_termination(Termination(max_fe(6)))
-        .run()
+    optimizer = Optimizer(
+        problem,
+        initializer=LHSInitializer(6, 4, 37),
+        algorithm=PSO(),
+        surrogate=manager,
+        acquisition=WinRateAcquisition(),
+        strategy=IndividualBasedStrategy(0.5),
+        termination=max_fe(6),
     )
+    with optimizer.create_runtime(seed=37) as runtime:
+        return runtime.run()
 
 
 if __name__ == "__main__":

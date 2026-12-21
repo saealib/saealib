@@ -6,41 +6,51 @@ page_type: guide
 
 # Extend the framework
 
-Extend the contracts of the framework that inspects and executes components rather than swapping an existing component.
+Extend a run by implementing a component role, a controller, or a transition rather than by changing the runtime.
+This page lists the extension targets and the checks each needs.
 
 ## Extension targets
 
 | Target | Role | Public API |
 |---|---|---|
-| Contract | Declare ports, state, lifecycle, and execution capabilities | `ComponentContract` |
-| SearchSpace | Provide Genome representation, sampling, validation, and space-specific services | `SearchSpace` |
-| Graph | Describe component, data, control, and state relationships | `ComponentGraph` |
-| Compiler rule | Check contract compatibility and transformations | `CompilationRule` |
-| Feedback | Associate candidate IDs with observations | `FeedbackBatch`, `FeedbackBuilder` |
-| Runtime | Advance the plan and manage state patches and waits | `ExecutionRuntime` |
+| Search algorithm | Generate candidates and update the working population | `Algorithm.ask()` / `Algorithm.tell()` |
+| Optimization strategy | Propose candidates, evaluation plans, and feedback handling | `OptimizationStrategy.propose()` / `apply_results()` |
+| Initializer | Produce step-0 candidate rows | `Initializer.initial_candidates()` |
+| Surrogate / manager / acquisition | Predict and score candidates | `Surrogate`, `SurrogateManager`, `AcquisitionFunction` |
+| Operator | Crossover, mutation, selection, repair, or duplicate elimination | `Crossover`, `Mutation`, `ParentSelection`, `SurvivorSelection` |
+| Evaluator | Evaluate a batch of candidates | `Evaluator.evaluate_batch()` |
+| Comparator | Rank a population or compare two points | `Comparator` |
+| Controller | Decide committed-step parameter or component changes | `Controller.decide()` |
+| Transition | Run work and stage columns at a replacement commit point | `Transition.apply()` |
+| SearchSpace | Provide genome representation and services | `SearchSpace` |
 
-For each target, start with the [framework overview](index.md), then read [Component](component.md), [ComponentContract](contract.md), [Specs](specs.md), [Graph](graph.md), and [Compiler](compiler.md).
-For SearchSpace, Feedback, and Runtime extension boundaries, see [SearchSpace](../concepts/problem_and_ranking/search_space.md), [Feedback](../concepts/observation_and_state/feedback.md), and [Runtime](runtime.md), respectively.
+For each target, start with its concept page and the corresponding API reference under [API reference](../api/index.md).
+For concrete component examples, see [Add a custom component to an existing contract](../tutorials/custom_components.md).
 
-## Implementation principles
+## Component rules
 
-Do not let a component access state or services that its contract does not declare.
-Return state updates as `StatePatch` values and delegate their application to the Runtime.
-Register representation and semantic conversions as explicit adapters and do not bypass port-compatibility checks.
-Keep compilation-time checks separate from execution-time processing.
+A component subclasses `Component` and keeps configuration in ordinary attributes.
+`rng` and `problem` are supplied by the bound run and cannot be assigned or declared.
+A setting that may change during a run must be declared with `@runtime_parameters(...)`; a multi-value update uses `@updates(...)`.
+Return a new `Proposal` from `OptimizationStrategy.propose()` and update the working `Population` in `OptimizationStrategy.apply_results()` or `Algorithm.tell()`.
+Do not keep a reference to a published collection across steps: use the working collection passed to the role method.
 
-## Public API boundary
+## Controllers and transitions
 
-Obtain the public vocabulary for framework extensions from the `saealib.core`, `saealib.space`, `saealib.execution`, and `saealib.policies` facades.
-Do not present individual implementation modules or internal Runtime classes as extension APIs for general users.
-Check the release-specific API reference for public import paths for the Compiler and Compiler rules.
+A `Controller.decide(state)` runs once per committed step and returns commands such as `SetParameter(position, name, value)` or `ReplaceComponent(position, component, transition)`.
+Use positions shown by `Optimizer.describe()`, such as `"strategy.algorithm.crossover"`.
+
+A `Transition.apply(tctx)` can stage column additions or drops on `tctx.population`, `tctx.archive`, and `tctx.pareto_archive` with `add_columns()` / `drop_columns()`, and can yield `EvaluateRequest(candidate_ids)` to evaluate population rows at the commit point.
+The runtime returns an `EvaluationOutcome` into the generator.
+Use `Transition.from_function(fn)` for a plain function and `Chain(*parts)` or `chain(*parts)` to combine transitions.
 
 ## Verification checklist
 
-For every new extension, verify at least the following:
+For every extension, verify at least the following:
 
-- Contract inputs and outputs match actual Graph connections.
-- The component reads and writes no StateKey other than those it declares.
-- Each Observation subject resolves to a valid candidate or proposal relation and satisfies the consumer's declared ordering/completion contract. Verification does not depend on source position.
-- State boundaries remain intact for synchronous evaluation, asynchronous evaluation, and checkpoint resumption.
-- The public API for ordinary users does not depend on framework-internal types.
+- The component inherits the right base class and preserves the role method signature, including required keyword arguments.
+- Runtime changes use `pending`, `runtime.request`, or a controller; direct external writes are refused while bound.
+- The component returns the documented shapes and does not mutate published collections.
+- A replacement transition stages required columns and leaves a rejected change published as it was.
+- Iteration, asynchronous evaluation, and `Runtime` context closing leave no open resources.
+- Public imports come from the root package or a public namespace, not a private `_` module.

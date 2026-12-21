@@ -57,7 +57,9 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 
 ### GA：混合変数問題
 
-設計変数に整数変数とカテゴリ変数が混在する問題では、`GA`は連続変数用の`crossover`/`mutation`に加えて、型ごとの演算子を使います。`integer_crossover`/`integer_mutation`/`categorical_crossover`/`categorical_mutation`を省略すると、それぞれ`CrossoverIntegerSBX`/`MutationIntegerUniform`/`CrossoverCategorical`/`MutationCategorical`が自動的に設定されます。自動設定された演算子の確率パラメータ（`prob`/`prob_var`）は、`GA`の構築時に連続変数用の`crossover`/`mutation`からコピーされます。構築後に連続変数用の確率を直接または`SetParameter`で変更しても、自動設定された演算子には反映されません。型ごとの確率を個別に制御する場合は、その演算子を明示的に渡してください。
+設計変数に整数変数とカテゴリ変数が混在する問題では、`GA`は連続変数用の`crossover`/`mutation`に加えて、型ごとの演算子を使います。`integer_crossover`/`integer_mutation`/`categorical_crossover`/`categorical_mutation`を省略すると、それぞれ`CrossoverIntegerSBX`/`MutationIntegerUniform`/`CrossoverCategorical`/`MutationCategorical`が自動的に設定されます。`GA`は構築時に、整数・カテゴリ用の既定の交叉演算子に`crossover.prob`を、突然変異演算子に`mutation.prob_var`をコピーします。`mutation.prob`はコピーしません。構築後に基準値を直接または`SetParameter`で変更しても、コピー済みの属性は変わりません。
+
+交叉を行うかどうかは、親の組ごとに、全型に共通の現在の`crossover.prob`で決まります。組み込みの整数・カテゴリ用交叉演算子に別の`prob`を指定しても、この判定は変わりません。型ごとの突然変異確率や整数交叉の`prob_var`を設定するには、対応する演算子を明示的に渡してください。
 
 型ごとに設定する演算子でも、`n_children`/`n_parents`は連続変数用の`crossover`と一致しなければなりません。一致しない場合は`ConfigurationError`を送出します。これは、`GA`が親個体を変数型ごとの列に分割し、対応する列にだけ各演算子を適用してから、結果を1つの個体に再構成するためです。この実装では、型によって子個体数と親個体数を変えられません。既定のバッチモードでは、各型専用演算子のバッチメソッドをその列に対して呼び出します。`variation_execution="sequential"`ではペア単位・個体単位の振り分けを使い、乱数列を維持します。
 

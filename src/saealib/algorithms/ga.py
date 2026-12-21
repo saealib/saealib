@@ -627,27 +627,32 @@ class GA(Algorithm):
             mode to preserve it.
         integer_crossover : Crossover, optional
             Crossover operator for integer dimensions.
-            Defaults to ``CrossoverIntegerSBX`` with the rate copied from
-            *crossover* when the ``GA`` is constructed.
+            Defaults to ``CrossoverIntegerSBX`` with
+            ``crossover.prob`` copied at construction.
         integer_mutation : Mutation, optional
             Mutation operator for integer dimensions.
-            Defaults to ``MutationIntegerUniform`` with the rate copied from
-            *mutation* when the ``GA`` is constructed.
+            Defaults to ``MutationIntegerUniform`` with
+            ``mutation.prob_var`` copied at construction.
         categorical_crossover : Crossover, optional
             Crossover operator for categorical dimensions.
-            Defaults to ``CrossoverCategorical`` with the rate copied from
-            *crossover* when the ``GA`` is constructed.
+            Defaults to ``CrossoverCategorical`` with
+            ``crossover.prob`` copied at construction.
         categorical_mutation : Mutation, optional
             Mutation operator for categorical dimensions.
-            Defaults to ``MutationCategorical`` with the rate copied from
-            *mutation* when the ``GA`` is constructed.
+            Defaults to ``MutationCategorical`` with
+            ``mutation.prob_var`` copied at construction.
 
         Notes
         -----
-        The default per-type operators do not track later changes to the
-        ``crossover`` or ``mutation`` probability, whether assigned directly
-        or through ``SetParameter``. Pass the per-type operators explicitly to
-        control those probabilities independently.
+        The default integer and categorical mutations copy only
+        ``mutation.prob_var``. Later assignments and ``SetParameter`` calls
+        leave the copied attributes unchanged.
+
+        For each parent pair, ``GA`` uses the current ``crossover.prob`` to
+        decide whether to cross over all variable types together. The
+        built-in integer and categorical crossovers ignore their own
+        ``prob`` for this decision. Pass explicit operators to set per-type
+        mutation rates or the integer crossover's ``prob_var``.
         """
         super().__init__()
         self.crossover = crossover

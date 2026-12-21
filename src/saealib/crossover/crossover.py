@@ -775,9 +775,10 @@ class CrossoverIntegerSBX(Crossover):
     def prob(self) -> float:
         """Return the stored probability or the followed crossover's value."""
         followed = self.__dict__.get("_followed")
+        fallback = self.__dict__.get("prob", 1.0)
         if followed is not None:
-            return followed.get()
-        return self.__dict__.get("prob", 1.0)
+            return followed.get(fallback)
+        return fallback
 
     @prob.setter
     def prob(self, value: float) -> None:
@@ -914,9 +915,10 @@ class CrossoverCategorical(Crossover):
     def prob(self) -> float:
         """Return the stored probability or the followed crossover's value."""
         followed = self.__dict__.get("_followed")
+        fallback = self.__dict__.get("prob", 1.0)
         if followed is not None:
-            return followed.get()
-        return self.__dict__.get("prob", 1.0)
+            return followed.get(fallback)
+        return fallback
 
     @prob.setter
     def prob(self, value: float) -> None:

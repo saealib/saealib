@@ -35,7 +35,7 @@ from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._driver import _Runtime
 from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution._ledger import PlannedEvaluation
-from saealib.execution.commit import SetParameter
+from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import (
     Optimizer,
     Progress,
@@ -2364,6 +2364,55 @@ def test_set_parameter_updates_default_typed_rates_without_rekeying_streams() ->
         assert bound.categorical_mutation.prob_var == pytest.approx(0.4)
         assert bound.integer_crossover is integer_crossover
         assert runtime.streams.stream(integer_position) is stream
+    finally:
+        runtime.close()
+
+
+def test_replacing_operator_slots_updates_default_typed_rates() -> None:
+    problem = _mixed_problem()
+    ga = GA(
+        crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
+        mutation=MutationUniform(prob_var=0.4),
+        parent_selection=SequentialSelection(),
+        survivor_selection=TruncationSelection(),
+    )
+    strategy = DirectStrategy(n_offspring=3, algorithm=ga)
+    runtime = _driven_runtime(
+        problem, SerialEvaluator(), strategy, initializer=FixedRows(_mixed_rows())
+    )
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        strategy = runtime.optimization.root.strategy
+        assert isinstance(strategy, DirectStrategy)
+        bound = strategy.algorithm
+        tree = runtime.tree
+        integer_crossover = bound.integer_crossover
+        integer_mutation = bound.integer_mutation
+        crossover_position = tree.position_of(bound.crossover)
+        mutation_position = tree.position_of(bound.mutation)
+        integer_crossover_position = tree.position_of(integer_crossover)
+        integer_mutation_position = tree.position_of(integer_mutation)
+        crossover_stream = runtime.streams.stream(integer_crossover_position)
+        mutation_stream = runtime.streams.stream(integer_mutation_position)
+
+        runtime.request(
+            ReplaceComponent(crossover_position, CrossoverBLXAlpha(prob=0.1, alpha=0.4))
+        )
+        runtime.request(
+            ReplaceComponent(mutation_position, MutationUniform(prob_var=0.15))
+        )
+        assert runtime.step() is StepStatus.ADVANCED
+
+        assert bound.crossover.prob == 0.1
+        assert bound.integer_crossover.prob == 0.1
+        assert bound.categorical_crossover.prob == 0.1
+        assert bound.mutation.prob_var == pytest.approx(0.15)
+        assert bound.integer_mutation.prob_var == pytest.approx(0.15)
+        assert bound.categorical_mutation.prob_var == pytest.approx(0.15)
+        assert bound.integer_crossover is integer_crossover
+        assert bound.integer_mutation is integer_mutation
+        assert runtime.streams.stream(integer_crossover_position) is crossover_stream
+        assert runtime.streams.stream(integer_mutation_position) is mutation_stream
     finally:
         runtime.close()
 

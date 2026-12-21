@@ -33,6 +33,7 @@ from saealib import (
 )
 from saealib.acquisition import MeanPrediction, NoveltyAcquisition
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
+from saealib.crossover import CrossoverCategorical, CrossoverIntegerSBX
 from saealib.exceptions import ValidationError
 from saealib.execution import driving
 from saealib.registry import register, to_spec
@@ -739,6 +740,61 @@ def test_explicit_none_components_round_trip(tmp_path: Path) -> None:
     reloaded = driving.Optimizer(problem, **loaded)
     assert to_spec(reloaded) == to_spec(optimizer)
     assert reloaded._omitted_components == set()
+
+
+def test_saved_preset_keeps_default_typed_operators_following(tmp_path: Path) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(problem, strategy=DirectStrategy(algorithm=_ga()))
+    path = save_preset(optimizer, tmp_path / "default_typed.yaml")
+
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    algorithm_params = saved["strategy"]["params"]["algorithm"]["params"]
+    assert not {
+        "integer_crossover",
+        "integer_mutation",
+        "categorical_crossover",
+        "categorical_mutation",
+    } & set(algorithm_params)
+
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    algorithm = reloaded.strategy.algorithm
+    algorithm.crossover.prob = 0.25
+    algorithm.mutation.prob_var = 0.2
+    assert algorithm.integer_crossover.prob == pytest.approx(0.25)
+    assert algorithm.categorical_crossover.prob == pytest.approx(0.25)
+    assert algorithm.integer_mutation.prob_var == pytest.approx(0.2)
+    assert algorithm.categorical_mutation.prob_var == pytest.approx(0.2)
+
+
+def test_saved_preset_keeps_explicit_typed_operators(tmp_path: Path) -> None:
+    problem = _problem()
+    ga = GA(
+        CrossoverBLXAlpha(prob=0.7, alpha=0.4),
+        MutationUniform(prob_var=0.3),
+        SequentialSelection(),
+        TruncationSelection(),
+        integer_crossover=CrossoverIntegerSBX(0.4, eta=10.0),
+        categorical_crossover=CrossoverCategorical(0.3),
+    )
+    optimizer = driving.Optimizer(problem, strategy=DirectStrategy(algorithm=ga))
+    path = save_preset(optimizer, tmp_path / "explicit_typed.yaml")
+
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    algorithm_params = saved["strategy"]["params"]["algorithm"]["params"]
+    assert algorithm_params["integer_crossover"]["params"]["prob"] == (
+        pytest.approx(0.4)
+    )
+    assert algorithm_params["categorical_crossover"]["params"]["prob"] == (
+        pytest.approx(0.3)
+    )
+    assert "integer_mutation" not in algorithm_params
+    assert "categorical_mutation" not in algorithm_params
+
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    algorithm = reloaded.strategy.algorithm
+    algorithm.crossover.prob = 0.1
+    assert algorithm.integer_crossover.prob == pytest.approx(0.4)
+    assert algorithm.categorical_crossover.prob == pytest.approx(0.3)
 
 
 def test_termination_with_multiple_conditions_round_trips(tmp_path: Path) -> None:

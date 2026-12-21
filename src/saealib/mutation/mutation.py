@@ -663,9 +663,10 @@ class _MutationDiscreteUniform(Mutation):
     def prob_var(self) -> float | None:
         """Return the stored rate or the followed mutation's rate."""
         followed = self.__dict__.get("_followed")
+        fallback = self.__dict__.get("prob_var")
         if followed is not None:
-            return followed.get()
-        return self.__dict__.get("prob_var", None)
+            return followed.get(fallback)
+        return fallback
 
     @prob_var.setter
     def prob_var(self, value: float | None) -> None:

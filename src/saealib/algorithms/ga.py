@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import copy
 import math
-import weakref
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -44,46 +42,38 @@ if TYPE_CHECKING:
 
 
 class _FollowedValue:
-    """Read one attribute of another component without placing that component."""
+    """Read one rate attribute from a slot of the owning component."""
 
-    __slots__ = ("_attribute", "_source")
+    __slots__ = ("_attribute", "_owner", "_slot")
 
-    def __init__(self, source: Any, attribute: str) -> None:
-        self._source = weakref.ref(source)
+    def __init__(self, owner: Any, slot: str, attribute: str) -> None:
+        self._owner = owner
+        self._slot = slot
         self._attribute = attribute
 
-    def get(self) -> Any:
-        """Return the current value of the followed attribute."""
-        source = self._source()
-        if source is None:
-            raise ConfigurationError(
-                "the component whose value is followed is no longer available"
-            )
-        return getattr(source, self._attribute)
+    def get(self, fallback: Any) -> Any:
+        """Return the current value of the followed attribute or ``fallback``."""
+        source = getattr(self._owner, self._slot, None)
+        return getattr(source, self._attribute, fallback)
 
-    def __copy__(self) -> _FollowedValue:
-        return type(self)(self._source(), self._attribute)
+    def is_default(self, owner: Any, operator: Any) -> bool:
+        """Return whether this operator still has its other initial settings."""
+        from saealib.component.config import _construction_of
 
-    def __deepcopy__(self, memo: dict[int, Any]) -> _FollowedValue:
-        source = self._source()
-        if source is None:
-            raise ConfigurationError(
-                "the component whose value is followed is no longer available"
-            )
-        return type(self)(copy.deepcopy(source, memo), self._attribute)
-
-    def __reduce__(self) -> tuple[Any, tuple[Any, str]]:
-        source = self._source()
-        if source is None:
-            raise ConfigurationError(
-                "the component whose value is followed is no longer available"
-            )
-        return (_restore_followed_value, (source, self._attribute))
+        if self._owner is not owner:
+            return False
+        record = _construction_of(operator)
+        return record is not None and all(
+            argument.name == self._attribute
+            or getattr(operator, argument.name, None) == argument.value
+            for argument in record.arguments
+        )
 
 
-def _restore_followed_value(source: Any, attribute: str) -> _FollowedValue:
-    """Rebuild one followed-value link from a pickle."""
-    return _FollowedValue(source, attribute)
+def _follow_rate(operator: Any, owner: GA, slot: str, attribute: str) -> Any:
+    """Link a default operator to the rate in the current slot."""
+    operator._followed = _FollowedValue(owner, slot, attribute)
+    return operator
 
 
 def _resolve_variation_execution(
@@ -695,24 +685,20 @@ class GA(Algorithm):
         _cr = getattr(crossover, "prob", 1.0)
         _pv = getattr(mutation, "prob_var", None)
         if integer_crossover is None:
-            integer_crossover = CrossoverIntegerSBX(_cr, eta=20.0)
-            object.__setattr__(
-                integer_crossover, "_followed", _FollowedValue(crossover, "prob")
+            integer_crossover = _follow_rate(
+                CrossoverIntegerSBX(_cr, eta=20.0), self, "crossover", "prob"
             )
         if integer_mutation is None:
-            integer_mutation = MutationIntegerUniform(prob_var=_pv)
-            object.__setattr__(
-                integer_mutation, "_followed", _FollowedValue(mutation, "prob_var")
+            integer_mutation = _follow_rate(
+                MutationIntegerUniform(prob_var=_pv), self, "mutation", "prob_var"
             )
         if categorical_crossover is None:
-            categorical_crossover = CrossoverCategorical(_cr)
-            object.__setattr__(
-                categorical_crossover, "_followed", _FollowedValue(crossover, "prob")
+            categorical_crossover = _follow_rate(
+                CrossoverCategorical(_cr), self, "crossover", "prob"
             )
         if categorical_mutation is None:
-            categorical_mutation = MutationCategorical(prob_var=_pv)
-            object.__setattr__(
-                categorical_mutation, "_followed", _FollowedValue(mutation, "prob_var")
+            categorical_mutation = _follow_rate(
+                MutationCategorical(prob_var=_pv), self, "mutation", "prob_var"
             )
         self.integer_crossover = integer_crossover
         self.integer_mutation = integer_mutation
@@ -722,6 +708,12 @@ class GA(Algorithm):
         _require_typed_crossover(
             self.crossover, self.integer_crossover, self.categorical_crossover
         )
+
+    def _registry_skip_parameter(self, name: str) -> bool:
+        """Omit a typed operator parameter while it is a linked GA default."""
+        operator = getattr(self, name, None)
+        link = getattr(operator, "_followed", None)
+        return isinstance(link, _FollowedValue) and link.is_default(self, operator)
 
     _representation_requirement = RepresentationSpec(kind="vector")
 

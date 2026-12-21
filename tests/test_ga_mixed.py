@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+
 import numpy as np
 import pytest
 from _algorithm_boundary import ask as algorithm_ask
@@ -29,6 +31,7 @@ from saealib.algorithms.ga import (
     _route_crossover,
     _route_mutation,
 )
+from saealib.component import build_tree, capture_configuration
 from saealib.crossover import (
     CrossoverCategorical,
     CrossoverIntegerSBX,
@@ -41,6 +44,7 @@ from saealib.mutation import (
     MutationPolynomial,
     MutationUniform,
 )
+from saealib.registry import build, to_spec
 from saealib.selection import (
     TournamentSelection,
     TruncationSelection,
@@ -194,6 +198,69 @@ class TestGADefaults:
         partial.crossover.prob = 0.25
         assert partial.integer_crossover.prob == pytest.approx(0.4)
         assert partial.categorical_crossover.prob == pytest.approx(0.25)
+
+    def test_default_typed_operators_follow_replaced_slots(self):
+        ga = _make_ga()
+        ga.crossover = CrossoverSBX(0.25, eta=10.0)
+        ga.mutation = MutationUniform(prob_var=0.35)
+
+        assert ga.integer_crossover.prob == pytest.approx(0.25)
+        assert ga.categorical_crossover.prob == pytest.approx(0.25)
+        assert ga.integer_mutation.prob_var == pytest.approx(0.35)
+        assert ga.categorical_mutation.prob_var == pytest.approx(0.35)
+
+    def test_a_copied_default_typed_operator_keeps_reading_its_rate(self):
+        ga = _make_ga()
+        ga.crossover.prob = 0.25
+        ga.mutation.prob_var = 0.2
+
+        for operator in (ga.integer_crossover, ga.categorical_crossover):
+            assert copy.deepcopy(operator).prob == pytest.approx(0.25)
+        for operator in (ga.integer_mutation, ga.categorical_mutation):
+            assert copy.deepcopy(operator).prob_var == pytest.approx(0.2)
+
+    def test_default_typed_operators_are_omitted_from_specs(self):
+        ga = _make_ga()
+        spec = to_spec(ga)
+        assert not {
+            "integer_crossover",
+            "integer_mutation",
+            "categorical_crossover",
+            "categorical_mutation",
+        } & set(spec["params"])
+
+        rebuilt = build(spec)
+        rebuilt.crossover.prob = 0.25
+        rebuilt.mutation.prob_var = 0.2
+        assert rebuilt.integer_crossover.prob == pytest.approx(0.25)
+        assert rebuilt.categorical_crossover.prob == pytest.approx(0.25)
+        assert rebuilt.integer_mutation.prob_var == pytest.approx(0.2)
+        assert rebuilt.categorical_mutation.prob_var == pytest.approx(0.2)
+        assert capture_configuration(build_tree(ga)).unverified == ()
+
+    def test_explicit_typed_operators_and_rate_overrides_are_serialized(self):
+        explicit = _make_ga(integer_crossover=CrossoverIntegerSBX(0.4, eta=10.0))
+        explicit_spec = to_spec(explicit)
+        assert explicit_spec["params"]["integer_crossover"]["params"]["prob"] == (
+            pytest.approx(0.4)
+        )
+        assert "categorical_crossover" not in explicit_spec["params"]
+
+        overridden = _make_ga()
+        overridden.integer_crossover.prob = 0.3
+        overridden.crossover.prob = 0.9
+        assert overridden.integer_crossover.prob == pytest.approx(0.3)
+        overridden_spec = to_spec(overridden)
+        assert overridden_spec["params"]["integer_crossover"]["params"]["prob"] == (
+            pytest.approx(0.3)
+        )
+
+        mutated = _make_ga()
+        mutated.integer_mutation.prob = 0.6
+        mutated_spec = to_spec(mutated)
+        assert mutated_spec["params"]["integer_mutation"]["params"]["prob"] == (
+            pytest.approx(0.6)
+        )
 
     def test_custom_integer_crossover(self):
         custom = CrossoverIntegerSBX(0.5, eta=5.0)

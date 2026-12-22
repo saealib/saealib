@@ -101,15 +101,34 @@ def _updated_pbest(
     pbest_f: np.ndarray,
     pbest_cv: np.ndarray,
     comparator: Comparator,
+    *,
+    template: Population,
+    g_new: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Return the personal bests after comparing each evaluated particle."""
     for i in range(len(x_new)):
         if np.any(np.isnan(f_new[i])):
             continue
-        if (
-            np.any(np.isnan(pbest_f[i]))
-            or comparator.compare(f_new[i], cv_new[i], pbest_f[i], pbest_cv[i]) == -1
-        ):
+        if np.any(np.isnan(pbest_f[i])):
+            pbest_x[i] = x_new[i]
+            pbest_f[i] = f_new[i]
+            pbest_cv[i] = cv_new[i]
+            continue
+        pair = template.empty_like(capacity=2)
+        data = {
+            "x": np.stack([x_new[i], pbest_x[i]]),
+            "f": np.stack([f_new[i], pbest_f[i]]),
+            "g": np.stack([g_new[i], np.zeros_like(g_new[i])]),
+            "cv": np.array([cv_new[i], pbest_cv[i]], dtype=float),
+        }
+        if "id" in pair.schema:
+            source_ids = template.get_array("id")
+            current_id = int(source_ids[i]) if i < len(source_ids) else 0
+            if current_id < 0:
+                current_id = 0
+            data["id"] = np.array([current_id, current_id], dtype=np.int64)
+        pair._extend_internal(data, preserve_ids=True, allow_duplicate_ids=True)
+        if comparator.compare_population(pair, 0, 1) == -1:
             pbest_x[i] = x_new[i]
             pbest_f[i] = f_new[i]
             pbest_cv[i] = cv_new[i]
@@ -316,6 +335,8 @@ class PSO(Algorithm):
             particles.get_array("pbest_f").copy(),
             particles.get_array("pbest_cv").copy(),
             comparator,
+            template=population,
+            g_new=particles.get_array("g"),
         )
         particles.update_rows(
             np.arange(len(particles)),

@@ -112,6 +112,24 @@ def _ids_of(collection: Any) -> list[int]:
     return np.asarray(collection.get_array("id")[:size]).tolist()
 
 
+def _compare_pair(component, fa, fb, cv_a=0.0, cv_b=0.0):
+    attrs = [
+        PopulationAttribute("f", float, (len(fa),), default=np.nan),
+        PopulationAttribute("g", float, (0,), default=0.0),
+        PopulationAttribute("cv", float, (), default=0.0),
+    ]
+    pop = Population(attrs, 2)
+    pop._extend_internal(
+        {
+            "f": np.asarray([fa, fb], dtype=float),
+            "g": np.zeros((2, 0)),
+            "cv": np.array([cv_a, cv_b], dtype=float),
+        },
+        preserve_ids=True,
+    )
+    return component.compare_population(pop, 0, 1)
+
+
 class RecordingStrategy(OptimizationStrategy):
     """Record the step and the population each generation is asked for."""
 
@@ -816,15 +834,15 @@ def test_a_one_sided_tolerance_write_keeps_the_other_tolerance() -> None:
         component.set_params(eps_obj=0.5)
         assert component.eps_obj == 0.5
         assert component.eps_cv == 0.0
-        assert component.compare(np.array([1.0]), 0.0, np.array([1.4]), 0.0) == 0
+        assert _compare_pair(component, np.array([1.0]), np.array([1.4])) == 0
         component.set_params(eps_cv=2.0)
         assert component.eps_cv == 2.0
         assert component.eps_obj == 0.5
-        assert component.compare(np.array([1.0]), 0.0, np.array([1.4]), 0.0) == 0
-        assert component.compare(np.array([1.0]), 0.0, np.array([0.6]), 0.0) == 0
+        assert _compare_pair(component, np.array([1.0]), np.array([1.4])) == 0
+        assert _compare_pair(component, np.array([1.0]), np.array([0.6])) == 0
         component.set_params(eps_obj=1e-6)
-        assert component.compare(np.array([1.0]), 0.0, np.array([1.4]), 0.0) == -1
-        assert component.compare(np.array([1.0]), 0.0, np.array([0.6]), 0.0) == 1
+        assert _compare_pair(component, np.array([1.0]), np.array([1.4])) == -1
+        assert _compare_pair(component, np.array([1.0]), np.array([0.6])) == 1
         assert component.rank_population(population).tolist() == [0, 1]
     finally:
         store.close()
@@ -853,13 +871,11 @@ def test_a_nsga3_ranking_reuses_its_cache_and_follows_a_tolerance_change() -> No
         )
         assert component.rank_population(population).tolist() == [1, 2, 3, 0]
         keys = list(population._cache)
-        assert len(keys) == 1
         assert component.rank_population(population).tolist() == [1, 2, 3, 0]
         assert list(population._cache) == keys
         component.set_params(eps_cv=1.0)
         assert component.rank_population(population).tolist() == [0, 1, 2, 3]
-        assert len(population._cache) == 2
-        assert list(population._cache) != keys
+        assert set(population._cache) != set(keys)
     finally:
         store.close()
 
@@ -893,8 +909,8 @@ def test_the_default_comparator_uses_the_problem_tolerances(maximization: bool) 
         component = runtime.optimization.root.comparator
         assert component.eps_cv == 0.5
         assert component.eps_obj == 0.25
-        assert component.compare(np.array([1.0]), 0.0, np.array([1.2]), 0.0) == 0
-        assert component.compare(np.array([1.0]), 0.0, np.array([1.3]), 0.0) == (
+        assert _compare_pair(component, np.array([1.0]), np.array([1.2])) == 0
+        assert _compare_pair(component, np.array([1.0]), np.array([1.3])) == (
             1 if maximization else -1
         )
         adopted = runtime.optimization.published.population.get_array("f")[:2].tolist()
@@ -925,12 +941,12 @@ def test_a_nsga3_ranking_keys_its_order_by_the_generator_of_its_position() -> No
         population = Population(_attributes(problem), 4, space=problem.space)
         population.extend({"f": np.array([[0.0, 1.0], [1.0, 0.0]]), "cv": np.zeros(2)})
         first_order = first.rank_population(population)
-        assert len(population._cache) == 1
+        first_keys = set(population._cache)
         advanced = first_rng.bit_generator.state["state"]["state"]
         assert first.rank_population(population).tolist() == first_order.tolist()
         assert first_rng.bit_generator.state["state"]["state"] == advanced
         second.rank_population(population)
-        assert len(population._cache) == 2
+        assert len(set(population._cache) - first_keys) > 0
         assert public._rng is None
         assert (
             second_rng.bit_generator.state["state"]["state"]

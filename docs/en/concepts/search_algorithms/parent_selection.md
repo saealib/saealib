@@ -22,7 +22,7 @@ It returns the indices of `n_pair` groups of parents, each consisting of `n_pare
 | `LinearRankSelection` | None | Selection with a linear rank-based probability derived from rank |
 
 `TournamentSelection` selects the best individual within each tournament by repeating 1-vs-1 comparisons via `comparator.compare_population` {cite}`blickle1996selection`.
-Because `compare_population` is also defined on Comparators that can't use a direct two-point comparison (`compare()`), such as [SPEA2Comparator](../problem_and_ranking/comparators.md) or [HypervolumeComparator](../problem_and_ranking/comparators.md), it works correctly regardless of which `Comparator` it's paired with.
+`compare_population` applies the comparator's constraint rule to the population and compares rows of one tier with the comparator's `compare`, so it works with every `Comparator`, including [SPEA2Comparator](../problem_and_ranking/comparators.md) and [HypervolumeComparator](../problem_and_ranking/comparators.md).
 
 `SequentialSelection` performs no comparison at all, making it the simplest selection scheme, with no notion of selection pressure.
 It can be paired with any `Comparator`.

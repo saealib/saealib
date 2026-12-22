@@ -24,12 +24,15 @@ from saealib.comparators.nds import (
     non_dominated_sort,
     spea2_fitness,
 )
+from saealib.comparators.rules import ConstraintRule, FeasibilityFirst
 
 __all__ = [
     "Comparator",
+    "ConstraintRule",
     "Dominator",
     "EpsilonDominanceComparator",
     "EpsilonDominator",
+    "FeasibilityFirst",
     "HypervolumeComparator",
     "NSGA2Comparator",
     "NSGA3Comparator",

@@ -33,7 +33,13 @@ from saealib.callback import (
     RunStartEvent,
 )
 from saealib.checkpoint import CheckpointCallback
-from saealib.comparators import Comparator, NSGA2Comparator, SingleObjectiveComparator
+from saealib.comparators import (
+    Comparator,
+    ConstraintRule,
+    FeasibilityFirst,
+    NSGA2Comparator,
+    SingleObjectiveComparator,
+)
 from saealib.component.boundary import RoleCallEvent
 from saealib.crossover import Crossover, CrossoverSBX, PostCrossover
 from saealib.diagnostics import Diagnostic, Severity
@@ -200,6 +206,7 @@ __all__ = [
     "ConfigurationError",
     "ConstraintHandler",
     "ConstraintObjectiveSet",
+    "ConstraintRule",
     "ContinuousVariable",
     "Controller",
     "Crossover",
@@ -245,6 +252,7 @@ __all__ = [
     "Event",
     "ExpectedImprovement",
     "FeasibilityClassificationSet",
+    "FeasibilityFirst",
     "FeedbackBuilder",
     "FeedbackResult",
     "FidelityEvaluation",
@@ -498,6 +506,7 @@ _LAZY_EXPORTS: dict[str, str] = {
     "CompositeAcquisition": "saealib.acquisition",
     "CompositeSurrogateManager": "saealib.surrogate",
     "ConstraintObjectiveSet": "saealib.surrogate",
+    "ConstraintRule": "saealib.comparators",
     "Controller": "saealib.controllers",
     "CrossoverBLXAlpha": "saealib.crossover",
     "CrossoverCategorical": "saealib.crossover",
@@ -520,6 +529,7 @@ _LAZY_EXPORTS: dict[str, str] = {
     "FAILED": "saealib._observations",
     "FEATURE": "saealib._observations",
     "FeasibilityClassificationSet": "saealib.surrogate",
+    "FeasibilityFirst": "saealib.comparators",
     "FixedSchedule": "saealib.controllers",
     "GaussianKernel": "saealib.surrogate.rbf_kernels",
     "GenCtrlSwitcher": "saealib.surrogate",

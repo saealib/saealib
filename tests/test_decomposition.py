@@ -46,6 +46,14 @@ def _make_pop(f: np.ndarray, cv: np.ndarray | None = None) -> Population:
     return pop
 
 
+def _compare_pair(comp, fa, fb, cv_a=0.0, cv_b=0.0):
+    pop = _make_pop(
+        np.stack([np.asarray(fa, dtype=float), np.asarray(fb, dtype=float)]),
+        np.array([cv_a, cv_b], dtype=float),
+    )
+    return comp.compare_population(pop, 0, 1)
+
+
 # ===========================================================================
 # uniform_weight_vectors
 # ===========================================================================
@@ -332,13 +340,11 @@ class TestDecompositionComparatorCompare:
         )
 
     def test_better_is_minus_one(self) -> None:
-        # (1,1): score = max(0.5, 0.5) = 0.5
-        # (2,2): score = max(1.0, 1.0) = 1.0  → a better
-        result = self.cmp.compare(np.array([1.0, 1.0]), 0.0, np.array([2.0, 2.0]), 0.0)
+        result = _compare_pair(self.cmp, np.array([1.0, 1.0]), np.array([2.0, 2.0]))
         assert result == -1
 
     def test_worse_is_plus_one(self) -> None:
-        result = self.cmp.compare(np.array([2.0, 2.0]), 0.0, np.array([1.0, 1.0]), 0.0)
+        result = _compare_pair(self.cmp, np.array([2.0, 2.0]), np.array([1.0, 1.0]))
         assert result == 1
 
     def test_equal_within_eps(self) -> None:
@@ -348,46 +354,52 @@ class TestDecompositionComparatorCompare:
             ideal_point=np.zeros(2),
             eps_obj=0.5,
         )
-        # (1,1): 1.0, (1.5, 0.5): 1.0 — exactly equal (within eps)
-        result = cmp.compare(np.array([1.0, 1.0]), 0.0, np.array([1.5, 0.5]), 0.0)
+        result = _compare_pair(cmp, np.array([1.0, 1.0]), np.array([1.5, 0.5]))
         assert result == 0
 
     def test_both_infeasible_lower_cv_wins(self) -> None:
-        result = self.cmp.compare(np.array([0.0, 0.0]), 0.5, np.array([0.0, 0.0]), 1.0)
+        result = _compare_pair(
+            self.cmp,
+            np.array([0.0, 0.0]),
+            np.array([0.0, 0.0]),
+            cv_a=0.5,
+            cv_b=1.0,
+        )
         assert result == -1
 
     def test_feasible_beats_infeasible(self) -> None:
-        result = self.cmp.compare(
-            np.array([10.0, 10.0]), 0.0, np.array([0.0, 0.0]), 1.0
+        result = _compare_pair(
+            self.cmp,
+            np.array([10.0, 10.0]),
+            np.array([0.0, 0.0]),
+            cv_a=0.0,
+            cv_b=1.0,
         )
         assert result == -1
 
     def test_infeasible_loses_to_feasible(self) -> None:
-        result = self.cmp.compare(
-            np.array([0.0, 0.0]), 1.0, np.array([10.0, 10.0]), 0.0
+        result = _compare_pair(
+            self.cmp,
+            np.array([0.0, 0.0]),
+            np.array([10.0, 10.0]),
+            cv_a=1.0,
+            cv_b=0.0,
         )
         assert result == 1
 
     def test_compare_population_consistent(self) -> None:
         f = np.array([[2.0, 0.0], [1.0, 1.0]])
         pop = _make_pop(f)
-        # Tchebycheff w=[0.5,0.5] z=[0,0]: (2,0)->1.0, (1,1)->0.5
         result = self.cmp.compare_population(pop, 0, 1)
-        assert result == 1  # idx 0 is worse
+        assert result == 1
 
-    def test_no_ideal_point_pairwise_min(self) -> None:
-        """When ideal_point=None, compare() uses pair-wise min as approximation."""
+    def test_no_ideal_point_uses_group_minimum(self) -> None:
         cmp = DecompositionComparator(
             TchebycheffDecomposition(),
             weights=np.array([0.5, 0.5]),
             ideal_point=None,
         )
-        fa = np.array([1.0, 3.0])
-        fb = np.array([3.0, 1.0])
-        # z* = min(fa, fb) = [1, 1]
-        # score(fa) = max(0.5*0, 0.5*2) = 1.0
-        # score(fb) = max(0.5*2, 0.5*0) = 1.0 → equal
-        result = cmp.compare(fa, 0.0, fb, 0.0)
+        result = _compare_pair(cmp, np.array([1.0, 3.0]), np.array([3.0, 1.0]))
         assert result == 0
 
 

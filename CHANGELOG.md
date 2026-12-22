@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Comparator contract**: `Comparator` now applies a `constraint_rule` child once per population in its base `sort_population` and `compare_population`, and built-in comparators implement `order(group)` and `compare(group, idx_a, idx_b)` instead of a value-only `compare`; PSO and pairwise learning sets compare rows of one population.
 - **Constraint relaxation and feasibility**: `EpsilonSchedule` writes `schedule(gen)` to the run comparator at commit points. Feasibility reported by `Result`, history, training sets, and `ParetoArchive` comes from the constraint definitions after their own tolerances; equality tolerance defaults to `1e-4` and comparator `eps_cv` defaults to `0.0`.
 - **Component hook signatures**: selection methods take a keyword-only `comparator`; `TrainingSet.build`, `SurrogateManager.fit`/`predict`, `AcquisitionFunction.prepare`/`evaluate`, and `FeedbackBuilder.build` take their documented keyword arguments including `progress` or comparator/population where applicable; `SurrogatePrediction` carries named `PredictionChannel` values with `objective()` as the single-objective constructor.
 - **Checkpoint status**: the current runtime does not support saving or resuming a run; `CheckpointCallback` raises `ConfigurationError`, and `OptimizationState` has no save/load methods.

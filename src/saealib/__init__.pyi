@@ -52,6 +52,7 @@ __all__ = [
     "ConfigurationError",
     "ConstraintHandler",
     "ConstraintObjectiveSet",
+    "ConstraintRule",
     "ContinuousVariable",
     "Controller",
     "Crossover",
@@ -97,6 +98,7 @@ __all__ = [
     "Event",
     "ExpectedImprovement",
     "FeasibilityClassificationSet",
+    "FeasibilityFirst",
     "FeedbackBuilder",
     "FeedbackResult",
     "FidelityEvaluation",
@@ -614,6 +616,9 @@ from saealib.comparators import (
     Comparator as Comparator,
 )
 from saealib.comparators import (
+    ConstraintRule as ConstraintRule,
+)
+from saealib.comparators import (
     Dominator as Dominator,
 )
 from saealib.comparators import (
@@ -621,6 +626,9 @@ from saealib.comparators import (
 )
 from saealib.comparators import (
     EpsilonDominator as EpsilonDominator,
+)
+from saealib.comparators import (
+    FeasibilityFirst as FeasibilityFirst,
 )
 from saealib.comparators import (
     HypervolumeComparator as HypervolumeComparator,

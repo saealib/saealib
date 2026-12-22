@@ -36,7 +36,7 @@ The comparator is an optimizer binding slot, not part of the problem.
 When no comparator is set, `Optimizer` selects one from the number of objectives (`SingleObjectiveComparator` when `n_obj == 1`, `NSGA2Comparator` when `n_obj > 1`) and records that origin as a framework default; a comparator set explicitly always wins.
 The comparator receives the problem's `direction` when it enters the slot if its own `direction` is unset.
 A comparator whose direction, per-objective weights, or reference points do not match the problem's objective count is reported by `Optimizer.validate()` or `Optimizer.diagnose()` with diagnostic codes `direction_length_mismatch`, `objective_count_mismatch`, and `reference_points_dimension_mismatch`.
-During a run every component reads the active comparator through `state.comparator`, so the epsilon threshold a constraint handler writes each generation reaches the same object the search orders solutions with.
+During a run every component reads the active comparator through `state.comparator`. The comparator holds a `constraint_rule` child component that decides the feasibility tiers, so the search orders solutions with the same comparator and rule everywhere.
 
 `Problem(comparator=...)` and `Problem(eps_obj=...)` are deprecated.
 A comparator passed to `Problem` emits a `DeprecationWarning` and is adopted as an explicit optimizer comparator; `eps_obj` only seeds the default comparator's tolerance.
@@ -46,26 +46,28 @@ Islands each keep their own comparator: the default is created per `Optimizer`, 
 
 ## Comparator's role
 
-`Comparator` has four abstract methods, including `__init__` itself.
+`Comparator` implements `sort_population` and `compare_population` in the base class by applying its `constraint_rule` child once per population, caching the `(tier, values)` result, then ordering each tier with `order` and comparing rows of one tier with `compare`.
 
-- **`__init__(weights, eps_cv, eps_obj, direction=None)`**: Holds `weights`/`eps_cv`/`eps_obj`/`direction`
-- **`sort_population(population) -> np.ndarray`**: Returns an index array ordering the entire population from best to worst
-- **`compare_population(population, idx_a, idx_b) -> int`**: Compares two individuals within a population (`-1`: a is better, `1`: b is better, `0`: equal)
-- **`compare(fa, cv_a, fb, cv_b) -> int`**: A lightweight version that compares two points directly from their objective values and constraint violation, without going through `Population`
+- **`__init__(weights, eps_cv, eps_obj, direction=None, constraint_rule=None)`**: holds `weights`/`eps_cv`/`eps_obj`/`direction` and the rule; omitting `constraint_rule` creates `FeasibilityFirst()`
+- **`sort_population(population) -> np.ndarray`**: returns the whole population from best to worst
+- **`compare_population(population, idx_a, idx_b) -> int`**: compares two rows of the population (`-1`: a is better, `1`: b is better, `0`: equal)
+- **`order(group) -> np.ndarray`**: returns the rows of one-tier `group` from best to worst; `group.f` holds the values from the rule
+- **`compare(group, idx_a, idx_b) -> int`**: compares two rows within one tier; the default uses their positions in `order`
+
+A one-row tier does not call `order`. Columns declared by `get_required_attrs` that are computed on a group are written back to the ranked population. A custom comparator that only implements `order` works with every rule; a custom rule only needs `apply(population)` returning `(tier, values)`, with any columns after the first `n_obj` smaller-better.
 
 Having `__init__` be an abstract method is different from other components.
-Subclasses implementing a custom `Comparator` must always call `super().__init__(weights, eps_cv, eps_obj, direction=...)`.
+Subclasses implementing a custom `Comparator` must always call `super().__init__(weights, eps_cv, eps_obj, direction=..., constraint_rule=...)`.
 
 It also provides three concrete methods for population-relative ranking state that must persist across selections rather than being derived fresh from `f`/`cv` each time.
 `get_required_attrs` and `prepare_population` have an empty/no-op default; `rank_population` composes the other two and is not itself a no-op:
 
-- **`get_required_attrs(problem) -> list[PopulationAttribute]`**: Declares the `PopulationAttribute`s the comparator needs `Population`/`Archive` to carry. Empty by default
-- **`prepare_population(population) -> None`**: Freshly recomputes and writes those attributes for the given population. No-op by default
-- **`rank_population(population) -> np.ndarray`**: `prepare_population` followed by `sort_population`. Environmental selection on a freshly merged pool should call this instead of `sort_population` directly, so persisted state is recomputed for the new set before ranking
+- **`get_required_attrs(problem) -> list[PopulationAttribute]`**: declares the `PopulationAttribute`s the comparator needs `Population`/`Archive` to carry. Empty by default
+- **`prepare_population(population) -> None`**: freshly recomputes and writes those attributes for the given population. No-op by default
+- **`rank_population(population) -> np.ndarray`**: `prepare_population` followed by `sort_population`. Environmental selection on a freshly merged pool calls this so persisted state is recomputed for the new set before ranking
 
-A `Comparator` that can derive its full ranking from the population currently being ranked, without needing to carry state across population extraction, needs none of the three — `rank_population` then behaves identically to `sort_population`.
-This covers every built-in comparator except `SPEA2Comparator`: even `NSGA2Comparator`'s crowding distance, which depends on the whole population, is recomputed fresh from whatever `f`/`cv` values the given `Population` currently holds.
-`SPEA2Comparator` is the built-in example where ranking state must survive environmental selection, because mating selection on the next generation's (smaller) population must reuse fitness computed on the earlier merged pool, not recompute it from scratch.
+A `Comparator` that derives its full ranking from the population currently being ranked, without needing to carry state across population extraction, needs none of the three.
+`SPEA2Comparator` is the built-in example where ranking state must survive environmental selection: fitness computed on a tier group is written back to the ranked population and reused by a later smaller population.
 
 ## Built-in Comparators
 
@@ -102,16 +104,11 @@ The sort result is stored in `Population`'s cache (`get_cache`/`set_cache`) unde
 
 ### Population-relative Comparators
 
-`SPEA2Comparator` and `HypervolumeComparator` both raise `NotImplementedError` when `compare()` is called.
-This is because both SPEA2's fitness and exclusive HV contribution are metrics that depend on the entire population, and cannot be computed from just two points.
-This is not a bug but an intentional design, marked by the class attribute `is_population_relative=True`.
+`SPEA2Comparator` and `HypervolumeComparator` compute their ordering from the entire tier group, so `order(group)` and `compare(group, idx_a, idx_b)` use the group passed to them.
+A value-only comparison of two isolated objective/cv tuples is not part of the API; callers that need a pairwise decision (PSO's pbest update, `PairwiseComparisonSet`, `ReferencePointComparisonSet`) place the two rows in one population and call `compare_population()`.
 
-These Comparators can't be used in situations that need a two-point comparison (`compare()`) alone, such as PSO's pbest update or `PairwiseComparisonSet`.
-Use `ParetoComparator` instead in such situations.
-`compare_population()` (comparison via population indices) is defined on both classes, so things like tournament selection work as-is.
-
-`SPEA2Comparator` additionally uses the `get_required_attrs`/`prepare_population` pair described above: `get_required_attrs` declares a persistent `spea2_fitness` attribute, and `prepare_population` recomputes $S(i)$/$R(i)$/$D(i)$/$F(i)$ over the population it's given and writes them there.
-Environmental selection (`TruncationSelection` calling `rank_population`) recomputes fitness fresh over the merged population-and-offspring pool; the individuals that survive truncation carry their fitness values with them, so `compare_population()` calls during the next generation's mating selection reuse the persisted values instead of recomputing over a different-sized set.
+`SPEA2Comparator` uses the `get_required_attrs`/`prepare_population` pair described above: `get_required_attrs` declares a persistent `spea2_fitness` attribute, and `prepare_population` recomputes $S(i)$/$R(i)$/$D(i)$/$F(i)$ per tier and writes it there.
+Environmental selection (`TruncationSelection` calling `rank_population`) recomputes fitness fresh over the merged pool; surviving rows carry their fitness so `compare_population()` during the next generation's mating selection reuses the persisted values.
 
 `HypervolumeComparator`'s HV computation performs O(N) leave-one-out evaluations per front.
 For problems with many objectives, this computational cost grows large.
@@ -138,38 +135,40 @@ See that page for details.
 
 ## Implementing a custom Comparator
 
-If you need a custom ranking scheme, subclass `Comparator` and implement all four abstract methods.
-`__init__` must always call `super().__init__(weights, eps_cv, eps_obj, direction=...)`.
+Subclass `Comparator`, call `super().__init__(...)`, and implement `order(group)`.
+The base class handles the constraint rule, splittings into tiers, sorting and
+`compare_population`; override `compare(group, idx_a, idx_b)` when the pairwise
+result cannot be derived from the order positions.
 
 ```python
 import numpy as np
-from saealib import Comparator
+from saealib.comparators import Comparator
 
 
-class RandomComparator(Comparator):
-    """A simple example that always considers only feasibility."""
+class ReversedObjectiveComparator(Comparator):
+    """Order rows by the negated first objective value."""
 
-    def __init__(self, direction=None, *, eps_cv=0.0, eps_obj=1e-6):
-        super().__init__(np.empty(0), eps_cv, eps_obj, direction=direction)
+    def __init__(self, direction=None, *, eps_obj=1e-6, constraint_rule=None):
+        super().__init__(
+            np.empty(0),
+            0.0,
+            eps_obj,
+            direction=direction,
+            constraint_rule=constraint_rule,
+        )
 
-    def sort_population(self, population):
-        cv = population.get_array("cv")
-        return np.argsort(cv)
+    def order(self, group):
+        values = np.asarray(group.get_array("f"), dtype=float)
+        return np.argsort(-values[:, 0], kind="stable")
 
-    def compare_population(self, population, idx_a, idx_b):
-        cv = population.get_array("cv")
-        return self.compare(None, cv[idx_a], None, cv[idx_b])
-
-    def compare(self, fa, cv_a, fb, cv_b):
-        if cv_a > self.eps_cv and cv_b <= self.eps_cv:
-            return 1
-        if cv_b > self.eps_cv and cv_a <= self.eps_cv:
+    def compare(self, group, idx_a, idx_b):
+        values = np.asarray(group.get_array("f"), dtype=float)
+        if values[idx_a, 0] > values[idx_b, 0] + self.eps_obj:
             return -1
+        if values[idx_a, 0] < values[idx_b, 0] - self.eps_obj:
+            return 1
         return 0
 ```
-
-Set the class attribute `is_population_relative = True` and have `compare()` raise a `NotImplementedError` explaining why when the metric's pairwise ordering genuinely cannot be defined from two isolated objective/CV tuples — as with SPEA2 fitness or exclusive hypervolume contribution — not merely because the metric happens to depend on the whole population (`NSGA2Comparator`'s crowding distance also does, yet its `compare()` is well-defined via plain Pareto dominance).
-Separately, if that metric also needs to survive being carried into a smaller population — as SPEA2 fitness must survive truncation to remain valid for the next generation's mating selection — override `get_required_attrs` to declare where it's stored and `prepare_population` to recompute it fresh; without that, a later read sees a value computed for a different-sized population.
 
 ## Related components
 
@@ -193,4 +192,6 @@ Separately, if that metric also needs to survive being carried into a smaller po
 - {py:class}`saealib.NSGA3Comparator`
 - {py:class}`saealib.RNSGA2Comparator`
 - {py:func}`saealib.hypervolume`
+- {py:class}`saealib.ConstraintRule`
+- {py:class}`saealib.FeasibilityFirst`
 - {py:func}`saealib.comparators.default_comparator`

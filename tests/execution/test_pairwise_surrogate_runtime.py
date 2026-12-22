@@ -30,9 +30,9 @@ class _CountingComparator(SingleObjectiveComparator):
         super().__init__(direction=-1.0)
         self.calls = calls
 
-    def compare(self, fa, cv_a, fb, cv_b) -> int:
+    def compare(self, group, idx_a, idx_b) -> int:
         self.calls.append(1)
-        return super().compare(fa, cv_a, fb, cv_b)
+        return super().compare(group, idx_a, idx_b)
 
 
 class _CustomPairwiseManager(PairwiseSurrogateManager):

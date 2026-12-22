@@ -13,6 +13,8 @@ related_layers: [layer3]
    :nosignatures:
 
    saealib.Comparator
+   saealib.ConstraintRule
+   saealib.FeasibilityFirst
 ```
 
 ## 実装

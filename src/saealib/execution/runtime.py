@@ -120,19 +120,33 @@ class Runtime:
         Result
             The optimization's current and final result, with its recorded
             history when it has one.
+
+        Raises
+        ------
+        ValidationError
+            If the archive is empty. When every evaluation failed and was
+            skipped, the message names the failure and chains it as the cause.
         """
         if optimizer is None:
             target = self._runtime.optimization
         else:
             target = self._optimization_for_result(optimizer)
         observation = target.observation
+        cause = target._skipped_failure
         if (
             len(observation.archive) == 0
             and getattr(target.root, "strategy", None) is None
         ):
-            merged = self._merged_child_observation(target)
+            merged, child_cause = self._merged_child_observation(target)
             if merged is not None:
                 observation = merged
+            elif cause is None:
+                cause = child_cause
+        if cause is not None and len(observation.archive) == 0:
+            raise ValidationError(
+                "Nothing could be evaluated. The first skipped evaluation "
+                f"failed with {type(cause).__name__}: {cause}."
+            ) from cause
         return _result_from_observation(observation, history=target.history)
 
     def _collect_result_children(
@@ -161,14 +175,16 @@ class Runtime:
                 collected.append(child)
         return collected
 
-    def _merged_child_observation(self, target: Any) -> Any | None:
-        """Merge child archives when a strategy-less optimization has children."""
+    def _merged_child_observation(
+        self, target: Any
+    ) -> tuple[Any | None, BaseException | None]:
+        """Merge child archives, or return the first skipped failure if empty."""
         tables = self._runtime._tables
         children = self._collect_result_children(
             target, tables.tree, tables.optimizations
         )
         if not children:
-            return None
+            return None, None
         representative = children[0].observation
         first_problem = representative.problem
         for child in children[1:]:
@@ -183,7 +199,15 @@ class Runtime:
             target.observation, (child.observation for child in children)
         )
         if all(len(archive) == 0 for archive in archives):
-            return None
+            cause = next(
+                (
+                    child._skipped_failure
+                    for child in children
+                    if child._skipped_failure is not None
+                ),
+                None,
+            )
+            return None, cause
         non_empty = [archive for archive in archives if len(archive) > 0]
         total_rows = sum(len(archive) for archive in non_empty)
         merged = non_empty[0].empty_like(capacity=max(total_rows, 1))
@@ -204,10 +228,13 @@ class Runtime:
             subset = archive.extract(keep)
             merged._extend_internal(subset, preserve_ids=True)
             seen_ids.update(int(archive_ids[idx]) for idx in keep)
-        return target.observation._with_merged_archive(
-            merged,
-            total_fe,
-            representative,
+        return (
+            target.observation._with_merged_archive(
+                merged,
+                total_fe,
+                representative,
+            ),
+            None,
         )
 
     @property

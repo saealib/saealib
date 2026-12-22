@@ -1832,6 +1832,7 @@ class _Optimization:
         self.finish_reason: str | None = None
         self._stop_cause: str | None = None
         self._finished = False
+        self._skipped_failure: BaseException | None = None
         self._generation_started: set[int] = set()
         self._stop_checked: OptimizationState | None = None
         self._stop_checked_count: int | None = None
@@ -2816,7 +2817,7 @@ class _Optimization:
     def _handle_arrival_failure(
         self, arrival: _Arrival, *, active: bool
     ) -> BaseException | None:
-        """Warn for a skipped arrival or return the error to raise."""
+        """Warn for a skipped arrival, record its first error, or return it."""
         if not active:
             return None
         ledger = self.tables.ledger
@@ -2824,6 +2825,8 @@ class _Optimization:
         if error is None:
             return None
         if ledger.on_failure == "skip" and isinstance(error, Exception):
+            if self._skipped_failure is None and len(self.published.archive) == 0:
+                self._skipped_failure = error
             self._run._warn_skipped_failure(error)
             return None
         return error

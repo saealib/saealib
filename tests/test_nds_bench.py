@@ -6,12 +6,13 @@ large-M correctness, and work guard (#89).
 import subprocess
 import sys
 import tracemalloc
-from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
 
+import saealib
 from saealib import dda_non_dominated_sort, non_dominated_sort
 from saealib.comparators import Dominator, ParetoDominator
 
@@ -271,27 +272,30 @@ class _CountingPoints(np.ndarray):
         return result
 
 
-def _peak_temporary_bytes(fn: Callable[[], Any]) -> int:
-    """Return the peak traced memory above the baseline while running ``fn``."""
-    tracemalloc.start()
-    tracemalloc.reset_peak()
-    baseline = tracemalloc.get_traced_memory()[0]
-    try:
-        fn()
-        _, peak = tracemalloc.get_traced_memory()
-    finally:
-        tracemalloc.stop()
-    return peak - baseline
-
+_SMALL_SIZE = 400
+_LARGE_SIZE = 800
 
 _MEASURE_SORT_SCRIPT = """\
+import sys
 import tracemalloc
+from pathlib import Path
+
 import numpy as np
+
+expected = Path(sys.argv[1]).resolve()
+small_size, large_size = int(sys.argv[2]), int(sys.argv[3])
+sys.path.insert(0, str(expected.parent.parent))
+import saealib
+
+if Path(saealib.__file__).resolve() != expected:
+    raise RuntimeError(
+        f"child imported {saealib.__file__}, expected {expected}"
+    )
 from saealib import non_dominated_sort
 
-def peak(n):
+def peak(size):
     rng = np.random.default_rng(0)
-    values = rng.random((n, 2))
+    values = rng.random((size, 2))
     tracemalloc.start()
     baseline = tracemalloc.get_traced_memory()[0]
     non_dominated_sort(values)
@@ -299,25 +303,30 @@ def peak(n):
     tracemalloc.stop()
     return top - baseline
 
-print(peak(400), peak(800))
+print(peak(small_size), peak(large_size))
 """
 
 
-def _sort_memory_peaks(small: np.ndarray, large: np.ndarray) -> tuple[int, int]:
-    """Measure both sort peaks without disturbing an active tracemalloc session."""
-    if tracemalloc.is_tracing():
-        completed = subprocess.run(
-            [sys.executable, "-c", _MEASURE_SORT_SCRIPT],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        small_text, large_text = completed.stdout.split()
-        return int(small_text), int(large_text)
-    return (
-        _peak_temporary_bytes(lambda: non_dominated_sort(small)),
-        _peak_temporary_bytes(lambda: non_dominated_sort(large)),
+def _sort_memory_peaks() -> tuple[int, int]:
+    """Measure both sort peaks in a child process using the parent's source."""
+    source = saealib.__file__
+    if source is None:
+        raise RuntimeError("saealib has no module file")
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            _MEASURE_SORT_SCRIPT,
+            source,
+            str(_SMALL_SIZE),
+            str(_LARGE_SIZE),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
     )
+    small_text, large_text = completed.stdout.split()
+    return int(small_text), int(large_text)
 
 
 def test_two_objective_sort_work_grows_linearly_with_input(monkeypatch) -> None:
@@ -325,10 +334,10 @@ def test_two_objective_sort_work_grows_linearly_with_input(monkeypatch) -> None:
     from saealib.comparators import nds
 
     rng = np.random.default_rng(0)
-    small = rng.random((400, 2))
-    large = rng.random((800, 2))
+    small = rng.random((_SMALL_SIZE, 2))
+    large = rng.random((_LARGE_SIZE, 2))
 
-    small_peak, large_peak = _sort_memory_peaks(small, large)
+    small_peak, large_peak = _sort_memory_peaks()
     assert large_peak <= small_peak * 3, (
         f"Expected near-linear temporary memory, "
         f"got small={small_peak}, large={large_peak}"
@@ -359,10 +368,6 @@ def test_two_objective_sort_work_grows_linearly_with_input(monkeypatch) -> None:
 
 
 def test_memory_measurement_preserves_an_active_tracemalloc_session() -> None:
-    rng = np.random.default_rng(0)
-    small = rng.random((400, 2))
-    large = rng.random((800, 2))
-
     was_tracing = tracemalloc.is_tracing()
     if not was_tracing:
         tracemalloc.start()
@@ -372,7 +377,7 @@ def test_memory_measurement_preserves_an_active_tracemalloc_session() -> None:
         spike = bytearray(1_000_000)
         _, existing_peak = tracemalloc.get_traced_memory()
         del spike
-        small_peak, large_peak = _sort_memory_peaks(small, large)
+        small_peak, large_peak = _sort_memory_peaks()
         assert tracemalloc.is_tracing()
         assert tracemalloc.get_object_traceback(retained) is not None
         assert tracemalloc.get_traced_memory()[1] >= existing_peak
@@ -380,3 +385,40 @@ def test_memory_measurement_preserves_an_active_tracemalloc_session() -> None:
     finally:
         if not was_tracing:
             tracemalloc.stop()
+
+
+def test_sort_memory_measurement_imports_the_parent_saealib(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    package = tmp_path / "source" / "saealib"
+    package.mkdir(parents=True)
+    source = package / "__init__.py"
+    source.write_text("def non_dominated_sort(values):\n    return None\n")
+    decoy = tmp_path / "decoy" / "saealib"
+    decoy.mkdir(parents=True)
+    (decoy / "__init__.py").write_text("raise RuntimeError('wrong source')\n")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path / "decoy"))
+    monkeypatch.setattr(saealib, "__file__", str(source))
+
+    small_peak, large_peak = _sort_memory_peaks()
+
+    assert small_peak >= 0
+    assert large_peak >= 0
+
+
+def test_sort_memory_measurement_rejects_a_different_imported_source(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    package = tmp_path / "source" / "saealib"
+    package.mkdir(parents=True)
+    source = package / "__init__.py"
+    source.write_text(
+        "from pathlib import Path\n"
+        "__file__ = str(Path(__file__).with_name('other.py'))\n"
+        "def non_dominated_sort(values):\n"
+        "    return None\n"
+    )
+    monkeypatch.setattr(saealib, "__file__", str(source))
+
+    with pytest.raises(subprocess.CalledProcessError):
+        _sort_memory_peaks()

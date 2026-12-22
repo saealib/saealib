@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import signal
+import sys
 from datetime import date
 from typing import Any
 
@@ -42,6 +43,8 @@ from saealib.callback import (
     GenerationEndEvent,
     PostEvaluationEvent,
     PostEvaluationRequestEvent,
+    RunEndEvent,
+    RunStartEvent,
 )
 from saealib.evaluators import (
     EvaluationErrorInfo,
@@ -738,6 +741,234 @@ def test_a_sigint_at_each_commit_stage_finishes_the_publication(
         if position == "finish":
             assert runtime.optimization.finished is True
     finally:
+        runtime.close()
+
+
+def test_a_sigint_inside_a_handler_keeps_its_arrival_before_the_handler_failure() -> (
+    None
+):
+    runtime = _make(Strategy(n=2))
+    saved = signal.getsignal(signal.SIGINT)
+    failure = RuntimeError("handler failed")
+    seen: list[str] = []
+    fired: list[bool] = []
+
+    def handler(event: PostEvaluationEvent) -> None:
+        if not fired:
+            fired.append(True)
+            signal.raise_signal(signal.SIGINT)
+            raise failure
+
+    runtime.callbacks.register(PostEvaluationEvent, handler)
+    runtime.callbacks.register(
+        PostEvaluationRequestEvent, lambda event: seen.append("request")
+    )
+    runtime.callbacks.register(GenerationEndEvent, lambda event: seen.append("end"))
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        with pytest.raises(KeyboardInterrupt) as info:
+            runtime.step()
+        assert seen[-1] == "end"
+        assert "request" in seen
+        assert "handler failed" in " ".join(getattr(info.value, "__notes__", ()))
+        assert runtime.optimization.step_index == 2
+        assert signal.getsignal(signal.SIGINT) is saved
+        assert not runtime.fatal
+    finally:
+        signal.signal(signal.SIGINT, saved)
+        runtime.close()
+
+
+def test_a_sigint_between_publication_events_joins_the_failure_order() -> None:
+    runtime = _make(Strategy(n=2))
+    saved = signal.getsignal(signal.SIGINT)
+    first = ValueError("plan observer")
+    later = LookupError("request observer")
+    seen: list[str] = []
+
+    def fail_plan(event: PostEvaluationEvent) -> None:
+        seen.append("plan")
+        raise first
+
+    assert runtime.step() is StepStatus.ADVANCED
+    state = {"raised": False}
+
+    def fail_request(event: PostEvaluationRequestEvent) -> None:
+        seen.append("request")
+        if not state["raised"]:
+            state["raised"] = True
+            raise later
+
+    runtime.callbacks.register(PostEvaluationEvent, fail_plan)
+    runtime.callbacks.register(PostEvaluationRequestEvent, fail_request)
+    runtime.callbacks.register(GenerationEndEvent, lambda event: seen.append("end"))
+    code = _Runtime._deliver_after_publication.__code__
+
+    def trace(frame: Any, event: str, arg: Any) -> Any:
+        if (
+            event == "line"
+            and frame.f_code is code
+            and "plan" in seen
+            and type(frame.f_locals.get("event")) is PostEvaluationRequestEvent
+        ):
+            sys.settrace(None)
+            signal.raise_signal(signal.SIGINT)
+        return trace
+
+    try:
+        sys.settrace(trace)
+        with pytest.raises(ValueError) as info:
+            runtime.step()
+    finally:
+        sys.settrace(None)
+        signal.signal(signal.SIGINT, saved)
+        runtime.close()
+
+    assert info.value is first
+    notes = list(getattr(first, "__notes__", ()))
+    assert len(notes) == 2
+    assert "KeyboardInterrupt" in notes[0]
+    assert "request observer" in notes[1]
+    assert seen[0] == "plan"
+    assert seen[-1] == "end"
+    assert "request" in seen
+    assert not runtime.fatal
+
+
+def test_a_tail_sigint_after_the_last_event_without_handlers_is_raised() -> None:
+    runtime = _make(Strategy(n=2))
+    saved = signal.getsignal(signal.SIGINT)
+
+    def events() -> Any:
+        yield PostEvaluationRequestEvent(
+            ctx=runtime.optimization.observation,
+            request_id=np.int64(1),
+            candidate_ids=np.array([0], dtype=np.int64),
+            size=1,
+            status=EvaluationStatus.COMPLETED,
+        )
+        signal.raise_signal(signal.SIGINT)
+
+    try:
+        with pytest.raises(KeyboardInterrupt), runtime._defer_sigint():
+            runtime._deliver_after_publication(events())
+        assert signal.getsignal(signal.SIGINT) is saved
+        assert not runtime.fatal
+    finally:
+        signal.signal(signal.SIGINT, saved)
+        runtime.close()
+
+
+def test_a_second_sigint_during_delivery_bypasses_failure_collection() -> None:
+    runtime = _make(Strategy(n=2))
+    saved = signal.getsignal(signal.SIGINT)
+    seen: list[str] = []
+    assert runtime.step() is StepStatus.ADVANCED
+
+    def interrupt_twice(event: PostEvaluationEvent) -> None:
+        seen.append("first")
+        signal.raise_signal(signal.SIGINT)
+        signal.raise_signal(signal.SIGINT)
+        seen.append("after")
+
+    runtime.callbacks.register(PostEvaluationEvent, interrupt_twice)
+    runtime.callbacks.register(GenerationEndEvent, lambda event: seen.append("end"))
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            runtime.step()
+        assert seen == ["first"]
+        assert signal.getsignal(signal.SIGINT) is saved
+        assert not runtime.fatal
+    finally:
+        signal.signal(signal.SIGINT, saved)
+        runtime.close()
+
+
+def test_a_custom_sigint_handler_is_left_in_place_during_delivery() -> None:
+    runtime = _make(Strategy(n=2))
+    saved = signal.getsignal(signal.SIGINT)
+    calls: list[int] = []
+    seen: list[str] = []
+    assert runtime.step() is StepStatus.ADVANCED
+
+    def custom(signum: int, frame: Any) -> None:
+        del signum, frame
+        calls.append(1)
+        raise KeyboardInterrupt
+
+    def signal_once(event: PostEvaluationEvent) -> None:
+        seen.append("first")
+        signal.raise_signal(signal.SIGINT)
+
+    signal.signal(signal.SIGINT, custom)
+    runtime.callbacks.register(PostEvaluationEvent, signal_once)
+    runtime.callbacks.register(GenerationEndEvent, lambda event: seen.append("end"))
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            runtime.step()
+        assert calls == [1]
+        assert seen == ["first", "end"]
+        assert signal.getsignal(signal.SIGINT) is custom
+        assert not runtime.fatal
+    finally:
+        signal.signal(signal.SIGINT, saved)
+        runtime.close()
+
+
+def test_a_deferred_sigint_and_close_keep_interrupt_priority() -> None:
+    runtime = _make(Strategy(n=2))
+    saved = signal.getsignal(signal.SIGINT)
+    log: list[str] = []
+    assert runtime.step() is StepStatus.ADVANCED
+
+    def signal_and_fail(event: PostEvaluationEvent) -> None:
+        log.append("first")
+        signal.raise_signal(signal.SIGINT)
+        raise ValueError("first failure")
+
+    def close_and_fail(event: PostEvaluationEvent) -> None:
+        log.append("later")
+        runtime.close()
+        raise LookupError("later failure")
+
+    runtime.callbacks.register(PostEvaluationEvent, signal_and_fail)
+    runtime.callbacks.register(PostEvaluationEvent, close_and_fail)
+    runtime.callbacks.register(GenerationEndEvent, lambda event: log.append("end"))
+    try:
+        with pytest.raises(KeyboardInterrupt) as info:
+            runtime.step()
+        assert info.value.__cause__ is None
+        assert runtime.closed is True
+        assert log == ["first", "later"]
+        assert not runtime.fatal
+    finally:
+        signal.signal(signal.SIGINT, saved)
+        runtime.close()
+
+
+def test_a_sigint_during_a_standalone_finish_joins_its_failure_order() -> None:
+    runtime = _make(Strategy(n=2), hard_max_fe=0)
+    saved = signal.getsignal(signal.SIGINT)
+    failure = RuntimeError("run start failed")
+    events: list[str] = []
+
+    def fail_start(event: RunStartEvent) -> None:
+        events.append("start")
+        signal.raise_signal(signal.SIGINT)
+        raise failure
+
+    runtime.callbacks.register(RunStartEvent, fail_start)
+    runtime.callbacks.register(RunEndEvent, lambda event: events.append("end"))
+    try:
+        with pytest.raises(KeyboardInterrupt) as info:
+            runtime.step()
+        assert events == ["start", "end"]
+        assert "run start failed" in " ".join(getattr(info.value, "__notes__", ()))
+        assert runtime.optimization.finished is True
+        assert signal.getsignal(signal.SIGINT) is saved
+        assert not runtime.fatal
+    finally:
+        signal.signal(signal.SIGINT, saved)
         runtime.close()
 
 

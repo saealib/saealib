@@ -81,7 +81,7 @@ print(result.fe, len(seen) > 0)
 `runtime.callbacks.register(EventType, handler)`は、`RunStartEvent`、`RunEndEvent`、`GenerationStartEvent`、`GenerationEndEvent`、`PostEvaluationEvent`、`PostEvaluationRequestEvent`、`ConfigurationCommittedEvent`などのライフサイクルイベントを受け取ります。
 ハンドラーは`event.ctx`を持つイベントを受け取ります。`event.ctx`は`archive`、`comparator`、`n_obj`、`gen`、`fe`、`problem`、`population`を公開する読み取り専用の観測プロトコルです。
 `state.population`、`state.archive`、`state.pareto_archive`のような観測フィールドは読み取り専用ビューです。配列は`get_array()`で読みます。
-公開後は、ハンドラーの例外や`KeyboardInterrupt`がその公開の残りのハンドラーとイベントを実行した後に再送出され、公開済みの状態と実行の利用可能性は保たれます。後続の失敗は配信後にその例外へ付加され、ノートを付加できない場合は警告で報告されます。クローズを要求したハンドラーは残りのハンドラーとイベントを停止し、公開前のイベントとロールメソッドの例外はフェイルファストのままです。詳細は[CallbackManager](../concepts/observation_and_state/callbacks.md)を参照してください。
+公開後は、ハンドラーの例外や`KeyboardInterrupt`がその公開の残りのハンドラーとイベントを実行した後に再送出され、公開済みの状態と実行の利用可能性は保たれます。後続の失敗は配信後にその例外へ付加され、ノートを付加できない場合は警告で報告されます。公開から配信完了まで最初のSIGINTは保留され、失敗は到着順に合流し、2回目のSIGINTは即座に中断します。クローズを要求したハンドラーは残りのハンドラーとイベントを停止し、公開前のイベントとロールメソッドの例外はフェイルファストのままです。詳細は[CallbackManager](../concepts/observation_and_state/callbacks.md)を参照してください。
 
 ## 関連ページ
 

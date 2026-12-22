@@ -958,11 +958,22 @@ class _CommitPoint:
                 try:
                     gc.disable()
                     self._final_placement()
-                    publishing = True
-                    version = self._publish()
+                    with runtime._defer_sigint():
+                        try:
+                            publishing = True
+                            version = self._publish()
+                        except BaseException as error:
+                            runtime._record_fatal(error)
+                            raise
+                        finally:
+                            if collecting:
+                                gc.enable()
+                            runtime._commit = None
+                        runtime._deliver_after_publication(
+                            self._published_events(version)
+                        )
                 except BaseException as error:
                     if publishing:
-                        runtime._record_fatal(error)
                         raise
                     self._abort(error)
                     return
@@ -971,7 +982,6 @@ class _CommitPoint:
                     gc.enable()
         finally:
             runtime._commit = None
-        self.runtime._deliver_after_publication(self._published_events(version))
 
     # ----------------------------------------------------------- consultation
 

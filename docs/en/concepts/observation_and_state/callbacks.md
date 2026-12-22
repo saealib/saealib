@@ -58,7 +58,9 @@ When a handler raises an exception or `KeyboardInterrupt`, the later handlers of
 Later failures are collected during delivery and attached as notes to the first exception afterwards (`__notes__` on Python 3.10). If the exception cannot carry notes, a `RuntimeWarning` reports the later failures; neither that warning nor a warning turned into an error replaces the first exception or stops delivery. `SystemExit` and `GeneratorExit` propagate immediately.
 The published state stays published, the run stays usable, and the next `step()` advances.
 
-A handler that calls `runtime.close()` stops the later handlers of that event and the remaining events; the close wins, with the first failure as its cause when there is one.
+During a publication and the delivery of its events, including configuration publications and a standalone run finish, the default SIGINT handler is deferred: the first SIGINT joins the failures in arrival order, a second SIGINT stops immediately, and the handler is restored before failures are raised. A custom SIGINT handler is left untouched.
+
+A handler that calls `runtime.close()` stops the later handlers of that event and the remaining events. With an ordinary first failure, the caller receives `runtime_closed` with that failure as its cause; if the first failure is a `KeyboardInterrupt` (including a deferred SIGINT), the run still closes but the interrupt propagates unchanged instead of `runtime_closed`.
 Events sent before a publication (for example a translated role event during a trial, a generation start before its trial, or the initial evaluation request before the initial publication) and exceptions raised by role methods keep fail-fast behavior: a trial rolls back, and an initial request handler failure remains fatal.
 Direct `CallbackManager.dispatch(event)` also stops at the first handler exception.
 

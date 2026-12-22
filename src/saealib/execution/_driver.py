@@ -1091,7 +1091,7 @@ class _Runtime:
         self._close_requested = False
         self._guarded = False
         self._fatal: BaseException | None = None
-        self._commit_interrupt = False
+        self._commit_interrupt: list[BaseException] = []
         self._commit_sigint_count = 0
         self._commit_restore_handler: Any = None
         self._closing = False
@@ -1251,39 +1251,30 @@ class _Runtime:
         with self._callback_context():
             self.callbacks.dispatch(event)
 
-    def _deliver_after_publication(
-        self, events: Iterator[Any], pending: BaseException | None = None
-    ) -> None:
-        """Deliver post-publication events, then raise the first failure.
+    def _deliver_after_publication(self, events: Iterator[Any]) -> None:
+        """Deliver post-publication events, recording failures in order.
 
         Events are built lazily and each runs its handlers in registration
         order while the run stays open; a handler failure does not stop the
         later handlers of that event or later events.  Closing stops the next
-        handler and event, and the close request wins with the first failure as
-        its cause.  Handler exceptions and ``KeyboardInterrupt`` are collected
-        and raised as the first unchanged after delivery, with later failures
-        attached as notes afterwards; if a note cannot be attached, a warning
-        reports the later failures without replacing the first error.
-        ``SystemExit`` and ``GeneratorExit`` propagate at once.  ``pending``
-        is a failure already recorded before the events, such as a deferred
-        commit interrupt, and stays the first failure.
+        handler and event.  Handler exceptions, ``KeyboardInterrupt``, and a
+        deferred commit interrupt join the scoped failures list in arrival
+        order; the surrounding deferral restores the signal handler before
+        attaching later failures as notes and raising the first unchanged.
+        If a note cannot be attached, a warning reports the later failures
+        without replacing the first error.  ``SystemExit`` and
+        ``GeneratorExit`` propagate at once, and a second SIGINT propagates
+        immediately instead of joining the failures.
 
         Parameters
         ----------
         events : iterator of Event
             Events to deliver in order.
-        pending : BaseException or None
-            Failure recorded before the first event, if any.
         """
-        first = pending
-        later: list[BaseException] = []
+        failures = self._commit_interrupt
 
         def record(error: BaseException) -> None:
-            nonlocal first
-            if first is None:
-                first = error
-            elif error is not first:
-                later.append(error)
+            failures.append(error)
 
         try:
             for event in events:
@@ -1297,18 +1288,18 @@ class _Runtime:
                         try:
                             handler(event)
                         except (Exception, KeyboardInterrupt) as error:
+                            if self._commit_sigint_count >= 2:
+                                raise
                             record(error)
                         self._check_close()
             self._check_close()
         except _CloseRequestedError:
-            if first is None:
+            if not failures:
                 raise
         except (Exception, KeyboardInterrupt) as error:
+            if self._commit_sigint_count >= 2:
+                raise
             record(error)
-        if first is not None:
-            if later:
-                _attach_later_failures(first, later)
-            raise first
 
     def _take_role_events(self) -> list[Any]:
         """Take the queued role-call notifications for this delivery."""
@@ -1731,6 +1722,38 @@ class _Runtime:
             )
         self._controllers.append(controller)
 
+    @contextlib.contextmanager
+    def _defer_sigint(self) -> Generator[None]:
+        """Defer the first SIGINT and raise delivery failures after restoring it."""
+        self._commit_interrupt = []
+        self._commit_sigint_count = 0
+        self._commit_restore_handler = None
+        in_progress: BaseException | None = None
+        try:
+            try:
+                self._install_commit_handler()
+                yield
+            except BaseException as error:
+                in_progress = error
+                raise
+            finally:
+                try:
+                    self._restore_commit_handler()
+                except BaseException:
+                    if _interrupt_outranks(in_progress):
+                        assert in_progress is not None
+                        raise in_progress
+                    raise
+            failures = self._commit_interrupt
+            if failures:
+                first, *later = failures
+                if later:
+                    _attach_later_failures(first, later)
+                raise first
+        finally:
+            self._commit_interrupt = []
+            self._commit_sigint_count = 0
+
     def _install_commit_handler(self) -> None:
         """Swap the default SIGINT handler for the commit stage when allowed."""
         if not (
@@ -1750,19 +1773,12 @@ class _Runtime:
         self._commit_restore_handler = None
 
     def _on_commit_sigint(self, signum: int, frame: Any) -> None:
-        """Remember the first interrupt and raise immediately from the second."""
-        self._commit_interrupt = True
+        """Record the first interrupt and raise immediately from the second."""
         self._commit_sigint_count += 1
         if self._commit_sigint_count >= 2:
             self._restore_commit_handler()
             raise KeyboardInterrupt
-
-    def _take_commit_interrupt(self) -> BaseException | None:
-        """Return the deferred commit interrupt once, if one arrived."""
-        if not self._commit_interrupt:
-            return None
-        self._commit_interrupt = False
-        return KeyboardInterrupt()
+        self._commit_interrupt.append(KeyboardInterrupt())
 
     def _raise_ledger_fatal(self) -> NoReturn:
         """Roll back an open trial and raise the ledger's fatal error."""
@@ -3381,8 +3397,9 @@ class _Optimization:
             release=release,
             finish_reason=finish_reason,
         )
-        children = self._commit_publication(publication)
-        self._dispatch_committed(publication, children)
+        with self._run._defer_sigint():
+            children = self._commit_publication(publication)
+            self._dispatch_committed(publication, children)
 
     def _prune_plans(self, step: int, finished: set[int]) -> None:
         """Drop the plans of published steps that owe nothing more."""
@@ -3887,8 +3904,9 @@ class _Optimization:
         if not self._owns_run:
             self._defer_publication(publication)
             return
-        children = self._commit_publication(publication)
-        self._dispatch_committed(publication, children)
+        with self._run._defer_sigint():
+            children = self._commit_publication(publication)
+            self._dispatch_committed(publication, children)
 
     def _prepare_history_publication(self, publication: _Publication) -> None:
         """Capture what a deferred publication records at the outer commit."""
@@ -4110,81 +4128,64 @@ class _Optimization:
 
     def _commit_publication(self, publication: _Publication) -> list[_Publication]:
         """Close the trial and settle what a publication cannot undo."""
-        self._run._commit_interrupt = False
-        self._run._commit_sigint_count = 0
-        self._run._commit_restore_handler = None
         attempt = self._run.open_attempt
         trial = publication.trial
         assert trial is not None
         children = list(attempt.publications)
-        in_progress: BaseException | None = None
         try:
-            try:
-                self._run._install_commit_handler()
-                self.tables.hooks.journal = None
-                self._trial = None
-                self._translator.clear_trial()
-                for child in children:
-                    if not child.settled:
-                        child.owner._prepare_publication_records(child)
-                self._prepare_publication_records(publication)
-                arrivals = self._take_pending(trial)
-                if (
-                    publication.requests is not None
-                    and publication.advances
-                    and not self._refilling(trial.step)
-                ):
-                    released: list[_Arrival] = []
-                    for arrival in arrivals:
-                        if not arrival.final or arrival.record is None:
-                            continue
-                        owner = self._arrival_plan(arrival)
-                        if owner is None or owner.step != trial.step:
-                            continue
-                        released.append(arrival)
-                    released.sort(key=lambda arrival: arrival.serial)
-                    publication.requests += tuple(
-                        _request_payload(arrival) for arrival in released
+            self.tables.hooks.journal = None
+            self._trial = None
+            self._translator.clear_trial()
+            for child in children:
+                if not child.settled:
+                    child.owner._prepare_publication_records(child)
+            self._prepare_publication_records(publication)
+            arrivals = self._take_pending(trial)
+            if (
+                publication.requests is not None
+                and publication.advances
+                and not self._refilling(trial.step)
+            ):
+                released: list[_Arrival] = []
+                for arrival in arrivals:
+                    if not arrival.final or arrival.record is None:
+                        continue
+                    owner = self._arrival_plan(arrival)
+                    if owner is None or owner.step != trial.step:
+                        continue
+                    released.append(arrival)
+                released.sort(key=lambda arrival: arrival.serial)
+                publication.requests += tuple(
+                    _request_payload(arrival) for arrival in released
+                )
+            history = self.history
+            recorded_arrivals: list[tuple[_Arrival, _Plan | None]] = []
+            recorded_decision: _Plan | None = None
+            if history is not None:
+                recorded_arrivals = [
+                    (arrival, self._arrival_plan(arrival))
+                    for arrival in self.tables.ledger.rewind()
+                    if self._arrival_owner(arrival) is self
+                ]
+                if publication.decision_count > self.decision_count:
+                    recorded_decision = publication.entry
+            serial = max(self._consumed_serial, self.tables.ledger.delivered_serial)
+            self.tables.ledger.publish(serial, step=publication.step)
+            self._show_publication(publication)
+            children = list(attempt.publications)
+            self._run.attempt = None
+            for child in children:
+                if not child.settled:
+                    child.owner._settle_publication(child)
+            self._settle_publication(publication)
+            for child in children:
+                if child.owner.history is not None:
+                    child.record_history(
+                        _publication_history_decision(child),
+                        child.history_arrivals,
                     )
-                history = self.history
-                recorded_arrivals: list[tuple[_Arrival, _Plan | None]] = []
-                recorded_decision: _Plan | None = None
-                if history is not None:
-                    recorded_arrivals = [
-                        (arrival, self._arrival_plan(arrival))
-                        for arrival in self.tables.ledger.rewind()
-                        if self._arrival_owner(arrival) is self
-                    ]
-                    if publication.decision_count > self.decision_count:
-                        recorded_decision = publication.entry
-                serial = max(self._consumed_serial, self.tables.ledger.delivered_serial)
-                self.tables.ledger.publish(serial, step=publication.step)
-                self._show_publication(publication)
-                children = list(attempt.publications)
-                self._run.attempt = None
-                for child in children:
-                    if not child.settled:
-                        child.owner._settle_publication(child)
-                self._settle_publication(publication)
-                for child in children:
-                    if child.owner.history is not None:
-                        child.record_history(
-                            _publication_history_decision(child),
-                            child.history_arrivals,
-                        )
-                if history is not None:
-                    publication.record_history(recorded_decision, recorded_arrivals)
-            except BaseException as error:
-                in_progress = error
-                raise
-            finally:
-                try:
-                    self._run._restore_commit_handler()
-                except BaseException:
-                    if _interrupt_outranks(in_progress):
-                        assert in_progress is not None
-                        raise in_progress
-                    raise
+            if history is not None:
+                publication.record_history(recorded_decision, recorded_arrivals)
         except BaseException as error:
             if self._trial is None:
                 self._run.attempt = None
@@ -4228,8 +4229,7 @@ class _Optimization:
     ) -> None:
         """Deliver the committed publication and its child publications."""
         self._run._deliver_after_publication(
-            self._committed_events(publication, children),
-            self._run._take_commit_interrupt(),
+            self._committed_events(publication, children)
         )
 
     def _show_publication(self, publication: _Publication) -> None:
@@ -4481,7 +4481,8 @@ class _Optimization:
         if self._finished:
             return StepStatus.FINISHED
         if self._owns_run:
-            self._run._deliver_after_publication(self._finish_events(reason))
+            with self._run._defer_sigint():
+                self._run._deliver_after_publication(self._finish_events(reason))
             return StepStatus.FINISHED
         if not self._finished:
             self._discard_rows()

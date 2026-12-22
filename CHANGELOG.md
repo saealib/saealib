@@ -49,7 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Runtime.run()` returns the final observation**, including for asynchronous flows, while `iterate()` yields advancing observations.
 - **History summary statistics** `feasible_ratio` and `min_cv` count only truly evaluated population rows; both are NaN when no row was truly evaluated.
 - **Replacement validation** restores published configuration on rejection, aligns population/archive/Pareto-archive columns, and runs attached transitions at the commit point while keeping confirmed evaluations.
-- **Validation errors during commit-point value application** reject the change before publication: values, derived attributes, slots, and the construction record written on target components in that commit point are restored, then `on_rejection` decides whether to warn and continue or raise a recoverable `ReplacementRejectedError`. Other exceptions and interrupts still stop the run and keep their written values.
+- **Validation errors during commit-point value application** reject the change before publication: values, derived attributes, slots, a replaced instance dictionary, and the construction record written on target components in that commit point are restored, then `on_rejection` decides whether to warn and continue or raise a recoverable `ReplacementRejectedError`. Other exceptions and interrupts still stop the run and keep their written values.
 
 ## [0.1.0] - 2026-09-03
 

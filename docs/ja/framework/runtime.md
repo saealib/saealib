@@ -70,7 +70,7 @@ print(result.fe, len(seen) > 0)
 - `runtime.add_controller(controller)`は`Controller`を登録し、その`decide(state)`がコミット済みステップごとに`SetParameter`と`ReplaceComponent`コマンドを返します。組み込みコントローラーには`FixedSchedule`、`ThresholdController`、`SmoothedController`、`StagnationController`、`EpsilonSchedule`があります。
 - `component.pending.name = value`と`del component.pending.name`は、結び付け済みコンポーネントの変更を保留または取消します。ルートでは`runtime.optimizer.pending.name`を使います。子では、対象パスを明示する位置付きコマンドを使います。
 
-`on_rejection`は、コミットポイントで変更が拒否されたときの挙動を選びます。パラメータ値の適用中に送出された`ValidationError`は公開前の拒否として扱われ、対象コンポーネントのセッターとハンドラーが変更した属性とスロット（派生属性と構築記録を含む）が復元されます。`"continue"`では警告を出し、公開済みの構成のまま次の試行を実行します。`"stop"`では`ReplacementRejectedError`を送出し、実行は引き続き利用できます。値の適用中に送出されたその他の例外や割込みは復元されず、実行を停止します。コンテナ内部の直接変更や実行外の状態は復元されません。
+`on_rejection`は、コミットポイントで変更が拒否されたときの挙動を選びます。パラメータ値の適用中に送出された`ValidationError`は公開前の拒否として扱われ、対象コンポーネントのセッターとハンドラーが変更した属性とスロット（派生属性、差し替えられたインスタンス辞書、構築記録を含む）が復元されます。`"continue"`では警告を出し、公開済みの構成のまま次の試行を実行します。`"stop"`では`ReplacementRejectedError`を送出し、実行は引き続き利用できます。値の適用中に送出されたその他の例外や割込みは復元されず、実行を停止します。コンテナ内部の直接変更や実行外の状態は復元されません。
 
 どの契約にも宣言されていないパラメータ書き込みは、コンポーネントのロールがその値を直接読む場合、バインディングバージョンを再公開せずに値を変えます。構造置換は新しいバインディングバージョンを公開し、構成が変わったときに`ConfigurationCommittedEvent`を発火します。
 必要なPopulation列を欠く置換は拒否されることがあります。列を準備する遷移を使うか、`Population.add_columns()`で追加します。

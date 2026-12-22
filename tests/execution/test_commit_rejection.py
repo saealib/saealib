@@ -405,6 +405,41 @@ def test_validation_error_restores_written_and_cleared_slot_parameters() -> None
         runtime.close()
 
 
+@pytest.mark.parametrize("policy", ["continue", "stop"])
+def test_validation_error_restores_a_replaced_instance_dictionary(policy: str) -> None:
+    class ReplacingDictionary(Component):
+        def __init__(self) -> None:
+            self.gain = 1
+            self.derived = 0
+            self.log: list[int] = []
+
+        @updates("gain")
+        def _gain(self, gain: int) -> None:
+            self.log.append(gain)
+            self.__dict__ = dict(vars(self))
+            self.gain = gain
+            self.derived = gain
+            raise ValidationError("dictionary refused")
+
+    target = ReplacingDictionary()
+    original = target.__dict__
+    runtime = _make(first=target, on_rejection=policy)
+    try:
+        runtime.request(SetParameter("strategy.first", "gain", 5))
+        if policy == "continue":
+            with pytest.warns(RuntimeWarning, match="ValidationError refused a change"):
+                assert runtime.step() is StepStatus.ADVANCED
+        else:
+            with pytest.raises(ReplacementRejectedError) as raised:
+                runtime.step()
+            assert raised.value.recoverable is True
+        assert target.__dict__ is original
+        assert (target.gain, target.derived) == (1, 0)
+        assert target.log == [5]
+    finally:
+        runtime.close()
+
+
 def test_a_nested_set_params_that_is_caught_leaves_the_outer_change() -> None:
     runtime = _make(first=Nested(swallow=True))
     target = root_strategy(runtime, Node).first

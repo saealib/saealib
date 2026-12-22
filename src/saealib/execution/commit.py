@@ -148,6 +148,7 @@ _ValueSnapshot = tuple[
     dict[str, Any] | None,
     dict[str, Any] | None,
     dict[Any, Any],
+    Any,
 ]
 
 
@@ -1614,12 +1615,16 @@ class _CommitPoint:
         for group in ordered:
             component = group[0]
             instance, _hidden = _instance_dictionary(component)
+            descriptor = _protocol_entry(type(component), "__dict__")
+            if type(descriptor) is not types.GetSetDescriptorType:
+                descriptor = None
             snapshots.append(
                 (
                     component,
                     instance,
                     None if instance is None else dict(instance),
                     _slot_descriptor_values(component),
+                    descriptor,
                 )
             )
         for group in ordered:
@@ -1647,7 +1652,7 @@ class _CommitPoint:
 
     def _record_value_undo(self, snapshots: Sequence[_ValueSnapshot]) -> None:
         """Append the attribute changes of value application to the raw undo."""
-        for component, instance, before, before_slots in snapshots:
+        for component, instance, before, before_slots, descriptor in snapshots:
             if instance is not None and before is not None:
                 for name, old in before.items():
                     if name not in instance or instance[name] is not old:
@@ -1655,10 +1660,18 @@ class _CommitPoint:
                 for name in instance:
                     if name not in before:
                         self.undo.append((instance, name, MISSING))
+                current, _hidden = _instance_dictionary(component)
+                if current is not instance:
+                    if descriptor is None:
+                        self.after = True
+                        raise ValidationError(
+                            "the component dictionary cannot be restored"
+                        )
+                    self.undo.append((component, descriptor, instance))
             after_slots = _slot_descriptor_values(component)
-            for descriptor, old in before_slots.items():
-                if after_slots[descriptor] is not old:
-                    self.undo.append((component, descriptor, old))
+            for slot_descriptor, old in before_slots.items():
+                if after_slots[slot_descriptor] is not old:
+                    self.undo.append((component, slot_descriptor, old))
 
     # --------------------------------------------------------- transitions
 

@@ -1283,7 +1283,7 @@ class _Runtime:
                 if not handlers:
                     continue
                 with self._callback_context():
-                    for handler in list(handlers):
+                    for handler in handlers:
                         self._check_close()
                         try:
                             handler(event)

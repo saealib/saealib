@@ -2157,6 +2157,27 @@ def test_close_from_a_post_publication_handler_stops_later_events() -> None:
     assert runtime.fatal is False
 
 
+def test_unregistering_a_handler_during_delivery_skips_it_like_dispatch() -> None:
+    runtime = _make(BoundedStrategy(stop_at=2))
+    log: list[str] = []
+    assert runtime.step() is StepStatus.ADVANCED
+
+    def removed(event: GenerationEndEvent) -> None:
+        log.append("removed")
+
+    def new(event: GenerationEndEvent) -> None:
+        log.append("new")
+
+    def change(event: GenerationEndEvent) -> None:
+        runtime.callbacks.unregister(GenerationEndEvent, removed)
+        runtime.callbacks.register(GenerationEndEvent, new)
+
+    runtime.callbacks.register(GenerationEndEvent, change)
+    runtime.callbacks.register(GenerationEndEvent, removed)
+    assert runtime.step() is StepStatus.ADVANCED
+    assert log == ["new"]
+
+
 def test_a_generation_end_handler_failure_does_not_stop_the_next_step() -> None:
     runtime = _make(BoundedStrategy(stop_at=3))
     error = RuntimeError("generation observer")

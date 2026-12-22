@@ -57,6 +57,7 @@ This covers a generation publication, the initial publication, child publication
 When a handler raises an exception or `KeyboardInterrupt`, the later handlers of the same event and the remaining events of that sequence still run, then the first exception is raised unchanged.
 Later failures are collected during delivery and attached as notes to the first exception afterwards (`__notes__` on Python 3.10). If the exception cannot carry notes, a `RuntimeWarning` reports the later failures; neither that warning nor a warning turned into an error replaces the first exception or stops delivery. `SystemExit` and `GeneratorExit` propagate immediately.
 The published state stays published, the run stays usable, and the next `step()` advances.
+Registration changes made during delivery affect later handlers as they do in direct `CallbackManager.dispatch(event)`: unregistering a handler before its turn prevents its call.
 
 During a publication and the delivery of its events, including configuration publications and a standalone run finish, the default SIGINT handler is deferred: the first SIGINT joins the failures in arrival order, a second SIGINT stops immediately, and the handler is restored before failures are raised. A custom SIGINT handler is left untouched.
 

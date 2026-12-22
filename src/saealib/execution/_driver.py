@@ -58,7 +58,7 @@ import time
 import uuid
 import warnings
 import weakref
-from collections.abc import Generator, Mapping, Sequence
+from collections.abc import Generator, Iterator, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple, NoReturn
@@ -254,13 +254,45 @@ def _add_exception_note(error: BaseException, note: str) -> None:
     """Attach *note* to *error* on every supported Python version."""
     add_note = getattr(error, "add_note", None)
     if add_note is not None:
-        add_note(note)
-        return
+        try:
+            add_note(note)
+            return
+        except (AttributeError, TypeError):
+            pass
     notes = getattr(error, "__notes__", None)
     if notes is None:
         setattr(error, "__notes__", [note])
-    else:
+    elif isinstance(notes, list):
         notes.append(note)
+    else:
+        setattr(error, "__notes__", [*notes, note])
+
+
+def _exception_label(error: BaseException) -> str:
+    """Describe *error* without letting a failing ``str`` hide it."""
+    try:
+        message = str(error)
+    except BaseException:
+        message = ""
+    name = type(error).__name__
+    return f"{name}: {message}" if message else name
+
+
+def _attach_later_failures(first: BaseException, later: list[BaseException]) -> None:
+    """Attach later failures to the first as notes, warning if that fails."""
+    notes = [f"a later failure occurred: {_exception_label(error)}" for error in later]
+    try:
+        for note in notes:
+            _add_exception_note(first, note)
+    except BaseException as error:
+        with contextlib.suppress(BaseException):
+            warnings.warn(
+                f"could not attach {len(notes)} later failure note(s) to "
+                f"{_exception_label(first)}: {'; '.join(notes)}; "
+                f"note attachment failed with {_exception_label(error)}",
+                RuntimeWarning,
+                stacklevel=3,
+            )
 
 
 def _interrupt_outranks(in_progress: BaseException | None) -> bool:
@@ -270,6 +302,76 @@ def _interrupt_outranks(in_progress: BaseException | None) -> bool:
         and not isinstance(in_progress, Exception)
         and not isinstance(in_progress, _CloseRequestedError)
     )
+
+
+def _raise_delivery_failures(failures: list[BaseException]) -> None:
+    first, *later = failures
+    _attach_later_failures(first, later)
+    raise first
+
+
+class _SigintDeferral:
+    """Defer the first SIGINT and raise delivery failures after restoring."""
+
+    def __init__(self, runtime: _Runtime) -> None:
+        self._runtime = runtime
+        self._owner: _SigintDeferral | None = None
+        self._failures: list[BaseException] = []
+        self._count = 0
+        self._saved: Any = None
+        self._handler: Any = None
+        self._enclosing = runtime._sigint_deferral
+
+    def __enter__(self) -> _SigintDeferral:
+        self._runtime._sigint_deferral = self
+        current = signal.getsignal(signal.SIGINT)
+        owner = getattr(current, "__self__", None)
+        if isinstance(owner, _SigintDeferral):
+            self._owner = owner
+        elif (
+            threading.current_thread() is threading.main_thread()
+            and current is signal.default_int_handler
+        ):
+            self._saved = current
+            self._handler = self._handle
+            try:
+                signal.signal(signal.SIGINT, self._handler)
+            except BaseException as error:
+                self._restore_after(error)
+                raise
+        return self
+
+    def __exit__(self, exc_type: Any, exc_value: Any, traceback: Any) -> bool:
+        self._restore_after(exc_value)
+        if exc_value is None and self._failures:
+            _raise_delivery_failures(self._failures)
+        return False
+
+    def restore(self) -> None:
+        if signal.getsignal(signal.SIGINT) is self._handler:
+            signal.signal(signal.SIGINT, self._saved)
+        self._saved = None
+        self._handler = None
+        self._owner = None
+        if self._runtime._sigint_deferral is self:
+            self._runtime._sigint_deferral = self._enclosing
+        self._enclosing = None
+
+    def _restore_after(self, in_progress: BaseException | None) -> None:
+        try:
+            self.restore()
+        except BaseException:
+            if _interrupt_outranks(in_progress):
+                assert in_progress is not None
+                raise in_progress
+            raise
+
+    def _handle(self, signum: int, frame: Any) -> None:
+        self._count += 1
+        if self._count >= 2:
+            self.restore()
+            raise KeyboardInterrupt
+        self._failures.append(KeyboardInterrupt())
 
 
 def _pending_error(
@@ -964,7 +1066,6 @@ class _Runtime:
         self._skipped_failure_warned = False
         self.callbacks = CallbackManager() if callbacks is None else callbacks
         self._started = False
-        self._run_end_pending = False
         self.failed_trial_results = failed_trial_results
         self.data: dict[str, Any] = {}
         self.portable_checkpointing = bool(portable_checkpointing)
@@ -1059,9 +1160,7 @@ class _Runtime:
         self._close_requested = False
         self._guarded = False
         self._fatal: BaseException | None = None
-        self._commit_interrupt = False
-        self._commit_sigint_count = 0
-        self._commit_restore_handler: Any = None
+        self._sigint_deferral: _SigintDeferral | None = None
         self._closing = False
         self._records = _RecordStore()
         self.attempt: _Attempt | None = None
@@ -1154,7 +1253,11 @@ class _Runtime:
             acknowledging leaves the trial open, so the same exception object
             reaches the caller and the next call continues the trial.
         """
-        with self._guard():
+        if self._guarded:
+            raise self._reentered_error()
+        self._guarded = True
+        failure: BaseException | None = None
+        try:
             if self._closed:
                 raise self._closed_error()
             if self._fatal is not None:
@@ -1162,6 +1265,22 @@ class _Runtime:
             if self.ledger.fatal:
                 self._raise_ledger_fatal()
             return self.optimization.step()
+        except BaseException as exc:
+            failure = exc
+            raise
+        finally:
+            self._guarded = False
+            if self._close_requested:
+                try:
+                    self._finish_close()
+                finally:
+                    if failure is not None and _interrupt_outranks(failure):
+                        raise failure
+                if isinstance(failure, TrialRollbackError) and (failure is self._fatal):
+                    raise failure
+                if failure is None or isinstance(failure, _CloseRequestedError):
+                    raise self._closed_error() from None
+                raise self._closed_error() from failure
 
     @property
     def fatal(self) -> bool:
@@ -1190,6 +1309,18 @@ class _Runtime:
         self._deliver_event(event)
         self._check_close()
 
+    @contextlib.contextmanager
+    def _callback_context(self) -> Generator[None]:
+        """Suspend the role context and clear the active invocation for callbacks."""
+        token = _ACTIVE_INVOCATION.set(None)
+        parent_token = _PARENT_OPTIMIZATIONS.set(None)
+        try:
+            with _suspended_role_context():
+                yield
+        finally:
+            _PARENT_OPTIMIZATIONS.reset(parent_token)
+            _ACTIVE_INVOCATION.reset(token)
+
     def _deliver_event(self, event: Any) -> None:
         """Deliver one callback event without a close check.
 
@@ -1204,20 +1335,64 @@ class _Runtime:
         """
         if not self.callbacks.handlers.get(type(event)):
             return
-        token = _ACTIVE_INVOCATION.set(None)
-        parent_token = _PARENT_OPTIMIZATIONS.set(None)
-        try:
-            with _suspended_role_context():
-                self.callbacks.dispatch(event)
-        finally:
-            _PARENT_OPTIMIZATIONS.reset(parent_token)
-            _ACTIVE_INVOCATION.reset(token)
+        with self._callback_context():
+            self.callbacks.dispatch(event)
 
-    def _dispatch_role_events(self) -> None:
-        """Deliver the role-call events queued by the step that just committed."""
+    def _deliver_after_publication(self, events: Iterator[Any]) -> None:
+        """Deliver post-publication events, recording failures in order.
+
+        Events are built lazily and each runs its handlers in registration
+        order while the run stays open; a handler failure does not stop the
+        later handlers of that event or later events.  Closing stops the next
+        handler and event.  Handler exceptions, ``KeyboardInterrupt``, and a
+        deferred commit interrupt join the scoped failures list in arrival
+        order; the surrounding deferral restores the handler it installed only
+        if that handler is still active, then attaches later failures as notes
+        and raises the first unchanged.  If a note cannot be attached, a
+        warning reports the later failures without replacing the first error.
+        ``SystemExit`` and ``GeneratorExit`` propagate at once, and a second
+        SIGINT stops every nested deferral immediately instead of joining the
+        failures.
+
+        Parameters
+        ----------
+        events : iterator of Event
+            Events to deliver in order.
+        """
+        deferral = self._sigint_deferral
+        assert deferral is not None
+        failures = deferral._failures
+        owner = deferral._owner or deferral
+
+        try:
+            for event in events:
+                self._check_close()
+                handlers = self.callbacks.handlers.get(type(event))
+                if not handlers:
+                    continue
+                with self._callback_context():
+                    for handler in handlers:
+                        self._check_close()
+                        try:
+                            handler(event)
+                        except (Exception, KeyboardInterrupt) as error:
+                            if owner._count >= 2:
+                                raise
+                            failures.append(error)
+                        self._check_close()
+            self._check_close()
+        except _CloseRequestedError:
+            if not failures:
+                raise
+        except (Exception, KeyboardInterrupt) as error:
+            if owner._count >= 2:
+                raise
+            failures.append(error)
+
+    def _take_role_events(self) -> list[Any]:
+        """Take the queued role-call notifications for this delivery."""
         events, self._role_events = self._role_events, []
-        for event in events:
-            self._dispatch(event)
+        return events
 
     def _has_handlers(self, event_type: type) -> bool:
         """Return whether a handler is registered for ``event_type``."""
@@ -1297,7 +1472,8 @@ class _Runtime:
             self._closing = True
             walk = _HandleWalk(keep_going=True)
             try:
-                self._restore_commit_handler()
+                if self._sigint_deferral is not None:
+                    self._sigint_deferral.restore()
                 self._closed = True
                 self._close_requested = False
                 failure = self._undo_attempt()
@@ -1345,38 +1521,6 @@ class _Runtime:
         """Stop the running region when a call-out asked the run to close."""
         if self._close_requested or self._closed:
             raise _CloseRequestedError
-
-    @contextlib.contextmanager
-    def _guard(self) -> Generator[None]:
-        """Guard one region of the run: one step.
-
-        The reentry check of the caller runs before the guard is entered.  A
-        ``close`` inside the region only marks the run; at the exit the cleanup
-        runs once, and the region reports ``runtime_closed`` with the fault that
-        stopped it as the cause.  A failed rollback keeps its own error.
-        """
-        if self._guarded:
-            raise self._reentered_error()
-        self._guarded = True
-        failure: BaseException | None = None
-        try:
-            yield
-        except BaseException as exc:
-            failure = exc
-            raise
-        finally:
-            self._guarded = False
-            if self._close_requested:
-                try:
-                    self._finish_close()
-                finally:
-                    if failure is not None and _interrupt_outranks(failure):
-                        raise failure
-                if isinstance(failure, TrialRollbackError) and (failure is self._fatal):
-                    raise failure
-                if failure is None or isinstance(failure, _CloseRequestedError):
-                    raise self._closed_error() from None
-                raise self._closed_error() from failure
 
     def _check_fatal(self) -> None:
         """Refuse a change on a run that is fatal or broken."""
@@ -1635,31 +1779,9 @@ class _Runtime:
             )
         self._controllers.append(controller)
 
-    def _install_commit_handler(self) -> None:
-        """Swap the default SIGINT handler for the commit stage when allowed."""
-        if not (
-            threading.current_thread() is threading.main_thread()
-            and signal.getsignal(signal.SIGINT) is signal.default_int_handler
-        ):
-            return
-        self._commit_restore_handler = signal.getsignal(signal.SIGINT)
-        signal.signal(signal.SIGINT, self._on_commit_sigint)
-
-    def _restore_commit_handler(self) -> None:
-        """Restore the saved SIGINT handler once, keeping it until success."""
-        saved = self._commit_restore_handler
-        if saved is None:
-            return
-        signal.signal(signal.SIGINT, saved)
-        self._commit_restore_handler = None
-
-    def _on_commit_sigint(self, signum: int, frame: Any) -> None:
-        """Remember the first interrupt and raise immediately from the second."""
-        self._commit_interrupt = True
-        self._commit_sigint_count += 1
-        if self._commit_sigint_count >= 2:
-            self._restore_commit_handler()
-            raise KeyboardInterrupt
+    def _defer_sigint(self) -> _SigintDeferral:
+        """Return the context manager that defers the first SIGINT."""
+        return _SigintDeferral(self)
 
     def _raise_ledger_fatal(self) -> NoReturn:
         """Roll back an open trial and raise the ledger's fatal error."""
@@ -2040,12 +2162,8 @@ class _Optimization:
     def step(self) -> StepStatus:
         """Advance one trial of this optimization and publish what it finished."""
         if self._finished:
-            self._dispatch_run_start()
-            self._dispatch_run_end()
             return StepStatus.FINISHED
         try:
-            if self.step_index > 0:
-                self._dispatch_run_start()
             if self._trial is None:
                 self._resume_published_retries()
                 opened = self._open_trial()
@@ -2182,12 +2300,20 @@ class _Optimization:
             return
         self._run._dispatch(event)
 
-    def _dispatch_run_start(self) -> None:
-        """Deliver the start of the run once, after its step-0 initial events."""
+    def _run_start_events(self) -> Iterator[RunStartEvent]:
+        """Yield the start-of-run event once, after its step-0 initial events."""
         if not self._owns_run or self._run._started:
             return
-        self._run._dispatch(RunStartEvent(ctx=self._observation))
         self._run._started = True
+        yield RunStartEvent(ctx=self._observation)
+
+    def _finish_events(self, reason: str) -> Iterator[Any]:
+        """Yield the notifications of one finishing run in order."""
+        yield from self._run_start_events()
+        self._mark_finished(reason)
+        self._drop_attempts()
+        yield RunEndEvent(ctx=self._observation)
+        yield from self._run._take_role_events()
 
     def _generation_start(self, step: int) -> None:
         """Deliver the start of step ``step`` once, before its first trial."""
@@ -3265,8 +3391,7 @@ class _Optimization:
             release=release,
             finish_reason=finish_reason,
         )
-        children = self._commit_publication(publication)
-        self._dispatch_committed(publication, children)
+        self._publish_and_deliver(publication)
 
     def _prune_plans(self, step: int, finished: set[int]) -> None:
         """Drop the plans of published steps that owe nothing more."""
@@ -3771,8 +3896,7 @@ class _Optimization:
         if not self._owns_run:
             self._defer_publication(publication)
             return
-        children = self._commit_publication(publication)
-        self._dispatch_committed(publication, children)
+        self._publish_and_deliver(publication)
 
     def _prepare_history_publication(self, publication: _Publication) -> None:
         """Capture what a deferred publication records at the outer commit."""
@@ -3994,97 +4118,78 @@ class _Optimization:
 
     def _commit_publication(self, publication: _Publication) -> list[_Publication]:
         """Close the trial and settle what a publication cannot undo."""
-        self._run._commit_interrupt = False
-        self._run._commit_sigint_count = 0
-        self._run._commit_restore_handler = None
         attempt = self._run.open_attempt
         trial = publication.trial
         assert trial is not None
         children = list(attempt.publications)
-        in_progress: BaseException | None = None
         try:
-            try:
-                self._run._install_commit_handler()
-                self.tables.hooks.journal = None
-                self._trial = None
-                self._translator.clear_trial()
-                for child in children:
-                    if not child.settled:
-                        child.owner._prepare_publication_records(child)
-                self._prepare_publication_records(publication)
-                arrivals = self._take_pending(trial)
-                if (
-                    publication.requests is not None
-                    and publication.advances
-                    and not self._refilling(trial.step)
-                ):
-                    released: list[_Arrival] = []
-                    for arrival in arrivals:
-                        if not arrival.final or arrival.record is None:
-                            continue
-                        owner = self._arrival_plan(arrival)
-                        if owner is None or owner.step != trial.step:
-                            continue
-                        released.append(arrival)
-                    released.sort(key=lambda arrival: arrival.serial)
-                    publication.requests += tuple(
-                        _request_payload(arrival) for arrival in released
+            self.tables.hooks.journal = None
+            self._trial = None
+            self._translator.clear_trial()
+            for child in children:
+                if not child.settled:
+                    child.owner._prepare_publication_records(child)
+            self._prepare_publication_records(publication)
+            arrivals = self._take_pending(trial)
+            if (
+                publication.requests is not None
+                and publication.advances
+                and not self._refilling(trial.step)
+            ):
+                released: list[_Arrival] = []
+                for arrival in arrivals:
+                    if not arrival.final or arrival.record is None:
+                        continue
+                    owner = self._arrival_plan(arrival)
+                    if owner is None or owner.step != trial.step:
+                        continue
+                    released.append(arrival)
+                released.sort(key=lambda arrival: arrival.serial)
+                publication.requests += tuple(
+                    _request_payload(arrival) for arrival in released
+                )
+            history = self.history
+            recorded_arrivals: list[tuple[_Arrival, _Plan | None]] = []
+            recorded_decision: _Plan | None = None
+            if history is not None:
+                recorded_arrivals = [
+                    (arrival, self._arrival_plan(arrival))
+                    for arrival in self.tables.ledger.rewind()
+                    if self._arrival_owner(arrival) is self
+                ]
+                if publication.decision_count > self.decision_count:
+                    recorded_decision = publication.entry
+            serial = max(self._consumed_serial, self.tables.ledger.delivered_serial)
+            self.tables.ledger.publish(serial, step=publication.step)
+            self._show_publication(publication)
+            children = list(attempt.publications)
+            self._run.attempt = None
+            for child in children:
+                if not child.settled:
+                    child.owner._settle_publication(child)
+            self._settle_publication(publication)
+            for child in children:
+                if child.owner.history is not None:
+                    child.record_history(
+                        _publication_history_decision(child),
+                        child.history_arrivals,
                     )
-                history = self.history
-                recorded_arrivals: list[tuple[_Arrival, _Plan | None]] = []
-                recorded_decision: _Plan | None = None
-                if history is not None:
-                    recorded_arrivals = [
-                        (arrival, self._arrival_plan(arrival))
-                        for arrival in self.tables.ledger.rewind()
-                        if self._arrival_owner(arrival) is self
-                    ]
-                    if publication.decision_count > self.decision_count:
-                        recorded_decision = publication.entry
-                serial = max(self._consumed_serial, self.tables.ledger.delivered_serial)
-                self.tables.ledger.publish(serial, step=publication.step)
-                self._show_publication(publication)
-                children = list(attempt.publications)
-                self._run.attempt = None
-                for child in children:
-                    if not child.settled:
-                        child.owner._settle_publication(child)
-                self._settle_publication(publication)
-                for child in children:
-                    if child.owner.history is not None:
-                        child.record_history(
-                            _publication_history_decision(child),
-                            child.history_arrivals,
-                        )
-                if history is not None:
-                    publication.record_history(recorded_decision, recorded_arrivals)
-            except BaseException as error:
-                in_progress = error
-                raise
-            finally:
-                try:
-                    self._run._restore_commit_handler()
-                except BaseException:
-                    if _interrupt_outranks(in_progress):
-                        assert in_progress is not None
-                        raise in_progress
-                    raise
+            if history is not None:
+                publication.record_history(recorded_decision, recorded_arrivals)
         except BaseException as error:
             if self._trial is None:
                 self._run.attempt = None
                 self.tables.hooks.journal = None
                 self._run._record_fatal(error)
             raise
-        if self._run._commit_interrupt:
-            raise KeyboardInterrupt
         return children
 
-    def _dispatch_committed(
+    def _committed_events(
         self, publication: _Publication, children: list[_Publication]
-    ) -> None:
-        """Deliver the committed publication and its child publications."""
+    ) -> Iterator[Any]:
+        """Yield every notification of one committed publication in order."""
         for child in children:
-            child.owner._dispatch_publication(
+            yield from child.owner._publication_events(
                 child.step,
                 child.requests or (),
                 child.plans,
@@ -4095,13 +4200,25 @@ class _Optimization:
             )
         trial = publication.trial
         assert trial is not None
-        self._dispatch_publication(
+        yield from self._publication_events(
             trial.step,
             publication.requests or (),
             publication.plans,
             publication.advances,
         )
-        self._run._dispatch_role_events()
+        yield from self._run._take_role_events()
+        if publication.finish_reason is not None:
+            yield from self._run_start_events()
+            yield RunEndEvent(ctx=self._observation)
+            yield from self._run._take_role_events()
+
+    def _publish_and_deliver(self, publication: _Publication) -> None:
+        """Commit a publication and deliver its notifications."""
+        with self._run._defer_sigint():
+            children = self._commit_publication(publication)
+            self._run._deliver_after_publication(
+                self._committed_events(publication, children)
+            )
 
     def _show_publication(self, publication: _Publication) -> None:
         """Show a published state and register the undo of that visible swap."""
@@ -4179,6 +4296,24 @@ class _Optimization:
             final.append(arrival)
         return final
 
+    def _request_events(
+        self,
+        requests: tuple[tuple[Any, ...], ...],
+        observation: OptimizationState,
+        *,
+        origin_kind: int = 0,
+    ) -> Iterator[PostEvaluationRequestEvent]:
+        """Yield one request event per payload in order."""
+        for request_id, candidate_ids, size, status in requests:
+            yield PostEvaluationRequestEvent(
+                ctx=observation,
+                request_id=request_id,
+                candidate_ids=candidate_ids,
+                size=size,
+                status=status,
+                origin_kind=origin_kind,
+            )
+
     def _dispatch_request_events(
         self,
         requests: tuple[tuple[Any, ...], ...],
@@ -4186,18 +4321,12 @@ class _Optimization:
         *,
         origin_kind: int = 0,
     ) -> None:
-        for request_id, candidate_ids, size, status in requests:
+        """Report an initial request before its publication; failure is fatal."""
+        for event in self._request_events(
+            requests, observation, origin_kind=origin_kind
+        ):
             try:
-                self._run._dispatch(
-                    PostEvaluationRequestEvent(
-                        ctx=observation,
-                        request_id=request_id,
-                        candidate_ids=candidate_ids,
-                        size=size,
-                        status=status,
-                        origin_kind=origin_kind,
-                    )
-                )
+                self._run._dispatch(event)
             except Exception as error:
                 if self._run._close_requested:
                     raise
@@ -4291,7 +4420,7 @@ class _Optimization:
                 plans.append(_plan_payload(entry, final, self._offspring_values(entry)))
         return tuple(requests), tuple(plans)
 
-    def _dispatch_publication(
+    def _publication_events(
         self,
         step: int,
         requests: tuple[tuple[Any, ...], ...],
@@ -4301,28 +4430,26 @@ class _Optimization:
         observation: Any = None,
         generation_start: Any = None,
         row_requests: tuple[tuple[Any, ...], ...] = (),
-    ) -> None:
-        """Deliver the events a publication produces, in publication order."""
+    ) -> Iterator[Any]:
+        """Yield the events a publication produces, in publication order."""
         context = self._observation if observation is None else observation
         if generation_start is not None:
-            self._run._dispatch(GenerationStartEvent(ctx=generation_start))
+            yield GenerationStartEvent(ctx=generation_start)
         for payload, origin in row_requests:
-            self._dispatch_request_events((payload,), context, origin_kind=origin)
+            yield from self._request_events((payload,), context, origin_kind=origin)
         for offspring, candidate_ids, request_id, status in plans:
-            self._run._dispatch(
-                PostEvaluationEvent(
-                    ctx=context,
-                    offspring=offspring,
-                    candidate_ids=candidate_ids,
-                    request_id=request_id,
-                    status=status,
-                )
+            yield PostEvaluationEvent(
+                ctx=context,
+                offspring=offspring,
+                candidate_ids=candidate_ids,
+                request_id=request_id,
+                status=status,
             )
-        self._dispatch_request_events(requests, context)
+        yield from self._request_events(requests, context)
         if advanced and step >= 1:
-            self._run._dispatch(GenerationEndEvent(ctx=context))
+            yield GenerationEndEvent(ctx=context)
         if step == 0 and advanced:
-            self._dispatch_run_start()
+            yield from self._run_start_events()
 
     def _cancel_ticket(self, entry: _Plan, walk: _HandleWalk | None = None) -> None:
         """Release one plan's handles where the evaluator allows."""
@@ -4339,38 +4466,36 @@ class _Optimization:
         row_requests: tuple[tuple[Any, ...], ...] = (),
     ) -> StepStatus:
         """Mark the optimization finished with the cause it decided."""
-        if self._owns_run:
-            self._dispatch_run_start()
-            self._mark_finished(reason)
-            self._drop_attempts()
-            self._dispatch_run_end()
-            self._run._dispatch_role_events()
+        if self._finished:
             return StepStatus.FINISHED
-        if not self._finished:
-            self._discard_rows()
-            observation = self._observation
-            if row_requests:
-                observation = self._observation_for(
-                    step=observation.step,
-                    gen=self.gen,
-                    decision_count=self.decision_count,
-                    population=self._published.population,
-                    archive=self._published.archive,
-                    pareto_archive=self._published.pareto_archive,
-                    attempted=True,
-                )
-            publication = _Publication(
-                kind=_PublicationKind.FINISH,
-                observation=observation,
-                row_requests=row_requests,
-                step=self.step_index,
+        if self._owns_run:
+            with self._run._defer_sigint():
+                self._run._deliver_after_publication(self._finish_events(reason))
+            return StepStatus.FINISHED
+        self._discard_rows()
+        observation = self._observation
+        if row_requests:
+            observation = self._observation_for(
+                step=observation.step,
                 gen=self.gen,
                 decision_count=self.decision_count,
-                step_index=self.step_index,
-                finish_reason=reason,
-                owner=self,
+                population=self._published.population,
+                archive=self._published.archive,
+                pareto_archive=self._published.pareto_archive,
+                attempted=True,
             )
-            self._defer_publication(publication)
+        publication = _Publication(
+            kind=_PublicationKind.FINISH,
+            observation=observation,
+            row_requests=row_requests,
+            step=self.step_index,
+            gen=self.gen,
+            decision_count=self.decision_count,
+            step_index=self.step_index,
+            finish_reason=reason,
+            owner=self,
+        )
+        self._defer_publication(publication)
         return StepStatus.FINISHED
 
     def _mark_finished(self, reason: str) -> None:
@@ -4391,15 +4516,6 @@ class _Optimization:
         for descendant in self._descendant_optimizations():
             if not descendant._finished:
                 descendant._finish("enclosing_finished")
-        if self._owns_run:
-            self._run._run_end_pending = True
-
-    def _dispatch_run_end(self) -> None:
-        """Deliver the end-of-run event once, when the run finished."""
-        if not self._run._run_end_pending:
-            return
-        self._run._run_end_pending = False
-        self._run._dispatch(RunEndEvent(ctx=self._observation))
 
     def _drop_attempts(self) -> None:
         """Forget every plan and step the run left behind."""

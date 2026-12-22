@@ -93,6 +93,18 @@ With `DecompositionComparator`, `weights` represents the allocation used for agg
 To adjust the scale of objective values, scale them inside `func`.
 `direction` represents sign, and `DecompositionComparator`'s `weights` represents aggregation weights.
 
+## Read-only problem views
+
+Runs expose a `ProblemView` as a component's `problem` and as an observation's `problem`.
+It reads attributes and ordinary methods live from the wrapped `Problem`, freezes `direction` and `n_obj`, and makes arrays read-only.
+Direct objective entry points are refused: accessing `evaluate`, `evaluate_batch`, or `func` raises `AttributeError` naming the counted route, `self.solve(template, key=..., problem=...)` from an active component role with the default evaluator. Passing `problem=self.problem` makes the child share this problem's evaluation count, so give the child a condition such as `max_gen` rather than its own `max_fe`; to give the child its own `max_fe` budget, pass `problem=self.problem.derive()`.
+`constraints` is a tuple of read-only references.
+Each reference refuses assignment and deletion while still exposing ordinary public methods and members (values, violations, gradients, custom constraint members) and the wrapped constraint class for `isinstance` checks, including `EqualityConstraint` discrimination in handlers and the pymoo adapter. Copying or deep-copying a reference returns the reference itself, so a component that stores one can be copied by `branch()`. Special methods such as `__call__`, equality between two reads, and pickling are not supported.
+`evaluate_constraints`, `space`, `source`, and `derive` keep their usual behavior; `source` and derived problems are ordinary `Problem` values.
+
+Not protected: the `Problem` the user holds, `source` and derived problems, indirect evaluation inside user methods, and other attributes such as `handler`, comparator, and space, which remain live objects read through the view.
+Evaluations that must count toward a run should go through the run's evaluator or the counted `solve` route above.
+
 ## Invariants
 
 `direction` must be `+1` or `-1` for each objective, and `dim`, variables, and the SearchSpace representation must agree. If they do not, construction-time validation or candidate processing during evaluation fails.

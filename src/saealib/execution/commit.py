@@ -20,17 +20,21 @@ The commit point never runs user code to try something out: each setter,
 handler, declaration, seed getter, fact getter, and controller call runs
 once, for real.  Structure is applied with raw writes and undone by writing the
 recorded values back.  Values come after the structure, so handlers,
-declarations, and fact getters see the new tree.  A failed value change is not
-rolled back: the published facts keep their values, the written values stay,
-and the run stops.  Declarations and facts read the configuration, as
-their docstrings state.
+declarations, and fact getters see the new tree.  A ``ValidationError`` raised
+while values are applied is refused before publication: every instance
+dictionary and slot written in this commit point, including derived attributes
+and the construction record, is restored through the same raw-write undo as
+structure, and the change follows ``on_rejection``.  Any other exception or
+interrupt raised while values are applied is not undone: the published facts
+keep their values, the written values stay, and the run stops.  Declarations
+and facts read the configuration, as their docstrings state.
 
 Not protected: an in-place change inside a container a component holds and state
-outside the run.  A failed value change is not undone; a declaration or root
-fact getter that changes arbitrary state is not restored either, because the
-commit point promises only that it puts back the raw writes it made to instance
-dictionaries.  The commit point uses no trial journal, copies no controller
-attributes, and snapshots no stream.
+outside the run.  A non-validation failure during value application is not
+undone; a declaration or root fact getter that changes arbitrary state is not
+restored either, because the commit point promises only that it puts back the
+raw attribute writes it made.  The commit point uses no trial journal, copies
+no controller attributes, and snapshots no stream.
 
 A row request that carries no values is evaluated at the commit point, after the
 transitions and before the declarations, while no flow evaluation is
@@ -41,10 +45,11 @@ no row reaches a collection before its evaluation completed.
 
 from __future__ import annotations
 
+import contextlib
 import gc
 import types
 import warnings
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, NoReturn, cast
 from weakref import WeakKeyDictionary
@@ -117,7 +122,7 @@ from saealib.execution.transition import (
 )
 from saealib.population.population import _same_column_spec
 from saealib.problem.problem import _problem_identity
-from saealib.problem.view import ProblemView
+from saealib.problem.view import ProblemView, _unwrap_problem
 from saealib.termination import _MaxFe
 
 _VALUE = "value"
@@ -137,6 +142,14 @@ _POPULATION_TARGET = "population"
 _SLOT_NAMES: WeakKeyDictionary[type, tuple[str, ...]] = WeakKeyDictionary()
 
 _END: Any = object()
+
+_ValueSnapshot = tuple[
+    Any,
+    dict[str, Any] | None,
+    dict[str, Any] | None,
+    dict[Any, Any],
+    Any,
+]
 
 
 def _row_target(target: str) -> None:
@@ -944,13 +957,26 @@ class _CommitPoint:
             collecting = gc.isenabled()
             try:
                 try:
-                    gc.disable()
+                    if collecting:
+                        gc.disable()
                     self._final_placement()
-                    publishing = True
-                    version = self._publish()
+                    with runtime._defer_sigint():
+                        try:
+                            publishing = True
+                            version = self._publish()
+                        except BaseException as error:
+                            runtime._record_fatal(error)
+                            raise
+                        finally:
+                            if collecting:
+                                gc.enable()
+                                collecting = False
+                            runtime._commit = None
+                        runtime._deliver_after_publication(
+                            self._published_events(version)
+                        )
                 except BaseException as error:
                     if publishing:
-                        runtime._record_fatal(error)
                         raise
                     self._abort(error)
                     return
@@ -959,9 +985,6 @@ class _CommitPoint:
                     gc.enable()
         finally:
             runtime._commit = None
-        self._dispatch_requests()
-        if version:
-            self._dispatch()
 
     # ----------------------------------------------------------- consultation
 
@@ -1579,11 +1602,33 @@ class _CommitPoint:
     # ----------------------------------------------------------------- values
 
     def _apply_values(self) -> None:
-        """Apply the value records of every component with one call each."""
+        """Apply the value records of every component with one call each.
+
+        A ``ValidationError`` from a setter or handler refuses the change
+        before publication: the attributes each target held before the commit
+        point are put back through the undo of raw writes, and the change
+        follows ``on_rejection``.  Other failures stay fatal.
+        """
         groups = [group for group in self.value_groups.values() if group[2]]
         ordered = sorted(
             groups, key=lambda group: self.applied_tree.position_of(group[0])
         )
+        snapshots: list[_ValueSnapshot] = []
+        for group in ordered:
+            component = group[0]
+            instance, _hidden = _instance_dictionary(component)
+            descriptor = _protocol_entry(type(component), "__dict__")
+            if type(descriptor) is not types.GetSetDescriptorType:
+                descriptor = None
+            snapshots.append(
+                (
+                    component,
+                    instance,
+                    None if instance is None else dict(instance),
+                    _slot_descriptor_values(component),
+                    descriptor,
+                )
+            )
         for group in ordered:
             component, _records, effective = group
             position = self.applied_tree.position_of(component)
@@ -1601,7 +1646,34 @@ class _CommitPoint:
                 sources = {record.source for record in effective}
                 if error.source is None and len(sources) == 1:
                     error.source = sources.pop()
+                if not isinstance(error.cause, ValidationError):
+                    raise
+                self._record_value_undo(snapshots)
+                self.after = False
                 raise
+
+    def _record_value_undo(self, snapshots: Sequence[_ValueSnapshot]) -> None:
+        """Append the attribute changes of value application to the raw undo."""
+        for component, instance, before, before_slots, descriptor in snapshots:
+            if instance is not None and before is not None:
+                for name, old in before.items():
+                    if name not in instance or instance[name] is not old:
+                        self.undo.append((instance, name, old))
+                for name in instance:
+                    if name not in before:
+                        self.undo.append((instance, name, MISSING))
+                current, _hidden = _instance_dictionary(component)
+                if current is not instance:
+                    if descriptor is None:
+                        self.after = True
+                        raise ValidationError(
+                            "the component dictionary cannot be restored"
+                        )
+                    self.undo.append((component, descriptor, instance))
+            after_slots = _slot_descriptor_values(component)
+            for slot_descriptor, old in before_slots.items():
+                if after_slots[slot_descriptor] is not old:
+                    self.undo.append((component, slot_descriptor, old))
 
     # --------------------------------------------------------- transitions
 
@@ -1755,8 +1827,8 @@ class _CommitPoint:
                 fe=owner.observation.fe,
             )
 
-    def _dispatch(self) -> None:
-        """Dispatch the published configuration once."""
+    def _configuration_event(self) -> ConfigurationCommittedEvent:
+        """Return the event reporting the published configuration."""
         runtime = self.runtime
         changes = tuple(
             ConfigurationChange(
@@ -1768,12 +1840,10 @@ class _CommitPoint:
             )
             for record, previous, current in self.events
         )
-        runtime._dispatch(
-            ConfigurationCommittedEvent(
-                ctx=self.optimization.observation,
-                version=runtime.configuration_version,
-                changes=changes,
-            )
+        return ConfigurationCommittedEvent(
+            ctx=self.optimization.observation,
+            version=runtime.configuration_version,
+            changes=changes,
         )
 
     def _ordered_tickets(self) -> list[tuple[Any, _PreparedOptimization]]:
@@ -1785,12 +1855,13 @@ class _CommitPoint:
         tickets.sort(key=lambda pair: pair[0].ticket_id)
         return tickets
 
-    def _dispatch_requests(self) -> None:
-        """Dispatch one request event per evaluated physical request, in order."""
-        runtime = self.runtime
+    def _published_events(self, version: bool) -> Iterator[Any]:
+        """Yield request events, then the configuration event when published."""
         for ticket, prepared in self._ordered_tickets():
             for payload, origin in _request_payloads(prepared.owner, [ticket]):
-                runtime._dispatch(_request_event(prepared.observation, payload, origin))
+                yield _request_event(prepared.observation, payload, origin)
+        if version:
+            yield self._configuration_event()
 
     def _warn_requests(self) -> None:
         """Report the request events of a stopped commit point.
@@ -1992,7 +2063,13 @@ class _CommitPoint:
         undo, self.undo = self.undo, []
         try:
             for instance, name, old in reversed(undo):
-                if old is MISSING:
+                if _is_component(instance):
+                    if old is MISSING:
+                        with contextlib.suppress(AttributeError):
+                            name.__delete__(instance)
+                    else:
+                        name.__set__(instance, old)
+                elif old is MISSING:
                     instance.pop(name, None)
                 else:
                     instance[name] = old
@@ -2937,6 +3014,8 @@ def _same_callable_identity(left: Any, right: Any) -> bool:
 
 def _same_evaluation_function(left: Any, right: Any) -> bool:
     """Return whether two problems evaluate the same objective function object."""
+    left = _unwrap_problem(left)
+    right = _unwrap_problem(right)
     return _same_callable_identity(
         getattr(left, "func", None), getattr(right, "func", None)
     )
@@ -2944,6 +3023,8 @@ def _same_evaluation_function(left: Any, right: Any) -> bool:
 
 def _same_evaluation_problem(left: Any, right: Any) -> bool:
     """Return whether two problems share function, adapter, and constraints."""
+    left = _unwrap_problem(left)
+    right = _unwrap_problem(right)
     left_constraints = tuple(getattr(left, "constraints", ()))
     right_constraints = tuple(getattr(right, "constraints", ()))
     return (
@@ -3221,6 +3302,23 @@ def _raw_value(component: Any, name: str) -> Any:
     if name in _slot_names_of(type(component)):
         return _slot_values(component).get(name, MISSING)
     return MISSING
+
+
+def _slot_descriptor_values(component: Any) -> dict[Any, Any]:
+    """Return one component's raw member-descriptor values by descriptor."""
+    values: dict[Any, Any] = {}
+    for declared_in in type(component).__mro__:
+        if declared_in is object:
+            continue
+        namespace = type.__dict__["__dict__"].__get__(declared_in)
+        for name, entry in namespace.items():
+            if type(entry) is not types.MemberDescriptorType or type(name) is not str:
+                continue
+            try:
+                values[entry] = entry.__get__(component, declared_in)
+            except AttributeError:
+                values[entry] = MISSING
+    return values
 
 
 def _slot_names_of(cls: type) -> tuple[str, ...]:

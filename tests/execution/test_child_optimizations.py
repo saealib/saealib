@@ -10,7 +10,7 @@ from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator, Strategy
 
 import saealib.execution._driver as driver_module
-from saealib import Problem, RandomInitializer, max_gen
+from saealib import Problem, RandomInitializer, RoleCallEvent, max_gen
 from saealib.callback import PostEvaluationEvent, PostEvaluationRequestEvent
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError
@@ -253,6 +253,66 @@ def test_events_of_children_are_published_after_root_publication() -> None:
             first.observation.position,
             second.observation.position,
         }
+    finally:
+        runtime.close()
+
+
+def test_a_child_publication_failure_delivers_parent_and_role_events() -> None:
+    first = Optimizer(
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        problem=_problem(2),
+    )
+    second = Optimizer(
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        problem=_problem(2),
+    )
+    root = _Parent(first, second)
+    runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=4)
+    events: list[Any] = []
+    error = RuntimeError("the child publication refused")
+    state: dict[str, Any] = {"raised": False, "failed": None}
+
+    def record(event: Any) -> None:
+        events.append(event)
+
+    def fail_on_child(event: Any) -> None:
+        position = getattr(event.ctx, "position", None)
+        if state["raised"] or position is None or position == Position.root():
+            return
+        state["raised"] = True
+        state["failed"] = position
+        raise error
+
+    runtime.callbacks.register(PostEvaluationRequestEvent, record)
+    runtime.callbacks.register(PostEvaluationRequestEvent, fail_on_child)
+    runtime.callbacks.register(PostEvaluationEvent, record)
+    runtime.callbacks.register(RoleCallEvent, record)
+    try:
+        for _ in range(20):
+            before = len(events)
+            try:
+                status = runtime.step()
+            except RuntimeError as raised:
+                assert raised is error
+                after = events[before:]
+                break
+            assert status is not StepStatus.FINISHED
+        else:
+            raise AssertionError("the child publication never failed")
+        assert after
+        assert any(isinstance(event, RoleCallEvent) for event in after)
+        positions = {
+            getattr(getattr(event, "ctx", None), "position", None)
+            for event in after
+            if not isinstance(event, RoleCallEvent)
+        }
+        assert {first.observation.position, second.observation.position} <= positions
+        assert not runtime.fatal
+        runtime.step()
     finally:
         runtime.close()
 

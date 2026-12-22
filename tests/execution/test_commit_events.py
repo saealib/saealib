@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import signal
 from typing import Any
 
 import pytest
@@ -11,7 +12,7 @@ from test_commit_structure import Box, Leaf
 
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.component.position import Index
-from saealib.execution.commit import ReplaceComponent
+from saealib.execution.commit import ReplaceComponent, _CommitPoint
 from saealib.execution.driving import StepStatus
 
 
@@ -181,4 +182,63 @@ def test_a_structural_record_from_an_event_reaches_the_next_version() -> None:
         assert seen[1] == (2, False)
         assert strategy.first.second.name == "scheduled by event"
     finally:
+        runtime.close()
+
+
+def test_a_sigint_during_configuration_publication_delivers_events_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runtime = _make(first=Box(), on_rejection="stop")
+    saved = signal.getsignal(signal.SIGINT)
+    seen: list[int] = []
+    runtime.callbacks.register(
+        ConfigurationCommittedEvent, lambda event: seen.append(event.version)
+    )
+    publish = _CommitPoint._publish
+
+    def signal_after_publish(commit: Any) -> bool:
+        result = publish(commit)
+        signal.raise_signal(signal.SIGINT)
+        return result
+
+    monkeypatch.setattr(_CommitPoint, "_publish", signal_after_publish)
+    try:
+        runtime.request(ReplaceComponent("strategy.second", Tuned()))
+        with pytest.raises(KeyboardInterrupt):
+            runtime.step()
+        assert seen == [1]
+        assert runtime.configuration_version == 1
+        assert signal.getsignal(signal.SIGINT) is saved
+        assert not runtime.fatal
+    finally:
+        signal.signal(signal.SIGINT, saved)
+        runtime.close()
+
+
+def test_a_sigint_during_configuration_delivery_keeps_failure_order() -> None:
+    runtime = _make(first=Box(), on_rejection="stop")
+    saved = signal.getsignal(signal.SIGINT)
+    failure = RuntimeError("configuration observer")
+    seen: list[int] = []
+
+    def observe(event: ConfigurationCommittedEvent) -> None:
+        seen.append(event.version)
+        signal.raise_signal(signal.SIGINT)
+        raise failure
+
+    runtime.callbacks.register(ConfigurationCommittedEvent, observe)
+    try:
+        runtime.request(ReplaceComponent("strategy.second", Tuned()))
+        with pytest.raises(KeyboardInterrupt) as info:
+            runtime.step()
+        assert seen == [1]
+        assert "configuration observer" in " ".join(
+            getattr(info.value, "__notes__", ())
+        )
+        assert runtime.configuration_version == 1
+        assert signal.getsignal(signal.SIGINT) is saved
+        assert not runtime.fatal
+        assert runtime.step() is StepStatus.ADVANCED
+    finally:
+        signal.signal(signal.SIGINT, saved)
         runtime.close()

@@ -937,16 +937,84 @@ def test_a_raising_request_event_handler_keeps_the_published_state() -> None:
         assert _settle(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         version = runtime.configuration_version
+        committed: list[Any] = []
+        error = RuntimeError("the request handler refused")
 
         def raise_from_handler(event: Any) -> None:
-            raise RuntimeError("the request handler refused")
+            raise error
 
         runtime.callbacks.register(PostEvaluationRequestEvent, raise_from_handler)
+        runtime.callbacks.register(ConfigurationCommittedEvent, committed.append)
         transition = Asker(ids)
         _replace(runtime, transition)
-        with pytest.raises(RuntimeError):
+        with pytest.raises(RuntimeError) as info:
             _settle(runtime)
+        assert info.value is error
         assert runtime.configuration_version == version + 1
+        assert len(committed) == 1
+        assert committed[0].version == version + 1
+        assert set(ids.tolist()) <= _archive(runtime)
+        assert not runtime.fatal
+    finally:
+        runtime.close()
+
+
+def test_a_transition_request_failure_delivers_later_requests_and_commit() -> None:
+    runtime = _make(Strategy(n=6))
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        ids = _predicted(runtime)
+        seen: list[tuple[str, int]] = []
+        error = RuntimeError("the first request handler refused")
+        state = {"raised": False}
+
+        def record(event: Any) -> None:
+            kind = type(event).__name__
+            origin = getattr(event, "origin_kind", None)
+            seen.append((kind, -1 if origin is None else int(origin)))
+
+        def fail_first(event: Any) -> None:
+            if event.origin_kind == 1 and not state["raised"]:
+                state["raised"] = True
+                raise error
+
+        runtime.callbacks.register(PostEvaluationRequestEvent, record)
+        runtime.callbacks.register(PostEvaluationRequestEvent, fail_first)
+        runtime.callbacks.register(ConfigurationCommittedEvent, record)
+        _replace(runtime, TwoAsks(ids[:2]))
+        with pytest.raises(RuntimeError) as info:
+            _settle(runtime)
+        assert info.value is error
+        assert seen == [
+            ("PostEvaluationRequestEvent", 1),
+            ("PostEvaluationRequestEvent", 1),
+            ("ConfigurationCommittedEvent", -1),
+        ]
+        assert not runtime.fatal
+    finally:
+        runtime.close()
+
+
+def test_a_request_handler_interrupt_keeps_the_published_state() -> None:
+    runtime = _make(Strategy(n=6))
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        ids = _predicted(runtime)
+        version = runtime.configuration_version
+        committed: list[Any] = []
+        interrupt = KeyboardInterrupt("the request handler stopped")
+
+        def interrupt_from_handler(event: Any) -> None:
+            raise interrupt
+
+        runtime.callbacks.register(PostEvaluationRequestEvent, interrupt_from_handler)
+        runtime.callbacks.register(ConfigurationCommittedEvent, committed.append)
+        _replace(runtime, Asker(ids))
+        with pytest.raises(KeyboardInterrupt) as info:
+            _settle(runtime)
+        assert info.value is interrupt
+        assert runtime.configuration_version == version + 1
+        assert len(committed) == 1
         assert set(ids.tolist()) <= _archive(runtime)
         assert not runtime.fatal
     finally:

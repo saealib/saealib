@@ -16,7 +16,7 @@ import pytest
 from _evaluator_limits import _runtime_configured
 from _support.narrowing import root_strategy
 
-from saealib.callback import GenerationStartEvent
+from saealib.callback import ConfigurationCommittedEvent, GenerationStartEvent
 from saealib.component import Component, ParameterSpec, Role, RoleMethod, register_role
 from saealib.component.config import capture_configuration
 from saealib.component.parameters import runtime_parameters, updates
@@ -3216,6 +3216,19 @@ def test_the_commit_point_restores_the_collector_state() -> None:
         finally:
             gc.enable()
     finally:
+        runtime.close()
+
+
+def test_a_configuration_handler_can_change_the_collector_state() -> None:
+    runtime = _make(first=Tuned())
+    _node(runtime).pending.first = Tuned()
+    runtime.callbacks.register(ConfigurationCommittedEvent, lambda event: gc.disable())
+    gc.enable()
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert not gc.isenabled()
+    finally:
+        gc.enable()
         runtime.close()
 
 

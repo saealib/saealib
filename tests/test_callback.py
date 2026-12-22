@@ -169,6 +169,24 @@ class TestCallbackManager:
         cbmanager.dispatch(RunStartEvent(ctx=ctx))
         assert order == [1, 2, 3]
 
+    def test_dispatch_stops_at_the_first_handler_failure(
+        self, cbmanager: CallbackManager
+    ) -> None:
+        error = RuntimeError("handler refused")
+        order: list[str] = []
+
+        def fail(_: RunStartEvent) -> None:
+            order.append("fail")
+            raise error
+
+        cbmanager.register(RunStartEvent, fail)
+        cbmanager.register(RunStartEvent, lambda _: order.append("later"))
+        ctx = _make_ctx()
+        with pytest.raises(RuntimeError) as info:
+            cbmanager.dispatch(RunStartEvent(ctx=ctx))
+        assert info.value is error
+        assert order == ["fail"]
+
     def test_dispatch_ignores_other_event_types(
         self, cbmanager: CallbackManager
     ) -> None:

@@ -48,6 +48,11 @@ class CallbackManager:
         """
         Invoke all handlers registered for the type of *event*.
 
+        Handlers run in registration order.  The first exception a handler
+        raises propagates immediately and stops the handlers after it; use the
+        runtime's post-publication delivery to have the remaining handlers and
+        events run before it raises.
+
         Parameters
         ----------
         event : Event

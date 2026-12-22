@@ -69,7 +69,10 @@ class _CooperativeSearch(OptimizationStrategy):
 
     requires_surrogate = False
 
-    def __init__(self, groups: list[np.ndarray], search: Optimizer) -> None:
+    def __init__(
+        self, whole: Problem, groups: list[np.ndarray], search: Optimizer
+    ) -> None:
+        self.whole = whole
         self.groups = groups
         self.search = search
         self.evaluation_planner = EvaluateAll()
@@ -83,7 +86,7 @@ class _CooperativeSearch(OptimizationStrategy):
             result = self.solve(
                 self.search,
                 key=index,
-                problem=_VariableGroup(self.problem, group, point),
+                problem=_VariableGroup(self.whole, group, point),
             )
             best = result.population
             if best.get_array("f")[0, 0] < value:
@@ -113,7 +116,9 @@ def test_cooperative_search_counts_every_call_of_the_whole_problem() -> None:
         return np.array([float(np.sum((np.asarray(x) - 0.25) ** 2))])
 
     problem = Problem(objective, 4, 1, np.array([-1.0]), lb=[-5.0] * 4, ub=[5.0] * 4)
-    strategy = _CooperativeSearch([np.array([0, 2]), np.array([1, 3])], _search(6, 4))
+    strategy = _CooperativeSearch(
+        problem, [np.array([0, 2]), np.array([1, 3])], _search(6, 4)
+    )
     root = Optimizer(
         strategy=strategy, initializer=RandomInitializer(1, 1), termination=max_gen(5)
     )

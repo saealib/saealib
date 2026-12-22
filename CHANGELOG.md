@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Checkpoint status**: the current runtime does not support saving or resuming a run; `CheckpointCallback` raises `ConfigurationError`, and `OptimizationState` has no save/load methods.
 - **Result and archive semantics**: multi-objective `Result.x`/`Result.f` and `minimize()`/`maximize()` use the default criterion recomputed from the main archive; `ParetoArchive` uses constraint-based feasibility and can differ from the result front under a different dominance rule.
 - **Population columns**: `Population.add_columns()` and `drop_columns()` change schemas between steps, reject reserved columns, and invalidate caches and live `Individual` views.
+- **`ProblemView` objective and constraint access**: direct `evaluate`, `evaluate_batch`, and `func` access through a `ProblemView` raises `AttributeError` naming the counted `self.solve(...)` default-evaluator route from an active component role, sharing the count via `problem=self.problem` with a condition such as `max_gen` or using `problem=self.problem.derive()` for the child's own `max_fe`; `constraints` are read-only references that keep values, violations, gradients, custom members, and `isinstance` checks; `copy` and `deepcopy` of a reference return the reference itself, while special methods, equality between two reads, and pickling are not supported. The held `Problem`, `source`/derived problems, and indirect calls inside user methods are not protected.
 
 ### Deprecated
 
@@ -36,6 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Post-publication callback failures** deliver the remaining handlers and events of that publication (including child publications, transition request and configuration events, queued role-call notifications, and pending run end) before re-raising the first exception or `KeyboardInterrupt` unchanged; later failures are collected during delivery and attached as notes to the first afterwards, or reported with a `RuntimeWarning` when the first exception cannot carry notes, without replacing it or stopping delivery. Close still stops delivery and wins, while direct `CallbackManager.dispatch`, pre-publication events, and role-method errors keep fail-fast behavior.
+- **Post-publication handler registration** follows direct `CallbackManager.dispatch(event)` behavior: a handler unregistered during delivery is not called, and registered handlers are seen as the live list changes.
+- **Publication interrupts** defer the first SIGINT from publication through event delivery, including configuration publications and standalone run finishes; it joins failures in arrival order, a second SIGINT stops immediately, custom handlers are left intact, and the signal handler is restored before failures are raised.
 - **Evaluation failures cover single rows**: rows a request already computed are kept, and only failed rows are retried and charged again. `raise` without retries still stops at the first failure. A custom evaluator keeps its successful rows by returning them in a `PARTIAL` or `FAILED` update.
 - **NaN objective and constraint values are evaluation failures** and follow `on_failure` and `retry_limit`; a NaN constraint value no longer counts as satisfied. Infinite values stay valid.
 - **`branch()` and `solve()` share every `Problem` reachable from the template**, so evaluation counts and `hard_max_fe` hold for problems kept in component attributes.
@@ -45,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Runtime.run()` returns the final observation**, including for asynchronous flows, while `iterate()` yields advancing observations.
 - **History summary statistics** `feasible_ratio` and `min_cv` count only truly evaluated population rows; both are NaN when no row was truly evaluated.
 - **Replacement validation** restores published configuration on rejection, aligns population/archive/Pareto-archive columns, and runs attached transitions at the commit point while keeping confirmed evaluations.
+- **Validation errors during commit-point value application** reject the change before publication: values, derived attributes, slots, a replaced instance dictionary, and the construction record written on target components in that commit point are restored, then `on_rejection` decides whether to warn and continue or raise a recoverable `ReplacementRejectedError`. Other exceptions and interrupts still stop the run and keep their written values.
 
 ## [0.1.0] - 2026-09-03
 

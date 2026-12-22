@@ -70,6 +70,8 @@ print(result.fe, len(seen) > 0)
 - `runtime.add_controller(controller)`は`Controller`を登録し、その`decide(state)`がコミット済みステップごとに`SetParameter`と`ReplaceComponent`コマンドを返します。組み込みコントローラーには`FixedSchedule`、`ThresholdController`、`SmoothedController`、`StagnationController`、`EpsilonSchedule`があります。
 - `component.pending.name = value`と`del component.pending.name`は、結び付け済みコンポーネントの変更を保留または取消します。ルートでは`runtime.optimizer.pending.name`を使います。子では、対象パスを明示する位置付きコマンドを使います。
 
+`on_rejection`は、コミットポイントで変更が拒否されたときの挙動を選びます。パラメータ値の適用中に送出された`ValidationError`は公開前の拒否として扱われ、対象コンポーネントのセッターとハンドラーが変更した属性とスロット（派生属性、差し替えられたインスタンス辞書、構築記録を含む）が復元されます。`"continue"`では警告を出し、公開済みの構成のまま次の試行を実行します。`"stop"`では`ReplacementRejectedError`を送出し、実行は引き続き利用できます。値の適用中に送出されたその他の例外や割込みは復元されず、実行を停止します。コンテナ内部の直接変更や実行外の状態は復元されません。
+
 どの契約にも宣言されていないパラメータ書き込みは、コンポーネントのロールがその値を直接読む場合、バインディングバージョンを再公開せずに値を変えます。構造置換は新しいバインディングバージョンを公開し、構成が変わったときに`ConfigurationCommittedEvent`を発火します。
 必要なPopulation列を欠く置換は拒否されることがあります。列を準備する遷移を使うか、`Population.add_columns()`で追加します。
 ロールメソッドの外からコンポーネント属性へ直接代入すると、結び付け済みの間は拒否されます。`pending`またはコマンドを使ってください。
@@ -79,6 +81,7 @@ print(result.fe, len(seen) > 0)
 `runtime.callbacks.register(EventType, handler)`は、`RunStartEvent`、`RunEndEvent`、`GenerationStartEvent`、`GenerationEndEvent`、`PostEvaluationEvent`、`PostEvaluationRequestEvent`、`ConfigurationCommittedEvent`などのライフサイクルイベントを受け取ります。
 ハンドラーは`event.ctx`を持つイベントを受け取ります。`event.ctx`は`archive`、`comparator`、`n_obj`、`gen`、`fe`、`problem`、`population`を公開する読み取り専用の観測プロトコルです。
 `state.population`、`state.archive`、`state.pareto_archive`のような観測フィールドは読み取り専用ビューです。配列は`get_array()`で読みます。
+公開後は、ハンドラーの例外や`KeyboardInterrupt`がその公開の残りのハンドラーとイベントを実行した後に再送出され、公開済みの状態と実行の利用可能性は保たれます。後続の失敗は配信後にその例外へ付加され、ノートを付加できない場合は警告で報告されます。公開から配信完了まで最初のSIGINTは保留され、失敗は到着順に合流し、2回目のSIGINTは即座に中断します。クローズを要求したハンドラーは残りのハンドラーとイベントを停止し、公開前のイベントとロールメソッドの例外はフェイルファストのままです。詳細は[CallbackManager](../concepts/observation_and_state/callbacks.md)を参照してください。
 
 ## 関連ページ
 

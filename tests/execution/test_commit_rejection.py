@@ -15,7 +15,8 @@ from test_driver_refill import PollEvaluator
 from test_driver_refill import _make as _refill_make
 
 from saealib.component import Component
-from saealib.component.parameters import runtime_parameters
+from saealib.component.config import _construction_argument_value
+from saealib.component.parameters import runtime_parameters, updates
 from saealib.component.position import Position
 from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import (
@@ -47,6 +48,38 @@ class Broken(Component):
         self._value = int(value)
         self.child = Leaf("other")
         raise self.error
+
+
+@runtime_parameters("first")
+class Rejecting(Component):
+    """Write its own values and derived attributes, then refuse with validation."""
+
+    def __init__(self, log: list[str], fail: bool = True) -> None:
+        self._first = 0
+        self.second = 0
+        self.derived = 0
+        self.removed = "kept"
+        self.log = log
+        self.fail = fail
+
+    @property
+    def first(self) -> int:
+        return self._first
+
+    @first.setter
+    def first(self, value: int) -> None:
+        self.log.append("first")
+        self._first = int(value)
+
+    @updates("second")
+    def _second(self, second: int) -> None:
+        self.log.append("second")
+        self.second = second
+        self.derived = self._first + second
+        self.extra = second
+        del self.removed
+        if self.fail:
+            raise ValidationError("second is invalid")
 
 
 @runtime_parameters("a")
@@ -225,6 +258,184 @@ def test_a_setter_failure_is_not_recoverable_and_keeps_the_values() -> None:
         assert target.value == 3
         assert target.child.name == "other"
         assert runtime.fatal
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("policy", ["continue", "stop"])
+def test_validation_error_restores_values_and_follows_the_rejection_policy(
+    policy: str,
+) -> None:
+    log: list[str] = []
+    target = Rejecting(log)
+    runtime = _make(first=target, on_rejection=policy)
+    node = root_strategy(runtime, Node)
+    version = runtime.configuration_version
+    try:
+        runtime.request(SetParameter("strategy.first", "first", 5))
+        runtime.request(SetParameter("strategy.first", "second", 7))
+        if policy == "continue":
+            with pytest.warns(RuntimeWarning, match="ValidationError refused a change"):
+                assert runtime.step() is StepStatus.ADVANCED
+            assert node.calls == 1
+        else:
+            with pytest.raises(ReplacementRejectedError) as raised:
+                runtime.step()
+            error = raised.value
+            assert error.recoverable is True
+            assert isinstance(error.__cause__, ValidationError)
+            assert [diagnostic.code for diagnostic in error.diagnostics] == [
+                "parameter_change_refused"
+            ]
+            assert error.version == version
+            assert runtime.ledger.charged == 0
+            assert not runtime.fatal
+        assert runtime.configuration_version == version
+        assert (target.first, target.second, target.derived, target.removed) == (
+            0,
+            0,
+            0,
+            "kept",
+        )
+        assert not hasattr(target, "extra")
+        assert log == ["first", "second"]
+    finally:
+        runtime.close()
+
+
+def test_validation_error_restores_earlier_components_and_construction_records() -> (
+    None
+):
+    log: list[str] = []
+    tuned = Tuned()
+    target = Rejecting(log)
+    runtime = _make(first=tuned, second=target, on_rejection="stop")
+    record = _construction_argument_value(tuned, "scale")
+    try:
+        runtime.request(SetParameter("strategy.first", "scale", 4.0))
+        runtime.request(SetParameter("strategy.second", "second", 7))
+        with pytest.raises(ReplacementRejectedError) as raised:
+            runtime.step()
+        assert raised.value.recoverable is True
+        assert tuned.scale == 1.0
+        assert _construction_argument_value(tuned, "scale") == record == (True, 1.0)
+        assert (target.first, target.second, target.derived, target.removed) == (
+            0,
+            0,
+            0,
+            "kept",
+        )
+        assert not hasattr(target, "extra")
+        assert log == ["second"]
+    finally:
+        runtime.close()
+
+
+def test_validation_error_restores_a_replacement_with_values_before_publication() -> (
+    None
+):
+    @runtime_parameters("scale")
+    class Declaring(ScoreColumns):
+        def __init__(self, scale: float = 1.0) -> None:
+            self.scale = scale
+
+    log: list[str] = []
+    tuned = Tuned()
+    target = Rejecting(log)
+    runtime = _make(first=tuned, second=target, on_rejection="stop")
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        version = runtime.configuration_version
+        published = runtime.optimization.published
+        schema = list(published.population.schema)
+        charged = runtime.ledger.charged
+        replacement = Declaring(scale=3.0)
+        runtime.request(ReplaceComponent("strategy.first", replacement))
+        runtime.request(SetParameter("strategy.first", "scale", 7.0))
+        runtime.request(SetParameter("strategy.second", "second", 7))
+        with pytest.raises(ReplacementRejectedError) as raised:
+            runtime.step()
+        assert raised.value.recoverable is True
+        assert raised.value.version == version
+        assert runtime.configuration_version == version
+        assert runtime.optimization.published is published
+        assert list(runtime.optimization.published.population.schema) == schema
+        assert "score" not in schema
+        assert runtime.ledger.charged == charged
+        assert root_strategy(runtime, Node).first is tuned
+        assert replacement.scale == 3.0
+        assert _construction_argument_value(replacement, "scale") == (True, 3.0)
+        assert not hasattr(target, "extra")
+        assert (target.derived, target.removed) == (0, "kept")
+        assert log == ["second"]
+    finally:
+        runtime.close()
+
+
+def test_validation_error_restores_written_and_cleared_slot_parameters() -> None:
+    log: list[int] = []
+
+    class Slotted(Component):
+        __slots__ = ("derived", "extra", "value")
+
+        def __init__(self, log: list[int]) -> None:
+            self.value = 1
+            self.derived = 2
+            self.log = log
+
+        @updates("value")
+        def _value(self, value: int) -> None:
+            self.log.append(value)
+            self.value = value
+            self.derived = value * 2
+            self.extra = value
+            raise ValidationError("slot refused")
+
+    target = Slotted(log)
+    runtime = _make(first=target, on_rejection="stop")
+    try:
+        runtime.request(SetParameter("strategy.first", "value", 5))
+        with pytest.raises(ReplacementRejectedError) as raised:
+            runtime.step()
+        assert raised.value.recoverable is True
+        assert (target.value, target.derived) == (1, 2)
+        assert not hasattr(target, "extra")
+        assert log == [5]
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("policy", ["continue", "stop"])
+def test_validation_error_restores_a_replaced_instance_dictionary(policy: str) -> None:
+    class ReplacingDictionary(Component):
+        def __init__(self) -> None:
+            self.gain = 1
+            self.derived = 0
+            self.log: list[int] = []
+
+        @updates("gain")
+        def _gain(self, gain: int) -> None:
+            self.log.append(gain)
+            self.__dict__ = dict(vars(self))
+            self.gain = gain
+            self.derived = gain
+            raise ValidationError("dictionary refused")
+
+    target = ReplacingDictionary()
+    original = target.__dict__
+    runtime = _make(first=target, on_rejection=policy)
+    try:
+        runtime.request(SetParameter("strategy.first", "gain", 5))
+        if policy == "continue":
+            with pytest.warns(RuntimeWarning, match="ValidationError refused a change"):
+                assert runtime.step() is StepStatus.ADVANCED
+        else:
+            with pytest.raises(ReplacementRejectedError) as raised:
+                runtime.step()
+            assert raised.value.recoverable is True
+        assert target.__dict__ is original
+        assert (target.gain, target.derived) == (1, 0)
+        assert target.log == [5]
     finally:
         runtime.close()
 

@@ -1418,13 +1418,19 @@ def test_parameter_updates_fixed_attributes_and_replacements() -> None:
                 evaluation_planner=EvaluateAll(),
             )
     rejected = _ib(problem)
-    with _runtime(problem, rejected, termination=max_gen(2), seed=63) as run:
+    with _runtime(
+        problem,
+        rejected,
+        termination=max_gen(2),
+        seed=63,
+        on_rejection="stop",
+    ) as run:
         assert run.step() is StepStatus.ADVANCED
         position = run.tree.position_of(rejected)
         with pytest.raises(ReplacementRejectedError) as raised:
             run.request(SetParameter(position, "evaluation_ratio", 1.5))
             run.step()
-        assert raised.value.recoverable is False and run.fatal is True
+        assert raised.value.recoverable is True and run.fatal is False
         assert raised.value.diagnostics[0].code == "parameter_change_refused"
         assert rejected.evaluation_ratio == 0.4
 

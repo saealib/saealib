@@ -67,6 +67,18 @@ Problem(
 目的関数値のスケールを調整したい場合は`func`の内部でスケーリングします。
 `direction`は符号を、`DecompositionComparator`の`weights`は集約配分を表します。
 
+## 読み取り専用のProblemビュー
+
+実行は、コンポーネントの`problem`および観測の`problem`として`ProblemView`を公開します。
+ラップした`Problem`の属性と通常のメソッドをライブに読み取り、`direction`と`n_obj`を固定し、配列を読み取り専用にします。
+目的評価の直接入口は拒否されます。`evaluate`、`evaluate_batch`、`func`へのアクセスは`AttributeError`を送出し、アクティブなコンポーネントのロールから既定の評価器で呼ぶ計上の経路`self.solve(template, key=..., problem=...)`を案内します。`problem=self.problem`を渡すと子はこの問題の評価件数を共有するため、子には独自の`max_fe`ではなく`max_gen`などの条件を与えてください。子に独自の`max_fe`予算を与えるには`problem=self.problem.derive()`を渡します。
+`constraints`は読み取り専用参照のタプルです。
+各参照は代入と削除を拒否しつつ、通常の公開メソッドとメンバー（値、違反量、勾配、独自の制約メンバー）および`isinstance`判定用のラップした制約クラスを公開します。これにはハンドラーとpymooアダプターでの`EqualityConstraint`の判別も含まれます。参照のコピーとディープコピーは参照自身を返すため、参照を属性に保持するコンポーネントも`branch()`でコピーできます。`__call__`のような特殊メソッド、2度の読み取り同士の等価判定、pickle化には対応しません。
+`evaluate_constraints`、`space`、`source`、`derive`は従来どおり動作し、`source`と派生問題は通常の`Problem`値です。
+
+保護しないもの：利用者が保持する`Problem`、`source`と派生問題、ユーザーメソッド内の間接評価、および`handler`、comparator、spaceのようなその他の属性は、ビューを通じてライブオブジェクトとして読まれます。
+実行に計上する必要のある評価は、実行の評価器または上記の計上される`solve`経路を通してください。
+
 ## 不変条件
 
 `direction` は目的ごとに `+1` または `-1` でなければならず、`dim`、変数、探索空間の表現は互いに整合していなければなりません。これらが一致しないと、構築時の検証や評価時の候補処理が失敗します。

@@ -247,6 +247,40 @@ def _event_trace(runtime: Any, events: list[RoleCallEvent]) -> list[tuple[Any, .
     ]
 
 
+def test_a_role_call_handler_failure_delivers_the_remaining_notifications() -> None:
+    problem = _problem()
+    root = Optimizer(
+        strategy=Strategy(n=2),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+        problem=problem,
+    )
+    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=5)
+    events: list[RoleCallEvent] = []
+    error = RuntimeError("the role notification refused")
+    state = {"raised": False}
+
+    def record(event: RoleCallEvent) -> None:
+        events.append(event)
+
+    def fail_once(event: RoleCallEvent) -> None:
+        if not state["raised"]:
+            state["raised"] = True
+            raise error
+
+    runtime.callbacks.register(RoleCallEvent, record)
+    runtime.callbacks.register(RoleCallEvent, fail_once)
+    try:
+        with pytest.raises(RuntimeError) as info:
+            runtime.step()
+        assert info.value is error
+        assert len(events) > 1
+        assert not runtime.fatal
+        assert runtime.step() is not StepStatus.FINISHED
+    finally:
+        runtime.close()
+
+
 def test_a_failed_root_step_delivers_no_role_call_events() -> None:
     problem = _problem()
     root = Optimizer(

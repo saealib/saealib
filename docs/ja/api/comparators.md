@@ -15,6 +15,8 @@ related_layers: [layer3]
    saealib.Comparator
    saealib.ConstraintRule
    saealib.FeasibilityFirst
+   saealib.Penalty
+   saealib.StochasticRanking
 ```
 
 ## 実装

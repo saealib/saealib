@@ -166,6 +166,7 @@ __all__ = [
     "ParetoComparator",
     "ParetoDominator",
     "ParetoMixin",
+    "Penalty",
     "PendingEvaluation",
     "PerObjectiveSurrogate",
     "PointwiseAcquisition",
@@ -237,6 +238,7 @@ __all__ = [
     "StagnationController",
     "StaticToleranceHandler",
     "SteadyStateStrategy",
+    "StochasticRanking",
     "StrategySwitcher",
     "Surrogate",
     "SurrogateAccuracy",
@@ -649,6 +651,9 @@ from saealib.comparators import (
     ParetoDominator as ParetoDominator,
 )
 from saealib.comparators import (
+    Penalty as Penalty,
+)
+from saealib.comparators import (
     RNSGA2Comparator as RNSGA2Comparator,
 )
 from saealib.comparators import (
@@ -656,6 +661,9 @@ from saealib.comparators import (
 )
 from saealib.comparators import (
     SPEA2Comparator as SPEA2Comparator,
+)
+from saealib.comparators import (
+    StochasticRanking as StochasticRanking,
 )
 from saealib.comparators import (
     WeightedSumComparator as WeightedSumComparator,

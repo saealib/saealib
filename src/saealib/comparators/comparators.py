@@ -450,7 +450,9 @@ class Comparator(Component, ABC):
         starts = np.concatenate(([0], boundaries))
         ends = np.concatenate((boundaries, [len(sorted_rows)]))
         pieces: list[np.ndarray] = []
-        group_cache_entries: list[tuple[tuple, tuple[np.ndarray, Population]]] = []
+        group_cache_entries: list[
+            tuple[tuple, tuple[np.ndarray, Population | None]]
+        ] = []
         write_backs: list[tuple[np.ndarray, dict[str, np.ndarray]]] = []
         for start, end in zip(starts, ends):
             rows = sorted_rows[start:end]
@@ -466,15 +468,19 @@ class Comparator(Component, ABC):
             )
             group: Population
             if cached_group is not None:
-                cached_rows, group = cached_group
+                cached_rows, cached_value = cached_group
                 if not np.array_equal(cached_rows, rows):
                     group = self._make_group(population, rows, values)
+                    stored = None if group is population else group
                     if group_key is not None:
-                        group_cache_entries.append((group_key, (rows, group)))
+                        group_cache_entries.append((group_key, (rows, stored)))
+                else:
+                    group = population if cached_value is None else cached_value
             else:
                 group = self._make_group(population, rows, values)
+                stored = None if group is population else group
                 if group_key is not None:
-                    group_cache_entries.append((group_key, (rows, group)))
+                    group_cache_entries.append((group_key, (rows, stored)))
             order = self._cached_group_order(group)
             pieces.append(rows[order])
             write_back = self._pending_write_back(population, rows, group)
@@ -487,7 +493,7 @@ class Comparator(Component, ABC):
         )
         if write_backs:
             self._write_back(population, write_backs)
-            self._store_rule_result(population, tier, values)
+        self._store_rule_result(population, tier, values)
         if callable(set_cache):
             for group_key, entry in group_cache_entries:
                 set_cache(group_key, entry)
@@ -497,47 +503,55 @@ class Comparator(Component, ABC):
 
     def compare_population(self, population: Population, idx_a: int, idx_b: int) -> int:
         """Compare rows a and b, using their rule tier and the tier's compare."""
-        tier, values = self._rule_result(population)
+        get_cache = getattr(population, "get_cache", None)
+        set_cache = getattr(population, "set_cache", None)
+        state_key = _cache_key(("comparator_compare", self._cache_identity()))
+        state: dict[str, Any] | None = (
+            get_cache(state_key)
+            if state_key is not None and callable(get_cache)
+            else None
+        )
+        new_state = state is None
+        if state is None:
+            tier, values = self._rule_result(population)
+            state = {"tier": tier, "values": values, "groups": {}}
+        tier = state["tier"]
+        values = state["values"]
         tier_a = tier[idx_a]
         tier_b = tier[idx_b]
         if tier_a != tier_b:
             return -1 if tier_a < tier_b else 1
         if idx_a == idx_b:
             return 0
-        rows = np.flatnonzero(tier == tier_a)
-        if len(rows) <= 1:
-            return 0
-        group_key = _cache_key(self._group_cache_key(tier_a))
-        get_cache = getattr(population, "get_cache", None)
-        set_cache = getattr(population, "set_cache", None)
-        cached = (
-            get_cache(group_key)
-            if group_key is not None and callable(get_cache)
-            else None
-        )
-        new_group = False
-        if cached is not None:
-            cached_rows, group = cached
-            if not np.array_equal(cached_rows, rows):
-                group = self._make_group(population, rows, values)
-                new_group = True
-        else:
+        groups = state["groups"]
+        tier_key = tier_a.item() if isinstance(tier_a, np.generic) else tier_a
+        entry = groups.get(tier_key)
+        new_group = entry is None
+        if entry is None:
+            rows = np.flatnonzero(tier == tier_a)
+            if len(rows) <= 1:
+                return 0
+            full_rows = len(rows) == len(population)
             group = self._make_group(population, rows, values)
-            new_group = True
-        local_a = int(np.searchsorted(rows, idx_a))
-        local_b = int(np.searchsorted(rows, idx_b))
+            stored_rows = None if full_rows else rows
+            stored_group = None if group is population else group
+            entry = (rows, stored_rows, group, stored_group)
+            groups[tier_key] = entry
+        rows, stored_rows, group, stored_group = entry
+        if stored_rows is None:
+            local_a = int(idx_a)
+            local_b = int(idx_b)
+        else:
+            local_a = int(np.searchsorted(rows, idx_a))
+            local_b = int(np.searchsorted(rows, idx_b))
         result = int(self.compare(group, local_a, local_b))
         if new_group:
             write_back = self._pending_write_back(population, rows, group)
             if write_back is not None:
                 self._write_back(population, [write_back])
-                self._store_rule_result(population, tier, values)
-            if (
-                group is not population
-                and group_key is not None
-                and callable(set_cache)
-            ):
-                set_cache(group_key, (rows, group))
+            self._store_rule_result(population, tier, values)
+        if (new_state or new_group) and state_key is not None and callable(set_cache):
+            set_cache(state_key, state)
         return result
 
     @abstractmethod
@@ -661,7 +675,11 @@ class SingleObjectiveComparator(Comparator):
         eps_obj: float = 1e-6,
         constraint_rule: ConstraintRule | None = None,
     ):
-        direction_arr = np.array([direction]) if direction is not None else None
+        direction_arr = (
+            np.atleast_1d(np.asarray(direction, dtype=float)).ravel()
+            if direction is not None
+            else None
+        )
         weights = direction_arr if direction_arr is not None else np.empty(0)
         super().__init__(
             weights,
@@ -671,12 +689,40 @@ class SingleObjectiveComparator(Comparator):
         )
 
     def _direction_value(self) -> float:
-        if self.direction is None:
+        direction = self.direction
+        if direction is None:
             return -1.0
-        return float(np.asarray(self.direction, dtype=float).ravel()[0])
+        if isinstance(direction, np.ndarray):
+            return float(direction.flat[0])
+        return float(direction[0])
+
+    def _criterion_key(self) -> tuple:
+        direction = self.direction
+        if direction is None:
+            direction_key = None
+        elif isinstance(direction, np.ndarray):
+            direction_key = float(direction.flat[0])
+        else:
+            direction_key = float(direction[0])
+        rule = self.constraint_rule
+        if type(rule) is FeasibilityFirst:
+            rule_key = ("FeasibilityFirst", float(rule.eps_cv))
+        else:
+            rule_key = rule._criterion_key()
+        return (
+            type(self).__name__,
+            direction_key,
+            self.eps_obj,
+            rule_key,
+        )
+
+    def _cache_identity(self) -> tuple:
+        return self._criterion_key()
 
     def _single_f(self, group: Population) -> np.ndarray:
-        f = np.asarray(group.get_array("f"), dtype=float)
+        f = group.get_array("f")
+        if type(f) is not np.ndarray or f.dtype != np.float64:
+            f = np.asarray(f, dtype=float)
         if f.ndim != 2 or f.shape[1] != 1:
             columns = f.shape[1] if f.ndim == 2 else 0
             raise ValidationError(
@@ -984,6 +1030,8 @@ class SPEA2Comparator(Comparator):
             if cached is not None:
                 return cached
         fitness_all = self._compute_fitness(population)
+        if "spea2_fitness" in population.schema:
+            population.update_array("spea2_fitness", fitness_all)
         set_cache = getattr(population, "set_cache", None)
         if key is not None and callable(set_cache):
             set_cache(key, fitness_all)

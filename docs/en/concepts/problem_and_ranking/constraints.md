@@ -107,6 +107,149 @@ class PenaltyHandler(ConstraintHandler):
 
 While overriding `augment_objective` to add the penalty to the objective value, you can also implement `compute_cv` to always return `0` as the constraint violation, giving a configuration that handles infeasibility purely through the penalty-function method (treating every solution as feasible).
 
+## Constraint rules
+
+A comparator delegates the treatment of constraints to its `constraint_rule`
+child component. A rule returns `(tier, values)` from `apply(population)`:
+smaller tiers always win, and rows of one tier are compared by `values`. The
+first `n_obj` columns of `values` follow the problem's direction; extra columns
+are smaller-better. A one-objective problem with an extra violation column runs
+as a two-objective Pareto ranking when paired with `NSGA2Comparator`.
+
+```python
+import numpy as np
+from saealib import (
+    ConstraintRule,
+    DirectStrategy,
+    InequalityConstraint,
+    LHSInitializer,
+    NSGA2Comparator,
+    Optimizer,
+    Problem,
+    max_fe,
+)
+
+problem = Problem(
+    func=lambda x: np.asarray([float(np.sum(np.asarray(x) ** 2))]),
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+    constraints=[InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
+)
+
+
+class ViolationAsObjective(ConstraintRule):
+    """Add the constraint violation as a smaller-better value column."""
+
+    def apply(self, population):
+        f = np.asarray(population.get_array("f"), dtype=float)
+        cv = np.asarray(population.get_array("cv"), dtype=float)
+        return np.zeros(len(cv)), np.column_stack([f, cv])
+
+
+optimizer = Optimizer(
+    problem,
+    strategy=DirectStrategy(),
+    comparator=NSGA2Comparator(
+        direction=problem.direction,
+        constraint_rule=ViolationAsObjective(),
+    ),
+    initializer=LHSInitializer(12, 8),
+    termination=max_fe(20),
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    state = runtime.run()
+print(len(state.archive))
+```
+
+Built-in rules are `FeasibilityFirst(eps_cv=0.0)` (the default), `Penalty(weight=10.0)` (one tier, penalized objective values), and
+`StochasticRanking(pf=0.45)` (Runarsson and Yao's stochastic ranking, which borrows the comparator's objective ranking through `rank_objectives`).
+
+## Augmented Lagrangian with a controller
+
+A rule can read raw `g` and use the problem constraints' thresholds. Its
+multipliers are parameters of the rule; a controller updates them at commit
+points with `SetParameter` on `"comparator.constraint_rule"`.
+
+```python
+import numpy as np
+from saealib import (
+    ConstraintRule,
+    Controller,
+    DirectStrategy,
+    InequalityConstraint,
+    LHSInitializer,
+    Optimizer,
+    Problem,
+    SetParameter,
+    SingleObjectiveComparator,
+    max_fe,
+)
+from saealib.component import Position, runtime_parameters
+
+problem = Problem(
+    func=lambda x: float(np.sum(np.asarray(x) ** 2)),
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+    constraints=[InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
+)
+
+
+@runtime_parameters("lam", "mu")
+class AugmentedLagrangian(ConstraintRule):
+    def __init__(self, lam, mu=1.0):
+        self.lam = np.asarray(lam, dtype=float)
+        self.mu = float(mu)
+
+    def apply(self, population):
+        f = np.asarray(population.get_array("f"), dtype=float)
+        g = np.asarray(population.get_array("g"), dtype=float)
+        thresholds = np.array([c.threshold for c in self.problem.constraints])
+        c = g - thresholds
+        term = (np.maximum(0.0, self.lam + self.mu * c) ** 2 - self.lam**2)
+        penalty = term.sum(axis=1) / (2.0 * self.mu)
+        return np.zeros(len(c)), f - penalty[:, None] * self.problem.direction
+
+
+class UpdateMultipliers(Controller):
+    def __init__(self, every=5):
+        self.every = every
+
+    def decide(self, state):
+        if state.gen == 0 or state.gen % self.every:
+            return ()
+        rule = state.tree[Position.parse("comparator.constraint_rule")]
+        best = int(np.argmin(state.archive.get_array("f")[:, 0]))
+        g = np.asarray(state.archive.get_array("g")[best], dtype=float)
+        thresholds = np.array([c.threshold for c in state.problem.constraints])
+        lam = np.maximum(0.0, rule.lam + rule.mu * (g - thresholds))
+        return (SetParameter("comparator.constraint_rule", "lam", lam),)
+
+
+optimizer = Optimizer(
+    problem,
+    strategy=DirectStrategy(),
+    comparator=SingleObjectiveComparator(
+        direction=-1.0,
+        constraint_rule=AugmentedLagrangian([0.0]),
+    ),
+    initializer=LHSInitializer(12, 8),
+    termination=max_fe(20),
+)
+runtime = optimizer.create_runtime(seed=0)
+runtime.add_controller(UpdateMultipliers(every=2))
+try:
+    state = runtime.run()
+    print(len(state.archive), runtime.optimizer.comparator.constraint_rule.lam)
+finally:
+    runtime.close()
+```
+
 ## Related components
 
 - [Constrained Optimization](../../tutorials/constraints.md): Defining constraints and basic usage of the built-in handlers

@@ -38,7 +38,9 @@ from saealib.comparators import (
     ConstraintRule,
     FeasibilityFirst,
     NSGA2Comparator,
+    Penalty,
     SingleObjectiveComparator,
+    StochasticRanking,
 )
 from saealib.component.boundary import RoleCallEvent
 from saealib.crossover import Crossover, CrossoverSBX, PostCrossover
@@ -320,6 +322,7 @@ __all__ = [
     "ParetoComparator",
     "ParetoDominator",
     "ParetoMixin",
+    "Penalty",
     "PendingEvaluation",
     "PerObjectiveSurrogate",
     "PointwiseAcquisition",
@@ -391,6 +394,7 @@ __all__ = [
     "StagnationController",
     "StaticToleranceHandler",
     "SteadyStateStrategy",
+    "StochasticRanking",
     "StrategySwitcher",
     "Surrogate",
     "SurrogateAccuracy",
@@ -571,6 +575,7 @@ _LAZY_EXPORTS: dict[str, str] = {
     "PairwiseComparisonSet": "saealib.surrogate",
     "PairwiseSurrogateManager": "saealib.surrogate",
     "ParEGOAcquisition": "saealib.acquisition",
+    "Penalty": "saealib.comparators",
     "ParetoComparator": "saealib.comparators",
     "ParetoDominator": "saealib.comparators",
     "ParetoMixin": "saealib.population",
@@ -616,6 +621,7 @@ _LAZY_EXPORTS: dict[str, str] = {
     "SpearmanCorrelation": "saealib.surrogate",
     "StagedColumns": "saealib.execution.transition",
     "StagnationController": "saealib.controllers",
+    "StochasticRanking": "saealib.comparators",
     "StrategySwitcher": "saealib.surrogate",
     "SurrogateAccuracy": "saealib.surrogate",
     "SurrogateAccuracyMetric": "saealib.surrogate",

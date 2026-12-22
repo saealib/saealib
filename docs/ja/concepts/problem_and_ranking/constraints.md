@@ -109,6 +109,141 @@ class PenaltyHandler(ConstraintHandler):
 
 `augment_objective`をオーバーライドしてペナルティを目的関数値に加算する一方で、`compute_cv`は制約違反として`0`を返す実装にすれば、ペナルティ関数法だけで実行可能性を扱わない（全解を実行可能とみなす）構成にもできます。
 
+## 制約規則
+
+比較器は制約の扱いを子の`constraint_rule`部品に委ねます。規則は`apply(population)`から`(tier, values)`を返します。段が小さい行が常に先で、同じ段の行は`values`で比較されます。`values`の先頭`n_obj`列は問題の方向に従い、それより右の列は小さいほど良い値です。単目的問題に違反量の列を足し、`NSGA2Comparator`と組み合わせると2目的のPareto順位として動きます。
+
+```python
+import numpy as np
+from saealib import (
+    ConstraintRule,
+    DirectStrategy,
+    InequalityConstraint,
+    LHSInitializer,
+    NSGA2Comparator,
+    Optimizer,
+    Problem,
+    max_fe,
+)
+
+problem = Problem(
+    func=lambda x: np.asarray([float(np.sum(np.asarray(x) ** 2))]),
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+    constraints=[InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
+)
+
+
+class ViolationAsObjective(ConstraintRule):
+    """Add the constraint violation as a smaller-better value column."""
+
+    def apply(self, population):
+        f = np.asarray(population.get_array("f"), dtype=float)
+        cv = np.asarray(population.get_array("cv"), dtype=float)
+        return np.zeros(len(cv)), np.column_stack([f, cv])
+
+
+optimizer = Optimizer(
+    problem,
+    strategy=DirectStrategy(),
+    comparator=NSGA2Comparator(
+        direction=problem.direction,
+        constraint_rule=ViolationAsObjective(),
+    ),
+    initializer=LHSInitializer(12, 8),
+    termination=max_fe(20),
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    state = runtime.run()
+print(len(state.archive))
+```
+
+組み込みの規則は`FeasibilityFirst(eps_cv=0.0)`（既定）、`Penalty(weight=10.0)`（全行を同じ段に置き、違反量で目的値を罰する）、`StochasticRanking(pf=0.45)`（Runarsson--Yaoの確率的ランキング。`rank_objectives`で比較器の目的順位を借ります）です。
+
+## 拡張ラグランジュ法とcontroller
+
+規則は生の`g`と問題の制約の閾値を読みます。乗数は規則の引数で、controllerが確定点で`"comparator.constraint_rule"`への`SetParameter`により更新します。
+
+```python
+import numpy as np
+from saealib import (
+    ConstraintRule,
+    Controller,
+    DirectStrategy,
+    InequalityConstraint,
+    LHSInitializer,
+    Optimizer,
+    Problem,
+    SetParameter,
+    SingleObjectiveComparator,
+    max_fe,
+)
+from saealib.component import Position, runtime_parameters
+
+problem = Problem(
+    func=lambda x: float(np.sum(np.asarray(x) ** 2)),
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+    constraints=[InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
+)
+
+
+@runtime_parameters("lam", "mu")
+class AugmentedLagrangian(ConstraintRule):
+    def __init__(self, lam, mu=1.0):
+        self.lam = np.asarray(lam, dtype=float)
+        self.mu = float(mu)
+
+    def apply(self, population):
+        f = np.asarray(population.get_array("f"), dtype=float)
+        g = np.asarray(population.get_array("g"), dtype=float)
+        thresholds = np.array([c.threshold for c in self.problem.constraints])
+        c = g - thresholds
+        term = (np.maximum(0.0, self.lam + self.mu * c) ** 2 - self.lam**2)
+        penalty = term.sum(axis=1) / (2.0 * self.mu)
+        return np.zeros(len(c)), f - penalty[:, None] * self.problem.direction
+
+
+class UpdateMultipliers(Controller):
+    def __init__(self, every=5):
+        self.every = every
+
+    def decide(self, state):
+        if state.gen == 0 or state.gen % self.every:
+            return ()
+        rule = state.tree[Position.parse("comparator.constraint_rule")]
+        best = int(np.argmin(state.archive.get_array("f")[:, 0]))
+        g = np.asarray(state.archive.get_array("g")[best], dtype=float)
+        thresholds = np.array([c.threshold for c in state.problem.constraints])
+        lam = np.maximum(0.0, rule.lam + rule.mu * (g - thresholds))
+        return (SetParameter("comparator.constraint_rule", "lam", lam),)
+
+
+optimizer = Optimizer(
+    problem,
+    strategy=DirectStrategy(),
+    comparator=SingleObjectiveComparator(
+        direction=-1.0,
+        constraint_rule=AugmentedLagrangian([0.0]),
+    ),
+    initializer=LHSInitializer(12, 8),
+    termination=max_fe(20),
+)
+runtime = optimizer.create_runtime(seed=0)
+runtime.add_controller(UpdateMultipliers(every=2))
+try:
+    state = runtime.run()
+    print(len(state.archive), runtime.optimizer.comparator.constraint_rule.lam)
+finally:
+    runtime.close()
+```
+
 ## 関連コンポーネント
 
 - [制約付き最適化](../../tutorials/constraints.md)：制約の定義と組み込みハンドラの基本的な使い方

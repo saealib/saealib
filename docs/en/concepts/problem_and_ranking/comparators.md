@@ -132,17 +132,27 @@ See that page for details.
 ## Implementing a custom Comparator
 
 Subclass `Comparator`, call `super().__init__(...)`, and implement `order(group)`.
-The base class handles the constraint rule, splittings into tiers, sorting and
-`compare_population`; override `compare(group, idx_a, idx_b)` when the pairwise
-result cannot be derived from the order positions.
+The base class applies the comparator's constraint rule, splits the population
+into tiers, sorts each tier with `order`, and derives `compare_population` and
+the default pairwise `compare` from the order. Override `compare(group, idx_a,
+idx_b)` only when the pairwise result cannot be read from the positions in
+`order`.
 
 ```python
 import numpy as np
+from saealib import (
+    DirectStrategy,
+    InequalityConstraint,
+    LHSInitializer,
+    Optimizer,
+    Problem,
+    max_fe,
+)
 from saealib.comparators import Comparator
 
 
-class ReversedObjectiveComparator(Comparator):
-    """Order rows by the negated first objective value."""
+class FirstObjectiveComparator(Comparator):
+    """Order rows by the first objective in the problem's direction."""
 
     def __init__(self, direction=None, *, eps_obj=1e-6, constraint_rule=None):
         super().__init__(
@@ -154,15 +164,31 @@ class ReversedObjectiveComparator(Comparator):
 
     def order(self, group):
         values = np.asarray(group.get_array("f"), dtype=float)
-        return np.argsort(-values[:, 0], kind="stable")
+        direction = -1.0 if self.direction is None else float(
+            np.asarray(self.direction, dtype=float).ravel()[0]
+        )
+        return np.argsort(-(values[:, 0] * direction), kind="stable")
 
-    def compare(self, group, idx_a, idx_b):
-        values = np.asarray(group.get_array("f"), dtype=float)
-        if values[idx_a, 0] > values[idx_b, 0] + self.eps_obj:
-            return -1
-        if values[idx_a, 0] < values[idx_b, 0] - self.eps_obj:
-            return 1
-        return 0
+
+problem = Problem(
+    func=lambda x: float(np.sum(np.asarray(x) ** 2)),
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+    constraints=[InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
+)
+optimizer = Optimizer(
+    problem,
+    strategy=DirectStrategy(),
+    comparator=FirstObjectiveComparator(direction=problem.direction),
+    initializer=LHSInitializer(12, 8),
+    termination=max_fe(20),
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    state = runtime.run()
+print(len(state.archive))
 ```
 
 ## Related components

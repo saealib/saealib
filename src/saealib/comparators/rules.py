@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from saealib.comparators.comparators import Comparator
     from saealib.population import Population
 
-__all__ = ["ConstraintRule", "FeasibilityFirst"]
+__all__ = ["ConstraintRule", "FeasibilityFirst", "Penalty", "StochasticRanking"]
 
 
 _ACTIVE_COMPARATOR: ContextVar[Any] = ContextVar(
@@ -156,3 +156,98 @@ class FeasibilityFirst(ConstraintRule):
 
     def _criterion_key(self) -> tuple:
         return (type(self).__name__, float(self.eps_cv))
+
+
+def _rule_direction(rule: ConstraintRule, columns: int) -> np.ndarray:
+    """Return the problem direction for ``columns`` objective values."""
+    comparator = _active_comparator()
+    direction = (
+        getattr(comparator, "direction", None) if comparator is not None else None
+    )
+    if direction is None:
+        try:
+            direction = rule.problem.direction
+        except Exception:
+            direction = None
+    if direction is None:
+        return np.full(columns, -1.0, dtype=float)
+    return np.asarray(direction, dtype=float)
+
+
+@runtime_parameters("weight")
+class Penalty(ConstraintRule):
+    """Rank all rows together by objective value penalized by violation.
+
+    Parameters
+    ----------
+    weight : float, optional
+        Multiplier of the constraint violation added against the problem's
+        direction, so infeasible rows rank worse for minimization and
+        maximization.
+    """
+
+    def __init__(self, weight: float = 10.0) -> None:
+        self.weight = float(weight)
+
+    def apply(self, population: Population) -> tuple[np.ndarray, np.ndarray]:
+        """Return one tier with the penalized objective values."""
+        cv = np.asarray(population.get_array("cv"), dtype=float)
+        f = np.asarray(population.get_array("f"), dtype=float)
+        direction = _rule_direction(self, f.shape[1])
+        values = f - self.weight * cv[:, None] * direction
+        return np.zeros(len(cv), dtype=float), values
+
+    def _criterion_key(self) -> tuple:
+        return (type(self).__name__, float(self.weight))
+
+
+@runtime_parameters("pf")
+class StochasticRanking(ConstraintRule):
+    """Stochastic ranking with probability ``pf`` of comparing objectives.
+
+    Runs Runarsson and Yao's adjacent-swap ranking: two feasible rows are
+    always compared by objective value; otherwise the pair is compared by
+    objective value with probability ``pf`` and by violation with the remaining
+    probability.  The resulting rank of each row is its tier.
+
+    Parameters
+    ----------
+    pf : float, optional
+        Probability in ``[0, 1]`` of using objective values for a pair with an
+        infeasible row.
+    """
+
+    def __init__(self, pf: float = 0.45) -> None:
+        pf_value = float(pf)
+        if not 0.0 <= pf_value <= 1.0:
+            raise ConfigurationError("StochasticRanking pf must be in [0, 1]")
+        self.pf = pf_value
+
+    def apply(self, population: Population) -> tuple[np.ndarray, np.ndarray]:
+        """Return final stochastic ranks as tiers and objective values."""
+        cv = np.asarray(population.get_array("cv"), dtype=float)
+        f = np.asarray(population.get_array("f"), dtype=float)
+        n = len(cv)
+        if n == 0:
+            return np.empty(0, dtype=float), f
+        ranks = self.rank_objectives(f)
+        order = list(range(n))
+        rng = self.rng
+        for _ in range(n):
+            swapped = False
+            for index in range(n - 1):
+                a = order[index]
+                b = order[index + 1]
+                by_objective = (cv[a] == 0.0 and cv[b] == 0.0) or rng.random() < self.pf
+                should_swap = ranks[a] > ranks[b] if by_objective else cv[a] > cv[b]
+                if should_swap:
+                    order[index], order[index + 1] = b, a
+                    swapped = True
+            if not swapped:
+                break
+        tier = np.empty(n, dtype=float)
+        tier[order] = np.arange(n, dtype=float)
+        return tier, f
+
+    def _criterion_key(self) -> tuple:
+        return (type(self).__name__, float(self.pf))

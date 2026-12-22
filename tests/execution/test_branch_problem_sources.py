@@ -90,6 +90,100 @@ def test_copy_of_unrelated_problem_with_caller_function_is_refused_before_eval()
         runtime.close()
 
 
+class _HeldProblemStrategy(OptimizationStrategy):
+    requires_surrogate = False
+
+    def __init__(self, child: Optimizer, problem: Problem, payload: list[str]) -> None:
+        self.child = child
+        self.held_problem = problem
+        self.payload = payload
+
+    def propose(
+        self, population, archive, *, progress, limit, comparator=None
+    ) -> Proposal:
+        self.solve(self.child, key="inner", problem=self.held_problem)
+        return Proposal(candidates=population.empty_like())
+
+    def apply_results(
+        self, results, population, archive, *, progress, comparator=None
+    ) -> None:
+        pass
+
+
+def test_copy_shares_strategy_held_problem_and_source_and_copies_other_objects() -> (
+    None
+):
+    source = _problem(2)
+    held = source.derive()
+    payload = ["template"]
+    template = Optimizer(
+        strategy=_HeldProblemStrategy(_template(1, 1), held, payload),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
+    seen: dict[str, Any] = {}
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            copied = strategy.branch(strategy.template, key="copy")
+            seen["problem"] = copied.strategy.held_problem
+            seen["source"] = copied.strategy.held_problem.source
+            seen["payload"] = copied.strategy.payload
+
+    runtime, _, _, _ = _run(
+        action,
+        _problem(2),
+        attrs={"template": template},
+        generations=1,
+        seed=11,
+    )
+    try:
+        _drive(runtime)
+        assert seen["problem"] is held
+        assert seen["source"] is source
+        assert seen["payload"] == payload
+        assert seen["payload"] is not payload
+    finally:
+        runtime.close()
+
+
+def test_solve_caps_problem_held_by_strategy_in_nested_branch() -> None:
+    calls = {"n": 0}
+
+    def func(x: Any) -> np.ndarray:
+        calls["n"] += 1
+        return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+    source = _problem(2, func=func, hard_max_fe=4)
+    held = source.derive()
+    template = Optimizer(
+        strategy=_HeldProblemStrategy(_template(2, 4), held, []),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(3),
+    )
+    results: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step in (1, 2):
+            results.append(
+                strategy.solve(strategy.template, key=f"step-{progress.step}")
+            )
+
+    runtime, _, _, _ = _run(
+        action,
+        _problem(2),
+        attrs={"template": template},
+        generations=3,
+        seed=12,
+    )
+    try:
+        _drive(runtime)
+        assert len(results) == 2
+        assert calls["n"] == 4
+    finally:
+        runtime.close()
+
+
 def test_copy_sharing_caller_problem_with_max_fe_is_refused_before_eval() -> None:
     score = _Recorder()
     outer = _problem_with_func(score)

@@ -29,6 +29,7 @@ from saealib.execution._random_streams import (
 from saealib.execution.commit import _check_child_problem, _refuses_injected_rows
 from saealib.execution.driving import StepStatus
 from saealib.execution.preparation import _problem_checks
+from saealib.execution.runtime import _pin_problem, _pin_reachable_problems
 from saealib.population import Population
 from saealib.problem import Problem
 from saealib.problem.view import _unwrap_problem
@@ -135,17 +136,9 @@ def _copy_template(
     caller_enclosing: tuple[Any, ...] = (),
 ) -> tuple[Any, Any, dict[Position, Any]]:
     memo: dict[int, Any] = {}
-
-    def pin(value: Any) -> None:
-        node = value
-        seen: set[int] = set()
-        while node is not None and id(node) not in seen:
-            seen.add(id(node))
-            memo[id(node)] = node
-            node = getattr(node, "source", None)
-
+    _pin_reachable_problems(memo, template)
     for value in outer_problems.values():
-        pin(value)
+        _pin_problem(memo, value)
     try:
         copied = copy.deepcopy(template, memo)
     except Exception as error:

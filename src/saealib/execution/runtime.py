@@ -418,19 +418,35 @@ def _iter_reachable(root: Any) -> Iterator[tuple[Any, Position | None]]:
         stack.extend(reversed(normal))
 
 
+def _pin_problem(memo: dict[int, Any], problem: Any) -> None:
+    node = problem
+    seen: set[int] = set()
+    while node is not None and id(node) not in seen:
+        seen.add(id(node))
+        memo[id(node)] = node
+        node = getattr(node, "source", None)
+
+
+def _pin_reachable_problems(memo: dict[int, Any], root: Any) -> None:
+    for value, _ in _iter_reachable(root):
+        if isinstance(value, Problem):
+            _pin_problem(memo, value)
+
+
 def _prepared_copy(
     optimizer: Component,
     problem: Any,
     *,
     evaluator: Any = None,
 ) -> Any:
-    """Return a filled deep copy of ``optimizer``."""
+    """Return a filled deep copy of ``optimizer``.
+
+    Every reachable ``Problem`` and its ``source`` chain is shared rather than
+    copied.
+    """
     memo: dict[int, Any] = {}
-    if isinstance(problem, Problem):
-        memo[id(problem)] = problem
-    for value, _ in _iter_reachable(optimizer):
-        if isinstance(value, Problem):
-            memo.setdefault(id(value), value)
+    _pin_problem(memo, problem)
+    _pin_reachable_problems(memo, optimizer)
     if evaluator is not None:
         memo.setdefault(id(evaluator), evaluator)
     try:

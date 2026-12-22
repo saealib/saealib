@@ -290,7 +290,7 @@ class _RegionStrategy(OptimizationStrategy):
         del results, population, archive, progress, comparator
 
 
-def test_a_template_attribute_problem_is_copied_and_its_source_budget_holds() -> None:
+def test_a_template_attribute_problem_is_shared_and_its_source_budget_holds() -> None:
     base, calls = _counting_problem(hard_max_fe=3)
     region = base.derive(hard_max_fe=2)
     log = _Log()
@@ -316,18 +316,15 @@ def test_a_template_attribute_problem_is_copied_and_its_source_budget_holds() ->
         _drive(runtime)
         assert len(log.items) == 2
         first_region, second_region = log.items[0][0], log.items[1][0]
-        assert first_region is not region
-        assert second_region is not region
-        assert first_region is not second_region
-        assert first_region._identity is not region._identity
-        assert second_region._identity is not region._identity
-        assert first_region._identity is not second_region._identity
+        assert first_region is region
+        assert second_region is region
+        assert first_region._identity is region._identity
+        assert second_region._identity is region._identity
         assert first_region.source is base
         assert second_region.source is base
         assert first_region.hard_max_fe == region.hard_max_fe == 2
         assert second_region.hard_max_fe == region.hard_max_fe == 2
         assert log.items[0][1] == 2
-        assert log.items[1][1] == 0
         assert log.items[1][3] == 0
         assert log.items[1][2] == "hard_max_fe"
         assert calls["n"] == base.hard_max_fe == 3
@@ -363,29 +360,31 @@ def test_a_tree_problem_with_an_uncopyable_function_is_shared_by_branches() -> N
         runtime.close()
 
 
-def test_a_template_attribute_problem_with_an_uncopyable_function_is_refused() -> None:
+def test_a_template_attribute_problem_with_an_uncopyable_function_is_shared() -> None:
+    func = _LockedFunc()
+    log = _Log()
     template = Optimizer(
-        strategy=_RegionStrategy(
-            _template(1, 1), _problem(2, func=_LockedFunc()), _Log()
-        ),
+        strategy=_RegionStrategy(_template(1, 1), _problem(2, func=func), log),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(1),
     )
-    errors: list[ConfigurationError] = []
+    results: list[Any] = []
 
     def action(strategy: Any, progress: Any) -> None:
         if progress.step == 1:
-            with pytest.raises(ConfigurationError) as info:
+            results.append(
                 strategy.solve(strategy.inner, key="locked", problem=_problem(2))
-            errors.append(info.value)
+            )
 
     runtime, _, _, _ = _run(
         action, _problem(2), attrs={"inner": template}, generations=1, seed=1
     )
     try:
         _drive(runtime)
-        assert len(errors) == 1
-        assert errors[0].code == "branch_template_copy_failed"
+        assert len(results) == 1
+        assert results[0].finish_reason == "termination"
+        assert len(log.items) == 1
+        assert log.items[0][1] == func.calls > 0
     finally:
         runtime.close()
 

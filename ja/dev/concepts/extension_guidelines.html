@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>拡張ガイドライン &#8212; saealib 0.1.1.dev239+g0fb9a42f1 ドキュメント</title>
+    <title>拡張ガイドライン &#8212; saealib 0.1.1.dev240+g89ef5cffa ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=7efd411a"></script>
+    <script src="../_static/documentation_options.js?v=a9afe4ee"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -727,7 +727,9 @@
 データフローの後処理には<code class="docutils literal notranslate"><span class="pre">with_post()</span></code> / <code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code>、構成変更には<code class="docutils literal notranslate"><span class="pre">Controller</span></code>または<code class="docutils literal notranslate"><span class="pre">runtime.request()</span></code>、置換時の列や評価の処理には<code class="docutils literal notranslate"><span class="pre">Transition</span></code>を選びます。</p>
 <p>コールバックは観測専用であり、ハンドラーからランタイムコマンドを返すことはできません。
 コールバックは<code class="docutils literal notranslate"><span class="pre">runtime.callbacks</span></code>に実行前または実行中に登録します。
-例外を送出したコールバックは呼び出し元へ伝播し、<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>のような観測通知はすでに完了した公開を拒否できません。</p>
+例外を送出したコールバックは呼び出し元へ伝播し、<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>のような観測通知はすでに完了した公開を拒否できません。
+公開後は、同じイベントの後続ハンドラーとその公開の残りのイベントがすべて実行されてから最初の例外が再送出され、後続の失敗はノートとして付加されます。ハンドラーがクローズを要求すると残りのハンドラーとイベントは実行されません。
+公開前のイベントとロールメソッドの例外はフェイルファストのままです。</p>
 </section>
 <section id="registry">
 <h2>Registry<a class="headerlink" href="#registry" title="Link to this heading">#</a></h2>

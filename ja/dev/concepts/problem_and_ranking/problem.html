@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Problem &#8212; saealib 0.1.1.dev239+g0fb9a42f1 ドキュメント</title>
+    <title>Problem &#8212; saealib 0.1.1.dev240+g89ef5cffa ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=7efd411a"></script>
+    <script src="../../_static/documentation_options.js?v=a9afe4ee"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -638,16 +638,27 @@
 <code class="docutils literal notranslate"><span class="pre">direction</span></code>は符号を、<code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>の<code class="docutils literal notranslate"><span class="pre">weights</span></code>は集約配分を表します。</p>
 </section>
 <section id="id3">
-<h2>不変条件<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">direction</span></code> は目的ごとに <code class="docutils literal notranslate"><span class="pre">+1</span></code> または <code class="docutils literal notranslate"><span class="pre">-1</span></code> でなければならず、<code class="docutils literal notranslate"><span class="pre">dim</span></code>、変数、探索空間の表現は互いに整合していなければなりません。これらが一致しないと、構築時の検証や評価時の候補処理が失敗します。</p>
+<h2>読み取り専用のProblemビュー<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<p>実行は、コンポーネントの<code class="docutils literal notranslate"><span class="pre">problem</span></code>および観測の<code class="docutils literal notranslate"><span class="pre">problem</span></code>として<code class="docutils literal notranslate"><span class="pre">ProblemView</span></code>を公開します。
+ラップした<code class="docutils literal notranslate"><span class="pre">Problem</span></code>の属性と通常のメソッドをライブに読み取り、<code class="docutils literal notranslate"><span class="pre">direction</span></code>と<code class="docutils literal notranslate"><span class="pre">n_obj</span></code>を固定し、配列を読み取り専用にします。
+目的評価の直接入口は拒否されます。<code class="docutils literal notranslate"><span class="pre">evaluate</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluate_batch</span></code>、<code class="docutils literal notranslate"><span class="pre">func</span></code>へのアクセスは<code class="docutils literal notranslate"><span class="pre">AttributeError</span></code>を送出し、アクティブなコンポーネントのロールから既定の評価器で呼ぶ計上の経路<code class="docutils literal notranslate"><span class="pre">self.solve(template,</span> <span class="pre">key=...,</span> <span class="pre">problem=...)</span></code>を案内します。<code class="docutils literal notranslate"><span class="pre">problem=self.problem</span></code>を渡すと子はこの問題の評価件数を共有するため、子には独自の<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>ではなく<code class="docutils literal notranslate"><span class="pre">max_gen</span></code>などの条件を与えてください。子に独自の<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>予算を与えるには<code class="docutils literal notranslate"><span class="pre">problem=self.problem.derive()</span></code>を渡します。
+<code class="docutils literal notranslate"><span class="pre">constraints</span></code>は読み取り専用参照のタプルです。
+各参照は代入と削除を拒否しつつ、通常の公開メソッドとメンバー（値、違反量、勾配、独自の制約メンバー）および<code class="docutils literal notranslate"><span class="pre">isinstance</span></code>判定用のラップした制約クラスを公開します。これにはハンドラーとpymooアダプターでの<code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code>の判別も含まれます。参照のコピーとディープコピーは参照自身を返すため、参照を属性に保持するコンポーネントも<code class="docutils literal notranslate"><span class="pre">branch()</span></code>でコピーできます。<code class="docutils literal notranslate"><span class="pre">__call__</span></code>のような特殊メソッド、2度の読み取り同士の等価判定、pickle化には対応しません。
+<code class="docutils literal notranslate"><span class="pre">evaluate_constraints</span></code>、<code class="docutils literal notranslate"><span class="pre">space</span></code>、<code class="docutils literal notranslate"><span class="pre">source</span></code>、<code class="docutils literal notranslate"><span class="pre">derive</span></code>は従来どおり動作し、<code class="docutils literal notranslate"><span class="pre">source</span></code>と派生問題は通常の<code class="docutils literal notranslate"><span class="pre">Problem</span></code>値です。</p>
+<p>保護しないもの：利用者が保持する<code class="docutils literal notranslate"><span class="pre">Problem</span></code>、<code class="docutils literal notranslate"><span class="pre">source</span></code>と派生問題、ユーザーメソッド内の間接評価、および<code class="docutils literal notranslate"><span class="pre">handler</span></code>、comparator、spaceのようなその他の属性は、ビューを通じてライブオブジェクトとして読まれます。
+実行に計上する必要のある評価は、実行の評価器または上記の計上される<code class="docutils literal notranslate"><span class="pre">solve</span></code>経路を通してください。</p>
 </section>
 <section id="id4">
-<h2>Problemが持つもの<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<h2>不変条件<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">direction</span></code> は目的ごとに <code class="docutils literal notranslate"><span class="pre">+1</span></code> または <code class="docutils literal notranslate"><span class="pre">-1</span></code> でなければならず、<code class="docutils literal notranslate"><span class="pre">dim</span></code>、変数、探索空間の表現は互いに整合していなければなりません。これらが一致しないと、構築時の検証や評価時の候補処理が失敗します。</p>
+</section>
+<section id="id5">
+<h2>Problemが持つもの<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">constraints</span></code>は<code class="docutils literal notranslate"><span class="pre">violation_from_value</span></code>を通じて実行可能性を決めます。不等式は<code class="docutils literal notranslate"><span class="pre">g(x)</span> <span class="pre">&lt;=</span> <span class="pre">threshold</span></code>、等式は<code class="docutils literal notranslate"><span class="pre">|h(x)|</span> <span class="pre">&lt;=</span> <span class="pre">tolerance</span></code>で、既定はそれぞれ<code class="docutils literal notranslate"><span class="pre">0</span></code>と<code class="docutils literal notranslate"><span class="pre">1e-4</span></code>です。
 この判定は<code class="docutils literal notranslate"><span class="pre">cv</span></code>の集約方法から独立しており、<code class="docutils literal notranslate"><span class="pre">Result</span></code>、履歴の<code class="docutils literal notranslate"><span class="pre">best_f</span></code>と<code class="docutils literal notranslate"><span class="pre">feasible_ratio</span></code>、学習データのラベル、Paretoアーカイブがすべて適用します。</p>
 </section>
-<section id="id5">
-<h2>Problemの拡張<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<section id="id6">
+<h2>Problemの拡張<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <section id="variable">
 <h3>独自Variableの実装方法<a class="headerlink" href="#variable" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">Variable</span></code>(ABC)は、<code class="docutils literal notranslate"><span class="pre">lb</span></code>/<code class="docutils literal notranslate"><span class="pre">ub</span></code>という2つのプロパティと<code class="docutils literal notranslate"><span class="pre">repair(x)</span></code>というメソッドだけを要求します。 組み込みの<code class="docutils literal notranslate"><span class="pre">ContinuousVariable</span></code>/<code class="docutils literal notranslate"><span class="pre">IntegerVariable</span></code>/<code class="docutils literal notranslate"><span class="pre">CategoricalVariable</span></code>は、いずれも自分の定義域へ値を射影するだけの薄い実装であり、これ以外の変数型（周期変数、対数スケール変数など）が必要な場合は<code class="docutils literal notranslate"><span class="pre">Variable</span></code>を直接継承すればよいです。</p>
@@ -677,14 +688,14 @@
 <p><code class="docutils literal notranslate"><span class="pre">ContinuousVariable.repair()</span></code>が<code class="docutils literal notranslate"><span class="pre">np.clip</span></code>で範囲外の値を境界に留めるのに対し、この実装は<code class="docutils literal notranslate"><span class="pre">np.mod</span></code>で範囲外の値を反対側の境界から巻き戻します。 <code class="docutils literal notranslate"><span class="pre">Variable</span></code>が表す値は、<code class="docutils literal notranslate"><span class="pre">Population</span></code>配列上で扱われる「エンコード済みfloat空間」上の値である点に注意してください。 <code class="docutils literal notranslate"><span class="pre">CategoricalVariable</span></code>のようにカテゴリ値と内部インデックスの対応が必要な変数型では、<code class="docutils literal notranslate"><span class="pre">repair()</span></code>はインデックス空間上で完結させ、実際のカテゴリ値への変換は別のメソッドで行います。</p>
 </section>
 </section>
-<section id="id6">
-<h2>外部ライブラリアダプタ<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
+<section id="id7">
+<h2>外部ライブラリアダプタ<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">PymooProblem(pymoo_problem,</span> <span class="pre">*,</span> <span class="pre">eq_tolerance=1e-4,</span> <span class="pre">**problem_kwargs)</span></code>は、構築済みの<a class="reference external" href="https://pymoo.org/">pymoo</a>問題インスタンス（組み込みベンチマークや既存の研究コード）を<code class="docutils literal notranslate"><span class="pre">Problem</span></code>としてラップし、<code class="docutils literal notranslate"><span class="pre">problem_kwargs</span></code>（<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">handler</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>）は<code class="docutils literal notranslate"><span class="pre">Problem.__init__</span></code>へそのまま渡されます。<code class="docutils literal notranslate"><span class="pre">eq_tolerance</span></code>の既定は等式の許容幅<code class="docutils literal notranslate"><span class="pre">1e-4</span></code>であり、転送した<code class="docutils literal notranslate"><span class="pre">comparator</span></code>・<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>・<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>には上記の非推奨がそのまま当てはまります。 pymooの問題は常に最小化なので<code class="docutils literal notranslate"><span class="pre">direction</span></code>は常に全て<code class="docutils literal notranslate"><span class="pre">-1</span></code>になり、pymooの不等式制約（<code class="docutils literal notranslate"><span class="pre">G</span></code>）は<code class="docutils literal notranslate"><span class="pre">InequalityConstraint</span></code>へ、等式制約（<code class="docutils literal notranslate"><span class="pre">H</span></code>）は<code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code>へ、いずれも符号を変えずにそのままマッピングされます。</p>
 <p>pymooの問題はバッチ評価（<code class="docutils literal notranslate"><span class="pre">_evaluate(X,</span> <span class="pre">out)</span></code>）を前提としており、<code class="docutils literal notranslate"><span class="pre">PymooProblem.evaluate_batch</span></code>はラップした問題自身の<code class="docutils literal notranslate"><span class="pre">evaluate(X,</span> <span class="pre">return_as_dictionary=True)</span></code>をバッチ全体に対して1回だけ呼び出すことで、これを直接活用します。 <code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code>は利用可能な場合これを自動的に使用します。 一方、<code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code>を介さず<code class="docutils literal notranslate"><span class="pre">Problem.evaluate</span></code>/<code class="docutils literal notranslate"><span class="pre">evaluate_constraints</span></code>を直接呼んで個体単位で評価する呼び出し元に対しては、<code class="docutils literal notranslate"><span class="pre">x</span></code>をキーとする1スロットのキャッシュにより、候補ごとにpymoo呼び出しは正確に1回で済みます。<code class="docutils literal notranslate"><span class="pre">evaluate_constraints()</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>は同じ<code class="docutils literal notranslate"><span class="pre">x</span></code>に対して連続して呼ばれるため、キャッシュがなければ制約の数だけpymoo呼び出しが発生し、さらに目的関数の分も加わってしまいます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">pymoo</span></code> extraのインストールについては<a class="reference internal" href="../../getting_started/installation.html"><span class="std std-doc">インストール</span></a>を参照してください。</p>
 </section>
-<section id="id7">
-<h2>関連コンポーネント<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
+<section id="id8">
+<h2>関連コンポーネント<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>の<code class="docutils literal notranslate"><span class="pre">comparator</span></code>引数で解の比較方法を差し替える</p></li>
 <li><p><a class="reference internal" href="constraints.html"><span class="std std-doc">ConstraintHandler</span></a>：<code class="docutils literal notranslate"><span class="pre">handler</span></code>引数で制約違反の扱い方を差し替える</p></li>
@@ -692,8 +703,8 @@
 <li><p><a class="reference internal" href="../../tutorials/constraints.html"><span class="std std-doc">制約付き最適化</span></a>：制約の定義方法と組み込みの<code class="docutils literal notranslate"><span class="pre">ConstraintHandler</span></code>の選び方</p></li>
 </ul>
 </section>
-<section id="id8">
-<h2>参照<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
+<section id="id9">
+<h2>参照<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.Problem.html#saealib.Problem" title="saealib.Problem"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Problem</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.PymooProblem.html#saealib.PymooProblem" title="saealib.PymooProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PymooProblem</span></code></a></p></li>
@@ -754,15 +765,16 @@
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">Problemの役割</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">Problemが保持するもの</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">不変条件</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">Problemが持つもの</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">Problemの拡張</a><ul class="nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">読み取り専用のProblemビュー</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">不変条件</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">Problemが持つもの</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">Problemの拡張</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#variable">独自Variableの実装方法</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">外部ライブラリアダプタ</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">関連コンポーネント</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">参照</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">外部ライブラリアダプタ</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">関連コンポーネント</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">参照</a></li>
 </ul>
   </nav></div>
 

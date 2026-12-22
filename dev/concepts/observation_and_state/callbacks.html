@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>CallbackManager &#8212; saealib 0.1.1.dev239+g0fb9a42f1 documentation</title>
+    <title>CallbackManager &#8212; saealib 0.1.1.dev240+g89ef5cffa documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e7e7fab4"></script>
+    <script src="../../_static/documentation_options.js?v=30b55f40"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -703,6 +703,19 @@ Treat <code class="docutils literal notranslate"><span class="pre">ctx</span></c
 <code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent.changes</span></code> holds <code class="docutils literal notranslate"><span class="pre">ConfigurationChange(slot,</span> <span class="pre">previous,</span> <span class="pre">current,</span> <span class="pre">source,</span> <span class="pre">position)</span></code> entries for the replaced positions.
 A commit point that leaves the configuration unchanged publishes nothing and fires no configuration event.</p>
 </section>
+<section id="handler-failures-and-closing">
+<h2>Handler failures and closing<a class="headerlink" href="#handler-failures-and-closing" title="Link to this heading">#</a></h2>
+<p>Events delivered after a publication keep their order when a handler fails.
+This covers a generation publication, the initial publication, child publication events before their parent, a commit point’s evaluation-request events and <code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>, queued <code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code> notifications, and the end of the run.
+When a handler raises an exception or <code class="docutils literal notranslate"><span class="pre">KeyboardInterrupt</span></code>, the later handlers of the same event and the remaining events of that sequence still run, then the first exception is raised unchanged.
+Later failures are collected during delivery and attached as notes to the first exception afterwards (<code class="docutils literal notranslate"><span class="pre">__notes__</span></code> on Python 3.10). If the exception cannot carry notes, a <code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code> reports the later failures; neither that warning nor a warning turned into an error replaces the first exception or stops delivery. <code class="docutils literal notranslate"><span class="pre">SystemExit</span></code> and <code class="docutils literal notranslate"><span class="pre">GeneratorExit</span></code> propagate immediately.
+The published state stays published, the run stays usable, and the next <code class="docutils literal notranslate"><span class="pre">step()</span></code> advances.
+Registration changes made during delivery affect later handlers as they do in direct <code class="docutils literal notranslate"><span class="pre">CallbackManager.dispatch(event)</span></code>: unregistering a handler before its turn prevents its call.</p>
+<p>During a publication and the delivery of its events, including configuration publications and a standalone run finish, the default SIGINT handler is deferred: the first SIGINT joins the failures in arrival order, a second SIGINT stops immediately, and the handler is restored before failures are raised. A custom SIGINT handler is left untouched.</p>
+<p>A handler that calls <code class="docutils literal notranslate"><span class="pre">runtime.close()</span></code> stops the later handlers of that event and the remaining events. With an ordinary first failure, the caller receives <code class="docutils literal notranslate"><span class="pre">runtime_closed</span></code> with that failure as its cause; if the first failure is a <code class="docutils literal notranslate"><span class="pre">KeyboardInterrupt</span></code> (including a deferred SIGINT), the run still closes but the interrupt propagates unchanged instead of <code class="docutils literal notranslate"><span class="pre">runtime_closed</span></code>.
+Events sent before a publication (for example a translated role event during a trial, a generation start before its trial, or the initial evaluation request before the initial publication) and exceptions raised by role methods keep fail-fast behavior: a trial rolls back, and an initial request handler failure remains fatal.
+Direct <code class="docutils literal notranslate"><span class="pre">CallbackManager.dispatch(event)</span></code> also stops at the first handler exception.</p>
+</section>
 <section id="default-logging-output">
 <h2>Default logging output<a class="headerlink" href="#default-logging-output" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime()</span></code> registers <code class="docutils literal notranslate"><span class="pre">logging_generation</span></code> on <code class="docutils literal notranslate"><span class="pre">GenerationStartEvent</span></code> for the run’s callback manager.
@@ -928,6 +941,7 @@ See <a class="reference internal" href="../../tutorials/checkpoint.html"><span c
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#callbackmanager-s-role">CallbackManager’s role</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#list-of-available-events">List of available events</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#handler-failures-and-closing">Handler failures and closing</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#default-logging-output">Default logging output</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#registering-custom-handlers-and-recording-convergence-history">Registering custom handlers and recording convergence history</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tracking-hypervolume">Tracking hypervolume</a></li>

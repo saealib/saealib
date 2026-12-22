@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Problem &#8212; saealib 0.1.1.dev239+g0fb9a42f1 documentation</title>
+    <title>Problem &#8212; saealib 0.1.1.dev240+g89ef5cffa documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e7e7fab4"></script>
+    <script src="../../_static/documentation_options.js?v=30b55f40"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -661,6 +661,17 @@ This decision is independent of the <code class="docutils literal notranslate"><
 To adjust the scale of objective values, scale them inside <code class="docutils literal notranslate"><span class="pre">func</span></code>.
 <code class="docutils literal notranslate"><span class="pre">direction</span></code> represents sign, and <code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>’s <code class="docutils literal notranslate"><span class="pre">weights</span></code> represents aggregation weights.</p>
 </section>
+<section id="read-only-problem-views">
+<h2>Read-only problem views<a class="headerlink" href="#read-only-problem-views" title="Link to this heading">#</a></h2>
+<p>Runs expose a <code class="docutils literal notranslate"><span class="pre">ProblemView</span></code> as a component’s <code class="docutils literal notranslate"><span class="pre">problem</span></code> and as an observation’s <code class="docutils literal notranslate"><span class="pre">problem</span></code>.
+It reads attributes and ordinary methods live from the wrapped <code class="docutils literal notranslate"><span class="pre">Problem</span></code>, freezes <code class="docutils literal notranslate"><span class="pre">direction</span></code> and <code class="docutils literal notranslate"><span class="pre">n_obj</span></code>, and makes arrays read-only.
+Direct objective entry points are refused: accessing <code class="docutils literal notranslate"><span class="pre">evaluate</span></code>, <code class="docutils literal notranslate"><span class="pre">evaluate_batch</span></code>, or <code class="docutils literal notranslate"><span class="pre">func</span></code> raises <code class="docutils literal notranslate"><span class="pre">AttributeError</span></code> naming the counted route, <code class="docutils literal notranslate"><span class="pre">self.solve(template,</span> <span class="pre">key=...,</span> <span class="pre">problem=...)</span></code> from an active component role with the default evaluator. Passing <code class="docutils literal notranslate"><span class="pre">problem=self.problem</span></code> makes the child share this problem’s evaluation count, so give the child a condition such as <code class="docutils literal notranslate"><span class="pre">max_gen</span></code> rather than its own <code class="docutils literal notranslate"><span class="pre">max_fe</span></code>; to give the child its own <code class="docutils literal notranslate"><span class="pre">max_fe</span></code> budget, pass <code class="docutils literal notranslate"><span class="pre">problem=self.problem.derive()</span></code>.
+<code class="docutils literal notranslate"><span class="pre">constraints</span></code> is a tuple of read-only references.
+Each reference refuses assignment and deletion while still exposing ordinary public methods and members (values, violations, gradients, custom constraint members) and the wrapped constraint class for <code class="docutils literal notranslate"><span class="pre">isinstance</span></code> checks, including <code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code> discrimination in handlers and the pymoo adapter. Copying or deep-copying a reference returns the reference itself, so a component that stores one can be copied by <code class="docutils literal notranslate"><span class="pre">branch()</span></code>. Special methods such as <code class="docutils literal notranslate"><span class="pre">__call__</span></code>, equality between two reads, and pickling are not supported.
+<code class="docutils literal notranslate"><span class="pre">evaluate_constraints</span></code>, <code class="docutils literal notranslate"><span class="pre">space</span></code>, <code class="docutils literal notranslate"><span class="pre">source</span></code>, and <code class="docutils literal notranslate"><span class="pre">derive</span></code> keep their usual behavior; <code class="docutils literal notranslate"><span class="pre">source</span></code> and derived problems are ordinary <code class="docutils literal notranslate"><span class="pre">Problem</span></code> values.</p>
+<p>Not protected: the <code class="docutils literal notranslate"><span class="pre">Problem</span></code> the user holds, <code class="docutils literal notranslate"><span class="pre">source</span></code> and derived problems, indirect evaluation inside user methods, and other attributes such as <code class="docutils literal notranslate"><span class="pre">handler</span></code>, comparator, and space, which remain live objects read through the view.
+Evaluations that must count toward a run should go through the run’s evaluator or the counted <code class="docutils literal notranslate"><span class="pre">solve</span></code> route above.</p>
+</section>
 <section id="invariants">
 <h2>Invariants<a class="headerlink" href="#invariants" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">direction</span></code> must be <code class="docutils literal notranslate"><span class="pre">+1</span></code> or <code class="docutils literal notranslate"><span class="pre">-1</span></code> for each objective, and <code class="docutils literal notranslate"><span class="pre">dim</span></code>, variables, and the SearchSpace representation must agree. If they do not, construction-time validation or candidate processing during evaluation fails.</p>
@@ -780,6 +791,7 @@ For callers that evaluate row-by-row instead (calling <code class="docutils lite
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#problem-s-role">Problem’s role</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-problem-holds">What Problem holds</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#read-only-problem-views">Read-only problem views</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#invariants">Invariants</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#extending-problem">Extending Problem</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#implementing-a-custom-variable">Implementing a custom Variable</a></li>

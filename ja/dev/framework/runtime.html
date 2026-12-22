@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Runtime &#8212; saealib 0.1.1.dev239+g0fb9a42f1 ドキュメント</title>
+    <title>Runtime &#8212; saealib 0.1.1.dev240+g89ef5cffa ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=7efd411a"></script>
+    <script src="../_static/documentation_options.js?v=a9afe4ee"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -626,6 +626,7 @@
 <li><p><code class="docutils literal notranslate"><span class="pre">runtime.add_controller(controller)</span></code>は<code class="docutils literal notranslate"><span class="pre">Controller</span></code>を登録し、その<code class="docutils literal notranslate"><span class="pre">decide(state)</span></code>がコミット済みステップごとに<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>と<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>コマンドを返します。組み込みコントローラーには<code class="docutils literal notranslate"><span class="pre">FixedSchedule</span></code>、<code class="docutils literal notranslate"><span class="pre">ThresholdController</span></code>、<code class="docutils literal notranslate"><span class="pre">SmoothedController</span></code>、<code class="docutils literal notranslate"><span class="pre">StagnationController</span></code>、<code class="docutils literal notranslate"><span class="pre">EpsilonSchedule</span></code>があります。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code>と<code class="docutils literal notranslate"><span class="pre">del</span> <span class="pre">component.pending.name</span></code>は、結び付け済みコンポーネントの変更を保留または取消します。ルートでは<code class="docutils literal notranslate"><span class="pre">runtime.optimizer.pending.name</span></code>を使います。子では、対象パスを明示する位置付きコマンドを使います。</p></li>
 </ul>
+<p><code class="docutils literal notranslate"><span class="pre">on_rejection</span></code>は、コミットポイントで変更が拒否されたときの挙動を選びます。パラメータ値の適用中に送出された<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>は公開前の拒否として扱われ、対象コンポーネントのセッターとハンドラーが変更した属性とスロット（派生属性、差し替えられたインスタンス辞書、構築記録を含む）が復元されます。<code class="docutils literal notranslate"><span class="pre">&quot;continue&quot;</span></code>では警告を出し、公開済みの構成のまま次の試行を実行します。<code class="docutils literal notranslate"><span class="pre">&quot;stop&quot;</span></code>では<code class="docutils literal notranslate"><span class="pre">ReplacementRejectedError</span></code>を送出し、実行は引き続き利用できます。値の適用中に送出されたその他の例外や割込みは復元されず、実行を停止します。コンテナ内部の直接変更や実行外の状態は復元されません。</p>
 <p>どの契約にも宣言されていないパラメータ書き込みは、コンポーネントのロールがその値を直接読む場合、バインディングバージョンを再公開せずに値を変えます。構造置換は新しいバインディングバージョンを公開し、構成が変わったときに<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>を発火します。
 必要なPopulation列を欠く置換は拒否されることがあります。列を準備する遷移を使うか、<code class="docutils literal notranslate"><span class="pre">Population.add_columns()</span></code>で追加します。
 ロールメソッドの外からコンポーネント属性へ直接代入すると、結び付け済みの間は拒否されます。<code class="docutils literal notranslate"><span class="pre">pending</span></code>またはコマンドを使ってください。</p>
@@ -634,7 +635,8 @@
 <h2>コールバックと観測<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">runtime.callbacks.register(EventType,</span> <span class="pre">handler)</span></code>は、<code class="docutils literal notranslate"><span class="pre">RunStartEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">RunEndEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">GenerationStartEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">GenerationEndEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">PostEvaluationEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>などのライフサイクルイベントを受け取ります。
 ハンドラーは<code class="docutils literal notranslate"><span class="pre">event.ctx</span></code>を持つイベントを受け取ります。<code class="docutils literal notranslate"><span class="pre">event.ctx</span></code>は<code class="docutils literal notranslate"><span class="pre">archive</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">n_obj</span></code>、<code class="docutils literal notranslate"><span class="pre">gen</span></code>、<code class="docutils literal notranslate"><span class="pre">fe</span></code>、<code class="docutils literal notranslate"><span class="pre">problem</span></code>、<code class="docutils literal notranslate"><span class="pre">population</span></code>を公開する読み取り専用の観測プロトコルです。
-<code class="docutils literal notranslate"><span class="pre">state.population</span></code>、<code class="docutils literal notranslate"><span class="pre">state.archive</span></code>、<code class="docutils literal notranslate"><span class="pre">state.pareto_archive</span></code>のような観測フィールドは読み取り専用ビューです。配列は<code class="docutils literal notranslate"><span class="pre">get_array()</span></code>で読みます。</p>
+<code class="docutils literal notranslate"><span class="pre">state.population</span></code>、<code class="docutils literal notranslate"><span class="pre">state.archive</span></code>、<code class="docutils literal notranslate"><span class="pre">state.pareto_archive</span></code>のような観測フィールドは読み取り専用ビューです。配列は<code class="docutils literal notranslate"><span class="pre">get_array()</span></code>で読みます。
+公開後は、ハンドラーの例外や<code class="docutils literal notranslate"><span class="pre">KeyboardInterrupt</span></code>がその公開の残りのハンドラーとイベントを実行した後に再送出され、公開済みの状態と実行の利用可能性は保たれます。後続の失敗は配信後にその例外へ付加され、ノートを付加できない場合は警告で報告されます。公開から配信完了まで最初のSIGINTは保留され、失敗は到着順に合流し、2回目のSIGINTは即座に中断します。クローズを要求したハンドラーは残りのハンドラーとイベントを停止し、公開前のイベントとロールメソッドの例外はフェイルファストのままです。詳細は<a class="reference internal" href="../concepts/observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a>を参照してください。</p>
 </section>
 <section id="id6">
 <h2>関連ページ<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>

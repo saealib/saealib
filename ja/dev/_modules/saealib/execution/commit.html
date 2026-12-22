@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.commit &#8212; saealib 0.1.1.dev239+g0fb9a42f1 ドキュメント</title>
+    <title>saealib.execution.commit &#8212; saealib 0.1.1.dev240+g89ef5cffa ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=7efd411a"></script>
+    <script src="../../../_static/documentation_options.js?v=a9afe4ee"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -979,17 +979,21 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">handler, declaration, seed getter, fact getter, and controller call runs</span>
 <span class="sd">once, for real.  Structure is applied with raw writes and undone by writing the</span>
 <span class="sd">recorded values back.  Values come after the structure, so handlers,</span>
-<span class="sd">declarations, and fact getters see the new tree.  A failed value change is not</span>
-<span class="sd">rolled back: the published facts keep their values, the written values stay,</span>
-<span class="sd">and the run stops.  Declarations and facts read the configuration, as</span>
-<span class="sd">their docstrings state.</span>
+<span class="sd">declarations, and fact getters see the new tree.  A ``ValidationError`` raised</span>
+<span class="sd">while values are applied is refused before publication: every instance</span>
+<span class="sd">dictionary and slot written in this commit point, including derived attributes</span>
+<span class="sd">and the construction record, is restored through the same raw-write undo as</span>
+<span class="sd">structure, and the change follows ``on_rejection``.  Any other exception or</span>
+<span class="sd">interrupt raised while values are applied is not undone: the published facts</span>
+<span class="sd">keep their values, the written values stay, and the run stops.  Declarations</span>
+<span class="sd">and facts read the configuration, as their docstrings state.</span>
 
 <span class="sd">Not protected: an in-place change inside a container a component holds and state</span>
-<span class="sd">outside the run.  A failed value change is not undone; a declaration or root</span>
-<span class="sd">fact getter that changes arbitrary state is not restored either, because the</span>
-<span class="sd">commit point promises only that it puts back the raw writes it made to instance</span>
-<span class="sd">dictionaries.  The commit point uses no trial journal, copies no controller</span>
-<span class="sd">attributes, and snapshots no stream.</span>
+<span class="sd">outside the run.  A non-validation failure during value application is not</span>
+<span class="sd">undone; a declaration or root fact getter that changes arbitrary state is not</span>
+<span class="sd">restored either, because the commit point promises only that it puts back the</span>
+<span class="sd">raw attribute writes it made.  The commit point uses no trial journal, copies</span>
+<span class="sd">no controller attributes, and snapshots no stream.</span>
 
 <span class="sd">A row request that carries no values is evaluated at the commit point, after the</span>
 <span class="sd">transitions and before the declarations, while no flow evaluation is</span>
@@ -1000,10 +1004,11 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">gc</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">types</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">NoReturn</span><span class="p">,</span> <span class="n">cast</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">weakref</span><span class="w"> </span><span class="kn">import</span> <span class="n">WeakKeyDictionary</span>
@@ -1076,7 +1081,7 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_same_column_spec</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">_problem_identity</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.view</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProblemView</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.view</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProblemView</span><span class="p">,</span> <span class="n">_unwrap_problem</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">_MaxFe</span>
 
 <span class="n">_VALUE</span> <span class="o">=</span> <span class="s2">&quot;value&quot;</span>
@@ -1096,6 +1101,14 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_SLOT_NAMES</span><span class="p">:</span> <span class="n">WeakKeyDictionary</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="n">WeakKeyDictionary</span><span class="p">()</span>
 
 <span class="n">_END</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>
+
+<span class="n">_ValueSnapshot</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">[</span>
+    <span class="n">Any</span><span class="p">,</span>
+    <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="nb">dict</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">Any</span><span class="p">,</span>
+<span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_row_target</span><span class="p">(</span><span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1912,13 +1925,26 @@ window.runMermaid = runMermaid;</script>
             <span class="n">collecting</span> <span class="o">=</span> <span class="n">gc</span><span class="o">.</span><span class="n">isenabled</span><span class="p">()</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="k">try</span><span class="p">:</span>
-                    <span class="n">gc</span><span class="o">.</span><span class="n">disable</span><span class="p">()</span>
+                    <span class="k">if</span> <span class="n">collecting</span><span class="p">:</span>
+                        <span class="n">gc</span><span class="o">.</span><span class="n">disable</span><span class="p">()</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">_final_placement</span><span class="p">()</span>
-                    <span class="n">publishing</span> <span class="o">=</span> <span class="kc">True</span>
-                    <span class="n">version</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_publish</span><span class="p">()</span>
+                    <span class="k">with</span> <span class="n">runtime</span><span class="o">.</span><span class="n">_defer_sigint</span><span class="p">():</span>
+                        <span class="k">try</span><span class="p">:</span>
+                            <span class="n">publishing</span> <span class="o">=</span> <span class="kc">True</span>
+                            <span class="n">version</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_publish</span><span class="p">()</span>
+                        <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                            <span class="n">runtime</span><span class="o">.</span><span class="n">_record_fatal</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
+                            <span class="k">raise</span>
+                        <span class="k">finally</span><span class="p">:</span>
+                            <span class="k">if</span> <span class="n">collecting</span><span class="p">:</span>
+                                <span class="n">gc</span><span class="o">.</span><span class="n">enable</span><span class="p">()</span>
+                                <span class="n">collecting</span> <span class="o">=</span> <span class="kc">False</span>
+                            <span class="n">runtime</span><span class="o">.</span><span class="n">_commit</span> <span class="o">=</span> <span class="kc">None</span>
+                        <span class="n">runtime</span><span class="o">.</span><span class="n">_deliver_after_publication</span><span class="p">(</span>
+                            <span class="bp">self</span><span class="o">.</span><span class="n">_published_events</span><span class="p">(</span><span class="n">version</span><span class="p">)</span>
+                        <span class="p">)</span>
                 <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
                     <span class="k">if</span> <span class="n">publishing</span><span class="p">:</span>
-                        <span class="n">runtime</span><span class="o">.</span><span class="n">_record_fatal</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
                         <span class="k">raise</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">_abort</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
                     <span class="k">return</span>
@@ -1927,9 +1953,6 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">gc</span><span class="o">.</span><span class="n">enable</span><span class="p">()</span>
         <span class="k">finally</span><span class="p">:</span>
             <span class="n">runtime</span><span class="o">.</span><span class="n">_commit</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_dispatch_requests</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">version</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_dispatch</span><span class="p">()</span>
 
     <span class="c1"># ----------------------------------------------------------- consultation</span>
 
@@ -2547,11 +2570,33 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># ----------------------------------------------------------------- values</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_apply_values</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Apply the value records of every component with one call each.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Apply the value records of every component with one call each.</span>
+
+<span class="sd">        A ``ValidationError`` from a setter or handler refuses the change</span>
+<span class="sd">        before publication: the attributes each target held before the commit</span>
+<span class="sd">        point are put back through the undo of raw writes, and the change</span>
+<span class="sd">        follows ``on_rejection``.  Other failures stay fatal.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">groups</span> <span class="o">=</span> <span class="p">[</span><span class="n">group</span> <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">value_groups</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">if</span> <span class="n">group</span><span class="p">[</span><span class="mi">2</span><span class="p">]]</span>
         <span class="n">ordered</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
             <span class="n">groups</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">group</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="o">.</span><span class="n">position_of</span><span class="p">(</span><span class="n">group</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
         <span class="p">)</span>
+        <span class="n">snapshots</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">_ValueSnapshot</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">ordered</span><span class="p">:</span>
+            <span class="n">component</span> <span class="o">=</span> <span class="n">group</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">instance</span><span class="p">,</span> <span class="n">_hidden</span> <span class="o">=</span> <span class="n">_instance_dictionary</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
+            <span class="n">descriptor</span> <span class="o">=</span> <span class="n">_protocol_entry</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">),</span> <span class="s2">&quot;__dict__&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">descriptor</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">types</span><span class="o">.</span><span class="n">GetSetDescriptorType</span><span class="p">:</span>
+                <span class="n">descriptor</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="n">snapshots</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="p">(</span>
+                    <span class="n">component</span><span class="p">,</span>
+                    <span class="n">instance</span><span class="p">,</span>
+                    <span class="kc">None</span> <span class="k">if</span> <span class="n">instance</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">dict</span><span class="p">(</span><span class="n">instance</span><span class="p">),</span>
+                    <span class="n">_slot_descriptor_values</span><span class="p">(</span><span class="n">component</span><span class="p">),</span>
+                    <span class="n">descriptor</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
         <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">ordered</span><span class="p">:</span>
             <span class="n">component</span><span class="p">,</span> <span class="n">_records</span><span class="p">,</span> <span class="n">effective</span> <span class="o">=</span> <span class="n">group</span>
             <span class="n">position</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="o">.</span><span class="n">position_of</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
@@ -2569,7 +2614,34 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">sources</span> <span class="o">=</span> <span class="p">{</span><span class="n">record</span><span class="o">.</span><span class="n">source</span> <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">effective</span><span class="p">}</span>
                 <span class="k">if</span> <span class="n">error</span><span class="o">.</span><span class="n">source</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">sources</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
                     <span class="n">error</span><span class="o">.</span><span class="n">source</span> <span class="o">=</span> <span class="n">sources</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">error</span><span class="o">.</span><span class="n">cause</span><span class="p">,</span> <span class="n">ValidationError</span><span class="p">):</span>
+                    <span class="k">raise</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_record_value_undo</span><span class="p">(</span><span class="n">snapshots</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">after</span> <span class="o">=</span> <span class="kc">False</span>
                 <span class="k">raise</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_record_value_undo</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">snapshots</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">_ValueSnapshot</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Append the attribute changes of value application to the raw undo.&quot;&quot;&quot;</span>
+        <span class="k">for</span> <span class="n">component</span><span class="p">,</span> <span class="n">instance</span><span class="p">,</span> <span class="n">before</span><span class="p">,</span> <span class="n">before_slots</span><span class="p">,</span> <span class="n">descriptor</span> <span class="ow">in</span> <span class="n">snapshots</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">instance</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">before</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">old</span> <span class="ow">in</span> <span class="n">before</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                    <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">instance</span> <span class="ow">or</span> <span class="n">instance</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">old</span><span class="p">:</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">undo</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">instance</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">old</span><span class="p">))</span>
+                <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">instance</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">before</span><span class="p">:</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">undo</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">instance</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">MISSING</span><span class="p">))</span>
+                <span class="n">current</span><span class="p">,</span> <span class="n">_hidden</span> <span class="o">=</span> <span class="n">_instance_dictionary</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">current</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">instance</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">descriptor</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">after</span> <span class="o">=</span> <span class="kc">True</span>
+                        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                            <span class="s2">&quot;the component dictionary cannot be restored&quot;</span>
+                        <span class="p">)</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">undo</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">component</span><span class="p">,</span> <span class="n">descriptor</span><span class="p">,</span> <span class="n">instance</span><span class="p">))</span>
+            <span class="n">after_slots</span> <span class="o">=</span> <span class="n">_slot_descriptor_values</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">slot_descriptor</span><span class="p">,</span> <span class="n">old</span> <span class="ow">in</span> <span class="n">before_slots</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="k">if</span> <span class="n">after_slots</span><span class="p">[</span><span class="n">slot_descriptor</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">old</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">undo</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">component</span><span class="p">,</span> <span class="n">slot_descriptor</span><span class="p">,</span> <span class="n">old</span><span class="p">))</span>
 
     <span class="c1"># --------------------------------------------------------- transitions</span>
 
@@ -2723,8 +2795,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">fe</span><span class="o">=</span><span class="n">owner</span><span class="o">.</span><span class="n">observation</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span>
             <span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_dispatch</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Dispatch the published configuration once.&quot;&quot;&quot;</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_configuration_event</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConfigurationCommittedEvent</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the event reporting the published configuration.&quot;&quot;&quot;</span>
         <span class="n">runtime</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span>
         <span class="n">changes</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
             <span class="n">ConfigurationChange</span><span class="p">(</span>
@@ -2736,12 +2808,10 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
             <span class="k">for</span> <span class="n">record</span><span class="p">,</span> <span class="n">previous</span><span class="p">,</span> <span class="n">current</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">events</span>
         <span class="p">)</span>
-        <span class="n">runtime</span><span class="o">.</span><span class="n">_dispatch</span><span class="p">(</span>
-            <span class="n">ConfigurationCommittedEvent</span><span class="p">(</span>
-                <span class="n">ctx</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">optimization</span><span class="o">.</span><span class="n">observation</span><span class="p">,</span>
-                <span class="n">version</span><span class="o">=</span><span class="n">runtime</span><span class="o">.</span><span class="n">configuration_version</span><span class="p">,</span>
-                <span class="n">changes</span><span class="o">=</span><span class="n">changes</span><span class="p">,</span>
-            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">ConfigurationCommittedEvent</span><span class="p">(</span>
+            <span class="n">ctx</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">optimization</span><span class="o">.</span><span class="n">observation</span><span class="p">,</span>
+            <span class="n">version</span><span class="o">=</span><span class="n">runtime</span><span class="o">.</span><span class="n">configuration_version</span><span class="p">,</span>
+            <span class="n">changes</span><span class="o">=</span><span class="n">changes</span><span class="p">,</span>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_ordered_tickets</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">_PreparedOptimization</span><span class="p">]]:</span>
@@ -2753,12 +2823,13 @@ window.runMermaid = runMermaid;</script>
         <span class="n">tickets</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">pair</span><span class="p">:</span> <span class="n">pair</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">ticket_id</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">tickets</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_dispatch_requests</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Dispatch one request event per evaluated physical request, in order.&quot;&quot;&quot;</span>
-        <span class="n">runtime</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_published_events</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">version</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Yield request events, then the configuration event when published.&quot;&quot;&quot;</span>
         <span class="k">for</span> <span class="n">ticket</span><span class="p">,</span> <span class="n">prepared</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ordered_tickets</span><span class="p">():</span>
             <span class="k">for</span> <span class="n">payload</span><span class="p">,</span> <span class="n">origin</span> <span class="ow">in</span> <span class="n">_request_payloads</span><span class="p">(</span><span class="n">prepared</span><span class="o">.</span><span class="n">owner</span><span class="p">,</span> <span class="p">[</span><span class="n">ticket</span><span class="p">]):</span>
-                <span class="n">runtime</span><span class="o">.</span><span class="n">_dispatch</span><span class="p">(</span><span class="n">_request_event</span><span class="p">(</span><span class="n">prepared</span><span class="o">.</span><span class="n">observation</span><span class="p">,</span> <span class="n">payload</span><span class="p">,</span> <span class="n">origin</span><span class="p">))</span>
+                <span class="k">yield</span> <span class="n">_request_event</span><span class="p">(</span><span class="n">prepared</span><span class="o">.</span><span class="n">observation</span><span class="p">,</span> <span class="n">payload</span><span class="p">,</span> <span class="n">origin</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">version</span><span class="p">:</span>
+            <span class="k">yield</span> <span class="bp">self</span><span class="o">.</span><span class="n">_configuration_event</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_warn_requests</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Report the request events of a stopped commit point.</span>
@@ -2960,7 +3031,13 @@ window.runMermaid = runMermaid;</script>
         <span class="n">undo</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">undo</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">undo</span><span class="p">,</span> <span class="p">[]</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">instance</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">old</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">undo</span><span class="p">):</span>
-                <span class="k">if</span> <span class="n">old</span> <span class="ow">is</span> <span class="n">MISSING</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">_is_component</span><span class="p">(</span><span class="n">instance</span><span class="p">):</span>
+                    <span class="k">if</span> <span class="n">old</span> <span class="ow">is</span> <span class="n">MISSING</span><span class="p">:</span>
+                        <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">AttributeError</span><span class="p">):</span>
+                            <span class="n">name</span><span class="o">.</span><span class="fm">__delete__</span><span class="p">(</span><span class="n">instance</span><span class="p">)</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="n">name</span><span class="o">.</span><span class="fm">__set__</span><span class="p">(</span><span class="n">instance</span><span class="p">,</span> <span class="n">old</span><span class="p">)</span>
+                <span class="k">elif</span> <span class="n">old</span> <span class="ow">is</span> <span class="n">MISSING</span><span class="p">:</span>
                     <span class="n">instance</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
                 <span class="k">else</span><span class="p">:</span>
                     <span class="n">instance</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">old</span>
@@ -3905,6 +3982,8 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_same_evaluation_function</span><span class="p">(</span><span class="n">left</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">right</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether two problems evaluate the same objective function object.&quot;&quot;&quot;</span>
+    <span class="n">left</span> <span class="o">=</span> <span class="n">_unwrap_problem</span><span class="p">(</span><span class="n">left</span><span class="p">)</span>
+    <span class="n">right</span> <span class="o">=</span> <span class="n">_unwrap_problem</span><span class="p">(</span><span class="n">right</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">_same_callable_identity</span><span class="p">(</span>
         <span class="nb">getattr</span><span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="s2">&quot;func&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">right</span><span class="p">,</span> <span class="s2">&quot;func&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="p">)</span>
@@ -3912,6 +3991,8 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_same_evaluation_problem</span><span class="p">(</span><span class="n">left</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">right</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether two problems share function, adapter, and constraints.&quot;&quot;&quot;</span>
+    <span class="n">left</span> <span class="o">=</span> <span class="n">_unwrap_problem</span><span class="p">(</span><span class="n">left</span><span class="p">)</span>
+    <span class="n">right</span> <span class="o">=</span> <span class="n">_unwrap_problem</span><span class="p">(</span><span class="n">right</span><span class="p">)</span>
     <span class="n">left_constraints</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="s2">&quot;constraints&quot;</span><span class="p">,</span> <span class="p">()))</span>
     <span class="n">right_constraints</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">right</span><span class="p">,</span> <span class="s2">&quot;constraints&quot;</span><span class="p">,</span> <span class="p">()))</span>
     <span class="k">return</span> <span class="p">(</span>
@@ -4189,6 +4270,23 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_slot_names_of</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)):</span>
         <span class="k">return</span> <span class="n">_slot_values</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">MISSING</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">MISSING</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_slot_descriptor_values</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return one component&#39;s raw member-descriptor values by descriptor.&quot;&quot;&quot;</span>
+    <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">declared_in</span> <span class="ow">in</span> <span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__mro__</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">declared_in</span> <span class="ow">is</span> <span class="nb">object</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">namespace</span> <span class="o">=</span> <span class="nb">type</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="s2">&quot;__dict__&quot;</span><span class="p">]</span><span class="o">.</span><span class="fm">__get__</span><span class="p">(</span><span class="n">declared_in</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">namespace</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">types</span><span class="o">.</span><span class="n">MemberDescriptorType</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">str</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">values</span><span class="p">[</span><span class="n">entry</span><span class="p">]</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="fm">__get__</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="n">declared_in</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">AttributeError</span><span class="p">:</span>
+                <span class="n">values</span><span class="p">[</span><span class="n">entry</span><span class="p">]</span> <span class="o">=</span> <span class="n">MISSING</span>
+    <span class="k">return</span> <span class="n">values</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_slot_names_of</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>

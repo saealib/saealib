@@ -50,6 +50,21 @@ Treat `ctx` as read-only; use `with_post`, a controller, `pending`, or `runtime.
 `ConfigurationCommittedEvent.changes` holds `ConfigurationChange(slot, previous, current, source, position)` entries for the replaced positions.
 A commit point that leaves the configuration unchanged publishes nothing and fires no configuration event.
 
+## Handler failures and closing
+
+Events delivered after a publication keep their order when a handler fails.
+This covers a generation publication, the initial publication, child publication events before their parent, a commit point's evaluation-request events and `ConfigurationCommittedEvent`, queued `RoleCallEvent` notifications, and the end of the run.
+When a handler raises an exception or `KeyboardInterrupt`, the later handlers of the same event and the remaining events of that sequence still run, then the first exception is raised unchanged.
+Later failures are collected during delivery and attached as notes to the first exception afterwards (`__notes__` on Python 3.10). If the exception cannot carry notes, a `RuntimeWarning` reports the later failures; neither that warning nor a warning turned into an error replaces the first exception or stops delivery. `SystemExit` and `GeneratorExit` propagate immediately.
+The published state stays published, the run stays usable, and the next `step()` advances.
+Registration changes made during delivery affect later handlers as they do in direct `CallbackManager.dispatch(event)`: unregistering a handler before its turn prevents its call.
+
+During a publication and the delivery of its events, including configuration publications and a standalone run finish, the default SIGINT handler is deferred: the first SIGINT joins the failures in arrival order, a second SIGINT stops immediately, and the handler is restored before failures are raised. A custom SIGINT handler is left untouched.
+
+A handler that calls `runtime.close()` stops the later handlers of that event and the remaining events. With an ordinary first failure, the caller receives `runtime_closed` with that failure as its cause; if the first failure is a `KeyboardInterrupt` (including a deferred SIGINT), the run still closes but the interrupt propagates unchanged instead of `runtime_closed`.
+Events sent before a publication (for example a translated role event during a trial, a generation start before its trial, or the initial evaluation request before the initial publication) and exceptions raised by role methods keep fail-fast behavior: a trial rolls back, and an initial request handler failure remains fatal.
+Direct `CallbackManager.dispatch(event)` also stops at the first handler exception.
+
 ## Default logging output
 
 `Optimizer.create_runtime()` registers `logging_generation` on `GenerationStartEvent` for the run's callback manager.

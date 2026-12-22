@@ -115,6 +115,8 @@ Choose `with_post()` / `with_post_fit()` for data-flow post-processing, a `Contr
 Callbacks are observation-only; handlers cannot return runtime commands.
 Register callbacks on `runtime.callbacks` before or during a run.
 A callback that raises propagates to the caller, and an observer notification such as `ConfigurationCommittedEvent` cannot veto the publication already made.
+After a publication, the later handlers of the same event and the remaining events of that publication still run before the first exception is re-raised, with later failures attached as notes; a handler that closes stops the remaining handlers and events.
+Events sent before publication and role-method errors keep fail-fast behavior.
 
 ## Registry
 

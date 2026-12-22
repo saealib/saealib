@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>CallbackManager &#8212; saealib 0.1.1.dev239+g0fb9a42f1 ドキュメント</title>
+    <title>CallbackManager &#8212; saealib 0.1.1.dev240+g89ef5cffa ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=7efd411a"></script>
+    <script src="../../_static/documentation_options.js?v=a9afe4ee"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -705,12 +705,25 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 構成が変わらないコミットポイントは何も公開せず、構成イベントも発火しません。</p>
 </section>
 <section id="id3">
-<h2>既定のログ出力<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<h2>ハンドラーの失敗とクローズ<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<p>公開後に配信されるイベントは、ハンドラーが失敗しても順序を保ちます。
+対象は、世代の公開、初期公開、親より先の子の公開イベント、コミットポイントの評価リクエストイベントと<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>、キューに入った<code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code>通知、実行の終了です。
+ハンドラーが例外または<code class="docutils literal notranslate"><span class="pre">KeyboardInterrupt</span></code>を送出しても、同じイベントの後続ハンドラーとその一連の残りのイベントはすべて実行され、その後に最初の例外がそのまま再送出されます。
+後続の失敗は配信中に集めておき、配信後に最初の例外へノートとして付加されます（Python 3.10では<code class="docutils literal notranslate"><span class="pre">__notes__</span></code>）。最初の例外がノートを保持できない場合は<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>で後続の失敗を報告します。その警告も、警告が例外化された場合も、最初の例外を置き換えず配信を止めません。<code class="docutils literal notranslate"><span class="pre">SystemExit</span></code>と<code class="docutils literal notranslate"><span class="pre">GeneratorExit</span></code>は即座に伝播します。
+公開済みの状態は保持され、実行は引き続き利用でき、次の<code class="docutils literal notranslate"><span class="pre">step()</span></code>が先へ進みます。
+配信中の登録変更は<code class="docutils literal notranslate"><span class="pre">CallbackManager.dispatch(event)</span></code>の直接呼び出しと同じように後続ハンドラーへ反映され、順番が来る前に登録解除されたハンドラーは呼ばれません。</p>
+<p>公開とそのイベントの配信中（構成の公開と単独の実行終了を含む）は、既定のSIGINTハンドラーが保留されます。最初のSIGINTは到着順に失敗列へ加わり、2回目のSIGINTは即座に中断し、ハンドラーは失敗を送出する前に復元されます。独自のSIGINTハンドラーは変更されません。</p>
+<p>ハンドラーが<code class="docutils literal notranslate"><span class="pre">runtime.close()</span></code>を呼ぶと、そのイベントの後続ハンドラーと残りのイベントは実行されません。通常の最初の失敗がある場合、呼び出し元はその失敗を原因とする<code class="docutils literal notranslate"><span class="pre">runtime_closed</span></code>を受け取ります。最初の失敗が<code class="docutils literal notranslate"><span class="pre">KeyboardInterrupt</span></code>（保留されたSIGINTを含む）の場合は実行を閉じますが、<code class="docutils literal notranslate"><span class="pre">runtime_closed</span></code>ではなく割込みがそのまま伝播します。
+公開前に送られるイベント（試行中の翻訳済みロールイベント、試行前の世代開始、初期公開前の初期評価リクエストなど）とロールメソッドが送出した例外は、従来どおりフェイルファストです。試行はロールバックされ、初期リクエストのハンドラー失敗は致命的のままです。
+<code class="docutils literal notranslate"><span class="pre">CallbackManager.dispatch(event)</span></code>の直接呼び出しも最初のハンドラー例外で停止します。</p>
+</section>
+<section id="id4">
+<h2>既定のログ出力<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime()</span></code>は実行のコールバックマネージャーに<code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>を<code class="docutils literal notranslate"><span class="pre">GenerationStartEvent</span></code>へ登録します。
 標準ライブラリの<code class="docutils literal notranslate"><span class="pre">logging</span></code>モジュールを設定すると、世代ごとの進捗（評価回数、最良目的値、または多目的の場合は第一フロントのサイズと範囲）がログに出力されます。</p>
 </section>
-<section id="id4">
-<h2>カスタムハンドラーの登録と収束履歴の記録<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<section id="id5">
+<h2>カスタムハンドラーの登録と収束履歴の記録<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
 <p>任意のハンドラーは<code class="docutils literal notranslate"><span class="pre">runtime.callbacks.register(EventType,</span> <span class="pre">handler)</span></code>で登録します。
 収束履歴を記録するには、クロージャでリストを蓄積するハンドラーを登録します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -741,8 +754,8 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 </pre></div>
 </div>
 </section>
-<section id="id5">
-<h2>ハイパーボリュームの追跡<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<section id="id6">
+<h2>ハイパーボリュームの追跡<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">logging_generation_hv(reference_point)</span></code>は、指定したreference pointに対する第一フロントのhypervolumeを世代ごとにログへ出力するハンドラーを返します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -772,8 +785,8 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 </pre></div>
 </div>
 </section>
-<section id="id6">
-<h2>既定ハンドラーの差し替え<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
+<section id="id7">
+<h2>既定ハンドラーの差し替え<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <p>自動登録された<code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>は<code class="docutils literal notranslate"><span class="pre">unregister(event_type,</span> <span class="pre">func)</span></code>で削除でき、<code class="docutils literal notranslate"><span class="pre">replace(event_type,</span> <span class="pre">old,</span> <span class="pre">new)</span></code>で別のハンドラーに置き換えられます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -808,15 +821,15 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 <p>候補配列そのものを差し替えたい場合は、<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>ではなく<a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a>/<a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a>の<code class="docutils literal notranslate"><span class="pre">with_post(fn)</span></code>を使ってください。
 <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>は設計上、観測（ログ、記録、条件付きの分岐判断）のための仕組みであり、アルゴリズムのデータを書き換える手段ではありません。</p>
 </section>
-<section id="id7">
-<h2>実行時の構成切り替え<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
+<section id="id8">
+<h2>実行時の構成切り替え<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Event</span></code>は観測用であり、コールバックのクロージャから<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>の内部を直接変更するのは標準的な手順ではありません。
 データフローを変えるには<code class="docutils literal notranslate"><span class="pre">with_post()</span></code>または<code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code>を使い、実行構成は<code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(...))</span></code>、<code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(...))</span></code>、または<code class="docutils literal notranslate"><span class="pre">runtime.add_controller()</span></code>で変更します。
 変更は次のコミットポイントで適用され、新しいバインディングバージョンを公開するときに<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>を発火します。
 コールバックハンドラーはランタイムコマンドを返せません。条件付きの構成変更には別のコントローラーを登録します。</p>
 </section>
-<section id="id8">
-<h2>CallbackManagerとコントローラーの使い分け<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
+<section id="id9">
+<h2>CallbackManagerとコントローラーの使い分け<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>観点</p></th>
@@ -842,13 +855,13 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 </div>
 <p><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html"><span class="std std-doc">Surrogate accuracy evaluation and dynamic switching</span></a>のコントローラークラスはランタイムに登録して使います。</p>
 </section>
-<section id="id9">
-<h2>チェックポイントコールバック<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
+<section id="id10">
+<h2>チェックポイントコールバック<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code>は互換性のために公開されていますが、現在のランタイムは実行の保存と再開に対応しておらず、構築すると<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。
 再現性と現在のチェックポイント対応は<a class="reference internal" href="../../tutorials/checkpoint.html"><span class="std std-doc">チェックポイント</span></a>を参照してください。</p>
 </section>
-<section id="id10">
-<h2>関連コンポーネント<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
+<section id="id11">
+<h2>関連コンポーネント<a class="headerlink" href="#id11" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../extension_guidelines.html"><span class="std std-doc">Extension guidelines</span></a>：<code class="docutils literal notranslate"><span class="pre">with_post</span></code>形式のフックやコントローラーを使う場面</p></li>
 <li><p><a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a> / <a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a>：候補配列を差し替える実際の手段</p></li>
@@ -857,8 +870,8 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 <li><p><a class="reference internal" href="../../tutorials/checkpoint.html"><span class="std std-doc">Checkpointing</span></a>：チェックポイントの対応状況と再現性</p></li>
 </ul>
 </section>
-<section id="id11">
-<h2>参照<a class="headerlink" href="#id11" title="Link to this heading">#</a></h2>
+<section id="id12">
+<h2>参照<a class="headerlink" href="#id12" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.CallbackManager.html#saealib.CallbackManager" title="saealib.CallbackManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.CallbackManager</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.RunStartEvent.html#saealib.RunStartEvent" title="saealib.RunStartEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.RunStartEvent</span></code></a></p></li>
@@ -929,16 +942,17 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">CallbackManagerの役割</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">利用可能なイベント一覧</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">既定のログ出力</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">カスタムハンドラーの登録と収束履歴の記録</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">ハイパーボリュームの追跡</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">既定ハンドラーの差し替え</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">ハンドラーの失敗とクローズ</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">既定のログ出力</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">カスタムハンドラーの登録と収束履歴の記録</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">ハイパーボリュームの追跡</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">既定ハンドラーの差し替え</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#candidates">candidatesフィールドは観測専用</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">実行時の構成切り替え</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">CallbackManagerとコントローラーの使い分け</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">チェックポイントコールバック</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id10">関連コンポーネント</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id11">参照</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">実行時の構成切り替え</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">CallbackManagerとコントローラーの使い分け</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id10">チェックポイントコールバック</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id11">関連コンポーネント</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id12">参照</a></li>
 </ul>
   </nav></div>
 

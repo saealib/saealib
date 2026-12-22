@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Extension guidelines &#8212; saealib 0.1.1.dev239+g0fb9a42f1 documentation</title>
+    <title>Extension guidelines &#8212; saealib 0.1.1.dev240+g89ef5cffa documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=e7e7fab4"></script>
+    <script src="../_static/documentation_options.js?v=30b55f40"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -726,7 +726,9 @@ Event fields such as <code class="docutils literal notranslate"><span class="pre
 Choose <code class="docutils literal notranslate"><span class="pre">with_post()</span></code> / <code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code> for data-flow post-processing, a <code class="docutils literal notranslate"><span class="pre">Controller</span></code> or <code class="docutils literal notranslate"><span class="pre">runtime.request()</span></code> for configuration changes, and a <code class="docutils literal notranslate"><span class="pre">Transition</span></code> for replacement-time column or evaluation work.</p>
 <p>Callbacks are observation-only; handlers cannot return runtime commands.
 Register callbacks on <code class="docutils literal notranslate"><span class="pre">runtime.callbacks</span></code> before or during a run.
-A callback that raises propagates to the caller, and an observer notification such as <code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code> cannot veto the publication already made.</p>
+A callback that raises propagates to the caller, and an observer notification such as <code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code> cannot veto the publication already made.
+After a publication, the later handlers of the same event and the remaining events of that publication still run before the first exception is re-raised, with later failures attached as notes; a handler that closes stops the remaining handlers and events.
+Events sent before publication and role-method errors keep fail-fast behavior.</p>
 </section>
 <section id="registry">
 <h2>Registry<a class="headerlink" href="#registry" title="Link to this heading">#</a></h2>

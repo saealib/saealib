@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.CallbackManager &#8212; saealib 0.1.1.dev239+g0fb9a42f1 documentation</title>
+    <title>saealib.CallbackManager &#8212; saealib 0.1.1.dev240+g89ef5cffa documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e7e7fab4"></script>
+    <script src="../../_static/documentation_options.js?v=30b55f40"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -909,6 +909,10 @@ registration order when an event of that type is dispatched.</p>
 <dt class="sig sig-object py" id="saealib.CallbackManager.dispatch">
 <span class="sig-prename descclassname"><span class="pre">CallbackManager.</span></span><span class="sig-name descname"><span class="pre">dispatch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/callback/manager.html#CallbackManager.dispatch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.CallbackManager.dispatch" title="Link to this definition">#</a></dt>
 <dd><p>Invoke all handlers registered for the type of <em>event</em>.</p>
+<p>Handlers run in registration order.  The first exception a handler
+raises propagates immediately and stops the handlers after it; use the
+runtime’s post-publication delivery to have the remaining handlers and
+events run before it raises.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>event</strong> (<a class="reference internal" href="saealib.Event.html#saealib.Event" title="saealib.Event"><em>Event</em></a>) – The event object to dispatch. Handlers receive this object

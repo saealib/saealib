@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -178,7 +178,7 @@ def sum_violation(
 
 
 def _feasible_mask(
-    constraints: list[InequalityConstraint],
+    constraints: Sequence[InequalityConstraint],
     g: np.ndarray,
 ) -> np.ndarray:
     """
@@ -209,17 +209,28 @@ def _feasible_mask(
     for column, constraint in enumerate(constraints):
         if column >= values.shape[1]:
             break
-        for row in range(values.shape[0]):
-            if not feasible[row]:
-                continue
-            if constraint.violation_from_value(float(values[row, column])) != 0.0:
-                feasible[row] = False
+        column_values = values[:, column]
+        violation = constraint.__class__.violation_from_value
+        if violation is EqualityConstraint.violation_from_value:
+            violations = np.maximum(
+                0.0, np.abs(column_values) - float(constraint.tolerance)
+            )
+            feasible &= ~(violations > 0.0)
+        elif violation is InequalityConstraint.violation_from_value:
+            violations = np.maximum(0.0, column_values - float(constraint.threshold))
+            feasible &= ~(violations > 0.0)
+        else:
+            for row in range(values.shape[0]):
+                if not feasible[row]:
+                    continue
+                if constraint.violation_from_value(float(column_values[row])) != 0.0:
+                    feasible[row] = False
     return feasible
 
 
 def _feasible_rows(
     collection: Any,
-    constraints: list[InequalityConstraint],
+    constraints: Sequence[InequalityConstraint],
     mask: np.ndarray | None = None,
 ) -> np.ndarray:
     """
@@ -255,6 +266,20 @@ def _feasible_rows(
     if mask is not None:
         cv = cv[mask]
     return cv <= 0.0
+
+
+def _best_feasible_row(
+    collection: Any,
+    constraints: Sequence[InequalityConstraint],
+    direction: np.ndarray,
+) -> int | None:
+    """Return the feasible row with the best directional objective score, or None."""
+    feasible = np.flatnonzero(_feasible_rows(collection, constraints))
+    if not len(feasible):
+        return None
+    f = np.asarray(collection.get_array("f"), dtype=float)
+    scores = f[feasible] @ np.asarray(direction, dtype=float)
+    return int(feasible[int(np.argmax(scores))])
 
 
 class ConstraintHandler(Component):

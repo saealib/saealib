@@ -95,7 +95,7 @@ comparatorのコンストラクタで指定した`eps_cv`は実行準備時と�
 `NSGA2Comparator`/`HypervolumeComparator`/`NSGA3Comparator`/`RNSGA2Comparator`/`EpsilonDominanceComparator`の共通基底であり、具象クラスとして単独でも使えます。
 `dominator`引数は[Dominator](dominance.md)、`sorter`引数は[NonDominatedSorter](nondominated_sorting.md)を注入する差し替え点で、互いに独立した軸です。
 `NSGA2Comparator`は、`ParetoComparator`に混雑度距離による副次的な順位付けを加えます。
-ソート結果は`Population`のキャッシュ（`get_cache`/`set_cache`）に保存され、個体群が変更されるまで世代内で使い回されます。
+ソート結果は`Population`のキャッシュ（`get_cache`/`set_cache`）に比較器の順序基準全体を鍵として保存され、個体群または基準が変更されるまで世代内で使い回されます。
 
 ### 個体群相対的なComparator
 

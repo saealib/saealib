@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from saealib.comparators import Comparator
+from saealib.comparators.comparators import _array_key, _key_part
 
 if TYPE_CHECKING:
     from saealib.population import Population
@@ -361,6 +362,14 @@ class DecompositionComparator(Comparator):
         """Fixed ideal point, or None for dynamic computation."""
         return self._ideal_point
 
+    def _criterion_key(self) -> tuple:
+        """Return the ordering criterion, including weights and scalarization state."""
+        return (
+            *super()._criterion_key(),
+            _key_part(self._decomposition),
+            _array_key(self._ideal_point),
+        )
+
     def _to_min_frame(self, f: np.ndarray) -> np.ndarray:
         if self.direction is None:
             return f
@@ -371,7 +380,8 @@ class DecompositionComparator(Comparator):
 
         Infeasible individuals receive ``+inf`` so they always sort last.
         """
-        cached = population.get_cache("decomp_scores")
+        cache_key = ("decomp_scores", self._criterion_key())
+        cached = population.get_cache(cache_key)
         if cached is not None:
             return cached  # type: ignore[return-value]  # cached value is Any; runtime type matches return annotation
 
@@ -390,7 +400,7 @@ class DecompositionComparator(Comparator):
             )
             scores[feasible] = self._decomposition.aggregate(f_min, self.weights, z)
 
-        population.set_cache("decomp_scores", scores)
+        population.set_cache(cache_key, scores)
         return scores
 
     def sort_population(self, population: Population) -> np.ndarray:

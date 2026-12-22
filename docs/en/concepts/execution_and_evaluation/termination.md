@@ -43,12 +43,18 @@ Each condition passed to `Termination` is a component that derives from `Termina
 | `max_fe(value)` | The evaluation count reaches `value` (`state.fe >= value`) |
 | `max_gen(value)` | The generation count reaches `value` (`state.gen >= value`) |
 | `max_steps(value)` | The number of completed steps reaches `value` (`state.step >= value`) |
-| `f_target(value)` | The archive's best objective value reaches `value`. For single-objective use; uses `state.direction` to handle minimize and maximize. Doesn't trigger while the archive is empty |
-| `stalled(window, tol=1e-8)` | Stops if no improvement exceeding `tol` occurs for `window` consecutive generations |
+| `f_target(value)` | The archive's best feasible objective value reaches `value`. For single-objective use; uses `state.direction` to handle minimize and maximize. Doesn't trigger while the archive is empty or has no feasible row |
+| `stalled(window, tol=1e-8)` | Stops if no improvement exceeding `tol` occurs in the best feasible score for `window` consecutive generations |
 
-`stalled` is the one stateful built-in condition: it keeps the best score so far, and the generation it was seen at, in its own attributes.
+`stalled` is the one stateful built-in condition: it keeps the best feasible score so far, and the generation it was seen at, in its own attributes.
+Before the first feasible row appears it returns false and records no best score or stall generation; infeasible rows never improve or advance its history.
 It's meant to be used as one instance per run — reusing it across multiple runs leaves the previous state behind.
 Its history is internal, not a runtime parameter, so a parameter write neither exposes nor resets it; the decision it makes after a `window` or `tol` change uses the history it already has.
+
+With constraints, both `f_target` and `stalled` wait for the first feasible row and return false before it appears, and `stalled` records no history until then.
+Neither condition stops on its own while a run has not reached feasibility, so combine it with a limit such as `max_fe(...) | f_target(...)` or `max_fe(...) | stalled(...)`.
+Combining with `&` or `Termination.all_of` does not provide that limit.
+Feasibility used by these conditions comes from the constraint definitions (each constraint's threshold or tolerance), not from the search-time `eps_cv` relaxation or a custom `cv_aggregator`.
 
 ## Changing a threshold during a run
 
@@ -82,6 +88,7 @@ def my_condition(ctx):
 termination = Termination(max_fe(2000), my_condition)
 ```
 
+The example reads every archived objective value, including infeasible rows; when the problem has constraints, `f.min()` is not the best feasible objective. Decide feasibility from the constraint definitions (or from `ctx.problem.constraints`) when writing a custom condition.
 Wrap it explicitly with `TerminationCondition(func, name=..., doc=...)` to give it an explicit name or description, or when the construction configuration has to be exported.
 A `TerminationCondition` subclass that declares its own `is_terminated(self, state)` decides through that method; the callable the wrapper holds is then not consulted. Rename that method, or wrap the function directly in `TerminationCondition(func)`, when the callable has to decide.
 `TerminationCondition` and `Termination` are components, so they reserve `rng`, `problem` and `pending` like every other component: a subclass keeps its own values under other names.

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -15,6 +15,8 @@ from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 from saealib import minimize
 from saealib.algorithms.pymoo_algorithm import (
     PymooAlgorithm,
+    _assign_objectives,
+    _build_pymoo_problem,
     _candidate_ids,
     _mirror_engine_population,
 )
@@ -22,7 +24,7 @@ from saealib.comparators import NSGA2Comparator, SingleObjectiveComparator
 from saealib.exceptions import ConfigurationError
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.problem.constraint import InequalityConstraint
+from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
 from saealib.strategies.direct import DirectStrategy
 from saealib.strategies.ps import PreSelectionStrategy
 
@@ -82,6 +84,68 @@ def _make_problem(
         comparator=comparator,
         constraints=constraints,
     )
+
+
+def _threshold_problem() -> Problem:
+    return Problem(
+        func=lambda x: np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=DIM,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0] * DIM,
+        ub=[5.0] * DIM,
+        constraints=[
+            InequalityConstraint(lambda x: float(x[0]), threshold=1.0),
+            EqualityConstraint(
+                lambda x: float(x[1]) - 0.1,
+                tolerance=0.05,
+            ),
+        ],
+    )
+
+
+def _rows_with_true_values(
+    problem: Problem, x_values: np.ndarray, ids: np.ndarray
+) -> Population:
+    attrs = [
+        PopulationAttribute("x", float, (problem.dim,), default=np.nan),
+        PopulationAttribute("f", float, (problem.n_obj,), default=np.nan),
+        PopulationAttribute("g", float, (problem.n_constraints,), default=0.0),
+        PopulationAttribute("cv", float, (), default=0.0),
+        PopulationAttribute("id", np.int64, (), default=-1),
+    ]
+    rows = Population(attrs, init_capacity=len(x_values))
+    g = np.asarray([problem.evaluate_constraints(x)[0] for x in x_values])
+    cv = np.asarray([problem.evaluate_constraints(x)[1] for x in x_values], dtype=float)
+    f = np.asarray([problem.func(x) for x in x_values])
+    rows._extend_internal(
+        {"x": x_values, "f": f, "g": g, "cv": cv, "id": ids},
+        preserve_ids=True,
+    )
+    return rows
+
+
+class _EngineRows:
+    def __init__(self, size: int, n_obj: int = 1) -> None:
+        self._data = {
+            "F": np.zeros((size, n_obj), dtype=float),
+            "G": np.zeros((size, 1), dtype=float),
+        }
+        self.written: set[str] = set()
+
+    def get(self, *args: object, **kwargs: object) -> Any:
+        del kwargs
+        return self._data.get(str(args[0]))
+
+    def set(self, *args: object, **kwargs: object) -> Any:
+        del kwargs
+        key = str(args[0])
+        self._data[key] = np.asarray(args[1])
+        self.written.add(key)
+        return self
+
+    def __len__(self) -> int:
+        return len(self._data["F"])
 
 
 def _make_ctx(
@@ -161,8 +225,6 @@ class TestPymooAlgorithmAskTell:
             None,
             algo._working_engine.pop,
             problem,
-            algo._ieq_idx,
-            algo._eq_idx,
         )
         assert counting_ctx.population_lookups == 2
         assert ctx.population is population
@@ -254,6 +316,82 @@ class TestPymooAlgorithmAskTell:
         assert ctx.population.get_array("g").shape == (N_POP, 1)
         assert np.isfinite(ctx.population.get_array("cv")).all()
 
+    def test_constraints_build_one_aggregated_inequality_channel(self):
+        threshold = _threshold_problem()
+        built = _build_pymoo_problem(threshold, (threshold.lb, threshold.ub))
+        assert built.n_ieq_constr == 1
+        assert built.n_eq_constr == 0
+        unconstrained = _make_problem()
+        built = _build_pymoo_problem(
+            unconstrained, (unconstrained.lb, unconstrained.ub)
+        )
+        assert built.n_ieq_constr == 0
+        assert built.n_eq_constr == 0
+
+    def test_reordered_tell_writes_receiver_cv_as_one_g_column(self):
+        problem = _threshold_problem()
+        x = np.array(
+            [
+                [0.2, 0.1, 0.0, 0.0, 0.0],
+                [1.4, 0.1, 0.0, 0.0, 0.0],
+                [0.5, 0.14, 0.0, 0.0, 0.0],
+                [0.2, 0.5, 0.0, 0.0, 0.0],
+            ]
+        )
+        rows = _rows_with_true_values(problem, x, np.arange(4, dtype=np.int64))
+        order = np.array([2, 0, 3, 1], dtype=np.intp)
+        engine = _EngineRows(4)
+        _assign_objectives(engine, rows, problem, scatter_order=order)
+        expected_g = np.zeros((4, 1), dtype=float)
+        expected_g[order, 0] = rows.get_array("cv")
+        np.testing.assert_allclose(engine.get("G"), expected_g, rtol=1e-12, atol=1e-12)
+        np.testing.assert_allclose(
+            engine.get("F"), -problem.direction * rows.get_array("f")[np.argsort(order)]
+        )
+        assert "H" not in engine.written
+
+    def test_partial_tell_uses_receiver_cv_of_selected_rows(self):
+        problem = _threshold_problem()
+        algo = PymooAlgorithm(NSGA2(pop_size=4), allow_partial_tell=True)
+        ctx = _make_ctx(algo, problem, n_pop=4, with_ids=True)
+        parent_x = np.array(
+            [
+                [0.2, 0.1, 1.0, 1.0, 1.0],
+                [1.4, 0.1, 0.0, 0.0, 0.0],
+                [0.5, 0.14, 0.0, 0.0, 0.0],
+                [0.2, 0.5, 0.0, 0.0, 0.0],
+            ]
+        )
+        parents = _rows_with_true_values(
+            problem, parent_x, np.arange(4, dtype=np.int64)
+        )
+        for name in ("x", "f", "g", "cv"):
+            ctx.population.update_array(name, parents.get_array(name))
+        cand = algorithm_ask(algo, ctx, _DummyProvider())
+        cand_x = np.array(
+            [
+                [0.3, 0.1, 0.0, 0.0, 0.0],
+                [0.0, 0.5, 0.0, 0.0, 0.0],
+                [1.2, 0.11, 0.0, 0.0, 0.0],
+                [0.7, 0.14, 0.0, 0.0, 0.0],
+            ]
+        )
+        cand_rows = _rows_with_true_values(problem, cand_x, cand.get_array("id").copy())
+        for name in ("x", "f", "g", "cv"):
+            cand.update_array(name, cand_rows.get_array(name))
+        selected = cand.extract(np.array([3, 1], dtype=np.intp))
+        algorithm_tell(algo, ctx, selected, _DummyProvider())
+        engine_pop = algo._working_engine.pop
+        assert engine_pop is not None
+        np.testing.assert_allclose(
+            np.asarray(engine_pop.get("G")),
+            np.asarray(ctx.population.get_array("cv")).reshape((-1, 1)),
+            rtol=1e-12,
+            atol=1e-12,
+        )
+        h = engine_pop.get("H")
+        assert h is None or np.asarray(h).shape == (4, 0)
+
     def test_popsize_mismatch_raises_configuration_error(self):
         problem = _make_problem()
         algo = PymooAlgorithm(PymooGA(pop_size=N_POP + 3))
@@ -342,8 +480,6 @@ class TestPymooSyncPopulationIdContinuity:
             None,
             algo._working_engine.pop,
             problem,
-            algo._ieq_idx,
-            algo._eq_idx,
         )
         np.testing.assert_array_equal(ctx.population.get_array("x"), x_after_first_sync)
         np.testing.assert_array_equal(
@@ -454,9 +590,7 @@ class TestPymooSyncPopulationIdContinuity:
             "saealib_candidate_id", np.full(len(survivors), -1, dtype=np.int64)
         )
         with pytest.raises(ConfigurationError, match="provenance"):
-            _mirror_engine_population(
-                ctx.population, cand, survivors, problem, algo._ieq_idx, algo._eq_idx
-            )
+            _mirror_engine_population(ctx.population, cand, survivors, problem)
 
 
 # ---------------------------------------------------------------------------

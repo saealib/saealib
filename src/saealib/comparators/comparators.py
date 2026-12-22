@@ -57,6 +57,38 @@ def _array_key(arr: np.ndarray | None) -> bytes | None:
     return None if arr is None else np.ascontiguousarray(arr).tobytes()
 
 
+class _IdentityKey:
+    """Hashable key that compares a part by object identity."""
+
+    __slots__ = ("_value",)
+
+    def __init__(self, value: Any) -> None:
+        self._value = value
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _IdentityKey) and self._value is other._value
+
+    def __hash__(self) -> int:
+        return id(self._value)
+
+
+def _key_part(value: Any) -> Any:
+    try:
+        hash(value)
+    except TypeError:
+        return _IdentityKey(value)
+    return value
+
+
+def _weights_key(weights: Any) -> Any:
+    if weights is None:
+        return None
+    try:
+        return _array_key(np.asarray(weights, dtype=float))
+    except (TypeError, ValueError):
+        return _key_part(weights)
+
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -199,6 +231,7 @@ class Comparator(Component, ABC):
         return (
             type(self).__name__,
             _direction_key(self.direction),
+            _weights_key(self.weights),
             float(self.eps_cv),
             float(self.eps_obj),
         )
@@ -524,8 +557,8 @@ class ParetoComparator(Comparator):
     def _criterion_key(self) -> tuple:
         return (
             *super()._criterion_key(),
-            self._sorter,
-            self._dominator,
+            _key_part(self._sorter),
+            _key_part(self._dominator),
             self._dominator._criterion_key(),
         )
 
@@ -792,7 +825,7 @@ class SPEA2Comparator(Comparator):
     def _criterion_key(self) -> tuple:
         return (
             *super()._criterion_key(),
-            self._dominator,
+            _key_part(self._dominator),
             self._dominator._criterion_key(),
         )
 

@@ -6,6 +6,8 @@ framework objects, RNG state, or mutate their inputs.
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 from scipy.special import ndtr
 
@@ -21,11 +23,14 @@ def expected_improvement_kernel(
     return np.maximum((reference - mean - xi) * ndtr(z) + std * pdf, 0.0)
 
 
-def probability_of_feasibility_kernel(mean: np.ndarray, std: np.ndarray) -> np.ndarray:
-    """Return ``P(value <= 0)`` elementwise for Gaussian predictions."""
+def probability_of_feasibility_kernel(
+    mean: np.ndarray, std: np.ndarray, threshold: Any = 0.0
+) -> np.ndarray:
+    """Return ``P(value <= threshold)`` elementwise for Gaussian predictions."""
     mean = np.asarray(mean, dtype=np.float64)
     std = np.maximum(np.asarray(std, dtype=np.float64), 1e-9)
-    return ndtr(-mean / std)
+    bound = np.asarray(threshold, dtype=np.float64)
+    return ndtr((bound - mean) / std)
 
 
 def product_of_feasibility_kernel(mean: np.ndarray, std: np.ndarray) -> np.ndarray:

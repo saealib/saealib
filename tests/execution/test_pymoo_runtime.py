@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _support.narrowing import random_state_tuple, root_strategy
+from pymoo.algorithms.moo.gde3 import GDE3
 from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 from pymoo.operators.crossover.sbx import SBX
@@ -112,6 +113,29 @@ def _zdt1(x: Any) -> np.ndarray:
     first = float(values[0])
     second = scale * (1.0 - np.sqrt(max(first / scale, 0.0)))
     return np.asarray([first, second])
+
+
+def _threshold_constrained_problem() -> Problem:
+    return Problem(
+        func=lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=_DIM,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0] * _DIM,
+        ub=[2.0] * _DIM,
+        constraints=[
+            InequalityConstraint(
+                lambda x: float(np.sum(np.asarray(x, dtype=float))),
+                threshold=1.0,
+            ),
+            EqualityConstraint(
+                lambda x: float(np.asarray(x, dtype=float)[0])
+                - float(np.asarray(x, dtype=float)[1])
+                - 0.1,
+                tolerance=0.2,
+            ),
+        ],
+    )
 
 
 def _multiobjective_problem() -> Problem:
@@ -451,6 +475,51 @@ def test_generation_based_pymoo_run_completes() -> None:
         assert set(_sources(observation.population)) <= {_TRUE, _SURROGATE}
         _assert_rows(problem, observation.archive)
         assert all(source == _TRUE for source in _sources(observation.archive))
+
+
+@pytest.mark.parametrize("engine_type", [PymooGA, GDE3])
+def test_constrained_pymoo_engine_receives_receiver_cv_for_threshold_and_tolerance(
+    engine_type: Any,
+) -> None:
+    problem = _threshold_constrained_problem()
+    component = _pymoo(problem, engine_type(pop_size=4))
+    with _runtime(
+        problem,
+        DirectStrategy(n_offspring=4, algorithm=component),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(3),
+        seed=19,
+    ) as run:
+        assert _drive(run)[-1] is StepStatus.FINISHED
+        obs = run.optimization.observation
+        engine_pop = component._working_engine.pop
+        assert engine_pop is not None
+        np.testing.assert_allclose(
+            np.asarray(engine_pop.get("G"), dtype=float)[:, 0],
+            np.asarray(obs.population.get_array("cv"), dtype=float),
+            rtol=1e-12,
+            atol=1e-12,
+        )
+        equality = engine_pop.get("H")
+        assert equality is None or np.asarray(equality).shape[1] == 0
+        for collection in (obs.population, obs.archive):
+            x = np.asarray(collection.get_array("x"), dtype=float)
+            expected_g = np.asarray(
+                [problem.evaluate_constraints(row)[0] for row in x], dtype=float
+            )
+            expected_cv = np.asarray(
+                [
+                    sum_violation(problem.constraints, row, row_g)
+                    for row, row_g in zip(x, expected_g, strict=True)
+                ],
+                dtype=float,
+            )
+            np.testing.assert_allclose(
+                collection.get_array("g"), expected_g, rtol=1e-12, atol=1e-12
+            )
+            np.testing.assert_allclose(
+                collection.get_array("cv"), expected_cv, rtol=1e-12, atol=1e-12
+            )
 
 
 def test_builtin_pymoo_nsga2_multiobjective_run_completes() -> None:
@@ -1279,8 +1348,6 @@ def test_restoring_a_never_used_component_leaves_it_untouched() -> None:
     assert component._working_engine is None
     assert component._initialized is False
     assert component._infills is None
-    assert component._ieq_idx.tolist() == []
-    assert component._eq_idx.tolist() == []
     assert component.pymoo_algorithm is engine
     assert engine.setup_seeds == []
     assert engine.pop is None

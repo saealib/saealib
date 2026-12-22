@@ -44,6 +44,12 @@ from saealib.comparators import (
     SPEA2Comparator,
 )
 from saealib.comparators.comparators import _normalize_objectives
+from saealib.decomposition import (
+    Decomposition,
+    DecompositionComparator,
+    TchebycheffDecomposition,
+    WeightedSumDecomposition,
+)
 from saealib.indicators import (
     _non_dominated,
     hypervolume_contributions,
@@ -3239,6 +3245,102 @@ class TestComparatorCacheCriterionKeys:
         assert order1 is not order2
         assert list(order2) == [0, 1, 2]
 
+    def test_decomposition_cache_invalidated_on_eps_cv_change(self) -> None:
+        """Changing eps_cv in place recomputes cached decomposition scores."""
+        f = np.array([[0.1, 0.1], [0.5, 0.5]])
+        cv = np.array([0.3, 0.0])
+        pop = _make_pop(f, cv)
+        comparator = DecompositionComparator(
+            TchebycheffDecomposition(), np.array([0.5, 0.5])
+        )
+        order1 = comparator.sort_population(pop)
+        assert list(order1) == [1, 0]
+        comparator.eps_cv = 1.0
+        order2 = comparator.sort_population(pop)
+        assert order2 is not order1
+        assert list(order2) == [0, 1]
+        cold = DecompositionComparator(
+            TchebycheffDecomposition(), np.array([0.5, 0.5]), eps_cv=1.0
+        ).sort_population(_make_pop(f, cv))
+        assert np.array_equal(order2, cold)
+
+    def test_decomposition_cache_not_shared_across_weights(self) -> None:
+        """DecompositionComparators with different weights miss cached scores."""
+        f = np.array([[0.0, 1.0], [1.0, 0.0]])
+        pop = _make_pop(f)
+        decomposition = TchebycheffDecomposition()
+        first = DecompositionComparator(
+            decomposition,
+            np.array([0.9, 0.1]),
+            ideal_point=np.zeros(2),
+        )
+        second = DecompositionComparator(
+            decomposition,
+            np.array([0.1, 0.9]),
+            ideal_point=np.zeros(2),
+        )
+        order1 = first.sort_population(pop)
+        order2 = second.sort_population(pop)
+        assert list(order1) == [0, 1]
+        assert list(order2) == [1, 0]
+        cold = DecompositionComparator(
+            TchebycheffDecomposition(),
+            np.array([0.1, 0.9]),
+            ideal_point=np.zeros(2),
+        ).sort_population(_make_pop(f))
+        assert np.array_equal(order2, cold)
+
+    def test_decomposition_cache_not_shared_across_decompositions(self) -> None:
+        """Different decomposition scalarizations miss each other's scores."""
+        f = np.array([[0.1, 0.9], [0.4, 0.6]])
+        pop = _make_pop(f)
+        weighted = DecompositionComparator(
+            WeightedSumDecomposition(),
+            np.array([0.5, 0.5]),
+            ideal_point=np.zeros(2),
+        )
+        tchebycheff = DecompositionComparator(
+            TchebycheffDecomposition(),
+            np.array([0.5, 0.5]),
+            ideal_point=np.zeros(2),
+        )
+        order1 = weighted.sort_population(pop)
+        order2 = tchebycheff.sort_population(pop)
+        assert list(order1) == [0, 1]
+        assert list(order2) == [1, 0]
+        cold = DecompositionComparator(
+            TchebycheffDecomposition(),
+            np.array([0.5, 0.5]),
+            ideal_point=np.zeros(2),
+        ).sort_population(_make_pop(f))
+        assert np.array_equal(order2, cold)
+
+    def test_decomposition_cache_not_shared_across_ideal_points(self) -> None:
+        """Different fixed ideal points miss each other's cached scores."""
+        f = np.array([[0.1, 0.9], [0.4, 0.6]])
+        pop = _make_pop(f)
+        decomposition = TchebycheffDecomposition()
+        first = DecompositionComparator(
+            decomposition,
+            np.array([0.5, 0.5]),
+            ideal_point=np.zeros(2),
+        )
+        second = DecompositionComparator(
+            decomposition,
+            np.array([0.5, 0.5]),
+            ideal_point=np.array([0.1, 0.9]),
+        )
+        order1 = first.sort_population(pop)
+        order2 = second.sort_population(pop)
+        assert list(order1) == [1, 0]
+        assert list(order2) == [0, 1]
+        cold = DecompositionComparator(
+            TchebycheffDecomposition(),
+            np.array([0.5, 0.5]),
+            ideal_point=np.array([0.1, 0.9]),
+        ).sort_population(_make_pop(f))
+        assert np.array_equal(order2, cold)
+
     def test_equivalent_criteria_share_cache_entry(self) -> None:
         """Two comparators with identical criteria reuse one cache entry."""
         f = np.array([[0.0, 1.0], [1.0, 0.0], [0.5, 0.5]])
@@ -3399,3 +3501,62 @@ class TestComparatorCacheCriterionKeys:
         cold = NSGA3Comparator(refs, seed=987654321).sort_population(_make_pop(f))
         assert not np.array_equal(order_b, order_a) or order_b is not order_a
         assert np.array_equal(order_b, cold)
+
+    def test_unhashable_decomposition_sorts_and_caches_by_identity(self) -> None:
+        @dataclass
+        class _Weighted(Decomposition):
+            rho: float = 1.0
+
+            def aggregate(self, f, weights, ideal_point):
+                return (f * np.array([1.0, self.rho])).sum(axis=1)
+
+        f = np.array([[0.0, 3.0], [3.0, 0.0], [1.0, 1.5]])
+        comparator = DecompositionComparator(_Weighted(), np.ones(2))
+        pop = _make_pop(f)
+        assert list(comparator.sort_population(pop)) == [2, 0, 1]
+        comparator.decomposition.rho = 0.01
+        assert list(comparator.sort_population(pop)) == [2, 0, 1]
+
+    def test_user_comparator_non_numeric_weights_computes(self) -> None:
+        class _UserComparator(NSGA2Comparator):
+            def __init__(self, weights):
+                super().__init__(direction=np.array([-1.0, -1.0]))
+                self.weights = weights
+
+        f = np.array([[0.0, 3.0], [3.0, 0.0], [1.0, 1.5]])
+        for weights in (None, {"a": 1}, "auto", [1, 2]):
+            comparator = _UserComparator(weights)
+            pop = _make_pop(f)
+            assert list(comparator.sort_population(pop)) == [0, 1, 2]
+            assert comparator.compare_population(pop, 0, 2) == -1
+
+    def test_nsga2_unhashable_dominator_sorts_and_compares(self) -> None:
+        @dataclass
+        class _UnhashableDominator(Dominator):
+            epsilon: float
+
+            def dominance_matrix(self, f, direction=None):
+                return ParetoDominator().dominance_matrix(f, direction)
+
+            def dominates_many(self, fa, f_matrix, direction=None):
+                return ParetoDominator().dominates_many(fa, f_matrix, direction)
+
+        f = np.array([[0.0, 3.0], [3.0, 0.0], [1.0, 1.5]])
+        comparator = NSGA2Comparator(dominator=_UnhashableDominator(0.1))
+        pop = _make_pop(f)
+        assert list(comparator.sort_population(pop)) == [0, 1, 2]
+        assert comparator.compare_population(pop, 0, 2) == -1
+
+    def test_nsga2_unhashable_sorter_sorts_and_compares(self) -> None:
+        @dataclass
+        class _UnhashableSorter:
+            epsilon: float = 0.0
+
+            def __call__(self, f, direction=None, dominator=None):
+                return non_dominated_sort(f, direction=direction, dominator=dominator)
+
+        f = np.array([[0.0, 3.0], [3.0, 0.0], [1.0, 1.5]])
+        comparator = NSGA2Comparator(sorter=_UnhashableSorter())
+        pop = _make_pop(f)
+        assert list(comparator.sort_population(pop)) == [0, 1, 2]
+        assert comparator.compare_population(pop, 0, 2) == -1

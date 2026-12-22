@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -11,10 +12,79 @@ from saealib.acquisition._kernels import (
     product_of_feasibility_kernel,
 )
 from saealib.acquisition.base import PointwiseAcquisition
+from saealib.component._bindings import _binding_of
+from saealib.component.base import Component
+from saealib.exceptions import ValidationError
+from saealib.problem.constraint import EqualityConstraint
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
+    from saealib.diagnostics import Diagnostic
     from saealib.population import Archive
+    from saealib.problem.view import ProblemView
+
+
+def _bound_constraints(component: Component) -> tuple[Any, ...]:
+    binding = _binding_of(component)
+    return () if binding is None else tuple(binding.problem.constraints or ())
+
+
+def _constraints_for_columns(
+    constraints: tuple[Any, ...],
+    selection: Sequence[int] | None,
+    n_columns: int | None,
+    argument: str,
+) -> list[Any] | None:
+    """Return one constraint per predicted column, or ``None`` to compare with 0.
+
+    ``n_columns`` is ``None`` while the number of predicted columns is unknown.
+    """
+    if selection is not None:
+        for index in selection:
+            if not 0 <= index < len(constraints):
+                raise ValidationError(
+                    f"{argument} names constraint {index}, but the problem has "
+                    f"{len(constraints)} constraints"
+                )
+        if n_columns is not None and len(selection) != n_columns:
+            raise ValidationError(
+                f"{argument} names {len(selection)} constraints for {n_columns} "
+                "predicted columns"
+            )
+        return [constraints[index] for index in selection]
+    if all(
+        not isinstance(constraint, EqualityConstraint) and constraint.threshold == 0.0
+        for constraint in constraints
+    ):
+        return None
+    if n_columns is not None and n_columns != len(constraints):
+        raise ValidationError(
+            f"the surrogate predicts {n_columns} columns for {len(constraints)} "
+            f"constraints; pass {argument} to name the constraint of each column"
+        )
+    return list(constraints)
+
+
+def _check_tolerance(constraint: Any) -> None:
+    if isinstance(constraint, EqualityConstraint) and not constraint.tolerance > 0:
+        raise ValidationError(
+            "the probability of satisfying an equality constraint with tolerance 0 "
+            "is always 0; set a tolerance greater than 0"
+        )
+
+
+def _probability(mean: np.ndarray, std: np.ndarray, constraint: Any) -> np.ndarray:
+    _check_tolerance(constraint)
+    if isinstance(constraint, EqualityConstraint):
+        # The interval is symmetric; the positive side keeps the difference of
+        # the two probabilities from cancelling to 0.
+        mean, tolerance = np.abs(mean), constraint.tolerance
+        return np.maximum(
+            0.0,
+            probability_of_feasibility_kernel(mean, std, tolerance)
+            - probability_of_feasibility_kernel(mean, std, -tolerance),
+        )
+    return probability_of_feasibility_kernel(mean, std, constraint.threshold)
 
 
 class ProbabilityOfFeasibility(PointwiseAcquisition):
@@ -22,9 +92,9 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
     Probability of Feasibility (PoF) acquisition function.
 
     Estimates the probability that a candidate satisfies a constraint
-    g(x) <= 0, using a surrogate model that predicts the constraint value.
+    g(x) <= threshold, using a surrogate model that predicts the constraint value.
 
-    PoF(x) = Phi((0 - mu(x)) / sigma(x))
+    PoF(x) = Phi((threshold - mu(x)) / sigma(x))
 
     Typically used in combination with another acquisition function
     (e.g., EI * PoF) to handle black-box constraints.
@@ -34,7 +104,12 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
     Parameters
     ----------
     obj_idx : int
-        Index of the predicted constraint to evaluate. Default: 0.
+        Index of the predicted column to evaluate. Default: 0.
+    constraint_idx : int or None, optional
+        Index of the problem's constraint that the column predicts. When
+        omitted, the surrogate must predict one column per constraint, in the
+        order of the constraints. Inequalities that all have threshold 0 need
+        no such match.
 
     References
     ----------
@@ -52,9 +127,47 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
     # Feasibility probability has no notion of objective direction.
     direction_sensitive: bool = False
 
-    def __init__(self, obj_idx: int = 0, reference: Any = None):
+    def __init__(
+        self,
+        obj_idx: int = 0,
+        reference: Any = None,
+        *,
+        constraint_idx: int | None = None,
+    ):
         self.obj_idx = obj_idx
         self.reference = reference
+        self.constraint_idx = constraint_idx
+
+    def check_problem(
+        self, problem: ProblemView, population_size: int | None
+    ) -> tuple[Diagnostic, ...]:
+        """Refuse a constraint selection that does not fit the problem."""
+        if self.obj_idx < 0:
+            raise ValidationError(f"obj_idx must be at least 0, got {self.obj_idx}")
+        constraint = self._constraint(tuple(problem.constraints or ()), None)
+        if constraint is not None:
+            _check_tolerance(constraint)
+        return ()
+
+    def _constraint(
+        self, constraints: tuple[Any, ...], n_columns: int | None
+    ) -> Any | None:
+        if self.constraint_idx is not None:
+            selected = _constraints_for_columns(
+                constraints, [self.constraint_idx], None, "constraint_idx"
+            )
+            return None if selected is None else selected[0]
+        selected = _constraints_for_columns(
+            constraints, None, n_columns, "constraint_idx"
+        )
+        if selected is None:
+            return None
+        if self.obj_idx >= len(selected):
+            raise ValidationError(
+                f"obj_idx {self.obj_idx} has no constraint at the same position; "
+                "pass constraint_idx to name the constraint it predicts"
+            )
+        return selected[self.obj_idx]
 
     def compute_reference(
         self, archive: Archive, rng: np.random.Generator | None = None
@@ -89,6 +202,8 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
         ------
         TypeError
             If prediction does not contain uncertainty estimates.
+        ValidationError
+            If the constraint a predicted column stands for cannot be determined.
         """
         if not prediction.has_uncertainty:
             raise TypeError(
@@ -96,9 +211,18 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
                 "estimates (prediction.std must not be None)."
             )
         assert prediction.std is not None
+        n_columns = prediction.value.shape[1]
+        if not 0 <= self.obj_idx < n_columns:
+            raise ValidationError(
+                f"obj_idx {self.obj_idx} is not one of the {n_columns} predicted "
+                "columns"
+            )
         mu = prediction.value[:, self.obj_idx]  # (n_samples,)
         sigma = prediction.std[:, self.obj_idx]  # (n_samples,)
-        return probability_of_feasibility_kernel(mu, sigma)
+        constraint = self._constraint(_bound_constraints(self), n_columns)
+        if constraint is None:
+            return probability_of_feasibility_kernel(mu, sigma)
+        return _probability(mu, sigma, constraint)
 
 
 class ProductOfFeasibility(PointwiseAcquisition):
@@ -109,7 +233,7 @@ class ProductOfFeasibility(PointwiseAcquisition):
     .. math::
 
         \text{PoF}_{\text{joint}}(x) = \prod_{i=1}^{m}
-        \Phi\!\left(\frac{0 - \mu_i(x)}{\sigma_i(x)}\right)
+        \Phi\!\left(\frac{\mathrm{threshold}_i - \mu_i(x)}{\sigma_i(x)}\right)
 
     where :math:`\mu_i` and :math:`\sigma_i` are the surrogate's predicted
     mean and standard deviation for the *i*-th constraint column.
@@ -125,6 +249,14 @@ class ProductOfFeasibility(PointwiseAcquisition):
     ``CompositeAcquisition`` and configure the result on the optimizer.
 
     Requires a surrogate that provides uncertainty estimates (std).
+
+    Parameters
+    ----------
+    constraint_indices : sequence of int or None, optional
+        Index of the problem's constraint that each column predicts. When
+        omitted, the surrogate must predict one column per constraint, in the
+        order of the constraints. Inequalities that all have threshold 0 need
+        no such match.
 
     Notes
     -----
@@ -144,6 +276,25 @@ class ProductOfFeasibility(PointwiseAcquisition):
     requires_uncertainty: bool = True
     # Feasibility probability has no notion of objective direction.
     direction_sensitive: bool = False
+
+    def __init__(self, *, constraint_indices: Sequence[int] | None = None):
+        self.constraint_indices = (
+            None if constraint_indices is None else tuple(constraint_indices)
+        )
+
+    def check_problem(
+        self, problem: ProblemView, population_size: int | None
+    ) -> tuple[Diagnostic, ...]:
+        """Refuse a constraint selection that does not fit the problem."""
+        constraints = _constraints_for_columns(
+            tuple(problem.constraints or ()),
+            self.constraint_indices,
+            None,
+            "constraint_indices",
+        )
+        for constraint in constraints or ():
+            _check_tolerance(constraint)
+        return ()
 
     def compute_reference(
         self, archive: Archive, rng: np.random.Generator | None = None
@@ -180,6 +331,8 @@ class ProductOfFeasibility(PointwiseAcquisition):
         ------
         TypeError
             If prediction does not contain uncertainty estimates.
+        ValidationError
+            If the constraint a predicted column stands for cannot be determined.
         """
         if not prediction.has_uncertainty:
             raise TypeError(
@@ -188,4 +341,16 @@ class ProductOfFeasibility(PointwiseAcquisition):
             )
         assert prediction.std is not None
         mu = prediction.value  # (n_samples, n_constraints)
-        return product_of_feasibility_kernel(mu, prediction.std)
+        sigma = prediction.std
+        constraints = _constraints_for_columns(
+            _bound_constraints(self),
+            self.constraint_indices,
+            mu.shape[1],
+            "constraint_indices",
+        )
+        if constraints is None:
+            return product_of_feasibility_kernel(mu, sigma)
+        scores = np.ones(len(mu), dtype=np.float64)
+        for column, constraint in enumerate(constraints):
+            scores *= _probability(mu[:, column], sigma[:, column], constraint)
+        return scores

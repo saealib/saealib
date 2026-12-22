@@ -77,10 +77,8 @@ dev = [
     "torch>=2.0.0",
     "pymoo>=0.6.2,<0.7",
     "matplotlib>=3.5.0",
-    "hypothesis>=6.168.5",
     "pytest-xdist>=3.9.0",
     "pytest-timeout>=2.4.0",
-    "allpairspy>=2.5.1",
 ]
 docs = [
     "myst-parser>=4.0.1",

@@ -957,7 +957,8 @@ class _CommitPoint:
             collecting = gc.isenabled()
             try:
                 try:
-                    gc.disable()
+                    if collecting:
+                        gc.disable()
                     self._final_placement()
                     with runtime._defer_sigint():
                         try:
@@ -969,6 +970,7 @@ class _CommitPoint:
                         finally:
                             if collecting:
                                 gc.enable()
+                                collecting = False
                             runtime._commit = None
                         runtime._deliver_after_publication(
                             self._published_events(version)

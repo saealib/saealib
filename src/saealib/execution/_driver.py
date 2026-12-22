@@ -996,7 +996,6 @@ class _Runtime:
         self._skipped_failure_warned = False
         self.callbacks = CallbackManager() if callbacks is None else callbacks
         self._started = False
-        self._run_end_pending = False
         self.failed_trial_results = failed_trial_results
         self.data: dict[str, Any] = {}
         self.portable_checkpointing = bool(portable_checkpointing)
@@ -1293,9 +1292,6 @@ class _Runtime:
         """
         failures = self._commit_interrupt
 
-        def record(error: BaseException) -> None:
-            failures.append(error)
-
         try:
             for event in events:
                 self._check_close()
@@ -1310,7 +1306,7 @@ class _Runtime:
                         except (Exception, KeyboardInterrupt) as error:
                             if self._commit_sigint_count >= 2:
                                 raise
-                            record(error)
+                            failures.append(error)
                         self._check_close()
             self._check_close()
         except _CloseRequestedError:
@@ -1319,7 +1315,7 @@ class _Runtime:
         except (Exception, KeyboardInterrupt) as error:
             if self._commit_sigint_count >= 2:
                 raise
-            record(error)
+            failures.append(error)
 
     def _take_role_events(self) -> list[Any]:
         """Take the queued role-call notifications for this delivery."""
@@ -2292,21 +2288,12 @@ class _Optimization:
         self._run._started = True
         yield RunStartEvent(ctx=self._observation)
 
-    def _run_end_events(self) -> Iterator[RunEndEvent]:
-        """Yield the end-of-run event once, after the run finished."""
-        if not self._run._run_end_pending:
-            return
-        self._run._run_end_pending = False
-        yield RunEndEvent(ctx=self._observation)
-
     def _finish_events(self, reason: str) -> Iterator[Any]:
         """Yield the notifications of one finishing run in order."""
-        if not self._owns_run:
-            return
         yield from self._run_start_events()
         self._mark_finished(reason)
         self._drop_attempts()
-        yield from self._run_end_events()
+        yield RunEndEvent(ctx=self._observation)
         yield from self._run._take_role_events()
 
     def _generation_start(self, step: int) -> None:
@@ -3385,9 +3372,7 @@ class _Optimization:
             release=release,
             finish_reason=finish_reason,
         )
-        with self._run._defer_sigint():
-            children = self._commit_publication(publication)
-            self._dispatch_committed(publication, children)
+        self._publish_and_deliver(publication)
 
     def _prune_plans(self, step: int, finished: set[int]) -> None:
         """Drop the plans of published steps that owe nothing more."""
@@ -3892,9 +3877,7 @@ class _Optimization:
         if not self._owns_run:
             self._defer_publication(publication)
             return
-        with self._run._defer_sigint():
-            children = self._commit_publication(publication)
-            self._dispatch_committed(publication, children)
+        self._publish_and_deliver(publication)
 
     def _prepare_history_publication(self, publication: _Publication) -> None:
         """Capture what a deferred publication records at the outer commit."""
@@ -4205,20 +4188,18 @@ class _Optimization:
             publication.advances,
         )
         yield from self._run._take_role_events()
-        if self._owns_run and self._run._run_end_pending:
+        if publication.finish_reason is not None:
             yield from self._run_start_events()
-            yield from self._run_end_events()
+            yield RunEndEvent(ctx=self._observation)
             yield from self._run._take_role_events()
 
-    def _dispatch_committed(
-        self,
-        publication: _Publication,
-        children: list[_Publication],
-    ) -> None:
-        """Deliver the committed publication and its child publications."""
-        self._run._deliver_after_publication(
-            self._committed_events(publication, children)
-        )
+    def _publish_and_deliver(self, publication: _Publication) -> None:
+        """Commit a publication and deliver its notifications."""
+        with self._run._defer_sigint():
+            children = self._commit_publication(publication)
+            self._run._deliver_after_publication(
+                self._committed_events(publication, children)
+            )
 
     def _show_publication(self, publication: _Publication) -> None:
         """Show a published state and register the undo of that visible swap."""
@@ -4472,31 +4453,30 @@ class _Optimization:
             with self._run._defer_sigint():
                 self._run._deliver_after_publication(self._finish_events(reason))
             return StepStatus.FINISHED
-        if not self._finished:
-            self._discard_rows()
-            observation = self._observation
-            if row_requests:
-                observation = self._observation_for(
-                    step=observation.step,
-                    gen=self.gen,
-                    decision_count=self.decision_count,
-                    population=self._published.population,
-                    archive=self._published.archive,
-                    pareto_archive=self._published.pareto_archive,
-                    attempted=True,
-                )
-            publication = _Publication(
-                kind=_PublicationKind.FINISH,
-                observation=observation,
-                row_requests=row_requests,
-                step=self.step_index,
+        self._discard_rows()
+        observation = self._observation
+        if row_requests:
+            observation = self._observation_for(
+                step=observation.step,
                 gen=self.gen,
                 decision_count=self.decision_count,
-                step_index=self.step_index,
-                finish_reason=reason,
-                owner=self,
+                population=self._published.population,
+                archive=self._published.archive,
+                pareto_archive=self._published.pareto_archive,
+                attempted=True,
             )
-            self._defer_publication(publication)
+        publication = _Publication(
+            kind=_PublicationKind.FINISH,
+            observation=observation,
+            row_requests=row_requests,
+            step=self.step_index,
+            gen=self.gen,
+            decision_count=self.decision_count,
+            step_index=self.step_index,
+            finish_reason=reason,
+            owner=self,
+        )
+        self._defer_publication(publication)
         return StepStatus.FINISHED
 
     def _mark_finished(self, reason: str) -> None:
@@ -4517,8 +4497,6 @@ class _Optimization:
         for descendant in self._descendant_optimizations():
             if not descendant._finished:
                 descendant._finish("enclosing_finished")
-        if self._owns_run:
-            self._run._run_end_pending = True
 
     def _drop_attempts(self) -> None:
         """Forget every plan and step the run left behind."""

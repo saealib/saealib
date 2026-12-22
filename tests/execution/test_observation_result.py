@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.warnings import allows_skipped_evaluation
 
 from saealib import (
     EqualityConstraint,
@@ -14,6 +15,7 @@ from saealib import (
     Optimizer,
     Problem,
     ReplaceComponent,
+    SerialEvaluator,
     max_gen,
 )
 from saealib.callback import InitialEvaluationStartEvent
@@ -308,6 +310,76 @@ def test_result_from_observation_rejects_an_empty_archive() -> None:
     with pytest.raises(ValidationError) as observed:
         _result_from_observation(observation)
     assert str(observed.value) == expected_message
+
+
+@allows_skipped_evaluation
+def test_runtime_result_chains_the_skipped_failure_when_every_evaluation_failed(
+    checked_runtime,
+) -> None:
+    failure = ValueError("bad row")
+
+    def fail(x):
+        raise failure
+
+    problem = Problem(
+        func=fail,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    optimizer = Optimizer(
+        problem, initializer=LHSInitializer(4, 2), termination=max_gen(2)
+    )
+    with checked_runtime(
+        optimizer, seed=0, evaluator=SerialEvaluator(on_failure="skip")
+    ) as runtime:
+        runtime.run()
+        with pytest.raises(ValidationError) as observed:
+            runtime.result()
+
+    assert str(observed.value) == (
+        "Nothing could be evaluated. The first skipped evaluation failed with "
+        "ValueError: bad row."
+    )
+    assert observed.value.__cause__ is failure
+
+
+@allows_skipped_evaluation
+def test_runtime_result_keeps_partial_success_after_a_skipped_failure(
+    checked_runtime,
+) -> None:
+    calls: list[tuple[float, ...]] = []
+    failure = ValueError("later bad row")
+
+    def sometimes(x):
+        calls.append(tuple(np.asarray(x, dtype=float)))
+        if len(calls) > 4:
+            raise failure
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    problem = Problem(
+        func=sometimes,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    optimizer = Optimizer(
+        problem, initializer=LHSInitializer(4, 2), termination=max_gen(2)
+    )
+    with checked_runtime(
+        optimizer, seed=0, evaluator=SerialEvaluator(on_failure="skip")
+    ) as runtime:
+        runtime.run()
+        result = runtime.result()
+        observation = runtime.optimizer.observation
+
+    assert len(calls) > 4
+    assert len(result.archive) == 4
+    assert result.fe == observation.fe
 
 
 def test_result_from_observation_carries_the_given_history() -> None:

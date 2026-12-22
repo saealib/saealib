@@ -1572,6 +1572,150 @@ def test_nested_optimization_with_run_problem_is_refused_before_evaluation() -> 
         runtime.close()
 
 
+def test_solve_with_explicit_termination_none_is_refused_before_evaluation() -> None:
+    calls = {"n": 0}
+
+    def score(x: Any) -> np.ndarray:
+        calls["n"] += 1
+        raise RuntimeError("first evaluation sentinel")
+
+    inner = Optimizer(
+        _problem(2, func=score),
+        strategy=Strategy(n=2),
+        initializer=RandomInitializer(2, 2),
+        termination=None,
+    )
+    errors: list[ConfigurationError] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            try:
+                strategy.solve(strategy.inner, key="no-stop")
+            except ConfigurationError as error:
+                errors.append(error)
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    try:
+        runtime.step()
+        runtime.step()
+        assert len(errors) == 1
+        message = str(errors[0])
+        assert message.startswith("strategy.inner: ")
+        assert "give the template a termination" in message
+        assert "branch()" in message
+        assert calls["n"] == 0
+    finally:
+        runtime.close()
+
+
+def test_branch_with_explicit_termination_none_can_be_stepped_by_caller() -> None:
+    calls = {"n": 0}
+
+    def score(x: Any) -> np.ndarray:
+        calls["n"] += 1
+        return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+    inner = Optimizer(
+        _problem(2, func=score),
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(2, 2),
+        termination=None,
+    )
+    seen: dict[str, Any] = {}
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            copy = strategy.branch(strategy.inner, key="no-stop")
+            seen["status"] = copy.step_once()
+            seen["fe"] = copy.observation.fe
+            seen["finish"] = copy.observation.finish_reason
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    try:
+        runtime.step()
+        runtime.step()
+        assert seen["status"] is StepStatus.ADVANCED
+        assert seen["fe"] == calls["n"] > 0
+        assert seen["finish"] is None
+    finally:
+        runtime.close()
+
+
+def test_solve_allows_a_component_that_stops_itself_without_termination() -> None:
+    calls = {"n": 0}
+
+    def score(x: Any) -> np.ndarray:
+        calls["n"] += 1
+        return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+    class SelfStopping(Optimizer):
+        def should_stop(self, observation: Any) -> bool:
+            del observation
+            return True
+
+    inner = SelfStopping(
+        _problem(2, func=score),
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(2, 2),
+        termination=None,
+    )
+    results: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            results.append(strategy.solve(strategy.inner, key="self-stop"))
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    try:
+        _drive(runtime)
+        assert len(results) == 1
+        assert results[0].finish_reason == "termination"
+        assert calls["n"] > 0
+    finally:
+        runtime.close()
+
+
+def test_solve_allows_a_strategy_less_component_without_termination() -> None:
+    class Holder(Optimizer):
+        _required_children = ()
+
+        def __init__(self) -> None:
+            super().__init__(strategy=None, initializer=None, termination=None)
+
+        def initialize(
+            self, population, archive, pareto_archive, *, progress, limit
+        ) -> Proposal:
+            del archive, pareto_archive, progress, limit
+            return Proposal(candidates=population.empty_like())
+
+        def propose(
+            self, population, archive, pareto_archive, *, progress, limit
+        ) -> Proposal:
+            del archive, pareto_archive, progress, limit
+            return Proposal(candidates=population.empty_like())
+
+        def apply_results(
+            self, results, population, archive, pareto_archive, *, progress
+        ) -> None:
+            del results, population, archive, pareto_archive, progress
+
+    results: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            results.append(strategy.solve(strategy.inner, key="holder"))
+
+    runtime, _, _, _ = _run(
+        action, _problem(2), attrs={"inner": Holder()}, generations=1
+    )
+    try:
+        _drive(runtime)
+        assert len(results) == 1
+        assert results[0].finish_reason == "empty_proposal"
+    finally:
+        runtime.close()
+
+
 def test_run_child_after_branch_counting_same_problem_refused_before_eval() -> None:
     calls = {"q": 0}
 

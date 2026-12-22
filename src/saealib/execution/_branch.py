@@ -21,14 +21,18 @@ from saealib.exceptions import (
 )
 from saealib.execution import _driver
 from saealib.execution._ledger import _EvaluationLedger
-from saealib.execution._optimization_parts import _carries_optimization_role
+from saealib.execution._optimization_parts import (
+    _carries_optimization_role,
+    _carries_role,
+)
 from saealib.execution._random_streams import (
     _branch_seed,
     _RandomStreams,
 )
 from saealib.execution.commit import _check_child_problem, _refuses_injected_rows
-from saealib.execution.driving import StepStatus
+from saealib.execution.driving import Optimizer, StepStatus
 from saealib.execution.preparation import _problem_checks
+from saealib.execution.runtime import _pin_problem, _pin_reachable_problems
 from saealib.population import Population
 from saealib.problem import Problem
 from saealib.problem.view import _unwrap_problem
@@ -38,6 +42,17 @@ _INVALID_BRANCH_ID: Final = "invalid_branch_id"
 
 def _refuse(position: Position, message: str, code: str) -> None:
     raise ConfigurationError(f"{position}: {message}", code=code)
+
+
+def _solve_can_finish(component: Any) -> bool:
+    """Return whether a solve copy has a stop path without a termination value."""
+    if getattr(component, "termination", None) is not None:
+        return True
+    should_stop = getattr(component, "should_stop", None)
+    if getattr(should_stop, "__func__", None) is not Optimizer.should_stop:
+        return True
+    strategy = getattr(component, "strategy", None)
+    return strategy is None or not _carries_role(strategy, "strategy")
 
 
 def _check_name(value: object, name: str, position: Position) -> None:
@@ -135,17 +150,9 @@ def _copy_template(
     caller_enclosing: tuple[Any, ...] = (),
 ) -> tuple[Any, Any, dict[Position, Any]]:
     memo: dict[int, Any] = {}
-
-    def pin(value: Any) -> None:
-        node = value
-        seen: set[int] = set()
-        while node is not None and id(node) not in seen:
-            seen.add(id(node))
-            memo[id(node)] = node
-            node = getattr(node, "source", None)
-
+    _pin_reachable_problems(memo, template)
     for value in outer_problems.values():
-        pin(value)
+        _pin_problem(memo, value)
     try:
         copied = copy.deepcopy(template, memo)
     except Exception as error:
@@ -194,8 +201,9 @@ def _create_branch(
     evaluator: Any,
     common: Any,
     population: Any,
-    method: str,
+    solve: bool,
 ) -> tuple[Any, Any, Any]:
+    method = "solve()" if solve else "branch()"
     owner, component_position = _driver._require_caller_component(component, method)
     tables, run = owner.tables, owner._run
     _check_name(key, "key", component_position)
@@ -260,6 +268,11 @@ def _create_branch(
         without_initializer=rows is not None,
         caller_enclosing=enclosing,
     )
+    if solve and not _solve_can_finish(copied):
+        raise ConfigurationError(
+            f"{template_position}: a solve() copy needs a termination condition; "
+            "give the template a termination or step the copy with branch()"
+        )
     _driver._check_initial_budgets(tree, problems, decided_only=False)
     seed = _branch_seed(
         tables.streams.entropy,
@@ -353,7 +366,7 @@ def _branch_from_component(
         evaluator=evaluator,
         common=common,
         population=population,
-        method="solve()" if solve else "branch()",
+        solve=solve,
     )
     if not solve:
         return copied

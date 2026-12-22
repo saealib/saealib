@@ -1832,6 +1832,7 @@ class _Optimization:
         self.finish_reason: str | None = None
         self._stop_cause: str | None = None
         self._finished = False
+        self._skipped_failure: BaseException | None = None
         self._generation_started: set[int] = set()
         self._stop_checked: OptimizationState | None = None
         self._stop_checked_count: int | None = None
@@ -2519,8 +2520,16 @@ class _Optimization:
         return _split_plan(plan, int(chunks))
 
     def _splittable(self, plan: EvaluationPlan) -> bool:
-        """Return whether a plan is structurally a candidate for splitting."""
-        if self.tables.ledger.max_pending is None or len(plan.requests) != 1:
+        """Return whether a plan is a candidate for splitting.
+
+        A plan is splittable when one request meets the batch conditions, and
+        either the pending limit or a positive reserved-row limit applies.
+        """
+        ledger = self.tables.ledger
+        if (
+            ledger.max_pending is None
+            and (ledger.max_reserved_fe is None or ledger.max_reserved_fe <= 0)
+        ) or len(plan.requests) != 1:
             return False
         if plan.completion_rule == "fidelity_promotion":
             return False
@@ -2530,16 +2539,25 @@ class _Optimization:
         return plan.completion_rule == "all_requests_completed"
 
     def _chunk_count(self, plan: EvaluationPlan) -> int | None:
-        """Return how many chunks the first attempt of the step splits into."""
+        """Return how many chunks the first attempt of the step splits into.
+
+        A positive reserved-row limit caps each chunk at that many rows, also
+        when the pending capacity alone would choose fewer chunks.
+        """
         if not self._splittable(plan):
             return None
-        max_pending = self.tables.ledger.max_pending
-        assert max_pending is not None
-        capacity = max_pending - self.tables.ledger.outstanding()
-        if capacity < 1:
-            return None
+        ledger = self.tables.ledger
         rows = len(plan.requests[0].candidate_ids)
-        return rows if capacity == 1 else min(capacity, rows)
+        chunks: int | None = None
+        if ledger.max_pending is not None:
+            capacity = ledger.max_pending - ledger.outstanding()
+            if capacity >= 1:
+                chunks = rows if capacity == 1 else min(capacity, rows)
+        reserved = ledger.max_reserved_fe
+        if reserved is not None and reserved > 0:
+            reserved_chunks = -(-rows // reserved)
+            chunks = reserved_chunks if chunks is None else max(chunks, reserved_chunks)
+        return chunks
 
     def _register(
         self,
@@ -2816,7 +2834,7 @@ class _Optimization:
     def _handle_arrival_failure(
         self, arrival: _Arrival, *, active: bool
     ) -> BaseException | None:
-        """Warn for a skipped arrival or return the error to raise."""
+        """Warn for a skipped arrival, record its first error, or return it."""
         if not active:
             return None
         ledger = self.tables.ledger
@@ -2824,6 +2842,8 @@ class _Optimization:
         if error is None:
             return None
         if ledger.on_failure == "skip" and isinstance(error, Exception):
+            if self._skipped_failure is None and len(self.published.archive) == 0:
+                self._skipped_failure = error
             self._run._warn_skipped_failure(error)
             return None
         return error
@@ -4876,17 +4896,12 @@ def _split_plan(plan: EvaluationPlan, chunks: int) -> EvaluationPlan:
         and not isinstance(raw_cost, bool)
         else float(rows)
     )
-    allocated = 0.0
     parts: list[PlannedEvaluation] = []
     chunks_of_ids = np.array_split(
         np.asarray(request.candidate_ids, dtype=np.int64), chunks
     )
-    for index, ids in enumerate(chunks_of_ids):
-        if index == len(chunks_of_ids) - 1:
-            cost = total_cost - allocated
-        else:
-            cost = total_cost * len(ids) / rows
-        allocated += cost
+    for ids in chunks_of_ids:
+        cost = total_cost * len(ids) / rows
         metadata = dict(request.metadata)
         metadata["estimated_cost"] = float(cost)
         parts.append(

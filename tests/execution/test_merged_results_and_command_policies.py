@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.warnings import allows_skipped_evaluation
 
 from saealib import (
     ConfigurationError,
@@ -19,6 +20,7 @@ from saealib import (
     ReplaceComponent,
     ReplaceInPopulation,
     ReplacementRejectedError,
+    SerialEvaluator,
     SetParameter,
     Transition,
     ValidationError,
@@ -92,6 +94,38 @@ def _make_island(problem: Problem, *, n_gen: int = 2) -> Optimizer:
         initializer=RandomInitializer(6, 6),
         termination=max_gen(n_gen),
     )
+
+
+@allows_skipped_evaluation
+def test_empty_merged_children_chain_the_first_skipped_failure(
+    checked_runtime,
+) -> None:
+    failure = ValueError("bad row")
+
+    def fail(x):
+        raise failure
+
+    problem = _make_problem(fail)
+    root = Islands(
+        [
+            _make_island(problem.derive(), n_gen=1),
+            _make_island(problem.derive(), n_gen=1),
+        ],
+        problem=problem,
+        migration_interval=0,
+    )
+    with checked_runtime(
+        root, seed=1, evaluator=SerialEvaluator(on_failure="skip")
+    ) as runtime:
+        runtime.run()
+        with pytest.raises(ValidationError) as observed:
+            runtime.result()
+
+    assert str(observed.value) == (
+        "Nothing could be evaluated. The first skipped evaluation failed with "
+        "ValueError: bad row."
+    )
+    assert observed.value.__cause__ is failure
 
 
 def test_merged_result_uses_evaluating_child_problem_and_direction() -> None:

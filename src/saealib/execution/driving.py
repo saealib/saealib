@@ -286,13 +286,15 @@ class Optimizer(Component):
         run from the population it is given, with nothing to evaluate.
     termination : TerminationCondition, Termination, callable, or None, optional
         Condition the run stops on, evaluated once per published observation
-        while the run may still propose.  ``None`` never stops the run.  A
-        plain callable is wrapped in ``Termination(callable)`` so the slot
-        holds a component.  Replace the component at ``"termination"`` with
-        ``ReplaceComponent`` or a pending write; a plain callable given at run
-        time is refused and points to ``Termination(fn)``.  The change takes
-        effect from the next observation the run consults, and an unusable
-        component is refused at the commit point.
+        while the run may still propose.  ``None`` never stops the run;
+        :meth:`Component.solve` refuses a copy whose only stop condition is an
+        explicit ``None``.  A plain callable is wrapped in
+        ``Termination(callable)`` so the slot holds a component.  Replace the
+        component at ``"termination"`` with ``ReplaceComponent`` or a pending
+        write; a plain callable given at run time is refused and points to
+        ``Termination(fn)``.  The change takes effect from the next
+        observation the run consults, and an unusable component is refused at
+        the commit point.
     comparator : Comparator or None, optional
         Comparator the run ranks the initial archive with.  The runtime places
         it at this node's ``comparator`` position before the first step; a

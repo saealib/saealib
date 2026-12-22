@@ -497,17 +497,17 @@ class Component(metaclass=ComponentMeta):
         this inside ``initialize``, ``propose``, or ``apply_results``.  An
         exception inside the copy fails the whole step, also when it is caught.
         The rows a copy evaluates stay in its own archive until :meth:`take`.
+        A copy without a termination condition can still be stepped this way;
+        :meth:`solve` refuses it.
         A copy made by ``branch`` or ``solve`` takes no pending change; a
-        component keeps what it adapts in its own attributes.  The problems
-        solved by optimizations on the caller's tree (the template's own
-        included) and their ``source`` chains are shared wherever the copy holds
-        them.  Any other problem held by the copy is deep-copied into another
-        problem with its own count, and where its ``source`` chain reaches a
-        shared problem, evaluations count against that problem's budget.
-        Functions and what a closure refers to are shared with the template;
-        everything else is copied.  ``problem=`` gives the copy the problem it
-        solves.  What a function or closure shares is not put back when a step
-        fails; attributes of components are.
+        component keeps what it adapts in its own attributes.  Every
+        ``Problem`` reachable from the template, the caller's tree, or the
+        given problem, together with its ``source`` chain, is shared with the
+        copy rather than copied, so evaluations count against the same problem
+        and its budgets.  Functions and what a closure refers to are shared
+        with the template; other objects held by it are copied.  ``problem=``
+        gives the copy the problem it solves.  What a function or closure
+        shares is not put back when a step fails; attributes of components are.
 
         Parameters
         ----------
@@ -598,6 +598,13 @@ class Component(metaclass=ComponentMeta):
         -------
         OptimizationState
             Last observation of the copy.
+
+        Raises
+        ------
+        ConfigurationError
+            If the copy has no termination condition to stop it, such as an
+            explicit ``termination=None`` on the template; give the template a
+            termination or step the copy with :meth:`branch`.
         """
         from saealib.execution._branch import _branch_from_component
 

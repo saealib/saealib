@@ -27,6 +27,7 @@ import numpy as np
 from saealib._observations import PortableValue
 from saealib.component.position import Position
 from saealib.evaluators import (
+    _STOP_AT_FIRST_ROW_FAILURE,
     EvaluationErrorInfo,
     EvaluationHandle,
     EvaluationRequest,
@@ -34,6 +35,7 @@ from saealib.evaluators import (
     EvaluationUpdate,
     Evaluator,
     PendingEvaluation,
+    _row_nan_error,
 )
 from saealib.exceptions import (
     BudgetExhaustedError,
@@ -334,13 +336,16 @@ def _valid_rows(
 ) -> tuple[
     list[int],
     list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]],
+    EvaluationErrorInfo | None,
 ]:
-    """Return the candidate IDs and channel values of an update's result rows."""
+    """Return result rows without NaN channels and the first row failure."""
     result = update.result
     if result is None or len(update.candidate_ids) == 0:
-        return [], []
+        return [], [], None
     ids = [int(candidate_id) for candidate_id in update.candidate_ids]
     f = np.asarray(result.f, dtype=np.float64)
+    g = np.asarray(result.g, dtype=np.float64)
+    cv = np.asarray(result.cv, dtype=np.float64)
     cost = (
         np.full(len(ids), np.nan, dtype=np.float64)
         if result.cost is None
@@ -351,17 +356,39 @@ def _valid_rows(
         if result.noise is None
         else np.asarray(result.noise, dtype=np.float64)
     )
-    values = list(
-        zip(
-            f,
-            np.asarray(result.g, dtype=np.float64),
-            np.asarray(result.cv, dtype=np.float64),
-            cost,
-            noise,
-            strict=True,
-        )
-    )
-    return ids, values
+    valid_ids: list[int] = []
+    values: list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = []
+    first_error: EvaluationErrorInfo | None = None
+    for index, candidate_id in enumerate(ids):
+        error = _row_nan_error(candidate_id, f[index], g[index], cv[index])
+        if error is not None:
+            if first_error is None:
+                first_error = EvaluationErrorInfo(
+                    type(error).__name__,
+                    str(error),
+                    _live_exception=error,
+                )
+            continue
+        valid_ids.append(candidate_id)
+        values.append((f[index], g[index], cv[index], cost[index], noise[index]))
+    return valid_ids, values, first_error
+
+
+def _is_protected_failure(error: EvaluationErrorInfo | None) -> bool:
+    """Return whether a failure is an interrupt or timeout NaN must not mask."""
+    if error is None:
+        return False
+    if error.error_type in {
+        "KeyboardInterrupt",
+        "SystemExit",
+        "Timeout",
+        "TimeoutError",
+    }:
+        return True
+    live = error._live_exception
+    if live is None:
+        return False
+    return isinstance(live, TimeoutError) or not isinstance(live, Exception)
 
 
 def _update_digest(update: EvaluationUpdate) -> str:
@@ -912,8 +939,8 @@ class _EvaluationLedger:
     retry_limit : int, optional
         Physical retries a failed request may receive.
     on_failure : str, optional
-        ``"raise"`` to return exhausted failures to their step, or ``"skip"``
-        to deliver them as final skipped rows.
+        ``"raise"`` to return exhausted row failures to their step, or
+        ``"skip"`` to deliver them as final skipped rows.
     """
 
     def __init__(
@@ -2710,6 +2737,11 @@ class _EvaluationLedger:
         definition = EvaluationRequest(
             np.int64(request.request_id), rows, payload, metadata=metadata
         )
+        stop_on_failure = (
+            self._failure_outcome(request, has_remaining=bool(len(rows)))
+            is _FailureOutcome.GIVEN_BACK
+        )
+        object.__setattr__(definition, _STOP_AT_FIRST_ROW_FAILURE, stop_on_failure)
         problem_record = request.problem_record
         charged_before = problem_record.charged
         for node in self._chain(problem_record):
@@ -2895,7 +2927,7 @@ class _EvaluationLedger:
         self._validate_update(request, update)
         request.applied_sequence = sequence
         request.applied_digests[sequence] = digest
-        valid_ids, valid_values = _valid_rows(update)
+        valid_ids, valid_values, nan_failure = _valid_rows(update)
         new_rows = [
             int(candidate_id)
             for candidate_id in valid_ids
@@ -2905,13 +2937,24 @@ class _EvaluationLedger:
         request.result_rows.extend(new_rows)
         terminal = update.status in _TERMINAL_STATUSES
         outcome: _FailureOutcome | None = None
+        status = update.status
+        error = update.error
+        protected = _is_protected_failure(error)
+        if nan_failure is not None and not protected:
+            error = nan_failure
         if terminal:
             remaining = self._remaining_rows(request)
             request.state = _RequestState.SETTLED_OPEN
-            if update.status is EvaluationStatus.COMPLETED:
+            if status is EvaluationStatus.COMPLETED and len(remaining):
+                status = EvaluationStatus.FAILED
+            if status is EvaluationStatus.COMPLETED:
                 outcome = _FailureOutcome.FINAL
             else:
-                outcome = self._decide_failure(request, update.status, update.error)
+                if not protected:
+                    prior_nan = self._current_invalid_error(request, remaining)
+                    if prior_nan is not None:
+                        error = prior_nan
+                outcome = self._decide_failure(request, status, error)
         else:
             request.state = _RequestState.LIVE
         invalid_ids = [
@@ -2933,25 +2976,25 @@ class _EvaluationLedger:
             valid_values=valid_values,
             invalid_ids=invalid_ids,
             block_ids=np.asarray(request.result_rows, dtype=np.int64),
-            status=update.status,
+            status=status,
             final=final,
             charged_before=request.charged_before,
             charged_after=request.charged_after,
             rows_charged=True,
             budget_exhausted=False,
-            error=update.error,
+            error=error,
             sequence=sequence,
             retry_failure=(
                 request.retry_failure if outcome is _FailureOutcome.GIVEN_BACK else None
             ),
             reports_failure=(
                 terminal
-                and update.status is not EvaluationStatus.COMPLETED
+                and status is not EvaluationStatus.COMPLETED
                 and outcome is not _FailureOutcome.RETRIED
             ),
         )
         self._apply_arrival(request, arrival)
-        request.last_status = update.status
+        request.last_status = status
         self._acknowledge(request, sequence)
         if terminal:
             self._close_after_ack(
@@ -2964,8 +3007,13 @@ class _EvaluationLedger:
         requested = set(map(int, request.rows))
         incoming = set(map(int, update.candidate_ids))
         applied = set(request.applied_ids)
+        invalid = self._current_invalid_rows(request)
         if not incoming.issubset(requested) or incoming.intersection(applied):
             self._malformed("update candidate IDs are invalid for the request")
+        if incoming.intersection(invalid):
+            self._malformed(
+                "update candidate IDs repeat a failed row in the same attempt"
+            )
         if update.result is not None:
             if update.result.candidate_ids is None or not np.array_equal(
                 update.result.candidate_ids, update.candidate_ids
@@ -3003,7 +3051,7 @@ class _EvaluationLedger:
             self._malformed("terminal failure requires error details")
         if (
             update.status is EvaluationStatus.COMPLETED
-            and incoming | applied != requested
+            and incoming | applied | invalid != requested
         ):
             self._malformed(
                 "completed update does not account for all requested candidates"
@@ -3021,6 +3069,45 @@ class _EvaluationLedger:
             raise EvaluationProtocolError("a request has no handle to acknowledge")
         self.evaluator.acknowledge(request.handle, sequence)
         request.acknowledged_sequence = sequence
+
+    def _current_attempt_arrivals(self, request: _Request) -> list[_Arrival]:
+        """Return arrivals delivered in the request's active physical attempt."""
+        return [
+            arrival
+            for arrival in request.arrivals
+            if arrival.charged_before == request.charged_before
+            and arrival.charged_after == request.charged_after
+        ]
+
+    def _current_invalid_rows(self, request: _Request) -> set[int]:
+        """Return rows delivered without values in the current physical attempt."""
+        return {
+            int(candidate_id)
+            for arrival in self._current_attempt_arrivals(request)
+            for candidate_id, valid in zip(
+                arrival.candidate_ids, arrival.valid, strict=True
+            )
+            if not valid
+        }
+
+    def _current_invalid_error(
+        self, request: _Request, remaining: np.ndarray
+    ) -> EvaluationErrorInfo | None:
+        """Return the current attempt's error for unresolved invalid rows."""
+        unresolved = {int(candidate_id) for candidate_id in remaining}
+        if not unresolved:
+            return None
+        for arrival in self._current_attempt_arrivals(request):
+            invalid = {
+                int(candidate_id)
+                for candidate_id, valid in zip(
+                    arrival.candidate_ids, arrival.valid, strict=True
+                )
+                if not valid
+            }
+            if invalid & unresolved:
+                return arrival.error
+        return None
 
     def _reset_waiting(
         self, request: _Request, rows: np.ndarray, *, fresh: bool = False
@@ -3047,6 +3134,25 @@ class _EvaluationLedger:
         request.state = _RequestState.WAITING
         self._bind_waiting(request)
 
+    def _failure_outcome(
+        self,
+        request: _Request,
+        *,
+        has_remaining: bool,
+        force_raise: bool = False,
+    ) -> _FailureOutcome:
+        """Return whether a failure of this attempt retries, raises, or ends."""
+        ticket = request.ticket
+        if has_remaining and request.attempt < self.retry_limit and not ticket.closed:
+            return _FailureOutcome.RETRIED
+        if (
+            (self.on_failure == "raise" or force_raise)
+            and not ticket.closed
+            and not ticket.terminal_on_failure
+        ):
+            return _FailureOutcome.GIVEN_BACK
+        return _FailureOutcome.FINAL
+
     def _decide_failure(
         self,
         request: _Request,
@@ -3054,35 +3160,29 @@ class _EvaluationLedger:
         error: EvaluationErrorInfo | None,
     ) -> _FailureOutcome:
         """Return whether one failed attempt is retried, given back, or final."""
-        ticket = request.ticket
-        if (
-            bool(len(self._remaining_rows(request)))
-            and request.attempt < self.retry_limit
-            and not ticket.closed
-        ):
+        live = None if error is None else error._live_exception
+        force_raise = live is not None and not isinstance(live, Exception)
+        outcome = self._failure_outcome(
+            request,
+            has_remaining=bool(len(self._remaining_rows(request))),
+            force_raise=force_raise,
+        )
+        if outcome is _FailureOutcome.RETRIED:
             request.retry_failure = _RetryFailure(
                 attempt=int(request.attempt),
                 status=status,
                 error=error,
-                suspended=not ticket.may_submit,
+                suspended=not request.ticket.may_submit,
             )
-            return _FailureOutcome.RETRIED
-        live = None if error is None else error._live_exception
-        force_raise = live is not None and not isinstance(live, Exception)
-        if (
-            (self.on_failure == "raise" or force_raise)
-            and not ticket.closed
-            and not ticket.terminal_on_failure
-        ):
-            self.suspend_ticket(ticket)
+        elif outcome is _FailureOutcome.GIVEN_BACK:
+            self.suspend_ticket(request.ticket)
             request.retry_failure = _RetryFailure(
                 attempt=int(request.attempt),
                 status=status,
                 error=error,
                 suspended=True,
             )
-            return _FailureOutcome.GIVEN_BACK
-        return _FailureOutcome.FINAL
+        return outcome
 
     def _deliver_failed_attempt(
         self,

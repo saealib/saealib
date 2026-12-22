@@ -586,8 +586,14 @@ def _evaluated_rows(problem: Problem) -> list[dict[str, Any]]:
     ]
 
 
-def _assert_step_zero_refused(runtime: _Runtime, error: str, charged: int) -> None:
-    with pytest.raises(ValidationError, match=error):
+def _assert_step_zero_refused(
+    runtime: _Runtime,
+    error: str,
+    charged: int,
+    *,
+    error_type: type[Exception] = ValidationError,
+) -> None:
+    with pytest.raises(error_type, match=error):
         runtime.step()
     assert runtime.optimization.step_index == 0
     assert runtime.optimization.open_step is None
@@ -606,7 +612,7 @@ def _assert_step_zero_refused(runtime: _Runtime, error: str, charged: int) -> No
     ],
     ids=["violation-single", "violation-multi", "objective-single"],
 )
-def test_a_completed_delivery_without_usable_values_is_refused_at_step_zero(
+def test_a_nan_evaluation_delivery_is_refused_at_step_zero(
     n_obj: int, evaluator_class: type
 ) -> None:
     problem = _minimize(n_obj)
@@ -616,7 +622,12 @@ def test_a_completed_delivery_without_usable_values_is_refused_at_step_zero(
         PreparedRows(_evaluated_rows(problem)), problem, evaluator=evaluator
     )
     try:
-        _assert_step_zero_refused(runtime, "not a number", 2)
+        _assert_step_zero_refused(
+            runtime,
+            r"NaN in (objective|constraint violation)",
+            2,
+            error_type=ValueError,
+        )
     finally:
         runtime.close()
 

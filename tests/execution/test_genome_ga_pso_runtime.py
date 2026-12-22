@@ -28,10 +28,7 @@ from saealib.algorithms.pso import PSO, _particle_columns
 from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.crossover import OrderCrossover
-from saealib.evaluators import (
-    EvaluationResult,
-    SerialEvaluator,
-)
+from saealib.evaluators import EvaluationResult, SerialEvaluator
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._driver import _Runtime
 from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
@@ -1281,7 +1278,7 @@ def test_a_short_feedback_with_an_unevaluated_id_is_refused(wrong_id: str) -> No
         runtime.close()
 
 
-def test_a_completed_row_without_a_finite_value_leaves_the_swarm() -> None:
+def test_a_nan_row_fails_the_step_and_leaves_the_swarm() -> None:
     problem = _sphere_problem()
     evaluator = _NanRowEvaluator()
     swarm = _swarm(problem, cls=_FailingSwarm)
@@ -1290,15 +1287,16 @@ def test_a_completed_row_without_a_finite_value_leaves_the_swarm() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         before = _swarm_population(runtime)
         evaluator.nan = True
-        assert runtime.step() is StepStatus.ADVANCED
+        with pytest.raises(ValueError, match=r"NaN in objective .* candidate"):
+            runtime.step()
         assert _swarm_population(runtime) == before
-        assert (runtime.optimization.gen, runtime.optimization.decision_count) == (1, 1)
+        assert (runtime.optimization.gen, runtime.optimization.decision_count) == (0, 0)
         assert swarm.tells == []
         evaluator.nan = False
         assert runtime.step() is StepStatus.ADVANCED
-        assert swarm.tells == [[13, 14, 15, 16, 17]]
-        assert (runtime.optimization.gen, runtime.optimization.decision_count) == (2, 2)
-        assert _ids(runtime.optimization.published.population) == [13, 14, 15, 16, 17]
+        assert swarm.tells == [[8, 9, 10, 11, 12]]
+        assert (runtime.optimization.gen, runtime.optimization.decision_count) == (1, 1)
+        assert _ids(runtime.optimization.published.population) == [8, 9, 10, 11, 12]
     finally:
         runtime.close()
 

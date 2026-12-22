@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import collections.abc
+import math
 import random
 from typing import Any, Literal
 
@@ -372,6 +373,7 @@ class ScriptedEvaluator(Evaluator):
             raise error
         if int(request.request_id) in self.fail_requests:
             raise RuntimeError("the queued request failed")
+        self.applied.pop(int(request.request_id), None)
         self.submitted.append(request)
         return EvaluationHandle(
             request.request_id,
@@ -1741,6 +1743,104 @@ def test_a_retry_reuses_the_split_of_its_first_attempt() -> None:
         ] == submitted
         assert [size for _, size in submitted] == [3, 2]
         assert runtime.ledger.charged == 5
+    finally:
+        runtime.close()
+
+
+def test_a_request_is_split_by_a_reserved_row_limit_without_a_pending_limit() -> None:
+    evaluator = ScriptedEvaluator()
+    node = Strategy(n=5)
+    runtime = _make(node, evaluator, seed=101, max_reserved_fe=2)
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        initial = list(evaluator.submitted)
+        assert [len(request.candidate_ids) for request in initial] == [2, 2, 1]
+        expected = node.applied[-1]["ids"]
+        assert (
+            np.concatenate([request.candidate_ids for request in initial]).tolist()
+            == expected
+        )
+        assert len(set(expected)) == 5
+        before = len(evaluator.submitted)
+        assert _settle(runtime) is StepStatus.ADVANCED
+        generated = list(evaluator.submitted[before:])
+        assert [len(request.candidate_ids) for request in generated] == [2, 2, 1]
+        assert (
+            np.concatenate([request.candidate_ids for request in generated]).tolist()
+            == node.applied[-1]["ids"]
+        )
+        assert node.applied[-1]["evaluated"] == [True] * 5
+        assert runtime.ledger.charged == 10
+    finally:
+        runtime.close()
+
+
+def test_a_reserved_row_split_apportions_cost_and_keeps_ids() -> None:
+    def plan(strategy: Strategy, offspring: Population) -> EvaluationPlan:
+        ids = np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
+        return EvaluationPlan.of(ids, metadata={"estimated_cost": 1.0, "tag": "split"})
+
+    evaluator = ScriptedEvaluator()
+    node = Strategy(n=5, plan_factory=plan)
+    runtime = _make(node, evaluator, seed=103, max_reserved_fe=2)
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        requests = list(evaluator.submitted)
+        assert [len(request.candidate_ids) for request in requests] == [2, 2, 1]
+        assert [request.metadata["estimated_cost"] for request in requests] == (
+            pytest.approx([0.4, 0.4, 0.2])
+        )
+        assert sum(
+            request.metadata["estimated_cost"] for request in requests
+        ) == pytest.approx(1.0)
+        assert [request.metadata["tag"] for request in requests] == [
+            "split",
+            "split",
+            "split",
+        ]
+        assert len({int(request.request_id) for request in requests}) == 3
+        assert (
+            np.concatenate([request.candidate_ids for request in requests]).tolist()
+            == node.applied[-1]["ids"]
+        )
+    finally:
+        runtime.close()
+
+
+def test_an_evenly_split_cost_keeps_every_part_within_the_reserved_limit() -> None:
+    def plan(strategy: Strategy, offspring: Population) -> EvaluationPlan:
+        ids = np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
+        return EvaluationPlan.of(ids, metadata={"estimated_cost": 1.0})
+
+    evaluator = ScriptedEvaluator()
+    node = Strategy(n=6, plan_factory=plan)
+    runtime = _make(
+        node, evaluator, seed=127, max_reserved_fe=2, max_reserved_cost=1 / 3
+    )
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        requests = list(evaluator.submitted)
+        assert [len(request.candidate_ids) for request in requests] == [2, 2, 2]
+        costs = [request.metadata["estimated_cost"] for request in requests]
+        assert costs == pytest.approx([1 / 3] * 3)
+        assert math.fsum(costs) == 1.0
+        assert node.applied[-1]["evaluated"] == [True] * 6
+        assert runtime.ledger.charged == 6
+    finally:
+        runtime.close()
+
+
+def test_a_reserved_row_limit_caps_a_split_chosen_by_pending_capacity() -> None:
+    evaluator = ScriptedEvaluator()
+    node = Strategy(n=7)
+    runtime = _make(node, evaluator, seed=107, max_pending=2, max_reserved_fe=3)
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        sizes = [len(request.candidate_ids) for request in evaluator.submitted]
+        assert sizes == [3, 2, 2]
+        assert runtime.ledger.charged == 7
+        assert node.applied[-1]["evaluated"] == [True] * 7
+        assert runtime.ledger.outstanding() == 0
     finally:
         runtime.close()
 

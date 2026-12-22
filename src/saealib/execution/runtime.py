@@ -120,19 +120,33 @@ class Runtime:
         Result
             The optimization's current and final result, with its recorded
             history when it has one.
+
+        Raises
+        ------
+        ValidationError
+            If the archive is empty. When every evaluation failed and was
+            skipped, the message names the failure and chains it as the cause.
         """
         if optimizer is None:
             target = self._runtime.optimization
         else:
             target = self._optimization_for_result(optimizer)
         observation = target.observation
+        cause = target._skipped_failure
         if (
             len(observation.archive) == 0
             and getattr(target.root, "strategy", None) is None
         ):
-            merged = self._merged_child_observation(target)
+            merged, child_cause = self._merged_child_observation(target)
             if merged is not None:
                 observation = merged
+            elif cause is None:
+                cause = child_cause
+        if cause is not None and len(observation.archive) == 0:
+            raise ValidationError(
+                "Nothing could be evaluated. The first skipped evaluation "
+                f"failed with {type(cause).__name__}: {cause}."
+            ) from cause
         return _result_from_observation(observation, history=target.history)
 
     def _collect_result_children(
@@ -161,14 +175,16 @@ class Runtime:
                 collected.append(child)
         return collected
 
-    def _merged_child_observation(self, target: Any) -> Any | None:
-        """Merge child archives when a strategy-less optimization has children."""
+    def _merged_child_observation(
+        self, target: Any
+    ) -> tuple[Any | None, BaseException | None]:
+        """Merge child archives, or return the first skipped failure if empty."""
         tables = self._runtime._tables
         children = self._collect_result_children(
             target, tables.tree, tables.optimizations
         )
         if not children:
-            return None
+            return None, None
         representative = children[0].observation
         first_problem = representative.problem
         for child in children[1:]:
@@ -183,7 +199,15 @@ class Runtime:
             target.observation, (child.observation for child in children)
         )
         if all(len(archive) == 0 for archive in archives):
-            return None
+            cause = next(
+                (
+                    child._skipped_failure
+                    for child in children
+                    if child._skipped_failure is not None
+                ),
+                None,
+            )
+            return None, cause
         non_empty = [archive for archive in archives if len(archive) > 0]
         total_rows = sum(len(archive) for archive in non_empty)
         merged = non_empty[0].empty_like(capacity=max(total_rows, 1))
@@ -204,10 +228,13 @@ class Runtime:
             subset = archive.extract(keep)
             merged._extend_internal(subset, preserve_ids=True)
             seen_ids.update(int(archive_ids[idx]) for idx in keep)
-        return target.observation._with_merged_archive(
-            merged,
-            total_fe,
-            representative,
+        return (
+            target.observation._with_merged_archive(
+                merged,
+                total_fe,
+                representative,
+            ),
+            None,
         )
 
     @property
@@ -362,9 +389,11 @@ def _iter_reachable(root: Any) -> Iterator[tuple[Any, Position | None]]:
     """Yield every reachable value with its position path, or ``None``.
 
     The walk covers instance attributes, slots, dictionary keys and values,
-    lists, tuples, sets, frozensets, deques, and the arguments kept in a
-    component's construction record.  Construction-record arguments are yielded
-    without a position path because they are shared values, not tree places.
+    lists, tuples, sets, frozensets, deques, the elements of their subclasses,
+    and the arguments kept in a component's construction record.  A container
+    subclass also yields its own attributes and slots.  Construction-record
+    arguments are yielded without a position path because they are shared
+    values, not tree places.
     """
     seen: set[int] = set()
     stack: list[tuple[Any, Position | None]] = [(root, Position.root())]
@@ -379,22 +408,18 @@ def _iter_reachable(root: Any) -> Iterator[tuple[Any, Position | None]]:
         yield value, position
         if isinstance(value, Problem):
             continue
-        value_type = type(value)
-        if value_type is dict:
+        if isinstance(value, dict):
             for key, item in reversed(list(value.items())):
                 path = _mapping_child(position, key)
                 stack.append((item, path))
                 stack.append((key, path))
-            continue
-        if value_type in (list, tuple, deque):
+        elif isinstance(value, (list, tuple, deque)):
             for index in range(len(value) - 1, -1, -1):
                 path = None if position is None else position.child_index(index)
                 stack.append((value[index], path))
-            continue
-        if value_type in (set, frozenset):
+        elif isinstance(value, (set, frozenset)):
             for item in value:
                 stack.append((item, position))
-            continue
         construction: list[tuple[Any, Position | None]] = []
         normal: list[tuple[Any, Position | None]] = []
         attributes, _ = _instance_dictionary(value)
@@ -418,19 +443,35 @@ def _iter_reachable(root: Any) -> Iterator[tuple[Any, Position | None]]:
         stack.extend(reversed(normal))
 
 
+def _pin_problem(memo: dict[int, Any], problem: Any) -> None:
+    node = problem
+    seen: set[int] = set()
+    while node is not None and id(node) not in seen:
+        seen.add(id(node))
+        memo[id(node)] = node
+        node = getattr(node, "source", None)
+
+
+def _pin_reachable_problems(memo: dict[int, Any], root: Any) -> None:
+    for value, _ in _iter_reachable(root):
+        if isinstance(value, Problem):
+            _pin_problem(memo, value)
+
+
 def _prepared_copy(
     optimizer: Component,
     problem: Any,
     *,
     evaluator: Any = None,
 ) -> Any:
-    """Return a filled deep copy of ``optimizer``."""
+    """Return a filled deep copy of ``optimizer``.
+
+    Every reachable ``Problem`` and its ``source`` chain is shared rather than
+    copied.
+    """
     memo: dict[int, Any] = {}
-    if isinstance(problem, Problem):
-        memo[id(problem)] = problem
-    for value, _ in _iter_reachable(optimizer):
-        if isinstance(value, Problem):
-            memo.setdefault(id(value), value)
+    _pin_problem(memo, problem)
+    _pin_reachable_problems(memo, optimizer)
     if evaluator is not None:
         memo.setdefault(id(evaluator), evaluator)
     try:

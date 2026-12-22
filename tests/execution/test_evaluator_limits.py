@@ -32,12 +32,14 @@ from saealib import (
     JoblibEvaluator,
     SerialEvaluator,
 )
+from saealib.callback import PostEvaluationRequestEvent
 from saealib.evaluators import (
     EvaluationLimits,
     EvaluationRequest,
     EvaluationStatus,
     EvaluationUpdate,
     Evaluator,
+    split_request,
 )
 from saealib.exceptions import (
     EvaluationError,
@@ -56,7 +58,8 @@ from saealib.initializers import (
     RandomInitializer,
 )
 from saealib.population.genome import DenseVectorBatch
-from saealib.problem import Problem
+from saealib.problem import InequalityConstraint, Problem
+from saealib.problem.constraint import StaticToleranceHandler
 from saealib.strategies.direct import DirectStrategy, SteadyStateStrategy
 from saealib.termination import max_fe, max_gen
 
@@ -698,7 +701,7 @@ def test_transient_failure_retries_the_batch_and_partial_failure_retries_the_res
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert len(runtime.optimization.observation.archive) == 3
-        assert runtime.ledger.charged == 6
+        assert runtime.ledger.charged == 4
     finally:
         runtime.close()
 
@@ -1171,18 +1174,19 @@ def _limited_run_setup(
 
 
 @pytest.mark.parametrize(
-    ("kind", "failures", "expected_archive", "expected_errors"),
+    ("kind", "failures", "expected_archive", "expected_charged", "expected_errors"),
     [
-        ("batch", {20}, 32, ["boom20"]),
-        ("batch", {20, 21}, 24, ["boom20", "boom21"]),
-        ("refill", {20}, 37, ["boom20"]),
-        ("refill", {20, 21}, 36, ["boom20", "boom21"]),
+        ("batch", {20}, 40, 45, ["boom20"]),
+        ("batch", {20, 21}, 32, 42, ["boom20", "boom21"]),
+        ("refill", {20}, 37, 40, ["boom20"]),
+        ("refill", {20, 21}, 36, 40, ["boom20", "boom21"]),
     ],
 )
 def test_a_failed_evaluation_does_not_hang_batch_or_refilling_runs(
     kind: str,
     failures: set[int],
     expected_archive: int,
+    expected_charged: int,
     expected_errors: list[str],
 ) -> None:
     runtime, calls, _evaluator = _limited_run_setup(kind, failures)
@@ -1203,7 +1207,7 @@ def test_a_failed_evaluation_does_not_hang_batch_or_refilling_runs(
         assert raised == expected_errors
         assert observation.finish_reason == "termination"
         assert len(observation.archive) == expected_archive
-        assert runtime.ledger.charged == 40
+        assert runtime.ledger.charged == expected_charged
     finally:
         runtime.close()
         if hasattr(_evaluator, "close"):
@@ -1484,5 +1488,573 @@ def test_a_budget_refusal_of_a_retry_raises_the_budget_failure() -> None:
         assert statuses[-1] is StepStatus.FINISHED
         assert runtime.optimization.observation.finish_reason == "hard_max_fe"
         assert len(runtime.optimization.observation.archive) == 2
+    finally:
+        runtime.close()
+
+
+class _RecordingSerial(SerialEvaluator):
+    """Serial evaluator that records submitted requests through a wrapper hook."""
+
+    def __init__(self, **options: Any) -> None:
+        super().__init__(**options)
+        self.requests: list[EvaluationRequest] = []
+
+    def evaluate_request(self, request: EvaluationRequest, problem: Problem) -> Any:
+        self.requests.append(request)
+        return super().evaluate_request(request, problem)
+
+
+class _DelegatingEvaluator(Evaluator):
+    """Custom evaluator that delegates batch work to the serial evaluator."""
+
+    def __init__(self, limits: EvaluationLimits | None = None) -> None:
+        self._limits = EvaluationLimits() if limits is None else limits
+
+    @property
+    def evaluation_limits(self) -> EvaluationLimits:
+        return self._limits
+
+    def evaluate_batch(self, x: Any, problem: Problem) -> Any:
+        return SerialEvaluator().evaluate_batch(x, problem)
+
+
+def _close_evaluator(evaluator: Any) -> None:
+    if isinstance(evaluator, AsyncEvaluator):
+        evaluator.close()
+
+
+def test_serial_raise_without_retries_stops_at_first_failing_row() -> None:
+    calls = {"n": 0}
+
+    def objective(x: Any) -> float:
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise ValueError("second row failed")
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    evaluator = _RecordingSerial()
+    runtime = _Runtime(
+        _optimizer(Strategy(n=4), max_fe(4)),
+        _row_problem(objective),
+        evaluator,
+        seed=3,
+    )
+    try:
+        with pytest.raises(ValueError, match="second row failed"):
+            runtime.step()
+        assert calls["n"] == 2
+        assert len(evaluator.requests) == 1
+        assert len(evaluator.requests[0].candidate_ids) == 4
+        assert runtime.ledger.charged == 4
+        assert len(runtime.optimization.observation.archive) == 0
+    finally:
+        runtime.close()
+
+
+def test_serial_skip_keeps_computed_ids_and_evaluates_later_rows() -> None:
+    calls = {"n": 0}
+
+    def objective(x: Any) -> float:
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise ValueError("second row failed")
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    evaluator = _RecordingSerial(on_failure="skip")
+    runtime = _Runtime(
+        _optimizer(Strategy(n=4), max_fe(4)),
+        _row_problem(objective),
+        evaluator,
+        seed=5,
+        history_channels=("evaluation",),
+    )
+    events: list[PostEvaluationRequestEvent] = []
+    runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
+    try:
+        with pytest.warns(RuntimeWarning, match="was skipped"):
+            status = runtime.step()
+        assert status is StepStatus.ADVANCED
+        assert calls["n"] == 4
+        assert runtime.ledger.charged == 4
+        ids = np.asarray(evaluator.requests[0].candidate_ids, dtype=np.int64)
+        assert len(ids) == 4
+        failed = int(ids[1])
+        successes = {int(ids[0]), int(ids[2]), int(ids[3])}
+        archived = set(
+            int(value)
+            for value in runtime.optimization.observation.archive.get_array("id")[
+                : len(runtime.optimization.observation.archive)
+            ]
+        )
+        assert archived == successes
+        assert failed not in archived
+        assert len(events) == 1
+        assert events[0].status is EvaluationStatus.FAILED
+        assert events[0].size == 3
+        assert set(int(value) for value in events[0].candidate_ids) == successes
+        history = runtime.optimization.history
+        assert history is not None
+        channel = history.channel("evaluation")
+        assert channel["status_code"].tolist() == [4]
+        assert channel["size"].tolist() == [4]
+        assert channel["charged"].tolist() == [4]
+        assert channel["confirmed"].tolist() == [3]
+        f_block = np.asarray(history.blocks("evaluation", "f")[0])
+        assert np.isnan(f_block).sum() == 1
+        assert np.isfinite(f_block).sum() == 3
+    finally:
+        runtime.close()
+
+
+def test_serial_retry_recomputes_only_the_failed_row() -> None:
+    calls = {"n": 0}
+    failed_once = {"value": False}
+
+    def objective(x: Any) -> float:
+        calls["n"] += 1
+        if calls["n"] == 2 and not failed_once["value"]:
+            failed_once["value"] = True
+            raise ValueError("second row failed")
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    evaluator = _RecordingSerial(retry_limit=1)
+    runtime = _Runtime(
+        _optimizer(Strategy(n=4), max_fe(4)),
+        _row_problem(objective),
+        evaluator,
+        seed=7,
+        history_channels=("evaluation",),
+    )
+    events: list[PostEvaluationRequestEvent] = []
+    runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert calls["n"] == 5
+        assert len(evaluator.requests) == 2
+        first = np.asarray(evaluator.requests[0].candidate_ids, dtype=np.int64)
+        second = np.asarray(evaluator.requests[1].candidate_ids, dtype=np.int64)
+        assert len(first) == 4
+        assert second.tolist() == [int(first[1])]
+        assert runtime.ledger.charged == 5
+        archived = set(
+            int(value)
+            for value in runtime.optimization.observation.archive.get_array("id")[
+                : len(runtime.optimization.observation.archive)
+            ]
+        )
+        assert archived == set(int(value) for value in first)
+        history = runtime.optimization.history
+        assert history is not None
+        channel = history.channel("evaluation")
+        assert channel["status_code"].tolist() == [4, 3]
+        assert channel["attempt"].tolist() == [0, 1]
+        assert channel["size"].tolist() == [4, 1]
+        assert channel["charged"].tolist() == [4, 1]
+        assert channel["confirmed"].tolist() == [3, 1]
+        blocks = history.blocks("evaluation", "candidate_ids")
+        assert len(blocks) == 2
+        assert np.asarray(blocks[1]).reshape(-1).tolist() == [int(first[1])]
+        assert [event.status for event in events] == [EvaluationStatus.COMPLETED]
+    finally:
+        runtime.close()
+
+
+def test_vector_batch_row_failure_keeps_successes_and_retries_only_failed_row() -> None:
+    class Handler(StaticToleranceHandler):
+        def augment_objective(self, f, constraints, x, g):
+            visits.append(float(np.sum(np.asarray(x, dtype=float) ** 2)))
+            if len(visits) == 2:
+                raise ValueError("bad row")
+            return f
+
+    class VectorProblem(Problem):
+        def evaluate_batch(self, x):
+            charges.append(len(x))
+            values = np.sum(np.asarray(x, dtype=float) ** 2, axis=1, keepdims=True)
+            return values, np.empty((len(x), 0))
+
+    charges: list[int] = []
+    visits: list[float] = []
+    problem = VectorProblem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        2,
+        1,
+        np.array([-1.0]),
+        [-1.0, -1.0],
+        [1.0, 1.0],
+        handler=Handler(),
+    )
+    evaluator = SerialEvaluator(on_failure="skip", retry_limit=1)
+    runtime = _Runtime(
+        _optimizer(Strategy(n=5), max_fe(15)), problem, evaluator, seed=0
+    )
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        assert charges == [5, 1]
+        assert len(visits) == 6
+        assert runtime.ledger.charged == 6
+        assert len(runtime.optimization.observation.archive) == 5
+    finally:
+        runtime.close()
+
+
+def test_vector_batch_function_failure_fails_the_whole_submission() -> None:
+    batch_calls: list[int] = []
+    row_calls: list[float] = []
+
+    class FailingBatchProblem(Problem):
+        def evaluate_batch(self, x):
+            batch_calls.append(len(x))
+            raise RuntimeError("batch failed")
+
+    def objective(x):
+        row_calls.append(float(np.sum(np.asarray(x, dtype=float) ** 2)))
+        return row_calls[-1]
+
+    problem = FailingBatchProblem(
+        objective,
+        2,
+        1,
+        np.array([-1.0]),
+        [-1.0, -1.0],
+        [1.0, 1.0],
+    )
+    runtime = _Runtime(
+        _optimizer(Strategy(n=3), max_fe(3)), problem, SerialEvaluator(), seed=1
+    )
+    try:
+        with pytest.raises(RuntimeError, match="batch failed"):
+            runtime.step()
+        assert batch_calls == [3]
+        assert row_calls == []
+        assert runtime.ledger.charged == 3
+        assert len(runtime.optimization.observation.archive) == 0
+    finally:
+        runtime.close()
+
+
+def test_async_serial_skip_runs_later_rows_of_a_multi_row_request() -> None:
+    calls = {"n": 0}
+
+    def objective(x: Any) -> float:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise ValueError("first row failed")
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    evaluator = AsyncEvaluator(
+        SerialEvaluator(),
+        max_workers=1,
+        max_pending=2,
+        on_failure="skip",
+    )
+    runtime = _Runtime(
+        _optimizer(Strategy(n=4), max_fe(4)),
+        _row_problem(objective),
+        evaluator,
+        seed=11,
+    )
+    try:
+        with pytest.warns(RuntimeWarning, match="was skipped"):
+            status = _settle(runtime)
+        assert status is StepStatus.ADVANCED
+        assert calls["n"] == 4
+        assert runtime.ledger.charged == 4
+        assert len(runtime.optimization.observation.archive) == 3
+    finally:
+        runtime.close()
+        evaluator.close()
+
+
+def test_async_serial_retry_last_attempt_stops_at_first_failing_row() -> None:
+    calls = {"n": 0}
+
+    def objective(x: Any) -> float:
+        calls["n"] += 1
+        if calls["n"] in {1, 2, 4}:
+            raise ValueError(f"row failure {calls['n']}")
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    inner = _RecordingSerial()
+    evaluator = AsyncEvaluator(
+        inner,
+        max_workers=1,
+        max_pending=2,
+        retry_limit=1,
+    )
+    runtime = _Runtime(
+        _optimizer(Strategy(n=3), max_fe(3)),
+        _row_problem(objective),
+        evaluator,
+        seed=13,
+    )
+    try:
+        with pytest.raises(ValueError, match="row failure 4"):
+            _settle(runtime)
+        assert calls["n"] == 4
+        assert len(inner.requests) == 3
+        assert [len(request.candidate_ids) for request in inner.requests] == [2, 1, 2]
+        assert inner.requests[2].candidate_ids.tolist() == [0, 1]
+        assert runtime.ledger.charged == 5
+    finally:
+        runtime.close()
+        evaluator.close()
+
+
+def _channel_problem(channel: str) -> tuple[Problem, dict[str, int]]:
+    calls = {"objective": 0, "constraint": 0, "violation": 0}
+
+    def objective(x: Any) -> float:
+        calls["objective"] += 1
+        if channel == "objective" and calls["objective"] == 2:
+            return float("nan")
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    constraints: list[Any] = []
+    if channel in {"constraint", "violation"}:
+
+        def constraint(x: Any) -> float:
+            calls["constraint"] += 1
+            if channel == "constraint" and calls["constraint"] == 2:
+                return float("nan")
+            return float(np.asarray(x, dtype=float)[0] - 10.0)
+
+        constraints = [InequalityConstraint(constraint)]
+
+    def cv_aggregator(constraints: Any, x: Any, g: Any) -> float:
+        del constraints, x, g
+        calls["violation"] += 1
+        if channel == "violation" and calls["violation"] == 2:
+            return float("nan")
+        return 0.0
+
+    problem = Problem(
+        func=objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=constraints,
+        cv_aggregator=cv_aggregator if channel == "violation" else None,
+    )
+    return problem, calls
+
+
+def _nan_evaluator(kind: str, *, mode: str, retry_limit: int = 0) -> Any:
+    if kind == "serial":
+        return _RecordingSerial(on_failure=mode, retry_limit=retry_limit)
+    if kind == "async":
+        return AsyncEvaluator(
+            SerialEvaluator(),
+            max_workers=3,
+            max_pending=2,
+            on_failure=mode,
+            retry_limit=retry_limit,
+        )
+    return _DelegatingEvaluator(
+        EvaluationLimits(on_failure=mode, retry_limit=retry_limit)
+    )
+
+
+@pytest.mark.parametrize("kind", ["serial", "async", "custom"])
+@pytest.mark.parametrize("channel", ["objective", "constraint", "violation"])
+def test_nan_row_follows_skip_for_every_evaluator_and_names_its_channel(
+    kind: str, channel: str
+) -> None:
+    problem, calls = _channel_problem(channel)
+    evaluator = _nan_evaluator(kind, mode="skip")
+    runtime = _Runtime(
+        _optimizer(Strategy(n=3), max_fe(3)),
+        problem,
+        evaluator,
+        seed=17,
+        history_channels=("evaluation",),
+    )
+    events: list[PostEvaluationRequestEvent] = []
+    runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
+    try:
+        with pytest.warns(RuntimeWarning, match="NaN in") as caught:
+            status = _settle(runtime)
+        assert status is StepStatus.ADVANCED
+        assert calls["objective"] == 3
+        if channel == "constraint":
+            assert calls["constraint"] == 3
+        if channel == "violation":
+            assert calls["violation"] == 3
+        assert runtime.ledger.charged == 3
+        observation = runtime.optimization.observation
+        assert len(observation.archive) == 2
+        archived = observation.archive
+        f = np.asarray(archived.get_array("f")[:2])
+        g = np.asarray(archived.get_array("g")[:2])
+        cv = np.asarray(archived.get_array("cv")[:2])
+        assert np.isfinite(f).all()
+        assert np.isfinite(g).all()
+        assert np.isfinite(cv).all()
+        message = str(caught[0].message)
+        channel_text = {
+            "objective": "objective 0",
+            "constraint": "constraint 0",
+            "violation": "constraint violation",
+        }[channel]
+        assert "NaN" in message
+        assert channel_text in message
+        assert "candidate" in message
+        failed_events = [
+            event for event in events if event.status is EvaluationStatus.FAILED
+        ]
+        assert len(failed_events) == 1
+        assert sum(event.size for event in events) == 2
+        event_ids: set[int] = set()
+        for event in events:
+            assert event.candidate_ids is not None
+            event_ids.update(int(value) for value in event.candidate_ids)
+        archive_ids = {int(value) for value in observation.archive.get_array("id")[:2]}
+        assert event_ids == archive_ids
+        history = runtime.optimization.history
+        assert history is not None
+        recorded = history.channel("evaluation")
+        assert int(np.count_nonzero(recorded["status_code"] == 4)) == 1
+        assert int(recorded["size"].sum()) == 3
+        assert int(recorded["charged"].sum()) == 3
+        assert int(recorded["confirmed"].sum()) == 2
+        f_blocks = [np.asarray(block) for block in history.blocks("evaluation", "f")]
+        assert sum(block.shape[0] for block in f_blocks) == 3
+        assert sum(int(np.isnan(block).sum()) for block in f_blocks) == 1
+    finally:
+        runtime.close()
+        _close_evaluator(evaluator)
+
+
+@pytest.mark.parametrize("kind", ["serial", "async", "custom"])
+def test_nan_row_follows_retry_and_only_the_failed_row_is_recomputed(
+    kind: str,
+) -> None:
+    calls = {"n": 0}
+
+    def objective(x: Any) -> float:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return float("nan")
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    evaluator = _nan_evaluator(kind, mode="raise", retry_limit=1)
+    runtime = _Runtime(
+        _optimizer(Strategy(n=3), max_fe(3)),
+        _row_problem(objective),
+        evaluator,
+        seed=19,
+        history_channels=("evaluation",),
+    )
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        assert calls["n"] == 4
+        assert runtime.ledger.charged == 4
+        assert len(runtime.optimization.observation.archive) == 3
+        history = runtime.optimization.history
+        assert history is not None
+        recorded = history.channel("evaluation")
+        assert int(np.count_nonzero(recorded["status_code"] == 4)) == 1
+        assert int(recorded["charged"].sum()) == 4
+        assert int(recorded["confirmed"].sum()) == 3
+        retry_rows = np.flatnonzero(recorded["attempt"] == 1)
+        assert len(retry_rows) == 1
+        row = int(retry_rows[0])
+        assert int(recorded["status_code"][row]) == 3
+        assert int(recorded["charged"][row]) == 1
+        assert int(recorded["confirmed"][row]) == 1
+        assert int(recorded["size"][row]) == 1
+        block = np.asarray(history.blocks("evaluation", "candidate_ids")[row])
+        assert block.reshape(-1).size == 1
+    finally:
+        runtime.close()
+        _close_evaluator(evaluator)
+
+
+@pytest.mark.parametrize("kind", ["serial", "async", "custom"])
+@pytest.mark.parametrize("channel", ["objective", "constraint"])
+@pytest.mark.parametrize("value", [float("inf"), float("-inf")])
+def test_infinite_objective_and_constraint_rows_stay_valid(
+    kind: str, channel: str, value: float
+) -> None:
+    def objective(x: Any) -> float:
+        if channel == "objective":
+            return value
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    constraints = (
+        [InequalityConstraint(lambda x: value)] if channel == "constraint" else []
+    )
+    problem = Problem(
+        func=objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=constraints,
+    )
+    evaluator = _nan_evaluator(kind, mode="raise")
+    runtime = _Runtime(
+        _optimizer(Strategy(n=3), max_fe(3)),
+        problem,
+        evaluator,
+        seed=23,
+    )
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        assert runtime.ledger.charged == 3
+        observation = runtime.optimization.observation
+        assert len(observation.archive) == 3
+        archived = observation.archive
+        if channel == "objective":
+            values = np.asarray(archived.get_array("f")[:3], dtype=float).reshape(-1)
+            assert len(values) == 3
+            assert all(item == value for item in values)
+        else:
+            g = np.asarray(archived.get_array("g")[:3], dtype=float)
+            cv = np.asarray(archived.get_array("cv")[:3], dtype=float)
+            assert all(item == value for item in g.reshape(-1))
+            if value > 0:
+                assert np.isinf(cv).all()
+            else:
+                assert (cv == 0.0).all()
+    finally:
+        runtime.close()
+        _close_evaluator(evaluator)
+
+
+def test_split_request_preserves_the_submission_failure_policy() -> None:
+    calls = {"n": 0}
+
+    def objective(x: Any) -> float:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise ValueError("first row failed")
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    evaluator = _RecordingSerial(on_failure="skip")
+    runtime = _Runtime(
+        _optimizer(Strategy(n=4), max_fe(4)),
+        _row_problem(objective),
+        evaluator,
+        seed=29,
+    )
+    try:
+        with pytest.warns(RuntimeWarning, match="was skipped"):
+            assert runtime.step() is StepStatus.ADVANCED
+        request = evaluator.requests[0]
+        assert getattr(request, "_stop_at_first_row_failure") is False
+        parts = split_request(
+            request,
+            2,
+            allocate_request_id=lambda: np.int64(99),
+        )
+        assert len(parts) == 2
+        assert all(
+            getattr(part, "_stop_at_first_row_failure") is False for part in parts
+        )
+        assert sum(len(part.candidate_ids) for part in parts) == 4
     finally:
         runtime.close()

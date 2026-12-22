@@ -23,7 +23,7 @@ from saealib.callback import (
     PostEvaluationRequestEvent,
 )
 from saealib.component.parameters import runtime_parameters
-from saealib.exceptions import ReplacementRejectedError
+from saealib.exceptions import ReplacementRejectedError, ValidationError
 from saealib.execution._archive_rows import rows_for
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import StepStatus
@@ -265,6 +265,53 @@ def test_a_row_reservation_limit_covers_every_async_request() -> None:
         assert all(
             len(batch.candidate_ids) <= 3 for batch in runtime.evaluator.submitted
         )
+    finally:
+        runtime.close()
+
+
+def test_a_reserved_row_limit_splits_a_request_without_a_pending_limit() -> None:
+    runtime = _make(Strategy(n=6), max_reserved_fe=2)
+    events = LiveEvents(runtime)
+    runtime.callbacks.register(PostEvaluationRequestEvent, events)
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        ids = _predicted(runtime)
+        before = len(runtime.evaluator.submitted)
+        transition = Asker(ids)
+        _replace(runtime, transition)
+        assert _settle(runtime) is StepStatus.ADVANCED
+        submitted = runtime.evaluator.submitted[before:]
+        assert all(len(batch.candidate_ids) <= 2 for batch in submitted)
+        batches = submitted[:3]
+        assert [len(batch.candidate_ids) for batch in batches] == [2, 2, 2]
+        assert (
+            np.concatenate([batch.candidate_ids for batch in batches]).tolist()
+            == ids.tolist()
+        )
+        assert transition.outcomes[0].candidate_ids.tolist() == ids.tolist()
+        assert [len(event.candidate_ids) for event in events.events] == [2, 2, 2]
+        assert (
+            np.concatenate([event.candidate_ids for event in events.events]).tolist()
+            == ids.tolist()
+        )
+        assert runtime.ledger.holds == ()
+    finally:
+        runtime.close()
+
+
+def test_a_split_transition_request_validates_its_estimated_cost() -> None:
+    runtime = _make(Strategy(n=6), max_reserved_fe=2)
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        ids = _predicted(runtime)
+        transition = Asker(ids, metadata={"estimated_cost": "invalid"})
+        _replace(runtime, transition)
+        with pytest.raises(ReplacementRejectedError) as raised:
+            _settle(runtime)
+        assert isinstance(raised.value.__cause__, ValidationError)
+        assert "estimated_cost" in str(raised.value.__cause__)
+        assert runtime.ledger.charged == 6
+        assert runtime.ledger.holds == ()
     finally:
         runtime.close()
 

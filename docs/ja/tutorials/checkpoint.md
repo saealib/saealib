@@ -19,7 +19,7 @@ page_type: guide
 ## 乱数シードで実行を再現する
 
 使用するコンポーネントを指定して`Optimizer`を作り、同じシードを`create_runtime(seed=...)`に渡します。
-シードは実行に属します。環境、コンポーネント構成、同じ入力と乱数ストリームに対する決定的な戦略が同じであり、目的関数とその他の評価入力、結果の適用順序と適用のまとまり、終了条件の振る舞いが同じ場合、同じ構成のオプティマイザーから同じシードで作った2つのruntimeは同一の結果を返します。決定的な目的関数、直列評価、時間依存でない終了条件はこの条件を満たします。非同期評価の完了順、OSのスケジューリング、外部の非決定性、タイムアウトはシードで固定できません。現在のランタイムは非同期結果の適用順序とまとまりを記録・再生しません。
+シードは実行に属します。直列評価、決定的な目的関数、時間に依存しない終了条件を使う場合、同じ構成のオプティマイザーから同じシードで作った2つのruntimeは、同じ環境で同一の結果を返します。非同期の実行を含む条件の全体は[Runtime](../framework/runtime.md)を参照してください。
 
 ```python
 import numpy as np
@@ -93,7 +93,7 @@ result2 = run_once(100)
 print(np.allclose(result1.x, result2.x), result1.fe, result2.fe)
 ```
 
-再現性を保つには、実行ごとに同じ構成で`SurrogateManager`と`AcquisitionFunction`を作り直し、同じシードを`create_runtime`に渡します。`ParEGOAcquisition`/`EHVIAcquisition`のコンストラクタ`rng`と、ラップしたpymooエンジンに設定した`seed`はsaealibの実行外でだけ適用されます。実行内ではコンポーネントの位置ストリームが乱数を供給します。
+再現性を保つには、実行ごとに同じ構成で`SurrogateManager`と`AcquisitionFunction`を作り直し、同じシードを`create_runtime`に渡します。ラップしたpymooエンジンに設定した`seed`は、実行内では効果がありません。`ParEGOAcquisition`/`EHVIAcquisition`のコンストラクタの`rng`は、[AcquisitionFunction](../concepts/surrogate_modeling/acquisition_functions.md)で説明する直接呼び出しでだけ使われます。
 `LocalSurrogateManager`はacquisition関数を受け取らないため、`Optimizer`または戦略の`acquisition`引数として別に渡します。
 
 ## このバージョンのチェックポイント対応

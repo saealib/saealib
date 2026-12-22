@@ -150,7 +150,8 @@ See [Algorithm](../concepts/search_algorithms/algorithm.md) for what this means 
 `DeapCrossover` and `DeapMutation` use DEAP crossover and mutation functions as `Crossover` and `Mutation` components.
 `DeapGenerateUpdateAlgorithm` uses a DEAP Strategy with `generate` and `update` methods, such as `deap.cma.Strategy`, as an algorithm.
 `DeapGenerateUpdateAlgorithm` supports unconstrained single-objective problems only; `DeapCrossover` and `DeapMutation` support fixed-length numeric sequences.
-Both Python's `random` and NumPy's legacy global RNGs are seeded from the component's stream around each `generate` (including iteration) and `update` call and restored afterward, even if the strategy raises; this process-global patching is not safe for concurrent use in one process.
+For `DeapGenerateUpdateAlgorithm`, both Python's `random` and NumPy's legacy global RNGs are seeded from the component's stream around each `generate` (including iteration) and `update` call and restored afterward, even if the strategy raises; this process-global patching is not safe for concurrent use in one process.
+`DeapCrossover` and `DeapMutation` seed and restore only Python's `random`, so an operator that draws from NumPy's global RNG does not follow the run seed.
 These adapters require the `deap` extra.
 
 ## Related concepts and reference

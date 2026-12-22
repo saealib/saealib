@@ -123,7 +123,7 @@ print("Evaluations:", result.fe)
 ```
 
 乱数シードはoptimizerではなく実行に属します。`create_runtime(seed=...)`に渡してください。
-`LHSInitializer`にも省略可能な`seed`があります。コンポーネントに明示した`seed`は導出ストリームを置き換え、その値だけに依存するため、実行シードやbranchキーが変わっても同じ値を引きます。branchごとに独立したストリームが必要なら`seed`を省略してください。
+`LHSInitializer`にも省略可能な`seed`があります。コンポーネントに明示した`seed`は導出ストリームを置き換えるため、実行シードやbranchキーが変わっても同じ値を引きます。branchごとに独立したストリームが必要なら、この`seed`と、`branch()`/`solve()`の引数`common`をどちらも省略し、異なるキーを使ってください。
 
 ## 終了条件を組み合わせる
 

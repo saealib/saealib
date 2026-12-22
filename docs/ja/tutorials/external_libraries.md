@@ -148,7 +148,8 @@ result = minimize(
 `DeapCrossover`と`DeapMutation`は、DEAPの交叉関数と突然変異関数を`Crossover`と`Mutation`として利用します。
 `DeapGenerateUpdateAlgorithm`は、`generate`と`update`を持つDEAPのStrategy（`deap.cma.Strategy`など）をアルゴリズムとして利用します。
 `DeapGenerateUpdateAlgorithm`は制約なしの単目的問題のみをサポートし、`DeapCrossover`と`DeapMutation`は固定長の数値列に対応します。
-各`generate`（反復を含む）呼び出しと`update`呼び出しの周囲で、Pythonの`random`とNumPyの旧来の大域乱数器の両方をコンポーネントのストリームから初期化し、戦略が例外を送出した場合も含めて終了後に復元します。このプロセス大域の差し替えは同一プロセス内の並行利用では安全ではありません。
+`DeapGenerateUpdateAlgorithm`は、各`generate`（反復を含む）呼び出しと`update`呼び出しの周囲で、Pythonの`random`とNumPyの旧来の大域乱数器の両方をコンポーネントのストリームから初期化し、戦略が例外を送出した場合も含めて終了後に復元します。このプロセス大域の差し替えは同一プロセス内の並行利用では安全ではありません。
+`DeapCrossover`と`DeapMutation`が初期化して復元するのはPythonの`random`だけなので、NumPyの大域乱数器を使う演算子は実行シードに従いません。
 これらのアダプターには`deap` extraが必要です。
 
 ## 関連コンセプトと参考情報

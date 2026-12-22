@@ -11,7 +11,9 @@ A surrogate-assisted strategy passes a [Surrogate](surrogate.md)'s predictions a
 ## AcquisitionFunction's role
 
 `AcquisitionFunction` requires `prepare(archive, rng=None, *, progress)` and `evaluate(candidates_x, prediction, archive, rng=None, *, prepared=..., progress) -> AcquisitionResult`.
-`progress` is a `Progress` with the decision's counters (step, evaluation count, decision count, generation), and `rng` is the generator the run bound to the component when the caller passes none. `ParEGOAcquisition` and `EHVIAcquisition` also accept a constructor `rng`, but it applies only to standalone calls that pass no `rng`; inside a run, the generator bound to the component's position stream replaces it.
+`progress` is a `Progress` with the decision's counters (step, evaluation count, decision count, generation).
+An `rng` passed to the call is always used. Without one, `prepare` and `evaluate` use the generator the run bound to the component; `PointwiseAcquisition` raises `ConfigurationError` when no run bound it.
+`ParEGOAcquisition` and `EHVIAcquisition` also accept a constructor `rng`. Only a direct call of the method that draws, without an `rng` argument, uses it: `compute_reference` for `ParEGOAcquisition` and `score` for `EHVIAcquisition`. This also holds inside a run, so pass `rng` when you call these methods from your own component.
 For pointwise criteria, the `PointwiseAcquisition` convenience base class splits this into two methods.
 
 **`compute_reference(archive, rng=None) -> Any`**: On `PointwiseAcquisition`, computes a reference value used for scoring (such as the current best value) from the archive.

@@ -38,7 +38,7 @@ Either limit each island's `n_jobs` to `1` and control overall concurrency via t
 
 For asynchronous evaluation, pass an `AsyncEvaluator` wrapping a batch evaluator to `Optimizer.create_runtime(evaluator=...)` together with a refilling strategy such as `SteadyStateStrategy`.
 Each candidate is managed as a pending request while the runtime applies updates to the Population and Archive as they arrive.
-Because results are applied as they arrive, completion order changes population updates and later proposals even with the same seed. The seed reproduces an asynchronous run only when the same results are applied in the same order and batches; the current runtime does not record or replay that order and those batches. Use serial evaluation and a deterministic objective for runs that should be order-independent.
+Because results are applied as they arrive, a different completion order can change population updates and later proposals even with the same seed. For runs that must be reproducible, use serial evaluation and a deterministic objective; [Runtime](../../framework/runtime.md) gives the full conditions.
 The evaluator exposes `submit`, `collect`, `acknowledge`, `cancel`, `detach`, and `evaluation_limits` for custom asynchronous integrations.
 
 Select the evaluator with `Optimizer.create_runtime(evaluator=...)`:

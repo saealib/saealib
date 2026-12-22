@@ -19,7 +19,7 @@ This page covers reproducibility with `Optimizer.create_runtime` and the current
 ## Reproduce runs with a random seed
 
 Create an `Optimizer` with the components you want, then pass the same seed to `create_runtime(seed=...)`.
-The seed belongs to the run. Two runtimes created from the same optimizer configuration with the same seed produce identical results when the environment, component configuration, and a deterministic strategy with the same inputs and random streams are the same, and the objective and other evaluated inputs, the order and batches in which results are applied, and the termination behavior are the same. Deterministic objectives, serial evaluation, and time-independent termination meet this condition; asynchronous completion order, OS scheduling, external nondeterminism, and timeouts are not fixed by the seed. The current runtime does not record or replay the order and batches in which asynchronous results are applied.
+The seed belongs to the run. With serial evaluation, a deterministic objective, and a termination condition that does not depend on time, two runtimes created from the same optimizer configuration with the same seed produce identical results in the same environment. [Runtime](../framework/runtime.md) gives the full conditions, including those for asynchronous runs.
 
 ```python
 import numpy as np
@@ -93,7 +93,7 @@ result2 = run_once(100)
 print(np.allclose(result1.x, result2.x), result1.fe, result2.fe)
 ```
 
-To preserve reproducibility, recreate the `SurrogateManager` and `AcquisitionFunction` with the same configuration for each run, and pass the same seed to `create_runtime`. The constructor `rng` of `ParEGOAcquisition`/`EHVIAcquisition` and a wrapped pymoo engine's configured `seed` apply only outside saealib runs; inside a run the component's position stream supplies randomness.
+To preserve reproducibility, recreate the `SurrogateManager` and `AcquisitionFunction` with the same configuration for each run, and pass the same seed to `create_runtime`. A `seed` configured on a wrapped pymoo engine has no effect inside a run. The constructor `rng` of `ParEGOAcquisition`/`EHVIAcquisition` is used only by direct calls described in [AcquisitionFunction](../concepts/surrogate_modeling/acquisition_functions.md).
 `LocalSurrogateManager` does not take an acquisition function; pass it separately as the `acquisition` argument of `Optimizer` or the strategy.
 
 ## Checkpoint support in this version

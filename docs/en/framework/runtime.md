@@ -57,7 +57,14 @@ print(result.fe, len(seen) > 0)
 ## Construction time and use time
 
 `Optimizer.create_runtime(seed=..., evaluator=..., history_channels=..., on_rejection=...)` copies the optimizer, fills omitted components from the bundled composition and strategy defaults, binds `rng` and `problem`, and validates the configuration.
-The original optimizer is not modified by the run. A seed belongs to the run; pass the same seed to `create_runtime` (or to `minimize`/`maximize`) to reproduce a run when the environment, component configuration, and a deterministic strategy with the same inputs and random streams are the same, and the evaluated results and the order and batches in which results are applied are the same. Deterministic objectives, serial evaluation, and time-independent termination satisfy this; asynchronous completion order, external nondeterminism, and timeouts are not fixed by the seed, and the current runtime does not record or replay the order and batches in which asynchronous results are applied. A component's own explicit `seed` replaces its derived stream and draws the same values under every run seed and branch key; leave it unset for independent streams for each branch.
+The original optimizer is not modified by the run.
+
+To reproduce a run, pass the same `seed` to `create_runtime` (or to `minimize`/`maximize`) in the same environment with the same component configuration. Components must take random numbers only from the generators the run gives them and otherwise be deterministic. The objective function must be deterministic, evaluation must be serial, and the termination condition must not depend on time.
+With asynchronous evaluation, the condition that replaces serial evaluation is that the same results are applied in the same order and in the same groups; the seed does not fix this, and the runtime does not record or replay it.
+
+A component's own explicit `seed` replaces its derived stream, so the component draws the same values under every run seed and branch key.
+Copies that one optimization makes in one step with `branch()` or `solve()` and the same `common` value also draw the same random numbers, whatever their template and key.
+For independent streams in each branch, leave out both the component `seed` and `common`, and give the branches different keys.
 
 `Optimizer.validate()` returns formatted ERROR findings for a prepared copy; `Optimizer.diagnose()` returns every diagnostic severity; `Optimizer.describe()` lists the prepared component tree with positions, classes, and parents.
 

@@ -45,9 +45,9 @@ class EHVIAcquisition(PointwiseAcquisition):
         minimisation).  If None, auto-computed from the archive nadir with
         a 10 % margin.
     rng : np.random.Generator or None
-        Random number generator for MC sampling. Used only by standalone calls
-        that pass no ``rng``; inside a run, the generator bound to the
-        component's position stream is used instead.
+        Generator for MC sampling in a direct ``score`` call that passes no
+        ``rng``, inside a run as well. ``evaluate`` never uses it: without an
+        ``rng`` argument it uses the generator the run bound to the component.
     direction : np.ndarray or None
         Per-objective optimization direction (+1 = maximize, -1 = minimize).
         shape: (n_obj,). ``None`` (default) uses the direction of the
@@ -88,6 +88,8 @@ class EHVIAcquisition(PointwiseAcquisition):
         ----------
         archive : Archive
             Archive of evaluated solutions.
+        rng : np.random.Generator or None, optional
+            Not used; this method draws no random numbers.
 
         Returns
         -------
@@ -125,9 +127,8 @@ class EHVIAcquisition(PointwiseAcquisition):
         reference : tuple
             ``(pareto_f, ref_point, base_hv)`` from ``compute_reference``.
         rng : np.random.Generator or None, optional
-            Random number generator.  When provided (e.g. by the run), it is
-            used instead of the instance-level ``_rng`` so all randomness flows
-            through the master RNG.
+            Generator that draws the MC samples. ``None`` uses the
+            constructor's ``rng``. ``evaluate`` always passes a generator.
 
         Returns
         -------

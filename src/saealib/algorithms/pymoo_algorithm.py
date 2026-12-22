@@ -76,7 +76,7 @@ class PymooAlgorithm(Algorithm):
     it before ``ask`` and ``tell`` mutate it; reinsertion drops the working
     copy, so the next use starts from the engine passed to the component. A
     seed configured on the wrapped engine applies only when that engine is used
-    directly outside saealib; on binding, the first setup of the working copy
+    directly outside saealib; on the first ask, the setup of the working copy
     receives one integer seed drawn from the component's position stream. The
     passed engine is not modified.
 

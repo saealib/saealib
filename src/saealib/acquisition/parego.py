@@ -46,9 +46,10 @@ class ParEGOAcquisition(PointwiseAcquisition):
         Augmentation coefficient (rho in some references).
         Default: 0.05 (mlr3mbo convention).
     rng : np.random.Generator or None
-        Random number generator for weight sampling. Used only by standalone
-        calls that pass no ``rng``; inside a run, the generator bound to the
-        component's position stream is used instead.
+        Generator for weight sampling in a direct ``compute_reference`` call
+        that passes no ``rng``, inside a run as well. ``prepare`` and
+        ``evaluate`` never use it: without an ``rng`` argument they use the
+        generator the run bound to the component.
     direction : np.ndarray or None
         Per-objective optimization direction (+1 = maximize, -1 = minimize).
         shape: (n_obj,). ``archive.f`` and the predicted mean are converted
@@ -109,9 +110,8 @@ class ParEGOAcquisition(PointwiseAcquisition):
         archive : Archive
             Archive of evaluated solutions.
         rng : np.random.Generator or None, optional
-            Random number generator.  When provided (e.g. by the run), it is
-            used instead of the instance-level ``_rng`` so all randomness flows
-            through the master RNG.
+            Generator that draws the weights. ``None`` uses the constructor's
+            ``rng``. ``prepare`` always passes a generator.
 
         Returns
         -------
@@ -144,6 +144,8 @@ class ParEGOAcquisition(PointwiseAcquisition):
             Surrogate predictions.  Must have std (has_uncertainty == True).
         reference : tuple
             ``(z_star, weights, f_best_scalar)`` from ``compute_reference``.
+        rng : np.random.Generator or None, optional
+            Not used; the weights are part of ``reference``.
 
         Returns
         -------

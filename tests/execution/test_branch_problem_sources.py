@@ -216,6 +216,74 @@ def test_copy_sharing_caller_problem_with_max_fe_is_refused_before_eval() -> Non
         runtime.close()
 
 
+@pytest.mark.parametrize("mode", ["shared", "derived"])
+def test_local_search_guidance_works_from_a_component(mode: str) -> None:
+    score = _Recorder()
+    outer = _problem_with_func(score)
+    termination = max_gen(1) if mode == "shared" else max_fe(8)
+    inner = Optimizer(
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(2, 2),
+        termination=termination,
+    )
+    results: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step != 1:
+            return
+        problem = strategy.problem if mode == "shared" else strategy.problem.derive()
+        results.append(strategy.solve(strategy.inner, key=mode, problem=problem))
+
+    runtime, _, _, _ = _run(
+        action, outer, attrs={"inner": inner}, generations=1, seed=4
+    )
+    try:
+        runtime.step()
+        runtime.step()
+        assert len(results) == 1
+        result = results[0]
+        assert result.fe > 0
+        assert score.calls == runtime.ledger.charged_for(outer)
+        if mode == "shared":
+            assert result.fe == score.calls
+        else:
+            assert result.fe == 8
+            assert score.calls == 9
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("mode", ["shared", "derived"])
+def test_parent_hard_max_fe_stops_local_search_guidance(mode: str) -> None:
+    score = _Recorder()
+    outer = _problem_with_func(score, hard_max_fe=3)
+    termination = max_gen(1) if mode == "shared" else max_fe(8)
+    inner = Optimizer(
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(2, 2),
+        termination=termination,
+    )
+    results: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step != 1:
+            return
+        problem = strategy.problem if mode == "shared" else strategy.problem.derive()
+        results.append(strategy.solve(strategy.inner, key=mode, problem=problem))
+
+    runtime, _, _, _ = _run(
+        action, outer, attrs={"inner": inner}, generations=1, seed=4
+    )
+    try:
+        runtime.step()
+        runtime.step()
+        assert len(results) == 1
+        assert results[0].finish_reason == "hard_max_fe"
+        assert score.calls == runtime.ledger.charged_for(outer) == 3
+    finally:
+        runtime.close()
+
+
 def test_inner_part_of_a_copy_is_checked_against_the_caller_problem() -> None:
     score = _Recorder()
     outer = _problem_with_func(score)

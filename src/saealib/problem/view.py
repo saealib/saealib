@@ -15,10 +15,9 @@ _DENIED_OBJECTIVE_NAMES = frozenset({"evaluate", "evaluate_batch", "func"})
 
 def _objective_denial(name: str) -> str:
     return (
-        f"a problem view does not expose {name!r} to evaluate objectives; "
-        "from an active component role, run self.solve(template, key=..., "
-        "problem=self.problem) with the default evaluator so the run ledger "
-        "counts the evaluations"
+        f"ProblemView.{name} is unavailable; in an active component role use "
+        "self.solve with the default evaluator and problem=self.problem "
+        "(shared count, max_gen) or problem=self.problem.derive() (own max_fe)"
     )
 
 
@@ -133,8 +132,10 @@ class ProblemView:
     assignment and deletion on the view are refused.  Direct objective fields
     ``evaluate``, ``evaluate_batch``, and ``func`` are refused with
     ``AttributeError``; the message names an evaluation counted by the run
-    through an active component role's ``self.solve(..., problem=self.problem)``
-    with the default evaluator.  ``constraints`` is a tuple of read-only
+    through an active component role's ``self.solve(...)`` with the default
+    evaluator, either sharing this problem's count with a condition such as
+    ``max_gen`` or using ``self.problem.derive()`` for its own ``max_fe``.
+    ``constraints`` is a tuple of read-only
     references (or ``None`` when the wrapped value is ``None``) that still
     expose values, violations, gradients, custom constraint members, and the
     wrapped constraint class for ``isinstance``.

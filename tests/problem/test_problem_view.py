@@ -211,9 +211,12 @@ def test_direct_objective_entry_points_are_refused_with_a_counted_alternative() 
         with pytest.raises(AttributeError) as raised:
             getattr(view, name)
         message = str(raised.value)
-        assert name in message
+        assert f"ProblemView.{name}" in message
         assert "self.solve" in message
         assert "problem=self.problem" in message
+        assert "problem=self.problem.derive()" in message
+        assert "max_gen" in message
+        assert "max_fe" in message
         assert "default evaluator" in message
     assert hasattr(view, "evaluate") is False
     assert calls["n"] == 0

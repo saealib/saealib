@@ -97,7 +97,7 @@ To adjust the scale of objective values, scale them inside `func`.
 
 Runs expose a `ProblemView` as a component's `problem` and as an observation's `problem`.
 It reads attributes and ordinary methods live from the wrapped `Problem`, freezes `direction` and `n_obj`, and makes arrays read-only.
-Direct objective entry points are refused: accessing `evaluate`, `evaluate_batch`, or `func` raises `AttributeError` with a clear counted alternative, `self.solve(template, key=..., problem=self.problem)` from an active component role with the default evaluator so the run ledger counts the evaluations.
+Direct objective entry points are refused: accessing `evaluate`, `evaluate_batch`, or `func` raises `AttributeError` naming the counted route, `self.solve(template, key=..., problem=...)` from an active component role with the default evaluator. Passing `problem=self.problem` makes the child share this problem's evaluation count, so give the child a condition such as `max_gen` rather than its own `max_fe`; to give the child its own `max_fe` budget, pass `problem=self.problem.derive()`.
 `constraints` is a tuple of read-only references.
 Each reference refuses assignment and deletion while still exposing values, violations, gradients, custom constraint members, and the wrapped constraint class for `isinstance` checks, including `EqualityConstraint` discrimination in handlers and the pymoo adapter.
 `evaluate_constraints`, `space`, `source`, and `derive` keep their usual behavior; `source` and derived problems are ordinary `Problem` values.

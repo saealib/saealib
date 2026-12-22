@@ -37,7 +37,8 @@ In configurations using multiple `JoblibEvaluator`s at once, such as an island m
 Either limit each island's `n_jobs` to `1` and control overall concurrency via the parallelism across islands, or use `joblib.parallel_backend` as a context manager to limit the number of inner workers.
 
 For asynchronous evaluation, pass an `AsyncEvaluator` wrapping a batch evaluator to `Optimizer.create_runtime(evaluator=...)` together with a refilling strategy such as `SteadyStateStrategy`.
-Each candidate is managed as a pending request while the runtime orders updates to the Population and Archive.
+Each candidate is managed as a pending request while the runtime applies updates to the Population and Archive as they arrive.
+Because results are applied as they arrive, a different completion order can change population updates and later proposals even with the same seed. For runs that must be reproducible, use serial evaluation and a deterministic objective; [Runtime](../../framework/runtime.md) gives the full conditions.
 The evaluator exposes `submit`, `collect`, `acknowledge`, `cancel`, `detach`, and `evaluation_limits` for custom asynchronous integrations.
 
 Select the evaluator with `Optimizer.create_runtime(evaluator=...)`:

@@ -103,8 +103,10 @@ Limits worth knowing before reaching for it:
 - Saving and resuming a run is not supported by the current runtime, and the adapter declares its state not checkpointable.
 - `n_offspring` passed to `ask()` is ignored; the offspring count is fixed by the wrapped algorithm's own configuration (e.g. its `pop_size`).
 - `PreSelectionStrategy`'s top-k truncation hands `tell()` only a subset of what `ask()` produced. By default this raises `ConfigurationError`, since index-coupled algorithms (e.g. differential evolution) would silently misalign parents and offspring under a partial `tell()`; pass `allow_partial_tell=True` to opt in anyway.
+- A `seed` configured on the wrapped engine applies only when the engine is used directly outside saealib; inside saealib the first setup of the private working copy draws one integer seed from the component's position stream, and the wrapped engine is left unchanged.
 
 `DeapGenerateUpdateAlgorithm(strategy, *, allow_partial_tell=False)` wraps a DEAP generate/update strategy and requires the `deap` extra.
+It seeds both Python's `random` and NumPy's legacy global RNGs from the component's stream around `generate` (including iteration) and `update`, restoring both even when the strategy raises; the patching is process-global and not safe for concurrent use.
 See [Installation](../../getting_started/installation.md) for the `deap` and `pymoo` extras.
 
 ## Implementing a custom Algorithm

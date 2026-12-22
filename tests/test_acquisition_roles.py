@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import pickle
+from typing import Any
 
 import numpy as np
 import pytest
@@ -183,6 +184,48 @@ def test_omitting_prepared_prepares_and_an_explicit_none_does_not() -> None:
     )
     assert acquisition.prepares == 1
     np.testing.assert_array_equal(omitted.scores, explicit.scores)
+
+
+@pytest.mark.parametrize(
+    ("factory", "draw"),
+    [
+        pytest.param(
+            lambda rng: ParEGOAcquisition(alpha=0.1, rng=rng),
+            lambda acquisition, archive, prediction, rng: np.asarray(
+                acquisition.compute_reference(archive, rng=rng)[1]
+            ),
+            id="parego",
+        ),
+        pytest.param(
+            lambda rng: EHVIAcquisition(n_samples=16, rng=rng),
+            lambda acquisition, archive, prediction, rng: acquisition.score(
+                prediction,
+                acquisition.compute_reference(archive),
+                rng=rng,
+            ),
+            id="ehvi",
+        ),
+    ],
+)
+def test_constructor_rng_is_used_standalone_until_an_explicit_rng_is_passed(
+    factory: Any, draw: Any
+) -> None:
+    archive = _archive(n_obj=2)
+    prediction = _prediction(n_obj=2, std=True)
+    first = factory(np.random.default_rng(1))
+    second = factory(np.random.default_rng(999))
+    first_output = draw(first, archive, prediction, None)
+    second_output = draw(second, archive, prediction, None)
+    assert not np.array_equal(first_output, second_output)
+
+    constructor_rng = np.random.default_rng(1)
+    instance = factory(constructor_rng)
+    held = _state(constructor_rng)
+    explicit = np.random.default_rng(999)
+    explicit_output = draw(instance, archive, prediction, explicit)
+    np.testing.assert_array_equal(explicit_output, second_output)
+    assert _state(constructor_rng) == held
+    assert _state(explicit) == _state(second._rng)
 
 
 def test_an_unbound_pointwise_acquisition_draws_from_the_given_generator() -> None:

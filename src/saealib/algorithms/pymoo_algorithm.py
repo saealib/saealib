@@ -74,9 +74,11 @@ class PymooAlgorithm(Algorithm):
     Tested with pymoo 0.6.2 within the supported ``>=0.6.2,<0.7`` range.
     The component keeps a private working copy of the passed engine and copies
     it before ``ask`` and ``tell`` mutate it; reinsertion drops the working
-    copy, so the next use starts from the engine passed to the component. On
-    binding, the first engine setup draws one seed from the component's
-    position stream.
+    copy, so the next use starts from the engine passed to the component. A
+    seed configured on the wrapped engine applies only when that engine is used
+    directly outside saealib; on the first ask, the setup of the working copy
+    receives one integer seed drawn from the component's position stream. The
+    passed engine is not modified.
 
     An engine that cannot be deep-copied is refused at construction, at
     preparation and as a replacement. A population size that differs from the

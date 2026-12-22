@@ -502,6 +502,64 @@ def test_same_template_different_keys_without_common_differ() -> None:
         runtime.close()
 
 
+def test_explicit_component_seed_matches_across_branch_keys_and_derived_differs() -> (
+    None
+):
+    class DrawingStrategy(Strategy):
+        def __init__(self) -> None:
+            super().__init__(n=1)
+            self.draws: list[list[float]] = []
+
+        def _propose(self, population: Any, progress: Any, limit: Any) -> Any:
+            self.draws.append([float(value) for value in self.rng.random(4)])
+            return super()._propose(population, progress, limit)
+
+    def run(seeded: bool) -> tuple[list[list[float]], list[list[float]]]:
+        strategy = DrawingStrategy()
+        if seeded:
+            strategy.seed = 5
+        template = Optimizer(
+            strategy=strategy,
+            initializer=RandomInitializer(1, 1, seed=33),
+            termination=max_gen(2),
+        )
+        seen: list[list[list[float]]] = []
+
+        def action(caller: Caller, progress: Any) -> None:
+            if progress.step != 1:
+                return
+            for key in ("left", "right"):
+                copied = caller.branch(
+                    caller.tmpl,
+                    key=key,
+                    problem=_inner_problem(),
+                    evaluator=SerialEvaluator(),
+                )
+                while copied.step_once() is not StepStatus.FINISHED:
+                    pass
+                seen.append(list(copied.strategy.draws))
+
+        runtime, _, _, _ = _run(
+            action, _problem(2), attrs={"tmpl": template}, generations=1
+        )
+        try:
+            _drive(runtime)
+        finally:
+            runtime.close()
+        return seen[0], seen[1]
+
+    seeded_left, seeded_right = run(True)
+    assert seeded_left and seeded_left == seeded_right
+    expected = (
+        np.random.default_rng(5)
+        .random(4 * len(seeded_left))
+        .reshape(4 * len(seeded_left))
+    )
+    np.testing.assert_array_equal(np.asarray(seeded_left).reshape(-1), expected)
+    omitted_left, omitted_right = run(False)
+    assert omitted_left and omitted_left != omitted_right
+
+
 def test_released_branch_refuses_advance_and_keeps_observation_readable() -> None:
     inner = _template(3, 2)
     saved: dict[str, Any] = {}

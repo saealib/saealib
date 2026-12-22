@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import builtins
+import random
 from typing import Any, cast
 
 import numpy as np
@@ -15,6 +16,9 @@ deap = pytest.importorskip("deap")
 from _algorithm_boundary import StandaloneState  # noqa: E402
 from _algorithm_boundary import ask as algorithm_ask  # noqa: E402
 from _algorithm_boundary import tell as algorithm_tell  # noqa: E402
+from _support.narrowing import random_state_tuple  # noqa: E402
+from _support.rng import numpy_global_state_equals  # noqa: E402
+from _support.rng import restore_global_rngs as restore_global_rngs  # noqa: E402
 from deap import cma  # noqa: E402
 
 from saealib.algorithms import DeapGenerateUpdateAlgorithm  # noqa: E402
@@ -110,6 +114,106 @@ def test_same_seed_reproduces_and_different_seed_changes_result():
     third, _, _, _ = _run(12)
     np.testing.assert_array_equal(first, second)
     assert not np.array_equal(first, third)
+
+
+class _BothGlobalsStrategy:
+    def __init__(self) -> None:
+        self.generate_draws: list[tuple[float, float]] = []
+        self.update_draws: list[tuple[float, float]] = []
+        self.fail_generate = False
+        self.fail_update = False
+
+    def generate(self, ind_init: Any) -> Any:
+        def rows() -> Any:
+            for index in range(2):
+                draw = (random.random(), float(np.random.random()))  # noqa: NPY002
+                if self.fail_generate and index == 1:
+                    raise RuntimeError("the generation failed")
+                self.generate_draws.append(draw)
+                yield ind_init(np.asarray([draw[0], draw[1], draw[0]], dtype=float))
+
+        return rows()
+
+    def update(self, population: Any) -> None:
+        del population
+        self.update_draws.append(
+            (random.random(), float(np.random.random()))  # noqa: NPY002
+        )
+        if self.fail_update:
+            raise RuntimeError("the update failed")
+
+
+def _both_globals_draws(run_seed: int, initial_state: int) -> tuple[Any, Any]:
+    problem = _problem()
+    strategy = _BothGlobalsStrategy()
+    algo = DeapGenerateUpdateAlgorithm(cast(Any, strategy))
+    state = _state(algo, problem, run_seed)
+    random.seed(initial_state)
+    np.random.seed(initial_state)  # noqa: NPY002
+    python_before = random.getstate()
+    numpy_before = random_state_tuple(np.random.get_state())  # noqa: NPY002
+    offspring = algorithm_ask(algo, state, _Provider())
+    assert random.getstate() == python_before
+    assert numpy_global_state_equals(
+        random_state_tuple(np.random.get_state()),  # noqa: NPY002
+        numpy_before,
+    )
+    offspring.update_array("f", np.array([problem.func(row) for row in offspring.x]))
+    algorithm_tell(algo, state, offspring, _Provider())
+    assert random.getstate() == python_before
+    assert numpy_global_state_equals(
+        random_state_tuple(np.random.get_state()),  # noqa: NPY002
+        numpy_before,
+    )
+    working = algo._working_strategy
+    assert isinstance(working, _BothGlobalsStrategy)
+    return working.generate_draws, working.update_draws
+
+
+def test_generate_and_update_seed_and_restore_both_globals() -> None:
+    first = _both_globals_draws(11, 101)
+    same = _both_globals_draws(11, 202)
+    other = _both_globals_draws(12, 101)
+    assert first == same
+    assert first[0] != other[0]
+    assert first[1] != other[1]
+    assert first[0] and first[1]
+
+
+@pytest.mark.parametrize("mode", ["generate", "update"])
+def test_generate_and_update_restore_both_globals_when_the_strategy_raises(
+    mode: str,
+) -> None:
+    problem = _problem()
+    strategy = _BothGlobalsStrategy()
+    if mode == "generate":
+        strategy.fail_generate = True
+    else:
+        strategy.fail_update = True
+    algo = DeapGenerateUpdateAlgorithm(cast(Any, strategy))
+    state = _state(algo, problem, 7)
+
+    def check_restored(call: Any) -> None:
+        random.seed(303)
+        np.random.seed(303)  # noqa: NPY002
+        python_before = random.getstate()
+        numpy_before = random_state_tuple(np.random.get_state())  # noqa: NPY002
+        with pytest.raises(RuntimeError, match="failed"):
+            call()
+        assert random.getstate() == python_before
+        assert numpy_global_state_equals(
+            random_state_tuple(np.random.get_state()),  # noqa: NPY002
+            numpy_before,
+        )
+
+    if mode == "generate":
+        check_restored(lambda: algorithm_ask(algo, state, _Provider()))
+    else:
+        offspring = algorithm_ask(algo, state, _Provider())
+        offspring.update_array(
+            "f", np.array([problem.func(row) for row in offspring.x])
+        )
+        check_restored(lambda: algorithm_tell(algo, state, offspring, _Provider()))
 
 
 def test_partial_tell_is_rejected_by_default():

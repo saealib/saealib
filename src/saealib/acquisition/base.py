@@ -260,11 +260,12 @@ class PointwiseAcquisition(AcquisitionFunction):
         archive : Archive
             Archive of evaluated solutions.
         rng : numpy.random.Generator or None, optional
-            Random number generator. ``prepare()`` passes the generator it
-            resolved; a direct call follows the implementation's own fallback.
-            Implementations that require randomness should prefer this over a
-            stored ``_rng`` so that all randomness flows through the single
-            master RNG.
+            Random number generator. ``prepare()`` always passes one: its own
+            ``rng`` argument, or else the generator the run bound to the
+            component. A direct call without ``rng`` follows the
+            implementation's own fallback, such as a constructor ``rng``.
+            Implementations that draw random numbers should use this argument
+            whenever it is given.
 
         Returns
         -------
@@ -291,8 +292,10 @@ class PointwiseAcquisition(AcquisitionFunction):
         reference : Any
             Reference value produced by ``compute_reference``.
         rng : numpy.random.Generator or None, optional
-            Random number generator. ``evaluate()`` passes the generator it
-            resolved; a direct call follows the implementation's own fallback.
+            Random number generator. ``evaluate()`` always passes one: its own
+            ``rng`` argument, or else the generator the run bound to the
+            component. A direct call without ``rng`` follows the
+            implementation's own fallback, such as a constructor ``rng``.
 
         Returns
         -------
@@ -309,7 +312,13 @@ class PointwiseAcquisition(AcquisitionFunction):
         *,
         progress: Progress,
     ) -> Any:
-        """Delegate to ``compute_reference(archive, rng=rng)``."""
+        """
+        Delegate to ``compute_reference()`` with a resolved generator.
+
+        An ``rng`` argument is used as given. ``None`` takes the generator the
+        run bound to the component, and raises ``ConfigurationError`` (code
+        ``component_unbound``) when no run bound it.
+        """
         return self.compute_reference(archive, rng=_operator_rng(self, rng))
 
     def evaluate(
@@ -324,6 +333,10 @@ class PointwiseAcquisition(AcquisitionFunction):
     ) -> AcquisitionResult:
         """
         Reject ``prediction is None``, resolve the reference, then ``score()``.
+
+        An ``rng`` argument is used as given. ``None`` takes the generator the
+        run bound to the component, and raises ``ConfigurationError`` (code
+        ``component_unbound``) when no run bound it.
 
         See :meth:`AcquisitionFunction.evaluate` for the shared parameter
         contract, including the ``_UNSET`` vs. explicit ``prepared=None``

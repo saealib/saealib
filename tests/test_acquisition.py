@@ -856,6 +856,115 @@ class TestProbabilityOfFeasibility:
         assert s0[0] > 0.99  # mu=-5: clearly feasible
         assert s1[0] < 0.01  # mu=+5: clearly infeasible
 
+    def test_bound_problem_maps_column_to_same_index_constraint(self) -> None:
+        problem = _problem_with_constraints(
+            [
+                InequalityConstraint(lambda x: float(x[0]), threshold=1.0),
+                InequalityConstraint(lambda x: float(x[0]), threshold=-1.0),
+            ]
+        )
+        pred = _pred(value=[[0.5, 0.5]], std=[[1.0, 1.0]])
+        acquisition = ProbabilityOfFeasibility(obj_idx=0)
+        with _standalone(acquisition, problem, seed=0):
+            score = acquisition.score(pred)[0]
+        assert score == pytest.approx(norm.cdf(0.5), rel=1e-6)
+
+    def test_constraint_idx_selects_bound_constraint_independently_of_column(
+        self,
+    ) -> None:
+        problem = _problem_with_constraints(
+            [
+                InequalityConstraint(lambda x: float(x[0]), threshold=10.0),
+                InequalityConstraint(lambda x: float(x[0]), threshold=0.0),
+            ]
+        )
+        pred = _pred(value=[[5.0]], std=[[1.0]])
+        acquisition = ProbabilityOfFeasibility(obj_idx=0, constraint_idx=1)
+        with _standalone(acquisition, problem, seed=0):
+            score = acquisition.score(pred)[0]
+        assert score == pytest.approx(norm.cdf(-5.0), rel=1e-6)
+        other = ProbabilityOfFeasibility(obj_idx=0, constraint_idx=0)
+        with _standalone(other, problem, seed=0):
+            other_score = other.score(pred)[0]
+        assert other_score == pytest.approx(norm.cdf(5.0), rel=1e-6)
+
+    def test_constraint_idx_with_joint_feature_and_constraint_columns(self) -> None:
+        problem = _problem_with_constraints(
+            [InequalityConstraint(lambda x: float(x[0]), threshold=0.0)]
+        )
+        pred = _pred(value=[[7.0, -1.0]], std=[[0.5, 0.5]])
+        acquisition = ProbabilityOfFeasibility(obj_idx=1, constraint_idx=0)
+        with _standalone(acquisition, problem, seed=0):
+            score = acquisition.score(pred)[0]
+        assert score == pytest.approx(norm.cdf(2.0), rel=1e-6)
+
+    def test_mismatched_columns_with_nonzero_constraint_asks_for_constraint_idx(
+        self,
+    ) -> None:
+        problem = _problem_with_constraints(
+            [
+                InequalityConstraint(lambda x: float(x[0]), threshold=10.0),
+                InequalityConstraint(lambda x: float(x[0]), threshold=0.0),
+            ]
+        )
+        pred = _pred(value=[[5.0]], std=[[1.0]])
+        acquisition = ProbabilityOfFeasibility()
+        with (
+            _standalone(acquisition, problem, seed=0),
+            pytest.raises(ValidationError, match="constraint_idx"),
+        ):
+            acquisition.score(pred)
+
+    def test_mismatched_columns_with_zero_inequalities_compares_with_zero(
+        self,
+    ) -> None:
+        problem = _problem_with_constraints(
+            [
+                InequalityConstraint(lambda x: float(x[0]), threshold=0.0),
+                InequalityConstraint(lambda x: float(x[0]), threshold=0.0),
+            ]
+        )
+        pred = _pred(value=[[5.0]], std=[[1.0]])
+        acquisition = ProbabilityOfFeasibility()
+        with _standalone(acquisition, problem, seed=0):
+            score = acquisition.score(pred)[0]
+        assert score == pytest.approx(norm.cdf(-5.0), rel=1e-6)
+
+    def test_negative_obj_idx_is_rejected(self) -> None:
+        pred = _pred(value=[[-1.0]], std=[[1.0]])
+        with pytest.raises(ValidationError, match="obj_idx"):
+            ProbabilityOfFeasibility(obj_idx=-1).score(pred)
+
+    def test_equality_probability_is_symmetric_in_mean(self) -> None:
+        problem = _problem_with_constraints(
+            [EqualityConstraint(lambda x: float(x[0]), tolerance=0.1)]
+        )
+        acquisition = ProbabilityOfFeasibility()
+        pred = _pred(
+            value=[[9.0], [-9.0], [12.0], [-12.0]],
+            std=[[1.0], [1.0], [1.0], [1.0]],
+        )
+        with _standalone(acquisition, problem, seed=0):
+            scores = acquisition.score(pred)
+        expected_9 = norm.cdf(0.1 - 9.0) - norm.cdf(-0.1 - 9.0)
+        assert scores[0] == pytest.approx(expected_9, rel=1e-6, abs=0.0)
+        assert scores[1] == scores[0]
+        assert scores[0] > 0.0
+        assert scores[3] == scores[2]
+        assert scores[2] > 0.0
+
+    def test_equality_zero_tolerance_is_refused(self) -> None:
+        problem = _problem_with_constraints(
+            [EqualityConstraint(lambda x: float(x[0]), tolerance=0.0)]
+        )
+        pred = _pred(value=[[0.1]], std=[[1.0]])
+        acquisition = ProbabilityOfFeasibility()
+        with (
+            _standalone(acquisition, problem, seed=0),
+            pytest.raises(ValidationError, match="set a tolerance"),
+        ):
+            acquisition.score(pred)
+
 
 # ===========================================================================
 # ProductOfFeasibility Tests
@@ -938,6 +1047,82 @@ class TestProductOfFeasibility:
         pred = _pred(value=[[mu1, mu2]], std=[[s1, s2]])
         scores = ProductOfFeasibility().score(pred)
         assert scores[0] == pytest.approx(expected, rel=1e-5)
+
+    def test_constraint_indices_select_bound_constraints_for_columns(self) -> None:
+        problem = _problem_with_constraints(
+            [
+                InequalityConstraint(lambda x: float(x[0]), threshold=10.0),
+                InequalityConstraint(lambda x: float(x[0]), threshold=0.0),
+            ]
+        )
+        pred = _pred(value=[[5.0]], std=[[1.0]])
+        selected = ProductOfFeasibility(constraint_indices=[1])
+        with _standalone(selected, problem, seed=0):
+            score = selected.score(pred)[0]
+        assert score == pytest.approx(norm.cdf(-5.0), rel=1e-6)
+        other = ProductOfFeasibility(constraint_indices=[0])
+        with _standalone(other, problem, seed=0):
+            other_score = other.score(pred)[0]
+        assert other_score == pytest.approx(norm.cdf(5.0), rel=1e-6)
+
+    def test_mismatched_columns_with_nonzero_constraint_asks_for_indices(
+        self,
+    ) -> None:
+        problem = _problem_with_constraints(
+            [
+                InequalityConstraint(lambda x: float(x[0]), threshold=10.0),
+                InequalityConstraint(lambda x: float(x[0]), threshold=0.0),
+            ]
+        )
+        pred = _pred(value=[[5.0]], std=[[1.0]])
+        acquisition = ProductOfFeasibility()
+        with (
+            _standalone(acquisition, problem, seed=0),
+            pytest.raises(ValidationError, match="constraint_indices"),
+        ):
+            acquisition.score(pred)
+
+    def test_mismatched_columns_with_zero_inequalities_compares_with_zero(
+        self,
+    ) -> None:
+        problem = _problem_with_constraints(
+            [
+                InequalityConstraint(lambda x: float(x[0]), threshold=0.0),
+                InequalityConstraint(lambda x: float(x[0]), threshold=0.0),
+            ]
+        )
+        pred = _pred(value=[[5.0]], std=[[1.0]])
+        acquisition = ProductOfFeasibility()
+        with _standalone(acquisition, problem, seed=0):
+            score = acquisition.score(pred)[0]
+        assert score == pytest.approx(norm.cdf(-5.0), rel=1e-6)
+
+    def test_constraint_indices_length_must_match_columns(self) -> None:
+        problem = _problem_with_constraints(
+            [
+                InequalityConstraint(lambda x: float(x[0]), threshold=0.0),
+                InequalityConstraint(lambda x: float(x[0]), threshold=0.0),
+            ]
+        )
+        pred = _pred(value=[[5.0]], std=[[1.0]])
+        acquisition = ProductOfFeasibility(constraint_indices=[0, 1])
+        with (
+            _standalone(acquisition, problem, seed=0),
+            pytest.raises(ValidationError, match="constraint_indices"),
+        ):
+            acquisition.score(pred)
+
+    def test_equality_zero_tolerance_is_refused(self) -> None:
+        problem = _problem_with_constraints(
+            [EqualityConstraint(lambda x: float(x[0]), tolerance=0.0)]
+        )
+        pred = _pred(value=[[0.0]], std=[[1.0]])
+        acquisition = ProductOfFeasibility()
+        with (
+            _standalone(acquisition, problem, seed=0),
+            pytest.raises(ValidationError, match="set a tolerance"),
+        ):
+            acquisition.score(pred)
 
 
 # ===========================================================================

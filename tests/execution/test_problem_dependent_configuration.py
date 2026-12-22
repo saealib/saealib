@@ -31,8 +31,10 @@ from test_individual_based_runtime import (
 from saealib import (
     PSO,
     DirectStrategy,
+    EqualityConstraint,
     GenerationBasedStrategy,
     IndividualBasedStrategy,
+    InequalityConstraint,
     PreSelectionStrategy,
     Problem,
     max_gen,
@@ -41,6 +43,7 @@ from saealib.acquisition import (
     AcquisitionFunction,
     MeanPrediction,
     ProbabilityOfFeasibility,
+    ProductOfFeasibility,
     WinRateAcquisition,
 )
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
@@ -494,6 +497,93 @@ def test_direction_insensitive_acquisition_has_no_direction_length_warning(
         and item.path == Position.parse("strategy.acquisition")
         for item in diagnostics
     )
+
+
+@pytest.mark.parametrize(
+    ("constraints", "acquisition", "argument"),
+    [
+        (
+            [InequalityConstraint(lambda x: float(x[0]), threshold=1.0)],
+            ProbabilityOfFeasibility(constraint_idx=1),
+            "constraint_idx",
+        ),
+        (
+            [InequalityConstraint(lambda x: float(x[0]), threshold=1.0)],
+            ProbabilityOfFeasibility(obj_idx=1),
+            "constraint_idx",
+        ),
+        (
+            [InequalityConstraint(lambda x: float(x[0]), threshold=1.0)],
+            ProductOfFeasibility(constraint_indices=[1]),
+            "constraint_indices",
+        ),
+    ],
+)
+def test_acquisition_constraint_selection_is_checked_at_preparation(
+    constraints, acquisition, argument
+) -> None:
+    problem = Problem(
+        lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.asarray([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=constraints,
+    )
+    strategy = _ib(
+        problem,
+        manager=_manager(SklearnGPRSurrogate()),
+        acquisition=acquisition,
+    )
+    root = Optimizer(
+        strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(2)
+    )
+    _, diagnostics = preparation_diagnostics(root, problem)
+    found = [
+        item
+        for item in diagnostics
+        if item.severity is Severity.ERROR
+        and item.path == Position.parse("strategy.acquisition")
+    ]
+    assert len(found) == 1
+    assert argument in found[0].message
+
+
+@pytest.mark.parametrize(
+    "acquisition",
+    [ProbabilityOfFeasibility(), ProductOfFeasibility()],
+    ids=lambda acquisition: type(acquisition).__name__,
+)
+def test_acquisition_refuses_zero_equality_tolerance_at_preparation(
+    acquisition: AcquisitionFunction,
+) -> None:
+    problem = Problem(
+        lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.asarray([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[EqualityConstraint(lambda x: float(x[0]), tolerance=0.0)],
+    )
+    strategy = _ib(
+        problem,
+        manager=_manager(SklearnGPRSurrogate()),
+        acquisition=acquisition,
+    )
+    root = Optimizer(
+        strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(2)
+    )
+    _, diagnostics = preparation_diagnostics(root, problem)
+    found = [
+        item
+        for item in diagnostics
+        if item.severity is Severity.ERROR
+        and item.path == Position.parse("strategy.acquisition")
+    ]
+    assert len(found) == 1
+    assert "set a tolerance" in found[0].message
 
 
 class _ReadingOtherComponent(Component):

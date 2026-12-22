@@ -189,13 +189,48 @@ def test_front_accepts_a_custom_criterion():
     )
     result = _result_from_observation(state)
 
+    from saealib.comparators import FeasibilityFirst
+
     _, relaxed = result.front(
-        ParetoComparator(direction=np.array([-1.0, -1.0]), eps_cv=0.5)
+        ParetoComparator(
+            direction=np.array([-1.0, -1.0]),
+            constraint_rule=FeasibilityFirst(eps_cv=0.5),
+        )
     )
     np.testing.assert_array_equal(relaxed, [[1, 9], [9, 1], [2, 2]])
 
     _, scalar = result.best(WeightedSumComparator(direction=np.array([-1.0, -1.0])))
     np.testing.assert_array_equal(scalar, [1, 9])
+
+
+def test_explicit_criterion_narrows_to_the_minimum_rule_tier():
+    from saealib.comparators import (
+        ConstraintRule,
+        FeasibilityFirst,
+        SingleObjectiveComparator,
+    )
+
+    class IgnoreViolation(ConstraintRule):
+        def apply(self, population):
+            return np.zeros(len(population)), population.get_array("f")
+
+    state = _state([[1.0], [2.0]], [10.0, 0.0], [-1.0])
+    result = _result_from_observation(state)
+    # Default criterion still prefers the feasible row by constraints.
+    np.testing.assert_array_equal(result.best()[1], [2.0])
+    relaxed = SingleObjectiveComparator(
+        direction=-1.0, constraint_rule=IgnoreViolation()
+    )
+    np.testing.assert_array_equal(result.best(relaxed)[1], [1.0])
+    # FeasibilityFirst with a wide tolerance puts both rows in tier zero.
+    tolerant = SingleObjectiveComparator(
+        direction=-1.0, constraint_rule=FeasibilityFirst(eps_cv=20.0)
+    )
+    np.testing.assert_array_equal(result.best(tolerant)[1], [1.0])
+    strict = SingleObjectiveComparator(
+        direction=-1.0, constraint_rule=FeasibilityFirst(eps_cv=0.0)
+    )
+    np.testing.assert_array_equal(result.best(strict)[1], [2.0])
 
 
 def test_invalid_criterion_is_rejected():

@@ -48,7 +48,7 @@ direction、目的ごとの重み、参照点がProblemの目的数と一致し�
 
 `Comparator`の基底クラスが`sort_population`と`compare_population`を実装します。集団ごとに`constraint_rule`子コンポーネントを1回適用して`(tier, values)`をキャッシュし、段ごとに`order`で並べ、同じ段の行を`compare`で比較します。
 
-- **`__init__(weights, eps_cv, eps_obj, direction=None, constraint_rule=None)`**: `weights`/`eps_cv`/`eps_obj`/`direction`と規則を保持します。`constraint_rule`を省くと`FeasibilityFirst()`を作ります
+- **`__init__(weights, eps_obj, direction=None, constraint_rule=None)`**: `weights`/`eps_obj`/`direction`と規則を保持します。`constraint_rule`を省くと`FeasibilityFirst()`を作ります
 - **`sort_population(population) -> np.ndarray`**: 個体群全体を最良から最悪へ並べます
 - **`compare_population(population, idx_a, idx_b) -> int`**: 個体群内の2行を比較します（`-1`: aがより良い、`1`: bがより良い、`0`: 同等）
 - **`order(group) -> np.ndarray`**: 1つの段の`group`を最良から最悪へ並べます。`group.f`に規則が返した比較値が入ります
@@ -57,7 +57,7 @@ direction、目的ごとの重み、参照点がProblemの目的数と一致し�
 1行だけの段では`order`を呼びません。`get_required_attrs`で宣言した列をgroupで計算した場合は、元の集団へ書き戻します。`order`だけを実装した自作comparatorはどの規則でも動きます。自作規則は`apply(population)`で`(tier, values)`を返すだけで、先頭`n_obj`列より右の列は小さいほど良い値です。
 
 `__init__`が抽象メソッドである点は、他のコンポーネントと異なります。
-独自の`Comparator`を実装するサブクラスは、必ず`super().__init__(weights, eps_cv, eps_obj, direction=..., constraint_rule=...)`を呼び出さなければなりません。
+独自の`Comparator`を実装するサブクラスは、必ず`super().__init__(weights, eps_obj, direction=..., constraint_rule=...)`を呼び出さなければなりません。
 
 また、選択をまたいで永続化すべきpopulation相対的なランキング状態のために、3つの具象メソッドを提供します。
 `get_required_attrs`と`prepare_population`は既定で空/no-opですが、`rank_population`はこの2つを組み合わせるものであり、それ自体はno-opではありません。
@@ -87,13 +87,9 @@ direction、目的ごとの重み、参照点がProblemの目的数と一致し�
 `WeightedSumComparator(direction, *, eps_cv=0.0, eps_obj=1e-6)`は`direction`が必須で、省略すると`TypeError`になります。
 このクラスに限り、渡した`direction`がそのままスカラー化の重みとして使われます（`score = f @ direction`）。
 符号だけでなく大きさも重みとして機能するため、[Problem](problem.md)で述べた「`direction`は符号のみ、重みの大きさは別の概念」という一般的な役割分担とは異なる、このクラス固有の扱いです。
-組み込みのcomparatorは`eps_cv`の既定値を`0.0`にしており、`Problem`と`ParetoArchive`と同じ既定です。
-そのため`cv == 0`が実行可能を表します。
-`Optimizer`の実行中は毎世代`handler.feasibility_threshold`が`eps_cv`に書き写されます。
-`EpsilonConstraintHandler`はこの仕組みで探索だけを緩和し、報告される実行可能性は変えません。
-comparatorのコンストラクタで指定した`eps_cv`は実行準備時と各世代終了時に上書きされるため、実行中の比較には使われません。
+緩和の許容幅`eps_cv`は制約規則が持ちます。`FeasibilityFirst(eps_cv=0.0)`の既定は`0.0`なので、`cv == 0`が実行可能を表します。`EpsilonSchedule`は毎世代`comparator.constraint_rule.eps_cv`を書き込み、その規則は`eps_cv`を宣言している必要があります。`Problem(eps_cv=...)`は削除されるまで既定の規則へ値を渡します。規則が段と比較値を決めるため、規則の引数を変えると比較器のキャッシュの鍵も変わります。
 
-`ParetoComparator(direction=None, *, eps_cv=0.0, eps_obj=1e-6, sorter=non_dominated_sort, dominator=None)`は、支配関係のみで個体群をランク付けします。
+`ParetoComparator(direction=None, *, eps_obj=1e-6, sorter=non_dominated_sort, dominator=None, constraint_rule=None)`は、各段の中で支配関係のみにより個体群をランク付けします。
 `NSGA2Comparator`/`HypervolumeComparator`/`NSGA3Comparator`/`RNSGA2Comparator`/`EpsilonDominanceComparator`の共通基底であり、具象クラスとして単独でも使えます。
 `dominator`引数は[Dominator](dominance.md)、`sorter`引数は[NonDominatedSorter](nondominated_sorting.md)を注入する差し替え点で、互いに独立した軸です。
 `NSGA2Comparator`は、`ParetoComparator`に混雑度距離による副次的な順位付けを加えます。
@@ -142,7 +138,6 @@ class ReversedObjectiveComparator(Comparator):
     def __init__(self, direction=None, *, eps_obj=1e-6, constraint_rule=None):
         super().__init__(
             np.empty(0),
-            0.0,
             eps_obj,
             direction=direction,
             constraint_rule=constraint_rule,

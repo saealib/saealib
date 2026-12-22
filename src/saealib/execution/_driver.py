@@ -1777,6 +1777,19 @@ class _Runtime:
                 f"a controller needs a callable decide(observation), not "
                 f"{type(controller).__name__}"
             )
+        from saealib.component.parameters import settable_parameters
+        from saealib.controllers import EpsilonSchedule
+
+        if isinstance(controller, EpsilonSchedule):
+            rule_position = Position.parse("comparator.constraint_rule")
+            rule = self.tree.get(rule_position)
+            if rule is None or "eps_cv" not in settable_parameters(type(rule)):
+                name = type(rule).__name__ if rule is not None else "no rule"
+                raise ConfigurationError(
+                    "EpsilonSchedule writes eps_cv on comparator.constraint_rule, "
+                    f"but the rule at {rule_position} ({name}) does not declare "
+                    "eps_cv"
+                )
         self._controllers.append(controller)
 
     def _defer_sigint(self) -> _SigintDeferral:

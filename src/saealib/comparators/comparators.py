@@ -66,8 +66,11 @@ def _is_framework_default_comparator(component: Any) -> bool:
 
 
 def _mark_framework_default_comparator(component: Any) -> None:
-    """Mark a comparator component as chosen by the framework."""
+    """Mark a comparator component and its rule as chosen by the framework."""
     setattr(component, _FRAMEWORK_DEFAULT_MARK, True)
+    rule = getattr(component, "constraint_rule", None)
+    if rule is not None:
+        setattr(rule, _FRAMEWORK_DEFAULT_MARK, True)
 
 
 def _cache_key(key: tuple) -> tuple | None:
@@ -153,8 +156,6 @@ class Comparator(Component, ABC):
     ----------
     weights : np.ndarray
         Weights or direction values for objectives. shape = (n_obj, )
-    eps_cv : float
-        Constraint-violation feasibility threshold used by the rule.
     eps_obj : float
         Epsilon for objective value equality comparison.
     direction : np.ndarray or None
@@ -178,24 +179,21 @@ class Comparator(Component, ABC):
         if added:
             self.__dict__["_written_parameters"] = (*recorded, *added)
 
-    @updates("eps_cv", "eps_obj")
-    def _retune(self, eps_cv: float, eps_obj: float) -> None:
-        """Write both tolerances onto this comparator."""
-        self.eps_cv = float(eps_cv)
+    @updates("eps_obj")
+    def _retune(self, eps_obj: float) -> None:
+        """Write the objective tolerance onto this comparator."""
         self.eps_obj = float(eps_obj)
 
     @abstractmethod
     def __init__(
         self,
         weights: np.ndarray,
-        eps_cv: float,
         eps_obj: float,
         direction: np.ndarray | None = None,
         *,
         constraint_rule: ConstraintRule | None = None,
     ):
         self.weights = weights
-        self.eps_cv = eps_cv
         self.eps_obj = eps_obj
         self.direction = direction
         self.constraint_rule = (
@@ -208,7 +206,6 @@ class Comparator(Component, ABC):
             type(self).__name__,
             _direction_key(self.direction),
             _weights_key(self.weights),
-            float(self.eps_cv),
             float(self.eps_obj),
             self.constraint_rule._criterion_key(),
         )
@@ -661,7 +658,6 @@ class SingleObjectiveComparator(Comparator):
         self,
         direction: float | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
         constraint_rule: ConstraintRule | None = None,
     ):
@@ -669,7 +665,6 @@ class SingleObjectiveComparator(Comparator):
         weights = direction_arr if direction_arr is not None else np.empty(0)
         super().__init__(
             weights,
-            eps_cv,
             eps_obj,
             direction=direction_arr,
             constraint_rule=constraint_rule,
@@ -718,7 +713,6 @@ class WeightedSumComparator(Comparator):
         self,
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
         constraint_rule: ConstraintRule | None = None,
     ):
@@ -729,7 +723,6 @@ class WeightedSumComparator(Comparator):
         _dir = np.asarray(direction, dtype=float)
         super().__init__(
             _dir,
-            eps_cv,
             eps_obj,
             direction=_dir,
             constraint_rule=constraint_rule,
@@ -768,7 +761,6 @@ class ParetoComparator(Comparator):
         self,
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
         sorter: NonDominatedSorter = non_dominated_sort,
         dominator: Dominator | None = None,
@@ -779,7 +771,6 @@ class ParetoComparator(Comparator):
         )
         super().__init__(
             np.empty(0),
-            eps_cv,
             eps_obj,
             direction=direction_arr,
             constraint_rule=constraint_rule,
@@ -835,7 +826,6 @@ class NSGA2Comparator(ParetoComparator):
         self,
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
         sorter: NonDominatedSorter = non_dominated_sort,
         dominator: Dominator | None = None,
@@ -843,7 +833,6 @@ class NSGA2Comparator(ParetoComparator):
     ):
         super().__init__(
             direction,
-            eps_cv=eps_cv,
             eps_obj=eps_obj,
             sorter=sorter,
             dominator=dominator,
@@ -893,7 +882,6 @@ class SPEA2Comparator(Comparator):
         self,
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
         dominator: Dominator | None = None,
         constraint_rule: ConstraintRule | None = None,
@@ -903,7 +891,6 @@ class SPEA2Comparator(Comparator):
         )
         super().__init__(
             np.empty(0),
-            eps_cv,
             eps_obj,
             direction=direction_arr,
             constraint_rule=constraint_rule,
@@ -1047,7 +1034,6 @@ class HypervolumeComparator(ParetoComparator):
         self,
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
         reference_point: np.ndarray | None = None,
         margin: float = 0.1,
@@ -1058,7 +1044,6 @@ class HypervolumeComparator(ParetoComparator):
     ):
         super().__init__(
             direction,
-            eps_cv=eps_cv,
             eps_obj=eps_obj,
             sorter=sorter,
             dominator=dominator,
@@ -1159,14 +1144,12 @@ class EpsilonDominanceComparator(ParetoComparator):
         mode: str = "additive",
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
         sorter: NonDominatedSorter = non_dominated_sort,
         constraint_rule: ConstraintRule | None = None,
     ):
         super().__init__(
             direction,
-            eps_cv=eps_cv,
             eps_obj=eps_obj,
             sorter=sorter,
             dominator=EpsilonDominator(eps, mode),
@@ -1266,7 +1249,6 @@ class NSGA3Comparator(ParetoComparator):
         reference_points: np.ndarray,
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
         sorter: NonDominatedSorter = non_dominated_sort,
         dominator: Dominator | None = None,
@@ -1275,7 +1257,6 @@ class NSGA3Comparator(ParetoComparator):
     ) -> None:
         super().__init__(
             direction,
-            eps_cv=eps_cv,
             eps_obj=eps_obj,
             sorter=sorter,
             dominator=dominator,
@@ -1368,7 +1349,6 @@ class RNSGA2Comparator(ParetoComparator):
         epsilon: float = 0.001,
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
         sorter: NonDominatedSorter = non_dominated_sort,
         dominator: Dominator | None = None,
@@ -1376,7 +1356,6 @@ class RNSGA2Comparator(ParetoComparator):
     ) -> None:
         super().__init__(
             direction,
-            eps_cv=eps_cv,
             eps_obj=eps_obj,
             sorter=sorter,
             dominator=dominator,
@@ -1493,7 +1472,6 @@ def default_comparator(
     n_obj: int,
     direction: np.ndarray | None,
     *,
-    eps_cv: float = 0.0,
     eps_obj: float = 1e-6,
     constraint_rule: ConstraintRule | None = None,
 ) -> Comparator:
@@ -1501,13 +1479,11 @@ def default_comparator(
     if n_obj == 1:
         return SingleObjectiveComparator(
             direction=None if direction is None else direction[0],
-            eps_cv=eps_cv,
             eps_obj=eps_obj,
             constraint_rule=constraint_rule,
         )
     return NSGA2Comparator(
         direction=direction,
-        eps_cv=eps_cv,
         eps_obj=eps_obj,
         constraint_rule=constraint_rule,
     )

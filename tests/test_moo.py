@@ -869,6 +869,34 @@ class TestComparatorDefaultRankingHooks:
         sorted_direct = comparator.sort_population(population)
         assert np.array_equal(ranked, sorted_direct)
 
+    def test_comparator_has_no_eps_cv_argument_or_attribute(self) -> None:
+        import inspect
+
+        for cls in (
+            SingleObjectiveComparator,
+            WeightedSumComparator,
+            ParetoComparator,
+            NSGA2Comparator,
+            SPEA2Comparator,
+            HypervolumeComparator,
+            EpsilonDominanceComparator,
+        ):
+            assert "eps_cv" not in inspect.signature(cls).parameters
+        comparator = SingleObjectiveComparator()
+        assert not hasattr(comparator, "eps_cv")
+        with pytest.raises(TypeError):
+            SingleObjectiveComparator(eps_cv=0.5)  # type: ignore[call-arg]
+
+    def test_feasibility_first_rule_tolerance_moves_with_its_parameter(self) -> None:
+        from saealib.comparators import FeasibilityFirst
+
+        rule = FeasibilityFirst(eps_cv=0.0)
+        comp = SingleObjectiveComparator(direction=-1.0, constraint_rule=rule)
+        pop = _make_pop(np.array([[0.1], [1.0]]), np.array([0.4, 0.0]))
+        assert comp.sort_population(pop).tolist() == [1, 0]
+        rule.set_params(eps_cv=0.5)
+        assert comp.sort_population(pop).tolist() == [0, 1]
+
 
 class TestComparatorRuleBase:
     def test_value_only_compare_is_gone(self) -> None:
@@ -882,7 +910,6 @@ class TestComparatorRuleBase:
             def __init__(self, direction=None, *, constraint_rule=None):
                 super().__init__(
                     np.empty(0),
-                    0.0,
                     1e-6,
                     direction=direction,
                     constraint_rule=constraint_rule,
@@ -3313,7 +3340,7 @@ class TestComparatorCacheCriterionKeys:
         comp = NSGA2Comparator()
         order1 = comp.sort_population(pop)
         assert list(order1) == [1, 2, 0]
-        comp.eps_cv = 1.0
+        comp.constraint_rule.eps_cv = 1.0
         order2 = comp.sort_population(pop)
         assert order1 is not order2
         assert list(order2) == [0, 1, 2]
@@ -3328,12 +3355,16 @@ class TestComparatorCacheCriterionKeys:
         )
         order1 = comparator.sort_population(pop)
         assert list(order1) == [1, 0]
-        comparator.eps_cv = 1.0
+        comparator.constraint_rule.eps_cv = 1.0
         order2 = comparator.sort_population(pop)
         assert order2 is not order1
         assert list(order2) == [0, 1]
+        from saealib.comparators import FeasibilityFirst
+
         cold = DecompositionComparator(
-            TchebycheffDecomposition(), np.array([0.5, 0.5]), eps_cv=1.0
+            TchebycheffDecomposition(),
+            np.array([0.5, 0.5]),
+            constraint_rule=FeasibilityFirst(eps_cv=1.0),
         ).sort_population(_make_pop(f, cv))
         assert np.array_equal(order2, cold)
 
@@ -3434,9 +3465,11 @@ class TestComparatorCacheCriterionKeys:
         c1.prepare_population(pop)
         assert list(c1.sort_population(pop)) == [1, 0]
 
-        c2 = SPEA2Comparator(eps_cv=1.0)
+        from saealib.comparators import FeasibilityFirst
+
+        c2 = SPEA2Comparator(constraint_rule=FeasibilityFirst(eps_cv=1.0))
         order2 = c2.sort_population(pop)
-        cold = SPEA2Comparator(eps_cv=1.0)
+        cold = SPEA2Comparator(constraint_rule=FeasibilityFirst(eps_cv=1.0))
         cold.prepare_population(_make_pop(f, cv))
         assert list(order2) == [0, 1]
         assert np.array_equal(order2, cold.sort_population(pop))
@@ -3446,10 +3479,12 @@ class TestComparatorCacheCriterionKeys:
         f = np.array([[0.0, 0.0], [1.0, 1.0]])
         cv = np.array([0.5, 0.0])
         pop = _make_pop(f, cv)
-        comp = SPEA2Comparator()
+        from saealib.comparators import FeasibilityFirst
+
+        comp = SPEA2Comparator(constraint_rule=FeasibilityFirst(eps_cv=0.0))
         order1 = comp.sort_population(pop)
         assert list(order1) == [1, 0]
-        comp.eps_cv = 1.0
+        comp.constraint_rule.eps_cv = 1.0
         order2 = comp.sort_population(pop)
         assert list(order2) == [0, 1]
 

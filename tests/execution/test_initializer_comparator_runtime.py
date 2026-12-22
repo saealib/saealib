@@ -803,7 +803,7 @@ def test_a_tolerance_change_before_step_zero_flips_the_adopted_order() -> None:
     )
     runtime = _runtime_configured(root, _minimize(), ScriptedEvaluator(), seed=91)
     try:
-        position = Position.parse("comparator")
+        position = Position.parse("comparator.constraint_rule")
         runtime.request(SetParameter(position, "eps_cv", 2.0))
         assert runtime.step() is StepStatus.ADVANCED
         adopted = runtime.optimization.published.population
@@ -811,7 +811,7 @@ def test_a_tolerance_change_before_step_zero_flips_the_adopted_order() -> None:
         assert adopted.get_array("f")[:2].tolist() == [[1.0], [2.0]]
         component = root.comparator
         assert component is not None
-        assert component.eps_cv == 2.0
+        assert component.constraint_rule.eps_cv == 2.0
         assert component.eps_obj == comparator.eps_obj
     finally:
         runtime.close()
@@ -833,10 +833,10 @@ def test_a_one_sided_tolerance_write_keeps_the_other_tolerance() -> None:
         assert component.rank_population(population).tolist() == [1, 0]
         component.set_params(eps_obj=0.5)
         assert component.eps_obj == 0.5
-        assert component.eps_cv == 0.0
+        assert component.constraint_rule.eps_cv == 0.0
         assert _compare_pair(component, np.array([1.0]), np.array([1.4])) == 0
-        component.set_params(eps_cv=2.0)
-        assert component.eps_cv == 2.0
+        component.constraint_rule.set_params(eps_cv=2.0)
+        assert component.constraint_rule.eps_cv == 2.0
         assert component.eps_obj == 0.5
         assert _compare_pair(component, np.array([1.0]), np.array([1.4])) == 0
         assert _compare_pair(component, np.array([1.0]), np.array([0.6])) == 0
@@ -873,7 +873,7 @@ def test_a_nsga3_ranking_reuses_its_cache_and_follows_a_tolerance_change() -> No
         keys = list(population._cache)
         assert component.rank_population(population).tolist() == [1, 2, 3, 0]
         assert list(population._cache) == keys
-        component.set_params(eps_cv=1.0)
+        component.constraint_rule.set_params(eps_cv=1.0)
         assert component.rank_population(population).tolist() == [0, 1, 2, 3]
         assert set(population._cache) != set(keys)
     finally:
@@ -907,7 +907,7 @@ def test_the_default_comparator_uses_the_problem_tolerances(maximization: bool) 
     try:
         assert runtime.step() is StepStatus.ADVANCED
         component = runtime.optimization.root.comparator
-        assert component.eps_cv == 0.5
+        assert component.constraint_rule.eps_cv == 0.5
         assert component.eps_obj == 0.25
         assert _compare_pair(component, np.array([1.0]), np.array([1.2])) == 0
         assert _compare_pair(component, np.array([1.0]), np.array([1.3])) == (
@@ -1113,9 +1113,9 @@ def test_an_explicit_comparator_enters_the_run_as_its_own_copy(
         assert settings is not comparator
         assert settings.direction.tolist() == [1.0 if direction is not None else -1.0]
         comparator.direction = np.array([-1.0])
-        comparator.eps_cv = 9.0
+        comparator.constraint_rule.eps_cv = 9.0
         assert settings.direction.tolist() == [1.0 if direction is not None else -1.0]
-        assert component.eps_cv == 0.0
+        assert component.constraint_rule.eps_cv == 0.0
         assert comparator.direction.tolist() == [-1.0]
         assert runtime.step() is StepStatus.ADVANCED
         assert (

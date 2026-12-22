@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib.component.base import Component
+from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ConfigurationError
 
 if TYPE_CHECKING:
@@ -134,13 +135,24 @@ class ConstraintRule(Component):
             self.__dict__["_written_parameters"] = (*recorded, *added)
 
 
+@runtime_parameters("eps_cv")
 class FeasibilityFirst(ConstraintRule):
-    """Compare feasible rows by their values first, then by violation."""
+    """Compare feasible rows by their values first, then by violation.
+
+    Parameters
+    ----------
+    eps_cv : float, optional
+        Violation tolerance: a row is feasible when ``cv <= eps_cv``.
+    """
+
+    def __init__(self, eps_cv: float = 0.0) -> None:
+        self.eps_cv = float(eps_cv)
 
     def apply(self, population: Population) -> tuple[np.ndarray, np.ndarray]:
         """Return the feasibility-first tier and objective values."""
-        comparator = _active_comparator()
-        eps_cv = 0.0 if comparator is None else float(comparator.eps_cv)
         cv = np.asarray(population.get_array("cv"), dtype=float)
         f = population.get_array("f")
-        return np.where(cv > eps_cv, cv, 0.0), f
+        return np.where(cv > self.eps_cv, cv, 0.0), f
+
+    def _criterion_key(self) -> tuple:
+        return (type(self).__name__, float(self.eps_cv))

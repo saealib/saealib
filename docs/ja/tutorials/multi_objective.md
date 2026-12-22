@@ -125,11 +125,14 @@ front_f = result.f
 最終結果にはParetoArchiveを直接読むのではなく`result.x`/`result.f`または`result.front()`を使います。
 
 ```python
-from saealib.comparators import ParetoComparator
+from saealib.comparators import FeasibilityFirst, ParetoComparator
 
 front_x, front_f = result.front()
 relaxed_x, relaxed_f = result.front(
-    ParetoComparator(direction=problem.direction, eps_cv=1e-3)
+    ParetoComparator(
+        direction=problem.direction,
+        constraint_rule=FeasibilityFirst(eps_cv=1e-3),
+    )
 )
 ```
 

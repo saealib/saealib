@@ -306,8 +306,6 @@ class DecompositionComparator(Comparator):
     direction : np.ndarray or None
         Per-objective optimization direction: ``+1`` = maximize,
         ``-1`` = minimize.  ``None`` means minimize all objectives.
-    eps_cv : float
-        Feasibility threshold for constraint violation, passed to the rule.
     eps_obj : float
         Score tolerance: differences smaller than this are treated as equal.
     constraint_rule : ConstraintRule or None
@@ -329,7 +327,6 @@ class DecompositionComparator(Comparator):
         ideal_point: np.ndarray | None = None,
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
         constraint_rule: ConstraintRule | None = None,
     ) -> None:
@@ -339,7 +336,6 @@ class DecompositionComparator(Comparator):
         )
         super().__init__(
             weights_arr,
-            eps_cv,
             eps_obj,
             direction=direction_arr,
             constraint_rule=constraint_rule,

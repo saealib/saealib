@@ -52,7 +52,7 @@ How to define them is covered in [Constrained Optimization](../../tutorials/cons
 **`eps_cv`**/**`eps_obj`**: Deprecated search-side tolerances.
 Feasibility is decided by the constraint definitions, not by `eps_cv`: a solution is feasible when every per-constraint violation is zero after its own tolerance, and `Result`, the history's `best_f` and `feasible_ratio`, training-set labels, and the Pareto archive all use that decision.
 Passing a value as `eps_cv` emits a `DeprecationWarning` recommending constraint tolerances or `EpsilonConstraintHandler`.
-The value is set as the default handler's search-time relaxation, and the runtime copies it to the comparator's `eps_cv` each generation.
+The value is set as the default handler's search-time relaxation and seeds the default comparator's `FeasibilityFirst` `eps_cv`.
 This widens the region the search treats as feasible, but does not change reported feasibility.
 Without it the default is `0.0`, which matches the constraint-based decision. Its concrete running value is `handler.feasibility_threshold`.
 `eps_obj` likewise only seeds the default comparator; pass the tolerance to the comparator you pass to `Optimizer(problem, comparator=...)` instead.

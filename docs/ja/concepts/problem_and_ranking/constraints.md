@@ -17,7 +17,7 @@ Ask            -> [repair(x, constraints, lb, ub)]
                -> evaluate f, g
                -> [compute_cv(constraints, x, g)]        -> cv
                -> [augment_objective(f, constraints, x, g)] -> f'
-Tell           -> Comparator(f', cv) with eps_cv = feasibility_threshold
+Tell           -> Comparator の constraint_rule による段と比較値
                   （探索中の緩和であり、報告される実行可能性は
                   制約ごとの違反量で決まる）
 Generation end -> [on_generation_end(gen, population)]
@@ -37,7 +37,7 @@ Generation end -> [on_generation_end(gen, population)]
 組み込み3種のハンドラはいずれもこのフックをオーバーライドしていないため、現状は将来の拡張点として空いています。
 
 **`feasibility_threshold`**（プロパティ）：既定`0.0`。
-この値は探索中の緩和であり、`Optimizer`実行中は毎世代`Comparator`の`eps_cv`へ書き写されます。報告される実行可能性を決めることはありません。
+この値は探索中の緩和です。非推奨の`Problem(eps_cv=...)`がある間は既定の`FeasibilityFirst`規則の初期値になり、実行中の値は`EpsilonSchedule`が`comparator.constraint_rule.eps_cv`へ書きます。報告される実行可能性を決めることはありません。
 
 **`on_generation_end(gen, population)`**：世代の終わりに呼ばれます。
 既定はno-opで、`EpsilonConstraintHandler`のようにε値を世代ごとに更新する内部状態を持つハンドラが使います。
@@ -113,7 +113,7 @@ class PenaltyHandler(ConstraintHandler):
 
 - [制約付き最適化](../../tutorials/constraints.md)：制約の定義と組み込みハンドラの基本的な使い方
 - [Problem](problem.md)：`handler`引数と`cv_aggregator`引数の渡し方
-- [Comparator](comparators.md)：`feasibility_threshold`が`eps_cv`として同期される先
+- [Comparator](comparators.md)：探索中の緩和を`constraint_rule`の`eps_cv`として持つ部品
 
 ## 参照
 

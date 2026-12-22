@@ -15,7 +15,11 @@ from saealib import (
     StaticToleranceHandler,
     linear_epsilon_schedule,
 )
-from saealib.comparators import NSGA2Comparator, SingleObjectiveComparator
+from saealib.comparators import (
+    FeasibilityFirst,
+    NSGA2Comparator,
+    SingleObjectiveComparator,
+)
 from saealib.decomposition import (
     DecompositionComparator,
     TchebycheffDecomposition,
@@ -201,7 +205,9 @@ def test_problem_eps_cv_is_deprecated_and_relaxes_search_only() -> None:
     assert _problem().eps_cv == pytest.approx(0.0)
     assert deprecated.eps_cv == pytest.approx(1e-3)
     assert deprecated.handler.feasibility_threshold == pytest.approx(1e-3)
-    assert deprecated.comparator.eps_cv == pytest.approx(1e-3)
+    deprecated_rule = deprecated.comparator.constraint_rule
+    assert isinstance(deprecated_rule, FeasibilityFirst)
+    assert deprecated_rule.eps_cv == pytest.approx(1e-3)
 
     g_rows = np.array([[0.0, 5e-5]])
     np.testing.assert_array_equal(
@@ -213,10 +219,10 @@ def test_comparator_archive_and_decomposition_share_one_default() -> None:
     decomposition = TchebycheffDecomposition()
     archive = ParetoArchive(_attrs(), 4, direction=np.array([-1.0]))
 
-    assert SingleObjectiveComparator().eps_cv == pytest.approx(0.0)
-    assert NSGA2Comparator().eps_cv == pytest.approx(0.0)
+    assert SingleObjectiveComparator().constraint_rule.eps_cv == pytest.approx(0.0)
+    assert NSGA2Comparator().constraint_rule.eps_cv == pytest.approx(0.0)
     comparator = DecompositionComparator(decomposition, np.array([0.5, 0.5]))
-    assert comparator.eps_cv == pytest.approx(0.0)
+    assert comparator.constraint_rule.eps_cv == pytest.approx(0.0)
     assert archive.eps_cv == pytest.approx(0.0)
     assert _problem().eps_cv == pytest.approx(0.0)
     assert StaticToleranceHandler().feasibility_threshold == pytest.approx(0.0)

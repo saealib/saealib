@@ -337,8 +337,8 @@ def _constraint_handler_diagnostics(problem: object) -> tuple[Diagnostic, ...]:
             message=(
                 f"{type(handler).__name__} overrides on_generation_end, so its "
                 "feasibility threshold moves during a run; the search-side "
-                "relaxation is the comparator's eps_cv, written by EpsilonSchedule "
-                "at the commit point, and does not follow it."
+                "relaxation is the comparator rule's eps_cv, written by "
+                "EpsilonSchedule at the commit point, and does not follow it."
             ),
             path=ContractPath(components=("optimizer", "problem")),
             resolutions=(

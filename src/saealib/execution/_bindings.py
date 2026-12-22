@@ -83,13 +83,13 @@ def _build_components_from_spec_static(
 
 def _default_comparator(problem: object) -> object:
     """Build the comparator chosen by the problem's objective count."""
-    from saealib.comparators import default_comparator
+    from saealib.comparators import FeasibilityFirst, default_comparator
 
     return default_comparator(
         int(getattr(problem, "n_obj")),
         getattr(problem, "direction", None),
-        eps_cv=float(getattr(problem, "eps_cv", 0.0)),
         eps_obj=float(getattr(problem, "eps_obj", 1e-6)),
+        constraint_rule=FeasibilityFirst(eps_cv=float(getattr(problem, "eps_cv", 0.0))),
     )
 
 
@@ -328,6 +328,25 @@ def _origin_record(
     return (name, origin.source, origin.reason, id(value))
 
 
+def _copy_written_rule_parameters(published: Any, placed: Any) -> None:
+    """Carry written rule parameters to a newly chosen comparator's rule."""
+    old_rule = getattr(published, "constraint_rule", None)
+    new_rule = getattr(placed, "constraint_rule", None)
+    if old_rule is None or new_rule is None:
+        return
+    written = getattr(old_rule, "_written_parameters", ())
+    if "eps_cv" not in written:
+        return
+    from saealib.component.parameters import settable_parameters
+
+    if "eps_cv" not in settable_parameters(type(new_rule)):
+        raise ConfigurationError(
+            f"{type(old_rule).__name__} wrote eps_cv on the comparator rule, "
+            f"but {type(new_rule).__name__} does not declare eps_cv"
+        )
+    new_rule.set_params(eps_cv=float(old_rule.eps_cv))
+
+
 def _ensure_comparator(component: Any, problem: Any) -> None:
     """Ensure an optimizer component carries a problem-ready Comparator."""
     from saealib.comparators.comparators import (
@@ -346,6 +365,9 @@ def _ensure_comparator(component: Any, problem: Any) -> None:
 
     def _with_direction(comparator: Any) -> Any:
         copied = copy(comparator)
+        rule = getattr(comparator, "constraint_rule", None)
+        if rule is not None:
+            copied.constraint_rule = deepcopy(rule)
         if getattr(copied, "direction", None) is None:
             direction = getattr(problem, "direction", None)
             if direction is not None:
@@ -362,6 +384,7 @@ def _ensure_comparator(component: Any, problem: Any) -> None:
         written = _written_comparator_parameters(published)
         if written:
             placed.set_params(**written)
+        _copy_written_rule_parameters(published, placed)
         if explicit is None:
             _mark_framework_default_comparator(placed)
         component.comparator = placed

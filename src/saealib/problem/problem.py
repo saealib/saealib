@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from saealib.space import SearchSpace
 
 from saealib._deprecation import warn_deprecated
-from saealib.comparators import Comparator, default_comparator
+from saealib.comparators import Comparator, FeasibilityFirst, default_comparator
 from saealib.exceptions import ValidationError
 from saealib.problem.constraint import (
     ConstraintHandler,
@@ -105,9 +105,9 @@ class Problem:
         ``handler``/``comparator``. A run treats ``cv <= eps_cv`` as feasible
         when it ranks solutions, and reported feasibility never uses this
         value. Mutating this attribute afterwards has no runtime effect; the
-        running relaxation is the run comparator's ``eps_cv``, which run
-        preparation seeds from ``handler.feasibility_threshold`` and
-        ``EpsilonSchedule`` writes at every commit point. Default: 0.0.
+        running relaxation is the comparator rule's ``eps_cv``, seeded from
+        this value and written by ``EpsilonSchedule`` at every commit point.
+        Default: 0.0.
     cv_aggregator : callable or None
         Aggregation that turns raw constraint values into ``cv``. When set,
         it replaces ``handler.compute_cv``. The default is
@@ -328,7 +328,10 @@ class Problem:
             self.comparator = comparator
         else:
             self.comparator = default_comparator(
-                n_obj, direction, eps_cv=eps_cv, eps_obj=eps_obj
+                n_obj,
+                direction,
+                eps_obj=eps_obj,
+                constraint_rule=FeasibilityFirst(eps_cv=eps_cv),
             )
         source = _unwrap_problem(source)
         if source is not None and not isinstance(source, Problem):

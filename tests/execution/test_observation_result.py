@@ -19,7 +19,11 @@ from saealib import (
     max_gen,
 )
 from saealib.callback import InitialEvaluationStartEvent
-from saealib.comparators import ParetoComparator, WeightedSumComparator
+from saealib.comparators import (
+    FeasibilityFirst,
+    ParetoComparator,
+    WeightedSumComparator,
+)
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 from saealib.execution.history import History
@@ -247,7 +251,10 @@ def test_result_from_observation_matches_expected_values(case) -> None:
 
     criteria = [
         None,
-        ParetoComparator(direction=problem.direction.copy(), eps_cv=0.5),
+        ParetoComparator(
+            direction=problem.direction.copy(),
+            constraint_rule=FeasibilityFirst(eps_cv=0.5),
+        ),
         WeightedSumComparator(direction=problem.direction.copy()),
     ]
     for criterion in criteria:

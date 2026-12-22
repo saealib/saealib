@@ -48,7 +48,7 @@ Islands each keep their own comparator: the default is created per `Optimizer`, 
 
 `Comparator` implements `sort_population` and `compare_population` in the base class by applying its `constraint_rule` child once per population, caching the `(tier, values)` result, then ordering each tier with `order` and comparing rows of one tier with `compare`.
 
-- **`__init__(weights, eps_cv, eps_obj, direction=None, constraint_rule=None)`**: holds `weights`/`eps_cv`/`eps_obj`/`direction` and the rule; omitting `constraint_rule` creates `FeasibilityFirst()`
+- **`__init__(weights, eps_obj, direction=None, constraint_rule=None)`**: holds `weights`/`eps_obj`/`direction` and the rule; omitting `constraint_rule` creates `FeasibilityFirst()`
 - **`sort_population(population) -> np.ndarray`**: returns the whole population from best to worst
 - **`compare_population(population, idx_a, idx_b) -> int`**: compares two rows of the population (`-1`: a is better, `1`: b is better, `0`: equal)
 - **`order(group) -> np.ndarray`**: returns the rows of one-tier `group` from best to worst; `group.f` holds the values from the rule
@@ -57,7 +57,7 @@ Islands each keep their own comparator: the default is created per `Optimizer`, 
 A one-row tier does not call `order`. Columns declared by `get_required_attrs` that are computed on a group are written back to the ranked population. A custom comparator that only implements `order` works with every rule; a custom rule only needs `apply(population)` returning `(tier, values)`, with any columns after the first `n_obj` smaller-better.
 
 Having `__init__` be an abstract method is different from other components.
-Subclasses implementing a custom `Comparator` must always call `super().__init__(weights, eps_cv, eps_obj, direction=..., constraint_rule=...)`.
+Subclasses implementing a custom `Comparator` must always call `super().__init__(weights, eps_obj, direction=..., constraint_rule=...)`.
 
 It also provides three concrete methods for population-relative ranking state that must persist across selections rather than being derived fresh from `f`/`cv` each time.
 `get_required_attrs` and `prepare_population` have an empty/no-op default; `rank_population` composes the other two and is not itself a no-op:
@@ -83,19 +83,15 @@ A `Comparator` that derives its full ranking from the population currently being
 | `NSGA3Comparator` | Niche preservation via reference points {cite}`deb2014nsga3` |
 | `RNSGA2Comparator` | Preference guidance via user-specified reference points {cite}`deb2006rnsga2` |
 
-`SingleObjectiveComparator(direction=None, *, eps_cv=0.0, eps_obj=1e-6)` allows `direction` to be omitted, in which case it's treated as minimization.
+`SingleObjectiveComparator(direction=None, *, eps_obj=1e-6, constraint_rule=None)` allows `direction` to be omitted, in which case it's treated as minimization. Omitting `constraint_rule` creates `FeasibilityFirst()`.
 
-`WeightedSumComparator(direction, *, eps_cv=0.0, eps_obj=1e-6)` requires `direction`; omitting it raises `TypeError`.
+`WeightedSumComparator(direction, *, eps_obj=1e-6, constraint_rule=None)` requires `direction`; omitting it raises `TypeError`.
 This class is the sole exception where the passed `direction` is used directly as the scalarization weights (`score = f @ direction`).
 Not just the sign but also the magnitude functions as a weight, which is a treatment specific to this class, different from the general role split described in [Problem](problem.md) where "`direction` is sign only, and weight magnitude is a separate concept."
 
-All built-in comparators default `eps_cv` to `0.0`, the same default as `Problem` and `ParetoArchive`.
-Thus `cv == 0` marks a feasible solution.
-During an `Optimizer` run, `handler.feasibility_threshold` is copied onto `eps_cv` at preparation and at the end of every generation.
-`EpsilonConstraintHandler` uses this mechanism to relax the search without changing reported feasibility.
-A comparator's constructor `eps_cv` value is overwritten at preparation and at the end of every generation, so it is not used for comparisons during a run.
+The relaxation tolerance `eps_cv` belongs to the constraint rule: `FeasibilityFirst(eps_cv=0.0)` defaults to `0.0`, so `cv == 0` marks a feasible solution. `EpsilonSchedule` writes `comparator.constraint_rule.eps_cv` at every commit point, and that rule must declare `eps_cv`. `Problem(eps_cv=...)` still seeds the default rule until it is removed. A rule decides the tiers and values, so changing its parameters changes the comparator's cache key.
 
-`ParetoComparator(direction=None, *, eps_cv=0.0, eps_obj=1e-6, sorter=non_dominated_sort, dominator=None)` ranks the population by dominance relation alone.
+`ParetoComparator(direction=None, *, eps_obj=1e-6, sorter=non_dominated_sort, dominator=None, constraint_rule=None)` ranks the population by dominance relation alone inside each rule tier.
 It's the common base of `NSGA2Comparator`/`HypervolumeComparator`/`NSGA3Comparator`/`RNSGA2Comparator`/`EpsilonDominanceComparator`, and can also be used standalone as a concrete class.
 The `dominator` argument injects a [Dominator](dominance.md) and the `sorter` argument injects a [NonDominatedSorter](nondominated_sorting.md) — independent swap points from each other.
 
@@ -151,7 +147,6 @@ class ReversedObjectiveComparator(Comparator):
     def __init__(self, direction=None, *, eps_obj=1e-6, constraint_rule=None):
         super().__init__(
             np.empty(0),
-            0.0,
             eps_obj,
             direction=direction,
             constraint_rule=constraint_rule,

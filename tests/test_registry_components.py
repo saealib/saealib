@@ -197,5 +197,5 @@ class TestNSGA3ComparatorRoundTrip:
         np.testing.assert_array_equal(rebuilt.reference_points, reference_points)
         assert rebuilt.seed == 3
         assert isinstance(rebuilt.dominator, ParetoDominator)
-        assert rebuilt.eps_cv == original.eps_cv
+        assert rebuilt.constraint_rule.eps_cv == original.constraint_rule.eps_cv
         assert rebuilt.eps_obj == original.eps_obj

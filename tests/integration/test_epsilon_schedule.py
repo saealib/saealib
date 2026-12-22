@@ -28,7 +28,8 @@ from saealib.callback import (
     GenerationEndEvent,
     GenerationStartEvent,
 )
-from saealib.exceptions import ReplacementRejectedError
+from saealib.comparators import ConstraintRule, FeasibilityFirst
+from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.registry import build, to_spec
 
 
@@ -46,7 +47,9 @@ class _RecordingComparator(SingleObjectiveComparator):
         self.selections: list[float] = []
 
     def sort_population(self, population: Any) -> Any:
-        self.selections.append(round(float(self.eps_cv), 9))
+        rule = self.constraint_rule
+        assert isinstance(rule, FeasibilityFirst)
+        self.selections.append(round(float(rule.eps_cv), 9))
         return super().sort_population(population)
 
 
@@ -115,7 +118,10 @@ def test_the_schedule_controller_writes_the_epsilon_of_the_step_start(
     runtime.callbacks.register(
         GenerationStartEvent,
         lambda event: observed.append(
-            (event.ctx.gen, round(float(event.ctx.comparator.eps_cv), 9))
+            (
+                event.ctx.gen,
+                round(float(event.ctx.comparator.constraint_rule.eps_cv), 9),
+            )
         ),
     )
     runtime.add_controller(EpsilonSchedule(_SCHEDULE))
@@ -165,7 +171,7 @@ def test_the_epsilon_write_publishes_nothing() -> None:
     runtime.add_controller(EpsilonSchedule(_SCHEDULE))
     try:
         final = runtime.run()
-        epsilon = runtime.optimizer.comparator.eps_cv
+        epsilon = runtime.optimizer.comparator.constraint_rule.eps_cv
     finally:
         runtime.close()
 
@@ -179,7 +185,7 @@ def test_the_schedule_controller_reaches_the_comparator_only() -> None:
     runtime.callbacks.register(
         GenerationStartEvent,
         lambda event: observed.append(
-            (event.ctx.gen, float(event.ctx.comparator.eps_cv))
+            (event.ctx.gen, float(event.ctx.comparator.constraint_rule.eps_cv))
         ),
     )
     runtime.add_controller(EpsilonSchedule(_SCHEDULE))
@@ -215,7 +221,10 @@ def test_every_selection_uses_the_schedule_of_its_generation(
     runtime.callbacks.register(
         GenerationStartEvent,
         lambda event: starts.append(
-            (event.ctx.gen, round(float(event.ctx.comparator.eps_cv), 9))
+            (
+                event.ctx.gen,
+                round(float(event.ctx.comparator.constraint_rule.eps_cv), 9),
+            )
         ),
     )
     runtime.add_controller(EpsilonSchedule(_SCHEDULE))
@@ -253,7 +262,7 @@ def test_replacing_the_comparator_follows_the_running_schedule(
             thresholds.append(
                 (
                     event.ctx.gen,
-                    float(event.ctx.comparator.eps_cv),
+                    float(event.ctx.comparator.constraint_rule.eps_cv),
                     float(schedule(event.ctx.gen)),
                 )
             )
@@ -272,7 +281,7 @@ def test_replacing_the_comparator_follows_the_running_schedule(
     try:
         final = runtime.run()
         comparator = runtime.optimizer.comparator
-        epsilon = float(comparator.eps_cv)
+        epsilon = float(comparator.constraint_rule.eps_cv)
         settings = type(comparator)
     finally:
         runtime.close()
@@ -293,15 +302,48 @@ def test_a_rejected_commit_keeps_the_published_comparator_epsilon() -> None:
     try:
         runtime.step()
         before_comparator = runtime.optimizer.comparator
-        before = float(before_comparator.eps_cv)
+        before = float(before_comparator.constraint_rule.eps_cv)
         version = runtime._runtime.configuration_version
         fe = runtime._runtime.optimization.observation.fe
         runtime.request(ReplaceComponent("comparator", runtime.optimizer.initializer))
         with pytest.raises(ReplacementRejectedError):
             runtime.step()
         assert runtime.optimizer.comparator is before_comparator
-        assert float(runtime.optimizer.comparator.eps_cv) == pytest.approx(before)
+        assert float(
+            runtime.optimizer.comparator.constraint_rule.eps_cv
+        ) == pytest.approx(before)
         assert runtime._runtime.configuration_version == version
         assert runtime._runtime.optimization.observation.fe == fe
     finally:
         runtime.close()
+
+
+def test_epsilon_schedule_refuses_a_rule_without_eps_cv_at_registration() -> None:
+    class NoRelaxation(ConstraintRule):
+        def apply(self, population):
+            cv = population.get_array("cv")
+            return np.where(cv > 0.0, cv, 0.0), population.get_array("f")
+
+    problem = _problem()
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(),
+        initializer=LHSInitializer(6, 4, 7),
+        termination=max_gen(2),
+        comparator=SingleObjectiveComparator(
+            direction=-1.0, constraint_rule=NoRelaxation()
+        ),
+    )
+    runtime = optimizer.create_runtime(seed=7)
+    try:
+        with pytest.raises(ConfigurationError, match="eps_cv"):
+            runtime.add_controller(EpsilonSchedule(_SCHEDULE))
+    finally:
+        runtime.close()
+
+
+def test_feasibility_first_round_trips_with_its_eps_cv() -> None:
+    rule = FeasibilityFirst(eps_cv=0.25)
+    rebuilt = build(to_spec(rule))
+    assert isinstance(rebuilt, FeasibilityFirst)
+    assert rebuilt.eps_cv == pytest.approx(0.25)

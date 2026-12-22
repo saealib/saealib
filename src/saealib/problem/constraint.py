@@ -404,8 +404,8 @@ class ConstraintHandler(Component):
     def feasibility_threshold(self) -> float:
         """Return this handler's own current search-time relaxation.
 
-        A run reads it at preparation to seed the comparator's ``eps_cv``; the
-        running relaxation afterwards is the comparator's value, which
+        A run reads it at preparation to seed the comparator rule's ``eps_cv``;
+        the running relaxation afterwards is the rule's value, which
         ``EpsilonSchedule`` writes at every commit point.
         """
         return 0.0
@@ -491,7 +491,7 @@ class StaticToleranceHandler(ConstraintHandler):
     eps_cv : float, optional
         Search-time feasibility relaxation returned by
         :attr:`feasibility_threshold`, which run preparation writes onto the
-        comparator. The
+        comparator's constraint rule. The
         default of 0.0 treats a solution as feasible only when
         :func:`sum_violation` is zero, which matches the per-constraint
         feasibility decision.
@@ -604,8 +604,8 @@ class EpsilonConstraintHandler(ConstraintHandler):
     def feasibility_threshold(self) -> float:
         """Return this handler's own current ε.
 
-        A run reads it at preparation to seed the comparator's ``eps_cv``.  The
-        running relaxation afterwards is the comparator's value, scheduled by
+        A run reads it at preparation to seed the comparator rule's ``eps_cv``.
+        The running relaxation afterwards is the rule's value, scheduled by
         ``EpsilonSchedule``; the handler keeps updating its own ε for its
         violation aggregation and for a later preparation.
         """

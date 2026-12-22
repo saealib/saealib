@@ -4896,17 +4896,12 @@ def _split_plan(plan: EvaluationPlan, chunks: int) -> EvaluationPlan:
         and not isinstance(raw_cost, bool)
         else float(rows)
     )
-    allocated = 0.0
     parts: list[PlannedEvaluation] = []
     chunks_of_ids = np.array_split(
         np.asarray(request.candidate_ids, dtype=np.int64), chunks
     )
-    for index, ids in enumerate(chunks_of_ids):
-        if index == len(chunks_of_ids) - 1:
-            cost = total_cost - allocated
-        else:
-            cost = total_cost * len(ids) / rows
-        allocated += cost
+    for ids in chunks_of_ids:
+        cost = total_cost * len(ids) / rows
         metadata = dict(request.metadata)
         metadata["estimated_cost"] = float(cost)
         parts.append(

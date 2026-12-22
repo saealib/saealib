@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import collections.abc
+import math
 import random
 from typing import Any, Literal
 
@@ -1802,6 +1803,29 @@ def test_a_reserved_row_split_apportions_cost_and_keeps_ids() -> None:
             np.concatenate([request.candidate_ids for request in requests]).tolist()
             == node.applied[-1]["ids"]
         )
+    finally:
+        runtime.close()
+
+
+def test_an_evenly_split_cost_keeps_every_part_within_the_reserved_limit() -> None:
+    def plan(strategy: Strategy, offspring: Population) -> EvaluationPlan:
+        ids = np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
+        return EvaluationPlan.of(ids, metadata={"estimated_cost": 1.0})
+
+    evaluator = ScriptedEvaluator()
+    node = Strategy(n=6, plan_factory=plan)
+    runtime = _make(
+        node, evaluator, seed=127, max_reserved_fe=2, max_reserved_cost=1 / 3
+    )
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        requests = list(evaluator.submitted)
+        assert [len(request.candidate_ids) for request in requests] == [2, 2, 2]
+        costs = [request.metadata["estimated_cost"] for request in requests]
+        assert costs == pytest.approx([1 / 3] * 3)
+        assert math.fsum(costs) == 1.0
+        assert node.applied[-1]["evaluated"] == [True] * 6
+        assert runtime.ledger.charged == 6
     finally:
         runtime.close()
 

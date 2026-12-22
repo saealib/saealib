@@ -59,6 +59,7 @@ from saealib.initializers import (
 )
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import InequalityConstraint, Problem
+from saealib.problem.constraint import StaticToleranceHandler
 from saealib.strategies.direct import DirectStrategy, SteadyStateStrategy
 from saealib.termination import max_fe, max_gen
 
@@ -1654,6 +1655,80 @@ def test_serial_retry_recomputes_only_the_failed_row() -> None:
         assert len(blocks) == 2
         assert np.asarray(blocks[1]).reshape(-1).tolist() == [int(first[1])]
         assert [event.status for event in events] == [EvaluationStatus.COMPLETED]
+    finally:
+        runtime.close()
+
+
+def test_vector_batch_row_failure_keeps_successes_and_retries_only_failed_row() -> None:
+    class Handler(StaticToleranceHandler):
+        def augment_objective(self, f, constraints, x, g):
+            visits.append(float(np.sum(np.asarray(x, dtype=float) ** 2)))
+            if len(visits) == 2:
+                raise ValueError("bad row")
+            return f
+
+    class VectorProblem(Problem):
+        def evaluate_batch(self, x):
+            charges.append(len(x))
+            values = np.sum(np.asarray(x, dtype=float) ** 2, axis=1, keepdims=True)
+            return values, np.empty((len(x), 0))
+
+    charges: list[int] = []
+    visits: list[float] = []
+    problem = VectorProblem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        2,
+        1,
+        np.array([-1.0]),
+        [-1.0, -1.0],
+        [1.0, 1.0],
+        handler=Handler(),
+    )
+    evaluator = SerialEvaluator(on_failure="skip", retry_limit=1)
+    runtime = _Runtime(
+        _optimizer(Strategy(n=5), max_fe(15)), problem, evaluator, seed=0
+    )
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        assert charges == [5, 1]
+        assert len(visits) == 6
+        assert runtime.ledger.charged == 6
+        assert len(runtime.optimization.observation.archive) == 5
+    finally:
+        runtime.close()
+
+
+def test_vector_batch_function_failure_fails_the_whole_submission() -> None:
+    batch_calls: list[int] = []
+    row_calls: list[float] = []
+
+    class FailingBatchProblem(Problem):
+        def evaluate_batch(self, x):
+            batch_calls.append(len(x))
+            raise RuntimeError("batch failed")
+
+    def objective(x):
+        row_calls.append(float(np.sum(np.asarray(x, dtype=float) ** 2)))
+        return row_calls[-1]
+
+    problem = FailingBatchProblem(
+        objective,
+        2,
+        1,
+        np.array([-1.0]),
+        [-1.0, -1.0],
+        [1.0, 1.0],
+    )
+    runtime = _Runtime(
+        _optimizer(Strategy(n=3), max_fe(3)), problem, SerialEvaluator(), seed=1
+    )
+    try:
+        with pytest.raises(RuntimeError, match="batch failed"):
+            runtime.step()
+        assert batch_calls == [3]
+        assert row_calls == []
+        assert runtime.ledger.charged == 3
+        assert len(runtime.optimization.observation.archive) == 0
     finally:
         runtime.close()
 

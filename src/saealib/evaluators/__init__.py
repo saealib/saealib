@@ -1105,26 +1105,23 @@ class SerialEvaluator(_BundledEvaluator):
         cv = np.zeros(n, dtype=float)
 
         raw = problem.evaluate_batch(payload)
-        if raw is not None:
-            f_raw, g_raw = raw
-            for i in range(n):
-                xi = cast(np.ndarray, _payload_value(payload, i))
-                cv[i] = problem._aggregate_cv(xi, g_raw[i])
-                f[i] = problem.handler.augment_objective(
-                    f_raw[i], problem.constraints, xi, g_raw[i]
-                )
-                g[i] = g_raw[i]
-            return EvaluationResult(f=f, g=g, cv=cv), None
-
         successes: list[int] = []
         first_failure: BaseException | None = None
         candidate_ids = np.asarray(request.candidate_ids, dtype=np.int64)
         for i in range(n):
-            xi = _payload_value(payload, i)
+            xi = cast(np.ndarray, _payload_value(payload, i))
             candidate_id = int(candidate_ids[i])
             try:
-                g_i, cv_i = problem.evaluate_constraints(xi)
-                f_i = problem.evaluate(xi, g_i)
+                if raw is None:
+                    g_i, cv_i = problem.evaluate_constraints(xi)
+                    f_i = problem.evaluate(xi, g_i)
+                else:
+                    f_raw, g_raw = raw
+                    g_i = g_raw[i]
+                    cv_i = problem._aggregate_cv(xi, g_i)
+                    f_i = problem.handler.augment_objective(
+                        f_raw[i], problem.constraints, xi, g_i
+                    )
                 if detect_nan:
                     nan_failure = _row_nan_error(candidate_id, f_i, g_i, cv_i)
                     if nan_failure is not None:

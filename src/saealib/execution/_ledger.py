@@ -382,10 +382,17 @@ def _is_protected_failure(error: EvaluationErrorInfo | None) -> bool:
     """Return whether a failure is an interrupt or timeout NaN must not mask."""
     if error is None:
         return False
-    if error.error_type in {"KeyboardInterrupt", "SystemExit", "Timeout"}:
+    if error.error_type in {
+        "KeyboardInterrupt",
+        "SystemExit",
+        "Timeout",
+        "TimeoutError",
+    }:
         return True
     live = error._live_exception
-    return live is not None and not isinstance(live, Exception)
+    if live is None:
+        return False
+    return isinstance(live, TimeoutError) or not isinstance(live, Exception)
 
 
 def _update_digest(update: EvaluationUpdate) -> str:

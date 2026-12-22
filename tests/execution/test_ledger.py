@@ -3588,7 +3588,11 @@ def test_repeating_a_partial_nan_row_in_the_same_attempt_is_malformed() -> None:
 
 @pytest.mark.parametrize(
     ("error_type", "message"),
-    [("KeyboardInterrupt", "interrupted"), ("Timeout", "evaluation timed out")],
+    [
+        ("KeyboardInterrupt", "interrupted"),
+        ("Timeout", "evaluation timed out"),
+        ("TimeoutError", "backend timed out"),
+    ],
 )
 def test_terminal_failure_preserves_interrupt_and_timeout_over_nan_values(
     error_type: str, message: str
@@ -3614,6 +3618,68 @@ def test_terminal_failure_preserves_interrupt_and_timeout_over_nan_values(
     assert arrival.block_status is EvaluationStatus.FAILED
     assert arrival.error is not None
     assert arrival.error.error_type == error_type
+
+
+def test_terminal_live_timeout_error_wins_over_nan_values_whatever_its_type() -> None:
+    def build(request: EvaluationRequest, problem: Problem) -> EvaluationUpdate:
+        ids = np.asarray(request.candidate_ids, dtype=np.int64)
+        result = _with_nan(_result_for(request, ids[:1], problem), row=0, channel="f")
+        error = TimeoutError("backend timed out")
+        return EvaluationUpdate(
+            request.request_id,
+            EvaluationStatus.FAILED,
+            ids[:1],
+            result,
+            EvaluationErrorInfo("BackendTimeout", str(error), _live_exception=error),
+            0,
+        )
+
+    evaluator = _RepeatingEvaluator(build)
+    ledger = _ledger(evaluator)
+    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+
+    arrival = ledger.poll()[0]
+
+    assert arrival.block_status is EvaluationStatus.FAILED
+    assert arrival.error is not None
+    assert arrival.error.error_type == "BackendTimeout"
+
+
+def test_terminal_live_timeout_error_survives_an_unresolved_partial_nan_error() -> None:
+    def build(request: EvaluationRequest, problem: Problem) -> list[EvaluationUpdate]:
+        ids = np.asarray(request.candidate_ids, dtype=np.int64)
+        partial = _with_nan(_result_for(request, ids, problem), row=1, channel="cv")
+        error = TimeoutError("backend timed out")
+        return [
+            EvaluationUpdate(
+                request.request_id,
+                EvaluationStatus.PARTIAL,
+                ids,
+                partial,
+                None,
+                0,
+            ),
+            EvaluationUpdate(
+                request.request_id,
+                EvaluationStatus.FAILED,
+                np.empty(0, dtype=np.int64),
+                None,
+                EvaluationErrorInfo(
+                    "BackendTimeout", str(error), _live_exception=error
+                ),
+                1,
+            ),
+        ]
+
+    evaluator = _MultiUpdateEvaluator(build)
+    ledger = _ledger(evaluator)
+    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+
+    _, terminal = ledger.poll()
+
+    assert terminal.block_status is EvaluationStatus.FAILED
+    assert terminal.error is not None
+    assert terminal.error.error_type == "BackendTimeout"
 
 
 def test_a_completed_terminal_update_still_retries_the_unresolved_nan_row() -> None:

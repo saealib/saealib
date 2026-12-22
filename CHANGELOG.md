@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **History array accessors cannot be rewritten**: arrays from `History.channel()`, `blocks()`, `get()`, and `records()` cannot be made writable and cannot change the record; datetime and timedelta blocks are independent read-only copies.
 - **Post-publication callback failures** deliver the remaining handlers and events of that publication (including child publications, transition request and configuration events, queued role-call notifications, and pending run end) before re-raising the first exception or `KeyboardInterrupt` unchanged; later failures are collected during delivery and attached as notes to the first afterwards, or reported with a `RuntimeWarning` when the first exception cannot carry notes, without replacing it or stopping delivery. Close still stops delivery and wins, while direct `CallbackManager.dispatch`, pre-publication events, and role-method errors keep fail-fast behavior.
 - **Post-publication handler registration** follows direct `CallbackManager.dispatch(event)` behavior: a handler unregistered during delivery is not called, and registered handlers are seen as the live list changes.
 - **Publication interrupts** defer the first SIGINT from publication through event delivery, including configuration publications and standalone run finishes; it joins failures in arrival order, a second SIGINT stops immediately, custom handlers are left intact, and the signal handler is restored before failures are raised.

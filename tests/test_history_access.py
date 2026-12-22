@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from saealib.exceptions import ValidationError
-from saealib.execution.history import History
+from saealib.execution.history import History, _read_only_view
 
 
 def test_get_selects_scalar_and_block_columns_as_read_only_views() -> None:
@@ -77,3 +77,64 @@ def test_records_support_scalar_only_block_only_and_empty_channels() -> None:
 
     empty = History(("front",))
     assert list(empty.records("front")) == []
+
+
+def test_accessor_arrays_cannot_be_made_writable() -> None:
+    history = History(("summary", "population"))
+    history.append("summary", gen=1, score=1.5)
+    history.append_block("population", {"x": np.array([[1.0, 2.0]])}, size=2)
+
+    arrays = [
+        history.channel("summary")["gen"],
+        history.blocks("population", "x")[0],
+        next(history.records("population"))["x"],
+    ]
+    for array in arrays:
+        assert array.flags.writeable is False
+        with pytest.raises(ValueError):
+            array.setflags(write=True)
+        with pytest.raises(ValueError):
+            array[...] = 0
+    assert history.channel("summary")["gen"].tolist() == [1]
+    assert history.blocks("population", "x")[0].tolist() == [[1.0, 2.0]]
+
+
+@pytest.mark.parametrize(
+    "array",
+    [
+        np.arange(3.0),
+        np.array([True, False]),
+        np.array(["a", "bc"]),
+        np.array([object(), None], dtype=object),
+        np.array([(1, 2.0), (3, 4.5)], dtype=[("a", "i8"), ("b", "f8")]),
+        np.empty((0,), dtype=np.float64),
+        np.empty((0, 2), dtype=np.bool_),
+    ],
+)
+def test_read_only_view_shares_memory_and_rejects_rewriting(
+    array: np.ndarray,
+) -> None:
+    view = _read_only_view(array)
+
+    assert view.dtype == array.dtype
+    assert view.shape == array.shape
+    assert view.flags.writeable is False
+    if array.size:
+        assert np.shares_memory(view, array)
+    with pytest.raises(ValueError):
+        view.setflags(write=True)
+    with pytest.raises(ValueError):
+        view[...] = view
+
+
+@pytest.mark.parametrize("dtype", ["datetime64[D]", "timedelta64[D]"])
+def test_read_only_view_copies_dtypes_without_a_buffer_format(dtype: str) -> None:
+    array = np.array([1, 2], dtype=dtype)
+    view = _read_only_view(array)
+
+    assert view.dtype == array.dtype
+    assert view.shape == array.shape
+    assert view.flags.writeable is False
+    assert not np.shares_memory(view, array)
+    with pytest.raises(ValueError):
+        view[...] = view

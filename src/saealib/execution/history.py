@@ -50,6 +50,21 @@ _INTEGER_COLUMNS = frozenset(
 )
 
 
+def _read_only_view(array: np.ndarray) -> np.ndarray:
+    """Return a read-only view sharing memory when the dtype has a buffer format.
+
+    A readonly memoryview base keeps NumPy from re-enabling writes through the
+    view. Types without a buffer format, such as datetimes and timedeltas, get
+    an independent read-only copy instead.
+    """
+    try:
+        return np.asarray(memoryview(cast(Any, array)).toreadonly())
+    except (TypeError, ValueError):
+        copied = np.array(array, copy=True)
+        copied.setflags(write=False)
+        return copied
+
+
 class History:
     """Store rows for a selected set of named execution channels."""
 
@@ -324,20 +339,24 @@ class History:
     def channel(self, name: str) -> Mapping[str, np.ndarray]:
         """Return active scalar-column rows as read-only views.
 
-        Block columns are not included; use :meth:`blocks` to read them.
+        The views share recorded memory and cannot be made writable. Block
+        columns are not included; use :meth:`blocks` to read them.
         """
         if not self.is_enabled(name):
             raise ValidationError(f"History channel {name!r} is not enabled")
         row = self._rows[name]
         result: dict[str, np.ndarray] = {}
         for column, array in self._columns[name].items():
-            view = array[:row]
-            view.flags.writeable = False
-            result[column] = view
+            result[column] = _read_only_view(array[:row])
         return MappingProxyType(result)
 
     def blocks(self, channel: str, column: str) -> tuple[np.ndarray, ...]:
-        """Return each record's read-only two-dimensional block view."""
+        """Return each record's read-only two-dimensional block view.
+
+        Views of a dtype with a buffer format share recorded memory and cannot
+        be made writable; datetimes and timedeltas are independent read-only
+        copies.
+        """
         if not self.is_enabled(channel):
             raise ValidationError(f"History channel {channel!r} is not enabled")
         if column not in self._block_columns[channel]:
@@ -351,13 +370,11 @@ class History:
         for index in range(self._rows[channel]):
             start = int(offsets[index])
             end = int(offsets[index + 1])
-            view = values[start:end]
-            view.flags.writeable = False
-            result.append(view)
+            result.append(_read_only_view(values[start:end]))
         return tuple(result)
 
     def get(self, channel: str, column: str) -> np.ndarray | tuple[np.ndarray, ...]:
-        """Return a scalar or block column using its existing read-only views."""
+        """Return a scalar or block column using its read-only views."""
         if not self.is_enabled(channel):
             raise ValidationError(f"History channel {channel!r} is not enabled")
 
@@ -375,7 +392,11 @@ class History:
         )
 
     def records(self, channel: str) -> Iterator[Mapping[str, Any]]:
-        """Iterate over read-only, row-aligned records without copying data."""
+        """Iterate over read-only, row-aligned records without copying row data.
+
+        Block arrays use the same read-only views as :meth:`blocks`, including
+        independent copies for dtypes without a buffer format.
+        """
         if not self.is_enabled(channel):
             raise ValidationError(f"History channel {channel!r} is not enabled")
 

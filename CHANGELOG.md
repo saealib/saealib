@@ -36,6 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Evaluation failures cover single rows**: rows a request already computed are kept, and only failed rows are retried and charged again. `raise` without retries still stops at the first failure. A custom evaluator keeps its successful rows by returning them in a `PARTIAL` or `FAILED` update.
+- **NaN objective and constraint values are evaluation failures** and follow `on_failure` and `retry_limit`; a NaN constraint value no longer counts as satisfied. Infinite values stay valid.
+- **`branch()` and `solve()` share every `Problem` reachable from the template**, so evaluation counts and `hard_max_fe` hold for problems kept in component attributes.
+- **`solve()` refuses a template that cannot finish** instead of running forever, and a run in which every evaluation fails reports the first cause.
+- **Requests larger than `max_reserved_fe` are split** instead of raising.
 - **Asynchronous evaluation with genome-keyed problems** records candidate genomes in the archive and respects `max_pending`; every evaluation counts once in `fe`.
 - **`Runtime.run()` returns the final observation**, including for asynchronous flows, while `iterate()` yields advancing observations.
 - **History summary statistics** `feasible_ratio` and `min_cv` count only truly evaluated population rows; both are NaN when no row was truly evaluated.

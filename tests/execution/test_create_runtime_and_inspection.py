@@ -88,6 +88,18 @@ class _ProblemArgumentHolder(Component):
         self.label = "holder"
 
 
+class _Sentinel:
+    pass
+
+
+_SENTINEL = _Sentinel()
+
+
+class _SentinelHolder(Component):
+    def __init__(self, marker: Any = _SENTINEL) -> None:
+        self.marker = marker
+
+
 class _StrategyLessRoot(Optimizer):
     _required_children = ()
 
@@ -364,6 +376,24 @@ def test_reachable_problems_are_shared_through_keys_deques_and_records() -> None
         assert getattr(runtime.optimizer, "in_deque")[0] is deque_problem
         record = vars(getattr(runtime.optimizer, "holder"))[_CONSTRUCTION_KEY]
         assert record.arguments[0].value is record_problem
+
+
+def test_runtime_copy_keeps_an_omitted_sentinel_default_by_identity() -> None:
+    optimizer = _configured(_problem())
+    holder = _SentinelHolder()
+    setattr(optimizer, "holder", holder)
+
+    with optimizer.create_runtime(seed=1) as runtime:
+        copied_holder = getattr(runtime.optimizer, "holder")
+        assert copied_holder is not holder
+        assert copied_holder.marker is _SENTINEL
+        record = vars(copied_holder)[_CONSTRUCTION_KEY]
+        assert (
+            next(
+                argument for argument in record.arguments if argument.name == "marker"
+            ).omitted
+            is True
+        )
 
 
 def test_reachable_problems_are_shared_through_container_subclasses_and_storage() -> (

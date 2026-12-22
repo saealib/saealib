@@ -61,6 +61,27 @@ class _DrawingHolder(Component):
         self.right = right
 
 
+class _Sentinel:
+    pass
+
+
+_SENTINEL = _Sentinel()
+
+
+class _SentinelSurrogate(Surrogate):
+    markers: ClassVar[list[bool]] = []
+
+    def __init__(self, marker: Any = _SENTINEL) -> None:
+        self.marker = marker
+
+    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
+        del train_x, train_y
+        type(self).markers.append(self.marker is _SENTINEL)
+
+    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+        return SurrogatePrediction.objective(value=np.zeros((len(test_x), 1)))
+
+
 class _CopyFailingSurrogate(Surrogate):
     def __deepcopy__(self, memo: dict[int, Any]) -> Surrogate:
         del memo
@@ -245,6 +266,18 @@ class TestKFoldAccuracyEvaluator:
             KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(
                 _CopyFailingSurrogate(), x, y
             )
+
+
+def test_accuracy_copy_keeps_an_omitted_sentinel_default_by_identity() -> None:
+    x, y = _sphere_data(6)
+    _SentinelSurrogate.markers.clear()
+
+    KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(
+        _SentinelSurrogate(), x, y
+    )
+
+    assert _SentinelSurrogate.markers
+    assert all(_SentinelSurrogate.markers)
 
 
 def test_accuracy_copies_follow_position_and_fold_run_streams() -> None:

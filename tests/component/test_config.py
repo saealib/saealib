@@ -245,6 +245,25 @@ class DefaultMarker(Component):
         self.is_default = marker is _DEFAULT_MARKER
 
 
+class _SharedMarker:
+    def __reduce__(self) -> tuple[Any, ...]:
+        return (_shared_marker, ())
+
+
+_SHARED_MARKER = _SharedMarker()
+
+
+def _shared_marker() -> _SharedMarker:
+    return _SHARED_MARKER
+
+
+class StableMarker(Component):
+    def __init__(self, value: int = 0, marker: Any = _SHARED_MARKER) -> None:
+        self.value = value
+        self.marker = marker
+        self.is_default = marker is _SHARED_MARKER
+
+
 class PositionalMarker(Component):
     def __init__(
         self,
@@ -257,6 +276,22 @@ class PositionalMarker(Component):
         self.value = value
         self.extra = extra
         self.is_default = marker is _DEFAULT_MARKER
+
+
+class PositionalNew(Component):
+    def __new__(cls, n: int = 0, /) -> Any:
+        instance = super().__new__(cls)
+        instance.n = n
+        return instance
+
+    def __init__(self, n: int = 0) -> None:
+        self.n = n
+
+
+class PositionalGap(Component):
+    def __init__(self, a: int = 1, b: int = 2, /) -> None:
+        self.a = a
+        self.b = b
 
 
 class RootDefault(Component):
@@ -351,17 +386,44 @@ def test_a_sentinel_default_is_omitted_and_restored_by_construction() -> None:
     assert excluded_marker["opaque"].endswith("._DefaultMarker")
     assert omitted_config.fingerprint() != explicit_config.fingerprint()
 
-    for clone in (copy.copy(component), copy.deepcopy(component)):
-        assert clone.marker is _DEFAULT_MARKER
+    rebuilt = _rebuild_construction(component, "value", 4)
+    assert rebuilt.marker is _DEFAULT_MARKER
+    assert rebuilt.is_default is True
+    assert _marker_argument(rebuilt).omitted is True
+
+
+def test_direct_copies_keep_the_omitted_record_and_rebuild_restores_the_default() -> (
+    None
+):
+    component = DefaultMarker()
+    configuration = _capture(component)
+
+    for clone in (
+        copy.copy(component),
+        copy.deepcopy(component),
+        pickle.loads(pickle.dumps(component)),
+    ):
+        assert _marker_argument(clone).omitted is True
+        assert _capture(clone).fingerprint() == configuration.fingerprint()
+        assert "marker" not in _capture(clone).to_spec()["params"]
+        rebuilt = _rebuild_construction(clone, "value", 4)
+        assert rebuilt.marker is _DEFAULT_MARKER
+        assert rebuilt.is_default is True
+
+
+def test_a_sentinel_class_can_keep_its_identity_through_direct_copies() -> None:
+    component = StableMarker()
+    configuration = _capture(component)
+
+    for clone in (
+        copy.copy(component),
+        copy.deepcopy(component),
+        pickle.loads(pickle.dumps(component)),
+    ):
+        assert clone.marker is _SHARED_MARKER
         assert clone.is_default is True
         assert _marker_argument(clone).omitted is True
-        assert _capture(clone).fingerprint() == omitted_config.fingerprint()
-    restored = pickle.loads(pickle.dumps(component))
-    assert restored.marker is _DEFAULT_MARKER
-    assert restored.is_default is True
-    assert _marker_argument(restored).omitted is True
-    assert _capture(restored).fingerprint() == omitted_config.fingerprint()
-    assert _rebuild_construction(restored, "value", 4).marker is _DEFAULT_MARKER
+        assert _capture(clone).fingerprint() == configuration.fingerprint()
 
 
 def test_omitted_sentinel_survives_successive_rebuilds_and_spec_round_trip() -> None:
@@ -381,6 +443,21 @@ def test_omitted_sentinel_survives_successive_rebuilds_and_spec_round_trip() -> 
         assert "marker" not in _capture(item).to_spec()["params"]
     assert _capture(second).fingerprint() != _capture(component).fingerprint()
     assert _capture(rebuilt).fingerprint() == _capture(component).fingerprint()
+
+
+def test_positional_only_new_and_gap_survive_spec_and_rebuild() -> None:
+    component = PositionalNew(2)
+    restored = cast(Any, build_from_spec(_capture(component).to_spec()))
+    assert restored.n == 2
+    assert _rebuild_construction(component, "n", 3).n == 3
+
+    spec = {
+        "type": f"{__name__}.PositionalGap",
+        "params": {"b": {"int": 3}},
+    }
+    gap = cast(Any, build_from_spec(spec))
+    assert (gap.a, gap.b) == (1, 3)
+    assert _capture(gap).to_spec() == _capture(PositionalGap(1, 3)).to_spec()
 
 
 def test_omitted_sentinel_in_positional_only_gap_stays_omitted() -> None:

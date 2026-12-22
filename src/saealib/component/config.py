@@ -610,97 +610,12 @@ def _parameter_default(cls: type, name: str) -> tuple[bool, Any]:
     return False, None
 
 
-def _signature_default(cls: type, name: str) -> Any:
-    """Return one constructor parameter default for copy and pickle restore."""
-    found, default = _parameter_default(cls, name)
-    if not found:
-        raise ValidationError(
-            f"{_type_name(cls)} has no default for the omitted parameter {name!r}"
-        )
-    return default
-
-
-class _OmittedDefault:
-    """Copy and pickle token that restores a constructor default by identity."""
-
-    __slots__ = ("component_type", "name")
-
-    def __init__(self, component_type: type, name: str) -> None:
-        self.component_type = component_type
-        self.name = name
-
-    def __deepcopy__(self, memo: dict[int, Any]) -> Any:
-        del memo
-        return _signature_default(self.component_type, self.name)
-
-    def __reduce__(self) -> tuple[Any, tuple[type, str]]:
-        return (_signature_default, (self.component_type, self.name))
-
-
 def _omitted_default_value(cls: type, argument: _RecordedArgument) -> Any:
     """Return the default object an omitted argument stands for."""
     if argument.value is not None:
         return argument.value
     found, default = _parameter_default(cls, argument.name)
     return default if found else None
-
-
-def _replace_omitted_defaults(
-    value: Any,
-    tokens: Mapping[int, tuple[Any, _OmittedDefault]],
-    seen: dict[int, Any],
-) -> Any:
-    """Replace occurrences of omitted defaults in a pickle state with tokens."""
-    matched = tokens.get(id(value))
-    if matched is not None and matched[0] is value:
-        return matched[1]
-    kind = type(value)
-    if kind not in (list, dict, tuple):
-        return value
-    if id(value) in seen:
-        return seen[id(value)]
-    if kind is list:
-        copied_list: list[Any] = []
-        seen[id(value)] = copied_list
-        copied_list.extend(
-            _replace_omitted_defaults(item, tokens, seen) for item in value
-        )
-        return copied_list
-    if kind is dict:
-        copied_dict: dict[Any, Any] = {}
-        seen[id(value)] = copied_dict
-        copied_dict.update(
-            (
-                _replace_omitted_defaults(key, tokens, seen),
-                _replace_omitted_defaults(item, tokens, seen),
-            )
-            for key, item in dict.items(value)
-        )
-        return copied_dict
-    copied_tuple = tuple(
-        _replace_omitted_defaults(item, tokens, seen) for item in tuple.__iter__(value)
-    )
-    seen[id(value)] = copied_tuple
-    return copied_tuple
-
-
-def _with_omitted_default_tokens(
-    component: Any, reduced: tuple[Any, ...]
-) -> tuple[Any, ...]:
-    """Keep omitted defaults by identity when a component is pickled or copied."""
-    record = _construction_of(component)
-    if record is None or len(reduced) < 3 or reduced[2] is None:
-        return reduced
-    cls = type(component)
-    tokens: dict[int, tuple[Any, _OmittedDefault]] = {}
-    for argument in record.arguments:
-        if argument.omitted:
-            default = _omitted_default_value(cls, argument)
-            tokens[id(default)] = (default, _OmittedDefault(cls, argument.name))
-    if not tokens:
-        return reduced
-    state = _replace_omitted_defaults(reduced[2], tokens, {})
-    return (reduced[0], reduced[1], state, *reduced[3:])
 
 
 def _snapshot_arguments(
@@ -867,67 +782,41 @@ def _constructor_call(
     entries: Mapping[str, tuple[bool, Any]],
 ) -> tuple[list[Any], dict[str, Any], dict[str, Any]]:
     """Build a constructor call that leaves omitted arguments out where possible."""
-    arguments: list[Any] = []
-    keywords: dict[str, Any] = {}
+    supplied: dict[str, Any] = {}
+    last_positional = -1
+    for index, parameter in enumerate(parameters):
+        name = parameter.name
+        omitted, value = entries[name]
+        if omitted:
+            continue
+        if parameter.kind is inspect.Parameter.VAR_POSITIONAL:
+            if type(value) not in (list, tuple):
+                raise ValidationError(f"{_type_name(cls)} takes {name!r} as a sequence")
+            if not value:
+                continue
+            last_positional = index
+        elif parameter.kind is inspect.Parameter.POSITIONAL_ONLY:
+            last_positional = index
+        elif (
+            parameter.kind is inspect.Parameter.VAR_KEYWORD and type(value) is not dict
+        ):
+            raise ValidationError(f"{_type_name(cls)} takes {name!r} as a dictionary")
+        supplied[name] = value
     gaps: dict[str, Any] = {}
-    positional_only = [
-        p for p in parameters if p.kind is inspect.Parameter.POSITIONAL_ONLY
-    ]
-    positional_or_keyword = [
-        p for p in parameters if p.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
-    ]
-    keyword_only = [p for p in parameters if p.kind is inspect.Parameter.KEYWORD_ONLY]
-    variadic_positional = next(
-        (p for p in parameters if p.kind is inspect.Parameter.VAR_POSITIONAL), None
-    )
-    variadic_keyword = next(
-        (p for p in parameters if p.kind is inspect.Parameter.VAR_KEYWORD), None
-    )
-    variadic_values: tuple[Any, ...] = ()
-    if variadic_positional is not None and not entries[variadic_positional.name][0]:
-        value = entries[variadic_positional.name][1]
-        if type(value) not in (list, tuple):
-            raise ValidationError(
-                f"{_type_name(cls)} takes {variadic_positional.name!r} as a sequence"
-            )
-        variadic_values = tuple(value)
-    if variadic_values:
-        for parameter in (*positional_only, *positional_or_keyword):
-            omitted, value = entries[parameter.name]
-            if omitted:
-                gaps[parameter.name] = value
-            arguments.append(value)
-        arguments.extend(variadic_values)
-    else:
-        last = max(
-            (i for i, p in enumerate(positional_only) if not entries[p.name][0]),
-            default=-1,
-        )
-        for parameter in positional_only[: last + 1]:
-            omitted, value = entries[parameter.name]
-            if omitted:
-                gaps[parameter.name] = value
-            arguments.append(value)
-        keywords.update(
-            (p.name, entries[p.name][1])
-            for p in positional_or_keyword
-            if not entries[p.name][0]
-        )
-    keywords.update(
-        (p.name, entries[p.name][1]) for p in keyword_only if not entries[p.name][0]
-    )
-    if variadic_keyword is not None and not entries[variadic_keyword.name][0]:
-        value = entries[variadic_keyword.name][1]
-        if type(value) is not dict:
-            raise ValidationError(
-                f"{_type_name(cls)} takes {variadic_keyword.name!r} as a dictionary"
-            )
-        keywords.update(value)
-    return arguments, keywords, gaps
+    for parameter in parameters[: last_positional + 1]:
+        if parameter.name in supplied:
+            continue
+        supplied[parameter.name] = parameter.default
+        if type(parameter.default) is not object and _default_is_opaque(
+            cls, parameter.name, parameter.default, _component_type()
+        ):
+            gaps[parameter.name] = parameter.default
+    bound = inspect.BoundArguments(inspect.Signature(parameters), supplied)
+    return list(bound.args), bound.kwargs, gaps
 
 
 def _mark_omitted(component: Any, gaps: Mapping[str, Any]) -> None:
-    """Keep gap-filling positional-only defaults marked omitted in the record."""
+    """Keep gap-filling omitted defaults marked in the construction record."""
     record = _construction_of(component)
     dictionary = _instance_dictionary(component)
     if record is None or dictionary is None or not gaps:

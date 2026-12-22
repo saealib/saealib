@@ -320,7 +320,12 @@ def _accuracy_streams(base: np.random.Generator, fold: int) -> Any:
 @contextmanager
 def _accuracy_copy(surrogate: Surrogate, fold: int) -> Generator[Surrogate]:
     """Yield a deep copy bound to fold-derived streams when the source is bound."""
-    copied = copy.deepcopy(surrogate)
+    from saealib.execution.runtime import _iter_reachable
+
+    memo: dict[int, Any] = {}
+    for _ in _iter_reachable(surrogate, memo):
+        pass
+    copied = copy.deepcopy(surrogate, memo)
     binding = _binding_of(surrogate)
     if binding is None:
         yield copied

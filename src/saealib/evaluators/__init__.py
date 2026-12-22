@@ -63,6 +63,9 @@ ORIGIN_KIND_TRANSITION = 1
 #: Evaluation requested for the rows of a row request that carry no values yet.
 ORIGIN_KIND_APPENDED_ROWS = 2
 
+#: Private request attribute carrying whether a row failure stops this submission.
+_STOP_AT_FIRST_ROW_FAILURE = "_stop_at_first_row_failure"
+
 
 def request_origin_kind(request: EvaluationRequest) -> int:
     """Return who requested the evaluation of *request*.
@@ -132,6 +135,42 @@ def _payload_value(payload: Any, index: int) -> object:
     return payload[index]
 
 
+def _row_nan_error(
+    candidate_id: int,
+    f: Any = None,
+    g: Any = None,
+    cv: Any = None,
+) -> ValueError | None:
+    """Return the failure a row with a NaN channel reports, or None."""
+    if g is not None:
+        for index, value in enumerate(np.atleast_1d(np.asarray(g, dtype=np.float64))):
+            if np.isnan(value):
+                return ValueError(
+                    f"NaN in constraint {index} of candidate {int(candidate_id)}"
+                )
+    if f is not None:
+        for index, value in enumerate(np.atleast_1d(np.asarray(f, dtype=np.float64))):
+            if np.isnan(value):
+                return ValueError(
+                    f"NaN in objective {index} of candidate {int(candidate_id)}"
+                )
+    if cv is not None and np.isnan(float(cv)):
+        return ValueError(
+            f"NaN in constraint violation of candidate {int(candidate_id)}"
+        )
+    return None
+
+
+def _copy_hidden_policy(source: EvaluationRequest, target: EvaluationRequest) -> None:
+    """Keep the private submission policy when a helper rebuilds a request."""
+    if hasattr(source, _STOP_AT_FIRST_ROW_FAILURE):
+        object.__setattr__(
+            target,
+            _STOP_AT_FIRST_ROW_FAILURE,
+            getattr(source, _STOP_AT_FIRST_ROW_FAILURE),
+        )
+
+
 @dataclass
 class EvaluationResult:
     """Validated numeric result for a batch of candidates."""
@@ -188,13 +227,26 @@ class EvaluationResult:
         self.outputs = normalized
 
 
+class _PartialEvaluationError(Exception):
+    """Carry successful rows and the first cause of one failed submission."""
+
+    def __init__(self, result: EvaluationResult, error: BaseException) -> None:
+        super().__init__(str(error))
+        self.result = result
+        self.error = error
+
+
 @dataclass(frozen=True, init=False)
 class EvaluationLimits:
     """Limits one evaluator asks the driven runtime to apply.
 
-    A failure applies to the whole request, not one row: with
-    :class:`SerialEvaluator`, one failing row fails its batch, and
-    ``on_failure="skip"`` drops the rows that request already computed.
+    A failure covers its own row: rows the request already computed are kept
+    with their candidate IDs, and only the remaining rows are retried and
+    charged again. With ``on_failure="raise"`` and ``retry_limit=0`` evaluation
+    stops at the first failing row; with ``on_failure="skip"`` or retries the
+    later rows of the submission still run. A NaN objective, raw constraint
+    value or constraint violation fails its row; positive and negative
+    infinity stay valid values.
 
     Attributes
     ----------
@@ -207,11 +259,10 @@ class EvaluationLimits:
     max_reserved_cost : float or None
         Largest estimated cost submitted requests may reserve.
     retry_limit : int
-        Retries a failed request receives before the run raises.
+        Retries a failed row receives before the run raises or skips it.
     on_failure : str
-        ``"raise"`` stops the run on a failed request; ``"skip"`` continues
-        without the rows of its failed request. A failure covers the whole
-        request, not just the failing row.
+        ``"raise"`` stops the run on a failed row; ``"skip"`` continues
+        without its failed rows.
     """
 
     max_pending: int | None
@@ -452,18 +503,18 @@ def split_request(
             else total_cost * len(ids) / len(request.candidate_ids)
         )
         allocated_cost = fsum((allocated_cost, chunk_cost))
-        requests.append(
-            EvaluationRequest(
-                request_id,
-                ids,
-                request.payload.take(np.asarray(rows, dtype=np.intp)),
-                request.outputs,
-                {
-                    **request.metadata,
-                    "estimated_cost": float(chunk_cost),
-                },
-            )
+        part = EvaluationRequest(
+            request_id,
+            ids,
+            request.payload.take(np.asarray(rows, dtype=np.intp)),
+            request.outputs,
+            {
+                **request.metadata,
+                "estimated_cost": float(chunk_cost),
+            },
         )
+        _copy_hidden_policy(request, part)
+        requests.append(part)
     return tuple(requests)
 
 
@@ -557,6 +608,44 @@ class PendingEvaluation:
             raise ValidationError("retry_count must be non-negative")
 
 
+def _evaluate_request_outcome(
+    evaluator: Evaluator, request: EvaluationRequest, problem: Problem
+) -> tuple[EvaluationResult | None, BaseException | None]:
+    """Return the result and failure of one evaluator request call."""
+    try:
+        return evaluator.evaluate_request(request, problem), None
+    except _PartialEvaluationError as exc:
+        return exc.result, exc.error
+    except BaseException as exc:
+        return None, exc
+
+
+def _handle_updates(handle: EvaluationHandle) -> list[EvaluationUpdate]:
+    """Return the single delivered update of a synchronous outcome handle."""
+    if handle._acknowledged_sequence >= 0:
+        return []
+    result = handle._sync_result
+    error = handle._sync_error
+    if result is None and error is None:
+        return []
+    ids = (
+        result.candidate_ids
+        if result is not None and result.candidate_ids is not None
+        else np.empty(0, dtype=np.int64)
+    )
+    handle._delivered_sequence = 0
+    return [
+        EvaluationUpdate(
+            request_id=handle.request_id,
+            status=handle.status,
+            candidate_ids=ids,
+            result=result,
+            error=error,
+            sequence=0,
+        )
+    ]
+
+
 class Evaluator(ABC):
     """Base class for batch evaluators."""
 
@@ -588,15 +677,22 @@ class Evaluator(ABC):
 
     def submit(self, request: EvaluationRequest, problem: Problem) -> EvaluationHandle:
         """Submit a request through the synchronous adapter."""
-        try:
-            result = self.evaluate_request(request, problem)
-        except BaseException as exc:
+        result, failure = _evaluate_request_outcome(self, request, problem)
+        if failure is not None:
+            if result is not None and result.candidate_ids is None:
+                raise EvaluationProtocolError(
+                    "a failed evaluation result requires candidate_ids"
+                )
             error = EvaluationErrorInfo(
-                type(exc).__name__, str(exc), _live_exception=exc
+                type(failure).__name__, str(failure), _live_exception=failure
             )
             return EvaluationHandle(
-                request.request_id, EvaluationStatus.FAILED, _sync_error=error
+                request.request_id,
+                EvaluationStatus.FAILED,
+                _sync_result=result,
+                _sync_error=error,
             )
+        assert result is not None
         if result.candidate_ids is None:
             result.candidate_ids = request.candidate_ids
             result.__post_init__()
@@ -609,7 +705,12 @@ class Evaluator(ABC):
     def evaluate_request(
         self, request: EvaluationRequest, problem: Problem
     ) -> EvaluationResult:
-        """Evaluate a request, including its public metadata boundary."""
+        """Evaluate a request, including its public metadata boundary.
+
+        Wrappers should pass the submitted request through unchanged. A request
+        rebuilt by a wrapper loses the runtime's private failure policy, so
+        :class:`SerialEvaluator` stops at the first failing row.
+        """
         return self.evaluate_batch(request.payload, problem)
 
     @classmethod
@@ -631,26 +732,7 @@ class Evaluator(ABC):
         """Return unacknowledged updates for a handle."""
         if handle._detached:
             return []
-        if handle._sync_result is None and handle._sync_error is None:
-            return []
-        if handle._acknowledged_sequence >= 0:
-            return []
-        ids = (
-            handle._sync_result.candidate_ids
-            if handle._sync_result is not None
-            and handle._sync_result.candidate_ids is not None
-            else np.empty(0, dtype=np.int64)
-        )
-        update = EvaluationUpdate(
-            request_id=handle.request_id,
-            status=handle.status,
-            candidate_ids=ids,
-            result=handle._sync_result,
-            error=handle._sync_error,
-            sequence=0,
-        )
-        handle._delivered_sequence = 0
-        return [update]
+        return _handle_updates(handle)
 
     def acknowledge(self, handle: EvaluationHandle, sequence: int) -> None:
         """Acknowledge one contiguous update sequence."""
@@ -798,22 +880,11 @@ class AsyncEvaluator(_BundledEvaluator):
             thread.start()
 
     def _run_job(self, job: _AsyncJob) -> None:
-        try:
-            if self._evaluator is not None:
-                result = self._evaluator.evaluate_request(job.request, job.problem)
-            else:
-                result = self.evaluate_request(job.request, job.problem)
-        except BaseException as exc:
-            with self._condition:
-                job.exception = exc
-                job.handle._completed_at = time.monotonic()
-                job.done = True
-                self._active.pop(id(job.handle), None)
-                self._dispatch_locked()
-                self._condition.notify_all()
-            return
+        target = self._evaluator if self._evaluator is not None else self
+        result, failure = _evaluate_request_outcome(target, job.request, job.problem)
         with self._condition:
             job.result = result
+            job.exception = failure
             job.handle._completed_at = time.monotonic()
             job.done = True
             self._active.pop(id(job.handle), None)
@@ -853,8 +924,8 @@ class AsyncEvaluator(_BundledEvaluator):
                 return []
             if handle._sync_result is None and handle._sync_error is None:
                 error: BaseException | None = job.exception
+                result = job.result
                 if error is None:
-                    result = job.result
                     if result is None:
                         return []
                     try:
@@ -867,36 +938,26 @@ class AsyncEvaluator(_BundledEvaluator):
                             raise EvaluationProtocolError(
                                 "async result candidate_ids mismatch"
                             )
-                        handle._sync_result = result
-                        handle.status = EvaluationStatus.COMPLETED
                     except Exception as exc:
                         error = exc
+                        result = None
+                elif result is not None and result.candidate_ids is None:
+                    error = EvaluationProtocolError(
+                        "a failed evaluation result requires candidate_ids"
+                    )
+                    result = None
                 if error is not None:
+                    handle._sync_result = result
                     handle._sync_error = EvaluationErrorInfo(
                         type(error).__name__, str(error), _live_exception=error
                     )
                     handle.status = EvaluationStatus.FAILED
+                else:
+                    handle._sync_result = result
+                    handle.status = EvaluationStatus.COMPLETED
                 if handle._completed_at is None:
                     handle._completed_at = time.monotonic()
-        if handle._acknowledged_sequence >= 0:
-            return []
-        ids = (
-            handle._sync_result.candidate_ids
-            if handle._sync_result is not None
-            and handle._sync_result.candidate_ids is not None
-            else np.empty(0, dtype=np.int64)
-        )
-        handle._delivered_sequence = 0
-        return [
-            EvaluationUpdate(
-                handle.request_id,
-                handle.status,
-                ids,
-                handle._sync_result,
-                handle._sync_error,
-                0,
-            )
-        ]
+        return _handle_updates(handle)
 
     def cancel(self, handle: EvaluationHandle) -> bool:
         """Cancel work that has not started."""
@@ -956,8 +1017,12 @@ class AsyncEvaluator(_BundledEvaluator):
 class SerialEvaluator(_BundledEvaluator):
     """Default evaluator: evaluates each candidate sequentially.
 
-    A failure applies to the whole request: one failing row fails the batch,
-    and ``on_failure="skip"`` drops the rows that request already computed.
+    A failure covers its own row: computed rows stay with their candidate IDs
+    and only the remaining rows are retried. Later rows still run under
+    ``on_failure="skip"`` or while retries remain; with ``on_failure="raise"``
+    and no retry left, evaluation stops at the first failing row. A NaN
+    objective, raw constraint value or constraint violation fails its row;
+    positive and negative infinity stay valid values.
     """
 
     def __init__(self, *, retry_limit: int = 0, on_failure: str = "raise") -> None:
@@ -978,25 +1043,54 @@ class SerialEvaluator(_BundledEvaluator):
             request_id=np.int64(0),
             candidate_ids=np.arange(len(genomes), dtype=np.int64),
         )
-        return self._evaluate_batch(genomes, problem, query)
+        result, failure = self._run_rows(
+            genomes, problem, query, detect_nan=False, stop_first=True
+        )
+        if failure is not None:
+            raise failure
+        assert result is not None
+        return result
 
     def evaluate_request(
         self, request: EvaluationRequest, problem: Problem
     ) -> EvaluationResult:
-        """Evaluate a request while exposing its context to the adapter."""
+        """Evaluate a request while exposing its context to the adapter.
+
+        A request submitted by the runtime carries its failure policy. A
+        request rebuilt by a wrapper loses that mark and stops at the first
+        failing row; pass the submitted request through unchanged to keep the
+        runtime's policy.
+        """
         query = EvaluationQuery(
             request_id=request.request_id,
             candidate_ids=request.candidate_ids,
             metadata=request.metadata,
         )
-        return self._evaluate_batch(request.payload, problem, query)
+        marked = hasattr(request, _STOP_AT_FIRST_ROW_FAILURE)
+        stop_first = getattr(request, _STOP_AT_FIRST_ROW_FAILURE, True)
+        result, failure = self._run_rows(
+            request.payload,
+            problem,
+            query,
+            detect_nan=True,
+            stop_first=bool(stop_first),
+        )
+        if failure is not None:
+            if marked and result is not None:
+                raise _PartialEvaluationError(result, failure)
+            raise failure
+        assert result is not None
+        return result
 
-    def _evaluate_batch(
+    def _run_rows(
         self,
         x: GenomeBatch,
         problem: Problem,
         request: EvaluationQuery,
-    ) -> EvaluationResult:
+        *,
+        detect_nan: bool,
+        stop_first: bool,
+    ) -> tuple[EvaluationResult | None, BaseException | None]:
         genomes = x
         payload: Any = genomes
         if problem.evaluation_adapter is not None:
@@ -1020,16 +1114,46 @@ class SerialEvaluator(_BundledEvaluator):
                     f_raw[i], problem.constraints, xi, g_raw[i]
                 )
                 g[i] = g_raw[i]
-            return EvaluationResult(f=f, g=g, cv=cv)
+            return EvaluationResult(f=f, g=g, cv=cv), None
 
+        successes: list[int] = []
+        first_failure: BaseException | None = None
+        candidate_ids = np.asarray(request.candidate_ids, dtype=np.int64)
         for i in range(n):
             xi = _payload_value(payload, i)
-            g_i, cv_i = problem.evaluate_constraints(xi)
-            f[i] = problem.evaluate(xi, g_i)
+            candidate_id = int(candidate_ids[i])
+            try:
+                g_i, cv_i = problem.evaluate_constraints(xi)
+                f_i = problem.evaluate(xi, g_i)
+                if detect_nan:
+                    nan_failure = _row_nan_error(candidate_id, f_i, g_i, cv_i)
+                    if nan_failure is not None:
+                        raise nan_failure
+            except Exception as exc:
+                if first_failure is None:
+                    first_failure = exc
+                if stop_first:
+                    break
+                continue
+            f[i] = f_i
             g[i] = g_i
             cv[i] = cv_i
+            successes.append(i)
 
-        return EvaluationResult(f=f, g=g, cv=cv)
+        if first_failure is None:
+            return EvaluationResult(f=f, g=g, cv=cv), None
+        if not successes:
+            return None, first_failure
+        rows = np.asarray(successes, dtype=np.intp)
+        return (
+            EvaluationResult(
+                f=f[rows],
+                g=g[rows],
+                cv=cv[rows],
+                candidate_ids=candidate_ids[rows],
+            ),
+            first_failure,
+        )
 
 
 class JoblibEvaluator(_BundledEvaluator):

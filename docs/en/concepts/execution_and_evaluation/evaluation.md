@@ -66,7 +66,7 @@ print(result.fe)
 
 `RepeatedEvaluation` returns one `EvaluationPlan` request per replicate with stable candidate IDs.
 The Runtime owns request capacity, budget, and lifecycle; `EvaluationLimits` exposes the limits an evaluator asks it to apply.
-A failure applies to the whole request, not one row: with `SerialEvaluator`, one failing row fails its batch, and `on_failure="skip"` continues without the rows that request already computed.
+A failure covers its own row: rows a request already computed are kept with their candidate IDs, and only the remaining rows are retried and charged again. With `on_failure="skip"` or retries, later rows of the submission still run; with `on_failure="raise"` and `retry_limit=0`, evaluation stops at the first failing row. Only NaN is a failure, in an objective, raw constraint value or constraint violation; positive and negative infinity remain valid values. A custom evaluator keeps successful rows by returning them with their candidate IDs in a `PARTIAL` update or a terminal `FAILED` update carrying its error; a whole-request exception fails every row.
 
 ## Implementing a custom Evaluator
 

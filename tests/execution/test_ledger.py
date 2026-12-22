@@ -3468,3 +3468,312 @@ def test_a_budget_refusal_after_adopting_a_suspended_retry_keeps_its_reason() ->
     assert closing.error is not None
     assert closing.error.error_type == "BudgetExhausted"
     assert closing.rows_charged is False
+
+
+def _result_for(
+    request: EvaluationRequest, ids: Any, problem: Problem
+) -> EvaluationResult:
+    values = np.asarray(ids, dtype=np.int64)
+    rows = [int(np.flatnonzero(request.candidate_ids == value)[0]) for value in values]
+    nested = EvaluationRequest(
+        request.request_id,
+        values,
+        request.payload.take(np.asarray(rows, dtype=np.intp)),
+        request.outputs,
+        request.metadata,
+    )
+    result = SerialEvaluator().evaluate_request(nested, problem)
+    result.candidate_ids = values
+    result.__post_init__()
+    return result
+
+
+def _with_nan(result: EvaluationResult, *, row: int, channel: str) -> EvaluationResult:
+    f = np.array(result.f, copy=True)
+    g = np.array(result.g, copy=True)
+    cv = np.array(result.cv, copy=True)
+    if channel == "f":
+        f[row, 0] = np.nan
+    elif channel == "g":
+        g[row, 0] = np.nan
+    else:
+        cv[row] = np.nan
+    return EvaluationResult(f, g, cv, candidate_ids=result.candidate_ids)
+
+
+def test_a_nan_partial_row_stays_unresolved_while_another_row_completes() -> None:
+    def build(request: EvaluationRequest, problem: Problem) -> list[EvaluationUpdate]:
+        ids = np.asarray(request.candidate_ids, dtype=np.int64)
+        partial = _with_nan(_result_for(request, ids[:2], problem), row=1, channel="f")
+        completed = _result_for(request, ids[2:], problem)
+        return [
+            EvaluationUpdate(
+                request.request_id,
+                EvaluationStatus.PARTIAL,
+                ids[:2],
+                partial,
+                None,
+                0,
+            ),
+            EvaluationUpdate(
+                request.request_id,
+                EvaluationStatus.COMPLETED,
+                ids[2:],
+                completed,
+                None,
+                1,
+            ),
+        ]
+
+    evaluator = _MultiUpdateEvaluator(build)
+    ledger = _ledger(evaluator)
+    ticket = ledger.issue(
+        _ids([1, 2, 3]), _Candidates([1, 2, 3]), owner=_owner(), step=0
+    )
+
+    arrivals = ledger.poll()
+
+    assert len(arrivals) == 2
+    partial, terminal = arrivals
+    assert partial.block_status is EvaluationStatus.PARTIAL
+    assert partial.candidate_ids.tolist() == [1, 2]
+    assert partial.valid == (True, False)
+    assert partial.size == 1
+    assert partial.error is not None
+    assert "NaN in objective 0 of candidate 2" in partial.error.message
+    assert terminal.block_status is EvaluationStatus.FAILED
+    assert terminal.final
+    assert terminal.valid == (True, False)
+    assert int(np.asarray(terminal.candidate_ids)[0]) == 3
+    assert int(np.asarray(terminal.candidate_ids)[1]) == 2
+    assert terminal.size == 1
+    assert terminal.error is not None
+    assert "NaN in objective 0 of candidate 2" in terminal.error.message
+    assert ticket.requests[0].result_rows == [1, 3]
+    assert ledger.charged == 3
+
+
+def test_repeating_a_partial_nan_row_in_the_same_attempt_is_malformed() -> None:
+    def build(request: EvaluationRequest, problem: Problem) -> list[EvaluationUpdate]:
+        ids = np.asarray(request.candidate_ids, dtype=np.int64)
+        partial = _with_nan(_result_for(request, ids[:1], problem), row=0, channel="f")
+        completed = _result_for(request, ids[:1], problem)
+        return [
+            EvaluationUpdate(
+                request.request_id,
+                EvaluationStatus.PARTIAL,
+                ids[:1],
+                partial,
+                None,
+                0,
+            ),
+            EvaluationUpdate(
+                request.request_id,
+                EvaluationStatus.COMPLETED,
+                ids[:1],
+                completed,
+                None,
+                1,
+            ),
+        ]
+
+    evaluator = _MultiUpdateEvaluator(build)
+    ledger = _ledger(evaluator)
+    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+
+    with pytest.raises(EvaluationProtocolError):
+        ledger.poll()
+    assert ledger.fatal
+
+
+@pytest.mark.parametrize(
+    ("error_type", "message"),
+    [("KeyboardInterrupt", "interrupted"), ("Timeout", "evaluation timed out")],
+)
+def test_terminal_failure_preserves_interrupt_and_timeout_over_nan_values(
+    error_type: str, message: str
+) -> None:
+    def build(request: EvaluationRequest, problem: Problem) -> EvaluationUpdate:
+        ids = np.asarray(request.candidate_ids, dtype=np.int64)
+        result = _with_nan(_result_for(request, ids[:1], problem), row=0, channel="f")
+        return EvaluationUpdate(
+            request.request_id,
+            EvaluationStatus.FAILED,
+            ids[:1],
+            result,
+            EvaluationErrorInfo(error_type, message),
+            0,
+        )
+
+    evaluator = _RepeatingEvaluator(build)
+    ledger = _ledger(evaluator)
+    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+
+    arrival = ledger.poll()[0]
+
+    assert arrival.block_status is EvaluationStatus.FAILED
+    assert arrival.error is not None
+    assert arrival.error.error_type == error_type
+
+
+def test_a_completed_terminal_update_still_retries_the_unresolved_nan_row() -> None:
+    class AttemptMultiUpdate(_MultiUpdateEvaluator):
+        def __init__(self, build: Any) -> None:
+            super().__init__(build)
+            self.attempts: set[tuple[int, int]] = set()
+
+        def collect(self, handle: EvaluationHandle, *, wait: bool = True):
+            request, problem = handle.backend_token
+            key = (
+                int(request.request_id),
+                int(request.metadata.get("attempt", 0)),
+            )
+            if key in self.attempts:
+                return []
+            self.attempts.add(key)
+            updates = self._build(request, problem)
+            if updates:
+                handle._delivered_sequence = updates[-1].sequence
+            return updates
+
+    def build(request: EvaluationRequest, problem: Problem) -> list[EvaluationUpdate]:
+        attempt = int(request.metadata.get("attempt", 0))
+        ids = np.asarray(request.candidate_ids, dtype=np.int64)
+        if attempt == 0:
+            partial = _with_nan(
+                _result_for(request, ids[:1], problem), row=0, channel="f"
+            )
+            completed = _result_for(request, ids[1:], problem)
+            return [
+                EvaluationUpdate(
+                    request.request_id,
+                    EvaluationStatus.PARTIAL,
+                    ids[:1],
+                    partial,
+                    None,
+                    0,
+                ),
+                EvaluationUpdate(
+                    request.request_id,
+                    EvaluationStatus.COMPLETED,
+                    ids[1:],
+                    completed,
+                    None,
+                    1,
+                ),
+            ]
+        completed = _result_for(request, ids, problem)
+        return [
+            EvaluationUpdate(
+                request.request_id,
+                EvaluationStatus.COMPLETED,
+                ids,
+                completed,
+                None,
+                0,
+            )
+        ]
+
+    evaluator = AttemptMultiUpdate(build)
+    ledger = _ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+
+    arrivals = ledger.poll()
+
+    assert len(arrivals) == 3
+    partial, terminal, retried = arrivals
+    assert partial.block_status is EvaluationStatus.PARTIAL
+    assert partial.candidate_ids.tolist() == [1]
+    assert partial.valid == (False,)
+    assert terminal.block_status is EvaluationStatus.FAILED
+    assert not terminal.final
+    assert terminal.candidate_ids.tolist() == [2, 1]
+    assert terminal.valid == (True, False)
+    assert terminal.error is not None
+    assert "NaN in objective 0 of candidate 1" in terminal.error.message
+    assert retried.block_status is EvaluationStatus.COMPLETED
+    assert retried.final
+    assert retried.candidate_ids.tolist() == [1]
+    assert retried.valid == (True,)
+    assert ticket.requests[0].result_rows == [2, 1]
+    assert ledger.charged == 3
+
+
+def test_terminal_failure_recovers_an_unresolved_partial_nan_error() -> None:
+    def build(request: EvaluationRequest, problem: Problem) -> list[EvaluationUpdate]:
+        ids = np.asarray(request.candidate_ids, dtype=np.int64)
+        partial = _with_nan(_result_for(request, ids, problem), row=1, channel="cv")
+        return [
+            EvaluationUpdate(
+                request.request_id,
+                EvaluationStatus.PARTIAL,
+                ids,
+                partial,
+                None,
+                0,
+            ),
+            EvaluationUpdate(
+                request.request_id,
+                EvaluationStatus.FAILED,
+                np.empty(0, dtype=np.int64),
+                None,
+                EvaluationErrorInfo("Boom", "later terminal failure"),
+                1,
+            ),
+        ]
+
+    evaluator = _MultiUpdateEvaluator(build)
+    ledger = _ledger(evaluator)
+    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+
+    partial, terminal = ledger.poll()
+
+    assert partial.error is not None
+    assert "NaN in constraint violation of candidate 2" in partial.error.message
+    assert terminal.block_status is EvaluationStatus.FAILED
+    assert terminal.final
+    assert terminal.candidate_ids.tolist() == [2]
+    assert terminal.valid == (False,)
+    assert terminal.error is not None
+    assert "NaN in constraint violation of candidate 2" in terminal.error.message
+
+
+def test_redelivered_nan_updates_use_the_raw_payload_digest() -> None:
+    class RedeliveredNaN(_ScriptedEvaluator):
+        def __init__(self) -> None:
+            super().__init__()
+            self.version = 1
+            self.deliver = True
+
+        def collect(
+            self, handle: EvaluationHandle, *, wait: bool = True
+        ) -> list[EvaluationUpdate]:
+            if not self.deliver:
+                return []
+            request, problem = handle.backend_token
+            ids = np.asarray(request.candidate_ids, dtype=np.int64)
+            result = _result_for(request, ids, problem)
+            if self.version == 1:
+                result = _with_nan(result, row=1, channel="f")
+            handle._delivered_sequence = 0
+            return [
+                EvaluationUpdate(
+                    request.request_id,
+                    EvaluationStatus.PARTIAL,
+                    ids,
+                    result,
+                    None,
+                    0,
+                )
+            ]
+
+    evaluator = RedeliveredNaN()
+    ledger = _ledger(evaluator)
+    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    assert len(ledger.poll()) == 1
+    assert not ledger.fatal
+
+    evaluator.version = 2
+    with pytest.raises(EvaluationProtocolError):
+        ledger.poll()
+    assert ledger.fatal

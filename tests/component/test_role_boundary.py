@@ -1236,6 +1236,59 @@ def test_overlapping_subscriptions_run_in_registration_order() -> None:
     ]
 
 
+@pytest.mark.parametrize("roles", [(None, "worker"), ("worker", None)])
+def test_role_and_all_role_subscriptions_run_in_registration_order(
+    roles: tuple[str | None, str | None],
+) -> None:
+    class Worker(Component):
+        def step(self, value):
+            return value
+
+    register_role(Worker, _role("worker", _method("step", ParameterSpec("value"))))
+    order: list[tuple[str, str]] = []
+    hooks = _RoleHooks()
+    labels = ("first", "second")
+    for label, role in zip(labels, roles, strict=True):
+        if role is None:
+            hooks.subscribe(
+                lambda event, label=label: order.append((label, event.phase)),
+            )
+        else:
+            hooks.subscribe(
+                lambda event, label=label: order.append((label, event.phase)),
+                role=role,
+            )
+    worker = Worker()
+    _bind(worker, hooks=hooks)
+
+    worker.step(1)
+
+    assert order == [
+        ("first", "before"),
+        ("second", "before"),
+        ("first", "after"),
+        ("second", "after"),
+    ]
+
+
+def test_a_role_specific_enabled_predicate_suppresses_events() -> None:
+    class Worker(Component):
+        def step(self, value):
+            return value
+
+    register_role(Worker, _role("worker", _method("step", ParameterSpec("value"))))
+    hooks = _RoleHooks()
+    events: list[RoleCallEvent] = []
+    hooks.subscribe(events.append, role="worker", enabled=lambda: False)
+    hooks.subscribe(events.append, role="worker")
+    worker = Worker()
+    _bind(worker, hooks=hooks)
+
+    worker.step(1)
+
+    assert [event.phase for event in events] == ["before", "after"]
+
+
 def test_observing_a_cyclic_container_does_not_recurse() -> None:
     class Echo(Component):
         def step(self, value):

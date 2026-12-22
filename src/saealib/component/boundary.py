@@ -169,11 +169,9 @@ class _RoleHooks:
     trace: list[_RoleCallRecord] | None = None
     journal: _TrialJournal | None = None
     _sequence: int = 0
-    _subscriptions: dict[str, list[tuple[Position | None, Callable[..., None]]]] = (
-        field(default_factory=dict)
-    )
-    _all_subscriptions: list[
+    _subscriptions: list[
         tuple[
+            str | None,
             Position | None,
             Callable[[RoleCallEvent], None],
             Callable[[], bool] | None,
@@ -190,9 +188,9 @@ class _RoleHooks:
     ) -> None:
         """Deliver role calls to ``handler``.
 
-        Handlers run in registration order, also when a position-specific
-        subscription overlaps a subscription to every position.  A handler runs
-        with the role context suspended, so a write it makes is external.
+        Handlers run in registration order across role, position, and
+        all-role subscriptions.  A handler runs with the role context
+        suspended, so a write it makes is external.
 
         Parameters
         ----------
@@ -209,10 +207,7 @@ class _RoleHooks:
             call and its event is built only when it returns true.  No event is
             built for the call when it returns false.
         """
-        if role is None:
-            self._all_subscriptions.append((position, handler, enabled))
-            return
-        self._subscriptions.setdefault(role, []).append((position, handler))
+        self._subscriptions.append((role, position, handler, enabled))
 
 
 class _Contract(NamedTuple):
@@ -439,20 +434,13 @@ def _invoke_with_hooks(
     position = binding.position
     outer = _ACTIVE_ROLE.get()
     nested, role_nested = _role_nesting(outer, contract.role, contract.method)
-    subscriptions = hooks._subscriptions.get(contract.role)
-    handlers: tuple[Callable[..., None], ...] = ()
-    if subscriptions:
-        handlers = tuple(
-            handler for at, handler in subscriptions if at is None or at == position
-        )
-    if hooks._all_subscriptions:
-        extra = tuple(
-            handler
-            for at, handler, enabled in hooks._all_subscriptions
-            if (at is None or at == position) and (enabled is None or enabled())
-        )
-        if extra:
-            handlers = (*handlers, *extra)
+    handlers = tuple(
+        handler
+        for subscribed_role, at, handler, enabled in hooks._subscriptions
+        if (subscribed_role is None or subscribed_role == contract.role)
+        and (at is None or at == position)
+        and (enabled is None or enabled())
+    )
     trace = hooks.trace
     where = (position, contract.role, contract.method)
     input_populations = _populations((*args, *kwargs.values()))

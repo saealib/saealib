@@ -47,6 +47,7 @@ Treat `ctx` as read-only; use `with_post`, a controller, `pending`, or `runtime.
 | `RoleCallEvent` | Before and after a role-method call of a bound component | `position`, `role`, `method`, `phase`, `inputs`, `output`, `component` |
 
 `PostEvaluationRequestEvent` reports each confirmed evaluation request with its request ID, candidate IDs, size, status, and `origin_kind` (`0` for a request of the flow, `1` for a transition request).
+Role-call notifications run in subscription registration order across role-specific and all-role subscriptions; an optional `enabled` predicate suppresses a subscription without building an event.
 `ConfigurationCommittedEvent.changes` holds `ConfigurationChange(slot, previous, current, source, position)` entries for the replaced positions.
 A commit point that leaves the configuration unchanged publishes nothing and fires no configuration event.
 

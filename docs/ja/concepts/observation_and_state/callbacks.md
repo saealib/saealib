@@ -47,6 +47,7 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 | `RoleCallEvent` | 結び付け済みコンポーネントのロールメソッド呼び出しの前後 | `position`、`role`、`method`、`phase`、`inputs`、`output`、`component` |
 
 `PostEvaluationRequestEvent`は確認された各評価リクエストを、リクエストID、候補ID、件数、状態、`origin_kind`（フローのリクエストは`0`、遷移のリクエストは`1`）とともに報告します。
+ロール呼び出し通知は、ロール指定と全ロール指定をまたいで購読の登録順に実行され、任意の`enabled`述語はイベントを作らずに購読を抑止します。
 `ConfigurationCommittedEvent.changes`は置き換えられた位置ごとの`ConfigurationChange(slot, previous, current, source, position)`を保持します。
 構成が変わらないコミットポイントは何も公開せず、構成イベントも発火しません。
 

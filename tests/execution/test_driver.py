@@ -372,6 +372,7 @@ class ScriptedEvaluator(Evaluator):
             raise error
         if int(request.request_id) in self.fail_requests:
             raise RuntimeError("the queued request failed")
+        self.applied.pop(int(request.request_id), None)
         self.submitted.append(request)
         return EvaluationHandle(
             request.request_id,

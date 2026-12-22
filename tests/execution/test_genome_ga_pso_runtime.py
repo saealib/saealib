@@ -28,11 +28,7 @@ from saealib.algorithms.pso import PSO, _particle_columns
 from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.crossover import OrderCrossover
-from saealib.evaluators import (
-    EvaluationResult,
-    EvaluationStatus,
-    SerialEvaluator,
-)
+from saealib.evaluators import EvaluationResult, SerialEvaluator
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._driver import _Runtime
 from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
@@ -606,13 +602,6 @@ class _NanRowEvaluator(ScriptedEvaluator):
         return EvaluationResult(
             values, result.g, result.cv, candidate_ids=result.candidate_ids
         )
-
-    def collect(self, handle, *, wait=True):
-        updates = super().collect(handle, wait=wait)
-        for update in updates:
-            if update.status is EvaluationStatus.COMPLETED:
-                self.applied.pop(int(update.request_id), None)
-        return updates
 
 
 class _ReversedDelivery(ScriptedEvaluator):

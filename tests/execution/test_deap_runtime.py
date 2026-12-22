@@ -10,11 +10,12 @@ from typing import Any
 import numpy as np
 import pytest
 from _support.narrowing import random_state_tuple, root_strategy
+from _support.rng import numpy_global_state_equals
+from _support.rng import restore_global_rngs as restore_global_rngs
 
 pytest.importorskip("deap")
 
 from deap import base, cma, tools
-from test_deap_global_random_bridge import _numpy_global_state_equals
 from test_direct_runtime import FixedRows, ReversedDelivery, SplitPlanner
 from test_driver import ScriptedEvaluator
 from test_generation_based_runtime import _gb
@@ -67,17 +68,6 @@ from saealib.mutation import DeapMutation
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
 from saealib.strategies.direct import DirectStrategy
-
-
-@pytest.fixture(autouse=True)
-def _restore_global_rngs() -> Any:
-    python_state = random.getstate()
-    numpy_state = np.random.get_state()  # noqa: NPY002
-    try:
-        yield
-    finally:
-        random.setstate(python_state)
-        np.random.set_state(numpy_state)  # noqa: NPY002
 
 
 class _RecordingCma(cma.Strategy):
@@ -463,7 +453,7 @@ def test_engine_seed_comes_from_position_stream_and_global_state_restores() -> N
         numpy_before = random_state_tuple(np.random.get_state())  # noqa: NPY002
         python_before = random.getstate()
         assert run.step() is StepStatus.ADVANCED
-        assert _numpy_global_state_equals(
+        assert numpy_global_state_equals(
             random_state_tuple(np.random.get_state()),  # noqa: NPY002
             numpy_before,
         )
@@ -471,13 +461,13 @@ def test_engine_seed_comes_from_position_stream_and_global_state_restores() -> N
         working = algorithm._working_strategy
         assert isinstance(working, _SeedCma)
         assert len(working.states) == 1
-        assert _numpy_global_state_equals(
+        assert numpy_global_state_equals(
             working.states[0],
             random_state_tuple(np.random.RandomState(numpy_seed).get_state()),
         )
         assert working.python_states[0] == random.Random(python_seed).getstate()
         assert len(working.update_states) == 1
-        assert _numpy_global_state_equals(
+        assert numpy_global_state_equals(
             working.update_states[0],
             random_state_tuple(np.random.RandomState(update_numpy_seed).get_state()),
         )
@@ -503,7 +493,7 @@ def test_engine_seed_comes_from_position_stream_and_global_state_restores() -> N
         python_before = random.getstate()
         with pytest.raises(RuntimeError, match="the generation failed"):
             run.step()
-        assert _numpy_global_state_equals(
+        assert numpy_global_state_equals(
             random_state_tuple(np.random.get_state()),  # noqa: NPY002
             numpy_before,
         )
@@ -527,7 +517,7 @@ def test_engine_seed_comes_from_position_stream_and_global_state_restores() -> N
         python_before = random.getstate()
         with pytest.raises(RuntimeError, match="the update failed"):
             run.step()
-        assert _numpy_global_state_equals(
+        assert numpy_global_state_equals(
             random_state_tuple(np.random.get_state()),  # noqa: NPY002
             numpy_before,
         )

@@ -9,6 +9,8 @@ from typing import Any
 import numpy as np
 import pytest
 from _support.narrowing import random_state_tuple
+from _support.rng import numpy_global_state_equals
+from _support.rng import restore_global_rngs as restore_global_rngs
 
 from saealib._rng import (
     seeded_global_numpy_random,
@@ -20,14 +22,6 @@ def _state_after_one_seed_draw(seed: int) -> Mapping[str, Any]:
     rng = np.random.default_rng(seed)
     rng.integers(0, 2**32)
     return rng.bit_generator.state
-
-
-def _numpy_global_state_equals(left: tuple[Any, ...], right: tuple[Any, ...]) -> bool:
-    return (
-        left[0] == right[0]
-        and np.array_equal(left[1], right[1])
-        and left[2:] == right[2:]
-    )
 
 
 def test_seeded_global_random_restores_state_after_success() -> None:
@@ -54,9 +48,9 @@ def test_seeded_global_numpy_random_restores_state_after_success() -> None:
     before = random_state_tuple(np.random.get_state())  # noqa: NPY002
     with seeded_global_numpy_random(np.random.default_rng(1)):
         current = random_state_tuple(np.random.get_state())  # noqa: NPY002
-        assert not _numpy_global_state_equals(current, before)
+        assert not numpy_global_state_equals(current, before)
     after = random_state_tuple(np.random.get_state())  # noqa: NPY002
-    assert _numpy_global_state_equals(after, before)
+    assert numpy_global_state_equals(after, before)
 
 
 def test_seeded_global_numpy_random_restores_state_when_body_raises() -> None:
@@ -68,7 +62,7 @@ def test_seeded_global_numpy_random_restores_state_when_body_raises() -> None:
     ):
         raise RuntimeError("body failure")
     current = random_state_tuple(np.random.get_state())  # noqa: NPY002
-    assert _numpy_global_state_equals(current, before)
+    assert numpy_global_state_equals(current, before)
 
 
 def test_seeded_global_random_body_sees_state_derived_from_generator() -> None:

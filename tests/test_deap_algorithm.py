@@ -17,10 +17,9 @@ from _algorithm_boundary import StandaloneState  # noqa: E402
 from _algorithm_boundary import ask as algorithm_ask  # noqa: E402
 from _algorithm_boundary import tell as algorithm_tell  # noqa: E402
 from _support.narrowing import random_state_tuple  # noqa: E402
+from _support.rng import numpy_global_state_equals  # noqa: E402
+from _support.rng import restore_global_rngs as restore_global_rngs  # noqa: E402
 from deap import cma  # noqa: E402
-from test_deap_global_random_bridge import (  # noqa: E402
-    _numpy_global_state_equals,
-)
 
 from saealib.algorithms import DeapGenerateUpdateAlgorithm  # noqa: E402
 from saealib.comparators import SingleObjectiveComparator  # noqa: E402
@@ -32,17 +31,6 @@ from saealib.population import (  # noqa: E402
     PopulationAttribute,
 )
 from saealib.problem import Problem  # noqa: E402
-
-
-@pytest.fixture(autouse=True)
-def _restore_global_rngs() -> Any:
-    python_state = random.getstate()
-    numpy_state = np.random.get_state()  # noqa: NPY002
-    try:
-        yield
-    finally:
-        random.setstate(python_state)
-        np.random.set_state(numpy_state)  # noqa: NPY002
 
 
 class _Provider:
@@ -166,14 +154,14 @@ def _both_globals_draws(run_seed: int, initial_state: int) -> tuple[Any, Any]:
     numpy_before = random_state_tuple(np.random.get_state())  # noqa: NPY002
     offspring = algorithm_ask(algo, state, _Provider())
     assert random.getstate() == python_before
-    assert _numpy_global_state_equals(
+    assert numpy_global_state_equals(
         random_state_tuple(np.random.get_state()),  # noqa: NPY002
         numpy_before,
     )
     offspring.update_array("f", np.array([problem.func(row) for row in offspring.x]))
     algorithm_tell(algo, state, offspring, _Provider())
     assert random.getstate() == python_before
-    assert _numpy_global_state_equals(
+    assert numpy_global_state_equals(
         random_state_tuple(np.random.get_state()),  # noqa: NPY002
         numpy_before,
     )
@@ -213,7 +201,7 @@ def test_generate_and_update_restore_both_globals_when_the_strategy_raises(
         with pytest.raises(RuntimeError, match="failed"):
             call()
         assert random.getstate() == python_before
-        assert _numpy_global_state_equals(
+        assert numpy_global_state_equals(
             random_state_tuple(np.random.get_state()),  # noqa: NPY002
             numpy_before,
         )

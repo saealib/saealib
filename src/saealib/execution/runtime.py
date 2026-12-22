@@ -420,9 +420,16 @@ def _iter_reachable(
                 stack.append((item, path))
                 stack.append((key, path))
         elif isinstance(value, (list, tuple, deque)):
-            for index in range(len(value) - 1, -1, -1):
+            kind = (
+                list
+                if isinstance(value, list)
+                else tuple
+                if isinstance(value, tuple)
+                else deque
+            )
+            for index in range(kind.__len__(value) - 1, -1, -1):
                 path = None if position is None else position.child_index(index)
-                stack.append((value[index], path))
+                stack.append((kind.__getitem__(value, index), path))
         elif isinstance(value, (set, frozenset)):
             for item in value:
                 stack.append((item, position))

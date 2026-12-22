@@ -294,6 +294,15 @@ class PositionalGap(Component):
         self.b = b
 
 
+class PositionalPair(Component):
+    def __new__(cls, marker: Any = _DEFAULT_MARKER, n: int = 1, /) -> Any:
+        return super().__new__(cls)
+
+    def __init__(self, marker: Any = _DEFAULT_MARKER, n: int = 1) -> None:
+        self.marker = marker
+        self.n = n
+
+
 class RootDefault(Component):
     pass
 
@@ -458,6 +467,17 @@ def test_positional_only_new_and_gap_survive_spec_and_rebuild() -> None:
     gap = cast(Any, build_from_spec(spec))
     assert (gap.a, gap.b) == (1, 3)
     assert _capture(gap).to_spec() == _capture(PositionalGap(1, 3)).to_spec()
+
+
+def test_an_omitted_sentinel_before_a_positional_argument_survives_rebuild() -> None:
+    component = PositionalPair()
+    spec = _capture(component).to_spec()
+    assert "marker" not in spec["params"]
+    restored = cast(Any, build_from_spec(spec))
+    assert (restored.marker, restored.n) == (_DEFAULT_MARKER, 1)
+    rebuilt = _rebuild_construction(component, "n", 3)
+    assert (rebuilt.marker, rebuilt.n) == (_DEFAULT_MARKER, 3)
+    assert _marker_argument(rebuilt).omitted is True
 
 
 def test_omitted_sentinel_in_positional_only_gap_stays_omitted() -> None:

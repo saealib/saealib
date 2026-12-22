@@ -795,7 +795,10 @@ def _constructor_call(
             if not value:
                 continue
             last_positional = index
-        elif parameter.kind is inspect.Parameter.POSITIONAL_ONLY:
+        elif parameter.kind in (
+            inspect.Parameter.POSITIONAL_ONLY,
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        ):
             last_positional = index
         elif (
             parameter.kind is inspect.Parameter.VAR_KEYWORD and type(value) is not dict

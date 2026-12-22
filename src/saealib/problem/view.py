@@ -95,7 +95,12 @@ def _unwrap_problem(problem: Any) -> Any:
 
 
 class _ConstraintReference:
-    """Read-only reference to one constraint through a problem view."""
+    """Read-only reference to one constraint through a problem view.
+
+    Ordinary public methods and members, and ``isinstance`` checks against
+    the wrapped constraint class, are supported.  Special methods such as
+    ``__call__``, equality between two reads, and pickling are not.
+    """
 
     __slots__ = ("_constraint",)
 
@@ -124,6 +129,15 @@ class _ConstraintReference:
         wrapped = object.__getattribute__(self, "_constraint")
         return f"read-only {type(wrapped).__name__} reference"
 
+    def __copy__(self) -> _ConstraintReference:
+        """Return the reference itself, as copies share the wrapped constraint."""
+        return self
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> _ConstraintReference:
+        """Return the reference itself, as copies share the wrapped constraint."""
+        del memo
+        return self
+
 
 class ProblemView:
     """Read-only view of the problem a run evaluates.
@@ -137,13 +151,15 @@ class ProblemView:
     ``max_gen`` or using ``self.problem.derive()`` for its own ``max_fe``.
     ``constraints`` is a tuple of read-only
     references (or ``None`` when the wrapped value is ``None``) that still
-    expose values, violations, gradients, custom constraint members, and the
-    wrapped constraint class for ``isinstance``.
-    ``direction`` and ``n_obj`` are the facts the run froze when the view was
-    created, and arrays are read-only.  Containers read through the view are
-    tuples and read-only mappings (and frozensets for sets).  Special methods
-    such as ``__call__`` are not forwarded.  ``Problem(source=view)`` and
-    ``branch``/``solve`` accept a view.
+    expose ordinary public methods and members (values, violations, gradients,
+    custom constraint members) and the wrapped constraint class for
+    ``isinstance``; copying or deep-copying a reference returns the reference
+    itself.  ``direction`` and ``n_obj`` are the facts the run froze when the
+    view was created, and arrays are read-only.  Containers read through the
+    view are tuples and read-only mappings (and frozensets for sets).  Special
+    methods such as ``__call__``, equality between two reads of a constraint,
+    and pickling a constraint reference are not supported.
+    ``Problem(source=view)`` and ``branch``/``solve`` accept a view.
 
     Not protected: the ``Problem`` the user holds, ``source`` and derived
     problems (returned as real ``Problem`` values), indirect evaluation

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import pickle
 from collections.abc import Callable
 from typing import Any, cast
@@ -277,6 +278,8 @@ def test_constraint_references_are_read_only_and_keep_values_and_gradients() -> 
     assert isinstance(references[1], EqualityConstraint)
     assert references[1].weights == (1.0, 2.0)
     assert references[1].mask.flags.writeable is False
+    assert copy.copy(references[0]) is references[0]
+    assert copy.deepcopy(references[1]) is references[1]
     assert references[1].weighted_value(x) == pytest.approx(1.75)
     assert references[0].evaluate(x) == pytest.approx(ineq.evaluate(x))
     assert references[0].violation(x) == pytest.approx(ineq.violation(x))

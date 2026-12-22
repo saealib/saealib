@@ -166,3 +166,33 @@ def test_a_component_holding_its_view_survives_a_retry() -> None:
         assert isinstance(strategy.held, ProblemView)
         assert strategy.held.dim == 2
         assert strategy.held.space is problem.space
+
+
+def test_a_bound_component_gets_the_objective_refusal_message() -> None:
+    class DirectEvaluating(Strategy):
+        def _propose(self, population, progress, limit):
+            self.problem.evaluate(np.zeros(2))
+            return super()._propose(population, progress, limit)
+
+    problem = Problem(
+        func=lambda x: np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+    )
+    root = Optimizer(
+        strategy=DirectEvaluating(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
+    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=1)
+    with closing(runtime):
+        assert runtime.step() is StepStatus.ADVANCED
+        with pytest.raises(AttributeError) as raised:
+            runtime.step()
+        message = str(raised.value)
+        assert "self.solve" in message
+        assert "problem=self.problem" in message
+        assert "default evaluator" in message

@@ -8,6 +8,8 @@ from saealib import (
     EqualityConstraint,
     GradientRepairHandler,
     InequalityConstraint,
+    Problem,
+    ProblemView,
     StaticToleranceHandler,
 )
 
@@ -203,3 +205,25 @@ class TestGradientRepairHandlerComputeCV:
         g = np.array([c.evaluate(x)])
         cv = GradientRepairHandler().compute_cv([c], x, g)
         assert cv == pytest.approx(0.0)
+
+
+def test_repair_through_a_problem_view_keeps_equality_discrimination():
+    eq = _linear_eq(np.array([1.0, 1.0]))
+    ineq = InequalityConstraint(lambda x: float(x[0]) - 0.5)
+    problem = Problem(
+        func=lambda x: np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=LB,
+        ub=UB,
+        constraints=[ineq, eq],
+    )
+    view = ProblemView(problem)
+    x = np.array([0.3, 0.3])
+    before = abs(eq.evaluate(x))
+    repaired = GradientRepairHandler().repair(
+        x, list(view.constraints), view.lb, view.ub
+    )
+    assert abs(eq.evaluate(repaired)) < before
+    assert eq.func is problem.constraints[1].func

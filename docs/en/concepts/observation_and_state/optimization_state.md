@@ -29,7 +29,7 @@ The runtime creates a new observation at each publication boundary. Use `runtime
 | `population` | Read-only view of the current `Population` |
 | `archive` | Read-only view of the `Archive` of evaluated solutions |
 | `pareto_archive` | Read-only view of the Pareto archive |
-| `problem` | Read-only `ProblemView` |
+| `problem` | Read-only `ProblemView`; direct objective entry points are refused and constraints are read-only references |
 | `direction` | Read-only objective direction array |
 | `n_obj` | Number of objectives |
 | `comparator` | `Comparator` resolved for the optimization |

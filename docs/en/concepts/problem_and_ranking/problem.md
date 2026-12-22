@@ -93,6 +93,18 @@ With `DecompositionComparator`, `weights` represents the allocation used for agg
 To adjust the scale of objective values, scale them inside `func`.
 `direction` represents sign, and `DecompositionComparator`'s `weights` represents aggregation weights.
 
+## Read-only problem views
+
+Runs expose a `ProblemView` as a component's `problem` and as an observation's `problem`.
+It reads attributes and ordinary methods live from the wrapped `Problem`, freezes `direction` and `n_obj`, and makes arrays read-only.
+Direct objective entry points are refused: accessing `evaluate`, `evaluate_batch`, or `func` raises `AttributeError` with a clear counted alternative, `self.solve(template, key=..., problem=self.problem)` from an active component role with the default evaluator so the run ledger counts the evaluations.
+`constraints` is a tuple of read-only references.
+Each reference refuses assignment and deletion while still exposing values, violations, gradients, custom constraint members, and the wrapped constraint class for `isinstance` checks, including `EqualityConstraint` discrimination in handlers and the pymoo adapter.
+`evaluate_constraints`, `space`, `source`, and `derive` keep their usual behavior; `source` and derived problems are ordinary `Problem` values.
+
+Not protected: the `Problem` the user holds, `source` and derived problems, indirect evaluation inside user methods, and other attributes such as `handler`, comparator, and space, which remain live objects read through the view.
+Evaluations that must count toward a run should go through the run's evaluator or the counted `solve` route above.
+
 ## Invariants
 
 `direction` must be `+1` or `-1` for each objective, and `dim`, variables, and the SearchSpace representation must agree. If they do not, construction-time validation or candidate processing during evaluation fails.

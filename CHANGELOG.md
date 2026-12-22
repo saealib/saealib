@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Checkpoint status**: the current runtime does not support saving or resuming a run; `CheckpointCallback` raises `ConfigurationError`, and `OptimizationState` has no save/load methods.
 - **Result and archive semantics**: multi-objective `Result.x`/`Result.f` and `minimize()`/`maximize()` use the default criterion recomputed from the main archive; `ParetoArchive` uses constraint-based feasibility and can differ from the result front under a different dominance rule.
 - **Population columns**: `Population.add_columns()` and `drop_columns()` change schemas between steps, reject reserved columns, and invalidate caches and live `Individual` views.
+- **`ProblemView` objective and constraint access**: direct `evaluate`, `evaluate_batch`, and `func` access through a `ProblemView` raises `AttributeError` naming the counted `self.solve(..., problem=self.problem)` default-evaluator route from an active component role; `constraints` are read-only references that keep values, violations, gradients, custom members, and `isinstance` checks. The held `Problem`, `source`/derived problems, and indirect calls inside user methods are not protected.
 
 ### Deprecated
 

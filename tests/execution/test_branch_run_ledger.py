@@ -16,6 +16,7 @@ import saealib.execution._driver as driver_module
 from saealib import (
     InequalityConstraint,
     Problem,
+    ProblemView,
     RandomInitializer,
     SerialEvaluator,
     max_gen,
@@ -59,6 +60,33 @@ def test_solve_without_evaluator_uses_run_ledger_and_counts_problem() -> None:
         assert runtime.ledger.charged_for(problem) >= result.fe
         assert calls["n"] == runtime.ledger.charged_for(problem)
         assert runtime.ledger._problem_records[problem._identity].branch is False
+    finally:
+        runtime.close()
+
+
+def test_named_solve_alternative_with_own_view_counts_on_run_ledger() -> None:
+    problem, calls = _counting_problem()
+    inner = _template(1, 1)
+    results: list[Any] = []
+    views: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            views.append(strategy.problem)
+            results.append(
+                strategy.solve(strategy.inner, key="own-view", problem=strategy.problem)
+            )
+
+    runtime, _, _, _ = _run(
+        action, problem, attrs={"inner": inner}, generations=1, seed=3
+    )
+    try:
+        _drive(runtime)
+        result = results[0]
+        assert isinstance(views[0], ProblemView)
+        assert result.fe > 0
+        assert runtime.ledger.charged_for(problem) >= result.fe
+        assert calls["n"] == runtime.ledger.charged_for(problem)
     finally:
         runtime.close()
 

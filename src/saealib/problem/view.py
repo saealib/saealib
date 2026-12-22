@@ -10,6 +10,17 @@ import numpy as np
 
 __all__ = ["ProblemView"]
 
+_DENIED_OBJECTIVE_NAMES = frozenset({"evaluate", "evaluate_batch", "func"})
+
+
+def _objective_denial(name: str) -> str:
+    return (
+        f"a problem view does not expose {name!r} to evaluate objectives; "
+        "from an active component role, run self.solve(template, key=..., "
+        "problem=self.problem) with the default evaluator so the run ledger "
+        "counts the evaluations"
+    )
+
 
 def _frozen_array(value: Any) -> np.ndarray:
     """Return a copy that no base in its chain can make writable."""
@@ -84,16 +95,59 @@ def _unwrap_problem(problem: Any) -> Any:
     return problem
 
 
+class _ConstraintReference:
+    """Read-only reference to one constraint through a problem view."""
+
+    __slots__ = ("_constraint",)
+
+    def __init__(self, constraint: Any) -> None:
+        object.__setattr__(self, "_constraint", constraint)
+
+    @property
+    def __class__(self) -> type:
+        return type(object.__getattribute__(self, "_constraint"))
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise AttributeError(f"read-only constraint reference; cannot set {name!r}")
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError(f"read-only constraint reference; cannot delete {name!r}")
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("_"):
+            raise AttributeError(
+                f"read-only constraint reference has no attribute {name!r}"
+            )
+        wrapped = object.__getattribute__(self, "_constraint")
+        return _read_only_value(getattr(wrapped, name))
+
+    def __repr__(self) -> str:
+        wrapped = object.__getattribute__(self, "_constraint")
+        return f"read-only {type(wrapped).__name__} reference"
+
+
 class ProblemView:
     """Read-only view of the problem a run evaluates.
 
     Attributes and ordinary methods are read live from the wrapped problem;
-    assignment and deletion on the view are refused.  ``direction`` and
-    ``n_obj`` are the facts the run froze when the view was created, and arrays
-    are read-only.  Containers read through the view are tuples and read-only
-    mappings (and frozensets for sets).  Special methods such as ``__call__``
-    are not forwarded.  ``Problem(source=view)`` and ``branch``/``solve`` accept
-    a view.
+    assignment and deletion on the view are refused.  Direct objective fields
+    ``evaluate``, ``evaluate_batch``, and ``func`` are refused with
+    ``AttributeError``; the message names an evaluation counted by the run
+    through an active component role's ``self.solve(..., problem=self.problem)``
+    with the default evaluator.  ``constraints`` is a tuple of read-only
+    references (or ``None`` when the wrapped value is ``None``) that still
+    expose values, violations, gradients, custom constraint members, and the
+    wrapped constraint class for ``isinstance``.
+    ``direction`` and ``n_obj`` are the facts the run froze when the view was
+    created, and arrays are read-only.  Containers read through the view are
+    tuples and read-only mappings (and frozensets for sets).  Special methods
+    such as ``__call__`` are not forwarded.  ``Problem(source=view)`` and
+    ``branch``/``solve`` accept a view.
+
+    Not protected: the ``Problem`` the user holds, ``source`` and derived
+    problems (returned as real ``Problem`` values), indirect evaluation
+    inside user methods, and other attributes such as ``handler``, comparator,
+    and space, which remain live objects read through the view.
 
     Parameters
     ----------
@@ -118,10 +172,17 @@ class ProblemView:
         return f"read-only {type(self._problem).__name__} view"
 
     def __getattr__(self, name: str) -> Any:
+        if name in _DENIED_OBJECTIVE_NAMES:
+            raise AttributeError(_objective_denial(name))
         if name == "direction":
             return _fresh(self._direction)
         if name == "n_obj":
             return self._n_obj
+        if name == "constraints":
+            constraints = getattr(self._problem, name)
+            if constraints is None:
+                return None
+            return tuple(_ConstraintReference(item) for item in constraints)
         return _read_only_value(getattr(self._problem, name))
 
     def __reduce__(self) -> tuple[Any, ...]:

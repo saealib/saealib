@@ -122,7 +122,7 @@ from saealib.execution.transition import (
 )
 from saealib.population.population import _same_column_spec
 from saealib.problem.problem import _problem_identity
-from saealib.problem.view import ProblemView
+from saealib.problem.view import ProblemView, _unwrap_problem
 from saealib.termination import _MaxFe
 
 _VALUE = "value"
@@ -2993,6 +2993,8 @@ def _same_callable_identity(left: Any, right: Any) -> bool:
 
 def _same_evaluation_function(left: Any, right: Any) -> bool:
     """Return whether two problems evaluate the same objective function object."""
+    left = _unwrap_problem(left)
+    right = _unwrap_problem(right)
     return _same_callable_identity(
         getattr(left, "func", None), getattr(right, "func", None)
     )
@@ -3000,6 +3002,8 @@ def _same_evaluation_function(left: Any, right: Any) -> bool:
 
 def _same_evaluation_problem(left: Any, right: Any) -> bool:
     """Return whether two problems share function, adapter, and constraints."""
+    left = _unwrap_problem(left)
+    right = _unwrap_problem(right)
     left_constraints = tuple(getattr(left, "constraints", ()))
     right_constraints = tuple(getattr(right, "constraints", ()))
     return (

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition.ehvi &#8212; saealib 0.1.1.dev240+g89ef5cffa documentation</title>
+    <title>saealib.acquisition.ehvi &#8212; saealib 0.1.1.dev241+ga34dbbcab documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=30b55f40"></script>
+    <script src="../../../_static/documentation_options.js?v=34fdb25f"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1005,7 +1005,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        minimisation).  If None, auto-computed from the archive nadir with</span>
 <span class="sd">        a 10 % margin.</span>
 <span class="sd">    rng : np.random.Generator or None</span>
-<span class="sd">        Random number generator for MC sampling.</span>
+<span class="sd">        Generator for MC sampling in a direct ``score`` call that passes no</span>
+<span class="sd">        ``rng``, inside a run as well. ``evaluate`` never uses it: without an</span>
+<span class="sd">        ``rng`` argument it uses the generator the run bound to the component.</span>
 <span class="sd">    direction : np.ndarray or None</span>
 <span class="sd">        Per-objective optimization direction (+1 = maximize, -1 = minimize).</span>
 <span class="sd">        shape: (n_obj,). ``None`` (default) uses the direction of the</span>
@@ -1051,6 +1053,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ----------</span>
 <span class="sd">        archive : Archive</span>
 <span class="sd">            Archive of evaluated solutions.</span>
+<span class="sd">        rng : np.random.Generator or None, optional</span>
+<span class="sd">            Not used; this method draws no random numbers.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -1091,9 +1095,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        reference : tuple</span>
 <span class="sd">            ``(pareto_f, ref_point, base_hv)`` from ``compute_reference``.</span>
 <span class="sd">        rng : np.random.Generator or None, optional</span>
-<span class="sd">            Random number generator.  When provided (e.g. by the run), it is</span>
-<span class="sd">            used instead of the instance-level ``_rng`` so all randomness flows</span>
-<span class="sd">            through the master RNG.</span>
+<span class="sd">            Generator that draws the MC samples. ``None`` uses the</span>
+<span class="sd">            constructor&#39;s ``rng``. ``evaluate`` always passes a generator.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>

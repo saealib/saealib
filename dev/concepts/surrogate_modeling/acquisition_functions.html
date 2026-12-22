@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev240+g89ef5cffa documentation</title>
+    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev241+ga34dbbcab documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=30b55f40"></script>
+    <script src="../../_static/documentation_options.js?v=34fdb25f"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -595,7 +595,9 @@
 <section id="acquisitionfunction-s-role">
 <h2>AcquisitionFunction’s role<a class="headerlink" href="#acquisitionfunction-s-role" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code> requires <code class="docutils literal notranslate"><span class="pre">prepare(archive,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">progress)</span></code> and <code class="docutils literal notranslate"><span class="pre">evaluate(candidates_x,</span> <span class="pre">prediction,</span> <span class="pre">archive,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">prepared=...,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">AcquisitionResult</span></code>.
-<code class="docutils literal notranslate"><span class="pre">progress</span></code> is a <code class="docutils literal notranslate"><span class="pre">Progress</span></code> with the decision’s counters (step, evaluation count, decision count, generation), and <code class="docutils literal notranslate"><span class="pre">rng</span></code> is the generator the run bound to the component when the caller passes none.
+<code class="docutils literal notranslate"><span class="pre">progress</span></code> is a <code class="docutils literal notranslate"><span class="pre">Progress</span></code> with the decision’s counters (step, evaluation count, decision count, generation).
+An <code class="docutils literal notranslate"><span class="pre">rng</span></code> passed to the call is always used. Without one, <code class="docutils literal notranslate"><span class="pre">prepare</span></code> and <code class="docutils literal notranslate"><span class="pre">evaluate</span></code> use the generator the run bound to the component; <code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code> raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> when no run bound it.
+<code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code> and <code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code> also accept a constructor <code class="docutils literal notranslate"><span class="pre">rng</span></code>. Only a direct call of the method that draws, without an <code class="docutils literal notranslate"><span class="pre">rng</span></code> argument, uses it: <code class="docutils literal notranslate"><span class="pre">compute_reference</span></code> for <code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code> and <code class="docutils literal notranslate"><span class="pre">score</span></code> for <code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code>. This also holds inside a run, so pass <code class="docutils literal notranslate"><span class="pre">rng</span></code> when you call these methods from your own component.
 For pointwise criteria, the <code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code> convenience base class splits this into two methods.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">compute_reference(archive,</span> <span class="pre">rng=None)</span> <span class="pre">-&gt;</span> <span class="pre">Any</span></code></strong>: On <code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>, computes a reference value used for scoring (such as the current best value) from the archive.
 An acquisition function that doesn’t use a reference value may return <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>

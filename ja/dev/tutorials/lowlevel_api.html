@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>低レベルAPIでOptimizerを組み立てる &#8212; saealib 0.1.1.dev240+g89ef5cffa ドキュメント</title>
+    <title>低レベルAPIでOptimizerを組み立てる &#8212; saealib 0.1.1.dev241+ga34dbbcab ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=a9afe4ee"></script>
+    <script src="../_static/documentation_options.js?v=ade709f1"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1106,7 +1106,7 @@ import方針は<a class="reference internal" href="../api/imports.html"><span cl
 </pre></div>
 </div>
 <p>乱数シードはoptimizerではなく実行に属します。<code class="docutils literal notranslate"><span class="pre">create_runtime(seed=...)</span></code>に渡してください。
-<code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code>にも省略可能な<code class="docutils literal notranslate"><span class="pre">seed</span></code>があります。</p>
+<code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code>にも省略可能な<code class="docutils literal notranslate"><span class="pre">seed</span></code>があります。コンポーネントに明示した<code class="docutils literal notranslate"><span class="pre">seed</span></code>は導出ストリームを置き換えるため、実行シードやbranchキーが変わっても同じ値を引きます。branchごとに独立したストリームが必要なら、この<code class="docutils literal notranslate"><span class="pre">seed</span></code>と、<code class="docutils literal notranslate"><span class="pre">branch()</span></code>/<code class="docutils literal notranslate"><span class="pre">solve()</span></code>の引数<code class="docutils literal notranslate"><span class="pre">common</span></code>をどちらも省略し、異なるキーを使ってください。</p>
 </section>
 <section id="id2">
 <h2>終了条件を組み合わせる<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>

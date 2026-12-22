@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Integrating External Libraries &#8212; saealib 0.1.1.dev240+g89ef5cffa documentation</title>
+    <title>Integrating External Libraries &#8212; saealib 0.1.1.dev241+ga34dbbcab documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=30b55f40"></script>
+    <script src="../_static/documentation_options.js?v=34fdb25f"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -723,6 +723,7 @@ This page covers installing extras and integrating Surrogate and pymoo adapters 
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">PymooAlgorithm</span></code> runs in engine mode: the wrapped pymoo algorithm owns its own population and internal survival state, and the working population is refreshed from it after every generation rather than being the source of truth.
+A <code class="docutils literal notranslate"><span class="pre">seed</span></code> configured on the wrapped pymoo algorithm applies only when that engine is used directly outside saealib. Inside the adapter, the first setup of the private working copy receives one integer seed drawn from the component’s position stream, and the wrapped engine itself is left unchanged.
 See <a class="reference internal" href="../concepts/search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a> for what this means in practice (saving and resuming a run is not supported, <code class="docutils literal notranslate"><span class="pre">n_offspring</span></code> is ignored, and <code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code>’s partial <code class="docutils literal notranslate"><span class="pre">tell()</span></code> needs an explicit opt-in).</p>
 </section>
 <section id="use-deap-adapters">
@@ -730,6 +731,8 @@ See <a class="reference internal" href="../concepts/search_algorithms/algorithm.
 <p><code class="docutils literal notranslate"><span class="pre">DeapCrossover</span></code> and <code class="docutils literal notranslate"><span class="pre">DeapMutation</span></code> use DEAP crossover and mutation functions as <code class="docutils literal notranslate"><span class="pre">Crossover</span></code> and <code class="docutils literal notranslate"><span class="pre">Mutation</span></code> components.
 <code class="docutils literal notranslate"><span class="pre">DeapGenerateUpdateAlgorithm</span></code> uses a DEAP Strategy with <code class="docutils literal notranslate"><span class="pre">generate</span></code> and <code class="docutils literal notranslate"><span class="pre">update</span></code> methods, such as <code class="docutils literal notranslate"><span class="pre">deap.cma.Strategy</span></code>, as an algorithm.
 <code class="docutils literal notranslate"><span class="pre">DeapGenerateUpdateAlgorithm</span></code> supports unconstrained single-objective problems only; <code class="docutils literal notranslate"><span class="pre">DeapCrossover</span></code> and <code class="docutils literal notranslate"><span class="pre">DeapMutation</span></code> support fixed-length numeric sequences.
+For <code class="docutils literal notranslate"><span class="pre">DeapGenerateUpdateAlgorithm</span></code>, both Python’s <code class="docutils literal notranslate"><span class="pre">random</span></code> and NumPy’s legacy global RNGs are seeded from the component’s stream around each <code class="docutils literal notranslate"><span class="pre">generate</span></code> (including iteration) and <code class="docutils literal notranslate"><span class="pre">update</span></code> call and restored afterward, even if the strategy raises; this process-global patching is not safe for concurrent use in one process.
+<code class="docutils literal notranslate"><span class="pre">DeapCrossover</span></code> and <code class="docutils literal notranslate"><span class="pre">DeapMutation</span></code> seed and restore only Python’s <code class="docutils literal notranslate"><span class="pre">random</span></code>, so an operator that draws from NumPy’s global RNG does not follow the run seed.
 These adapters require the <code class="docutils literal notranslate"><span class="pre">deap</span></code> extra.</p>
 </section>
 <section id="related-concepts-and-reference">

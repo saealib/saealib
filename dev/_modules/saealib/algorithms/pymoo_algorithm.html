@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithms.pymoo_algorithm &#8212; saealib 0.1.1.dev240+g89ef5cffa documentation</title>
+    <title>saealib.algorithms.pymoo_algorithm &#8212; saealib 0.1.1.dev241+ga34dbbcab documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=30b55f40"></script>
+    <script src="../../../_static/documentation_options.js?v=34fdb25f"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1034,9 +1034,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Tested with pymoo 0.6.2 within the supported ``&gt;=0.6.2,&lt;0.7`` range.</span>
 <span class="sd">    The component keeps a private working copy of the passed engine and copies</span>
 <span class="sd">    it before ``ask`` and ``tell`` mutate it; reinsertion drops the working</span>
-<span class="sd">    copy, so the next use starts from the engine passed to the component. On</span>
-<span class="sd">    binding, the first engine setup draws one seed from the component&#39;s</span>
-<span class="sd">    position stream.</span>
+<span class="sd">    copy, so the next use starts from the engine passed to the component. A</span>
+<span class="sd">    seed configured on the wrapped engine applies only when that engine is used</span>
+<span class="sd">    directly outside saealib; on the first ask, the setup of the working copy</span>
+<span class="sd">    receives one integer seed drawn from the component&#39;s position stream. The</span>
+<span class="sd">    passed engine is not modified.</span>
 
 <span class="sd">    An engine that cannot be deep-copied is refused at construction, at</span>
 <span class="sd">    preparation and as a replacement. A population size that differs from the</span>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>再現性とチェックポイント &#8212; saealib 0.1.1.dev240+g89ef5cffa ドキュメント</title>
+    <title>再現性とチェックポイント &#8212; saealib 0.1.1.dev241+ga34dbbcab ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=a9afe4ee"></script>
+    <script src="../_static/documentation_options.js?v=ade709f1"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -571,7 +571,7 @@
 <section id="id2">
 <h2>乱数シードで実行を再現する<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
 <p>使用するコンポーネントを指定して<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>を作り、同じシードを<code class="docutils literal notranslate"><span class="pre">create_runtime(seed=...)</span></code>に渡します。
-シードは実行に属するため、同じ構成のオプティマイザーから同じシードで作った2つのruntimeは同一の結果を返します。</p>
+シードは実行に属します。直列評価、決定的な目的関数、時間に依存しない終了条件を使う場合、同じ構成のオプティマイザーから同じシードで作った2つのruntimeは、同じ環境で同一の結果を返します。非同期の実行を含む条件の全体は<a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a>を参照してください。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">CrossoverBLXAlpha</span><span class="p">,</span>
@@ -643,7 +643,7 @@
 <span class="nb">print</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">result1</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">result2</span><span class="o">.</span><span class="n">x</span><span class="p">),</span> <span class="n">result1</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="n">result2</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>再現性を保つには、実行ごとに同じ構成で<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>と<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>を作り直し、同じシードを<code class="docutils literal notranslate"><span class="pre">create_runtime</span></code>に渡します。
+<p>再現性を保つには、実行ごとに同じ構成で<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>と<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>を作り直し、同じシードを<code class="docutils literal notranslate"><span class="pre">create_runtime</span></code>に渡します。ラップしたpymooエンジンに設定した<code class="docutils literal notranslate"><span class="pre">seed</span></code>は、実行内では効果がありません。<code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code>/<code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code>のコンストラクタの<code class="docutils literal notranslate"><span class="pre">rng</span></code>は、<a class="reference internal" href="../concepts/surrogate_modeling/acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>で説明する直接呼び出しでだけ使われます。
 <code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>はacquisition関数を受け取らないため、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>または戦略の<code class="docutils literal notranslate"><span class="pre">acquisition</span></code>引数として別に渡します。</p>
 </section>
 <section id="id3">

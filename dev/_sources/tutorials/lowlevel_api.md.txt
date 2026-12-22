@@ -123,7 +123,7 @@ print("Evaluations:", result.fe)
 ```
 
 The seed belongs to the run, not to the optimizer: pass it to `create_runtime(seed=...)`.
-`LHSInitializer` also has an optional `seed` of its own.
+`LHSInitializer` also has an optional `seed` of its own. A component's explicit `seed` replaces its derived stream, so it draws the same values under every run seed and branch key. For independent streams in each branch, leave out both this `seed` and the `common` argument of `branch()`/`solve()`, and use different keys.
 
 ## Combine termination conditions
 

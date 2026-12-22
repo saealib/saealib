@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Algorithm &#8212; saealib 0.1.1.dev240+g89ef5cffa documentation</title>
+    <title>Algorithm &#8212; saealib 0.1.1.dev241+ga34dbbcab documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=30b55f40"></script>
+    <script src="../../_static/documentation_options.js?v=34fdb25f"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -693,8 +693,10 @@ Limits worth knowing before reaching for it:</p>
 <li><p>Saving and resuming a run is not supported by the current runtime, and the adapter declares its state not checkpointable.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">n_offspring</span></code> passed to <code class="docutils literal notranslate"><span class="pre">ask()</span></code> is ignored; the offspring count is fixed by the wrapped algorithm’s own configuration (e.g. its <code class="docutils literal notranslate"><span class="pre">pop_size</span></code>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code>’s top-k truncation hands <code class="docutils literal notranslate"><span class="pre">tell()</span></code> only a subset of what <code class="docutils literal notranslate"><span class="pre">ask()</span></code> produced. By default this raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>, since index-coupled algorithms (e.g. differential evolution) would silently misalign parents and offspring under a partial <code class="docutils literal notranslate"><span class="pre">tell()</span></code>; pass <code class="docutils literal notranslate"><span class="pre">allow_partial_tell=True</span></code> to opt in anyway.</p></li>
+<li><p>A <code class="docutils literal notranslate"><span class="pre">seed</span></code> configured on the wrapped engine applies only when the engine is used directly outside saealib; inside saealib the first setup of the private working copy draws one integer seed from the component’s position stream, and the wrapped engine is left unchanged.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">DeapGenerateUpdateAlgorithm(strategy,</span> <span class="pre">*,</span> <span class="pre">allow_partial_tell=False)</span></code> wraps a DEAP generate/update strategy and requires the <code class="docutils literal notranslate"><span class="pre">deap</span></code> extra.
+It seeds both Python’s <code class="docutils literal notranslate"><span class="pre">random</span></code> and NumPy’s legacy global RNGs from the component’s stream around <code class="docutils literal notranslate"><span class="pre">generate</span></code> (including iteration) and <code class="docutils literal notranslate"><span class="pre">update</span></code>, restoring both even when the strategy raises; the patching is process-global and not safe for concurrent use.
 See <a class="reference internal" href="../../getting_started/installation.html"><span class="std std-doc">Installation</span></a> for the <code class="docutils literal notranslate"><span class="pre">deap</span></code> and <code class="docutils literal notranslate"><span class="pre">pymoo</span></code> extras.</p>
 </section>
 </section>

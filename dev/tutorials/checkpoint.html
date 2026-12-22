@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Reproducibility and Checkpointing &#8212; saealib 0.1.1.dev240+g89ef5cffa documentation</title>
+    <title>Reproducibility and Checkpointing &#8212; saealib 0.1.1.dev241+ga34dbbcab documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=30b55f40"></script>
+    <script src="../_static/documentation_options.js?v=34fdb25f"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -570,7 +570,7 @@ This page covers reproducibility with <code class="docutils literal notranslate"
 <section id="reproduce-runs-with-a-random-seed">
 <h2>Reproduce runs with a random seed<a class="headerlink" href="#reproduce-runs-with-a-random-seed" title="Link to this heading">#</a></h2>
 <p>Create an <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> with the components you want, then pass the same seed to <code class="docutils literal notranslate"><span class="pre">create_runtime(seed=...)</span></code>.
-The seed belongs to the run, so two runtimes created from the same optimizer configuration with the same seed produce identical results.</p>
+The seed belongs to the run. With serial evaluation, a deterministic objective, and a termination condition that does not depend on time, two runtimes created from the same optimizer configuration with the same seed produce identical results in the same environment. <a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a> gives the full conditions, including those for asynchronous runs.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">CrossoverBLXAlpha</span><span class="p">,</span>
@@ -642,7 +642,7 @@ The seed belongs to the run, so two runtimes created from the same optimizer con
 <span class="nb">print</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">result1</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">result2</span><span class="o">.</span><span class="n">x</span><span class="p">),</span> <span class="n">result1</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="n">result2</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>To preserve reproducibility, recreate the <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> and <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code> with the same configuration for each run, and pass the same seed to <code class="docutils literal notranslate"><span class="pre">create_runtime</span></code>.
+<p>To preserve reproducibility, recreate the <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> and <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code> with the same configuration for each run, and pass the same seed to <code class="docutils literal notranslate"><span class="pre">create_runtime</span></code>. A <code class="docutils literal notranslate"><span class="pre">seed</span></code> configured on a wrapped pymoo engine has no effect inside a run. The constructor <code class="docutils literal notranslate"><span class="pre">rng</span></code> of <code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code>/<code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code> is used only by direct calls described in <a class="reference internal" href="../concepts/surrogate_modeling/acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>.
 <code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code> does not take an acquisition function; pass it separately as the <code class="docutils literal notranslate"><span class="pre">acquisition</span></code> argument of <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> or the strategy.</p>
 </section>
 <section id="checkpoint-support-in-this-version">

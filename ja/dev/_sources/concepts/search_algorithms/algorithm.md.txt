@@ -87,8 +87,10 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 - 現在のランタイムは実行の保存と再開に対応しておらず、アダプターも自身の状態をチェックポイント可能でないと宣言します。
 - `ask()`に渡した`n_offspring`は無視されます。子個体数はラップしたアルゴリズム自身の設定（例：`pop_size`）で固定されます。
 - `PreSelectionStrategy`の上位k件への打ち切りでは、`ask()`が生成したものの一部だけを`tell()`に渡します。既定では`ConfigurationError`を送出します。インデックスに依存するアルゴリズム（例：差分進化）では、部分的な`tell()`により親と子個体の対応が気付かないままずれるためです。それでも許可する場合は`allow_partial_tell=True`を渡します。
+- ラップしたエンジンに設定した`seed`は、そのエンジンをsaealibの外で直接使う場合にだけ適用されます。saealib内では、非公開の作業コピーの最初のsetupがコンポーネントの位置ストリームから引いた1つの整数シードを受け取り、ラップしたエンジン自体は変更されません。
 
 `DeapGenerateUpdateAlgorithm(strategy, *, allow_partial_tell=False)`はDEAPのgenerate/update戦略をラップし、`deap` extraが必要です。
+各`generate`（反復を含む）呼び出しと`update`呼び出しの周囲で、Pythonの`random`とNumPyの旧来の大域乱数器の両方をコンポーネントのストリームから初期化し、戦略が例外を送出した場合も含めて復元します。この差し替えはプロセス大域であり、並行利用では安全ではありません。
 `deap`と`pymoo` extraのインストールについては[インストール](../../getting_started/installation.md)を参照してください。
 
 ## 独自Algorithmの実装方法

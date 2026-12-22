@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev240+g89ef5cffa ドキュメント</title>
+    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev241+ga34dbbcab ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=a9afe4ee"></script>
+    <script src="../../_static/documentation_options.js?v=ade709f1"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -596,7 +596,9 @@
 <section id="id1">
 <h2>AcquisitionFunctionの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>が実装するメソッドは<code class="docutils literal notranslate"><span class="pre">prepare(archive,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">progress)</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate(candidates_x,</span> <span class="pre">prediction,</span> <span class="pre">archive,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">prepared=...,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">AcquisitionResult</span></code>です。
-<code class="docutils literal notranslate"><span class="pre">progress</span></code>はその判断のカウンター（step、評価回数、決定回数、世代）を持つ<code class="docutils literal notranslate"><span class="pre">Progress</span></code>で、<code class="docutils literal notranslate"><span class="pre">rng</span></code>は呼び出し元が渡さないとき実行がそのコンポーネントに束縛した生成器です。
+<code class="docutils literal notranslate"><span class="pre">progress</span></code>はその判断のカウンター（step、評価回数、決定回数、世代）を持つ<code class="docutils literal notranslate"><span class="pre">Progress</span></code>です。
+呼び出し時に渡した<code class="docutils literal notranslate"><span class="pre">rng</span></code>は常に使われます。省略すると、<code class="docutils literal notranslate"><span class="pre">prepare</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate</span></code>は実行がそのコンポーネントに束縛した生成器を使います。どの実行にも束縛されていない場合、<code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>は<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。
+<code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code>と<code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code>はコンストラクタでも<code class="docutils literal notranslate"><span class="pre">rng</span></code>を受け取ります。これが使われるのは、乱数を引くメソッドを<code class="docutils literal notranslate"><span class="pre">rng</span></code>なしで直接呼んだときだけです。該当するメソッドは、<code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code>では<code class="docutils literal notranslate"><span class="pre">compute_reference</span></code>、<code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code>では<code class="docutils literal notranslate"><span class="pre">score</span></code>です。実行内でも同じなので、独自のコンポーネントからこれらを直接呼ぶときは<code class="docutils literal notranslate"><span class="pre">rng</span></code>を渡してください。
 点ごとの基準には、便利な基底クラス<code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>がこの処理を2つのメソッドに分けます。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">compute_reference(archive,</span> <span class="pre">rng=None)</span> <span class="pre">-&gt;</span> <span class="pre">Any</span></code></strong>：<code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>で、スコアリングに使う参照値（現在の最良値など）をアーカイブから計算します。
 参照値を使わない獲得関数は<code class="docutils literal notranslate"><span class="pre">None</span></code>を返してよいです。</p>

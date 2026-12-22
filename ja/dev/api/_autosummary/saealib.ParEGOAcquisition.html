@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.ParEGOAcquisition &#8212; saealib 0.1.1.dev240+g89ef5cffa ドキュメント</title>
+    <title>saealib.ParEGOAcquisition &#8212; saealib 0.1.1.dev241+ga34dbbcab ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=a9afe4ee"></script>
+    <script src="../../_static/documentation_options.js?v=ade709f1"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -881,7 +881,10 @@ value.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>alpha</strong> (<em>float</em>) -- Augmentation coefficient (rho in some references).
 Default: 0.05 (mlr3mbo convention).</p></li>
-<li><p><strong>rng</strong> (<em>np.random.Generator</em><em> or </em><em>None</em>) -- Random number generator for weight sampling.</p></li>
+<li><p><strong>rng</strong> (<em>np.random.Generator</em><em> or </em><em>None</em>) -- Generator for weight sampling in a direct <code class="docutils literal notranslate"><span class="pre">compute_reference</span></code> call
+that passes no <code class="docutils literal notranslate"><span class="pre">rng</span></code>, inside a run as well. <code class="docutils literal notranslate"><span class="pre">prepare</span></code> and
+<code class="docutils literal notranslate"><span class="pre">evaluate</span></code> never use it: without an <code class="docutils literal notranslate"><span class="pre">rng</span></code> argument they use the
+generator the run bound to the component.</p></li>
 <li><p><strong>direction</strong> (<em>np.ndarray</em><em> or </em><em>None</em>) -- Per-objective optimization direction (+1 = maximize, -1 = minimize).
 shape: (n_obj,). <code class="docutils literal notranslate"><span class="pre">archive.f</span></code> and the predicted mean are converted
 to minimize-space via <code class="docutils literal notranslate"><span class="pre">direction_to_minimize_sign</span></code> before the
@@ -920,7 +923,7 @@ saealib uses the weighted augmentation variant documented above.)</p>
 <td><p>Reject <code class="docutils literal notranslate"><span class="pre">prediction</span> <span class="pre">is</span> <span class="pre">None</span></code>, resolve the reference, then <code class="docutils literal notranslate"><span class="pre">score()</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.ParEGOAcquisition.prepare" title="saealib.ParEGOAcquisition.prepare"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prepare</span></code></a></p></td>
-<td><p>Delegate to <code class="docutils literal notranslate"><span class="pre">compute_reference(archive,</span> <span class="pre">rng=rng)</span></code>.</p></td>
+<td><p>Delegate to <code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code> with a resolved generator.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.ParEGOAcquisition.score" title="saealib.ParEGOAcquisition.score"><code class="xref py py-obj docutils literal notranslate"><span class="pre">score</span></code></a></p></td>
 <td><p>Compute EI on the Augmented Tchebycheff scalarised prediction.</p></td>
@@ -1063,9 +1066,8 @@ reported without refusing.</p>
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>archive</strong> (<a class="reference internal" href="saealib.Archive.html#saealib.Archive" title="saealib.Archive"><em>Archive</em></a>) -- Archive of evaluated solutions.</p></li>
-<li><p><strong>rng</strong> (<em>np.random.Generator</em><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Random number generator.  When provided (e.g. by the run), it is
-used instead of the instance-level <code class="docutils literal notranslate"><span class="pre">_rng</span></code> so all randomness flows
-through the master RNG.</p></li>
+<li><p><strong>rng</strong> (<em>np.random.Generator</em><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Generator that draws the weights. <code class="docutils literal notranslate"><span class="pre">None</span></code> uses the constructor's
+<code class="docutils literal notranslate"><span class="pre">rng</span></code>. <code class="docutils literal notranslate"><span class="pre">prepare</span></code> always passes a generator.</p></li>
 </ul>
 </dd>
 <dt class="field-even">戻り値<span class="colon">:</span></dt>
@@ -1084,6 +1086,9 @@ these weights.</p>
 <dt class="sig sig-object py" id="saealib.ParEGOAcquisition.evaluate">
 <span class="sig-prename descclassname"><span class="pre">ParEGOAcquisition.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">candidates_x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prediction</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prepared=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.ParEGOAcquisition.evaluate" title="Link to this definition">#</a></dt>
 <dd><p>Reject <code class="docutils literal notranslate"><span class="pre">prediction</span> <span class="pre">is</span> <span class="pre">None</span></code>, resolve the reference, then <code class="docutils literal notranslate"><span class="pre">score()</span></code>.</p>
+<p>An <code class="docutils literal notranslate"><span class="pre">rng</span></code> argument is used as given. <code class="docutils literal notranslate"><span class="pre">None</span></code> takes the generator the
+run bound to the component, and raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> (code
+<code class="docutils literal notranslate"><span class="pre">component_unbound</span></code>) when no run bound it.</p>
 <p>See <a class="reference internal" href="saealib.AcquisitionFunction.html#saealib.AcquisitionFunction.evaluate" title="saealib.AcquisitionFunction.evaluate"><code class="xref py py-meth docutils literal notranslate"><span class="pre">AcquisitionFunction.evaluate()</span></code></a> for the shared parameter
 contract, including the <code class="docutils literal notranslate"><span class="pre">_UNSET</span></code> vs. explicit <code class="docutils literal notranslate"><span class="pre">prepared=None</span></code>
 distinction.</p>
@@ -1107,7 +1112,10 @@ distinction.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.ParEGOAcquisition.prepare">
 <span class="sig-prename descclassname"><span class="pre">ParEGOAcquisition.</span></span><span class="sig-name descname"><span class="pre">prepare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.ParEGOAcquisition.prepare" title="Link to this definition">#</a></dt>
-<dd><p>Delegate to <code class="docutils literal notranslate"><span class="pre">compute_reference(archive,</span> <span class="pre">rng=rng)</span></code>.</p>
+<dd><p>Delegate to <code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code> with a resolved generator.</p>
+<p>An <code class="docutils literal notranslate"><span class="pre">rng</span></code> argument is used as given. <code class="docutils literal notranslate"><span class="pre">None</span></code> takes the generator the
+run bound to the component, and raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> (code
+<code class="docutils literal notranslate"><span class="pre">component_unbound</span></code>) when no run bound it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1131,7 +1139,7 @@ distinction.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>prediction</strong> (<a class="reference internal" href="saealib.SurrogatePrediction.html#saealib.SurrogatePrediction" title="saealib.SurrogatePrediction"><em>SurrogatePrediction</em></a>) -- Surrogate predictions.  Must have std (has_uncertainty == True).</p></li>
 <li><p><strong>reference</strong> (<em>tuple</em>) -- <code class="docutils literal notranslate"><span class="pre">(z_star,</span> <span class="pre">weights,</span> <span class="pre">f_best_scalar)</span></code> from <code class="docutils literal notranslate"><span class="pre">compute_reference</span></code>.</p></li>
-<li><p><strong>rng</strong> (<em>Generator</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>rng</strong> (<em>np.random.Generator</em><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Not used; the weights are part of <code class="docutils literal notranslate"><span class="pre">reference</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">戻り値<span class="colon">:</span></dt>

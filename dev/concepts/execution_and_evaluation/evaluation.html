@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Evaluator &#8212; saealib 0.1.1.dev240+g89ef5cffa documentation</title>
+    <title>Evaluator &#8212; saealib 0.1.1.dev241+ga34dbbcab documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=30b55f40"></script>
+    <script src="../../_static/documentation_options.js?v=34fdb25f"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -635,7 +635,8 @@ Besides <code class="docutils literal notranslate"><span class="pre">backend</sp
 In configurations using multiple <code class="docutils literal notranslate"><span class="pre">JoblibEvaluator</span></code>s at once, such as an island model, CPU cores can end up over-reserved.
 Either limit each island’s <code class="docutils literal notranslate"><span class="pre">n_jobs</span></code> to <code class="docutils literal notranslate"><span class="pre">1</span></code> and control overall concurrency via the parallelism across islands, or use <code class="docutils literal notranslate"><span class="pre">joblib.parallel_backend</span></code> as a context manager to limit the number of inner workers.</p>
 <p>For asynchronous evaluation, pass an <code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code> wrapping a batch evaluator to <code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code> together with a refilling strategy such as <code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code>.
-Each candidate is managed as a pending request while the runtime orders updates to the Population and Archive.
+Each candidate is managed as a pending request while the runtime applies updates to the Population and Archive as they arrive.
+Because results are applied as they arrive, a different completion order can change population updates and later proposals even with the same seed. For runs that must be reproducible, use serial evaluation and a deterministic objective; <a class="reference internal" href="../../framework/runtime.html"><span class="std std-doc">Runtime</span></a> gives the full conditions.
 The evaluator exposes <code class="docutils literal notranslate"><span class="pre">submit</span></code>, <code class="docutils literal notranslate"><span class="pre">collect</span></code>, <code class="docutils literal notranslate"><span class="pre">acknowledge</span></code>, <code class="docutils literal notranslate"><span class="pre">cancel</span></code>, <code class="docutils literal notranslate"><span class="pre">detach</span></code>, and <code class="docutils literal notranslate"><span class="pre">evaluation_limits</span></code> for custom asynchronous integrations.</p>
 <p>Select the evaluator with <code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>

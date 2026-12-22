@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Runtime &#8212; saealib 0.1.1.dev240+g89ef5cffa documentation</title>
+    <title>Runtime &#8212; saealib 0.1.1.dev241+ga34dbbcab documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=30b55f40"></script>
+    <script src="../_static/documentation_options.js?v=34fdb25f"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -613,7 +613,12 @@ Use it as a context manager so resources and bindings are closed:</p>
 <section id="construction-time-and-use-time">
 <h2>Construction time and use time<a class="headerlink" href="#construction-time-and-use-time" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(seed=...,</span> <span class="pre">evaluator=...,</span> <span class="pre">history_channels=...,</span> <span class="pre">on_rejection=...)</span></code> copies the optimizer, fills omitted components from the bundled composition and strategy defaults, binds <code class="docutils literal notranslate"><span class="pre">rng</span></code> and <code class="docutils literal notranslate"><span class="pre">problem</span></code>, and validates the configuration.
-The original optimizer is not modified by the run. A seed belongs to the run; pass the same seed to <code class="docutils literal notranslate"><span class="pre">create_runtime</span></code> (or to <code class="docutils literal notranslate"><span class="pre">minimize</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize</span></code>) to reproduce a run.</p>
+The original optimizer is not modified by the run.</p>
+<p>To reproduce a run, pass the same <code class="docutils literal notranslate"><span class="pre">seed</span></code> to <code class="docutils literal notranslate"><span class="pre">create_runtime</span></code> (or to <code class="docutils literal notranslate"><span class="pre">minimize</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize</span></code>) in the same environment with the same component configuration. Components must take random numbers only from the generators the run gives them and otherwise be deterministic. The objective function must be deterministic, evaluation must be serial, and the termination condition must not depend on time.
+With asynchronous evaluation, the condition that replaces serial evaluation is that the same results are applied in the same order and in the same groups; the seed does not fix this, and the runtime does not record or replay it.</p>
+<p>A component’s own explicit <code class="docutils literal notranslate"><span class="pre">seed</span></code> replaces its derived stream, so the component draws the same values under every run seed and branch key.
+Copies that one optimization makes in one step with <code class="docutils literal notranslate"><span class="pre">branch()</span></code> or <code class="docutils literal notranslate"><span class="pre">solve()</span></code> and the same <code class="docutils literal notranslate"><span class="pre">common</span></code> value also draw the same random numbers, whatever their template and key.
+For independent streams in each branch, leave out both the component <code class="docutils literal notranslate"><span class="pre">seed</span></code> and <code class="docutils literal notranslate"><span class="pre">common</span></code>, and give the branches different keys.</p>
 <p><code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code> returns formatted ERROR findings for a prepared copy; <code class="docutils literal notranslate"><span class="pre">Optimizer.diagnose()</span></code> returns every diagnostic severity; <code class="docutils literal notranslate"><span class="pre">Optimizer.describe()</span></code> lists the prepared component tree with positions, classes, and parents.</p>
 </section>
 <section id="changing-configuration-at-runtime">

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationState &#8212; saealib 0.1.1.dev240+g89ef5cffa documentation</title>
+    <title>OptimizationState &#8212; saealib 0.1.1.dev241+ga34dbbcab documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=30b55f40"></script>
+    <script src="../../_static/documentation_options.js?v=34fdb25f"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -680,6 +680,7 @@ A component does not receive the whole state as a mutable store; a strategy rece
 </tbody>
 </table>
 </div>
+<p>By default each component position derives its stream from the run entropy, position, replacement number, and branch key. A component’s explicit <code class="docutils literal notranslate"><span class="pre">seed</span></code> replaces that derived stream, so the component draws the same values under every run seed and branch key. Branches that one optimization makes in one step with the same <code class="docutils literal notranslate"><span class="pre">common</span></code> value draw the same random numbers even when their keys differ. For independent streams in each branch, leave out both <code class="docutils literal notranslate"><span class="pre">seed</span></code> and <code class="docutils literal notranslate"><span class="pre">common</span></code>, and use different keys.</p>
 <p><code class="docutils literal notranslate"><span class="pre">runtime.histories</span></code> exposes the recorded <code class="docutils literal notranslate"><span class="pre">History</span></code> of the run separately from an observation.</p>
 </section>
 <section id="reading-a-run">

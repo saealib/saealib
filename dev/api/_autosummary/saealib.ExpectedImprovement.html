@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.ExpectedImprovement &#8212; saealib 0.1.1.dev240+g89ef5cffa documentation</title>
+    <title>saealib.ExpectedImprovement &#8212; saealib 0.1.1.dev241+ga34dbbcab documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=30b55f40"></script>
+    <script src="../../_static/documentation_options.js?v=34fdb25f"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -907,7 +907,7 @@ of Global Optimization</em>, 13(4), 455-492.</p>
 <td><p>Reject <code class="docutils literal notranslate"><span class="pre">prediction</span> <span class="pre">is</span> <span class="pre">None</span></code>, resolve the reference, then <code class="docutils literal notranslate"><span class="pre">score()</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.ExpectedImprovement.prepare" title="saealib.ExpectedImprovement.prepare"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prepare</span></code></a></p></td>
-<td><p>Delegate to <code class="docutils literal notranslate"><span class="pre">compute_reference(archive,</span> <span class="pre">rng=rng)</span></code>.</p></td>
+<td><p>Delegate to <code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code> with a resolved generator.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.ExpectedImprovement.score" title="saealib.ExpectedImprovement.score"><code class="xref py py-obj docutils literal notranslate"><span class="pre">score</span></code></a></p></td>
 <td><p>Compute Expected Improvement scores.</p></td>
@@ -1061,6 +1061,9 @@ reported without refusing.</p>
 <dt class="sig sig-object py" id="saealib.ExpectedImprovement.evaluate">
 <span class="sig-prename descclassname"><span class="pre">ExpectedImprovement.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">candidates_x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prediction</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prepared=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.ExpectedImprovement.evaluate" title="Link to this definition">#</a></dt>
 <dd><p>Reject <code class="docutils literal notranslate"><span class="pre">prediction</span> <span class="pre">is</span> <span class="pre">None</span></code>, resolve the reference, then <code class="docutils literal notranslate"><span class="pre">score()</span></code>.</p>
+<p>An <code class="docutils literal notranslate"><span class="pre">rng</span></code> argument is used as given. <code class="docutils literal notranslate"><span class="pre">None</span></code> takes the generator the
+run bound to the component, and raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> (code
+<code class="docutils literal notranslate"><span class="pre">component_unbound</span></code>) when no run bound it.</p>
 <p>See <a class="reference internal" href="saealib.AcquisitionFunction.html#saealib.AcquisitionFunction.evaluate" title="saealib.AcquisitionFunction.evaluate"><code class="xref py py-meth docutils literal notranslate"><span class="pre">AcquisitionFunction.evaluate()</span></code></a> for the shared parameter
 contract, including the <code class="docutils literal notranslate"><span class="pre">_UNSET</span></code> vs. explicit <code class="docutils literal notranslate"><span class="pre">prepared=None</span></code>
 distinction.</p>
@@ -1084,7 +1087,10 @@ distinction.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.ExpectedImprovement.prepare">
 <span class="sig-prename descclassname"><span class="pre">ExpectedImprovement.</span></span><span class="sig-name descname"><span class="pre">prepare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.ExpectedImprovement.prepare" title="Link to this definition">#</a></dt>
-<dd><p>Delegate to <code class="docutils literal notranslate"><span class="pre">compute_reference(archive,</span> <span class="pre">rng=rng)</span></code>.</p>
+<dd><p>Delegate to <code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code> with a resolved generator.</p>
+<p>An <code class="docutils literal notranslate"><span class="pre">rng</span></code> argument is used as given. <code class="docutils literal notranslate"><span class="pre">None</span></code> takes the generator the
+run bound to the component, and raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> (code
+<code class="docutils literal notranslate"><span class="pre">component_unbound</span></code>) when no run bound it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

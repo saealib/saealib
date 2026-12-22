@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition.base &#8212; saealib 0.1.1.dev240+g89ef5cffa documentation</title>
+    <title>saealib.acquisition.base &#8212; saealib 0.1.1.dev241+ga34dbbcab documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=30b55f40"></script>
+    <script src="../../../_static/documentation_options.js?v=34fdb25f"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1227,11 +1227,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        archive : Archive</span>
 <span class="sd">            Archive of evaluated solutions.</span>
 <span class="sd">        rng : numpy.random.Generator or None, optional</span>
-<span class="sd">            Random number generator. ``prepare()`` passes the generator it</span>
-<span class="sd">            resolved; a direct call follows the implementation&#39;s own fallback.</span>
-<span class="sd">            Implementations that require randomness should prefer this over a</span>
-<span class="sd">            stored ``_rng`` so that all randomness flows through the single</span>
-<span class="sd">            master RNG.</span>
+<span class="sd">            Random number generator. ``prepare()`` always passes one: its own</span>
+<span class="sd">            ``rng`` argument, or else the generator the run bound to the</span>
+<span class="sd">            component. A direct call without ``rng`` follows the</span>
+<span class="sd">            implementation&#39;s own fallback, such as a constructor ``rng``.</span>
+<span class="sd">            Implementations that draw random numbers should use this argument</span>
+<span class="sd">            whenever it is given.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -1258,8 +1259,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        reference : Any</span>
 <span class="sd">            Reference value produced by ``compute_reference``.</span>
 <span class="sd">        rng : numpy.random.Generator or None, optional</span>
-<span class="sd">            Random number generator. ``evaluate()`` passes the generator it</span>
-<span class="sd">            resolved; a direct call follows the implementation&#39;s own fallback.</span>
+<span class="sd">            Random number generator. ``evaluate()`` always passes one: its own</span>
+<span class="sd">            ``rng`` argument, or else the generator the run bound to the</span>
+<span class="sd">            component. A direct call without ``rng`` follows the</span>
+<span class="sd">            implementation&#39;s own fallback, such as a constructor ``rng``.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -1276,7 +1279,13 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">progress</span><span class="p">:</span> <span class="n">Progress</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Delegate to ``compute_reference(archive, rng=rng)``.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Delegate to ``compute_reference()`` with a resolved generator.</span>
+
+<span class="sd">        An ``rng`` argument is used as given. ``None`` takes the generator the</span>
+<span class="sd">        run bound to the component, and raises ``ConfigurationError`` (code</span>
+<span class="sd">        ``component_unbound``) when no run bound it.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_reference</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">_operator_rng</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rng</span><span class="p">))</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span>
@@ -1291,6 +1300,10 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AcquisitionResult</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">        Reject ``prediction is None``, resolve the reference, then ``score()``.</span>
+
+<span class="sd">        An ``rng`` argument is used as given. ``None`` takes the generator the</span>
+<span class="sd">        run bound to the component, and raises ``ConfigurationError`` (code</span>
+<span class="sd">        ``component_unbound``) when no run bound it.</span>
 
 <span class="sd">        See :meth:`AcquisitionFunction.evaluate` for the shared parameter</span>
 <span class="sd">        contract, including the ``_UNSET`` vs. explicit ``prepared=None``</span>

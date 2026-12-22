@@ -34,7 +34,8 @@ Evaluatorは`EvaluationRequest`を受け取り、`EvaluationResult`を返しま�
 `JoblibEvaluator`を使うには`parallel`追加機能（`pip install saealib[parallel]`）が必要で、未インストールなら構築時に`ImportError`が発生します。`backend`の既定値`"loky"`はcloudpickleでシリアライズするプロセスプールですが、1つのパラメータ変更で`"dask"`/`"ray"`などのサードパーティ製バックエンドに切り替えられます（対応パッケージとクラスタは別途必要です）。複数の`JoblibEvaluator`を同時に使う構成（アイランドモデルなど）ではCPUコアを過剰予約することがあります。各アイランドの`n_jobs`を`1`に制限してアイランド間の並列性で全体を制御するか、`joblib.parallel_backend`をコンテキストマネージャとして使って内部ワーカー数を制限してください。
 
 非同期評価では、バッチEvaluatorを包んだ`AsyncEvaluator`を`Optimizer.create_runtime(evaluator=...)`に渡し、`SteadyStateStrategy`のような補充対応の戦略と組み合わせます。
-各候補は保留中のリクエストとして管理され、RuntimeがPopulationとArchiveへの更新順序を管理します。
+各候補は保留中のリクエストとして管理され、結果は届いた順にPopulationとArchiveへ反映されます。
+結果は到着順に反映されるため、同じシードでも完了順が変わるとPopulationの更新とその後の提案が変わることがあります。再現が必要な実行には直列評価と決定的な目的関数を使ってください。条件の全体は[Runtime](../../framework/runtime.md)を参照してください。
 Evaluatorは独自の非同期統合のために`submit`、`collect`、`acknowledge`、`cancel`、`detach`、`evaluation_limits`を公開します。
 
 Evaluatorは`Optimizer.create_runtime(evaluator=...)`で選択します。

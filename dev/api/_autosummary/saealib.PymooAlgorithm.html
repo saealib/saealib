@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.PymooAlgorithm &#8212; saealib 0.1.1.dev240+g89ef5cffa documentation</title>
+    <title>saealib.PymooAlgorithm &#8212; saealib 0.1.1.dev241+ga34dbbcab documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=30b55f40"></script>
+    <script src="../../_static/documentation_options.js?v=34fdb25f"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -859,9 +859,11 @@
 <p>Tested with pymoo 0.6.2 within the supported <code class="docutils literal notranslate"><span class="pre">&gt;=0.6.2,&lt;0.7</span></code> range.
 The component keeps a private working copy of the passed engine and copies
 it before <code class="docutils literal notranslate"><span class="pre">ask</span></code> and <code class="docutils literal notranslate"><span class="pre">tell</span></code> mutate it; reinsertion drops the working
-copy, so the next use starts from the engine passed to the component. On
-binding, the first engine setup draws one seed from the component’s
-position stream.</p>
+copy, so the next use starts from the engine passed to the component. A
+seed configured on the wrapped engine applies only when that engine is used
+directly outside saealib; on the first ask, the setup of the working copy
+receives one integer seed drawn from the component’s position stream. The
+passed engine is not modified.</p>
 <p>An engine that cannot be deep-copied is refused at construction, at
 preparation and as a replacement. A population size that differs from the
 running population is refused before the first seed draw and engine setup,

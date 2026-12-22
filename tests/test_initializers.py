@@ -217,3 +217,29 @@ def test_driven_initializer_seed_reproducibility(checked_runtime):
             return runtime.run().archive.get_array("x")
 
     np.testing.assert_array_equal(run_once(), run_once())
+
+
+def test_lhs_samples_keep_one_point_per_bin_in_every_dimension() -> None:
+    problem = _make_problem()
+    count = N_ARCHIVE
+    samples = initializer_module._lhs_samples(problem, 123, count)
+    scaled = (samples - np.asarray(LB)) / (np.asarray(UB) - np.asarray(LB))
+    bins = np.floor(scaled * count).astype(int)
+    for dimension in range(DIM):
+        assert sorted(bins[:, dimension].tolist()) == list(range(count))
+
+
+def test_sobol_samples_are_scrambled_by_their_seed() -> None:
+    from scipy.stats import qmc
+
+    problem = _make_problem()
+    count = 4
+    raw = qmc.scale(
+        qmc.Sobol(d=DIM, scramble=False).random(count),
+        np.asarray(LB),
+        np.asarray(UB),
+    )
+    scrambled = initializer_module._sobol_samples(problem, 0, count)
+    other_seed = initializer_module._sobol_samples(problem, 1, count)
+    assert not np.allclose(scrambled, raw)
+    assert not np.array_equal(scrambled, other_seed)

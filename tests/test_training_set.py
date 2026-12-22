@@ -799,6 +799,13 @@ class TestPairwiseComparisonSet:
         data = _build(ts, arc, None, problem=problem)
         assert set(data.train_y.tolist()).issubset({0.0, 1.0})
 
+    def test_equal_objective_pair_gets_positive_label(self) -> None:
+        arc = _make_archive_with_f([1.0, 1.0])
+        problem = _make_problem()
+        ts = PairwiseComparisonSet(source="archive")
+        data = _build(ts, arc, None, problem=problem)
+        assert data.train_y.tolist() == [1.0]
+
     def test_dense_space_raises(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0])
         ts = PairwiseComparisonSet(source="archive")

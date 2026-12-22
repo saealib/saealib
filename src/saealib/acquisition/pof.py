@@ -11,10 +11,36 @@ from saealib.acquisition._kernels import (
     product_of_feasibility_kernel,
 )
 from saealib.acquisition.base import PointwiseAcquisition
+from saealib.component._bindings import _binding_of
+from saealib.component.base import Component
+from saealib.exceptions import ValidationError
+from saealib.problem.constraint import EqualityConstraint
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
     from saealib.population import Archive
+
+
+def _bound_constraints(component: Component) -> tuple[object, ...]:
+    """Return the bound problem's constraints, or an empty tuple when unbound."""
+    binding = _binding_of(component)
+    if binding is None:
+        return ()
+    constraints = getattr(binding.problem, "constraints", None)
+    return tuple(constraints) if constraints else ()
+
+
+def _constraint_probability(
+    mean: np.ndarray, std: np.ndarray, constraint: object
+) -> np.ndarray:
+    """Return P(constraint is satisfied) for Gaussian predictions."""
+    if isinstance(constraint, EqualityConstraint):
+        tolerance = float(constraint.tolerance)
+        upper = probability_of_feasibility_kernel(mean, std, tolerance)
+        lower = probability_of_feasibility_kernel(mean, std, -tolerance)
+        return np.maximum(0.0, upper - lower)
+    threshold = float(getattr(constraint, "threshold", 0.0))
+    return probability_of_feasibility_kernel(mean, std, threshold)
 
 
 class ProbabilityOfFeasibility(PointwiseAcquisition):
@@ -22,9 +48,12 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
     Probability of Feasibility (PoF) acquisition function.
 
     Estimates the probability that a candidate satisfies a constraint
-    g(x) <= 0, using a surrogate model that predicts the constraint value.
+    ``g(x) <= threshold`` using a surrogate model that predicts the constraint
+    value and the bound problem's constraint definition: an inequality uses its
+    ``threshold`` and an equality uses its ``tolerance`` interval. Without a
+    bound problem or without constraints on it, the threshold stays 0.
 
-    PoF(x) = Phi((0 - mu(x)) / sigma(x))
+    PoF(x) = Phi((threshold - mu(x)) / sigma(x))
 
     Typically used in combination with another acquisition function
     (e.g., EI * PoF) to handle black-box constraints.
@@ -98,7 +127,15 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
         assert prediction.std is not None
         mu = prediction.value[:, self.obj_idx]  # (n_samples,)
         sigma = prediction.std[:, self.obj_idx]  # (n_samples,)
-        return probability_of_feasibility_kernel(mu, sigma)
+        constraints = _bound_constraints(self)
+        if not constraints:
+            return probability_of_feasibility_kernel(mu, sigma)
+        if self.obj_idx < 0 or self.obj_idx >= len(constraints):
+            raise ValidationError(
+                f"ProbabilityOfFeasibility obj_idx={self.obj_idx} does not name a "
+                f"constraint of the bound problem ({len(constraints)} constraints)."
+            )
+        return _constraint_probability(mu, sigma, constraints[self.obj_idx])
 
 
 class ProductOfFeasibility(PointwiseAcquisition):
@@ -188,4 +225,17 @@ class ProductOfFeasibility(PointwiseAcquisition):
             )
         assert prediction.std is not None
         mu = prediction.value  # (n_samples, n_constraints)
-        return product_of_feasibility_kernel(mu, prediction.std)
+        constraints = _bound_constraints(self)
+        if not constraints:
+            return product_of_feasibility_kernel(mu, prediction.std)
+        if mu.shape[1] != len(constraints):
+            raise ValidationError(
+                "ProductOfFeasibility requires one predicted column per bound "
+                f"constraint ({len(constraints)}), got {mu.shape[1]}."
+            )
+        scores = np.ones(len(mu), dtype=np.float64)
+        for index, constraint in enumerate(constraints):
+            scores *= _constraint_probability(
+                mu[:, index], prediction.std[:, index], constraint
+            )
+        return scores

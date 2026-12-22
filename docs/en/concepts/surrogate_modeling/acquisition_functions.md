@@ -56,6 +56,7 @@ See the uncertainty-support table in [Surrogate](surrogate.md) for details.
 This is because the magnitude of uncertainty or a feasibility probability has no notion of maximizing vs. minimizing direction.
 
 `ProbabilityOfFeasibility`/`ProductOfFeasibility` are used paired with a classification or regression surrogate that predicts a constraint value `g`.
+When bound to a problem with constraints, each predicted column uses that constraint's definition: an inequality `g(x) <= threshold` uses `Phi((threshold - mu) / sigma)`, and an equality constraint `|h(x)| <= tolerance` uses the probability of the interval `[-tolerance, tolerance]`. Without a bound problem or without constraints on it, the boundary remains 0.
 The typical usage is to extract training data with [TrainingSet](training_set.md)'s `ConstraintObjectiveSet`, and combine it with the objective-side acquisition function (e.g. EI) via `CompositeAcquisition`'s `product_combine`.
 
 ```python

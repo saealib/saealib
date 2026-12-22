@@ -20,6 +20,7 @@ import numpy as np
 import pytest
 from scipy.stats import norm
 
+from saealib import EqualityConstraint, InequalityConstraint, Problem
 from saealib.acquisition import (
     AcquisitionFunction,
     CORSReference,
@@ -33,6 +34,7 @@ from saealib.acquisition import (
 )
 from saealib.acquisition.mean import CORSDistance
 from saealib.exceptions import ValidationError
+from saealib.execution._component_streams import _standalone
 from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.surrogate.prediction import SurrogatePrediction
@@ -46,6 +48,18 @@ def _pred(value, std=None):
     m = np.asarray(value, dtype=float)
     s = np.asarray(std, dtype=float) if std is not None else None
     return SurrogatePrediction.objective(value=m, std=s)
+
+
+def _problem_with_constraints(constraints):
+    return Problem(
+        func=lambda x: 0.0,
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0],
+        ub=[1.0],
+        constraints=constraints,
+    )
 
 
 def _archive(rows):
@@ -798,6 +812,39 @@ class TestProbabilityOfFeasibility:
         scores = ProbabilityOfFeasibility().score(pred, reference=None)
         assert scores[0] < 0.01
 
+    def test_bound_problem_inequality_threshold(self) -> None:
+        problem = _problem_with_constraints(
+            [InequalityConstraint(lambda x: float(x[0]), threshold=1.0)]
+        )
+        pred = _pred(value=[[0.5]], std=[[1.0]])
+        acquisition = ProbabilityOfFeasibility()
+        with _standalone(acquisition, problem, seed=0):
+            scores = acquisition.score(pred, reference=None)
+        assert scores[0] == pytest.approx(norm.cdf((1.0 - 0.5) / 1.0), rel=1e-6)
+        assert scores[0] > 0.5
+
+    def test_bound_problem_equality_tolerance(self) -> None:
+        problem = _problem_with_constraints(
+            [
+                InequalityConstraint(lambda x: float(x[0]), threshold=1.0),
+                EqualityConstraint(lambda x: float(x[0]) - 2.0, tolerance=0.2),
+            ]
+        )
+        pred = _pred(value=[[0.1, 0.1]], std=[[1.0, 0.2]])
+        acquisition = ProbabilityOfFeasibility(obj_idx=1)
+        with _standalone(acquisition, problem, seed=0):
+            scores = acquisition.score(pred, reference=None)
+        expected = norm.cdf((0.2 - 0.1) / 0.2) - norm.cdf((-0.2 - 0.1) / 0.2)
+        assert scores[0] == pytest.approx(expected, rel=1e-6)
+
+    def test_bound_problem_without_constraints_keeps_zero_boundary(self) -> None:
+        problem = _problem_with_constraints([])
+        pred = _pred(value=[[0.5]], std=[[1.0]])
+        acquisition = ProbabilityOfFeasibility()
+        with _standalone(acquisition, problem, seed=0):
+            scores = acquisition.score(pred, reference=None)
+        assert scores[0] == pytest.approx(norm.cdf(-0.5), rel=1e-6)
+
     def test_obj_idx(self) -> None:
         """obj_idx selects which objective (constraint) to evaluate."""
         pred = _pred(
@@ -857,6 +904,32 @@ class TestProductOfFeasibility:
         pred = _pred(value=[[-10.0, 10.0]], std=[[0.1, 0.1]])
         scores = ProductOfFeasibility().score(pred)
         assert scores[0] < 0.01
+
+    def test_bound_problem_constraint_thresholds(self) -> None:
+        problem = _problem_with_constraints(
+            [
+                InequalityConstraint(lambda x: float(x[0]), threshold=1.0),
+                EqualityConstraint(lambda x: float(x[0]) - 2.0, tolerance=0.2),
+            ]
+        )
+        pred = _pred(value=[[0.5, 0.1]], std=[[1.0, 0.2]])
+        acquisition = ProductOfFeasibility()
+        with _standalone(acquisition, problem, seed=0):
+            scores = acquisition.score(pred)
+        expected = norm.cdf(0.5) * (
+            norm.cdf((0.2 - 0.1) / 0.2) - norm.cdf((-0.2 - 0.1) / 0.2)
+        )
+        assert scores[0] == pytest.approx(expected, rel=1e-6)
+
+    def test_bound_problem_without_constraints_keeps_zero_boundary(self) -> None:
+        problem = _problem_with_constraints([])
+        pred = _pred(value=[[0.5, -0.25]], std=[[1.0, 0.5]])
+        acquisition = ProductOfFeasibility()
+        with _standalone(acquisition, problem, seed=0):
+            scores = acquisition.score(pred)
+        assert scores[0] == pytest.approx(
+            norm.cdf(-0.5) * norm.cdf(0.25 / 0.5), rel=1e-6
+        )
 
     def test_product_formula(self) -> None:
         """PoF_joint = Phi(-mu1/s1) * Phi(-mu2/s2)."""

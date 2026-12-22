@@ -236,7 +236,7 @@ optimizer = Optimizer(
     termination=max_fe(20),
 )
 runtime = optimizer.create_runtime(seed=0)
-runtime.add_controller(UpdateMultipliers(every=2))
+runtime.add_controller(UpdateMultipliers(every=1))
 try:
     state = runtime.run()
     print(len(state.archive), runtime.optimizer.comparator.constraint_rule.lam)

@@ -926,6 +926,8 @@ class TestComparatorRuleBase:
         assert comparator.sort_population(pop).tolist() == [2, 0, 1]
         assert comparator.compare_population(pop, 2, 0) == -1
         assert comparator.compare_population(pop, 0, 2) == 1
+        assert comparator.compare_population(pop, 2, 1) == -1
+        assert comparator.compare_population(pop, 1, 2) == 1
         assert comparator.compare_population(pop, 0, 0) == 0
 
     def test_rule_result_is_applied_once_and_reused_for_compare(self) -> None:

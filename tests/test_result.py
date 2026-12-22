@@ -207,6 +207,7 @@ def test_explicit_criterion_narrows_to_the_minimum_rule_tier():
     from saealib.comparators import (
         ConstraintRule,
         FeasibilityFirst,
+        ParetoComparator,
         SingleObjectiveComparator,
     )
 
@@ -231,6 +232,16 @@ def test_explicit_criterion_narrows_to_the_minimum_rule_tier():
         direction=-1.0, constraint_rule=FeasibilityFirst(eps_cv=0.0)
     )
     np.testing.assert_array_equal(result.best(strict)[1], [2.0])
+
+    multi = _result_from_observation(
+        _state([[0.0, 0.0], [5.0, 5.0]], [1.0, 0.0], [-1.0, -1.0])
+    )
+    strict_front = ParetoComparator(
+        direction=np.array([-1.0, -1.0]),
+        constraint_rule=FeasibilityFirst(eps_cv=0.0),
+    )
+    _, front_f = multi.front(strict_front)
+    np.testing.assert_array_equal(front_f, [[5.0, 5.0]])
 
 
 def test_invalid_criterion_is_rejected():

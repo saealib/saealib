@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -20,24 +21,32 @@ def _example_block(path: Path, needle: str) -> str:
     raise AssertionError(f"no python block with {needle!r} in {path}")
 
 
-def _run(block: str, name: str) -> None:
+def _run(block: str, name: str) -> dict[str, object]:
     namespace: dict[str, object] = {"__name__": "__main__"}
     exec(compile(block, name, "exec"), namespace)
+    return namespace
 
 
 @pytest.mark.parametrize("language", ["en", "ja"])
 def test_the_constraint_rule_example_runs(language: str) -> None:
     path = _DOCS / language / "concepts" / "problem_and_ranking" / "constraints.md"
-    _run(_example_block(path, "class ViolationAsObjective"), str(path))
+    namespace = _run(_example_block(path, "class ViolationAsObjective"), str(path))
+    state: Any = namespace["state"]
+    assert len(state.archive) > 0
 
 
 @pytest.mark.parametrize("language", ["en", "ja"])
 def test_the_augmented_lagrangian_controller_example_runs(language: str) -> None:
     path = _DOCS / language / "concepts" / "problem_and_ranking" / "constraints.md"
-    _run(_example_block(path, "class AugmentedLagrangian"), str(path))
+    namespace = _run(_example_block(path, "class AugmentedLagrangian"), str(path))
+    runtime: Any = namespace["runtime"]
+    rule = runtime.optimizer.comparator.constraint_rule
+    assert bool((rule.lam > 0).any())
 
 
 @pytest.mark.parametrize("language", ["en", "ja"])
 def test_the_custom_comparator_example_runs(language: str) -> None:
     path = _DOCS / language / "concepts" / "problem_and_ranking" / "comparators.md"
-    _run(_example_block(path, "class FirstObjectiveComparator"), str(path))
+    namespace = _run(_example_block(path, "class FirstObjectiveComparator"), str(path))
+    state: Any = namespace["state"]
+    assert len(state.archive) > 0

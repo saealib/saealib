@@ -442,6 +442,11 @@ class TestOrderOnlyComparator:
                 return np.argsort(values[:, 0], kind="stable")
 
         problem = _problem()
+        expected_orders = {
+            "FeasibilityFirst": [1, 2, 0],
+            "Penalty": [1, 2, 0],
+            "StochasticRanking": None,
+        }
         for rule in (
             FeasibilityFirst(),
             Penalty(2.0),
@@ -454,6 +459,9 @@ class TestOrderOnlyComparator:
             with _standalone(comparator, problem, seed=5):
                 order = comparator.sort_population(pop).tolist()
                 assert sorted(order) == [0, 1, 2]
+                expected = expected_orders[type(rule).__name__]
+                if expected is not None:
+                    assert order == expected
                 for position, row_a in enumerate(order):
                     for row_b in order[position + 1 :]:
                         assert comparator.compare_population(pop, row_a, row_b) <= 0
@@ -470,6 +478,15 @@ class TestRuleSpecs:
             rebuilt = build(to_spec(rule))
             assert type(rebuilt) is type(rule)
             assert rebuilt._criterion_key() == rule._criterion_key()
+        assert Penalty(3.0)._criterion_key() != Penalty(4.0)._criterion_key()
+        assert (
+            FeasibilityFirst(eps_cv=0.1)._criterion_key()
+            != FeasibilityFirst(eps_cv=0.2)._criterion_key()
+        )
+        assert (
+            StochasticRanking(pf=0.1)._criterion_key()
+            != StochasticRanking(pf=0.2)._criterion_key()
+        )
         comparator = NSGA2Comparator(
             direction=np.array([-1.0, -1.0]),
             constraint_rule=Penalty(7.0),

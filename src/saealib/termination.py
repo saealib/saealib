@@ -250,7 +250,11 @@ def _best_feasible_score(state: OptimizationState) -> float | None:
 
 @_runtime_parameters("value")
 class _FTarget(TerminationCondition):
-    """Stop when the best feasible objective in the archive reaches ``value``."""
+    """Stop when the best feasible objective in the archive reaches ``value``.
+
+    With constraints it does not stop before the first feasible row, so
+    combine it with a limit such as ``max_fe(...) | f_target(...)``.
+    """
 
     def __init__(self, value: float) -> None:
         self.value = value
@@ -271,7 +275,11 @@ class _FTarget(TerminationCondition):
 
 @_runtime_parameters("window", "tol")
 class _Stalled(TerminationCondition):
-    """Stop after ``window`` generations without feasible-objective improvement."""
+    """Stop after ``window`` generations without feasible-objective improvement.
+
+    With constraints it does not stop before the first feasible row, so
+    combine it with a limit such as ``max_fe(...) | stalled(...)``.
+    """
 
     def __init__(self, window: int, tol: float = 1e-8) -> None:
         self.window = window
@@ -577,7 +585,11 @@ def f_target(value: float) -> TerminationCondition:
     condition is met when the best feasible objective found reaches ``value``
     from the correct side (``best <= value`` when minimizing, ``best >= value``
     when maximizing). Returns ``False`` while the archive is empty or holds no
-    feasible row.
+    feasible row. With constraints it does not stop before the first feasible
+    row, so combine it with a limit such as ``max_fe(...) | f_target(...)``;
+    combining with ``&`` or ``all_of`` does not provide that limit. Feasibility
+    comes from the constraint definitions, not from the search-time ``eps_cv``
+    relaxation.
 
     Parameters
     ----------
@@ -606,6 +618,10 @@ def stalled(window: int, tol: float = 1e-8) -> TerminationCondition:
     better) has not improved by more than ``tol`` for ``window`` consecutive
     generations. Before the first feasible row appears it returns False and
     records no history; once feasible rows exist only they update the history.
+    With constraints it does not stop before the first feasible row, so combine
+    it with a limit such as ``max_fe(...) | stalled(...)``; combining with ``&``
+    or ``all_of`` does not provide that limit. Feasibility comes from the
+    constraint definitions, not from the search-time ``eps_cv`` relaxation.
     Improvement is tracked across calls using ``ctx.gen``; the returned
     condition is therefore stateful and intended to be used once per run.
 

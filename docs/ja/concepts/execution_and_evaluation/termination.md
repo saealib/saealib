@@ -51,6 +51,11 @@ termination = Termination(max_fe(2000), max_gen(100))
 1回の実行につき1つのインスタンスを使う想定であり、複数の実行で使い回すと前回の状態が残ってしまいます。
 履歴は内部の状態であってruntime parameterではないため、parameterの書き込みで公開もリセットもされません。`window`や`tol`を変更した後の判断は、すでに持っている履歴を使います。
 
+制約付きでは、`f_target`と`stalled`はいずれも最初の実行可能な行が現れるまでfalseを返し、`stalled`はそれまで履歴を記録しません。
+実行がまだ実行可能性に到達していない間、これらの条件だけでは停止しないため、`max_fe(...) | f_target(...)`や`max_fe(...) | stalled(...)`のように上限と組み合わせてください。
+`&`や`Termination.all_of`で組み合わせても上限にはなりません。
+これらの条件が使う実行可能性は、探索時の`eps_cv`緩和や独自の`cv_aggregator`ではなく、制約の定義（各制約のしきい値または許容幅）で決まります。
+
 ## 実行中のしきい値の変更
 
 `max_fe`、`max_gen`、`max_steps`、`f_target`の`value`と、`stalled`の`window`/`tol`はruntime parameterです。コントローラーや`runtime.request`が確定点で変更でき、変更はrunが次に参照する観測から適用されます。
@@ -83,6 +88,7 @@ def my_condition(ctx):
 termination = Termination(max_fe(2000), my_condition)
 ```
 
+この例は実行不可能な行を含む全アーカイブ行の目的値を読んでいます。問題に制約があるとき、`f.min()`は最良の実行可能解の目的値ではありません。独自の条件を書くときは、制約の定義（または`ctx.problem.constraints`）から実行可能性を判定してください。
 名前や説明文を明示的に持たせたい場合や、構築時のconfigurationを出力する場合は、`TerminationCondition(func, name=..., doc=...)`で明示的にラップします。
 `TerminationCondition`のサブクラスが独自の`is_terminated(self, state)`を定義すると、そのメソッドが判定を引き継ぎ、ラップしたcallableは使われません。callableに判定させたい場合は、そのメソッドの名前を変えるか、`TerminationCondition(func)`で関数を直接ラップします。
 `TerminationCondition`と`Termination`はコンポーネントなので、他のコンポーネントと同じく`rng`、`problem`、`pending`を予約します。サブクラスが独自に持つ値は別の名前で保持します。

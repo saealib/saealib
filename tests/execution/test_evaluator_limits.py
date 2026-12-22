@@ -39,7 +39,6 @@ from saealib.evaluators import (
     EvaluationStatus,
     EvaluationUpdate,
     Evaluator,
-    split_request,
 )
 from saealib.exceptions import (
     EvaluationError,
@@ -1504,6 +1503,14 @@ class _RecordingSerial(SerialEvaluator):
         return super().evaluate_request(request, problem)
 
 
+class _SplitRecordingSerial(_RecordingSerial):
+    """Serial evaluator that records requests and asks for two-row splitting."""
+
+    def __init__(self) -> None:
+        super().__init__(on_failure="skip")
+        self.evaluation_limits = EvaluationLimits(max_reserved_fe=2, on_failure="skip")
+
+
 class _DelegatingEvaluator(Evaluator):
     """Custom evaluator that delegates batch work to the serial evaluator."""
 
@@ -2025,7 +2032,7 @@ def test_infinite_objective_and_constraint_rows_stay_valid(
         _close_evaluator(evaluator)
 
 
-def test_split_request_preserves_the_submission_failure_policy() -> None:
+def test_runtime_split_requests_preserve_the_submission_failure_policy() -> None:
     calls = {"n": 0}
 
     def objective(x: Any) -> float:
@@ -2034,7 +2041,7 @@ def test_split_request_preserves_the_submission_failure_policy() -> None:
             raise ValueError("first row failed")
         return float(np.sum(np.asarray(x, dtype=float) ** 2))
 
-    evaluator = _RecordingSerial(on_failure="skip")
+    evaluator = _SplitRecordingSerial()
     runtime = _Runtime(
         _optimizer(Strategy(n=4), max_fe(4)),
         _row_problem(objective),
@@ -2044,17 +2051,12 @@ def test_split_request_preserves_the_submission_failure_policy() -> None:
     try:
         with pytest.warns(RuntimeWarning, match="was skipped"):
             assert runtime.step() is StepStatus.ADVANCED
-        request = evaluator.requests[0]
-        assert getattr(request, "_stop_at_first_row_failure") is False
-        parts = split_request(
-            request,
-            2,
-            allocate_request_id=lambda: np.int64(99),
-        )
-        assert len(parts) == 2
+        requests = evaluator.requests
+        assert [len(request.candidate_ids) for request in requests] == [2, 2]
         assert all(
-            getattr(part, "_stop_at_first_row_failure") is False for part in parts
+            getattr(request, "_stop_at_first_row_failure") is False
+            for request in requests
         )
-        assert sum(len(part.candidate_ids) for part in parts) == 4
+        assert calls["n"] == 4
     finally:
         runtime.close()

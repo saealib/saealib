@@ -20,17 +20,21 @@ The commit point never runs user code to try something out: each setter,
 handler, declaration, seed getter, fact getter, and controller call runs
 once, for real.  Structure is applied with raw writes and undone by writing the
 recorded values back.  Values come after the structure, so handlers,
-declarations, and fact getters see the new tree.  A failed value change is not
-rolled back: the published facts keep their values, the written values stay,
-and the run stops.  Declarations and facts read the configuration, as
-their docstrings state.
+declarations, and fact getters see the new tree.  A ``ValidationError`` raised
+while values are applied is refused before publication: every instance
+dictionary and slot written in this commit point, including derived attributes
+and the construction record, is restored through the same raw-write undo as
+structure, and the change follows ``on_rejection``.  Any other exception or
+interrupt raised while values are applied is not undone: the published facts
+keep their values, the written values stay, and the run stops.  Declarations
+and facts read the configuration, as their docstrings state.
 
 Not protected: an in-place change inside a container a component holds and state
-outside the run.  A failed value change is not undone; a declaration or root
-fact getter that changes arbitrary state is not restored either, because the
-commit point promises only that it puts back the raw writes it made to instance
-dictionaries.  The commit point uses no trial journal, copies no controller
-attributes, and snapshots no stream.
+outside the run.  A non-validation failure during value application is not
+undone; a declaration or root fact getter that changes arbitrary state is not
+restored either, because the commit point promises only that it puts back the
+raw attribute writes it made.  The commit point uses no trial journal, copies
+no controller attributes, and snapshots no stream.
 
 A row request that carries no values is evaluated at the commit point, after the
 transitions and before the declarations, while no flow evaluation is
@@ -41,6 +45,7 @@ no row reaches a collection before its evaluation completed.
 
 from __future__ import annotations
 
+import contextlib
 import gc
 import types
 import warnings
@@ -137,6 +142,13 @@ _POPULATION_TARGET = "population"
 _SLOT_NAMES: WeakKeyDictionary[type, tuple[str, ...]] = WeakKeyDictionary()
 
 _END: Any = object()
+
+_ValueSnapshot = tuple[
+    Any,
+    dict[str, Any] | None,
+    dict[str, Any] | None,
+    dict[Any, Any],
+]
 
 
 def _row_target(target: str) -> None:
@@ -1579,11 +1591,29 @@ class _CommitPoint:
     # ----------------------------------------------------------------- values
 
     def _apply_values(self) -> None:
-        """Apply the value records of every component with one call each."""
+        """Apply the value records of every component with one call each.
+
+        A ``ValidationError`` from a setter or handler refuses the change
+        before publication: the attributes each target held before the commit
+        point are put back through the undo of raw writes, and the change
+        follows ``on_rejection``.  Other failures stay fatal.
+        """
         groups = [group for group in self.value_groups.values() if group[2]]
         ordered = sorted(
             groups, key=lambda group: self.applied_tree.position_of(group[0])
         )
+        snapshots: list[_ValueSnapshot] = []
+        for group in ordered:
+            component = group[0]
+            instance, _hidden = _instance_dictionary(component)
+            snapshots.append(
+                (
+                    component,
+                    instance,
+                    None if instance is None else dict(instance),
+                    _slot_descriptor_values(component),
+                )
+            )
         for group in ordered:
             component, _records, effective = group
             position = self.applied_tree.position_of(component)
@@ -1601,7 +1631,26 @@ class _CommitPoint:
                 sources = {record.source for record in effective}
                 if error.source is None and len(sources) == 1:
                     error.source = sources.pop()
+                if not isinstance(error.cause, ValidationError):
+                    raise
+                self._record_value_undo(snapshots)
+                self.after = False
                 raise
+
+    def _record_value_undo(self, snapshots: Sequence[_ValueSnapshot]) -> None:
+        """Append the attribute changes of value application to the raw undo."""
+        for component, instance, before, before_slots in snapshots:
+            if instance is not None and before is not None:
+                for name, old in before.items():
+                    if name not in instance or instance[name] is not old:
+                        self.undo.append((instance, name, old))
+                for name in instance:
+                    if name not in before:
+                        self.undo.append((instance, name, MISSING))
+            after_slots = _slot_descriptor_values(component)
+            for descriptor, old in before_slots.items():
+                if after_slots[descriptor] is not old:
+                    self.undo.append((component, descriptor, old))
 
     # --------------------------------------------------------- transitions
 
@@ -1992,7 +2041,13 @@ class _CommitPoint:
         undo, self.undo = self.undo, []
         try:
             for instance, name, old in reversed(undo):
-                if old is MISSING:
+                if _is_component(instance):
+                    if old is MISSING:
+                        with contextlib.suppress(AttributeError):
+                            name.__delete__(instance)
+                    else:
+                        name.__set__(instance, old)
+                elif old is MISSING:
                     instance.pop(name, None)
                 else:
                     instance[name] = old
@@ -3221,6 +3276,23 @@ def _raw_value(component: Any, name: str) -> Any:
     if name in _slot_names_of(type(component)):
         return _slot_values(component).get(name, MISSING)
     return MISSING
+
+
+def _slot_descriptor_values(component: Any) -> dict[Any, Any]:
+    """Return one component's raw member-descriptor values by descriptor."""
+    values: dict[Any, Any] = {}
+    for declared_in in type(component).__mro__:
+        if declared_in is object:
+            continue
+        namespace = type.__dict__["__dict__"].__get__(declared_in)
+        for name, entry in namespace.items():
+            if type(entry) is not types.MemberDescriptorType or type(name) is not str:
+                continue
+            try:
+                values[entry] = entry.__get__(component, declared_in)
+            except AttributeError:
+                values[entry] = MISSING
+    return values
 
 
 def _slot_names_of(cls: type) -> tuple[str, ...]:

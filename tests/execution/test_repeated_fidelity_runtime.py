@@ -1100,8 +1100,12 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
             evaluator,
             termination=max_gen(3),
             seed=5,
+            on_rejection="stop",
         ) as run:
             assert run.step() is StepStatus.ADVANCED
+            version = run.configuration_version
+            charged = run.ledger.charged
+            submitted = len(evaluator.submitted)
             run.request(
                 SetParameter(
                     Position.parse("strategy.evaluation_planner"), "replicates", bad
@@ -1109,10 +1113,39 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
             )
             with pytest.raises(ReplacementRejectedError) as raised:
                 run.step()
-            assert raised.value.recoverable is False and run.fatal is True
+            assert raised.value.recoverable is True and run.fatal is False
             assert raised.value.diagnostics[0].code == "parameter_change_refused"
             assert planner.replicates == 2
-            assert run.ledger.charged == 8 and len(evaluator.submitted) == 1
+            assert run.configuration_version == version
+            assert run.ledger.charged == charged == 8
+            assert len(evaluator.submitted) == submitted == 1
+    problem = _problem()
+    evaluator = ScriptedEvaluator()
+    planner = RepeatedEvaluation(2)
+    strategy = DirectStrategy(
+        2,
+        algorithm=_ga(problem),
+        evaluation_planner=planner,
+    )
+    with _runtime(
+        problem,
+        strategy,
+        evaluator,
+        termination=max_gen(3),
+        seed=5,
+        on_rejection="continue",
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        charged = run.ledger.charged
+        submitted = len(evaluator.submitted)
+        run.request(
+            SetParameter(Position.parse("strategy.evaluation_planner"), "replicates", 0)
+        )
+        with pytest.warns(RuntimeWarning, match="ValidationError refused a change"):
+            assert run.step() is StepStatus.ADVANCED
+        assert planner.replicates == 2 and run.fatal is False
+        assert run.ledger.charged > charged
+        assert len(evaluator.submitted) > submitted
     problem = _problem()
     evaluator = ScriptedEvaluator()
     planner = RepeatedEvaluation(2)

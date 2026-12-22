@@ -1332,6 +1332,7 @@ def test_parameter_updates_and_invalid_gen_ctrl_rejections() -> None:
             initializer=RandomInitializer(8, 5),
             termination=max_gen(10),
             seed=107,
+            on_rejection="stop",
         ) as run:
             assert run.step() is StepStatus.ADVANCED
             with pytest.raises(ReplacementRejectedError) as raised:
@@ -1339,7 +1340,7 @@ def test_parameter_updates_and_invalid_gen_ctrl_rejections() -> None:
                     SetParameter(run.tree.position_of(rejected), "gen_ctrl", bad)
                 )
                 run.step()
-            assert raised.value.recoverable is False and run.fatal is True
+            assert raised.value.recoverable is True and run.fatal is False
             assert raised.value.diagnostics[0].code == "parameter_change_refused"
             assert rejected.gen_ctrl == 1
     problem = _problem()

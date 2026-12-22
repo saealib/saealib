@@ -851,7 +851,7 @@ def test_rbf_alpha_and_fitted_model_restore_on_driver() -> None:
         runtime.request(SetParameter(runtime.tree.position_of(surrogate), "alpha", 0.0))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
-        assert raised.value.recoverable is False and runtime.fatal is True
+        assert raised.value.recoverable is True and runtime.fatal is False
         assert surrogate.alpha == 1e-2 and surrogate._models is newer
         assert surrogate.n_obj == n_obj and surrogate.n_features_in_ == n_features
 

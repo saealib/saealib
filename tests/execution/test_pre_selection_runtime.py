@@ -1015,25 +1015,37 @@ def test_invalid_count_updates_are_rejected_atomically() -> None:
     for name in ("n_candidates", "n_select"):
         for bad in invalid:
             strategy = _ps(problem)
-            with _runtime(problem, strategy, termination=max_gen(2), seed=63) as run:
+            with _runtime(
+                problem,
+                strategy,
+                termination=max_gen(2),
+                seed=63,
+                on_rejection="stop",
+            ) as run:
                 assert run.step() is StepStatus.ADVANCED
                 position = run.tree.position_of(strategy)
                 with pytest.raises(ReplacementRejectedError) as raised:
                     run.request(SetParameter(position, name, bad))
                     run.step()
-                assert raised.value.recoverable is False and run.fatal is True
+                assert raised.value.recoverable is True and run.fatal is False
                 assert raised.value.diagnostics[0].code == "parameter_change_refused"
                 assert (strategy.n_candidates, strategy.n_select) == (10, 3)
     for first, second in ((12, 0), (0, 2)):
         strategy = _ps(problem)
-        with _runtime(problem, strategy, termination=max_gen(2), seed=63) as run:
+        with _runtime(
+            problem,
+            strategy,
+            termination=max_gen(2),
+            seed=63,
+            on_rejection="stop",
+        ) as run:
             assert run.step() is StepStatus.ADVANCED
             position = run.tree.position_of(strategy)
             with pytest.raises(ReplacementRejectedError) as raised:
                 run.request(SetParameter(position, "n_candidates", first))
                 run.request(SetParameter(position, "n_select", second))
                 run.step()
-            assert raised.value.recoverable is False and run.fatal is True
+            assert raised.value.recoverable is True and run.fatal is False
             assert raised.value.diagnostics[0].code == "parameter_change_refused"
             assert (strategy.n_candidates, strategy.n_select) == (10, 3)
 

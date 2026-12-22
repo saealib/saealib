@@ -336,12 +336,12 @@ def _valid_rows(
 ) -> tuple[
     list[int],
     list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]],
-    list[tuple[int, EvaluationErrorInfo]],
+    EvaluationErrorInfo | None,
 ]:
-    """Return result rows without NaN channels and the row failures NaN causes."""
+    """Return result rows without NaN channels and the first row failure."""
     result = update.result
     if result is None or len(update.candidate_ids) == 0:
-        return [], [], []
+        return [], [], None
     ids = [int(candidate_id) for candidate_id in update.candidate_ids]
     f = np.asarray(result.f, dtype=np.float64)
     g = np.asarray(result.g, dtype=np.float64)
@@ -358,24 +358,20 @@ def _valid_rows(
     )
     valid_ids: list[int] = []
     values: list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = []
-    failures: list[tuple[int, EvaluationErrorInfo]] = []
+    first_error: EvaluationErrorInfo | None = None
     for index, candidate_id in enumerate(ids):
         error = _row_nan_error(candidate_id, f[index], g[index], cv[index])
         if error is not None:
-            failures.append(
-                (
-                    candidate_id,
-                    EvaluationErrorInfo(
-                        type(error).__name__,
-                        str(error),
-                        _live_exception=error,
-                    ),
+            if first_error is None:
+                first_error = EvaluationErrorInfo(
+                    type(error).__name__,
+                    str(error),
+                    _live_exception=error,
                 )
-            )
             continue
         valid_ids.append(candidate_id)
         values.append((f[index], g[index], cv[index], cost[index], noise[index]))
-    return valid_ids, values, failures
+    return valid_ids, values, first_error
 
 
 def _is_protected_failure(error: EvaluationErrorInfo | None) -> bool:
@@ -2931,7 +2927,7 @@ class _EvaluationLedger:
         self._validate_update(request, update)
         request.applied_sequence = sequence
         request.applied_digests[sequence] = digest
-        valid_ids, valid_values, nan_failures = _valid_rows(update)
+        valid_ids, valid_values, nan_failure = _valid_rows(update)
         new_rows = [
             int(candidate_id)
             for candidate_id in valid_ids
@@ -2944,8 +2940,8 @@ class _EvaluationLedger:
         status = update.status
         error = update.error
         protected = _is_protected_failure(error)
-        if nan_failures and not protected:
-            error = nan_failures[0][1]
+        if nan_failure is not None and not protected:
+            error = nan_failure
         if terminal:
             remaining = self._remaining_rows(request)
             request.state = _RequestState.SETTLED_OPEN

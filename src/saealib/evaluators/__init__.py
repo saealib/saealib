@@ -137,24 +137,20 @@ def _payload_value(payload: Any, index: int) -> object:
 
 def _row_nan_error(
     candidate_id: int,
-    f: Any = None,
-    g: Any = None,
-    cv: Any = None,
+    f: Any,
+    g: Any,
+    cv: Any,
 ) -> ValueError | None:
     """Return the failure a row with a NaN channel reports, or None."""
-    if g is not None:
-        for index, value in enumerate(np.atleast_1d(np.asarray(g, dtype=np.float64))):
+    for label, values in (("constraint", g), ("objective", f)):
+        for index, value in enumerate(
+            np.atleast_1d(np.asarray(values, dtype=np.float64))
+        ):
             if np.isnan(value):
                 return ValueError(
-                    f"NaN in constraint {index} of candidate {int(candidate_id)}"
+                    f"NaN in {label} {index} of candidate {int(candidate_id)}"
                 )
-    if f is not None:
-        for index, value in enumerate(np.atleast_1d(np.asarray(f, dtype=np.float64))):
-            if np.isnan(value):
-                return ValueError(
-                    f"NaN in objective {index} of candidate {int(candidate_id)}"
-                )
-    if cv is not None and np.isnan(float(cv)):
+    if np.isnan(float(cv)):
         return ValueError(
             f"NaN in constraint violation of candidate {int(candidate_id)}"
         )

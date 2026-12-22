@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.evaluators &#8212; saealib 0.1.1.dev238+g3909f5d94 ドキュメント</title>
+    <title>saealib.evaluators &#8212; saealib 0.1.1.dev239+g0fb9a42f1 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b586e378"></script>
+    <script src="../../_static/documentation_options.js?v=7efd411a"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1022,6 +1022,9 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: Evaluation requested for the rows of a row request that carry no values yet.</span>
 <span class="n">ORIGIN_KIND_APPENDED_ROWS</span> <span class="o">=</span> <span class="mi">2</span>
 
+<span class="c1">#: Private request attribute carrying whether a row failure stops this submission.</span>
+<span class="n">_STOP_AT_FIRST_ROW_FAILURE</span> <span class="o">=</span> <span class="s2">&quot;_stop_at_first_row_failure&quot;</span>
+
 
 <span class="k">def</span><span class="w"> </span><span class="nf">request_origin_kind</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">EvaluationRequest</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return who requested the evaluation of *request*.</span>
@@ -1100,6 +1103,38 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">payload</span><span class="p">[</span><span class="n">index</span><span class="p">]</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_row_nan_error</span><span class="p">(</span>
+    <span class="n">candidate_id</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">f</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">g</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">cv</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="ne">ValueError</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the failure a row with a NaN channel reports, or None.&quot;&quot;&quot;</span>
+    <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">&quot;constraint&quot;</span><span class="p">,</span> <span class="n">g</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,</span> <span class="n">f</span><span class="p">)):</span>
+        <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">))</span>
+        <span class="p">):</span>
+            <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+                <span class="k">return</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;NaN in </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2"> of candidate </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">candidate_id</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="p">)</span>
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">cv</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;NaN in constraint violation of candidate </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">candidate_id</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_copy_hidden_policy</span><span class="p">(</span><span class="n">source</span><span class="p">:</span> <span class="n">EvaluationRequest</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="n">EvaluationRequest</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Keep the private submission policy when a helper rebuilds a request.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">_STOP_AT_FIRST_ROW_FAILURE</span><span class="p">):</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span>
+            <span class="n">target</span><span class="p">,</span>
+            <span class="n">_STOP_AT_FIRST_ROW_FAILURE</span><span class="p">,</span>
+            <span class="nb">getattr</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">_STOP_AT_FIRST_ROW_FAILURE</span><span class="p">),</span>
+        <span class="p">)</span>
+
+
 <div class="viewcode-block" id="EvaluationResult">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.EvaluationResult.html#saealib.EvaluationResult">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
@@ -1159,15 +1194,28 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">class</span><span class="w"> </span><span class="nc">_PartialEvaluationError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Carry successful rows and the first cause of one failed submission.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">result</span><span class="p">:</span> <span class="n">EvaluationResult</span><span class="p">,</span> <span class="n">error</span><span class="p">:</span> <span class="ne">BaseException</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">result</span> <span class="o">=</span> <span class="n">result</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">error</span> <span class="o">=</span> <span class="n">error</span>
+
+
 <div class="viewcode-block" id="EvaluationLimits">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.EvaluationLimits.html#saealib.EvaluationLimits">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">init</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationLimits</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Limits one evaluator asks the driven runtime to apply.</span>
 
-<span class="sd">    A failure applies to the whole request, not one row: with</span>
-<span class="sd">    :class:`SerialEvaluator`, one failing row fails its batch, and</span>
-<span class="sd">    ``on_failure=&quot;skip&quot;`` drops the rows that request already computed.</span>
+<span class="sd">    A failure covers its own row: rows the request already computed are kept</span>
+<span class="sd">    with their candidate IDs, and only the remaining rows are retried and</span>
+<span class="sd">    charged again. With ``on_failure=&quot;raise&quot;`` and ``retry_limit=0`` evaluation</span>
+<span class="sd">    stops at the first failing row; with ``on_failure=&quot;skip&quot;`` or retries the</span>
+<span class="sd">    later rows of the submission still run. A NaN objective, raw constraint</span>
+<span class="sd">    value or constraint violation fails its row; positive and negative</span>
+<span class="sd">    infinity stay valid values.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1180,11 +1228,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    max_reserved_cost : float or None</span>
 <span class="sd">        Largest estimated cost submitted requests may reserve.</span>
 <span class="sd">    retry_limit : int</span>
-<span class="sd">        Retries a failed request receives before the run raises.</span>
+<span class="sd">        Retries a failed row receives before the run raises or skips it.</span>
 <span class="sd">    on_failure : str</span>
-<span class="sd">        ``&quot;raise&quot;`` stops the run on a failed request; ``&quot;skip&quot;`` continues</span>
-<span class="sd">        without the rows of its failed request. A failure covers the whole</span>
-<span class="sd">        request, not just the failing row.</span>
+<span class="sd">        ``&quot;raise&quot;`` stops the run on a failed row; ``&quot;skip&quot;`` continues</span>
+<span class="sd">        without its failed rows.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">max_pending</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
@@ -1438,18 +1485,18 @@ window.runMermaid = runMermaid;</script>
             <span class="k">else</span> <span class="n">total_cost</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="n">allocated_cost</span> <span class="o">=</span> <span class="n">fsum</span><span class="p">((</span><span class="n">allocated_cost</span><span class="p">,</span> <span class="n">chunk_cost</span><span class="p">))</span>
-        <span class="n">requests</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-            <span class="n">EvaluationRequest</span><span class="p">(</span>
-                <span class="n">request_id</span><span class="p">,</span>
-                <span class="n">ids</span><span class="p">,</span>
-                <span class="n">request</span><span class="o">.</span><span class="n">payload</span><span class="o">.</span><span class="n">take</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)),</span>
-                <span class="n">request</span><span class="o">.</span><span class="n">outputs</span><span class="p">,</span>
-                <span class="p">{</span>
-                    <span class="o">**</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span>
-                    <span class="s2">&quot;estimated_cost&quot;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">chunk_cost</span><span class="p">),</span>
-                <span class="p">},</span>
-            <span class="p">)</span>
+        <span class="n">part</span> <span class="o">=</span> <span class="n">EvaluationRequest</span><span class="p">(</span>
+            <span class="n">request_id</span><span class="p">,</span>
+            <span class="n">ids</span><span class="p">,</span>
+            <span class="n">request</span><span class="o">.</span><span class="n">payload</span><span class="o">.</span><span class="n">take</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)),</span>
+            <span class="n">request</span><span class="o">.</span><span class="n">outputs</span><span class="p">,</span>
+            <span class="p">{</span>
+                <span class="o">**</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span>
+                <span class="s2">&quot;estimated_cost&quot;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">chunk_cost</span><span class="p">),</span>
+            <span class="p">},</span>
         <span class="p">)</span>
+        <span class="n">_copy_hidden_policy</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">part</span><span class="p">)</span>
+        <span class="n">requests</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">part</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">requests</span><span class="p">)</span>
 
 
@@ -1552,6 +1599,44 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_evaluate_request_outcome</span><span class="p">(</span>
+    <span class="n">evaluator</span><span class="p">:</span> <span class="n">Evaluator</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">EvaluationRequest</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">EvaluationResult</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the result and failure of one evaluator request call.&quot;&quot;&quot;</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">evaluator</span><span class="o">.</span><span class="n">evaluate_request</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">problem</span><span class="p">),</span> <span class="kc">None</span>
+    <span class="k">except</span> <span class="n">_PartialEvaluationError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">exc</span><span class="o">.</span><span class="n">result</span><span class="p">,</span> <span class="n">exc</span><span class="o">.</span><span class="n">error</span>
+    <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="n">exc</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_handle_updates</span><span class="p">(</span><span class="n">handle</span><span class="p">:</span> <span class="n">EvaluationHandle</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">EvaluationUpdate</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the single delivered update of a synchronous outcome handle.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">handle</span><span class="o">.</span><span class="n">_acknowledged_sequence</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">handle</span><span class="o">.</span><span class="n">_sync_result</span>
+    <span class="n">error</span> <span class="o">=</span> <span class="n">handle</span><span class="o">.</span><span class="n">_sync_error</span>
+    <span class="k">if</span> <span class="n">result</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">error</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">ids</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">result</span><span class="o">.</span><span class="n">candidate_ids</span>
+        <span class="k">if</span> <span class="n">result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">result</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">handle</span><span class="o">.</span><span class="n">_delivered_sequence</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="n">EvaluationUpdate</span><span class="p">(</span>
+            <span class="n">request_id</span><span class="o">=</span><span class="n">handle</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span>
+            <span class="n">status</span><span class="o">=</span><span class="n">handle</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+            <span class="n">candidate_ids</span><span class="o">=</span><span class="n">ids</span><span class="p">,</span>
+            <span class="n">result</span><span class="o">=</span><span class="n">result</span><span class="p">,</span>
+            <span class="n">error</span><span class="o">=</span><span class="n">error</span><span class="p">,</span>
+            <span class="n">sequence</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="p">]</span>
+
+
 <div class="viewcode-block" id="Evaluator">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.Evaluator.html#saealib.Evaluator">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Evaluator</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
@@ -1590,15 +1675,22 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../api/_autosummary/saealib.Evaluator.html#saealib.Evaluator.submit">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">submit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">EvaluationRequest</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationHandle</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Submit a request through the synchronous adapter.&quot;&quot;&quot;</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluate_request</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="n">result</span><span class="p">,</span> <span class="n">failure</span> <span class="o">=</span> <span class="n">_evaluate_request_outcome</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">failure</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">result</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span>
+                    <span class="s2">&quot;a failed evaluation result requires candidate_ids&quot;</span>
+                <span class="p">)</span>
             <span class="n">error</span> <span class="o">=</span> <span class="n">EvaluationErrorInfo</span><span class="p">(</span>
-                <span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">),</span> <span class="n">_live_exception</span><span class="o">=</span><span class="n">exc</span>
+                <span class="nb">type</span><span class="p">(</span><span class="n">failure</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">failure</span><span class="p">),</span> <span class="n">_live_exception</span><span class="o">=</span><span class="n">failure</span>
             <span class="p">)</span>
             <span class="k">return</span> <span class="n">EvaluationHandle</span><span class="p">(</span>
-                <span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span> <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">FAILED</span><span class="p">,</span> <span class="n">_sync_error</span><span class="o">=</span><span class="n">error</span>
+                <span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span>
+                <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">FAILED</span><span class="p">,</span>
+                <span class="n">_sync_result</span><span class="o">=</span><span class="n">result</span><span class="p">,</span>
+                <span class="n">_sync_error</span><span class="o">=</span><span class="n">error</span><span class="p">,</span>
             <span class="p">)</span>
+        <span class="k">assert</span> <span class="n">result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">result</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span>
             <span class="n">result</span><span class="o">.</span><span class="n">__post_init__</span><span class="p">()</span>
@@ -1614,7 +1706,12 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_request</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">EvaluationRequest</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate a request, including its public metadata boundary.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate a request, including its public metadata boundary.</span>
+
+<span class="sd">        Wrappers should pass the submitted request through unchanged. A request</span>
+<span class="sd">        rebuilt by a wrapper loses the runtime&#39;s private failure policy, so</span>
+<span class="sd">        :class:`SerialEvaluator` stops at the first failing row.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluate_batch</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">payload</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span></div>
 
 
@@ -1645,26 +1742,7 @@ window.runMermaid = runMermaid;</script>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return unacknowledged updates for a handle.&quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="n">handle</span><span class="o">.</span><span class="n">_detached</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">[]</span>
-        <span class="k">if</span> <span class="n">handle</span><span class="o">.</span><span class="n">_sync_result</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">handle</span><span class="o">.</span><span class="n">_sync_error</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="p">[]</span>
-        <span class="k">if</span> <span class="n">handle</span><span class="o">.</span><span class="n">_acknowledged_sequence</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">return</span> <span class="p">[]</span>
-        <span class="n">ids</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">handle</span><span class="o">.</span><span class="n">_sync_result</span><span class="o">.</span><span class="n">candidate_ids</span>
-            <span class="k">if</span> <span class="n">handle</span><span class="o">.</span><span class="n">_sync_result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="ow">and</span> <span class="n">handle</span><span class="o">.</span><span class="n">_sync_result</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
-        <span class="p">)</span>
-        <span class="n">update</span> <span class="o">=</span> <span class="n">EvaluationUpdate</span><span class="p">(</span>
-            <span class="n">request_id</span><span class="o">=</span><span class="n">handle</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span>
-            <span class="n">status</span><span class="o">=</span><span class="n">handle</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
-            <span class="n">candidate_ids</span><span class="o">=</span><span class="n">ids</span><span class="p">,</span>
-            <span class="n">result</span><span class="o">=</span><span class="n">handle</span><span class="o">.</span><span class="n">_sync_result</span><span class="p">,</span>
-            <span class="n">error</span><span class="o">=</span><span class="n">handle</span><span class="o">.</span><span class="n">_sync_error</span><span class="p">,</span>
-            <span class="n">sequence</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="n">handle</span><span class="o">.</span><span class="n">_delivered_sequence</span> <span class="o">=</span> <span class="mi">0</span>
-        <span class="k">return</span> <span class="p">[</span><span class="n">update</span><span class="p">]</span></div>
+        <span class="k">return</span> <span class="n">_handle_updates</span><span class="p">(</span><span class="n">handle</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Evaluator.acknowledge">
@@ -1843,22 +1921,11 @@ window.runMermaid = runMermaid;</script>
             <span class="n">thread</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_run_job</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job</span><span class="p">:</span> <span class="n">_AsyncJob</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_evaluator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_evaluator</span><span class="o">.</span><span class="n">evaluate_request</span><span class="p">(</span><span class="n">job</span><span class="o">.</span><span class="n">request</span><span class="p">,</span> <span class="n">job</span><span class="o">.</span><span class="n">problem</span><span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluate_request</span><span class="p">(</span><span class="n">job</span><span class="o">.</span><span class="n">request</span><span class="p">,</span> <span class="n">job</span><span class="o">.</span><span class="n">problem</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-            <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_condition</span><span class="p">:</span>
-                <span class="n">job</span><span class="o">.</span><span class="n">exception</span> <span class="o">=</span> <span class="n">exc</span>
-                <span class="n">job</span><span class="o">.</span><span class="n">handle</span><span class="o">.</span><span class="n">_completed_at</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
-                <span class="n">job</span><span class="o">.</span><span class="n">done</span> <span class="o">=</span> <span class="kc">True</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_active</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">job</span><span class="o">.</span><span class="n">handle</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_dispatch_locked</span><span class="p">()</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_condition</span><span class="o">.</span><span class="n">notify_all</span><span class="p">()</span>
-            <span class="k">return</span>
+        <span class="n">target</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_evaluator</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_evaluator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span>
+        <span class="n">result</span><span class="p">,</span> <span class="n">failure</span> <span class="o">=</span> <span class="n">_evaluate_request_outcome</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">job</span><span class="o">.</span><span class="n">request</span><span class="p">,</span> <span class="n">job</span><span class="o">.</span><span class="n">problem</span><span class="p">)</span>
         <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_condition</span><span class="p">:</span>
             <span class="n">job</span><span class="o">.</span><span class="n">result</span> <span class="o">=</span> <span class="n">result</span>
+            <span class="n">job</span><span class="o">.</span><span class="n">exception</span> <span class="o">=</span> <span class="n">failure</span>
             <span class="n">job</span><span class="o">.</span><span class="n">handle</span><span class="o">.</span><span class="n">_completed_at</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
             <span class="n">job</span><span class="o">.</span><span class="n">done</span> <span class="o">=</span> <span class="kc">True</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_active</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">job</span><span class="o">.</span><span class="n">handle</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
@@ -1900,8 +1967,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">return</span> <span class="p">[]</span>
             <span class="k">if</span> <span class="n">handle</span><span class="o">.</span><span class="n">_sync_result</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">handle</span><span class="o">.</span><span class="n">_sync_error</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">error</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">job</span><span class="o">.</span><span class="n">exception</span>
+                <span class="n">result</span> <span class="o">=</span> <span class="n">job</span><span class="o">.</span><span class="n">result</span>
                 <span class="k">if</span> <span class="n">error</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                    <span class="n">result</span> <span class="o">=</span> <span class="n">job</span><span class="o">.</span><span class="n">result</span>
                     <span class="k">if</span> <span class="n">result</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                         <span class="k">return</span> <span class="p">[]</span>
                     <span class="k">try</span><span class="p">:</span>
@@ -1914,36 +1981,26 @@ window.runMermaid = runMermaid;</script>
                             <span class="k">raise</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span>
                                 <span class="s2">&quot;async result candidate_ids mismatch&quot;</span>
                             <span class="p">)</span>
-                        <span class="n">handle</span><span class="o">.</span><span class="n">_sync_result</span> <span class="o">=</span> <span class="n">result</span>
-                        <span class="n">handle</span><span class="o">.</span><span class="n">status</span> <span class="o">=</span> <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">COMPLETED</span>
                     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
                         <span class="n">error</span> <span class="o">=</span> <span class="n">exc</span>
+                        <span class="n">result</span> <span class="o">=</span> <span class="kc">None</span>
+                <span class="k">elif</span> <span class="n">result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">result</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">error</span> <span class="o">=</span> <span class="n">EvaluationProtocolError</span><span class="p">(</span>
+                        <span class="s2">&quot;a failed evaluation result requires candidate_ids&quot;</span>
+                    <span class="p">)</span>
+                    <span class="n">result</span> <span class="o">=</span> <span class="kc">None</span>
                 <span class="k">if</span> <span class="n">error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">handle</span><span class="o">.</span><span class="n">_sync_result</span> <span class="o">=</span> <span class="n">result</span>
                     <span class="n">handle</span><span class="o">.</span><span class="n">_sync_error</span> <span class="o">=</span> <span class="n">EvaluationErrorInfo</span><span class="p">(</span>
                         <span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">),</span> <span class="n">_live_exception</span><span class="o">=</span><span class="n">error</span>
                     <span class="p">)</span>
                     <span class="n">handle</span><span class="o">.</span><span class="n">status</span> <span class="o">=</span> <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">FAILED</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">handle</span><span class="o">.</span><span class="n">_sync_result</span> <span class="o">=</span> <span class="n">result</span>
+                    <span class="n">handle</span><span class="o">.</span><span class="n">status</span> <span class="o">=</span> <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">COMPLETED</span>
                 <span class="k">if</span> <span class="n">handle</span><span class="o">.</span><span class="n">_completed_at</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="n">handle</span><span class="o">.</span><span class="n">_completed_at</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">handle</span><span class="o">.</span><span class="n">_acknowledged_sequence</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">return</span> <span class="p">[]</span>
-        <span class="n">ids</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">handle</span><span class="o">.</span><span class="n">_sync_result</span><span class="o">.</span><span class="n">candidate_ids</span>
-            <span class="k">if</span> <span class="n">handle</span><span class="o">.</span><span class="n">_sync_result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="ow">and</span> <span class="n">handle</span><span class="o">.</span><span class="n">_sync_result</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
-        <span class="p">)</span>
-        <span class="n">handle</span><span class="o">.</span><span class="n">_delivered_sequence</span> <span class="o">=</span> <span class="mi">0</span>
-        <span class="k">return</span> <span class="p">[</span>
-            <span class="n">EvaluationUpdate</span><span class="p">(</span>
-                <span class="n">handle</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span>
-                <span class="n">handle</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
-                <span class="n">ids</span><span class="p">,</span>
-                <span class="n">handle</span><span class="o">.</span><span class="n">_sync_result</span><span class="p">,</span>
-                <span class="n">handle</span><span class="o">.</span><span class="n">_sync_error</span><span class="p">,</span>
-                <span class="mi">0</span><span class="p">,</span>
-            <span class="p">)</span>
-        <span class="p">]</span></div>
+        <span class="k">return</span> <span class="n">_handle_updates</span><span class="p">(</span><span class="n">handle</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="AsyncEvaluator.cancel">
@@ -2019,8 +2076,12 @@ window.runMermaid = runMermaid;</script>
 <span class="k">class</span><span class="w"> </span><span class="nc">SerialEvaluator</span><span class="p">(</span><span class="n">_BundledEvaluator</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Default evaluator: evaluates each candidate sequentially.</span>
 
-<span class="sd">    A failure applies to the whole request: one failing row fails the batch,</span>
-<span class="sd">    and ``on_failure=&quot;skip&quot;`` drops the rows that request already computed.</span>
+<span class="sd">    A failure covers its own row: computed rows stay with their candidate IDs</span>
+<span class="sd">    and only the remaining rows are retried. Later rows still run under</span>
+<span class="sd">    ``on_failure=&quot;skip&quot;`` or while retries remain; with ``on_failure=&quot;raise&quot;``</span>
+<span class="sd">    and no retry left, evaluation stops at the first failing row. A NaN</span>
+<span class="sd">    objective, raw constraint value or constraint violation fails its row;</span>
+<span class="sd">    positive and negative infinity stay valid values.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
 <div class="viewcode-block" id="SerialEvaluator.__init__">
@@ -2046,7 +2107,13 @@ window.runMermaid = runMermaid;</script>
             <span class="n">request_id</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
             <span class="n">candidate_ids</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">genomes</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span>
         <span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_evaluate_batch</span><span class="p">(</span><span class="n">genomes</span><span class="p">,</span> <span class="n">problem</span><span class="p">,</span> <span class="n">query</span><span class="p">)</span></div>
+        <span class="n">result</span><span class="p">,</span> <span class="n">failure</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_rows</span><span class="p">(</span>
+            <span class="n">genomes</span><span class="p">,</span> <span class="n">problem</span><span class="p">,</span> <span class="n">query</span><span class="p">,</span> <span class="n">detect_nan</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">stop_first</span><span class="o">=</span><span class="kc">True</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">failure</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">failure</span>
+        <span class="k">assert</span> <span class="n">result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">result</span></div>
 
 
 <div class="viewcode-block" id="SerialEvaluator.evaluate_request">
@@ -2054,21 +2121,44 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_request</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">EvaluationRequest</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate a request while exposing its context to the adapter.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate a request while exposing its context to the adapter.</span>
+
+<span class="sd">        A request submitted by the runtime carries its failure policy. A</span>
+<span class="sd">        request rebuilt by a wrapper loses that mark and stops at the first</span>
+<span class="sd">        failing row; pass the submitted request through unchanged to keep the</span>
+<span class="sd">        runtime&#39;s policy.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">query</span> <span class="o">=</span> <span class="n">EvaluationQuery</span><span class="p">(</span>
             <span class="n">request_id</span><span class="o">=</span><span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span>
             <span class="n">candidate_ids</span><span class="o">=</span><span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span>
             <span class="n">metadata</span><span class="o">=</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_evaluate_batch</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">payload</span><span class="p">,</span> <span class="n">problem</span><span class="p">,</span> <span class="n">query</span><span class="p">)</span></div>
+        <span class="n">marked</span> <span class="o">=</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">_STOP_AT_FIRST_ROW_FAILURE</span><span class="p">)</span>
+        <span class="n">stop_first</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">_STOP_AT_FIRST_ROW_FAILURE</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="n">result</span><span class="p">,</span> <span class="n">failure</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_rows</span><span class="p">(</span>
+            <span class="n">request</span><span class="o">.</span><span class="n">payload</span><span class="p">,</span>
+            <span class="n">problem</span><span class="p">,</span>
+            <span class="n">query</span><span class="p">,</span>
+            <span class="n">detect_nan</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">stop_first</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">stop_first</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">failure</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">marked</span> <span class="ow">and</span> <span class="n">result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">_PartialEvaluationError</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">failure</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">failure</span>
+        <span class="k">assert</span> <span class="n">result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">result</span></div>
 
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_evaluate_batch</span><span class="p">(</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_run_rows</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">x</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">,</span>
         <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">,</span>
         <span class="n">request</span><span class="p">:</span> <span class="n">EvaluationQuery</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationResult</span><span class="p">:</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">detect_nan</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+        <span class="n">stop_first</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">EvaluationResult</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
         <span class="n">genomes</span> <span class="o">=</span> <span class="n">x</span>
         <span class="n">payload</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">genomes</span>
         <span class="k">if</span> <span class="n">problem</span><span class="o">.</span><span class="n">evaluation_adapter</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -2083,25 +2173,52 @@ window.runMermaid = runMermaid;</script>
         <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
 
         <span class="n">raw</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">evaluate_batch</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">raw</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">f_raw</span><span class="p">,</span> <span class="n">g_raw</span> <span class="o">=</span> <span class="n">raw</span>
-            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
-                <span class="n">xi</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">_payload_value</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="n">i</span><span class="p">))</span>
-                <span class="n">cv</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">_aggregate_cv</span><span class="p">(</span><span class="n">xi</span><span class="p">,</span> <span class="n">g_raw</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
-                <span class="n">f</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">handler</span><span class="o">.</span><span class="n">augment_objective</span><span class="p">(</span>
-                    <span class="n">f_raw</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">problem</span><span class="o">.</span><span class="n">constraints</span><span class="p">,</span> <span class="n">xi</span><span class="p">,</span> <span class="n">g_raw</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
-                <span class="p">)</span>
-                <span class="n">g</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">g_raw</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
-            <span class="k">return</span> <span class="n">EvaluationResult</span><span class="p">(</span><span class="n">f</span><span class="o">=</span><span class="n">f</span><span class="p">,</span> <span class="n">g</span><span class="o">=</span><span class="n">g</span><span class="p">,</span> <span class="n">cv</span><span class="o">=</span><span class="n">cv</span><span class="p">)</span>
-
+        <span class="n">successes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">first_failure</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">candidate_ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
-            <span class="n">xi</span> <span class="o">=</span> <span class="n">_payload_value</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span>
-            <span class="n">g_i</span><span class="p">,</span> <span class="n">cv_i</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">evaluate_constraints</span><span class="p">(</span><span class="n">xi</span><span class="p">)</span>
-            <span class="n">f</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">xi</span><span class="p">,</span> <span class="n">g_i</span><span class="p">)</span>
+            <span class="n">xi</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">_payload_value</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="n">i</span><span class="p">))</span>
+            <span class="n">candidate_id</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">candidate_ids</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">raw</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">g_i</span><span class="p">,</span> <span class="n">cv_i</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">evaluate_constraints</span><span class="p">(</span><span class="n">xi</span><span class="p">)</span>
+                    <span class="n">f_i</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">xi</span><span class="p">,</span> <span class="n">g_i</span><span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">f_raw</span><span class="p">,</span> <span class="n">g_raw</span> <span class="o">=</span> <span class="n">raw</span>
+                    <span class="n">g_i</span> <span class="o">=</span> <span class="n">g_raw</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+                    <span class="n">cv_i</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">_aggregate_cv</span><span class="p">(</span><span class="n">xi</span><span class="p">,</span> <span class="n">g_i</span><span class="p">)</span>
+                    <span class="n">f_i</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">handler</span><span class="o">.</span><span class="n">augment_objective</span><span class="p">(</span>
+                        <span class="n">f_raw</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">problem</span><span class="o">.</span><span class="n">constraints</span><span class="p">,</span> <span class="n">xi</span><span class="p">,</span> <span class="n">g_i</span>
+                    <span class="p">)</span>
+                <span class="k">if</span> <span class="n">detect_nan</span><span class="p">:</span>
+                    <span class="n">nan_failure</span> <span class="o">=</span> <span class="n">_row_nan_error</span><span class="p">(</span><span class="n">candidate_id</span><span class="p">,</span> <span class="n">f_i</span><span class="p">,</span> <span class="n">g_i</span><span class="p">,</span> <span class="n">cv_i</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">nan_failure</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                        <span class="k">raise</span> <span class="n">nan_failure</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">first_failure</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">first_failure</span> <span class="o">=</span> <span class="n">exc</span>
+                <span class="k">if</span> <span class="n">stop_first</span><span class="p">:</span>
+                    <span class="k">break</span>
+                <span class="k">continue</span>
+            <span class="n">f</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">f_i</span>
             <span class="n">g</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">g_i</span>
             <span class="n">cv</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">cv_i</span>
+            <span class="n">successes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
 
-        <span class="k">return</span> <span class="n">EvaluationResult</span><span class="p">(</span><span class="n">f</span><span class="o">=</span><span class="n">f</span><span class="p">,</span> <span class="n">g</span><span class="o">=</span><span class="n">g</span><span class="p">,</span> <span class="n">cv</span><span class="o">=</span><span class="n">cv</span><span class="p">)</span></div>
+        <span class="k">if</span> <span class="n">first_failure</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">EvaluationResult</span><span class="p">(</span><span class="n">f</span><span class="o">=</span><span class="n">f</span><span class="p">,</span> <span class="n">g</span><span class="o">=</span><span class="n">g</span><span class="p">,</span> <span class="n">cv</span><span class="o">=</span><span class="n">cv</span><span class="p">),</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">successes</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="n">first_failure</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">successes</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="n">EvaluationResult</span><span class="p">(</span>
+                <span class="n">f</span><span class="o">=</span><span class="n">f</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span>
+                <span class="n">g</span><span class="o">=</span><span class="n">g</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span>
+                <span class="n">cv</span><span class="o">=</span><span class="n">cv</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span>
+                <span class="n">candidate_ids</span><span class="o">=</span><span class="n">candidate_ids</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span>
+            <span class="p">),</span>
+            <span class="n">first_failure</span><span class="p">,</span>
+        <span class="p">)</span></div>
 
 
 

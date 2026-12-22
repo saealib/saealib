@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Evaluator &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
+    <title>Evaluator &#8212; saealib 0.1.1.dev239+g0fb9a42f1 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
+    <script src="../../_static/documentation_options.js?v=e7e7fab4"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -661,7 +661,7 @@ The evaluator exposes <code class="docutils literal notranslate"><span class="pr
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">RepeatedEvaluation</span></code> returns one <code class="docutils literal notranslate"><span class="pre">EvaluationPlan</span></code> request per replicate with stable candidate IDs.
 The Runtime owns request capacity, budget, and lifecycle; <code class="docutils literal notranslate"><span class="pre">EvaluationLimits</span></code> exposes the limits an evaluator asks it to apply.
-A failure applies to the whole request, not one row: with <code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code>, one failing row fails its batch, and <code class="docutils literal notranslate"><span class="pre">on_failure=&quot;skip&quot;</span></code> continues without the rows that request already computed.</p>
+A failure covers its own row: rows a request already computed are kept with their candidate IDs, and only the remaining rows are retried and charged again. With <code class="docutils literal notranslate"><span class="pre">on_failure=&quot;skip&quot;</span></code> or retries, later rows of the submission still run; with <code class="docutils literal notranslate"><span class="pre">on_failure=&quot;raise&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">retry_limit=0</span></code>, evaluation stops at the first failing row. Only NaN is a failure, in an objective, raw constraint value or constraint violation; positive and negative infinity remain valid values. A custom evaluator keeps successful rows by returning them with their candidate IDs in a <code class="docutils literal notranslate"><span class="pre">PARTIAL</span></code> update or a terminal <code class="docutils literal notranslate"><span class="pre">FAILED</span></code> update carrying its error; a whole-request exception fails every row.</p>
 </section>
 <section id="implementing-a-custom-evaluator">
 <h2>Implementing a custom Evaluator<a class="headerlink" href="#implementing-a-custom-evaluator" title="Link to this heading">#</a></h2>

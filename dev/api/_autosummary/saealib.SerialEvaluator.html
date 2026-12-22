@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.SerialEvaluator &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
+    <title>saealib.SerialEvaluator &#8212; saealib 0.1.1.dev239+g0fb9a42f1 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
+    <script src="../../_static/documentation_options.js?v=e7e7fab4"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -856,8 +856,12 @@
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">SerialEvaluator</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retry_limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on_failure</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'raise'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/evaluators.html#SerialEvaluator"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.SerialEvaluator" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">_BundledEvaluator</span></code></p>
 <p>Default evaluator: evaluates each candidate sequentially.</p>
-<p>A failure applies to the whole request: one failing row fails the batch,
-and <code class="docutils literal notranslate"><span class="pre">on_failure=&quot;skip&quot;</span></code> drops the rows that request already computed.</p>
+<p>A failure covers its own row: computed rows stay with their candidate IDs
+and only the remaining rows are retried. Later rows still run under
+<code class="docutils literal notranslate"><span class="pre">on_failure=&quot;skip&quot;</span></code> or while retries remain; with <code class="docutils literal notranslate"><span class="pre">on_failure=&quot;raise&quot;</span></code>
+and no retry left, evaluation stops at the first failing row. A NaN
+objective, raw constraint value or constraint violation fails its row;
+positive and negative infinity stay valid values.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1024,6 +1028,10 @@ and <code class="docutils literal notranslate"><span class="pre">on_failure=&quo
 <dt class="sig sig-object py" id="saealib.SerialEvaluator.evaluate_request">
 <span class="sig-prename descclassname"><span class="pre">SerialEvaluator.</span></span><span class="sig-name descname"><span class="pre">evaluate_request</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">request</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problem</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/evaluators.html#SerialEvaluator.evaluate_request"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.SerialEvaluator.evaluate_request" title="Link to this definition">#</a></dt>
 <dd><p>Evaluate a request while exposing its context to the adapter.</p>
+<p>A request submitted by the runtime carries its failure policy. A
+request rebuilt by a wrapper loses that mark and stops at the first
+failing row; pass the submitted request through unchanged to keep the
+runtime’s policy.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

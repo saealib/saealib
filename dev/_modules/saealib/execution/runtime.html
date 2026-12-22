@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.runtime &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
+    <title>saealib.execution.runtime &#8212; saealib 0.1.1.dev239+g0fb9a42f1 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=2c9c58d6"></script>
+    <script src="../../../_static/documentation_options.js?v=e7e7fab4"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1094,19 +1094,33 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Result</span>
 <span class="sd">            The optimization&#39;s current and final result, with its recorded</span>
 <span class="sd">            history when it has one.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValidationError</span>
+<span class="sd">            If the archive is empty. When every evaluation failed and was</span>
+<span class="sd">            skipped, the message names the failure and chains it as the cause.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="n">optimizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">target</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_runtime</span><span class="o">.</span><span class="n">optimization</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">target</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_optimization_for_result</span><span class="p">(</span><span class="n">optimizer</span><span class="p">)</span>
         <span class="n">observation</span> <span class="o">=</span> <span class="n">target</span><span class="o">.</span><span class="n">observation</span>
+        <span class="n">cause</span> <span class="o">=</span> <span class="n">target</span><span class="o">.</span><span class="n">_skipped_failure</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="nb">len</span><span class="p">(</span><span class="n">observation</span><span class="o">.</span><span class="n">archive</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span>
             <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="s2">&quot;strategy&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
         <span class="p">):</span>
-            <span class="n">merged</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_merged_child_observation</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
+            <span class="n">merged</span><span class="p">,</span> <span class="n">child_cause</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_merged_child_observation</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">merged</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">observation</span> <span class="o">=</span> <span class="n">merged</span>
+            <span class="k">elif</span> <span class="n">cause</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">cause</span> <span class="o">=</span> <span class="n">child_cause</span>
+        <span class="k">if</span> <span class="n">cause</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">observation</span><span class="o">.</span><span class="n">archive</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;Nothing could be evaluated. The first skipped evaluation &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;failed with </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">cause</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">cause</span><span class="si">}</span><span class="s2">.&quot;</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">cause</span>
         <span class="k">return</span> <span class="n">_result_from_observation</span><span class="p">(</span><span class="n">observation</span><span class="p">,</span> <span class="n">history</span><span class="o">=</span><span class="n">target</span><span class="o">.</span><span class="n">history</span><span class="p">)</span></div>
 
 
@@ -1136,14 +1150,16 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">collected</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">child</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">collected</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_merged_child_observation</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Merge child archives when a strategy-less optimization has children.&quot;&quot;&quot;</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_merged_child_observation</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="n">Any</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Merge child archives, or return the first skipped failure if empty.&quot;&quot;&quot;</span>
         <span class="n">tables</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_runtime</span><span class="o">.</span><span class="n">_tables</span>
         <span class="n">children</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_result_children</span><span class="p">(</span>
             <span class="n">target</span><span class="p">,</span> <span class="n">tables</span><span class="o">.</span><span class="n">tree</span><span class="p">,</span> <span class="n">tables</span><span class="o">.</span><span class="n">optimizations</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">children</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">None</span>
+            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
         <span class="n">representative</span> <span class="o">=</span> <span class="n">children</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">observation</span>
         <span class="n">first_problem</span> <span class="o">=</span> <span class="n">representative</span><span class="o">.</span><span class="n">problem</span>
         <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span><span class="p">[</span><span class="mi">1</span><span class="p">:]:</span>
@@ -1158,7 +1174,15 @@ window.runMermaid = runMermaid;</script>
             <span class="n">target</span><span class="o">.</span><span class="n">observation</span><span class="p">,</span> <span class="p">(</span><span class="n">child</span><span class="o">.</span><span class="n">observation</span> <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="nb">all</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">for</span> <span class="n">archive</span> <span class="ow">in</span> <span class="n">archives</span><span class="p">):</span>
-            <span class="k">return</span> <span class="kc">None</span>
+            <span class="n">cause</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+                <span class="p">(</span>
+                    <span class="n">child</span><span class="o">.</span><span class="n">_skipped_failure</span>
+                    <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span>
+                    <span class="k">if</span> <span class="n">child</span><span class="o">.</span><span class="n">_skipped_failure</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="p">),</span>
+                <span class="kc">None</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="n">cause</span>
         <span class="n">non_empty</span> <span class="o">=</span> <span class="p">[</span><span class="n">archive</span> <span class="k">for</span> <span class="n">archive</span> <span class="ow">in</span> <span class="n">archives</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">]</span>
         <span class="n">total_rows</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span> <span class="k">for</span> <span class="n">archive</span> <span class="ow">in</span> <span class="n">non_empty</span><span class="p">)</span>
         <span class="n">merged</span> <span class="o">=</span> <span class="n">non_empty</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="nb">max</span><span class="p">(</span><span class="n">total_rows</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
@@ -1179,10 +1203,13 @@ window.runMermaid = runMermaid;</script>
             <span class="n">subset</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">keep</span><span class="p">)</span>
             <span class="n">merged</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">subset</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
             <span class="n">seen_ids</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">archive_ids</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span> <span class="k">for</span> <span class="n">idx</span> <span class="ow">in</span> <span class="n">keep</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">target</span><span class="o">.</span><span class="n">observation</span><span class="o">.</span><span class="n">_with_merged_archive</span><span class="p">(</span>
-            <span class="n">merged</span><span class="p">,</span>
-            <span class="n">total_fe</span><span class="p">,</span>
-            <span class="n">representative</span><span class="p">,</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="n">target</span><span class="o">.</span><span class="n">observation</span><span class="o">.</span><span class="n">_with_merged_archive</span><span class="p">(</span>
+                <span class="n">merged</span><span class="p">,</span>
+                <span class="n">total_fe</span><span class="p">,</span>
+                <span class="n">representative</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="kc">None</span><span class="p">,</span>
         <span class="p">)</span>
 
     <span class="nd">@property</span>
@@ -1347,9 +1374,11 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Yield every reachable value with its position path, or ``None``.</span>
 
 <span class="sd">    The walk covers instance attributes, slots, dictionary keys and values,</span>
-<span class="sd">    lists, tuples, sets, frozensets, deques, and the arguments kept in a</span>
-<span class="sd">    component&#39;s construction record.  Construction-record arguments are yielded</span>
-<span class="sd">    without a position path because they are shared values, not tree places.</span>
+<span class="sd">    lists, tuples, sets, frozensets, deques, the elements of their subclasses,</span>
+<span class="sd">    and the arguments kept in a component&#39;s construction record.  A container</span>
+<span class="sd">    subclass also yields its own attributes and slots.  Construction-record</span>
+<span class="sd">    arguments are yielded without a position path because they are shared</span>
+<span class="sd">    values, not tree places.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">seen</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
     <span class="n">stack</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[(</span><span class="n">root</span><span class="p">,</span> <span class="n">Position</span><span class="o">.</span><span class="n">root</span><span class="p">())]</span>
@@ -1364,22 +1393,18 @@ window.runMermaid = runMermaid;</script>
         <span class="k">yield</span> <span class="n">value</span><span class="p">,</span> <span class="n">position</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Problem</span><span class="p">):</span>
             <span class="k">continue</span>
-        <span class="n">value_type</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">value_type</span> <span class="ow">is</span> <span class="nb">dict</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
             <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">item</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">items</span><span class="p">())):</span>
                 <span class="n">path</span> <span class="o">=</span> <span class="n">_mapping_child</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
                 <span class="n">stack</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">item</span><span class="p">,</span> <span class="n">path</span><span class="p">))</span>
                 <span class="n">stack</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">key</span><span class="p">,</span> <span class="n">path</span><span class="p">))</span>
-            <span class="k">continue</span>
-        <span class="k">if</span> <span class="n">value_type</span> <span class="ow">in</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="n">deque</span><span class="p">):</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="n">deque</span><span class="p">)):</span>
             <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">):</span>
                 <span class="n">path</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">position</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">position</span><span class="o">.</span><span class="n">child_index</span><span class="p">(</span><span class="n">index</span><span class="p">)</span>
                 <span class="n">stack</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">value</span><span class="p">[</span><span class="n">index</span><span class="p">],</span> <span class="n">path</span><span class="p">))</span>
-            <span class="k">continue</span>
-        <span class="k">if</span> <span class="n">value_type</span> <span class="ow">in</span> <span class="p">(</span><span class="nb">set</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">):</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">set</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">)):</span>
             <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">value</span><span class="p">:</span>
                 <span class="n">stack</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">item</span><span class="p">,</span> <span class="n">position</span><span class="p">))</span>
-            <span class="k">continue</span>
         <span class="n">construction</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">normal</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">attributes</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_instance_dictionary</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
@@ -1403,19 +1428,35 @@ window.runMermaid = runMermaid;</script>
         <span class="n">stack</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="nb">reversed</span><span class="p">(</span><span class="n">normal</span><span class="p">))</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_pin_problem</span><span class="p">(</span><span class="n">memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">node</span> <span class="o">=</span> <span class="n">problem</span>
+    <span class="n">seen</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="k">while</span> <span class="n">node</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">id</span><span class="p">(</span><span class="n">node</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+        <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">node</span><span class="p">))</span>
+        <span class="n">memo</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">node</span><span class="p">)]</span> <span class="o">=</span> <span class="n">node</span>
+        <span class="n">node</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="s2">&quot;source&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_pin_reachable_problems</span><span class="p">(</span><span class="n">memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">root</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">value</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">_iter_reachable</span><span class="p">(</span><span class="n">root</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Problem</span><span class="p">):</span>
+            <span class="n">_pin_problem</span><span class="p">(</span><span class="n">memo</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_prepared_copy</span><span class="p">(</span>
     <span class="n">optimizer</span><span class="p">:</span> <span class="n">Component</span><span class="p">,</span>
     <span class="n">problem</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">evaluator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a filled deep copy of ``optimizer``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a filled deep copy of ``optimizer``.</span>
+
+<span class="sd">    Every reachable ``Problem`` and its ``source`` chain is shared rather than</span>
+<span class="sd">    copied.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">Problem</span><span class="p">):</span>
-        <span class="n">memo</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">problem</span><span class="p">)]</span> <span class="o">=</span> <span class="n">problem</span>
-    <span class="k">for</span> <span class="n">value</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">_iter_reachable</span><span class="p">(</span><span class="n">optimizer</span><span class="p">):</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Problem</span><span class="p">):</span>
-            <span class="n">memo</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="n">value</span><span class="p">)</span>
+    <span class="n">_pin_problem</span><span class="p">(</span><span class="n">memo</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
+    <span class="n">_pin_reachable_problems</span><span class="p">(</span><span class="n">memo</span><span class="p">,</span> <span class="n">optimizer</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">evaluator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">memo</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">evaluator</span><span class="p">),</span> <span class="n">evaluator</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>

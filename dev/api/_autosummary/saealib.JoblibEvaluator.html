@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.JoblibEvaluator &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
+    <title>saealib.JoblibEvaluator &#8212; saealib 0.1.1.dev239+g0fb9a42f1 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
+    <script src="../../_static/documentation_options.js?v=e7e7fab4"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1064,6 +1064,9 @@ class) with a single vectorized batch call is tracked separately.</p>
 <dt class="sig sig-object py" id="saealib.JoblibEvaluator.evaluate_request">
 <span class="sig-prename descclassname"><span class="pre">JoblibEvaluator.</span></span><span class="sig-name descname"><span class="pre">evaluate_request</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">request</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problem</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.JoblibEvaluator.evaluate_request" title="Link to this definition">#</a></dt>
 <dd><p>Evaluate a request, including its public metadata boundary.</p>
+<p>Wrappers should pass the submitted request through unchanged. A request
+rebuilt by a wrapper loses the runtime’s private failure policy, so
+<a class="reference internal" href="saealib.SerialEvaluator.html#saealib.SerialEvaluator" title="saealib.SerialEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">SerialEvaluator</span></code></a> stops at the first failing row.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

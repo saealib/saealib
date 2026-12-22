@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.Optimizer &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
+    <title>saealib.Optimizer &#8212; saealib 0.1.1.dev239+g0fb9a42f1 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=2c9c58d6"></script>
+    <script src="../../_static/documentation_options.js?v=e7e7fab4"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -872,13 +872,15 @@ component that implements the role methods itself and has no strategy.</p></li>
 <li><p><strong>initializer</strong> (<a class="reference internal" href="saealib.Initializer.html#saealib.Initializer" title="saealib.Initializer"><em>Initializer</em></a><em> or </em><em>None</em><em>, </em><em>optional</em>) – Component that produces the candidates of step 0.  <code class="docutils literal notranslate"><span class="pre">None</span></code> starts the
 run from the population it is given, with nothing to evaluate.</p></li>
 <li><p><strong>termination</strong> (<a class="reference internal" href="saealib.TerminationCondition.html#saealib.TerminationCondition" title="saealib.TerminationCondition"><em>TerminationCondition</em></a><em>, </em><a class="reference internal" href="saealib.Termination.html#saealib.Termination" title="saealib.Termination"><em>Termination</em></a><em>, </em><em>callable</em><em>, or </em><em>None</em><em>, </em><em>optional</em>) – Condition the run stops on, evaluated once per published observation
-while the run may still propose.  <code class="docutils literal notranslate"><span class="pre">None</span></code> never stops the run.  A
-plain callable is wrapped in <code class="docutils literal notranslate"><span class="pre">Termination(callable)</span></code> so the slot
-holds a component.  Replace the component at <code class="docutils literal notranslate"><span class="pre">&quot;termination&quot;</span></code> with
-<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code> or a pending write; a plain callable given at run
-time is refused and points to <code class="docutils literal notranslate"><span class="pre">Termination(fn)</span></code>.  The change takes
-effect from the next observation the run consults, and an unusable
-component is refused at the commit point.</p></li>
+while the run may still propose.  <code class="docutils literal notranslate"><span class="pre">None</span></code> never stops the run;
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">Component.solve()</span></code> refuses a copy whose only stop condition is an
+explicit <code class="docutils literal notranslate"><span class="pre">None</span></code>.  A plain callable is wrapped in
+<code class="docutils literal notranslate"><span class="pre">Termination(callable)</span></code> so the slot holds a component.  Replace the
+component at <code class="docutils literal notranslate"><span class="pre">&quot;termination&quot;</span></code> with <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code> or a pending
+write; a plain callable given at run time is refused and points to
+<code class="docutils literal notranslate"><span class="pre">Termination(fn)</span></code>.  The change takes effect from the next
+observation the run consults, and an unusable component is refused at
+the commit point.</p></li>
 <li><p><strong>comparator</strong> (<a class="reference internal" href="saealib.Comparator.html#saealib.Comparator" title="saealib.Comparator"><em>Comparator</em></a><em> or </em><em>None</em><em>, </em><em>optional</em>) – Comparator the run ranks the initial archive with.  The runtime places
 it at this node’s <code class="docutils literal notranslate"><span class="pre">comparator</span></code> position before the first step; a
 comparator that names no direction takes the problem’s direction in
@@ -1070,17 +1072,17 @@ this method is over; an observation taken from it stays readable.  Call
 this inside <code class="docutils literal notranslate"><span class="pre">initialize</span></code>, <code class="docutils literal notranslate"><span class="pre">propose</span></code>, or <code class="docutils literal notranslate"><span class="pre">apply_results</span></code>.  An
 exception inside the copy fails the whole step, also when it is caught.
 The rows a copy evaluates stay in its own archive until <a class="reference internal" href="#saealib.Optimizer.take" title="saealib.Optimizer.take"><code class="xref py py-meth docutils literal notranslate"><span class="pre">take()</span></code></a>.
+A copy without a termination condition can still be stepped this way;
+<a class="reference internal" href="#saealib.Optimizer.solve" title="saealib.Optimizer.solve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">solve()</span></code></a> refuses it.
 A copy made by <code class="docutils literal notranslate"><span class="pre">branch</span></code> or <code class="docutils literal notranslate"><span class="pre">solve</span></code> takes no pending change; a
-component keeps what it adapts in its own attributes.  The problems
-solved by optimizations on the caller’s tree (the template’s own
-included) and their <code class="docutils literal notranslate"><span class="pre">source</span></code> chains are shared wherever the copy holds
-them.  Any other problem held by the copy is deep-copied into another
-problem with its own count, and where its <code class="docutils literal notranslate"><span class="pre">source</span></code> chain reaches a
-shared problem, evaluations count against that problem’s budget.
-Functions and what a closure refers to are shared with the template;
-everything else is copied.  <code class="docutils literal notranslate"><span class="pre">problem=</span></code> gives the copy the problem it
-solves.  What a function or closure shares is not put back when a step
-fails; attributes of components are.</p>
+component keeps what it adapts in its own attributes.  Every
+<code class="docutils literal notranslate"><span class="pre">Problem</span></code> reachable from the template, the caller’s tree, or the
+given problem, together with its <code class="docutils literal notranslate"><span class="pre">source</span></code> chain, is shared with the
+copy rather than copied, so evaluations count against the same problem
+and its budgets.  Functions and what a closure refers to are shared
+with the template; other objects held by it are copied.  <code class="docutils literal notranslate"><span class="pre">problem=</span></code>
+gives the copy the problem it solves.  What a function or closure
+shares is not put back when a step fails; attributes of components are.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1409,6 +1411,11 @@ computes at once.</p></li>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>OptimizationState</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="../exceptions.html#saealib.ConfigurationError" title="saealib.ConfigurationError"><strong>ConfigurationError</strong></a> – If the copy has no termination condition to stop it, such as an
+    explicit <code class="docutils literal notranslate"><span class="pre">termination=None</span></code> on the template; give the template a
+    termination or step the copy with <a class="reference internal" href="#saealib.Optimizer.branch" title="saealib.Optimizer.branch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">branch()</span></code></a>.</p>
 </dd>
 </dl>
 </dd></dl>

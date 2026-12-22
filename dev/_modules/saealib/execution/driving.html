@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev238+g3909f5d94 documentation</title>
+    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev239+g0fb9a42f1 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=2c9c58d6"></script>
+    <script src="../../../_static/documentation_options.js?v=e7e7fab4"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1246,13 +1246,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        run from the population it is given, with nothing to evaluate.</span>
 <span class="sd">    termination : TerminationCondition, Termination, callable, or None, optional</span>
 <span class="sd">        Condition the run stops on, evaluated once per published observation</span>
-<span class="sd">        while the run may still propose.  ``None`` never stops the run.  A</span>
-<span class="sd">        plain callable is wrapped in ``Termination(callable)`` so the slot</span>
-<span class="sd">        holds a component.  Replace the component at ``&quot;termination&quot;`` with</span>
-<span class="sd">        ``ReplaceComponent`` or a pending write; a plain callable given at run</span>
-<span class="sd">        time is refused and points to ``Termination(fn)``.  The change takes</span>
-<span class="sd">        effect from the next observation the run consults, and an unusable</span>
-<span class="sd">        component is refused at the commit point.</span>
+<span class="sd">        while the run may still propose.  ``None`` never stops the run;</span>
+<span class="sd">        :meth:`Component.solve` refuses a copy whose only stop condition is an</span>
+<span class="sd">        explicit ``None``.  A plain callable is wrapped in</span>
+<span class="sd">        ``Termination(callable)`` so the slot holds a component.  Replace the</span>
+<span class="sd">        component at ``&quot;termination&quot;`` with ``ReplaceComponent`` or a pending</span>
+<span class="sd">        write; a plain callable given at run time is refused and points to</span>
+<span class="sd">        ``Termination(fn)``.  The change takes effect from the next</span>
+<span class="sd">        observation the run consults, and an unusable component is refused at</span>
+<span class="sd">        the commit point.</span>
 <span class="sd">    comparator : Comparator or None, optional</span>
 <span class="sd">        Comparator the run ranks the initial archive with.  The runtime places</span>
 <span class="sd">        it at this node&#39;s ``comparator`` position before the first step; a</span>

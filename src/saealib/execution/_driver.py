@@ -304,6 +304,74 @@ def _interrupt_outranks(in_progress: BaseException | None) -> bool:
     )
 
 
+def _raise_delivery_failures(failures: list[BaseException]) -> None:
+    first, *later = failures
+    _attach_later_failures(first, later)
+    raise first
+
+
+class _SigintDeferral:
+    """Defer the first SIGINT and raise delivery failures after restoring."""
+
+    def __init__(self, runtime: _Runtime) -> None:
+        self._runtime = runtime
+        self._owner = self
+        self._failures: list[BaseException] = []
+        self._count = 0
+        self._saved: Any = None
+        self._handler: Any = None
+        self._enclosing = runtime._sigint_deferral
+
+    def __enter__(self) -> _SigintDeferral:
+        current = signal.getsignal(signal.SIGINT)
+        owner = getattr(current, "__self__", None)
+        if isinstance(owner, _SigintDeferral):
+            self._owner = owner
+        elif (
+            threading.current_thread() is threading.main_thread()
+            and current is signal.default_int_handler
+        ):
+            self._saved = current
+            self._handler = self._handle
+            try:
+                signal.signal(signal.SIGINT, self._handler)
+            except BaseException as error:
+                self._restore_after(error)
+                raise
+        self._runtime._sigint_deferral = self
+        return self
+
+    def __exit__(self, exc_type: Any, exc_value: Any, traceback: Any) -> bool:
+        try:
+            self._restore_after(exc_value)
+        finally:
+            self._runtime._sigint_deferral = self._enclosing
+        if exc_value is None and self._failures:
+            _raise_delivery_failures(self._failures)
+        return False
+
+    def restore(self) -> None:
+        if signal.getsignal(signal.SIGINT) is self._handler:
+            signal.signal(signal.SIGINT, self._saved)
+        self._saved = None
+
+    def _restore_after(self, in_progress: BaseException | None) -> None:
+        try:
+            self.restore()
+        except BaseException:
+            if _interrupt_outranks(in_progress):
+                assert in_progress is not None
+                raise in_progress
+            raise
+
+    def _handle(self, signum: int, frame: Any) -> None:
+        self._count += 1
+        if self._count >= 2:
+            self.restore()
+            raise KeyboardInterrupt
+        self._failures.append(KeyboardInterrupt())
+
+
 def _pending_error(
     component: Any, names: tuple[str, ...], tables: Any
 ) -> ConfigurationError:
@@ -1090,9 +1158,7 @@ class _Runtime:
         self._close_requested = False
         self._guarded = False
         self._fatal: BaseException | None = None
-        self._commit_interrupt: list[BaseException] = []
-        self._commit_sigint_count = 0
-        self._commit_restore_handler: Any = None
+        self._sigint_deferral: _SigintDeferral | None = None
         self._closing = False
         self._records = _RecordStore()
         self.attempt: _Attempt | None = None
@@ -1278,19 +1344,22 @@ class _Runtime:
         later handlers of that event or later events.  Closing stops the next
         handler and event.  Handler exceptions, ``KeyboardInterrupt``, and a
         deferred commit interrupt join the scoped failures list in arrival
-        order; the surrounding deferral restores the signal handler before
-        attaching later failures as notes and raising the first unchanged.
-        If a note cannot be attached, a warning reports the later failures
-        without replacing the first error.  ``SystemExit`` and
-        ``GeneratorExit`` propagate at once, and a second SIGINT propagates
-        immediately instead of joining the failures.
+        order; the surrounding deferral restores the handler it installed only
+        if that handler is still active, then attaches later failures as notes
+        and raises the first unchanged.  If a note cannot be attached, a
+        warning reports the later failures without replacing the first error.
+        ``SystemExit`` and ``GeneratorExit`` propagate at once, and a second
+        SIGINT stops every nested deferral immediately instead of joining the
+        failures.
 
         Parameters
         ----------
         events : iterator of Event
             Events to deliver in order.
         """
-        failures = self._commit_interrupt
+        deferral = self._sigint_deferral
+        assert deferral is not None
+        failures = deferral._failures
 
         try:
             for event in events:
@@ -1304,7 +1373,7 @@ class _Runtime:
                         try:
                             handler(event)
                         except (Exception, KeyboardInterrupt) as error:
-                            if self._commit_sigint_count >= 2:
+                            if deferral._owner._count >= 2:
                                 raise
                             failures.append(error)
                         self._check_close()
@@ -1313,7 +1382,7 @@ class _Runtime:
             if not failures:
                 raise
         except (Exception, KeyboardInterrupt) as error:
-            if self._commit_sigint_count >= 2:
+            if deferral._owner._count >= 2:
                 raise
             failures.append(error)
 
@@ -1400,7 +1469,8 @@ class _Runtime:
             self._closing = True
             walk = _HandleWalk(keep_going=True)
             try:
-                self._restore_commit_handler()
+                if self._sigint_deferral is not None:
+                    self._sigint_deferral.restore()
                 self._closed = True
                 self._close_requested = False
                 failure = self._undo_attempt()
@@ -1706,63 +1776,9 @@ class _Runtime:
             )
         self._controllers.append(controller)
 
-    @contextlib.contextmanager
-    def _defer_sigint(self) -> Generator[None]:
-        """Defer the first SIGINT and raise delivery failures after restoring it."""
-        self._commit_interrupt = []
-        self._commit_sigint_count = 0
-        self._commit_restore_handler = None
-        in_progress: BaseException | None = None
-        try:
-            try:
-                self._install_commit_handler()
-                yield
-            except BaseException as error:
-                in_progress = error
-                raise
-            finally:
-                try:
-                    self._restore_commit_handler()
-                except BaseException:
-                    if _interrupt_outranks(in_progress):
-                        assert in_progress is not None
-                        raise in_progress
-                    raise
-            failures = self._commit_interrupt
-            if failures:
-                first, *later = failures
-                if later:
-                    _attach_later_failures(first, later)
-                raise first
-        finally:
-            self._commit_interrupt = []
-            self._commit_sigint_count = 0
-
-    def _install_commit_handler(self) -> None:
-        """Swap the default SIGINT handler for the commit stage when allowed."""
-        if not (
-            threading.current_thread() is threading.main_thread()
-            and signal.getsignal(signal.SIGINT) is signal.default_int_handler
-        ):
-            return
-        self._commit_restore_handler = signal.getsignal(signal.SIGINT)
-        signal.signal(signal.SIGINT, self._on_commit_sigint)
-
-    def _restore_commit_handler(self) -> None:
-        """Restore the saved SIGINT handler once, keeping it until success."""
-        saved = self._commit_restore_handler
-        if saved is None:
-            return
-        signal.signal(signal.SIGINT, saved)
-        self._commit_restore_handler = None
-
-    def _on_commit_sigint(self, signum: int, frame: Any) -> None:
-        """Record the first interrupt and raise immediately from the second."""
-        self._commit_sigint_count += 1
-        if self._commit_sigint_count >= 2:
-            self._restore_commit_handler()
-            raise KeyboardInterrupt
-        self._commit_interrupt.append(KeyboardInterrupt())
+    def _defer_sigint(self) -> _SigintDeferral:
+        """Return the context manager that defers the first SIGINT."""
+        return _SigintDeferral(self)
 
     def _raise_ledger_fatal(self) -> NoReturn:
         """Roll back an open trial and raise the ledger's fatal error."""

@@ -242,6 +242,40 @@ class DefaultMarker(Component):
     def __init__(self, value: int = 0, marker: Any = _DEFAULT_MARKER) -> None:
         self.value = value
         self.marker = marker
+        self.is_default = marker is _DEFAULT_MARKER
+
+
+class PositionalMarker(Component):
+    def __init__(
+        self,
+        marker: Any = _DEFAULT_MARKER,
+        value: int = 0,
+        /,
+        extra: int = 1,
+    ) -> None:
+        self.marker = marker
+        self.value = value
+        self.extra = extra
+        self.is_default = marker is _DEFAULT_MARKER
+
+
+class RootDefault(Component):
+    pass
+
+
+class HoldsRoot(Component):
+    def __init__(self, n: int = 0, child: Component = RootDefault()) -> None:
+        self.n = n
+        self.child = child
+
+
+_CYCLIC_DEFAULT: list[Any] = []
+_CYCLIC_DEFAULT.append(_CYCLIC_DEFAULT)
+
+
+class CyclicDefault(Component):
+    def __init__(self, n: int = 0, vals: Any = _CYCLIC_DEFAULT) -> None:
+        self.n = n
 
 
 def _capture(component: Component) -> Configuration:
@@ -291,34 +325,128 @@ def test_explicit_ordinary_defaults_match_omitted_arguments() -> None:
     )
 
 
-def test_a_sentinel_default_is_omitted_and_restored_by_construction() -> None:
-    component = DefaultMarker()
-    marker_argument = next(
+def _marker_argument(component: Component) -> Any:
+    return next(
         argument
         for argument in vars(component)[_CONSTRUCTION_KEY].arguments
         if argument.name == "marker"
     )
+
+
+def test_a_sentinel_default_is_omitted_and_restored_by_construction() -> None:
+    component = DefaultMarker()
     explicit = DefaultMarker(marker=_DEFAULT_MARKER)
-    explicit_marker = next(
+    omitted_config = _capture(component)
+    explicit_config = _capture(explicit)
+
+    assert _marker_argument(component).omitted is True
+    assert _marker_argument(component).value is _DEFAULT_MARKER
+    assert _marker_argument(explicit).omitted is False
+    assert component.marker is _DEFAULT_MARKER
+    assert component.is_default is True
+    assert omitted_config.unverified == ()
+    omitted_spec = omitted_config.to_spec()
+    assert "marker" not in omitted_spec["params"]
+    excluded_marker = explicit_config.to_spec()["params"]["marker"]
+    assert excluded_marker["opaque"].endswith("._DefaultMarker")
+    assert omitted_config.fingerprint() != explicit_config.fingerprint()
+
+    for clone in (copy.copy(component), copy.deepcopy(component)):
+        assert clone.marker is _DEFAULT_MARKER
+        assert clone.is_default is True
+        assert _marker_argument(clone).omitted is True
+        assert _capture(clone).fingerprint() == omitted_config.fingerprint()
+    restored = pickle.loads(pickle.dumps(component))
+    assert restored.marker is _DEFAULT_MARKER
+    assert restored.is_default is True
+    assert _marker_argument(restored).omitted is True
+    assert _capture(restored).fingerprint() == omitted_config.fingerprint()
+    assert _rebuild_construction(restored, "value", 4).marker is _DEFAULT_MARKER
+
+
+def test_omitted_sentinel_survives_successive_rebuilds_and_spec_round_trip() -> None:
+    component = DefaultMarker()
+    first = _rebuild_construction(component, "value", 1)
+    second = _rebuild_construction(first, "value", 2)
+    spec = _capture(component).to_spec()
+    rebuilt = build_from_spec(spec)
+
+    for item, value in ((component, 0), (first, 1), (second, 2), (rebuilt, 0)):
+        current = cast(Any, item)
+        assert current.value == value
+        assert current.marker is _DEFAULT_MARKER
+        assert current.is_default is True
+        assert _marker_argument(item).omitted is True
+        assert _capture(item).unverified == ()
+        assert "marker" not in _capture(item).to_spec()["params"]
+    assert _capture(second).fingerprint() != _capture(component).fingerprint()
+    assert _capture(rebuilt).fingerprint() == _capture(component).fingerprint()
+
+
+def test_omitted_sentinel_in_positional_only_gap_stays_omitted() -> None:
+    component = PositionalMarker()
+    changed = _rebuild_construction(component, "value", 5)
+    changed_extra = _rebuild_construction(changed, "extra", 2)
+    spec = _capture(changed_extra).to_spec()
+    rebuilt = build_from_spec(spec)
+
+    for item in (component, changed, changed_extra, rebuilt):
+        current = cast(Any, item)
+        assert current.marker is _DEFAULT_MARKER
+        assert current.is_default is True
+        assert _marker_argument(item).omitted is True
+        assert "marker" not in _capture(item).to_spec()["params"]
+    assert (changed.value, changed.extra) == (5, 1)
+    rebuilt_item = cast(Any, rebuilt)
+    assert (rebuilt_item.value, rebuilt_item.extra) == (5, 2)
+    assert _capture(rebuilt).fingerprint() == _capture(changed_extra).fingerprint()
+
+
+def test_a_component_default_is_recorded_and_copied_as_a_child() -> None:
+    component = HoldsRoot()
+    configuration = _capture(component)
+    spec = configuration.to_spec()
+    child_position = Position.parse("child")
+
+    assert configuration.unverified == ()
+    assert configuration[child_position].captured is True
+    assert spec["params"]["child"]["component"]["type"].endswith(".RootDefault")
+    child_argument = next(
         argument
-        for argument in vars(explicit)[_CONSTRUCTION_KEY].arguments
-        if argument.name == "marker"
+        for argument in vars(component)[_CONSTRUCTION_KEY].arguments
+        if argument.name == "child"
+    )
+    assert child_argument.omitted is False
+    assert _rebuild_construction(component, "n", 2).child is component.child
+    duplicate = copy.deepcopy(component)
+    assert duplicate.child is not component.child
+    assert _capture(duplicate).fingerprint() == configuration.fingerprint()
+    assert _capture(duplicate).to_spec() == spec
+    assert _rebuild_construction(duplicate, "n", 2).child is duplicate.child
+    restored = pickle.loads(pickle.dumps(component))
+    assert _capture(restored).fingerprint() == configuration.fingerprint()
+    assert _capture(restored).to_spec() == spec
+    assert _rebuild_construction(restored, "n", 2).child is restored.child
+
+
+def test_a_cyclic_default_is_recorded_without_recursion() -> None:
+    component = CyclicDefault()
+    configuration = _capture(component)
+    vals_argument = next(
+        argument
+        for argument in vars(component)[_CONSTRUCTION_KEY].arguments
+        if argument.name == "vals"
     )
 
-    assert marker_argument.omitted is True
-    assert marker_argument.value is _DEFAULT_MARKER
-    assert explicit_marker.omitted is False
-    duplicate = copy.deepcopy(component)
-    duplicate_marker = next(
-        argument
-        for argument in vars(duplicate)[_CONSTRUCTION_KEY].arguments
-        if argument.name == "marker"
-    )
-    assert duplicate_marker.omitted is True
-    assert duplicate_marker.value is _DEFAULT_MARKER
-    assert _rebuild_construction(duplicate, "value", 3).marker is _DEFAULT_MARKER
-    restored = pickle.loads(pickle.dumps(component))
-    assert _rebuild_construction(restored, "value", 4).marker is _DEFAULT_MARKER
+    assert vals_argument.omitted is False
+    assert vals_argument.value[0] is vals_argument.value
+    assert [(item.parameter, item.type_name) for item in configuration.unverified] == [
+        ("vals", "builtins.list")
+    ]
+    spec = configuration.to_spec()
+    assert spec["params"]["vals"] == {"list": [{"opaque": "builtins.list"}]}
+    with pytest.raises(ValidationError, match="opaque"):
+        build_from_spec(spec)
 
 
 def test_positional_arguments_are_recorded_with_resolved_defaults() -> None:

@@ -60,6 +60,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import copy
 from abc import ABCMeta
 from collections.abc import Callable
 from functools import cached_property
@@ -81,6 +82,7 @@ from saealib.component.config import (
     _instance_dictionary,
     _record_construction,
     _snapshot_arguments,
+    _with_omitted_default_tokens,
 )
 from saealib.component.roles import (
     _bind_component_base,
@@ -446,6 +448,19 @@ class Component(metaclass=ComponentMeta):
 
     seed: Any = None
     pending: Any = _RESERVED_DESCRIPTORS["pending"]
+
+    def __copy__(self) -> Any:
+        """Return a shallow copy carrying the construction record."""
+        return cast(Any, copy)._reconstruct(self, None, *object.__reduce_ex__(self, 4))
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> Any:
+        """Return a deep copy that keeps omitted defaults by identity."""
+        return cast(Any, copy)._reconstruct(self, memo, *self.__reduce_ex__(4))
+
+    def __reduce_ex__(self, protocol: Any) -> tuple[Any, ...]:
+        """Serialize the component with omitted defaults restored by identity."""
+        reduced = cast(tuple[Any, ...], super().__reduce_ex__(protocol))
+        return _with_omitted_default_tokens(self, reduced)
 
     def __setattr__(self, name: str, value: Any) -> None:
         if name in _RESERVED_NAMES:

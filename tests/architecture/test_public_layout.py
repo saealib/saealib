@@ -108,6 +108,29 @@ REMOVED_PUBLIC_MODULES = (
 
 REMOVED_ALIASES = {"ThreadPoolEvaluator", "ColumnSpec", "StateCodec"}
 
+
+def _is_importable_module(name: str) -> bool:
+    """Return whether ``name`` resolves to an importable module, not a namespace."""
+    spec = importlib.util.find_spec(name)
+    return spec is not None and (spec.origin is not None or spec.loader is not None)
+
+
+def _removed_module_residue(name: str) -> list[Path]:
+    """Return source-tree entries left at a removed public module path."""
+    relative = name.removeprefix("saealib.")
+    path = SOURCE_ROOT.joinpath(*relative.split("."))
+    found: list[Path] = []
+    module_file = path.with_suffix(".py")
+    if module_file.exists():
+        found.append(module_file)
+    if path.is_dir():
+        for entry in sorted(path.rglob("*")):
+            if "__pycache__" in entry.relative_to(path).parts:
+                continue
+            found.append(entry)
+    return found
+
+
 OBSERVATION_CONSTANTS = {
     "TRUE",
     "SURROGATE",
@@ -262,7 +285,8 @@ def test_base_classes_live_beside_their_concrete_components():
 def test_private_module_boundaries_and_removed_public_modules():
     assert all(importlib.util.find_spec(name) is not None for name in PRIVATE_MODULES)
     for name in REMOVED_PUBLIC_MODULES:
-        assert importlib.util.find_spec(name) is None, name
+        assert not _is_importable_module(name), name
+        assert not _removed_module_residue(name), name
     allowed_private_lazy = {"saealib._observations", "saealib._defaults.presets"}
     for name, module_name in saealib._LAZY_EXPORTS.items():
         if any(part.startswith("_") for part in module_name.split(".")[1:]):

@@ -3,6 +3,8 @@ Tests for dda_non_dominated_sort: equivalence, canonical cases, dominator inject
 large-M correctness, and work guard (#89).
 """
 
+import subprocess
+import sys
 import tracemalloc
 from collections.abc import Callable
 from typing import Any
@@ -282,6 +284,42 @@ def _peak_temporary_bytes(fn: Callable[[], Any]) -> int:
     return peak - baseline
 
 
+_MEASURE_SORT_SCRIPT = """\
+import tracemalloc
+import numpy as np
+from saealib import non_dominated_sort
+
+def peak(n):
+    rng = np.random.default_rng(0)
+    values = rng.random((n, 2))
+    tracemalloc.start()
+    baseline = tracemalloc.get_traced_memory()[0]
+    non_dominated_sort(values)
+    _, top = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    return top - baseline
+
+print(peak(400), peak(800))
+"""
+
+
+def _sort_memory_peaks(small: np.ndarray, large: np.ndarray) -> tuple[int, int]:
+    """Measure both sort peaks without disturbing an active tracemalloc session."""
+    if tracemalloc.is_tracing():
+        completed = subprocess.run(
+            [sys.executable, "-c", _MEASURE_SORT_SCRIPT],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        small_text, large_text = completed.stdout.split()
+        return int(small_text), int(large_text)
+    return (
+        _peak_temporary_bytes(lambda: non_dominated_sort(small)),
+        _peak_temporary_bytes(lambda: non_dominated_sort(large)),
+    )
+
+
 def test_two_objective_sort_work_grows_linearly_with_input(monkeypatch) -> None:
     """The vectorised two-objective path avoids pairwise Python work and pair arrays."""
     from saealib.comparators import nds
@@ -290,8 +328,7 @@ def test_two_objective_sort_work_grows_linearly_with_input(monkeypatch) -> None:
     small = rng.random((400, 2))
     large = rng.random((800, 2))
 
-    small_peak = _peak_temporary_bytes(lambda: non_dominated_sort(small))
-    large_peak = _peak_temporary_bytes(lambda: non_dominated_sort(large))
+    small_peak, large_peak = _sort_memory_peaks(small, large)
     assert large_peak <= small_peak * 3, (
         f"Expected near-linear temporary memory, "
         f"got small={small_peak}, large={large_peak}"
@@ -319,3 +356,27 @@ def test_two_objective_sort_work_grows_linearly_with_input(monkeypatch) -> None:
         f"Expected near-linear indexing work, "
         f"got small={small_reads}, large={large_reads}"
     )
+
+
+def test_memory_measurement_preserves_an_active_tracemalloc_session() -> None:
+    rng = np.random.default_rng(0)
+    small = rng.random((400, 2))
+    large = rng.random((800, 2))
+
+    was_tracing = tracemalloc.is_tracing()
+    if not was_tracing:
+        tracemalloc.start()
+        tracemalloc.reset_peak()
+    try:
+        retained = bytearray(1024)
+        spike = bytearray(1_000_000)
+        _, existing_peak = tracemalloc.get_traced_memory()
+        del spike
+        small_peak, large_peak = _sort_memory_peaks(small, large)
+        assert tracemalloc.is_tracing()
+        assert tracemalloc.get_object_traceback(retained) is not None
+        assert tracemalloc.get_traced_memory()[1] >= existing_peak
+        assert large_peak <= small_peak * 3
+    finally:
+        if not was_tracing:
+            tracemalloc.stop()

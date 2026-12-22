@@ -497,6 +497,8 @@ class Component(metaclass=ComponentMeta):
         this inside ``initialize``, ``propose``, or ``apply_results``.  An
         exception inside the copy fails the whole step, also when it is caught.
         The rows a copy evaluates stay in its own archive until :meth:`take`.
+        A copy without a termination condition can still be stepped this way;
+        :meth:`solve` refuses it.
         A copy made by ``branch`` or ``solve`` takes no pending change; a
         component keeps what it adapts in its own attributes.  Every
         ``Problem`` reachable from the template, the caller's tree, or the
@@ -596,6 +598,13 @@ class Component(metaclass=ComponentMeta):
         -------
         OptimizationState
             Last observation of the copy.
+
+        Raises
+        ------
+        ConfigurationError
+            If the copy has no termination condition to stop it, such as an
+            explicit ``termination=None`` on the template; give the template a
+            termination or step the copy with :meth:`branch`.
         """
         from saealib.execution._branch import _branch_from_component
 

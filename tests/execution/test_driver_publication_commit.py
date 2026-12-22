@@ -813,7 +813,9 @@ def test_a_sigint_between_publication_events_joins_the_failure_order() -> None:
             and type(frame.f_locals.get("event")) is PostEvaluationRequestEvent
         ):
             sys.settrace(saved_trace)
+            frame.f_trace = None
             signal.raise_signal(signal.SIGINT)
+            return None
         return trace
 
     try:

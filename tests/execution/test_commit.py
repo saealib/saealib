@@ -3286,7 +3286,9 @@ def test_an_interrupt_at_the_value_call_boundary_is_undone() -> None:
             line = linecache.getline(frame.f_code.co_filename, frame.f_lineno)
             if "self._user_call(" in line:
                 sys.settrace(saved_trace)
+                frame.f_trace = None
                 signal.raise_signal(signal.SIGINT)
+                return None
         return tracer
 
     try:
@@ -3419,7 +3421,9 @@ def test_an_interrupt_after_the_value_marker_is_after_the_change() -> None:
             line = linecache.getline(frame.f_code.co_filename, frame.f_lineno)
             if "result = fn()" in line and frame.f_locals.get("starts_value"):
                 sys.settrace(saved_trace)
+                frame.f_trace = None
                 signal.raise_signal(signal.SIGINT)
+                return None
         return tracer
 
     try:

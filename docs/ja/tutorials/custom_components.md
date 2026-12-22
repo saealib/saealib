@@ -43,6 +43,8 @@ importの方針は[Canonical Imports](../api/imports.md)にまとめています
 コンポーネントは`Component`を継承します。実行が予約済みの`rng`と`problem`を結び付け、`pending`はコミットポイントまで保留する変更に使います。
 コンポーネントは`Optimizer`コンストラクタ引数で渡すか、実行時に`ReplaceComponent`で置き換えます。
 
+「引数が渡されなかった」ことを表す既定値には、`object()`ではなく`None`か`enum`のメンバーを使います。詳しくは[Component](../framework/component.md)の「構築時と利用時」を参照してください。
+
 ## Evaluatorを拡張する
 
 この例は評価処理を独自の同期Evaluatorに置き換えます。実装境界は`evaluate_batch(x, problem) -> EvaluationResult`です。

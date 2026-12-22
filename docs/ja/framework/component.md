@@ -53,7 +53,26 @@ class ScaledMutation(Mutation):
 
 メタクラスは各構築呼び出しを構築子（`__init__`、`__init__`が`object.__init__`のときは`__new__`）のシグネチャに対してスナップショットし、その引数を内部の構築記録に保存します。コピー、ディープコピー、pickleはこの記録をコンポーネントの一部として運び、宣言されていない引数が変更されたコンポーネントを再構築するとき、ランタイムはこの記録から部品を作り直します。
 
-構築子の既定値はほかの引数と同じように記録・複製されるため、同一性で見分ける既定値には`enum`メンバー（例: `class Mode(enum.Enum): FAST = 0` と `mode: Mode = Mode.FAST`）か、同じ実体を返す`__reduce__`を持つクラスを使います。素の`object()`や通常のクラスのインスタンスは複製すると新しい実体になるため、`marker is DEFAULT`は実行開始のコピー・分岐のコピー・交差検証で偽になります。その同一性が必要なクラスは、唯一の実体を返す`__reduce__`を定義します。
+実行、分岐、交差検証の各分割は、コンポーネントのコピーを使います。既定値も一緒にコピーされます。
+引数が渡されなかったことを見分けるには、`None`を使います。`None`が有効な値の場合は、モジュールの直下で定義した`enum`のメンバーを使います。
+
+```python
+import enum
+from saealib import CrossoverBLXAlpha
+
+
+class Scale(enum.Enum):
+    AUTO = "auto"
+
+
+class ScaledCrossover(CrossoverBLXAlpha):
+    def __init__(self, scale=Scale.AUTO):
+        self.scale = scale
+        super().__init__(prob=0.9, alpha=0.4 if scale is Scale.AUTO else scale)
+```
+
+この目的に`object()`や通常のクラスのインスタンスは使わないでください。コピーは別のオブジェクトになるため、実行中は既定値との`is`比較が偽になります。
+独自クラスのインスタンスを既定値にする必要がある場合は、それを保持するモジュール変数の名前を文字列で返す`__reduce__`を定義します。この既定値はコンポーネントのspecから復元できませんが、`enum`のメンバーは復元できます。
 
 コンポーネントは`Optimizer.create_runtime()`が実行用のコピーを準備するときに結び付けられます。その後、コンポーネント自身のロール実行の外から結び付け済みコンポーネントの属性を書くと拒否されます。ルートでは`runtime.optimizer.pending`を、子では位置付きの`SetParameter`または`ReplaceComponent`リクエストを示します。受け付けられた変更は次のコミットポイントで適用されます。
 

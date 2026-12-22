@@ -23,7 +23,7 @@ from saealib.component import (
     capture_configuration,
 )
 from saealib.component._bindings import _BindingStore
-from saealib.component.config import _CONSTRUCTION_KEY
+from saealib.component.config import _CONSTRUCTION_KEY, _rebuild_construction
 from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import Optimizer
@@ -224,6 +224,26 @@ class ReturningOtherComponent(Component):
         self.make = make
 
 
+class NewOnly(Component):
+    def __new__(cls, size: int = 1) -> Any:
+        instance = super().__new__(cls)
+        instance.size = size
+        return instance
+
+
+class _DefaultMarker:
+    pass
+
+
+_DEFAULT_MARKER = _DefaultMarker()
+
+
+class DefaultMarker(Component):
+    def __init__(self, value: int = 0, marker: Any = _DEFAULT_MARKER) -> None:
+        self.value = value
+        self.marker = marker
+
+
 def _capture(component: Component) -> Configuration:
     return capture_configuration(build_tree(component))
 
@@ -238,6 +258,67 @@ def _parameters(component: Component, position: str = "") -> Any:
 
 def _record(component: Component) -> Any:
     return vars(component)[_CONSTRUCTION_KEY]
+
+
+def test_new_only_component_fingerprints_and_restores_its_arguments() -> None:
+    first = NewOnly(1)
+    second = NewOnly(2)
+
+    assert _capture(first).fingerprint() != _capture(second).fingerprint()
+    assert _parameters(second) == {"size": 2}
+    rebuilt = cast(Any, build_from_spec(_capture(second).to_spec()))
+    assert rebuilt.size == 2
+    assert _capture(rebuilt).fingerprint() == _capture(second).fingerprint()
+
+
+def test_explicit_ordinary_defaults_match_omitted_arguments() -> None:
+    omitted = Detailed(Leaf("child"))
+    explicit = Detailed(
+        child=Leaf("child"),
+        items=(1, "two"),
+        mask=True,
+        weight=-0.0,
+        blob=b"raw",
+        choice=Choice.SMALL,
+        kind=Leaf,
+        ratio=np.float64(0.25),
+    )
+
+    assert _capture(omitted).fingerprint() == _capture(explicit).fingerprint()
+    assert _capture(omitted).to_spec() == _capture(explicit).to_spec()
+    assert all(
+        not argument.omitted for argument in vars(omitted)[_CONSTRUCTION_KEY].arguments
+    )
+
+
+def test_a_sentinel_default_is_omitted_and_restored_by_construction() -> None:
+    component = DefaultMarker()
+    marker_argument = next(
+        argument
+        for argument in vars(component)[_CONSTRUCTION_KEY].arguments
+        if argument.name == "marker"
+    )
+    explicit = DefaultMarker(marker=_DEFAULT_MARKER)
+    explicit_marker = next(
+        argument
+        for argument in vars(explicit)[_CONSTRUCTION_KEY].arguments
+        if argument.name == "marker"
+    )
+
+    assert marker_argument.omitted is True
+    assert marker_argument.value is _DEFAULT_MARKER
+    assert explicit_marker.omitted is False
+    duplicate = copy.deepcopy(component)
+    duplicate_marker = next(
+        argument
+        for argument in vars(duplicate)[_CONSTRUCTION_KEY].arguments
+        if argument.name == "marker"
+    )
+    assert duplicate_marker.omitted is True
+    assert duplicate_marker.value is _DEFAULT_MARKER
+    assert _rebuild_construction(duplicate, "value", 3).marker is _DEFAULT_MARKER
+    restored = pickle.loads(pickle.dumps(component))
+    assert _rebuild_construction(restored, "value", 4).marker is _DEFAULT_MARKER
 
 
 def test_positional_arguments_are_recorded_with_resolved_defaults() -> None:

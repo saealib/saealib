@@ -219,8 +219,17 @@ def _instance_dictionary(instance: Any) -> dict[str, Any] | None:
 
 
 def _init_signature(cls: type) -> inspect.Signature | None:
-    """Return the signature of ``__init__``, or ``None`` when it has none."""
+    """Return the signature of the constructor, or ``None`` when it cannot be read.
+
+    A class that keeps ``object.__init__`` declares its construction arguments
+    on ``__new__``. A class that keeps both object constructors has an empty
+    signature.
+    """
     try:
+        if cls.__init__ is object.__init__:
+            if cls.__new__ is object.__new__:
+                return inspect.Signature()
+            return inspect.signature(cls.__new__)
         return inspect.signature(cls.__init__)
     except (TypeError, ValueError):
         return None
@@ -346,22 +355,28 @@ class _RecordedArgument:
     copied: bool = True
     type_name: str = ""
     recorded: bool = True
+    omitted: bool = False
 
 
-def _construction_record(
-    state: Iterable[tuple[str, Any, bool, str, bool]],
-) -> _ConstructionRecord:
+def _construction_record(state: Iterable[tuple[Any, ...]]) -> _ConstructionRecord:
     """Build a record from the state a pickle holds."""
-    arguments = [
-        _RecordedArgument(
-            name=name,
-            value=value,
-            copied=copied,
-            type_name=type_name,
-            recorded=recorded,
+    arguments: list[_RecordedArgument] = []
+    for entry in state:
+        if len(entry) == 5:
+            name, value, copied, type_name, recorded = entry
+            omitted = False
+        else:
+            name, value, copied, type_name, recorded, omitted = entry
+        arguments.append(
+            _RecordedArgument(
+                name=name,
+                value=value,
+                copied=copied,
+                type_name=type_name,
+                recorded=recorded,
+                omitted=bool(omitted),
+            )
         )
-        for name, value, copied, type_name, recorded in state
-    ]
     return _ConstructionRecord(tuple(arguments))
 
 
@@ -400,7 +415,7 @@ class _ConstructionRecord:
         memo[id(self)] = copied
         arguments: list[_RecordedArgument] = []
         for argument in self.arguments:
-            if not argument.recorded:
+            if not argument.recorded or argument.omitted:
                 arguments.append(argument)
                 continue
             attempt = _CopyAttempt()
@@ -417,8 +432,20 @@ class _ConstructionRecord:
         return copied
 
     def __reduce_ex__(self, protocol: Any) -> tuple[Any, ...]:
-        state: list[tuple[str, Any, bool, str, bool]] = []
+        state: list[tuple[Any, ...]] = []
         for argument in self.arguments:
+            if argument.omitted:
+                state.append(
+                    (
+                        argument.name,
+                        None,
+                        argument.copied,
+                        argument.type_name,
+                        True,
+                        True,
+                    )
+                )
+                continue
             if not argument.recorded or not _picklable_value(argument.value):
                 state.append(
                     (
@@ -555,18 +582,55 @@ def _picklable_items(value: Any, active: set[int] | None) -> bool:
         active.discard(key)
 
 
+def _plain_default(value: Any) -> bool:
+    """Return whether a default value is verified by the configuration encoding."""
+    value_type = type(value)
+    if value is None or value_type in (bool, int, float, str, bytes):
+        return True
+    if value_type is list or value_type is tuple:
+        return all(_plain_default(item) for item in value)
+    if value_type is dict:
+        return all(
+            _plain_default(name) and _plain_default(item)
+            for name, item in dict.items(value)
+        )
+    if (
+        value_type is np.ndarray
+        or _mro_has(value_type, np.generic)
+        or _mro_has(value_type, enum.Enum)
+        or _mro_has(value_type, type)
+        or value_type in _FUNCTION_TYPES
+    ):
+        canonical = _canonical_value(value, {}, set())
+        if canonical.tag == "opaque":
+            return False
+        found: list[Any] = []
+        _collect_unverified(canonical, Position(), "", found)
+        return not found
+    return False
+
+
+def _parameter_default(cls: type, name: str) -> tuple[bool, Any]:
+    """Return whether ``name`` is a constructor parameter with a default."""
+    signature = _init_signature(cls)
+    if signature is None:
+        return False, None
+    for parameter in _recordable_parameters(signature):
+        if parameter.name == name and parameter.default is not inspect.Parameter.empty:
+            return True, parameter.default
+    return False, None
+
+
 def _snapshot_arguments(
     cls: type, args: tuple[Any, ...], kwargs: dict[str, Any], component_type: type
 ) -> tuple[_RecordedArgument, ...] | None:
     """Return the arguments of one call, or ``None`` if they are unknown."""
-    if cls.__init__ is object.__init__:
-        return ()
     signature = _init_signature(cls)
     if signature is None:
         return None
     parameters = tuple(signature.parameters.values())
     if not parameters:
-        return None
+        return ()
     recordable = _recordable_parameters(signature)
     try:
         if parameters[0].kind is inspect.Parameter.VAR_POSITIONAL:
@@ -575,6 +639,7 @@ def _snapshot_arguments(
             bound = signature.bind(_INSTANCE, *args, **kwargs)
     except TypeError:
         return None
+    supplied = set(bound.arguments)
     bound.apply_defaults()
     arguments = bound.arguments
     recorded: list[_RecordedArgument] = []
@@ -585,6 +650,15 @@ def _snapshot_arguments(
         value = arguments[name]
         if parameter.kind is inspect.Parameter.VAR_KEYWORD:
             value = dict(sorted(dict.items(value)))
+        if (
+            name not in supplied
+            and value is parameter.default
+            and not _plain_default(value)
+        ):
+            recorded.append(
+                _RecordedArgument(name=name, value=value, copied=True, omitted=True)
+            )
+            continue
         if value is parameter.default and type(value) is object:
             recorded.append(_RecordedArgument(name=name, value=value, copied=True))
             continue
@@ -662,6 +736,10 @@ def _construction_argument_value(component: Any, name: str) -> tuple[bool, Any]:
         return False, None
     for argument in record.arguments:
         if argument.name == name:
+            if argument.omitted:
+                found, default = _parameter_default(type(component), name)
+                if found:
+                    return argument.recorded, default
             return argument.recorded, argument.value if argument.recorded else None
     return False, None
 
@@ -747,6 +825,7 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
     keywords: dict[str, Any] = {}
     for parameter in parameters:
         parameter_name = parameter.name
+        omitted = False
         if parameter_name == name:
             raw = value
         else:
@@ -755,16 +834,22 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
                     f"{_type_name(cls)} cannot be rebuilt for {name!r}: its "
                     f"constructor parameter {parameter_name!r} was not recorded"
                 )
-            found, live = _live_public_argument(component, parameter_name)
-            if not found:
-                raise ValidationError(
-                    f"{_type_name(cls)} cannot be rebuilt for {name!r}: its "
-                    f"constructor parameter {parameter_name!r} has no readable "
-                    "public attribute, so the construction record cannot be "
-                    "mapped to the public configuration"
-                )
-            raw = live
-        if raw is parameter.default and type(raw) is object:
+            recorded_argument = recorded[parameter_name]
+            if recorded_argument.omitted:
+                found, default = _parameter_default(cls, parameter_name)
+                raw = default if found else recorded_argument.value
+                omitted = True
+            else:
+                found, live = _live_public_argument(component, parameter_name)
+                if not found:
+                    raise ValidationError(
+                        f"{_type_name(cls)} cannot be rebuilt for {name!r}: its "
+                        f"constructor parameter {parameter_name!r} has no readable "
+                        "public attribute, so the construction record cannot be "
+                        "mapped to the public configuration"
+                    )
+                raw = live
+        if omitted or (raw is parameter.default and type(raw) is object):
             supplied = raw
         else:
             supplied = _copy_recorded_value(raw)
@@ -1611,15 +1696,20 @@ def capture_configuration(tree: ComponentTree) -> Configuration:
                 )
                 unrecorded.append(argument.name)
                 continue
-            configured = None if hook is None else hook(argument.name, argument.value)
+            argument_value = argument.value
+            if argument.omitted:
+                found, default = _parameter_default(type(component), argument.name)
+                if found:
+                    argument_value = default
+            configured = None if hook is None else hook(argument.name, argument_value)
             if configured is None:
-                canonical = _canonical_value(argument.value, places, set())
+                canonical = _canonical_value(argument_value, places, set())
             else:
                 canonical = _external_value(
                     type(component),
                     position,
                     argument.name,
-                    argument.value,
+                    argument_value,
                     configured,
                     places,
                 )

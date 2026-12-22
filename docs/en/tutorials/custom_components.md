@@ -45,7 +45,7 @@ Before implementing the component, inspect the methods on the base class and the
 Components subclass `Component`; the run binds the reserved `rng` and `problem` attributes and uses `pending` for changes held until a commit point.
 Pass through `Optimizer` constructor arguments, or replace a component at runtime with `ReplaceComponent`.
 
-For a default that means "not given", use `None` or an `enum` member, not `object()`; see [Construction time and use time](../framework/component.md#construction-time-and-use-time).
+For a default that means "not given", use `None` or an `enum` member, not `object()`; see "Construction time and use time" in [Component](../framework/component.md).
 
 ## Extend an Evaluator
 

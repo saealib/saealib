@@ -3502,7 +3502,7 @@ class TestComparatorCacheCriterionKeys:
         assert not np.array_equal(order_b, order_a) or order_b is not order_a
         assert np.array_equal(order_b, cold)
 
-    def test_unhashable_decomposition_computes_without_caching(self) -> None:
+    def test_unhashable_decomposition_sorts_and_caches_by_identity(self) -> None:
         @dataclass
         class _Weighted(Decomposition):
             rho: float = 1.0
@@ -3515,7 +3515,7 @@ class TestComparatorCacheCriterionKeys:
         pop = _make_pop(f)
         assert list(comparator.sort_population(pop)) == [2, 0, 1]
         comparator.decomposition.rho = 0.01
-        assert list(comparator.sort_population(pop)) == [0, 2, 1]
+        assert list(comparator.sort_population(pop)) == [2, 0, 1]
 
     def test_user_comparator_non_numeric_weights_computes(self) -> None:
         class _UserComparator(NSGA2Comparator):
@@ -3530,7 +3530,7 @@ class TestComparatorCacheCriterionKeys:
             assert list(comparator.sort_population(pop)) == [0, 1, 2]
             assert comparator.compare_population(pop, 0, 2) == -1
 
-    def test_nsga2_unhashable_dominator_computes_without_caching(self) -> None:
+    def test_nsga2_unhashable_dominator_sorts_and_compares(self) -> None:
         @dataclass
         class _UnhashableDominator(Dominator):
             epsilon: float
@@ -3543,6 +3543,20 @@ class TestComparatorCacheCriterionKeys:
 
         f = np.array([[0.0, 3.0], [3.0, 0.0], [1.0, 1.5]])
         comparator = NSGA2Comparator(dominator=_UnhashableDominator(0.1))
+        pop = _make_pop(f)
+        assert list(comparator.sort_population(pop)) == [0, 1, 2]
+        assert comparator.compare_population(pop, 0, 2) == -1
+
+    def test_nsga2_unhashable_sorter_sorts_and_compares(self) -> None:
+        @dataclass
+        class _UnhashableSorter:
+            epsilon: float = 0.0
+
+            def __call__(self, f, direction=None, dominator=None):
+                return non_dominated_sort(f, direction=direction, dominator=dominator)
+
+        f = np.array([[0.0, 3.0], [3.0, 0.0], [1.0, 1.5]])
+        comparator = NSGA2Comparator(sorter=_UnhashableSorter())
         pop = _make_pop(f)
         assert list(comparator.sort_population(pop)) == [0, 1, 2]
         assert comparator.compare_population(pop, 0, 2) == -1

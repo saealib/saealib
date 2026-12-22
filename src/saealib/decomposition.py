@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from saealib.comparators import Comparator
-from saealib.comparators.comparators import _array_key
+from saealib.comparators.comparators import _array_key, _cacheable_key
 
 if TYPE_CHECKING:
     from saealib.population import Population
@@ -380,10 +380,11 @@ class DecompositionComparator(Comparator):
 
         Infeasible individuals receive ``+inf`` so they always sort last.
         """
-        cache_key = ("decomp_scores", self._criterion_key())
-        cached = population.get_cache(cache_key)
-        if cached is not None:
-            return cached  # type: ignore[return-value]  # cached value is Any; runtime type matches return annotation
+        cache_key = _cacheable_key(("decomp_scores", self._criterion_key()))
+        if cache_key is not None:
+            cached = population.get_cache(cache_key)
+            if cached is not None:
+                return cached  # type: ignore[return-value]  # cached value is Any; runtime type matches return annotation
 
         f_arr = population.get_array("f")
         cv_arr = population.get_array("cv")
@@ -400,7 +401,8 @@ class DecompositionComparator(Comparator):
             )
             scores[feasible] = self._decomposition.aggregate(f_min, self.weights, z)
 
-        population.set_cache(cache_key, scores)
+        if cache_key is not None:
+            population.set_cache(cache_key, scores)
         return scores
 
     def sort_population(self, population: Population) -> np.ndarray:

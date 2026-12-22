@@ -57,6 +57,23 @@ def _array_key(arr: np.ndarray | None) -> bytes | None:
     return None if arr is None else np.ascontiguousarray(arr).tobytes()
 
 
+def _weights_key(weights: Any) -> Any:
+    if weights is None:
+        return None
+    try:
+        return _array_key(np.asarray(weights, dtype=float))
+    except (TypeError, ValueError):
+        return weights
+
+
+def _cacheable_key(key: tuple) -> tuple | None:
+    try:
+        hash(key)
+    except TypeError:
+        return None
+    return key
+
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -199,7 +216,7 @@ class Comparator(Component, ABC):
         return (
             type(self).__name__,
             _direction_key(self.direction),
-            _array_key(np.asarray(self.weights, dtype=float)),
+            _weights_key(self.weights),
             float(self.eps_cv),
             float(self.eps_obj),
         )
@@ -630,11 +647,22 @@ class NSGA2Comparator(ParetoComparator):
 
     def sort_population(self, population: Population) -> np.ndarray:
         """Sort by Pareto front rank then crowding distance (NSGA-II style)."""
-        _cache_key = ("pareto_sort", self._criterion_key())
-        cached = population.get_cache(_cache_key)
-        if cached is not None:
-            return cached
+        cache_key = _cacheable_key(("pareto_sort", self._criterion_key()))
+        if cache_key is not None:
+            cached = population.get_cache(cache_key)
+            if cached is not None:
+                return cached
+        result, rank_full, cd_full = self._ranked_nsga2(population)
+        if cache_key is not None:
+            population.set_cache(cache_key, result)
+            rc_key = _cacheable_key(("nsga2_rank_cd", self._criterion_key()))
+            if rc_key is not None:
+                population.set_cache(rc_key, (rank_full, cd_full))
+        return result
 
+    def _ranked_nsga2(
+        self, population: Population
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         f = population.get_array("f")  # (n, n_obj)
         cv = population.get_array("cv")  # (n,)
         feasible = np.where(cv <= self.eps_cv)[0]
@@ -659,10 +687,7 @@ class NSGA2Comparator(ParetoComparator):
             sorted_infeasible = infeasible[np.argsort(cv[infeasible])]
 
         result = np.concatenate([sorted_feasible, sorted_infeasible]).astype(int)
-        population.set_cache(_cache_key, result)
-        _rc_key = ("nsga2_rank_cd", self._criterion_key())
-        population.set_cache(_rc_key, (rank_full, cd_full))
-        return result
+        return result, rank_full, cd_full
 
     def compare_population(self, population: Population, idx_a: int, idx_b: int) -> int:
         """Compare via the NSGA-II crowded comparison operator.
@@ -695,11 +720,16 @@ class NSGA2Comparator(ParetoComparator):
             return -1
 
         # Both feasible: rank first, then crowding distance (higher = better).
-        self.sort_population(population)
-        _rc_key = ("nsga2_rank_cd", self._criterion_key())
-        cached = population.get_cache(_rc_key)
-        assert cached is not None
-        rank_full, cd_full = cached
+        rc_key = _cacheable_key(("nsga2_rank_cd", self._criterion_key()))
+        if rc_key is not None:
+            self.sort_population(population)
+            cached = population.get_cache(rc_key)
+        else:
+            cached = None
+        if cached is None:
+            _, rank_full, cd_full = self._ranked_nsga2(population)
+        else:
+            rank_full, cd_full = cached
         rank_a, rank_b = rank_full[idx_a], rank_full[idx_b]
         if rank_a < rank_b:
             return -1
@@ -818,13 +848,7 @@ class SPEA2Comparator(Comparator):
         return fitness_all
 
     def _fallback_fitness_key(self) -> tuple | None:
-        key = ("spea2_fitness_fallback", self._criterion_key())
-        try:
-            hash(key)
-        except TypeError:
-            # An unhashable custom dominator cannot be keyed: recompute fresh.
-            return None
-        return key
+        return _cacheable_key(("spea2_fitness_fallback", self._criterion_key()))
 
     def prepare_population(self, population: Population) -> None:
         """Recompute and store SPEA2 fitness for the current population."""
@@ -1157,9 +1181,11 @@ class HypervolumeComparator(ParetoComparator):
         receive ``+inf`` rank and ``-inf`` contribution so they sort last.
         Results are cached under ``("hv_keys", criterion_key)``.
         """
-        cached = population.get_cache(("hv_keys", self._criterion_key()))
-        if cached is not None:
-            return cached  # type: ignore[return-value]  # cached value is Any; runtime type matches return annotation
+        cache_key = _cacheable_key(("hv_keys", self._criterion_key()))
+        if cache_key is not None:
+            cached = population.get_cache(cache_key)
+            if cached is not None:
+                return cached  # type: ignore[return-value]  # cached value is Any; runtime type matches return annotation
 
         # Lazy import avoids a circular dependency at module load time.
         from saealib.indicators import hypervolume_contributions
@@ -1201,7 +1227,8 @@ class HypervolumeComparator(ParetoComparator):
                 contrib_all[gidx] = contribs
 
         keys = (rank_all, contrib_all)
-        population.set_cache(("hv_keys", self._criterion_key()), keys)
+        if cache_key is not None:
+            population.set_cache(cache_key, keys)
         return keys
 
     def _criterion_key(self) -> tuple:
@@ -1551,7 +1578,7 @@ def _niche_count_select(
 def _ranked_nsga3(
     comparator: NSGA3Comparator,
     population: Population,
-    cache_key: tuple,
+    cache_key: tuple | None,
     generator: Callable[[], np.random.Generator],
 ) -> np.ndarray:
     """Return the NSGA-III order of ``population`` for ``comparator``.
@@ -1562,8 +1589,9 @@ def _ranked_nsga3(
         Comparison settings the order is computed with.
     population : Population
         The population to sort.
-    cache_key : tuple
-        Key the order is cached under in the population.
+    cache_key : tuple or None
+        Key the order is cached under in the population, or ``None`` to
+        compute without caching.
     generator : callable
         Returns the generator that breaks a niche tie.  It is called only when
         a feasible front is ranked, so a set without one leaves the generator
@@ -1574,9 +1602,10 @@ def _ranked_nsga3(
     np.ndarray
         Sorted population indices.
     """
-    cached = population.get_cache(cache_key)
-    if cached is not None:
-        return cached
+    if cache_key is not None:
+        cached = population.get_cache(cache_key)
+        if cached is not None:
+            return cached
 
     f = population.get_array("f")
     cv = population.get_array("cv")
@@ -1636,7 +1665,8 @@ def _ranked_nsga3(
     result = np.concatenate(
         [np.array(sorted_feasible, dtype=int), sorted_infeasible]
     ).astype(int)
-    population.set_cache(cache_key, result)
+    if cache_key is not None:
+        population.set_cache(cache_key, result)
     return result
 
 
@@ -1761,13 +1791,13 @@ class NSGA3Comparator(ParetoComparator):
             return _ranked_nsga3(
                 self,
                 population,
-                ("pareto_sort", self._criterion_key(), stream),
+                _cacheable_key(("pareto_sort", self._criterion_key(), stream)),
                 lambda: stream,
             )
         return _ranked_nsga3(
             self,
             population,
-            ("pareto_sort", self._criterion_key()),
+            _cacheable_key(("pareto_sort", self._criterion_key())),
             self._tie_rng,
         )
 
@@ -1865,11 +1895,22 @@ class RNSGA2Comparator(ParetoComparator):
 
     def sort_population(self, population: Population) -> np.ndarray:
         """Sort by Pareto front rank then reference-point proximity (R-NSGA-II)."""
-        _cache_key = ("pareto_sort", self._criterion_key())
-        cached = population.get_cache(_cache_key)
-        if cached is not None:
-            return cached
+        cache_key = _cacheable_key(("pareto_sort", self._criterion_key()))
+        if cache_key is not None:
+            cached = population.get_cache(cache_key)
+            if cached is not None:
+                return cached
+        result, rank_full, dist_min_full = self._ranked_rnsga2(population)
+        if cache_key is not None:
+            population.set_cache(cache_key, result)
+            rd_key = _cacheable_key(("rnsga2_rank_dist", self._criterion_key()))
+            if rd_key is not None:
+                population.set_cache(rd_key, (rank_full, dist_min_full))
+        return result
 
+    def _ranked_rnsga2(
+        self, population: Population
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         f = population.get_array("f")
         cv = population.get_array("cv")
         feasible = np.where(cv <= self.eps_cv)[0]
@@ -1912,10 +1953,7 @@ class RNSGA2Comparator(ParetoComparator):
         result = np.concatenate(
             [np.array(sorted_feasible, dtype=int), sorted_infeasible]
         ).astype(int)
-        population.set_cache(_cache_key, result)
-        _rd_key = ("rnsga2_rank_dist", self._criterion_key())
-        population.set_cache(_rd_key, (rank_full, dist_min_full))
-        return result
+        return result, rank_full, dist_min_full
 
     def compare_population(self, population: Population, idx_a: int, idx_b: int) -> int:
         """Compare via R-NSGA-II operator: rank first, then reference-point distance.
@@ -1942,11 +1980,16 @@ class RNSGA2Comparator(ParetoComparator):
 
         # Both feasible: rank first, then distance to nearest reference point
         # (smaller distance = better, i.e. closer to user preference).
-        self.sort_population(population)
-        _rd_key = ("rnsga2_rank_dist", self._criterion_key())
-        cached = population.get_cache(_rd_key)
-        assert cached is not None
-        rank_full, dist_min_full = cached
+        rd_key = _cacheable_key(("rnsga2_rank_dist", self._criterion_key()))
+        if rd_key is not None:
+            self.sort_population(population)
+            cached = population.get_cache(rd_key)
+        else:
+            cached = None
+        if cached is None:
+            _, rank_full, dist_min_full = self._ranked_rnsga2(population)
+        else:
+            rank_full, dist_min_full = cached
         rank_a, rank_b = rank_full[idx_a], rank_full[idx_b]
         if rank_a < rank_b:
             return -1

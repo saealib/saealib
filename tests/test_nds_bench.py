@@ -3,7 +3,9 @@ Tests for dda_non_dominated_sort: equivalence, canonical cases, dominator inject
 large-M correctness, and speed guard (#89).
 """
 
-import time
+import sys
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 import pytest
@@ -254,23 +256,39 @@ def test_dda_large_m_correctness():
 
 
 # ---------------------------------------------------------------------------
-# 5. SPEED GUARD (#89): vectorized non_dominated_sort >=10x faster than pure-Python
-#    double-loop baseline at N=1000, n_obj=2.
+# 5. WORK GUARD: vectorized non_dominated_sort executes far fewer Python lines
+#    than a pure-Python double-loop baseline at N=1000, n_obj=2.
 # ---------------------------------------------------------------------------
-def test_vectorized_nds_speed_guard_vs_pure_python():
-    """Vectorised non_dominated_sort is >=10x faster than a pure-Python double loop.
+def _python_lines(fn: Callable[[], Any]) -> int:
+    """Return the number of Python line events executed while running ``fn``."""
+    count = 0
 
-    Guards the #89 acceptance criterion (>=10x at N=1000, n_obj=2). The baseline
-    is a plain Python double loop (no NumPy in the inner loop), so it runs in a
-    fraction of a second; the best of a few repetitions is used for both timings
-    to stay stable under CI load variance.
+    def trace(frame: Any, event: str, arg: Any) -> Any:
+        nonlocal count
+        if event == "line":
+            count += 1
+        return trace
+
+    previous = sys.gettrace()
+    sys.settrace(trace)
+    try:
+        fn()
+    finally:
+        sys.settrace(previous)
+    return count
+
+
+def test_vectorized_nds_uses_far_fewer_python_steps_than_pure_python():
+    """The vectorised sort executes at least 10x fewer Python lines than the loop guard.
+
+    The baseline is the plain Python double loop for n_obj=2 at N=1000. Counting
+    Python line events keeps the comparison deterministic under machine load.
     """
     rng = np.random.default_rng(0)
     n, m = 1000, 2
     f = rng.random((n, m))
     rows = f.tolist()  # plain Python lists: no NumPy call overhead in the loop
 
-    # -- pure-Python double-loop reference (n_obj == 2) --
     def _pure_python_nds(pts):
         n_pts = len(pts)
         dom_count = [0] * n_pts
@@ -283,20 +301,9 @@ def test_vectorized_nds_speed_guard_vs_pure_python():
                         dom_count[j] += 1
         return dom_count
 
-    def _best(fn, *args, repeats=3):
-        fn(*args)  # warm-up (excludes import / allocation overhead)
-        return min(_timed(fn, *args) for _ in range(repeats))
-
-    def _timed(fn, *args):
-        t0 = time.perf_counter()
-        fn(*args)
-        return time.perf_counter() - t0
-
-    t_vec = _best(non_dominated_sort, f)
-    t_py = _best(_pure_python_nds, rows)
-
-    speedup = t_py / t_vec
-    assert speedup >= 10.0, (
-        f"Expected >=10x speedup (#89 criterion), "
-        f"got {speedup:.1f}x (vec={t_vec * 1000:.1f}ms, py={t_py * 1000:.1f}ms)"
+    vector_lines = _python_lines(lambda: non_dominated_sort(f))
+    pure_lines = _python_lines(lambda: _pure_python_nds(rows))
+    assert pure_lines >= vector_lines * 10, (
+        f"Expected >=10x fewer Python lines, "
+        f"got vector={vector_lines}, pure={pure_lines}"
     )

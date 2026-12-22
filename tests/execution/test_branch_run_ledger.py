@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections import OrderedDict
 from typing import Any
 
 import numpy as np
@@ -556,6 +557,52 @@ def test_reused_run_ledger_problem_keeps_its_count_across_steps() -> None:
         assert charged[-1] == 6
         assert charged[1] >= charged[0]
         assert results[1].finish_reason == "hard_max_fe"
+    finally:
+        runtime.close()
+
+
+def test_a_problem_held_in_a_container_subclass_keeps_its_budget_across_copies() -> (
+    None
+):
+    class Holder(OptimizationStrategy):
+        requires_surrogate = False
+        held: OrderedDict[str, Problem]
+
+        def __init__(self, child: Optimizer) -> None:
+            self.child = child
+
+        def propose(
+            self, population, archive, *, progress, limit, comparator=None
+        ) -> Proposal:
+            self.solve(self.child, key="inner", problem=self.held["held"])
+            return Proposal(candidates=population.empty_like())
+
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ) -> None:
+            pass
+
+    shared, calls = _counting_problem(hard_max_fe=4)
+    holder = Holder(_template(4, 1))
+    setattr(holder, "held", OrderedDict([("held", shared)]))
+    template = Optimizer(
+        strategy=holder,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
+    results: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step in (1, 2):
+            results.append(strategy.solve(template, key=f"step-{progress.step}"))
+
+    runtime, _, _, _ = _run(
+        action, _problem(2), attrs={"template": template}, generations=2, seed=16
+    )
+    try:
+        _drive(runtime)
+        assert len(results) == 2
+        assert calls["n"] == 4
     finally:
         runtime.close()
 

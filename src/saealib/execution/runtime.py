@@ -389,9 +389,11 @@ def _iter_reachable(root: Any) -> Iterator[tuple[Any, Position | None]]:
     """Yield every reachable value with its position path, or ``None``.
 
     The walk covers instance attributes, slots, dictionary keys and values,
-    lists, tuples, sets, frozensets, deques, and the arguments kept in a
-    component's construction record.  Construction-record arguments are yielded
-    without a position path because they are shared values, not tree places.
+    lists, tuples, sets, frozensets, deques, the elements of their subclasses,
+    and the arguments kept in a component's construction record.  A container
+    subclass also yields its own attributes and slots.  Construction-record
+    arguments are yielded without a position path because they are shared
+    values, not tree places.
     """
     seen: set[int] = set()
     stack: list[tuple[Any, Position | None]] = [(root, Position.root())]
@@ -406,22 +408,18 @@ def _iter_reachable(root: Any) -> Iterator[tuple[Any, Position | None]]:
         yield value, position
         if isinstance(value, Problem):
             continue
-        value_type = type(value)
-        if value_type is dict:
+        if isinstance(value, dict):
             for key, item in reversed(list(value.items())):
                 path = _mapping_child(position, key)
                 stack.append((item, path))
                 stack.append((key, path))
-            continue
-        if value_type in (list, tuple, deque):
+        elif isinstance(value, (list, tuple, deque)):
             for index in range(len(value) - 1, -1, -1):
                 path = None if position is None else position.child_index(index)
                 stack.append((value[index], path))
-            continue
-        if value_type in (set, frozenset):
+        elif isinstance(value, (set, frozenset)):
             for item in value:
                 stack.append((item, position))
-            continue
         construction: list[tuple[Any, Position | None]] = []
         normal: list[tuple[Any, Position | None]] = []
         attributes, _ = _instance_dictionary(value)

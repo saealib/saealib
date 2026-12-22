@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections import deque
+from collections import OrderedDict, deque
 from typing import Any
 
 import numpy as np
@@ -366,6 +366,44 @@ def test_reachable_problems_are_shared_through_keys_deques_and_records() -> None
         assert record.arguments[0].value is record_problem
 
 
+def test_reachable_problems_are_shared_through_container_subclasses_and_storage() -> (
+    None
+):
+    class MappingStore(dict):
+        __slots__ = ("__dict__", "slot_problem")
+
+    class ListStore(list):
+        pass
+
+    class SetStore(set):
+        pass
+
+    ordered_problem = _problem()
+    mapping_problem = _problem()
+    attribute_problem = _problem()
+    slot_problem = _problem()
+    list_problem = _problem()
+    set_problem = _problem()
+    optimizer = _configured(_problem())
+    mapping = MappingStore(entry=mapping_problem)
+    setattr(mapping, "attribute_problem", attribute_problem)
+    setattr(mapping, "slot_problem", slot_problem)
+    setattr(optimizer, "ordered", OrderedDict([("entry", ordered_problem)]))
+    setattr(optimizer, "mapping", mapping)
+    setattr(optimizer, "items", ListStore([list_problem]))
+    setattr(optimizer, "members", SetStore([set_problem]))
+
+    with optimizer.create_runtime(seed=1) as runtime:
+        copied = runtime.optimizer
+        assert getattr(copied, "ordered")["entry"] is ordered_problem
+        copied_mapping = getattr(copied, "mapping")
+        assert copied_mapping["entry"] is mapping_problem
+        assert getattr(copied_mapping, "attribute_problem") is attribute_problem
+        assert getattr(copied_mapping, "slot_problem") is slot_problem
+        assert getattr(copied, "items")[0] is list_problem
+        assert next(iter(getattr(copied, "members"))) is set_problem
+
+
 def test_an_uncopyable_component_in_a_container_is_refused_with_its_position() -> None:
     optimizer = _configured(_problem())
     setattr(optimizer, "extras", deque([_RefusesCopy(4, 2)]))
@@ -375,6 +413,21 @@ def test_an_uncopyable_component_in_a_container_is_refused_with_its_position() -
     message = str(refused.value)
     assert "extras[0]" in message
     assert "cannot copy this component" in message
+
+
+def test_container_subclass_uncopyable_keeps_attribute_position() -> None:
+    class MappingStore(dict):
+        pass
+
+    optimizer = _configured(_problem())
+    refused = _RefusesCopy(4, 2)
+    store = MappingStore(entry=refused)
+    setattr(store, "attribute_problem", refused)
+    setattr(optimizer, "mapping", store)
+
+    with pytest.raises(ConfigurationError) as raised:
+        optimizer.create_runtime(seed=1)
+    assert "mapping.attribute_problem" in str(raised.value)
 
 
 def test_generation_logging_without_a_comparator_logs_a_root_without_a_strategy(

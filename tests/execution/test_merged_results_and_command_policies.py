@@ -146,7 +146,9 @@ def test_merged_result_uses_evaluating_child_problem_and_direction() -> None:
     with root.create_runtime(seed=1) as runtime:
         runtime.run()
         merged = runtime.result()
+        child_result = runtime.result(runtime.optimizer.islands[0])
 
+    assert merged.problem is child_result.problem
     assert merged.problem.source is child_problem
     assert merged.problem.source.func is _sphere
     with pytest.raises(AttributeError):

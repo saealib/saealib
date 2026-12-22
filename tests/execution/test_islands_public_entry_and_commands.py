@@ -70,6 +70,7 @@ def test_islands_runs_through_public_entry_points_and_merges_results() -> None:
     assert merged.fe == res_a.fe + res_b.fe
     assert len(merged.ctx.archive) == len(res_a.ctx.archive) + len(res_b.ctx.archive)
     assert merged.f.item() == pytest.approx(min(res_a.f.item(), res_b.f.item()))
+    assert merged.ctx.problem is res_a.ctx.problem
     assert merged.ctx.problem.source is problem
     assert merged.ctx.problem.source.func is problem.func
 

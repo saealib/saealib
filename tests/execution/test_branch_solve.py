@@ -11,6 +11,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.counting import CountingList, CountingSet
 from test_driver import Strategy
 
 from saealib import Problem, RandomInitializer, SerialEvaluator, max_fe, max_gen
@@ -1550,16 +1551,21 @@ def test_nested_template_optimizer_keeps_its_own_problem() -> None:
 
 
 def test_many_short_branches_are_released_and_flat() -> None:
-    import time
-
     inner = Optimizer(strategy=Strategy(n=1), initializer=None, termination=max_gen(0))
     weak_refs: list[Any] = []
-    batch_times: list[float] = []
+    branch_visits: list[int] = []
+    key_visits: list[int] = []
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
+            owner = runtime._tables.optimization
+            branches = CountingList(owner._branches)
+            keys = CountingSet(owner._used_keys)
+            owner._branches = branches
+            owner._used_keys = keys
             for batch in range(10):
-                start = time.perf_counter()
+                before_branches = branches.reads
+                before_keys = keys.reads
                 for offset in range(100):
                     run = strategy.branch(
                         strategy.inner,
@@ -1569,7 +1575,8 @@ def test_many_short_branches_are_released_and_flat() -> None:
                     )
                     weak_refs.append(weakref.ref(run))
                     run.step_once()
-                batch_times.append(time.perf_counter() - start)
+                branch_visits.append(branches.reads - before_branches)
+                key_visits.append(keys.reads - before_keys)
 
     runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
     try:
@@ -1577,8 +1584,12 @@ def test_many_short_branches_are_released_and_flat() -> None:
         runtime.step()
         gc.collect()
         assert sum(ref() is not None for ref in weak_refs) == 0
-        assert len(batch_times) == 10
-        assert min(batch_times[-3:]) < 4 * min(batch_times[:3])
+        assert len(runtime._tables.optimization._branches) == 0
+        assert len(runtime._tables.optimization._used_keys) == 0
+        assert len(branch_visits) == 10
+        assert len(key_visits) == 10
+        assert sum(branch_visits[-3:]) <= 4 * sum(branch_visits[:3])
+        assert sum(key_visits[-3:]) <= 4 * sum(key_visits[:3])
     finally:
         runtime.close()
 

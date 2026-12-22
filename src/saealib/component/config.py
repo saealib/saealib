@@ -219,8 +219,17 @@ def _instance_dictionary(instance: Any) -> dict[str, Any] | None:
 
 
 def _init_signature(cls: type) -> inspect.Signature | None:
-    """Return the signature of ``__init__``, or ``None`` when it has none."""
+    """Return the signature of the constructor, or ``None`` when it cannot be read.
+
+    A class that keeps ``object.__init__`` declares its construction arguments
+    on ``__new__``. A class that keeps both object constructors has an empty
+    signature.
+    """
     try:
+        if cls.__init__ is object.__init__:
+            if cls.__new__ is object.__new__:
+                return inspect.Signature()
+            return inspect.signature(cls.__new__)
         return inspect.signature(cls.__init__)
     except (TypeError, ValueError):
         return None
@@ -559,14 +568,12 @@ def _snapshot_arguments(
     cls: type, args: tuple[Any, ...], kwargs: dict[str, Any], component_type: type
 ) -> tuple[_RecordedArgument, ...] | None:
     """Return the arguments of one call, or ``None`` if they are unknown."""
-    if cls.__init__ is object.__init__:
-        return ()
     signature = _init_signature(cls)
     if signature is None:
         return None
     parameters = tuple(signature.parameters.values())
     if not parameters:
-        return None
+        return ()
     recordable = _recordable_parameters(signature)
     try:
         if parameters[0].kind is inspect.Parameter.VAR_POSITIONAL:

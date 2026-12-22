@@ -169,11 +169,9 @@ class _RoleHooks:
     trace: list[_RoleCallRecord] | None = None
     journal: _TrialJournal | None = None
     _sequence: int = 0
-    _subscriptions: dict[str, list[tuple[Position | None, Callable[..., None]]]] = (
-        field(default_factory=dict)
-    )
-    _all_subscriptions: list[
+    _subscriptions: list[
         tuple[
+            str | None,
             Position | None,
             Callable[[RoleCallEvent], None],
             Callable[[], bool] | None,
@@ -190,9 +188,9 @@ class _RoleHooks:
     ) -> None:
         """Deliver role calls to ``handler``.
 
-        Handlers run in registration order, also when a position-specific
-        subscription overlaps a subscription to every position.  A handler runs
-        with the role context suspended, so a write it makes is external.
+        Handlers run in registration order across role, position, and
+        all-role subscriptions.  A handler runs with the role context
+        suspended, so a write it makes is external.
 
         Parameters
         ----------
@@ -209,10 +207,7 @@ class _RoleHooks:
             call and its event is built only when it returns true.  No event is
             built for the call when it returns false.
         """
-        if role is None:
-            self._all_subscriptions.append((position, handler, enabled))
-            return
-        self._subscriptions.setdefault(role, []).append((position, handler))
+        self._subscriptions.append((role, position, handler, enabled))
 
 
 class _Contract(NamedTuple):
@@ -439,35 +434,22 @@ def _invoke_with_hooks(
     position = binding.position
     outer = _ACTIVE_ROLE.get()
     nested, role_nested = _role_nesting(outer, contract.role, contract.method)
-    subscriptions = hooks._subscriptions.get(contract.role)
-    handlers: tuple[Callable[..., None], ...] = ()
-    if subscriptions:
-        handlers = tuple(
-            handler for at, handler in subscriptions if at is None or at == position
-        )
-    if hooks._all_subscriptions:
-        extra = tuple(
-            handler
-            for at, handler, enabled in hooks._all_subscriptions
-            if (at is None or at == position) and (enabled is None or enabled())
-        )
-        if extra:
-            handlers = (*handlers, *extra)
+    handlers = tuple(
+        handler
+        for subscribed_role, at, handler, enabled in hooks._subscriptions
+        if (subscribed_role is None or subscribed_role == contract.role)
+        and (at is None or at == position)
+        and (enabled is None or enabled())
+    )
     trace = hooks.trace
     where = (position, contract.role, contract.method)
     input_populations = _populations((*args, *kwargs.values()))
     arguments: dict[str, Any] | None = None
     input_ids: tuple[np.ndarray, ...] = ()
-    if input_populations:
+    if handlers or trace is not None or input_populations:
         try:
-            input_ids = _assign_ids(
-                hooks,
-                where,
-                input_populations,
-                trace is not None,
-                confirm=_bind_check(contract, component, args, kwargs),
-            )
-        except _ArgumentMismatchError:
+            arguments = _bound_arguments(contract, component, args, kwargs)
+        except TypeError:
             if trace is not None:
                 trace.append(
                     _RoleCallRecord(
@@ -483,8 +465,8 @@ def _invoke_with_hooks(
                 )
                 hooks._sequence += 1
             return contract.function(component, *args, **kwargs)
-    if handlers or trace is not None:
-        arguments = _bound_arguments(contract, component, args, kwargs)
+    if input_populations:
+        input_ids = _assign_ids(hooks, where, input_populations, trace is not None)
     record: _RoleCallRecord | None = None
     invocation: _Invocation | None = None
     token: Any = None
@@ -678,27 +660,6 @@ def _facts(value: Any) -> Any:
     return None
 
 
-class _ArgumentMismatchError(Exception):
-    """The arguments of a role call do not bind to the role method."""
-
-
-def _bind_check(
-    contract: _Contract,
-    component: Component,
-    args: tuple[Any, ...],
-    kwargs: dict[str, Any],
-) -> Any:
-    """Return the check that the arguments bind, run before any ID diagnostic."""
-
-    def confirm() -> None:
-        try:
-            contract.signature.bind(component, *args, **kwargs)
-        except TypeError as error:
-            raise _ArgumentMismatchError() from error
-
-    return confirm
-
-
 def _assign_output_ids(
     hooks: _RoleHooks,
     where: tuple[Position | None, str, str],
@@ -728,8 +689,6 @@ def _assign_ids(
     where: tuple[Position | None, str, str],
     populations: list[Population],
     collect: bool,
-    *,
-    confirm: Any = None,
 ) -> tuple[np.ndarray, ...]:
     """Scan, validate, reserve and assign candidate IDs in three phases.
 
@@ -741,11 +700,7 @@ def _assign_ids(
     phase three would assign.  Phase three reserves the allocator above the
     highest assigned ID and assigns each population after reading its
     unassigned rows again, so a population sharing its column with an earlier
-    one in the same call is not assigned twice.  ``confirm`` runs as soon as any
-    population has a row that would be assigned, before any ID-specific
-    diagnostic of any population, so a caller that must not assign on a
-    malformed call raises from it and leaves every column and the allocator as
-    they were.
+    one in the same call is not assigned twice.
     """
     groups: list[tuple[Any, Any, int]] = []
     problems: dict[int, ValidationError] = {}
@@ -777,16 +732,8 @@ def _assign_ids(
             )
     highest = -1
     counts: list[int] = []
-    would_assign = False
     for index, (column, dtype, size) in enumerate(groups):
         if index in problems:
-            try:
-                flagged = bool(
-                    len(column[:size]) and np.any(column[:size] == _UNASSIGNED_ID)
-                )
-            except Exception:
-                flagged = True
-            would_assign = would_assign or flagged
             counts.append(0)
             continue
         ids = column[:size]
@@ -818,9 +765,6 @@ def _assign_ids(
                 ),
             )
         counts.append(count)
-        would_assign = would_assign or bool(count)
-    if would_assign and confirm is not None:
-        confirm()
     for index in sorted(problems):
         raise problems[index]
     total = sum(counts)

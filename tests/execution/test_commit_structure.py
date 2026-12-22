@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
 from _support.narrowing import root_strategy
@@ -327,6 +328,30 @@ def test_a_default_seed_replacement_advances_the_stream() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert replacement.rng is not before
         assert runtime.streams.stream(position) is replacement.rng
+    finally:
+        runtime.close()
+
+
+def test_a_replacement_changes_position_and_descendant_draws_not_siblings() -> None:
+    runtime = _box()
+    box = root_strategy(runtime, Node).first
+    position = runtime.tree.position_of(box).child_attribute("first")
+    descendant = position.child_attribute("child")
+    sibling = Position.parse("strategy.first.second")
+    before_position = runtime.streams.stream(position).random(4)
+    before_descendant = runtime.streams.stream(descendant).random(4)
+    sibling_stream = runtime.streams.stream(sibling)
+    sibling_state = sibling_stream.bit_generator.state
+    replacement = Leaf("seeded")
+    try:
+        _request(runtime, "strategy.first.first", replacement)
+        assert runtime.step() is StepStatus.ADVANCED
+        after_position = runtime.streams.stream(position).random(4)
+        after_descendant = runtime.streams.stream(descendant).random(4)
+        assert not np.array_equal(before_position, after_position)
+        assert not np.array_equal(before_descendant, after_descendant)
+        assert runtime.streams.stream(sibling) is sibling_stream
+        assert sibling_stream.bit_generator.state == sibling_state
     finally:
         runtime.close()
 

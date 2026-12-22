@@ -1488,6 +1488,23 @@ class TestMutationProbGate:
         observed_rate = changed / n_trials
         np.testing.assert_allclose(observed_rate, expected_rate, atol=0.05)
 
+    def test_uniform_prob_var_none_uses_dimension_dependent_rate(self):
+        dim = 10
+        n = 20
+        n_trials = 100
+        op = MutationUniform(prob=1.0, prob_var=None)
+        lb = np.zeros(dim)
+        ub = np.ones(dim)
+        batch = np.full((n, dim), 100.0)
+        rng = np.random.default_rng(1)
+        changed = 0
+        for _ in range(n_trials):
+            result = op.mutate_batch(batch, (lb, ub), rng=rng)
+            changed += int(np.count_nonzero(result != batch))
+        expected_rate = min(0.5, 1.0 / dim)
+        observed_rate = changed / (n * dim * n_trials)
+        assert observed_rate == pytest.approx(expected_rate, abs=0.02)
+
 
 # ---------------------------------------------------------------------------
 # MutationUniform.mutate_batch

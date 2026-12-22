@@ -17,6 +17,7 @@ from saealib.exceptions import ConfigurationError
 from saealib.execution._random_streams import (
     _DERIVATION_VERSION,
     _derive_generator,
+    _derive_stream,
     _external_seed,
     _normalize_seed,
     _RandomStreams,
@@ -566,3 +567,22 @@ def test_each_stream_diagnostic_code_is_registered(code: str) -> None:
     assert isinstance(descriptor, DiagnosticCodeDescriptor)
     assert descriptor.description
     assert "\n" not in descriptor.description
+
+
+def test_replacement_numbers_change_the_position_and_descendants_not_siblings() -> None:
+    position = _algorithm()
+    descendant = position.child_attribute("crossover")
+    sibling = _surrogate()
+    seed = 31
+    numbers = {position: 1}
+
+    position_before = _derive_stream(seed, position, None, {}).random(4)
+    position_after = _derive_stream(seed, position, None, numbers).random(4)
+    descendant_before = _derive_stream(seed, descendant, None, {}).random(4)
+    descendant_after = _derive_stream(seed, descendant, None, numbers).random(4)
+    sibling_before = _derive_stream(seed, sibling, None, {}).random(4)
+    sibling_after = _derive_stream(seed, sibling, None, numbers).random(4)
+
+    assert not np.array_equal(position_before, position_after)
+    assert not np.array_equal(descendant_before, descendant_after)
+    np.testing.assert_array_equal(sibling_before, sibling_after)

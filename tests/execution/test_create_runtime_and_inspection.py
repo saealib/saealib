@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import enum
 import logging
 import threading
 from collections import OrderedDict, deque
@@ -19,6 +20,7 @@ from saealib import (
 from saealib.callback import GenerationStartEvent, logging_generation
 from saealib.component import Component
 from saealib.component.config import _CONSTRUCTION_KEY
+from saealib.component.parameters import runtime_parameters
 from saealib.diagnostics import Severity
 from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import ConfigurationError
@@ -86,6 +88,34 @@ class _ProblemArgumentHolder(Component):
     def __init__(self, other: Any) -> None:
         del other
         self.label = "holder"
+
+
+class _DefaultMode(enum.Enum):
+    DEFAULT = 0
+
+
+class _SharedDefault:
+    def __reduce__(self) -> str:
+        return "_SHARED_DEFAULT"
+
+
+_SHARED_DEFAULT = _SharedDefault()
+
+
+@runtime_parameters("n")
+class _ModeDefaultHolder(Component):
+    def __init__(self, n: int = 0, marker: Any = _DefaultMode.DEFAULT) -> None:
+        self.n = n
+        self.marker = marker
+        self.is_default = marker is _DefaultMode.DEFAULT
+
+
+@runtime_parameters("n")
+class _ReduceDefaultHolder(Component):
+    def __init__(self, n: int = 0, marker: Any = _SHARED_DEFAULT) -> None:
+        self.n = n
+        self.marker = marker
+        self.is_default = marker is _SHARED_DEFAULT
 
 
 class _StrategyLessRoot(Optimizer):
@@ -551,3 +581,50 @@ def test_assignment_refusal_advice_runs_for_the_root_and_a_descendant() -> None:
         runtime.request(SetParameter("termination", "value", 1))
         runtime.step()
         assert runtime.optimizer.termination.value == 1
+
+
+@pytest.mark.parametrize(
+    "holder_type, default",
+    [
+        (_ModeDefaultHolder, _DefaultMode.DEFAULT),
+        (_ReduceDefaultHolder, _SHARED_DEFAULT),
+    ],
+)
+def test_runtime_copy_and_rebuilds_keep_an_enum_or_reduce_default(
+    holder_type: type[Component], default: Any
+) -> None:
+    optimizer = _configured(_problem(), termination=max_gen(4))
+    holder = holder_type()
+    setattr(optimizer, "holder", holder)
+
+    with optimizer.create_runtime(seed=1) as runtime:
+        for value in (0, 1, 2):
+            if value:
+                runtime.request(SetParameter("holder", "n", value))
+            runtime.step()
+            current = getattr(runtime.optimizer, "holder")
+            assert current.n == value
+            assert current.marker is default
+            assert current.is_default is True
+
+
+def test_a_fitted_estimator_default_is_not_shared_by_the_run() -> None:
+    from sklearn.linear_model import LinearRegression
+
+    class _EstimatorHolder(Component):
+        def __init__(self, model: Any = LinearRegression()) -> None:
+            self.model = model
+
+    holder = _EstimatorHolder()
+    x = np.arange(8.0).reshape(-1, 1)
+    y = x**2
+    holder.model.fit(x, y)
+    before = holder.model.predict(x[-1:]).copy()
+    optimizer = _configured(_problem())
+    setattr(optimizer, "holder", holder)
+
+    with optimizer.create_runtime(seed=1) as runtime:
+        copied = getattr(runtime.optimizer, "holder")
+        assert copied.model is not holder.model
+        copied.model.fit(x, y * 3.0)
+        np.testing.assert_array_equal(holder.model.predict(x[-1:]), before)

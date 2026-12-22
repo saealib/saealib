@@ -22,12 +22,12 @@ from saealib import (
     TruncationSelection,
     minimize,
 )
-from saealib.algorithms.ga import _canonical_merge_pool
 from saealib.comparators import SingleObjectiveComparator
 from saealib.crossover import PymooCrossover
 from saealib.mutation import PymooMutation
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
+from saealib.selection import SurvivorSelection
 from saealib.selection.dedup import DuplicateElimination
 
 DIM = 6
@@ -517,42 +517,35 @@ class TestGABatchDispatch:
         monkeypatch.setattr(Population, "extract", fail_extract)
         algorithm_tell(ga, ctx, offspring, _NoopProvider())
 
-    def test_private_merge_pool_matches_empty_like_after_both_extends(self):
-        ctx = _make_continuous_ctx(n_pop=10)
-        offspring = ctx.population.empty_like(capacity=10)
-        rng = np.random.default_rng(91)
-        offspring.extend(
-            {
-                "x": rng.uniform(-1.0, 1.0, size=(10, DIM)),
-                "f": np.arange(10, dtype=np.float64).reshape(10, 1),
-                "g": np.zeros((10, 0)),
-                "cv": np.zeros(10),
+    def test_tell_survivors_are_identical_for_the_same_seed(self):
+        class _SampledSurvivors(SurvivorSelection):
+            def select(self, pool, n_survivors, rng=None, *, comparator):
+                from saealib._rng import _operator_rng
+
+                del comparator
+                generator = _operator_rng(self, rng)
+                return generator.choice(len(pool), size=n_survivors, replace=False)
+
+        def run():
+            ctx = _make_continuous_ctx(n_pop=10, seed=5)
+            ga = GA(
+                crossover=PymooCrossover(SBX(eta=15)),
+                mutation=PymooMutation(PM(eta=20)),
+                parent_selection=TournamentSelection(2),
+                survivor_selection=_SampledSurvivors(),
+            )
+            offspring = algorithm_ask(ga, ctx, _NoopProvider(), n_offspring=10)
+            algorithm_tell(ga, ctx, offspring, _NoopProvider())
+            return {
+                name: ctx.population.get_array(name).copy()
+                for name in ctx.population.schema
             }
-        )
 
-        fast = _canonical_merge_pool(ctx.population, offspring, 20)
-        assert fast is not None
-        reference = ctx.population.empty_like(capacity=20)
-        for pool in (fast, reference):
-            pool._extend_internal(ctx.population, preserve_ids=True)
-            pool._extend_internal(offspring, preserve_ids=True)
-
-        assert set(fast.__dict__) == set(reference.__dict__)
-        assert len(fast) == len(reference) == 20
-        for key in reference.schema:
-            np.testing.assert_array_equal(fast.get_array(key), reference.get_array(key))
-        np.testing.assert_array_equal(fast.get_array("x"), reference.get_array("x"))
-        assert fast.structure_version == reference.structure_version == 2
-
-    def test_private_merge_pool_rejects_population_subclasses(self):
-        ctx = _make_continuous_ctx(n_pop=4)
-
-        class CustomPopulation(Population):
-            pass
-
-        custom = CustomPopulation(ctx.population.attrs, init_capacity=4)
-        custom.extend({"x": ctx.population.get_array("x")[:4]})
-        assert _canonical_merge_pool(ctx.population, custom, 8) is None
+        first = run()
+        second = run()
+        assert first.keys() == second.keys()
+        for name in first:
+            np.testing.assert_array_equal(first[name], second[name])
 
     def test_sequential_mode_calls_do_once_per_unit(self):
         counted_cx = _CountedSBX(eta=15)

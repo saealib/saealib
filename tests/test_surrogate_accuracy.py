@@ -1,11 +1,13 @@
 """Tests for surrogate/accuracy.py."""
 
+import enum
 from typing import Any, ClassVar
 
 import numpy as np
 import pytest
 from _support.narrowing import random_state_tuple
 from scipy.stats import ConstantInputWarning
+from sklearn.linear_model import LinearRegression
 
 from saealib.component import Component
 from saealib.execution._component_streams import _standalone
@@ -59,6 +61,57 @@ class _DrawingHolder(Component):
     def __init__(self, left: _DrawingSurrogate, right: _DrawingSurrogate) -> None:
         self.left = left
         self.right = right
+
+
+class _DefaultMode(enum.Enum):
+    DEFAULT = 0
+
+
+class _SharedDefault:
+    def __reduce__(self) -> str:
+        return "_SHARED_DEFAULT"
+
+
+_SHARED_DEFAULT = _SharedDefault()
+
+
+class _MarkerSurrogate(Surrogate):
+    marker: Any
+    default_marker: ClassVar[Any]
+    checks: ClassVar[list[bool]] = []
+
+    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
+        del train_x, train_y
+        type(self).checks.append(self.marker is self.default_marker)
+
+    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+        return SurrogatePrediction.objective(value=np.zeros((len(test_x), 1)))
+
+
+class _ModeDefaultSurrogate(_MarkerSurrogate):
+    default_marker = _DefaultMode.DEFAULT
+
+    def __init__(self, marker: Any = _DefaultMode.DEFAULT) -> None:
+        self.marker = marker
+
+
+class _ReduceDefaultSurrogate(_MarkerSurrogate):
+    default_marker = _SHARED_DEFAULT
+
+    def __init__(self, marker: Any = _SHARED_DEFAULT) -> None:
+        self.marker = marker
+
+
+class _LinearDefaultSurrogate(Surrogate):
+    def __init__(self, model: Any = LinearRegression()) -> None:
+        self.model = model
+
+    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
+        self.model.fit(train_x, train_y)
+
+    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+        values = self.model.predict(test_x).reshape(-1, 1)
+        return SurrogatePrediction.objective(value=np.asarray(values))
 
 
 class _CopyFailingSurrogate(Surrogate):
@@ -287,6 +340,39 @@ def test_accuracy_copies_follow_position_and_fold_run_streams() -> None:
         assert run(12) != first
     finally:
         np.random.set_state(saved)  # noqa: NPY002
+
+
+@pytest.mark.parametrize(
+    "surrogate_type, default",
+    [
+        (_ModeDefaultSurrogate, _DefaultMode.DEFAULT),
+        (_ReduceDefaultSurrogate, _SHARED_DEFAULT),
+    ],
+)
+def test_cross_validation_keeps_an_enum_or_reduce_default(
+    surrogate_type: type[_MarkerSurrogate], default: Any
+) -> None:
+    x, y = _sphere_data(6)
+    surrogate_type.checks.clear()
+
+    KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(
+        surrogate_type(), x, y
+    )
+
+    assert surrogate_type.checks
+    assert all(surrogate_type.checks)
+
+
+def test_cross_validation_keeps_a_fitted_default_estimator_unshared() -> None:
+    x = np.arange(8.0).reshape(-1, 1)
+    y = x**2
+    surrogate = _LinearDefaultSurrogate()
+    surrogate.fit(x, y)
+    before = surrogate.predict(x[-1:]).value.copy()
+
+    KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=2).evaluate(surrogate, x, y)
+
+    np.testing.assert_array_equal(surrogate.predict(x[-1:]).value, before)
 
 
 # ---------------------------------------------------------------------------

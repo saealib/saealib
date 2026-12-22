@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import time
 from collections import OrderedDict
 from typing import Any
 
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.counting import CountingList
 from test_branch_solve import Caller, _drive, _problem, _run, _template
 from test_driver import ScriptedEvaluator, Strategy
 
@@ -760,27 +760,29 @@ class _FixedProbeStrategy(Strategy):
         return None
 
 
-def test_long_inner_search_time_does_not_grow_with_steps() -> None:
+def test_long_inner_search_work_does_not_grow_with_steps() -> None:
     inner = Optimizer(
         strategy=_FixedProbeStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(2000),
     )
     problem, _ = _counting_problem()
-    times: list[float] = []
+    visits: list[int] = []
     holder: dict[str, Any] = {}
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
+            records = CountingList(runtime.ledger._records)
+            runtime.ledger._records = records
             copied = strategy.branch(strategy.inner, key="long", problem=problem)
             while True:
-                start = time.perf_counter()
+                before = records.reads
                 status = copied.step_once()
-                times.append(time.perf_counter() - start)
+                visits.append(records.reads - before)
                 if status is StepStatus.FINISHED:
                     break
             holder["observation"] = copied.observation
-            holder["records"] = len(runtime.ledger._records)
+            holder["records"] = len(records)
             holder["lens"] = (
                 len(copied.observation.archive),
                 len(copied.observation.population),
@@ -792,12 +794,10 @@ def test_long_inner_search_time_does_not_grow_with_steps() -> None:
     try:
         runtime.step()
         runtime.step()
-        assert len(times) == 2002
+        assert len(visits) == 2002
         assert holder["lens"][0] <= 2
         assert holder["lens"][1] <= 1
-        first = sum(times[:50]) / 50
-        last = sum(times[-50:]) / 50
-        assert last < first * 4 + 0.01
+        assert sum(visits[-50:]) <= 4 * sum(visits[:50])
     finally:
         runtime.close()
 

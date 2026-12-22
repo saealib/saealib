@@ -224,6 +224,13 @@ class ReturningOtherComponent(Component):
         self.make = make
 
 
+class NewOnly(Component):
+    def __new__(cls, size: int = 1) -> Any:
+        instance = super().__new__(cls)
+        instance.size = size
+        return instance
+
+
 def _capture(component: Component) -> Configuration:
     return capture_configuration(build_tree(component))
 
@@ -238,6 +245,17 @@ def _parameters(component: Component, position: str = "") -> Any:
 
 def _record(component: Component) -> Any:
     return vars(component)[_CONSTRUCTION_KEY]
+
+
+def test_new_only_component_fingerprints_and_restores_its_arguments() -> None:
+    first = NewOnly(1)
+    second = NewOnly(2)
+
+    assert _capture(first).fingerprint() != _capture(second).fingerprint()
+    assert _parameters(second) == {"size": 2}
+    rebuilt = cast(Any, build_from_spec(_capture(second).to_spec()))
+    assert rebuilt.size == 2
+    assert _capture(rebuilt).fingerprint() == _capture(second).fingerprint()
 
 
 def test_positional_arguments_are_recorded_with_resolved_defaults() -> None:

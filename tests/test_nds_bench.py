@@ -1,13 +1,17 @@
 """
 Tests for dda_non_dominated_sort: equivalence, canonical cases, dominator injection,
-large-M correctness, and speed guard (#89).
+large-M correctness, and work guard (#89).
 """
 
-import time
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
 
+import saealib
 from saealib import dda_non_dominated_sort, non_dominated_sort
 from saealib.comparators import Dominator, ParetoDominator
 
@@ -254,49 +258,147 @@ def test_dda_large_m_correctness():
 
 
 # ---------------------------------------------------------------------------
-# 5. SPEED GUARD (#89): vectorized non_dominated_sort >=10x faster than pure-Python
-#    double-loop baseline at N=1000, n_obj=2.
+# 5. WORK GUARD: the two-objective path grows linearly, not with every pair.
 # ---------------------------------------------------------------------------
-def test_vectorized_nds_speed_guard_vs_pure_python():
-    """Vectorised non_dominated_sort is >=10x faster than a pure-Python double loop.
+class _CountingPoints(np.ndarray):
+    """A point array that counts elements read through indexing."""
 
-    Guards the #89 acceptance criterion (>=10x at N=1000, n_obj=2). The baseline
-    is a plain Python double loop (no NumPy in the inner loop), so it runs in a
-    fraction of a second; the best of a few repetitions is used for both timings
-    to stay stable under CI load variance.
-    """
-    rng = np.random.default_rng(0)
-    n, m = 1000, 2
-    f = rng.random((n, m))
-    rows = f.tolist()  # plain Python lists: no NumPy call overhead in the loop
+    reads = 0
 
-    # -- pure-Python double-loop reference (n_obj == 2) --
-    def _pure_python_nds(pts):
-        n_pts = len(pts)
-        dom_count = [0] * n_pts
-        for i in range(n_pts):
-            ai0, ai1 = pts[i]
-            for j in range(n_pts):
-                if i != j:
-                    bj0, bj1 = pts[j]
-                    if ai0 <= bj0 and ai1 <= bj1 and (ai0 < bj0 or ai1 < bj1):
-                        dom_count[j] += 1
-        return dom_count
+    def __getitem__(self, key: Any) -> Any:
+        result = super().__getitem__(key)
+        type(self).reads += result.size if isinstance(result, np.ndarray) else 1
+        return result
 
-    def _best(fn, *args, repeats=3):
-        fn(*args)  # warm-up (excludes import / allocation overhead)
-        return min(_timed(fn, *args) for _ in range(repeats))
 
-    def _timed(fn, *args):
-        t0 = time.perf_counter()
-        fn(*args)
-        return time.perf_counter() - t0
+_SMALL_SIZE = 200
+_LARGE_SIZE = 1000
+_GROWTH_LIMIT = 8
 
-    t_vec = _best(non_dominated_sort, f)
-    t_py = _best(_pure_python_nds, rows)
+_MEASURE_SORT_SCRIPT = """\
+import sys
+import tracemalloc
+from pathlib import Path
 
-    speedup = t_py / t_vec
-    assert speedup >= 10.0, (
-        f"Expected >=10x speedup (#89 criterion), "
-        f"got {speedup:.1f}x (vec={t_vec * 1000:.1f}ms, py={t_py * 1000:.1f}ms)"
+import numpy as np
+
+expected = Path(sys.argv[1]).resolve()
+small_size, large_size = int(sys.argv[2]), int(sys.argv[3])
+sys.path.insert(0, str(expected.parent.parent))
+import saealib
+
+if Path(saealib.__file__).resolve() != expected:
+    raise RuntimeError(
+        f"child imported {saealib.__file__}, expected {expected}"
     )
+from saealib import non_dominated_sort
+
+def peak(size):
+    rng = np.random.default_rng(0)
+    values = rng.random((size, 2))
+    tracemalloc.start()
+    baseline = tracemalloc.get_traced_memory()[0]
+    non_dominated_sort(values)
+    _, top = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    return top - baseline
+
+print(peak(small_size), peak(large_size))
+"""
+
+
+def _sort_memory_peaks() -> tuple[int, int]:
+    """Measure both sort peaks in a child process using the parent's source."""
+    source = saealib.__file__
+    if source is None:
+        raise RuntimeError("saealib has no module file")
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            _MEASURE_SORT_SCRIPT,
+            source,
+            str(_SMALL_SIZE),
+            str(_LARGE_SIZE),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    small_text, large_text = completed.stdout.split()
+    return int(small_text), int(large_text)
+
+
+def test_two_objective_sort_work_grows_linearly_with_input(monkeypatch) -> None:
+    """The vectorised two-objective path avoids pairwise Python work and pair arrays."""
+    from saealib.comparators import nds
+
+    rng = np.random.default_rng(0)
+    small = rng.random((_SMALL_SIZE, 2))
+    large = rng.random((_LARGE_SIZE, 2))
+
+    small_peak, large_peak = _sort_memory_peaks()
+    assert large_peak <= small_peak * _GROWTH_LIMIT, (
+        f"Expected near-linear temporary memory, "
+        f"got small={small_peak}, large={large_peak}"
+    )
+
+    original = nds._two_objective_ranks
+    calls = 0
+
+    def counted(values: np.ndarray, direction: np.ndarray | None) -> np.ndarray:
+        nonlocal calls
+        calls += 1
+        return original(values.view(_CountingPoints), direction)
+
+    monkeypatch.setattr(nds, "_two_objective_ranks", counted)
+
+    def reads(points: np.ndarray) -> int:
+        _CountingPoints.reads = 0
+        non_dominated_sort(points)
+        return _CountingPoints.reads
+
+    small_reads = reads(small)
+    large_reads = reads(large)
+    assert calls == 2
+    assert large_reads <= small_reads * _GROWTH_LIMIT, (
+        f"Expected near-linear indexing work, "
+        f"got small={small_reads}, large={large_reads}"
+    )
+
+
+def test_sort_memory_measurement_imports_the_parent_saealib(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    package = tmp_path / "source" / "saealib"
+    package.mkdir(parents=True)
+    source = package / "__init__.py"
+    source.write_text("def non_dominated_sort(values):\n    return None\n")
+    decoy = tmp_path / "decoy" / "saealib"
+    decoy.mkdir(parents=True)
+    (decoy / "__init__.py").write_text("raise RuntimeError('wrong source')\n")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path / "decoy"))
+    monkeypatch.setattr(saealib, "__file__", str(source))
+
+    small_peak, large_peak = _sort_memory_peaks()
+
+    assert small_peak >= 0
+    assert large_peak >= 0
+
+
+def test_sort_memory_measurement_rejects_a_different_imported_source(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    package = tmp_path / "source" / "saealib"
+    package.mkdir(parents=True)
+    source = package / "__init__.py"
+    source.write_text(
+        "from pathlib import Path\n"
+        "__file__ = str(Path(__file__).with_name('other.py'))\n"
+        "def non_dominated_sort(values):\n"
+        "    return None\n"
+    )
+    monkeypatch.setattr(saealib, "__file__", str(source))
+
+    with pytest.raises(subprocess.CalledProcessError):
+        _sort_memory_peaks()

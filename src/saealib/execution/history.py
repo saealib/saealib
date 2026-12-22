@@ -50,6 +50,21 @@ _INTEGER_COLUMNS = frozenset(
 )
 
 
+def _read_only_view(array: np.ndarray) -> np.ndarray:
+    """Return a read-only view sharing memory when the dtype has a buffer format.
+
+    A readonly memoryview base keeps NumPy from re-enabling writes through the
+    view. Types without a buffer format, such as datetimes and timedeltas, get
+    an independent read-only copy instead.
+    """
+    try:
+        return np.asarray(memoryview(cast(Any, array)).toreadonly())
+    except (TypeError, ValueError):
+        copied = np.array(array, copy=True)
+        copied.setflags(write=False)
+        return copied
+
+
 class History:
     """Store rows for a selected set of named execution channels."""
 
@@ -324,20 +339,24 @@ class History:
     def channel(self, name: str) -> Mapping[str, np.ndarray]:
         """Return active scalar-column rows as read-only views.
 
-        Block columns are not included; use :meth:`blocks` to read them.
+        The views share recorded memory and cannot be made writable. Block
+        columns are not included; use :meth:`blocks` to read them.
         """
         if not self.is_enabled(name):
             raise ValidationError(f"History channel {name!r} is not enabled")
         row = self._rows[name]
         result: dict[str, np.ndarray] = {}
         for column, array in self._columns[name].items():
-            view = array[:row]
-            view.flags.writeable = False
-            result[column] = view
+            result[column] = _read_only_view(array[:row])
         return MappingProxyType(result)
 
     def blocks(self, channel: str, column: str) -> tuple[np.ndarray, ...]:
-        """Return each record's read-only two-dimensional block view."""
+        """Return each record's read-only two-dimensional block view.
+
+        Views of a dtype with a buffer format share recorded memory and cannot
+        be made writable; datetimes and timedeltas are independent read-only
+        copies.
+        """
         if not self.is_enabled(channel):
             raise ValidationError(f"History channel {channel!r} is not enabled")
         if column not in self._block_columns[channel]:
@@ -351,13 +370,11 @@ class History:
         for index in range(self._rows[channel]):
             start = int(offsets[index])
             end = int(offsets[index + 1])
-            view = values[start:end]
-            view.flags.writeable = False
-            result.append(view)
+            result.append(_read_only_view(values[start:end]))
         return tuple(result)
 
     def get(self, channel: str, column: str) -> np.ndarray | tuple[np.ndarray, ...]:
-        """Return a scalar or block column using its existing read-only views."""
+        """Return a scalar or block column using its read-only views."""
         if not self.is_enabled(channel):
             raise ValidationError(f"History channel {channel!r} is not enabled")
 
@@ -375,7 +392,11 @@ class History:
         )
 
     def records(self, channel: str) -> Iterator[Mapping[str, Any]]:
-        """Iterate over read-only, row-aligned records without copying data."""
+        """Iterate over read-only, row-aligned records without copying row data.
+
+        Block arrays use the same read-only views as :meth:`blocks`, including
+        independent copies for dtypes without a buffer format.
+        """
         if not self.is_enabled(channel):
             raise ValidationError(f"History channel {channel!r} is not enabled")
 
@@ -397,161 +418,6 @@ class History:
                 yield MappingProxyType(record)
 
         return iter_records()
-
-    def _restore_channel(self, name: str, columns: Mapping[str, np.ndarray]) -> None:
-        """Restore a channel's columns without appending rows one at a time."""
-        if not self.is_enabled(name):
-            raise ValidationError(f"History channel {name!r} is not enabled")
-
-        restored: dict[str, np.ndarray] = {}
-        row_count: int | None = None
-        for column, values in columns.items():
-            if not isinstance(column, str):
-                raise ValidationError("History column names must be strings")
-            try:
-                array = np.asarray(values)
-                if array.ndim != 1:
-                    raise ValidationError(
-                        f"History column {column!r} must be one-dimensional"
-                    )
-                if row_count is None:
-                    row_count = len(array)
-                elif len(array) != row_count:
-                    raise ValidationError(
-                        f"History channel {name!r} columns have different lengths"
-                    )
-                restored[column] = np.asarray(
-                    array, dtype=self._dtype_for(column)
-                ).copy()
-            except (TypeError, ValueError) as exc:
-                raise ValidationError(
-                    f"History column {column!r} cannot be restored"
-                ) from exc
-
-        rows = 0 if row_count is None else row_count
-        self._columns[name] = restored
-        self._rows[name] = rows
-        self._capacity[name] = rows
-        self._record_modes[name] = "scalar" if restored else None
-
-    def _ensure_scalar_columns(self, name: str, columns: Mapping[str, int]) -> None:
-        """Add integer columns and fill earlier rows with their defaults."""
-        if not self.is_enabled(name):
-            return
-        if self._record_modes[name] == "block":
-            raise ValidationError(f"History channel {name!r} requires append_block()")
-        stored = self._columns[name]
-        capacity = self._capacity[name]
-        for column, default in columns.items():
-            if column in stored:
-                continue
-            values = np.full(
-                capacity,
-                default,
-                dtype=self._dtype_for(column),
-            )
-            stored[column] = values
-
-    def _restore_blocks(
-        self,
-        name: str,
-        columns: Mapping[str, tuple[np.ndarray, np.ndarray]],
-    ) -> None:
-        """Restore block columns without appending rows one at a time."""
-        if not self.is_enabled(name):
-            raise ValidationError(f"History channel {name!r} is not enabled")
-
-        restored_values: dict[str, np.ndarray] = {}
-        restored_offsets: dict[str, np.ndarray] = {}
-        record_count: int | None = None
-        for column, pair in columns.items():
-            if not isinstance(column, str):
-                raise ValidationError("History block column names must be strings")
-            try:
-                values, offsets = pair
-                value_array = np.asarray(values)
-                offset_array = np.asarray(offsets)
-            except (TypeError, ValueError) as exc:
-                raise ValidationError(
-                    f"History block column {column!r} cannot be restored"
-                ) from exc
-            if value_array.ndim != 2 or value_array.dtype not in {
-                np.dtype(np.float64),
-                np.dtype(np.int64),
-                np.dtype(np.bool_),
-            }:
-                raise ValidationError(
-                    f"History block column {column!r} must be a 2-D float64, "
-                    "int64, or bool array"
-                )
-            if offset_array.ndim != 1 or offset_array.dtype != np.int64:
-                raise ValidationError(
-                    f"History block column {column!r} offsets must be int64"
-                )
-            if len(offset_array) == 0:
-                raise ValidationError(
-                    f"History block column {column!r} offsets are empty"
-                )
-            if offset_array[0] != 0:
-                raise ValidationError(
-                    f"History block column {column!r} offsets must start at zero"
-                )
-            if np.any(np.diff(offset_array) < 0):
-                raise ValidationError(
-                    f"History block column {column!r} offsets are not monotonic"
-                )
-            if int(offset_array[-1]) != len(value_array):
-                raise ValidationError(
-                    f"History block column {column!r} offsets do not match values"
-                )
-            current_records = len(offset_array) - 1
-            if record_count is None:
-                record_count = current_records
-            elif current_records != record_count:
-                raise ValidationError(
-                    "History block columns have different record counts"
-                )
-            restored_values[column] = value_array.copy()
-            restored_offsets[column] = offset_array.copy()
-
-        if not restored_values:
-            return
-
-        expected_records = self._rows[name]
-        if self._columns[name]:
-            if record_count != expected_records:
-                raise ValidationError(
-                    "History block columns have a different number of records"
-                )
-        else:
-            self._rows[name] = 0 if record_count is None else record_count
-            self._capacity[name] = self._rows[name]
-
-        self._block_columns[name] = restored_values
-        self._block_offsets[name] = restored_offsets
-        self._block_capacities[name] = {
-            column: len(values) for column, values in restored_values.items()
-        }
-        self._block_record_capacities[name] = {
-            column: len(offsets) - 1 for column, offsets in restored_offsets.items()
-        }
-        self._record_modes[name] = "block"
-
-    def _block_storage(self, name: str) -> Mapping[str, tuple[np.ndarray, np.ndarray]]:
-        """Return active block storage for checkpoint serialization."""
-        if not self.is_enabled(name):
-            raise ValidationError(f"History channel {name!r} is not enabled")
-        row = self._rows[name]
-        return MappingProxyType(
-            {
-                column: (
-                    values[: int(offsets[row])],
-                    offsets[: row + 1],
-                )
-                for column, values in self._block_columns[name].items()
-                for offsets in (self._block_offsets[name][column],)
-            }
-        )
 
     @staticmethod
     def _dtype_for(name: str) -> np.dtype:

@@ -85,6 +85,44 @@ def test_a_changed_problem_attribute_is_seen_through_the_view() -> None:
     assert view.direction.tolist() == [-1.0]
 
 
+def test_the_view_keeps_its_objective_count_and_direction() -> None:
+    problem = _problem()
+    view = ProblemView(problem)
+
+    setattr(problem, "n_obj", 2)
+    setattr(problem, "direction", np.array([1.0]))
+
+    assert view.n_obj == 1
+    assert view.direction.tolist() == [-1.0]
+
+
+def test_arbitrary_containers_are_read_only_through_the_view() -> None:
+    problem = _problem()
+    setattr(problem, "nested", {"items": [1, 2]})
+    setattr(problem, "pair", (1, [2]))
+    setattr(problem, "labels", {1, 2})
+    view = ProblemView(problem)
+
+    nested = view.nested
+    pair = view.pair
+    labels = view.labels
+
+    assert isinstance(labels, frozenset)
+    assert pair == (1, (2,))
+    assert dict(nested) == {"items": (1, 2)}
+    with pytest.raises(TypeError):
+        nested["items"] = (3,)
+    with pytest.raises(AttributeError):
+        nested["items"].append(3)
+    with pytest.raises(TypeError):
+        pair[0] = 9
+    with pytest.raises(AttributeError):
+        labels.add(3)
+    assert getattr(problem, "nested") == {"items": [1, 2]}
+    assert getattr(problem, "pair") == (1, [2])
+    assert getattr(problem, "labels") == {1, 2}
+
+
 def test_objects_the_problem_holds_are_returned_as_they_are() -> None:
     problem = _problem()
     view = ProblemView(problem)

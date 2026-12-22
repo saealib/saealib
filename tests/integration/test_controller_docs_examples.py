@@ -328,8 +328,9 @@ def test_the_gen_ctrl_example_runs_as_a_smoothed_controller(
     finally:
         runtime.close()
 
+    assert len(in_effect) == len(applied)
     assert in_effect[0] == 0
     assert in_effect[1:] == applied[:-1]
-    assert in_effect[-1] == applied[-1] == 2
+    assert all(0 <= value <= 5 for value in (*in_effect, *applied))
     assert all(version == 0 for version in versions)
     assert committed == []

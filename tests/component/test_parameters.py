@@ -365,7 +365,7 @@ def _declaration_error(error: BaseException) -> ConfigurationError:
     return cause
 
 
-def _temporary_class_using_super() -> weakref.ref[type[Component]]:
+def _temporary_class_using_super() -> tuple[weakref.ref[type[Component]], int]:
     class Parent(Component):
         def __init__(self) -> None:
             self.value = 0
@@ -375,7 +375,7 @@ def _temporary_class_using_super() -> weakref.ref[type[Component]]:
         def _set(self, value: int) -> None:
             super().__setattr__("value", value)
 
-    return weakref.ref(Child)
+    return weakref.ref(Child), id(Child)
 
 
 def test_a_simple_declaration_assigns_the_new_value() -> None:
@@ -1083,28 +1083,25 @@ def test_the_registered_code_is_an_error_that_names_the_declaration() -> None:
 
 
 def test_a_collected_class_releases_its_declarations() -> None:
-    size = len(_CLASS_DECLARATIONS)
-
     class Temporary(Component):
         def __init__(self) -> None:
             self.value = 0
 
+    temporary_id = id(Temporary)
     runtime_parameters("value")(Temporary)
-    assert id(Temporary) in _CLASS_DECLARATIONS
+    assert temporary_id in _CLASS_DECLARATIONS
     reference = weakref.ref(Temporary)
 
     del Temporary
     gc.collect()
 
     assert reference() is None
-    assert len(_CLASS_DECLARATIONS) == size
+    assert temporary_id not in _CLASS_DECLARATIONS
 
 
 def test_a_handler_using_super_does_not_keep_its_class_alive() -> None:
-    size = len(_CLASS_DECLARATIONS)
-
-    reference = _temporary_class_using_super()
+    reference, class_id = _temporary_class_using_super()
     gc.collect()
 
     assert reference() is None
-    assert len(_CLASS_DECLARATIONS) == size
+    assert class_id not in _CLASS_DECLARATIONS

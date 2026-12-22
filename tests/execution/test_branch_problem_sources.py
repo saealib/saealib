@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import enum
 from typing import Any
 
 import numpy as np
@@ -19,6 +20,7 @@ from saealib import (
     max_fe,
     max_gen,
 )
+from saealib.component import Component
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._ledger import (
@@ -36,6 +38,30 @@ from saealib.strategies import OptimizationStrategy
 
 def _problem_with_func(func: Any, **kwargs: Any) -> Problem:
     return _problem(2, func=func, **kwargs)
+
+
+class _DefaultMode(enum.Enum):
+    DEFAULT = 0
+
+
+class _SharedDefault:
+    def __reduce__(self) -> str:
+        return "_SHARED_DEFAULT"
+
+
+_SHARED_DEFAULT = _SharedDefault()
+
+
+class _ModeHolder(Component):
+    def __init__(self, marker: Any = _DefaultMode.DEFAULT) -> None:
+        self.marker = marker
+        self.is_default = marker is _DefaultMode.DEFAULT
+
+
+class _ReduceHolder(Component):
+    def __init__(self, marker: Any = _SHARED_DEFAULT) -> None:
+        self.marker = marker
+        self.is_default = marker is _SHARED_DEFAULT
 
 
 class _Recorder:
@@ -993,3 +1019,37 @@ def test_retry_with_another_source_record_uses_a_new_key() -> None:
     assert current is not old
     assert current.key != old.key
     assert current.source_record is ledger._record_for(source_b)
+
+
+@pytest.mark.parametrize(
+    "holder_type, default",
+    [(_ModeHolder, _DefaultMode.DEFAULT), (_ReduceHolder, _SHARED_DEFAULT)],
+)
+def test_branch_copy_keeps_an_enum_or_reduce_default(
+    holder_type: type[Component], default: Any
+) -> None:
+    holder = holder_type()
+    template = Optimizer(
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(1),
+    )
+    setattr(template, "holder", holder)
+    seen: dict[str, Any] = {}
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            copied = strategy.branch(strategy.template, key="marker")
+            seen["holder"] = getattr(copied, "holder")
+
+    runtime, _, _, _ = _run(
+        action, _problem(2), attrs={"template": template}, generations=1, seed=13
+    )
+    try:
+        _drive(runtime)
+        copied_holder = seen["holder"]
+        assert copied_holder is not holder
+        assert copied_holder.marker is default
+        assert copied_holder.is_default is True
+    finally:
+        runtime.close()

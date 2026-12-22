@@ -49,6 +49,8 @@ Runtimeは各公開境界で新しい観測を作ります。現在の観測を`
 
 記録された実行の`History`は、観測とは別に`runtime.histories`から参照できます。
 
+`History.channel()`、`History.blocks()`、`History.get()`、`History.records()`が返す配列は読み取り専用です。Pythonのバッファ形式を持つdtypeでは記録メモリを共有し、`setflags(write=True)`は例外になります。datetimeとtimedeltaのブロックは独立した読み取り専用コピーです。
+
 ## 実行を読む
 
 ```python

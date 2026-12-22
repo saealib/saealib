@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.ProbabilityOfFeasibility &#8212; saealib 0.1.1.dev242+gbbd94e4ee ドキュメント</title>
+    <title>saealib.ProbabilityOfFeasibility &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=9074e572"></script>
+    <script src="../../_static/documentation_options.js?v=ac4e6fdb"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -854,19 +854,23 @@
 <h1>saealib.ProbabilityOfFeasibility<a class="headerlink" href="#saealib-probabilityoffeasibility" title="Link to this heading">#</a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="saealib.ProbabilityOfFeasibility">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">ProbabilityOfFeasibility</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">obj_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/pof.html#ProbabilityOfFeasibility"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.ProbabilityOfFeasibility" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">ProbabilityOfFeasibility</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">obj_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">constraint_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/pof.html#ProbabilityOfFeasibility"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.ProbabilityOfFeasibility" title="Link to this definition">#</a></dt>
 <dd><p>ベースクラス: <code class="xref py py-class docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code></p>
 <p>Probability of Feasibility (PoF) acquisition function.</p>
 <p>Estimates the probability that a candidate satisfies a constraint
-g(x) &lt;= 0, using a surrogate model that predicts the constraint value.</p>
-<p>PoF(x) = Phi((0 - mu(x)) / sigma(x))</p>
+g(x) &lt;= threshold, using a surrogate model that predicts the constraint value.</p>
+<p>PoF(x) = Phi((threshold - mu(x)) / sigma(x))</p>
 <p>Typically used in combination with another acquisition function
 (e.g., EI * PoF) to handle black-box constraints.</p>
 <p>Requires a surrogate that provides uncertainty estimates (std).</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>obj_idx</strong> (<em>int</em>) -- Index of the predicted constraint to evaluate. Default: 0.</p></li>
+<li><p><strong>obj_idx</strong> (<em>int</em>) -- Index of the predicted column to evaluate. Default: 0.</p></li>
+<li><p><strong>constraint_idx</strong> (<em>int</em><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Index of the problem's constraint that the column predicts. When
+omitted, the surrogate must predict one column per constraint, in the
+order of the constraints. Inequalities that all have threshold 0 need
+no such match.</p></li>
 <li><p><strong>reference</strong> (<em>Any</em>)</p></li>
 </ul>
 </dd>
@@ -891,7 +895,7 @@ the 30th Conference on Uncertainty in Artificial Intelligence (UAI)</em>.
 <td><p>Return a copy of an inner optimization to advance in this step.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.ProbabilityOfFeasibility.check_problem" title="saealib.ProbabilityOfFeasibility.check_problem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_problem</span></code></a></p></td>
-<td><p>Check the problem this component is used with before it enters.</p></td>
+<td><p>Refuse a constraint selection that does not fit the problem.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.ProbabilityOfFeasibility.compute_reference" title="saealib.ProbabilityOfFeasibility.compute_reference"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_reference</span></code></a></p></td>
 <td><p>Return fixed reference if set, otherwise None.</p></td>
@@ -920,12 +924,13 @@ the 30th Conference on Uncertainty in Artificial Intelligence (UAI)</em>.
 <p class="rubric">Method Details</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.ProbabilityOfFeasibility.__init__">
-<span class="sig-prename descclassname"><span class="pre">ProbabilityOfFeasibility.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">obj_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/pof.html#ProbabilityOfFeasibility.__init__"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.ProbabilityOfFeasibility.__init__" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">ProbabilityOfFeasibility.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">obj_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">constraint_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/pof.html#ProbabilityOfFeasibility.__init__"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.ProbabilityOfFeasibility.__init__" title="Link to this definition">#</a></dt>
 <dd><dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>obj_idx</strong> (<em>int</em>)</p></li>
 <li><p><strong>reference</strong> (<em>Any</em>)</p></li>
+<li><p><strong>constraint_idx</strong> (<em>int</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 </dl>
@@ -996,37 +1001,17 @@ template that keeps its population elsewhere is refused.</p></li>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.ProbabilityOfFeasibility.check_problem">
-<span class="sig-prename descclassname"><span class="pre">ProbabilityOfFeasibility.</span></span><span class="sig-name descname"><span class="pre">check_problem</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">problem</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">population_size</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.ProbabilityOfFeasibility.check_problem" title="Link to this definition">#</a></dt>
-<dd><p>Check the problem this component is used with before it enters.</p>
-<p>The runtime and the preparation check call this method during
-preparation, before step 0, and when the component enters a running
-run.  The base returns no diagnostics and accepts every problem.</p>
+<span class="sig-prename descclassname"><span class="pre">ProbabilityOfFeasibility.</span></span><span class="sig-name descname"><span class="pre">check_problem</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">problem</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">population_size</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/pof.html#ProbabilityOfFeasibility.check_problem"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.ProbabilityOfFeasibility.check_problem" title="Link to this definition">#</a></dt>
+<dd><p>Refuse a constraint selection that does not fit the problem.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>problem</strong> (<em>ProblemView</em>) -- Read-only view of the problem the optimization evaluates.  It is
-the same view the component reads as <code class="docutils literal notranslate"><span class="pre">self.problem</span></code> while bound.
-Outside a run (<code class="docutils literal notranslate"><span class="pre">validate()</span></code> and <code class="docutils literal notranslate"><span class="pre">diagnose()</span></code>) the component is
-not bound, so <code class="docutils literal notranslate"><span class="pre">self.problem</span></code> is unavailable; the check receives
-the preparation view of its problem for that call.</p></li>
-<li><p><strong>population_size</strong> (<em>int</em><em> or </em><em>None</em>) -- Number of rows of the running population, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when the
-running population size is not known yet.</p></li>
+<li><p><strong>problem</strong> (<em>ProblemView</em>)</p></li>
+<li><p><strong>population_size</strong> (<em>int</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
-<dt class="field-even">戻り値<span class="colon">:</span></dt>
-<dd class="field-even"><p>Diagnostics to report at the component's position.  An ERROR
-diagnostic refuses the configuration; WARNING and INFO are
-reported without refusing.</p>
-</dd>
-<dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
-<dd class="field-odd"><p>tuple of Diagnostic</p>
-</dd>
-<dt class="field-even">例外<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><a class="reference internal" href="../exceptions.html#saealib.ConfigurationError" title="saealib.ConfigurationError"><strong>ConfigurationError</strong></a> -- To refuse the problem when no diagnostic is needed; the refusal is
-    reported as an ERROR diagnostic at the component's position.</p></li>
-<li><p><a class="reference internal" href="saealib.ValidationError.html#saealib.ValidationError" title="saealib.ValidationError"><strong>ValidationError</strong></a> -- To refuse the problem in the same way.</p></li>
-</ul>
+<dt class="field-even">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-even"><p>tuple[Diagnostic, ...]</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1117,7 +1102,10 @@ Higher scores indicate a higher probability of feasibility.</p>
 <dd class="field-odd"><p>np.ndarray</p>
 </dd>
 <dt class="field-even">例外<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>TypeError</strong> -- If prediction does not contain uncertainty estimates.</p>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>TypeError</strong> -- If prediction does not contain uncertainty estimates.</p></li>
+<li><p><a class="reference internal" href="saealib.ValidationError.html#saealib.ValidationError" title="saealib.ValidationError"><strong>ValidationError</strong></a> -- If the constraint a predicted column stands for cannot be determined.</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>

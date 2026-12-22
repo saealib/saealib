@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Comparator &#8212; saealib 0.1.1.dev242+gbbd94e4ee ドキュメント</title>
+    <title>Comparator &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=9074e572"></script>
+    <script src="../../_static/documentation_options.js?v=ac4e6fdb"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -700,7 +700,7 @@ comparatorのコンストラクタで指定した<code class="docutils literal n
 <code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>/<code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code>/<code class="docutils literal notranslate"><span class="pre">NSGA3Comparator</span></code>/<code class="docutils literal notranslate"><span class="pre">RNSGA2Comparator</span></code>/<code class="docutils literal notranslate"><span class="pre">EpsilonDominanceComparator</span></code>の共通基底であり、具象クラスとして単独でも使えます。
 <code class="docutils literal notranslate"><span class="pre">dominator</span></code>引数は<a class="reference internal" href="dominance.html"><span class="std std-doc">Dominator</span></a>、<code class="docutils literal notranslate"><span class="pre">sorter</span></code>引数は<a class="reference internal" href="nondominated_sorting.html"><span class="std std-doc">NonDominatedSorter</span></a>を注入する差し替え点で、互いに独立した軸です。
 <code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>は、<code class="docutils literal notranslate"><span class="pre">ParetoComparator</span></code>に混雑度距離による副次的な順位付けを加えます。
-ソート結果は<code class="docutils literal notranslate"><span class="pre">Population</span></code>のキャッシュ（<code class="docutils literal notranslate"><span class="pre">get_cache</span></code>/<code class="docutils literal notranslate"><span class="pre">set_cache</span></code>）に保存され、個体群が変更されるまで世代内で使い回されます。</p>
+ソート結果は<code class="docutils literal notranslate"><span class="pre">Population</span></code>のキャッシュ（<code class="docutils literal notranslate"><span class="pre">get_cache</span></code>/<code class="docutils literal notranslate"><span class="pre">set_cache</span></code>）に比較器の順序基準全体を鍵として保存され、個体群または基準が変更されるまで世代内で使い回されます。</p>
 <section id="id9">
 <h3>個体群相対的なComparator<a class="headerlink" href="#id9" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">SPEA2Comparator</span></code>と<code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code>は、いずれも<code class="docutils literal notranslate"><span class="pre">compare()</span></code>を呼ぶと<code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>を送出します。

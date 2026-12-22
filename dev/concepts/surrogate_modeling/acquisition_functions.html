@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev242+gbbd94e4ee documentation</title>
+    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev243+g0e0b1b03c documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=096e5edc"></script>
+    <script src="../../_static/documentation_options.js?v=3554d475"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -680,7 +680,9 @@ Among the built-in surrogates, only <code class="docutils literal notranslate"><
 See the uncertainty-support table in <a class="reference internal" href="surrogate.html"><span class="std std-doc">Surrogate</span></a> for details.</p>
 <p><code class="docutils literal notranslate"><span class="pre">MaxUncertainty</span></code>/<code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>/<code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code> have <code class="docutils literal notranslate"><span class="pre">direction_sensitive</span> <span class="pre">=</span> <span class="pre">False</span></code>.
 This is because the magnitude of uncertainty or a feasibility probability has no notion of maximizing vs. minimizing direction.</p>
-<p><code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>/<code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code> are used paired with a classification or regression surrogate that predicts a constraint value <code class="docutils literal notranslate"><span class="pre">g</span></code>.
+<p><code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>/<code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code> are used paired with a regression surrogate that predicts a constraint value <code class="docutils literal notranslate"><span class="pre">g</span></code>, not with a classifier: the label of <code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code> marks feasible rows with 1, the opposite direction from <code class="docutils literal notranslate"><span class="pre">g</span></code>, where smaller is better.
+When bound to a problem with constraints, each predicted column uses that constraint’s definition: an inequality <code class="docutils literal notranslate"><span class="pre">g(x)</span> <span class="pre">&lt;=</span> <span class="pre">threshold</span></code> uses <code class="docutils literal notranslate"><span class="pre">Phi((threshold</span> <span class="pre">-</span> <span class="pre">mu)</span> <span class="pre">/</span> <span class="pre">sigma)</span></code>, and an equality constraint <code class="docutils literal notranslate"><span class="pre">|h(x)|</span> <span class="pre">&lt;=</span> <span class="pre">tolerance</span></code> uses the probability of the interval <code class="docutils literal notranslate"><span class="pre">[-tolerance,</span> <span class="pre">tolerance]</span></code>, with the column order following the constraint order. Without a bound problem or without constraints on it, the boundary remains 0.
+Use <code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility(obj_idx=...,</span> <span class="pre">constraint_idx=...)</span></code> or <code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility(constraint_indices=...)</span></code> when the predicted columns do not name the bound constraints one-to-one; omitting those arguments maps columns to constraints only when the prediction has one column per constraint, and otherwise compares with 0 only when every constraint is an inequality with threshold 0.
 The typical usage is to extract training data with <a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>’s <code class="docutils literal notranslate"><span class="pre">ConstraintObjectiveSet</span></code>, and combine it with the objective-side acquisition function (e.g. EI) via <code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>’s <code class="docutils literal notranslate"><span class="pre">product_combine</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>

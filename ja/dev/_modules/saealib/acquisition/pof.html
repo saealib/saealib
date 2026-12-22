@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition.pof &#8212; saealib 0.1.1.dev242+gbbd94e4ee ドキュメント</title>
+    <title>saealib.acquisition.pof &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=9074e572"></script>
+    <script src="../../../_static/documentation_options.js?v=ac4e6fdb"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -961,6 +961,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -970,10 +971,79 @@ window.runMermaid = runMermaid;</script>
     <span class="n">product_of_feasibility_kernel</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointwiseAcquisition</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._bindings</span><span class="w"> </span><span class="kn">import</span> <span class="n">_binding_of</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.constraint</span><span class="w"> </span><span class="kn">import</span> <span class="n">EqualityConstraint</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.prediction</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurrogatePrediction</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.diagnostics</span><span class="w"> </span><span class="kn">import</span> <span class="n">Diagnostic</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.view</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProblemView</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_bound_constraints</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+    <span class="n">binding</span> <span class="o">=</span> <span class="n">_binding_of</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">()</span> <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">binding</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span> <span class="ow">or</span> <span class="p">())</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_constraints_for_columns</span><span class="p">(</span>
+    <span class="n">constraints</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
+    <span class="n">selection</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">n_columns</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">argument</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return one constraint per predicted column, or ``None`` to compare with 0.</span>
+
+<span class="sd">    ``n_columns`` is ``None`` while the number of predicted columns is unknown.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">selection</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">selection</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">index</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">constraints</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">argument</span><span class="si">}</span><span class="s2"> names constraint </span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2">, but the problem has &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">constraints</span><span class="p">)</span><span class="si">}</span><span class="s2"> constraints&quot;</span>
+                <span class="p">)</span>
+        <span class="k">if</span> <span class="n">n_columns</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">selection</span><span class="p">)</span> <span class="o">!=</span> <span class="n">n_columns</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">argument</span><span class="si">}</span><span class="s2"> names </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">selection</span><span class="p">)</span><span class="si">}</span><span class="s2"> constraints for </span><span class="si">{</span><span class="n">n_columns</span><span class="si">}</span><span class="s2"> &quot;</span>
+                <span class="s2">&quot;predicted columns&quot;</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">constraints</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">selection</span><span class="p">]</span>
+    <span class="k">if</span> <span class="nb">all</span><span class="p">(</span>
+        <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">constraint</span><span class="p">,</span> <span class="n">EqualityConstraint</span><span class="p">)</span> <span class="ow">and</span> <span class="n">constraint</span><span class="o">.</span><span class="n">threshold</span> <span class="o">==</span> <span class="mf">0.0</span>
+        <span class="k">for</span> <span class="n">constraint</span> <span class="ow">in</span> <span class="n">constraints</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">n_columns</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">n_columns</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">constraints</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;the surrogate predicts </span><span class="si">{</span><span class="n">n_columns</span><span class="si">}</span><span class="s2"> columns for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">constraints</span><span class="p">)</span><span class="si">}</span><span class="s2"> &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;constraints; pass </span><span class="si">{</span><span class="n">argument</span><span class="si">}</span><span class="s2"> to name the constraint of each column&quot;</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">constraints</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_tolerance</span><span class="p">(</span><span class="n">constraint</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">constraint</span><span class="p">,</span> <span class="n">EqualityConstraint</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">constraint</span><span class="o">.</span><span class="n">tolerance</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+            <span class="s2">&quot;the probability of satisfying an equality constraint with tolerance 0 &quot;</span>
+            <span class="s2">&quot;is always 0; set a tolerance greater than 0&quot;</span>
+        <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_probability</span><span class="p">(</span><span class="n">mean</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">std</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">constraint</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+    <span class="n">_check_tolerance</span><span class="p">(</span><span class="n">constraint</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">constraint</span><span class="p">,</span> <span class="n">EqualityConstraint</span><span class="p">):</span>
+        <span class="c1"># The interval is symmetric; the positive side keeps the difference of</span>
+        <span class="c1"># the two probabilities from cancelling to 0.</span>
+        <span class="n">mean</span><span class="p">,</span> <span class="n">tolerance</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">mean</span><span class="p">),</span> <span class="n">constraint</span><span class="o">.</span><span class="n">tolerance</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span>
+            <span class="mf">0.0</span><span class="p">,</span>
+            <span class="n">probability_of_feasibility_kernel</span><span class="p">(</span><span class="n">mean</span><span class="p">,</span> <span class="n">std</span><span class="p">,</span> <span class="n">tolerance</span><span class="p">)</span>
+            <span class="o">-</span> <span class="n">probability_of_feasibility_kernel</span><span class="p">(</span><span class="n">mean</span><span class="p">,</span> <span class="n">std</span><span class="p">,</span> <span class="o">-</span><span class="n">tolerance</span><span class="p">),</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">probability_of_feasibility_kernel</span><span class="p">(</span><span class="n">mean</span><span class="p">,</span> <span class="n">std</span><span class="p">,</span> <span class="n">constraint</span><span class="o">.</span><span class="n">threshold</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="ProbabilityOfFeasibility">
@@ -983,9 +1053,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Probability of Feasibility (PoF) acquisition function.</span>
 
 <span class="sd">    Estimates the probability that a candidate satisfies a constraint</span>
-<span class="sd">    g(x) &lt;= 0, using a surrogate model that predicts the constraint value.</span>
+<span class="sd">    g(x) &lt;= threshold, using a surrogate model that predicts the constraint value.</span>
 
-<span class="sd">    PoF(x) = Phi((0 - mu(x)) / sigma(x))</span>
+<span class="sd">    PoF(x) = Phi((threshold - mu(x)) / sigma(x))</span>
 
 <span class="sd">    Typically used in combination with another acquisition function</span>
 <span class="sd">    (e.g., EI * PoF) to handle black-box constraints.</span>
@@ -995,7 +1065,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    obj_idx : int</span>
-<span class="sd">        Index of the predicted constraint to evaluate. Default: 0.</span>
+<span class="sd">        Index of the predicted column to evaluate. Default: 0.</span>
+<span class="sd">    constraint_idx : int or None, optional</span>
+<span class="sd">        Index of the problem&#39;s constraint that the column predicts. When</span>
+<span class="sd">        omitted, the surrogate must predict one column per constraint, in the</span>
+<span class="sd">        order of the constraints. Inequalities that all have threshold 0 need</span>
+<span class="sd">        no such match.</span>
 
 <span class="sd">    References</span>
 <span class="sd">    ----------</span>
@@ -1015,10 +1090,51 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="ProbabilityOfFeasibility.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ProbabilityOfFeasibility.html#saealib.ProbabilityOfFeasibility.__init__">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj_idx</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">reference</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">obj_idx</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="n">reference</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">constraint_idx</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">obj_idx</span> <span class="o">=</span> <span class="n">obj_idx</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">reference</span> <span class="o">=</span> <span class="n">reference</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reference</span> <span class="o">=</span> <span class="n">reference</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">constraint_idx</span> <span class="o">=</span> <span class="n">constraint_idx</span></div>
 
+
+<div class="viewcode-block" id="ProbabilityOfFeasibility.check_problem">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.ProbabilityOfFeasibility.html#saealib.ProbabilityOfFeasibility.check_problem">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">check_problem</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">ProblemView</span><span class="p">,</span> <span class="n">population_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Refuse a constraint selection that does not fit the problem.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">obj_idx</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;obj_idx must be at least 0, got </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">obj_idx</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="n">constraint</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_constraint</span><span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span> <span class="ow">or</span> <span class="p">()),</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">constraint</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">_check_tolerance</span><span class="p">(</span><span class="n">constraint</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">()</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_constraint</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">constraints</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="n">n_columns</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">constraint_idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">selected</span> <span class="o">=</span> <span class="n">_constraints_for_columns</span><span class="p">(</span>
+                <span class="n">constraints</span><span class="p">,</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">constraint_idx</span><span class="p">],</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">&quot;constraint_idx&quot;</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">selected</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">selected</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">selected</span> <span class="o">=</span> <span class="n">_constraints_for_columns</span><span class="p">(</span>
+            <span class="n">constraints</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">n_columns</span><span class="p">,</span> <span class="s2">&quot;constraint_idx&quot;</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">selected</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">obj_idx</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">selected</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;obj_idx </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">obj_idx</span><span class="si">}</span><span class="s2"> has no constraint at the same position; &quot;</span>
+                <span class="s2">&quot;pass constraint_idx to name the constraint it predicts&quot;</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">selected</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">obj_idx</span><span class="p">]</span>
 
 <div class="viewcode-block" id="ProbabilityOfFeasibility.compute_reference">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ProbabilityOfFeasibility.html#saealib.ProbabilityOfFeasibility.compute_reference">[ドキュメント]</a>
@@ -1058,6 +1174,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ------</span>
 <span class="sd">        TypeError</span>
 <span class="sd">            If prediction does not contain uncertainty estimates.</span>
+<span class="sd">        ValidationError</span>
+<span class="sd">            If the constraint a predicted column stands for cannot be determined.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">prediction</span><span class="o">.</span><span class="n">has_uncertainty</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
@@ -1065,9 +1183,18 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">&quot;estimates (prediction.std must not be None).&quot;</span>
             <span class="p">)</span>
         <span class="k">assert</span> <span class="n">prediction</span><span class="o">.</span><span class="n">std</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="n">n_columns</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">obj_idx</span> <span class="o">&lt;</span> <span class="n">n_columns</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;obj_idx </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">obj_idx</span><span class="si">}</span><span class="s2"> is not one of the </span><span class="si">{</span><span class="n">n_columns</span><span class="si">}</span><span class="s2"> predicted &quot;</span>
+                <span class="s2">&quot;columns&quot;</span>
+            <span class="p">)</span>
         <span class="n">mu</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">value</span><span class="p">[:,</span> <span class="bp">self</span><span class="o">.</span><span class="n">obj_idx</span><span class="p">]</span>  <span class="c1"># (n_samples,)</span>
         <span class="n">sigma</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">std</span><span class="p">[:,</span> <span class="bp">self</span><span class="o">.</span><span class="n">obj_idx</span><span class="p">]</span>  <span class="c1"># (n_samples,)</span>
-        <span class="k">return</span> <span class="n">probability_of_feasibility_kernel</span><span class="p">(</span><span class="n">mu</span><span class="p">,</span> <span class="n">sigma</span><span class="p">)</span></div>
+        <span class="n">constraint</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_constraint</span><span class="p">(</span><span class="n">_bound_constraints</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span> <span class="n">n_columns</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">constraint</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">probability_of_feasibility_kernel</span><span class="p">(</span><span class="n">mu</span><span class="p">,</span> <span class="n">sigma</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_probability</span><span class="p">(</span><span class="n">mu</span><span class="p">,</span> <span class="n">sigma</span><span class="p">,</span> <span class="n">constraint</span><span class="p">)</span></div>
 </div>
 
 
@@ -1082,7 +1209,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    .. math::</span>
 
 <span class="sd">        \text{PoF}_{\text{joint}}(x) = \prod_{i=1}^{m}</span>
-<span class="sd">        \Phi\!\left(\frac{0 - \mu_i(x)}{\sigma_i(x)}\right)</span>
+<span class="sd">        \Phi\!\left(\frac{\mathrm{threshold}_i - \mu_i(x)}{\sigma_i(x)}\right)</span>
 
 <span class="sd">    where :math:`\mu_i` and :math:`\sigma_i` are the surrogate&#39;s predicted</span>
 <span class="sd">    mean and standard deviation for the *i*-th constraint column.</span>
@@ -1098,6 +1225,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``CompositeAcquisition`` and configure the result on the optimizer.</span>
 
 <span class="sd">    Requires a surrogate that provides uncertainty estimates (std).</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    constraint_indices : sequence of int or None, optional</span>
+<span class="sd">        Index of the problem&#39;s constraint that each column predicts. When</span>
+<span class="sd">        omitted, the surrogate must predict one column per constraint, in the</span>
+<span class="sd">        order of the constraints. Inequalities that all have threshold 0 need</span>
+<span class="sd">        no such match.</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
@@ -1117,6 +1252,31 @@ window.runMermaid = runMermaid;</script>
     <span class="n">requires_uncertainty</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="c1"># Feasibility probability has no notion of objective direction.</span>
     <span class="n">direction_sensitive</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+
+<div class="viewcode-block" id="ProductOfFeasibility.__init__">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.ProductOfFeasibility.html#saealib.ProductOfFeasibility.__init__">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">constraint_indices</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">constraint_indices</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="kc">None</span> <span class="k">if</span> <span class="n">constraint_indices</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">constraint_indices</span><span class="p">)</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ProductOfFeasibility.check_problem">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.ProductOfFeasibility.html#saealib.ProductOfFeasibility.check_problem">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">check_problem</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">ProblemView</span><span class="p">,</span> <span class="n">population_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Refuse a constraint selection that does not fit the problem.&quot;&quot;&quot;</span>
+        <span class="n">constraints</span> <span class="o">=</span> <span class="n">_constraints_for_columns</span><span class="p">(</span>
+            <span class="nb">tuple</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span> <span class="ow">or</span> <span class="p">()),</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">constraint_indices</span><span class="p">,</span>
+            <span class="kc">None</span><span class="p">,</span>
+            <span class="s2">&quot;constraint_indices&quot;</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">for</span> <span class="n">constraint</span> <span class="ow">in</span> <span class="n">constraints</span> <span class="ow">or</span> <span class="p">():</span>
+            <span class="n">_check_tolerance</span><span class="p">(</span><span class="n">constraint</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">()</span></div>
+
 
 <div class="viewcode-block" id="ProductOfFeasibility.compute_reference">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ProductOfFeasibility.html#saealib.ProductOfFeasibility.compute_reference">[ドキュメント]</a>
@@ -1158,6 +1318,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ------</span>
 <span class="sd">        TypeError</span>
 <span class="sd">            If prediction does not contain uncertainty estimates.</span>
+<span class="sd">        ValidationError</span>
+<span class="sd">            If the constraint a predicted column stands for cannot be determined.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">prediction</span><span class="o">.</span><span class="n">has_uncertainty</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
@@ -1166,7 +1328,19 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
         <span class="k">assert</span> <span class="n">prediction</span><span class="o">.</span><span class="n">std</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="n">mu</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">value</span>  <span class="c1"># (n_samples, n_constraints)</span>
-        <span class="k">return</span> <span class="n">product_of_feasibility_kernel</span><span class="p">(</span><span class="n">mu</span><span class="p">,</span> <span class="n">prediction</span><span class="o">.</span><span class="n">std</span><span class="p">)</span></div>
+        <span class="n">sigma</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">std</span>
+        <span class="n">constraints</span> <span class="o">=</span> <span class="n">_constraints_for_columns</span><span class="p">(</span>
+            <span class="n">_bound_constraints</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">constraint_indices</span><span class="p">,</span>
+            <span class="n">mu</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+            <span class="s2">&quot;constraint_indices&quot;</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">constraints</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">product_of_feasibility_kernel</span><span class="p">(</span><span class="n">mu</span><span class="p">,</span> <span class="n">sigma</span><span class="p">)</span>
+        <span class="n">scores</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">mu</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">column</span><span class="p">,</span> <span class="n">constraint</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">constraints</span><span class="p">):</span>
+            <span class="n">scores</span> <span class="o">*=</span> <span class="n">_probability</span><span class="p">(</span><span class="n">mu</span><span class="p">[:,</span> <span class="n">column</span><span class="p">],</span> <span class="n">sigma</span><span class="p">[:,</span> <span class="n">column</span><span class="p">],</span> <span class="n">constraint</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">scores</span></div>
 </div>
 
 </pre></div>

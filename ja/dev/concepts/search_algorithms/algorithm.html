@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>探索アルゴリズム &#8212; saealib 0.1.1.dev242+gbbd94e4ee ドキュメント</title>
+    <title>探索アルゴリズム &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=9074e572"></script>
+    <script src="../../_static/documentation_options.js?v=ac4e6fdb"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -673,6 +673,8 @@
 <h3>外部ライブラリアダプタ<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">PymooAlgorithm(pymoo_algorithm,</span> <span class="pre">*,</span> <span class="pre">allow_partial_tell=False)</span></code>は、構築済みの<a class="reference external" href="https://pymoo.org/">pymoo</a>アルゴリズム（例：<code class="docutils literal notranslate"><span class="pre">NSGA2()</span></code>、<code class="docutils literal notranslate"><span class="pre">DE()</span></code>）をラップし、pymooアルゴリズムでsaealibのask-tellループとサロゲート支援戦略を動かせるようにします。</p>
 <p>作業用Populationを正本とみなす<code class="docutils literal notranslate"><span class="pre">GA</span></code>/<code class="docutils literal notranslate"><span class="pre">PSO</span></code>と異なり、<code class="docutils literal notranslate"><span class="pre">PymooAlgorithm</span></code>はエンジンモードで動作します。ラップしたpymooアルゴリズムが独自の個体群と内部の生存状態を保持し、各<code class="docutils literal notranslate"><span class="pre">tell()</span></code>の終了時に作業用Populationがそこから更新されます。
+制約付き問題では、ラップしたエンジンは受け手が集約した制約違反（<code class="docutils literal notranslate"><span class="pre">cv</span></code>。各制約のしきい値と等式の許容幅を反映済み）を単一の不等式ベクトル<code class="docutils literal notranslate"><span class="pre">G</span></code>として受け取り、<code class="docutils literal notranslate"><span class="pre">H</span></code>は空のままです。比較器の<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>緩和はエンジンへ渡されません。
+等式制約の許容幅が0の場合や、違反量が<code class="docutils literal notranslate"><span class="pre">|h|</span></code>の場合（<code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code>など）、<code class="docutils literal notranslate"><span class="pre">G</span></code>は厳密に満たす点以外では正になるため、エンジンは目的値ではなく制約違反を比較します。
 利用前に知っておくべき制約があります。</p>
 <ul class="simple">
 <li><p>現在のランタイムは実行の保存と再開に対応しておらず、アダプターも自身の状態をチェックポイント可能でないと宣言します。</p></li>

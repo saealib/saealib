@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Decomposition &#8212; saealib 0.1.1.dev242+gbbd94e4ee ドキュメント</title>
+    <title>Decomposition &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=9074e572"></script>
+    <script src="../../_static/documentation_options.js?v=ac4e6fdb"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -636,7 +636,8 @@ MOEA/D<span class="bibtex-citation" id="id1">[<a class="reference internal" href
 <p>順序付けの規則は、実行可能性を優先（実行可能性優先<span class="bibtex-citation" id="id7">[<a class="reference internal" href="../../references.html#id34" title="Kalyanmoy Deb. An efficient constraint handling method for genetic algorithms. Computer Methods in Applied Mechanics and Engineering, 186(2–4):311–338, 2000. doi:10.1016/S0045-7825(99)00389-8.">10</a>]</span>）した上で、集約スコアの昇順で並べます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">ideal_point</span></code>を省略（<code class="docutils literal notranslate"><span class="pre">None</span></code>）すると、<code class="docutils literal notranslate"><span class="pre">sort_population</span></code>は個体群の実行可能個体から理想点を動的に計算します。
 一方、2点だけを比較する<code class="docutils literal notranslate"><span class="pre">compare</span></code>では、その2点の目的関数値の最小値をローカルな理想点近似として使います。
-この2つの計算方法は完全には一致しない場合があります。</p>
+この2つの計算方法は完全には一致しない場合があります。
+<code class="docutils literal notranslate"><span class="pre">sort_population</span></code>はスコアを個体群のキャッシュに保存し、その鍵は<code class="docutils literal notranslate"><span class="pre">direction</span></code>、<code class="docutils literal notranslate"><span class="pre">weights</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>、分解オブジェクト、<code class="docutils literal notranslate"><span class="pre">ideal_point</span></code>を含む比較器の基準全体です。個体群が同じままこれらのいずれかを変えると順序を計算し直し、基準の異なる比較器どうしでキャッシュを共有しません。</p>
 <p><code class="docutils literal notranslate"><span class="pre">weights</span></code>は非負の大きさのみを持ち、符号（最小化/最大化）は<code class="docutils literal notranslate"><span class="pre">direction</span></code>が表現するという役割分担になっています。
 <a class="reference internal" href="problem.html"><span class="std std-doc">Problem</span></a>の<code class="docutils literal notranslate"><span class="pre">direction</span></code>/<code class="docutils literal notranslate"><span class="pre">weight</span></code>の役割分担と対応します。</p>
 </section>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Termination &#8212; saealib 0.1.1.dev242+gbbd94e4ee ドキュメント</title>
+    <title>Termination &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=9074e572"></script>
+    <script src="../_static/documentation_options.js?v=ac4e6fdb"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -910,16 +910,21 @@
 <dd><p>Create a termination condition based on a target objective value.</p>
 <p>Intended for single-objective problems. The direction is taken from
 <code class="docutils literal notranslate"><span class="pre">ctx.direction</span></code> (<code class="docutils literal notranslate"><span class="pre">-1</span></code> for minimization, <code class="docutils literal notranslate"><span class="pre">+1</span></code> for maximization), so the
-condition is met when the best objective found reaches <code class="docutils literal notranslate"><span class="pre">value</span></code> from the
-correct side (<code class="docutils literal notranslate"><span class="pre">best</span> <span class="pre">&lt;=</span> <span class="pre">value</span></code> when minimizing, <code class="docutils literal notranslate"><span class="pre">best</span> <span class="pre">&gt;=</span> <span class="pre">value</span></code> when
-maximizing). Returns <code class="docutils literal notranslate"><span class="pre">False</span></code> while the archive is empty.</p>
+condition is met when the best feasible objective found reaches <code class="docutils literal notranslate"><span class="pre">value</span></code>
+from the correct side (<code class="docutils literal notranslate"><span class="pre">best</span> <span class="pre">&lt;=</span> <span class="pre">value</span></code> when minimizing, <code class="docutils literal notranslate"><span class="pre">best</span> <span class="pre">&gt;=</span> <span class="pre">value</span></code>
+when maximizing). Returns <code class="docutils literal notranslate"><span class="pre">False</span></code> while the archive is empty or holds no
+feasible row. With constraints it does not stop before the first feasible
+row, so combine it with a limit such as <code class="docutils literal notranslate"><span class="pre">max_fe(...)</span> <span class="pre">|</span> <span class="pre">f_target(...)</span></code>;
+combining with <code class="docutils literal notranslate"><span class="pre">&amp;</span></code> or <code class="docutils literal notranslate"><span class="pre">all_of</span></code> does not provide that limit. Feasibility
+comes from the constraint definitions, not from the search-time <code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>
+relaxation.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>value</strong> (<em>float</em>) -- Target objective value.</p>
 </dd>
 <dt class="field-even">戻り値<span class="colon">:</span></dt>
-<dd class="field-even"><p>A composable condition that returns True when the best objective in
-the archive reaches <code class="docutils literal notranslate"><span class="pre">value</span></code>.</p>
+<dd class="field-even"><p>A composable condition that returns True when the best feasible
+objective in the archive reaches <code class="docutils literal notranslate"><span class="pre">value</span></code>.</p>
 </dd>
 <dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference internal" href="_autosummary/saealib.TerminationCondition.html#saealib.TerminationCondition" title="saealib.TerminationCondition">TerminationCondition</a></p>
@@ -935,8 +940,14 @@ the archive reaches <code class="docutils literal notranslate"><span class="pre"
 <dt class="sig sig-object py" id="saealib.stalled">
 <span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">stalled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">window</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-08</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/saealib/termination.html#stalled"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.stalled" title="Link to this definition">#</a></dt>
 <dd><p>Create a termination condition based on lack of improvement (stagnation).</p>
-<p>Terminates when the best score (<code class="docutils literal notranslate"><span class="pre">f</span> <span class="pre">&#64;</span> <span class="pre">direction</span></code>, higher is better) has not
-improved by more than <code class="docutils literal notranslate"><span class="pre">tol</span></code> for <code class="docutils literal notranslate"><span class="pre">window</span></code> consecutive generations.
+<p>Terminates when the best feasible score (<code class="docutils literal notranslate"><span class="pre">f</span> <span class="pre">&#64;</span> <span class="pre">direction</span></code>, higher is
+better) has not improved by more than <code class="docutils literal notranslate"><span class="pre">tol</span></code> for <code class="docutils literal notranslate"><span class="pre">window</span></code> consecutive
+generations. Before the first feasible row appears it returns False and
+records no history; once feasible rows exist only they update the history.
+With constraints it does not stop before the first feasible row, so combine
+it with a limit such as <code class="docutils literal notranslate"><span class="pre">max_fe(...)</span> <span class="pre">|</span> <span class="pre">stalled(...)</span></code>; combining with <code class="docutils literal notranslate"><span class="pre">&amp;</span></code>
+or <code class="docutils literal notranslate"><span class="pre">all_of</span></code> does not provide that limit. Feasibility comes from the
+constraint definitions, not from the search-time <code class="docutils literal notranslate"><span class="pre">eps_cv</span></code> relaxation.
 Improvement is tracked across calls using <code class="docutils literal notranslate"><span class="pre">ctx.gen</span></code>; the returned
 condition is therefore stateful and intended to be used once per run.</p>
 <dl class="field-list simple">

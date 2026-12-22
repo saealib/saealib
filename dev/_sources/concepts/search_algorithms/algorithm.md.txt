@@ -98,6 +98,8 @@ Multi-objective PSO (MOPSO) requires a dedicated subclass that manages a non-dom
 `PymooAlgorithm(pymoo_algorithm, *, allow_partial_tell=False)` wraps an already-constructed [pymoo](https://pymoo.org/) algorithm (e.g. `NSGA2()`, `DE()`) so an existing pymoo algorithm can drive saealib's ask-tell loop and surrogate-assisted strategies unchanged.
 
 Unlike `GA`/`PSO`, which treat the working population as the source of truth, `PymooAlgorithm` runs in engine mode: the wrapped pymoo algorithm owns its own population and internal survival state, and the working population is refreshed from it at the end of every `tell()`.
+For constrained problems, the wrapped engine receives the receiver's aggregated constraint violation (`cv`, with each constraint's threshold and equality tolerance applied) as a single inequality vector `G`; `H` stays empty, and the comparator's `eps_cv` relaxation is not passed to the engine.
+With an equality constraint whose tolerance is 0 or whose violation is `|h|` (for example under `EpsilonConstraintHandler`), `G` is positive except at exact satisfaction, so the engine compares constraint violation rather than objectives.
 Limits worth knowing before reaching for it:
 
 - Saving and resuming a run is not supported by the current runtime, and the adapter declares its state not checkpointable.

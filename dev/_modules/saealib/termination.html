@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.termination &#8212; saealib 0.1.1.dev242+gbbd94e4ee documentation</title>
+    <title>saealib.termination &#8212; saealib 0.1.1.dev243+g0e0b1b03c documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=096e5edc"></script>
+    <script src="../../_static/documentation_options.js?v=3554d475"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -971,6 +971,8 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span> <span class="k">as</span> <span class="n">_Any</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span> <span class="k">as</span> <span class="n">_Component</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.parameters</span><span class="w"> </span><span class="kn">import</span> <span class="n">runtime_parameters</span> <span class="k">as</span> <span class="n">_runtime_parameters</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.roles</span><span class="w"> </span><span class="kn">import</span> <span class="n">ParameterSpec</span> <span class="k">as</span> <span class="n">_ParameterSpec</span>
@@ -978,6 +980,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.roles</span><span class="w"> </span><span class="kn">import</span> <span class="n">RoleMethod</span> <span class="k">as</span> <span class="n">_RoleMethod</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.roles</span><span class="w"> </span><span class="kn">import</span> <span class="n">register_role</span> <span class="k">as</span> <span class="n">_register_role</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.constraint</span><span class="w"> </span><span class="kn">import</span> <span class="n">_best_feasible_row</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span><span class="p">,</span> <span class="n">to_spec</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
@@ -1199,33 +1202,51 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_steps_reached</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">))</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_best_feasible_score</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">archive</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span>
+    <span class="n">f</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">f</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">constraints</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="s2">&quot;problem&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="s2">&quot;constraints&quot;</span><span class="p">,</span> <span class="p">())</span>
+    <span class="n">direction</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">direction</span>
+    <span class="n">row</span> <span class="o">=</span> <span class="n">_best_feasible_row</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">constraints</span><span class="p">,</span> <span class="n">direction</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">row</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">f</span><span class="p">[</span><span class="n">row</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span> <span class="o">*</span> <span class="n">direction</span><span class="p">))</span>
+
+
 <span class="nd">@_runtime_parameters</span><span class="p">(</span><span class="s2">&quot;value&quot;</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">_FTarget</span><span class="p">(</span><span class="n">TerminationCondition</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Stop when the best objective in the archive reaches ``value``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Stop when the best feasible objective in the archive reaches ``value``.</span>
+
+<span class="sd">    With constraints it does not stop before the first feasible row, so</span>
+<span class="sd">    combine it with a limit such as ``max_fe(...) | f_target(...)``.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="n">value</span>
         <span class="bp">self</span><span class="o">.</span><span class="vm">__qualname__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;f_target(</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">)&quot;</span>
-        <span class="bp">self</span><span class="o">.</span><span class="vm">__doc__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;Terminate when the best objective reaches </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">.&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__doc__</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;Terminate when the best feasible objective reaches </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">.&quot;</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_registry_spec</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">_Any</span><span class="p">]:</span>
         <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;f_target&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">}}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">is_terminated</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">f</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">best_score</span> <span class="o">=</span> <span class="n">_best_feasible_score</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">best_score</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">False</span>
         <span class="n">direction</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">direction</span>
-        <span class="c1"># Work in score space (higher is better) so a single comparison covers</span>
-        <span class="c1"># both minimization and maximization.</span>
-        <span class="n">best_score</span> <span class="o">=</span> <span class="nb">float</span><span class="p">((</span><span class="n">f</span> <span class="o">@</span> <span class="n">direction</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
         <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">best_score</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">value</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">direction</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
 
 
 <span class="nd">@_runtime_parameters</span><span class="p">(</span><span class="s2">&quot;window&quot;</span><span class="p">,</span> <span class="s2">&quot;tol&quot;</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">_Stalled</span><span class="p">(</span><span class="n">TerminationCondition</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Stop after ``window`` generations without an improvement above ``tol``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Stop after ``window`` generations without feasible-objective improvement.</span>
+
+<span class="sd">    With constraints it does not stop before the first feasible row, so</span>
+<span class="sd">    combine it with a limit such as ``max_fe(...) | stalled(...)``.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">window</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">tol</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-8</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">window</span> <span class="o">=</span> <span class="n">window</span>
@@ -1240,10 +1261,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;stalled&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;window&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="p">,</span> <span class="s2">&quot;tol&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">tol</span><span class="p">}}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">is_terminated</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">f</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">best_score</span> <span class="o">=</span> <span class="n">_best_feasible_score</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">best_score</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">False</span>
-        <span class="n">best_score</span> <span class="o">=</span> <span class="nb">float</span><span class="p">((</span><span class="n">f</span> <span class="o">@</span> <span class="n">state</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_best</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">best_score</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">_best</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">tol</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_best</span> <span class="o">=</span> <span class="n">best_score</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_stall_gen</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">gen</span>
@@ -1558,9 +1578,14 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Intended for single-objective problems. The direction is taken from</span>
 <span class="sd">    ``ctx.direction`` (``-1`` for minimization, ``+1`` for maximization), so the</span>
-<span class="sd">    condition is met when the best objective found reaches ``value`` from the</span>
-<span class="sd">    correct side (``best &lt;= value`` when minimizing, ``best &gt;= value`` when</span>
-<span class="sd">    maximizing). Returns ``False`` while the archive is empty.</span>
+<span class="sd">    condition is met when the best feasible objective found reaches ``value``</span>
+<span class="sd">    from the correct side (``best &lt;= value`` when minimizing, ``best &gt;= value``</span>
+<span class="sd">    when maximizing). Returns ``False`` while the archive is empty or holds no</span>
+<span class="sd">    feasible row. With constraints it does not stop before the first feasible</span>
+<span class="sd">    row, so combine it with a limit such as ``max_fe(...) | f_target(...)``;</span>
+<span class="sd">    combining with ``&amp;`` or ``all_of`` does not provide that limit. Feasibility</span>
+<span class="sd">    comes from the constraint definitions, not from the search-time ``eps_cv``</span>
+<span class="sd">    relaxation.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1570,8 +1595,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    TerminationCondition</span>
-<span class="sd">        A composable condition that returns True when the best objective in</span>
-<span class="sd">        the archive reaches ``value``.</span>
+<span class="sd">        A composable condition that returns True when the best feasible</span>
+<span class="sd">        objective in the archive reaches ``value``.</span>
 
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
@@ -1588,8 +1613,14 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    Create a termination condition based on lack of improvement (stagnation).</span>
 
-<span class="sd">    Terminates when the best score (``f @ direction``, higher is better) has not</span>
-<span class="sd">    improved by more than ``tol`` for ``window`` consecutive generations.</span>
+<span class="sd">    Terminates when the best feasible score (``f @ direction``, higher is</span>
+<span class="sd">    better) has not improved by more than ``tol`` for ``window`` consecutive</span>
+<span class="sd">    generations. Before the first feasible row appears it returns False and</span>
+<span class="sd">    records no history; once feasible rows exist only they update the history.</span>
+<span class="sd">    With constraints it does not stop before the first feasible row, so combine</span>
+<span class="sd">    it with a limit such as ``max_fe(...) | stalled(...)``; combining with ``&amp;``</span>
+<span class="sd">    or ``all_of`` does not provide that limit. Feasibility comes from the</span>
+<span class="sd">    constraint definitions, not from the search-time ``eps_cv`` relaxation.</span>
 <span class="sd">    Improvement is tracked across calls using ``ctx.gen``; the returned</span>
 <span class="sd">    condition is therefore stateful and intended to be used once per run.</span>
 

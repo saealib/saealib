@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Comparator &#8212; saealib 0.1.1.dev242+gbbd94e4ee documentation</title>
+    <title>Comparator &#8212; saealib 0.1.1.dev243+g0e0b1b03c documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=096e5edc"></script>
+    <script src="../../_static/documentation_options.js?v=3554d475"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -699,7 +699,7 @@ A comparator’s constructor <code class="docutils literal notranslate"><span cl
 It’s the common base of <code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>/<code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code>/<code class="docutils literal notranslate"><span class="pre">NSGA3Comparator</span></code>/<code class="docutils literal notranslate"><span class="pre">RNSGA2Comparator</span></code>/<code class="docutils literal notranslate"><span class="pre">EpsilonDominanceComparator</span></code>, and can also be used standalone as a concrete class.
 The <code class="docutils literal notranslate"><span class="pre">dominator</span></code> argument injects a <a class="reference internal" href="dominance.html"><span class="std std-doc">Dominator</span></a> and the <code class="docutils literal notranslate"><span class="pre">sorter</span></code> argument injects a <a class="reference internal" href="nondominated_sorting.html"><span class="std std-doc">NonDominatedSorter</span></a> — independent swap points from each other.</p>
 <p><code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code> adds secondary ranking by crowding distance on top of <code class="docutils literal notranslate"><span class="pre">ParetoComparator</span></code>.
-The sort result is stored in <code class="docutils literal notranslate"><span class="pre">Population</span></code>’s cache (<code class="docutils literal notranslate"><span class="pre">get_cache</span></code>/<code class="docutils literal notranslate"><span class="pre">set_cache</span></code>) and reused within the generation until the population changes.</p>
+The sort result is stored in <code class="docutils literal notranslate"><span class="pre">Population</span></code>’s cache (<code class="docutils literal notranslate"><span class="pre">get_cache</span></code>/<code class="docutils literal notranslate"><span class="pre">set_cache</span></code>) under the comparator’s full ordering criterion and reused within the generation until the population or criterion changes.</p>
 <section id="population-relative-comparators">
 <h3>Population-relative Comparators<a class="headerlink" href="#population-relative-comparators" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">SPEA2Comparator</span></code> and <code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code> both raise <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code> when <code class="docutils literal notranslate"><span class="pre">compare()</span></code> is called.

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Termination &#8212; saealib 0.1.1.dev242+gbbd94e4ee documentation</title>
+    <title>Termination &#8212; saealib 0.1.1.dev243+g0e0b1b03c documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=096e5edc"></script>
+    <script src="../../_static/documentation_options.js?v=3554d475"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -647,17 +647,22 @@ The read-only <code class="docutils literal notranslate"><span class="pre">condi
 <td><p>The number of completed steps reaches <code class="docutils literal notranslate"><span class="pre">value</span></code> (<code class="docutils literal notranslate"><span class="pre">state.step</span> <span class="pre">&gt;=</span> <span class="pre">value</span></code>)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">f_target(value)</span></code></p></td>
-<td><p>The archive’s best objective value reaches <code class="docutils literal notranslate"><span class="pre">value</span></code>. For single-objective use; uses <code class="docutils literal notranslate"><span class="pre">state.direction</span></code> to handle minimize and maximize. Doesn’t trigger while the archive is empty</p></td>
+<td><p>The archive’s best feasible objective value reaches <code class="docutils literal notranslate"><span class="pre">value</span></code>. For single-objective use; uses <code class="docutils literal notranslate"><span class="pre">state.direction</span></code> to handle minimize and maximize. Doesn’t trigger while the archive is empty or has no feasible row</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">stalled(window,</span> <span class="pre">tol=1e-8)</span></code></p></td>
-<td><p>Stops if no improvement exceeding <code class="docutils literal notranslate"><span class="pre">tol</span></code> occurs for <code class="docutils literal notranslate"><span class="pre">window</span></code> consecutive generations</p></td>
+<td><p>Stops if no improvement exceeding <code class="docutils literal notranslate"><span class="pre">tol</span></code> occurs in the best feasible score for <code class="docutils literal notranslate"><span class="pre">window</span></code> consecutive generations</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">stalled</span></code> is the one stateful built-in condition: it keeps the best score so far, and the generation it was seen at, in its own attributes.
+<p><code class="docutils literal notranslate"><span class="pre">stalled</span></code> is the one stateful built-in condition: it keeps the best feasible score so far, and the generation it was seen at, in its own attributes.
+Before the first feasible row appears it returns false and records no best score or stall generation; infeasible rows never improve or advance its history.
 It’s meant to be used as one instance per run — reusing it across multiple runs leaves the previous state behind.
 Its history is internal, not a runtime parameter, so a parameter write neither exposes nor resets it; the decision it makes after a <code class="docutils literal notranslate"><span class="pre">window</span></code> or <code class="docutils literal notranslate"><span class="pre">tol</span></code> change uses the history it already has.</p>
+<p>With constraints, both <code class="docutils literal notranslate"><span class="pre">f_target</span></code> and <code class="docutils literal notranslate"><span class="pre">stalled</span></code> wait for the first feasible row and return false before it appears, and <code class="docutils literal notranslate"><span class="pre">stalled</span></code> records no history until then.
+Neither condition stops on its own while a run has not reached feasibility, so combine it with a limit such as <code class="docutils literal notranslate"><span class="pre">max_fe(...)</span> <span class="pre">|</span> <span class="pre">f_target(...)</span></code> or <code class="docutils literal notranslate"><span class="pre">max_fe(...)</span> <span class="pre">|</span> <span class="pre">stalled(...)</span></code>.
+Combining with <code class="docutils literal notranslate"><span class="pre">&amp;</span></code> or <code class="docutils literal notranslate"><span class="pre">Termination.all_of</span></code> does not provide that limit.
+Feasibility used by these conditions comes from the constraint definitions (each constraint’s threshold or tolerance), not from the search-time <code class="docutils literal notranslate"><span class="pre">eps_cv</span></code> relaxation or a custom <code class="docutils literal notranslate"><span class="pre">cv_aggregator</span></code>.</p>
 </section>
 <section id="changing-a-threshold-during-a-run">
 <h2>Changing a threshold during a run<a class="headerlink" href="#changing-a-threshold-during-a-run" title="Link to this heading">#</a></h2>
@@ -687,7 +692,8 @@ A plain function returning <code class="docutils literal notranslate"><span clas
 <span class="n">termination</span> <span class="o">=</span> <span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">2000</span><span class="p">),</span> <span class="n">my_condition</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>Wrap it explicitly with <code class="docutils literal notranslate"><span class="pre">TerminationCondition(func,</span> <span class="pre">name=...,</span> <span class="pre">doc=...)</span></code> to give it an explicit name or description, or when the construction configuration has to be exported.
+<p>The example reads every archived objective value, including infeasible rows; when the problem has constraints, <code class="docutils literal notranslate"><span class="pre">f.min()</span></code> is not the best feasible objective. Decide feasibility from the constraint definitions (or from <code class="docutils literal notranslate"><span class="pre">ctx.problem.constraints</span></code>) when writing a custom condition.
+Wrap it explicitly with <code class="docutils literal notranslate"><span class="pre">TerminationCondition(func,</span> <span class="pre">name=...,</span> <span class="pre">doc=...)</span></code> to give it an explicit name or description, or when the construction configuration has to be exported.
 A <code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code> subclass that declares its own <code class="docutils literal notranslate"><span class="pre">is_terminated(self,</span> <span class="pre">state)</span></code> decides through that method; the callable the wrapper holds is then not consulted. Rename that method, or wrap the function directly in <code class="docutils literal notranslate"><span class="pre">TerminationCondition(func)</span></code>, when the callable has to decide.
 <code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code> and <code class="docutils literal notranslate"><span class="pre">Termination</span></code> are components, so they reserve <code class="docutils literal notranslate"><span class="pre">rng</span></code>, <code class="docutils literal notranslate"><span class="pre">problem</span></code> and <code class="docutils literal notranslate"><span class="pre">pending</span></code> like every other component: a subclass keeps its own values under other names.</p>
 <p>Multiple conditions can be combined declaratively via operators.

@@ -43,6 +43,7 @@ The ordering rule prioritizes feasibility (feasibility-first {cite}`deb2000feasi
 If `ideal_point` is omitted (`None`), `sort_population` dynamically computes the ideal point from the population's feasible individuals.
 `compare`, which compares only two points, on the other hand, uses the minimum of those two points' objective values as a local approximation of the ideal point.
 These two computation methods may not fully agree.
+`sort_population` caches scores on the population under the full comparator criterion, including `direction`, `weights`, `eps_cv`, `eps_obj`, the decomposition object, and `ideal_point`; changing any of these on an unchanged population recomputes the order, and comparators with different criteria do not share entries.
 
 `weights` carries only non-negative magnitude, with the sign (minimize/maximize) expressed by `direction` — a role split corresponding to the `direction`/`weight` role split described in [Problem](problem.md).
 

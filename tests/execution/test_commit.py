@@ -3279,12 +3279,13 @@ def test_an_interrupt_at_the_value_call_boundary_is_undone() -> None:
     target = _node(runtime).second
     runtime.request(ReplaceComponent("strategy.first", Tuned()))
     target.pending.scale = 21.0
+    saved_trace = sys.gettrace()
 
     def tracer(frame: Any, event: str, arg: Any) -> Any:
         if event == "line" and frame.f_code is _CommitPoint._apply_values.__code__:
             line = linecache.getline(frame.f_code.co_filename, frame.f_lineno)
             if "self._user_call(" in line:
-                sys.settrace(None)
+                sys.settrace(saved_trace)
                 signal.raise_signal(signal.SIGINT)
         return tracer
 
@@ -3293,7 +3294,7 @@ def test_an_interrupt_at_the_value_call_boundary_is_undone() -> None:
         with pytest.raises(KeyboardInterrupt):
             runtime.step()
     finally:
-        sys.settrace(None)
+        sys.settrace(saved_trace)
     try:
         assert _node(runtime).first is original
         assert target.scale == 1.0
@@ -3411,12 +3412,13 @@ def test_an_interrupt_after_the_value_marker_is_after_the_change() -> None:
     target = _node(runtime).second
     runtime.request(ReplaceComponent("strategy.first", Tuned()))
     target.pending.scale = 21.0
+    saved_trace = sys.gettrace()
 
     def tracer(frame: Any, event: str, arg: Any) -> Any:
         if event == "line" and frame.f_code is _CommitPoint._user_call.__code__:
             line = linecache.getline(frame.f_code.co_filename, frame.f_lineno)
             if "result = fn()" in line and frame.f_locals.get("starts_value"):
-                sys.settrace(None)
+                sys.settrace(saved_trace)
                 signal.raise_signal(signal.SIGINT)
         return tracer
 
@@ -3425,7 +3427,7 @@ def test_an_interrupt_after_the_value_marker_is_after_the_change() -> None:
         with pytest.raises(KeyboardInterrupt):
             runtime.step()
     finally:
-        sys.settrace(None)
+        sys.settrace(saved_trace)
     try:
         assert target.scale == 1.0
         assert _node(runtime).first is not original

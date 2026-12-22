@@ -803,6 +803,7 @@ def test_a_sigint_between_publication_events_joins_the_failure_order() -> None:
     runtime.callbacks.register(PostEvaluationRequestEvent, fail_request)
     runtime.callbacks.register(GenerationEndEvent, lambda event: seen.append("end"))
     code = _Runtime._deliver_after_publication.__code__
+    saved_trace = sys.gettrace()
 
     def trace(frame: Any, event: str, arg: Any) -> Any:
         if (
@@ -811,7 +812,7 @@ def test_a_sigint_between_publication_events_joins_the_failure_order() -> None:
             and "plan" in seen
             and type(frame.f_locals.get("event")) is PostEvaluationRequestEvent
         ):
-            sys.settrace(None)
+            sys.settrace(saved_trace)
             signal.raise_signal(signal.SIGINT)
         return trace
 
@@ -820,7 +821,7 @@ def test_a_sigint_between_publication_events_joins_the_failure_order() -> None:
         with pytest.raises(ValueError) as info:
             runtime.step()
     finally:
-        sys.settrace(None)
+        sys.settrace(saved_trace)
         signal.signal(signal.SIGINT, saved)
         runtime.close()
 

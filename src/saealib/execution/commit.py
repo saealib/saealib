@@ -971,10 +971,6 @@ class _CommitPoint:
                     gc.enable()
         finally:
             runtime._commit = None
-        self._dispatch_after_publication(version)
-
-    def _dispatch_after_publication(self, version: bool) -> None:
-        """Deliver the commit point's request and configuration events."""
         self.runtime._deliver_after_publication(self._published_events(version))
 
     # ----------------------------------------------------------- consultation

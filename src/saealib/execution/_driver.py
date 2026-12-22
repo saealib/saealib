@@ -1265,31 +1265,26 @@ class _Runtime:
             Failure recorded before the first event, if any.
         """
         first = pending
-        iterator = iter(events)
-        while not (self._close_requested or self._closed):
-            try:
-                event = next(iterator)
-            except StopIteration:
-                break
-            except (Exception, KeyboardInterrupt) as error:
-                first = _keep_first_failure(first, error)
-                break
-            handlers = self.callbacks.handlers.get(type(event))
-            if not handlers:
-                continue
-            with self._callback_context():
-                for handler in list(handlers):
-                    if self._close_requested or self._closed:
-                        break
-                    try:
-                        handler(event)
-                    except (Exception, KeyboardInterrupt) as error:
-                        first = _keep_first_failure(first, error)
-        if self._close_requested or self._closed:
-            if first is not None:
-                raise first
+        try:
+            for event in events:
+                self._check_close()
+                handlers = self.callbacks.handlers.get(type(event))
+                if not handlers:
+                    continue
+                with self._callback_context():
+                    for handler in list(handlers):
+                        self._check_close()
+                        try:
+                            handler(event)
+                        except (Exception, KeyboardInterrupt) as error:
+                            first = _keep_first_failure(first, error)
+                        self._check_close()
             self._check_close()
-            return
+        except _CloseRequestedError:
+            if first is None:
+                raise
+        except (Exception, KeyboardInterrupt) as error:
+            first = _keep_first_failure(first, error)
         if first is not None:
             raise first
 
@@ -2126,13 +2121,8 @@ class _Optimization:
     def step(self) -> StepStatus:
         """Advance one trial of this optimization and publish what it finished."""
         if self._finished:
-            self._run._deliver_after_publication(
-                self._finish_events(self.finish_reason or "")
-            )
             return StepStatus.FINISHED
         try:
-            if self.step_index > 0:
-                self._run._deliver_after_publication(self._run_start_events())
             if self._trial is None:
                 self._resume_published_retries()
                 opened = self._open_trial()
@@ -2286,8 +2276,6 @@ class _Optimization:
     def _finish_events(self, reason: str) -> Iterator[Any]:
         """Yield the notifications of one finishing run in order."""
         if not self._owns_run:
-            return
-        if self._finished and not self._run._run_end_pending and self._run._started:
             return
         yield from self._run_start_events()
         self._mark_finished(reason)
@@ -3372,9 +3360,7 @@ class _Optimization:
             finish_reason=finish_reason,
         )
         children = self._commit_publication(publication)
-        self._dispatch_committed(
-            publication, children, self._run._take_commit_interrupt()
-        )
+        self._dispatch_committed(publication, children)
 
     def _prune_plans(self, step: int, finished: set[int]) -> None:
         """Drop the plans of published steps that owe nothing more."""
@@ -3880,9 +3866,7 @@ class _Optimization:
             self._defer_publication(publication)
             return
         children = self._commit_publication(publication)
-        self._dispatch_committed(
-            publication, children, self._run._take_commit_interrupt()
-        )
+        self._dispatch_committed(publication, children)
 
     def _prepare_history_publication(self, publication: _Publication) -> None:
         """Capture what a deferred publication records at the outer commit."""
@@ -4211,17 +4195,19 @@ class _Optimization:
         )
         yield from self._run._take_role_events()
         if self._owns_run and self._run._run_end_pending:
-            yield from self._finish_events(self.finish_reason or "")
+            yield from self._run_start_events()
+            yield from self._run_end_events()
+            yield from self._run._take_role_events()
 
     def _dispatch_committed(
         self,
         publication: _Publication,
         children: list[_Publication],
-        pending_error: BaseException | None = None,
     ) -> None:
         """Deliver the committed publication and its child publications."""
         self._run._deliver_after_publication(
-            self._committed_events(publication, children), pending_error
+            self._committed_events(publication, children),
+            self._run._take_commit_interrupt(),
         )
 
     def _show_publication(self, publication: _Publication) -> None:
@@ -4470,6 +4456,8 @@ class _Optimization:
         row_requests: tuple[tuple[Any, ...], ...] = (),
     ) -> StepStatus:
         """Mark the optimization finished with the cause it decided."""
+        if self._finished:
+            return StepStatus.FINISHED
         if self._owns_run:
             self._run._deliver_after_publication(self._finish_events(reason))
             return StepStatus.FINISHED

@@ -269,6 +269,23 @@ def _stream_states(runtime: _Runtime) -> dict[Any, Any]:
 # --------------------------------------------------------------- run bounds
 
 
+def test_delivery_skips_the_callback_context_without_subscribers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runtime = _make(Strategy(n=2))
+    runtime.callbacks.handlers.clear()
+    calls: list[int] = []
+    original = _Runtime._callback_context
+
+    def counted(self: _Runtime) -> Any:
+        calls.append(1)
+        return original(self)
+
+    monkeypatch.setattr(_Runtime, "_callback_context", counted)
+    assert _settle(runtime) is StepStatus.ADVANCED
+    assert calls == []
+
+
 def test_run_start_follows_the_step_zero_commit_and_initial_events(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

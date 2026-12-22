@@ -1,9 +1,9 @@
 """
 Tests for dda_non_dominated_sort: equivalence, canonical cases, dominator injection,
-large-M correctness, and speed guard (#89).
+large-M correctness, and work guard (#89).
 """
 
-import sys
+import tracemalloc
 from collections.abc import Callable
 from typing import Any
 
@@ -256,54 +256,66 @@ def test_dda_large_m_correctness():
 
 
 # ---------------------------------------------------------------------------
-# 5. WORK GUARD: vectorized non_dominated_sort executes far fewer Python lines
-#    than a pure-Python double-loop baseline at N=1000, n_obj=2.
+# 5. WORK GUARD: the two-objective path grows linearly, not with every pair.
 # ---------------------------------------------------------------------------
-def _python_lines(fn: Callable[[], Any]) -> int:
-    """Return the number of Python line events executed while running ``fn``."""
-    count = 0
+class _CountingPoints(np.ndarray):
+    """A point array that counts elements read through indexing."""
 
-    def trace(frame: Any, event: str, arg: Any) -> Any:
-        nonlocal count
-        if event == "line":
-            count += 1
-        return trace
+    reads = 0
 
-    previous = sys.gettrace()
-    sys.settrace(trace)
+    def __getitem__(self, key: Any) -> Any:
+        result = super().__getitem__(key)
+        type(self).reads += result.size if isinstance(result, np.ndarray) else 1
+        return result
+
+
+def _peak_temporary_bytes(fn: Callable[[], Any]) -> int:
+    """Return the peak traced memory above the baseline while running ``fn``."""
+    tracemalloc.start()
+    tracemalloc.reset_peak()
+    baseline = tracemalloc.get_traced_memory()[0]
     try:
         fn()
+        _, peak = tracemalloc.get_traced_memory()
     finally:
-        sys.settrace(previous)
-    return count
+        tracemalloc.stop()
+    return peak - baseline
 
 
-def test_vectorized_nds_uses_far_fewer_python_steps_than_pure_python():
-    """The vectorised sort executes at least 10x fewer Python lines than the loop guard.
+def test_two_objective_sort_work_grows_linearly_with_input(monkeypatch) -> None:
+    """The vectorised two-objective path avoids pairwise Python work and pair arrays."""
+    from saealib.comparators import nds
 
-    The baseline is the plain Python double loop for n_obj=2 at N=1000. Counting
-    Python line events keeps the comparison deterministic under machine load.
-    """
     rng = np.random.default_rng(0)
-    n, m = 1000, 2
-    f = rng.random((n, m))
-    rows = f.tolist()  # plain Python lists: no NumPy call overhead in the loop
+    small = rng.random((400, 2))
+    large = rng.random((800, 2))
 
-    def _pure_python_nds(pts):
-        n_pts = len(pts)
-        dom_count = [0] * n_pts
-        for i in range(n_pts):
-            ai0, ai1 = pts[i]
-            for j in range(n_pts):
-                if i != j:
-                    bj0, bj1 = pts[j]
-                    if ai0 <= bj0 and ai1 <= bj1 and (ai0 < bj0 or ai1 < bj1):
-                        dom_count[j] += 1
-        return dom_count
+    small_peak = _peak_temporary_bytes(lambda: non_dominated_sort(small))
+    large_peak = _peak_temporary_bytes(lambda: non_dominated_sort(large))
+    assert large_peak <= small_peak * 3, (
+        f"Expected near-linear temporary memory, "
+        f"got small={small_peak}, large={large_peak}"
+    )
 
-    vector_lines = _python_lines(lambda: non_dominated_sort(f))
-    pure_lines = _python_lines(lambda: _pure_python_nds(rows))
-    assert pure_lines >= vector_lines * 10, (
-        f"Expected >=10x fewer Python lines, "
-        f"got vector={vector_lines}, pure={pure_lines}"
+    original = nds._two_objective_ranks
+    calls = 0
+
+    def counted(values: np.ndarray, direction: np.ndarray | None) -> np.ndarray:
+        nonlocal calls
+        calls += 1
+        return original(values.view(_CountingPoints), direction)
+
+    monkeypatch.setattr(nds, "_two_objective_ranks", counted)
+
+    def reads(points: np.ndarray) -> int:
+        _CountingPoints.reads = 0
+        non_dominated_sort(points)
+        return _CountingPoints.reads
+
+    small_reads = reads(small)
+    large_reads = reads(large)
+    assert calls == 2
+    assert large_reads <= small_reads * 3, (
+        f"Expected near-linear indexing work, "
+        f"got small={small_reads}, large={large_reads}"
     )

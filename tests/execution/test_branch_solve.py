@@ -5,13 +5,13 @@ from __future__ import annotations
 import ast
 import gc
 import weakref
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.counting import CountingList, CountingSet
 from test_driver import Strategy
 
 from saealib import Problem, RandomInitializer, SerialEvaluator, max_fe, max_gen
@@ -1550,32 +1550,6 @@ def test_nested_template_optimizer_keeps_its_own_problem() -> None:
         runtime.close()
 
 
-class _CountingList(list[Any]):
-    """A list that counts the items read through iteration."""
-
-    def __init__(self, iterable: Any = ()) -> None:
-        super().__init__(iterable)
-        self.visits = 0
-
-    def __iter__(self) -> Iterator[Any]:
-        for item in list.__iter__(self):
-            self.visits += 1
-            yield item
-
-
-class _CountingSet(set[Any]):
-    """A set that counts the items read through iteration."""
-
-    def __init__(self, iterable: Any = ()) -> None:
-        super().__init__(iterable)
-        self.visits = 0
-
-    def __iter__(self) -> Iterator[Any]:
-        for item in set.__iter__(self):
-            self.visits += 1
-            yield item
-
-
 def test_many_short_branches_are_released_and_flat() -> None:
     inner = Optimizer(strategy=Strategy(n=1), initializer=None, termination=max_gen(0))
     weak_refs: list[Any] = []
@@ -1585,13 +1559,13 @@ def test_many_short_branches_are_released_and_flat() -> None:
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
             owner = runtime._tables.optimization
-            branches = _CountingList(owner._branches)
-            keys = _CountingSet(owner._used_keys)
+            branches = CountingList(owner._branches)
+            keys = CountingSet(owner._used_keys)
             owner._branches = branches
             owner._used_keys = keys
             for batch in range(10):
-                before_branches = branches.visits
-                before_keys = keys.visits
+                before_branches = branches.reads
+                before_keys = keys.reads
                 for offset in range(100):
                     run = strategy.branch(
                         strategy.inner,
@@ -1601,8 +1575,8 @@ def test_many_short_branches_are_released_and_flat() -> None:
                     )
                     weak_refs.append(weakref.ref(run))
                     run.step_once()
-                branch_visits.append(branches.visits - before_branches)
-                key_visits.append(keys.visits - before_keys)
+                branch_visits.append(branches.reads - before_branches)
+                key_visits.append(keys.reads - before_keys)
 
     runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
     try:

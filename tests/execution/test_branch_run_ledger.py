@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from collections import OrderedDict
-from collections.abc import Iterator
 from typing import Any
 
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.counting import CountingList
 from test_branch_solve import Caller, _drive, _problem, _run, _template
 from test_driver import ScriptedEvaluator, Strategy
 
@@ -760,19 +760,6 @@ class _FixedProbeStrategy(Strategy):
         return None
 
 
-class _CountingList(list[Any]):
-    """A list that counts the items read through iteration."""
-
-    def __init__(self, iterable: Any = ()) -> None:
-        super().__init__(iterable)
-        self.visits = 0
-
-    def __iter__(self) -> Iterator[Any]:
-        for item in list.__iter__(self):
-            self.visits += 1
-            yield item
-
-
 def test_long_inner_search_work_does_not_grow_with_steps() -> None:
     inner = Optimizer(
         strategy=_FixedProbeStrategy(n=1),
@@ -785,13 +772,13 @@ def test_long_inner_search_work_does_not_grow_with_steps() -> None:
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
-            records = _CountingList(runtime.ledger._records)
+            records = CountingList(runtime.ledger._records)
             runtime.ledger._records = records
             copied = strategy.branch(strategy.inner, key="long", problem=problem)
             while True:
-                before = records.visits
+                before = records.reads
                 status = copied.step_once()
-                visits.append(records.visits - before)
+                visits.append(records.reads - before)
                 if status is StepStatus.FINISHED:
                     break
             holder["observation"] = copied.observation

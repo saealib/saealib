@@ -54,7 +54,7 @@ Feasibility is decided by the constraint definitions, not by `eps_cv`: a solutio
 Passing a value as `eps_cv` emits a `DeprecationWarning` recommending constraint tolerances or `EpsilonConstraintHandler`.
 The value is set as the default handler's search-time relaxation and seeds the default comparator's `FeasibilityFirst` `eps_cv`.
 This widens the region the search treats as feasible, but does not change reported feasibility.
-Without it the default is `0.0`, which matches the constraint-based decision. Its concrete running value is `handler.feasibility_threshold`.
+Without it the default is `0.0`, which matches the constraint-based decision. The running search-side value is `comparator.constraint_rule.eps_cv`, which `EpsilonSchedule` updates; `handler.feasibility_threshold` stays on the handler.
 `eps_obj` likewise only seeds the default comparator; pass the tolerance to the comparator you pass to `Optimizer(problem, comparator=...)` instead.
 
 **`handler`**: The [ConstraintHandler](constraints.md) responsible for aggregating constraint violations and correcting the objective function.

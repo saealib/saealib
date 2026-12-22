@@ -12,7 +12,14 @@ from _algorithm_boundary import tell as algorithm_tell
 from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 
-from saealib import minimize
+from saealib import (
+    LHSInitializer,
+    Optimizer,
+    Penalty,
+    StochasticRanking,
+    max_fe,
+    minimize,
+)
 from saealib.algorithms.pymoo_algorithm import (
     PymooAlgorithm,
     _assign_objectives,
@@ -20,8 +27,13 @@ from saealib.algorithms.pymoo_algorithm import (
     _candidate_ids,
     _mirror_engine_population,
 )
-from saealib.comparators import NSGA2Comparator, SingleObjectiveComparator
+from saealib.comparators import (
+    FeasibilityFirst,
+    NSGA2Comparator,
+    SingleObjectiveComparator,
+)
 from saealib.exceptions import ConfigurationError
+from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
@@ -654,3 +666,76 @@ class TestPymooAlgorithmEndToEnd:
             verbose=False,
         )
         assert result.fe > 0
+
+
+class TestPymooConstraintRulesAndChannels:
+    def test_assign_objectives_sends_values_and_tier_with_eps_cv(self) -> None:
+        problem = _make_problem(constrained=True)
+        rows = _rows_with_true_values(
+            problem,
+            np.array([[0.2] + [0.0] * 4, [1.4] + [0.0] * 4]),
+            np.arange(2, dtype=np.int64),
+        )
+        rows.update_array("f", np.array([[3.0], [1.0]]))
+        rows.update_array("cv", np.array([0.1, 0.5]))
+        comparator = SingleObjectiveComparator(
+            direction=-1.0, constraint_rule=FeasibilityFirst(eps_cv=0.3)
+        )
+        engine = _EngineRows(2)
+        _assign_objectives(engine, rows, problem, comparator)
+        np.testing.assert_allclose(engine.get("F"), [[3.0], [1.0]])
+        np.testing.assert_allclose(engine.get("G"), [[0.0], [0.5]])
+
+    def test_assign_objectives_sends_penalty_values_and_zero_tier(self) -> None:
+        problem = _make_problem(constrained=True)
+        rows = _rows_with_true_values(
+            problem,
+            np.array([[0.2] + [0.0] * 4, [1.4] + [0.0] * 4]),
+            np.arange(2, dtype=np.int64),
+        )
+        rows.update_array("f", np.array([[1.0], [4.0]]))
+        rows.update_array("cv", np.array([0.5, 0.0]))
+        comparator = SingleObjectiveComparator(
+            direction=-1.0, constraint_rule=Penalty(10.0)
+        )
+        engine = _EngineRows(2)
+        _assign_objectives(engine, rows, problem, comparator)
+        np.testing.assert_allclose(engine.get("F"), [[6.0], [4.0]])
+        np.testing.assert_allclose(engine.get("G"), [[0.0], [0.0]])
+
+    def test_preparation_refuses_other_constraint_rules_and_names_them(self) -> None:
+        problem = _make_problem(constrained=True)
+        component = PymooAlgorithm(PymooGA(pop_size=4))
+        root = Optimizer(
+            problem,
+            strategy=DirectStrategy(n_offspring=4, algorithm=component),
+            comparator=SingleObjectiveComparator(
+                direction=-1.0,
+                constraint_rule=StochasticRanking(pf=0.5),
+            ),
+            initializer=LHSInitializer(4, 4),
+            termination=max_fe(4),
+        )
+        _, diagnostics = preparation_diagnostics(root, problem)
+        found = [
+            item
+            for item in diagnostics
+            if item.code == "pymoo_unsupported_constraint_rule"
+        ]
+        assert len(found) == 1
+        assert "StochasticRanking" in found[0].message
+        assert any(
+            "StochasticRanking" in message
+            for message in validate_preparation(root, problem)
+        )
+
+        accepted = Optimizer(
+            problem,
+            strategy=DirectStrategy(n_offspring=4, algorithm=component),
+            comparator=SingleObjectiveComparator(
+                direction=-1.0, constraint_rule=Penalty(5.0)
+            ),
+            initializer=LHSInitializer(4, 4),
+            termination=max_fe(4),
+        )
+        assert validate_preparation(accepted, problem) == []

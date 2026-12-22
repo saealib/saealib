@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import copy
 import random
+from contextlib import closing
 from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from _support.narrowing import random_state_tuple, root_strategy
 from pymoo.algorithms.moo.gde3 import GDE3
 from pymoo.algorithms.moo.nsga2 import NSGA2
@@ -37,6 +39,7 @@ from test_steady_state_runtime import _settle
 
 from saealib import (
     GA,
+    Penalty,
     PreSelectionStrategy,
     SequentialSelection,
     SerialEvaluator,
@@ -1662,3 +1665,84 @@ def test_pymoo_portable_checkpointing_refuses_initial_and_replacement() -> None:
         assert len(run.optimization.published.archive) == archive_rows
         assert list(run.optimization.published.population.schema) == columns
         assert run.ledger.charged == charged
+
+
+def test_penalty_run_mirrors_raw_values_not_penalized_channels() -> None:
+    from saealib.comparators import SingleObjectiveComparator
+
+    problem = _threshold_constrained_problem()
+    component = _pymoo(problem, PymooGA(pop_size=4))
+    root = DrivenOptimizer(
+        strategy=DirectStrategy(n_offspring=4, algorithm=component),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(2),
+        comparator=SingleObjectiveComparator(
+            direction=problem.direction, constraint_rule=Penalty(10.0)
+        ),
+    )
+    with closing(_runtime_configured(root, problem, SerialEvaluator(), seed=19)) as run:
+        assert _drive(run)[-1] is StepStatus.FINISHED
+        observation = run.optimization.observation
+        engine = component._working_engine
+        assert engine is not None
+        engine_pop = engine.pop
+        assert engine_pop is not None
+        engine_f = np.asarray(engine_pop.get("F"), dtype=float)
+        for collection in (observation.population, observation.archive):
+            x = np.asarray(collection.get_array("x"), dtype=float)
+            f = np.asarray(collection.get_array("f"), dtype=float)
+            g = np.asarray(collection.get_array("g"), dtype=float)
+            cv = np.asarray(collection.get_array("cv"), dtype=float)
+            expected_f = np.asarray([problem.func(row) for row in x]).reshape(-1, 1)
+            expected_g = np.asarray(
+                [problem.evaluate_constraints(row)[0] for row in x], dtype=float
+            )
+            expected_cv = np.asarray(
+                [
+                    sum_violation(problem.constraints, row, row_g)
+                    for row, row_g in zip(x, expected_g, strict=True)
+                ],
+                dtype=float,
+            )
+            np.testing.assert_allclose(f, expected_f, rtol=1e-12, atol=1e-12)
+            np.testing.assert_allclose(g, expected_g, rtol=1e-12, atol=1e-12)
+            np.testing.assert_allclose(cv, expected_cv, rtol=1e-12, atol=1e-12)
+        assert not np.allclose(
+            engine_f,
+            -problem.direction
+            * np.asarray(observation.population.get_array("f"), dtype=float),
+        ) or np.all(
+            np.asarray(observation.population.get_array("cv"), dtype=float) == 0.0
+        )
+
+
+def test_pymoo_refuses_constraint_rule_or_parameter_change_at_commit() -> None:
+    problem = _threshold_constrained_problem()
+    component = _pymoo(problem, PymooGA(pop_size=4))
+    root = DrivenOptimizer(
+        strategy=DirectStrategy(n_offspring=4, algorithm=component),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(4),
+    )
+    with closing(
+        _runtime_configured(
+            root, problem, SerialEvaluator(), seed=7, on_rejection="stop"
+        )
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        rule = run.optimization.root.comparator.constraint_rule
+        rule_position = run.tree.position_of(rule)
+        version = run.configuration_version
+        published = run.optimization.published
+        run.request(SetParameter(rule_position, "eps_cv", 0.25))
+        with pytest.raises(ReplacementRejectedError) as raised:
+            run.step()
+        assert raised.value.diagnostics[0].code == "pymoo_constraint_rule_locked"
+        assert run.configuration_version == version
+        assert run.optimization.published is published
+        run.request(ReplaceComponent(rule_position, Penalty(5.0)))
+        with pytest.raises(ReplacementRejectedError) as raised:
+            run.step()
+        assert raised.value.diagnostics[0].code == "pymoo_constraint_rule_locked"
+        assert run.configuration_version == version
+        assert rule.eps_cv == pytest.approx(0.0)

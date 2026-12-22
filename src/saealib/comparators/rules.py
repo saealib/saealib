@@ -43,8 +43,32 @@ def _active_comparator() -> Comparator | None:
     return _ACTIVE_COMPARATOR.get()
 
 
+class _IdentityKey:
+    """Hashable key that compares a part by object identity and holds it alive."""
+
+    __slots__ = ("_value",)
+
+    def __init__(self, value: Any) -> None:
+        self._value = value
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _IdentityKey) and self._value is other._value
+
+    def __hash__(self) -> int:
+        return id(self._value)
+
+
+def _key_part(value: Any) -> Any:
+    """Return ``value`` when hashable, else an identity key holding it."""
+    try:
+        hash(value)
+    except TypeError:
+        return _IdentityKey(value)
+    return value
+
+
 def _value_key(value: Any) -> Any:
-    """Return a hashable value-based key for a rule parameter."""
+    """Return a hashable value-based key for a component attribute."""
     if value is None or isinstance(value, (bool, int, float, str, bytes)):
         return (type(value).__name__, value)
     if isinstance(value, np.ndarray):
@@ -63,17 +87,38 @@ def _value_key(value: Any) -> Any:
         )
     if isinstance(value, (list, tuple)):
         return (type(value).__name__, tuple(_value_key(item) for item in value))
+    if isinstance(value, (set, frozenset)):
+        return (
+            type(value).__name__,
+            tuple(sorted((_value_key(item) for item in value), key=repr)),
+        )
+    if isinstance(value, ConstraintRule):
+        return ("constraint_rule", value._criterion_key())
+    criterion_key = getattr(value, "_criterion_key", None)
+    if callable(criterion_key) and not isinstance(value, type):
+        try:
+            part = criterion_key()
+        except Exception:
+            part = None
+        if isinstance(part, tuple):
+            return (
+                type(value).__name__,
+                _key_part(value),
+                _value_key(part),
+            )
     if isinstance(value, Component):
-        return ("component", type(value).__name__, id(value))
+        return ("component", type(value).__name__, _key_part(value))
     try:
         hash(value)
     except TypeError:
-        return ("object", type(value).__name__, id(value))
+        return ("object", type(value).__name__, _IdentityKey(value))
     return (type(value).__name__, value)
 
 
 class ConstraintRule(Component):
     """Decide which rows come first and by which values they are compared."""
+
+    _always_apply_parameter_writes: bool = True
 
     @abstractmethod
     def apply(self, population: Population) -> tuple[np.ndarray, np.ndarray]:
@@ -119,12 +164,26 @@ class ConstraintRule(Component):
 
     def _criterion_key(self) -> tuple:
         """Return a hashable key of everything that affects this rule's result."""
+        kind = type(self)
+        if kind is FeasibilityFirst:
+            return (kind.__name__, float(getattr(self, "eps_cv")))
+        if kind is Penalty:
+            return (kind.__name__, float(getattr(self, "weight")))
+        if kind is StochasticRanking:
+            return (
+                kind.__name__,
+                float(getattr(self, "pf")),
+                getattr(self, "seed", None),
+            )
         parameters = []
         for name, value in sorted(self.__dict__.items()):
-            if name.startswith("__") or name == "_written_parameters":
+            if name.startswith("__") or name in {
+                "_written_parameters",
+                "_standalone_rng_state",
+            }:
                 continue
             parameters.append((name, _value_key(value)))
-        return (type(self).__name__, tuple(parameters))
+        return (kind.__name__, tuple(parameters))
 
     def set_params(self, /, **changes: Any) -> None:
         """Apply declared changes and remember the names written."""
@@ -133,6 +192,50 @@ class ConstraintRule(Component):
         added = tuple(name for name in changes if name not in recorded)
         if added:
             self.__dict__["_written_parameters"] = (*recorded, *added)
+
+    def _standalone_generator(self) -> np.random.Generator:
+        """Return the generator an unbound direct or result call draws from."""
+        seed = getattr(self, "seed", None)
+        state = self.__dict__.get("_standalone_rng_state")
+        if state is not None and state[0] == seed:
+            return state[1]
+        from saealib.execution._random_streams import _standalone_generator
+
+        generator = _standalone_generator(seed)
+        self.__dict__["_standalone_rng_state"] = (seed, generator)
+        return generator
+
+
+@contextmanager
+def _rule_binding(
+    rule: ConstraintRule, direction: Any, n_obj: int, problem: Any = None
+) -> Generator[None]:
+    """Bind an unbound rule to a standalone generator for one direct call."""
+    from types import SimpleNamespace
+
+    from saealib.component._bindings import _binding_of, _BindingStore
+
+    if _binding_of(rule) is not None:
+        yield
+        return
+    store = _BindingStore()
+    bound_problem = problem
+    if bound_problem is None:
+        bound_problem = SimpleNamespace(
+            direction=np.full(n_obj, -1.0) if direction is None else direction,
+            n_obj=n_obj,
+            constraints=(),
+        )
+    try:
+        store.bind(
+            rule,
+            position=None,
+            rng=rule._standalone_generator(),
+            problem=bound_problem,
+        )
+        yield
+    finally:
+        store.close()
 
 
 @runtime_parameters("eps_cv")
@@ -154,9 +257,6 @@ class FeasibilityFirst(ConstraintRule):
         f = population.get_array("f")
         return np.where(cv > self.eps_cv, cv, 0.0), f
 
-    def _criterion_key(self) -> tuple:
-        return (type(self).__name__, float(self.eps_cv))
-
 
 def _rule_direction(rule: ConstraintRule, columns: int) -> np.ndarray:
     """Return the problem direction for ``columns`` objective values."""
@@ -165,10 +265,7 @@ def _rule_direction(rule: ConstraintRule, columns: int) -> np.ndarray:
         getattr(comparator, "direction", None) if comparator is not None else None
     )
     if direction is None:
-        try:
-            direction = rule.problem.direction
-        except Exception:
-            direction = None
+        direction = rule.problem.direction
     if direction is None:
         return np.full(columns, -1.0, dtype=float)
     return np.asarray(direction, dtype=float)
@@ -197,9 +294,6 @@ class Penalty(ConstraintRule):
         values = f - self.weight * cv[:, None] * direction
         return np.zeros(len(cv), dtype=float), values
 
-    def _criterion_key(self) -> tuple:
-        return (type(self).__name__, float(self.weight))
-
 
 @runtime_parameters("pf")
 class StochasticRanking(ConstraintRule):
@@ -208,20 +302,26 @@ class StochasticRanking(ConstraintRule):
     Runs Runarsson and Yao's adjacent-swap ranking: two feasible rows are
     always compared by objective value; otherwise the pair is compared by
     objective value with probability ``pf`` and by violation with the remaining
-    probability.  The resulting rank of each row is its tier.
+    probability.  The resulting rank of each row is its tier.  Each application
+    takes time proportional to the square of the number of rows (O(n**2)).
 
     Parameters
     ----------
     pf : float, optional
         Probability in ``[0, 1]`` of using objective values for a pair with an
         infeasible row.
+    seed : int or None, optional
+        Seed for the generator used when the rule is called directly or by
+        ``Result`` without a bound run.  A bound run uses the run's stream.
     """
 
-    def __init__(self, pf: float = 0.45) -> None:
+    def __init__(self, pf: float = 0.45, *, seed: int | None = None) -> None:
         pf_value = float(pf)
         if not 0.0 <= pf_value <= 1.0:
             raise ConfigurationError("StochasticRanking pf must be in [0, 1]")
         self.pf = pf_value
+        if seed is not None:
+            self.seed = seed
 
     def apply(self, population: Population) -> tuple[np.ndarray, np.ndarray]:
         """Return final stochastic ranks as tiers and objective values."""
@@ -248,6 +348,3 @@ class StochasticRanking(ConstraintRule):
         tier = np.empty(n, dtype=float)
         tier[order] = np.arange(n, dtype=float)
         return tier, f
-
-    def _criterion_key(self) -> tuple:
-        return (type(self).__name__, float(self.pf))

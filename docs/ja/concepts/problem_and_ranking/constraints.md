@@ -37,7 +37,7 @@ Generation end -> [on_generation_end(gen, population)]
 組み込み3種のハンドラはいずれもこのフックをオーバーライドしていないため、現状は将来の拡張点として空いています。
 
 **`feasibility_threshold`**（プロパティ）：既定`0.0`。
-この値は探索中の緩和です。非推奨の`Problem(eps_cv=...)`がある間は既定の`FeasibilityFirst`規則の初期値になり、実行中の値は`EpsilonSchedule`が`comparator.constraint_rule.eps_cv`へ書きます。報告される実行可能性を決めることはありません。
+この値はハンドラ自身のもので、comparatorには届きません。探索中の緩和は`comparator.constraint_rule.eps_cv`です。非推奨の`Problem(eps_cv=...)`が既定の`FeasibilityFirst`規則の初期値になり、実行中の値は`EpsilonSchedule`が書きます。どちらも報告される実行可能性を決めることはありません。
 
 **`on_generation_end(gen, population)`**：世代の終わりに呼ばれます。
 既定はno-opで、`EpsilonConstraintHandler`のようにε値を世代ごとに更新する内部状態を持つハンドラが使います。
@@ -57,7 +57,7 @@ Historyの`summary`にある`feasible_ratio`と`min_cv`は、`state.population`�
 `Problem(cv_aggregator=...)`に`cv_aggregator(constraints, x, g) -> float`というcallable（通常の関数も可）を渡すと置き換えられます。`cv_aggregator`を渡さない場合、ハンドラの`compute_cv`が`cv`を供給します。
 
 `EpsilonConstraintHandler`は集約契約に対する探索側の例外です。その式（等式は`|h(x)|`、不等式は`max(0, g(x) - threshold) ** 2`）は、等式の残差が厳密に0のときだけ0になるため、制約の許容幅より厳しくなります。
-この式はε制約法のために維持され、その緩和は`feasibility_threshold`を通じてcomparatorに届きます。報告される実行可能性は常に上記の制約定義から決まります。
+この式はε制約法のために維持され、ハンドラの`feasibility_threshold`はハンドラに留まってcomparatorには届きません。報告される実行可能性は常に上記の制約定義から決まります。
 
 ## 組み込みハンドラがオーバーライドするフック
 
@@ -211,15 +211,16 @@ class AugmentedLagrangian(ConstraintRule):
 
 
 class UpdateMultipliers(Controller):
-    def __init__(self, every=5):
+    def __init__(self, every=1):
         self.every = every
 
     def decide(self, state):
         if state.gen == 0 or state.gen % self.every:
             return ()
         rule = state.tree[Position.parse("comparator.constraint_rule")]
-        best = int(np.argmin(state.archive.get_array("f")[:, 0]))
-        g = np.asarray(state.archive.get_array("g")[best], dtype=float)
+        archive = state.archive.extract(np.arange(len(state.archive)))
+        best = int(state.comparator.sort_population(archive)[0])
+        g = np.asarray(archive.get_array("g")[best], dtype=float)
         thresholds = np.array([c.threshold for c in state.problem.constraints])
         lam = np.maximum(0.0, rule.lam + rule.mu * (g - thresholds))
         return (SetParameter("comparator.constraint_rule", "lam", lam),)
@@ -232,8 +233,8 @@ optimizer = Optimizer(
         direction=-1.0,
         constraint_rule=AugmentedLagrangian([0.0]),
     ),
-    initializer=LHSInitializer(12, 8),
-    termination=max_fe(20),
+    initializer=LHSInitializer(20, 20),
+    termination=max_fe(400),
 )
 runtime = optimizer.create_runtime(seed=0)
 runtime.add_controller(UpdateMultipliers(every=1))

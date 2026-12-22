@@ -35,7 +35,7 @@ The default is the identity function (no transformation) — this is where you'd
 None of the three built-in handlers override this hook, so it's currently left open as a future extension point.
 
 **`feasibility_threshold`** (property): Defaults to `0.0`.
-This value is a search-time relaxation; `Problem(eps_cv=...)` seeds the default `FeasibilityFirst` rule from it while that deprecated argument lasts, and `EpsilonSchedule` writes the running relaxation to `comparator.constraint_rule.eps_cv`. It never decides reported feasibility.
+This value belongs to the handler and does not reach the comparator. The search-time relaxation is `comparator.constraint_rule.eps_cv`: the deprecated `Problem(eps_cv=...)` seeds it on the default `FeasibilityFirst` rule, and `EpsilonSchedule` writes the running value. Neither decides reported feasibility.
 
 **`on_generation_end(gen, population)`**: Called at the end of a generation.
 The default is a no-op; used by handlers with internal state that updates an ε value per generation, such as `EpsilonConstraintHandler`.
@@ -55,7 +55,7 @@ The default aggregation is `sum_violation`, the sum of the per-constraint violat
 `Problem(cv_aggregator=...)` replaces it with any callable `cv_aggregator(constraints, x, g) -> float`, including a plain function; without `cv_aggregator`, a handler's `compute_cv` supplies `cv`.
 
 `EpsilonConstraintHandler` is a search-side exception to the aggregation contract: its formula (`|h(x)|` for equalities, `max(0, g(x) - threshold) ** 2` for inequalities) reaches zero only when an equality residual is exactly zero, which is stricter than the constraint tolerance.
-That formula is kept for the ε-constrained method, and its relaxation reaches the comparator through `feasibility_threshold`; reported feasibility always comes from the constraint definitions above.
+That formula is kept for the ε-constrained method; the handler's `feasibility_threshold` stays on the handler and does not reach the comparator. Reported feasibility always comes from the constraint definitions above.
 
 ## Hooks overridden by the built-in handlers
 
@@ -217,15 +217,16 @@ class AugmentedLagrangian(ConstraintRule):
 
 
 class UpdateMultipliers(Controller):
-    def __init__(self, every=5):
+    def __init__(self, every=1):
         self.every = every
 
     def decide(self, state):
         if state.gen == 0 or state.gen % self.every:
             return ()
         rule = state.tree[Position.parse("comparator.constraint_rule")]
-        best = int(np.argmin(state.archive.get_array("f")[:, 0]))
-        g = np.asarray(state.archive.get_array("g")[best], dtype=float)
+        archive = state.archive.extract(np.arange(len(state.archive)))
+        best = int(state.comparator.sort_population(archive)[0])
+        g = np.asarray(archive.get_array("g")[best], dtype=float)
         thresholds = np.array([c.threshold for c in state.problem.constraints])
         lam = np.maximum(0.0, rule.lam + rule.mu * (g - thresholds))
         return (SetParameter("comparator.constraint_rule", "lam", lam),)
@@ -238,8 +239,8 @@ optimizer = Optimizer(
         direction=-1.0,
         constraint_rule=AugmentedLagrangian([0.0]),
     ),
-    initializer=LHSInitializer(12, 8),
-    termination=max_fe(20),
+    initializer=LHSInitializer(20, 20),
+    termination=max_fe(400),
 )
 runtime = optimizer.create_runtime(seed=0)
 runtime.add_controller(UpdateMultipliers(every=1))

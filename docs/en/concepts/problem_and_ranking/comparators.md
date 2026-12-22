@@ -42,11 +42,11 @@ During a run every component reads the active comparator through `state.comparat
 A comparator passed to `Problem` emits a `DeprecationWarning` and is adopted as an explicit optimizer comparator; `eps_obj` only seeds the default comparator's tolerance.
 A `Problem` still exposes the default comparator it derives from its objective count, while the run uses the comparator resolved for its Optimizer.
 
-Islands each keep their own comparator: the default is created per `Optimizer`, so two islands do not share one. A comparator instance passed to the `comparator` argument of several Optimizers stays shared deliberately, and because the runtime writes the handler threshold into that instance, sharing one across islands with different handlers is not recommended.
+Islands each keep their own comparator: the default is created per `Optimizer`, so two islands do not share one. A comparator instance passed to the `comparator` argument of several Optimizers stays shared deliberately, including its constraint rule, so sharing one across islands with different constraint rules is not recommended.
 
 ## Comparator's role
 
-`Comparator` implements `sort_population` and `compare_population` in the base class by applying its `constraint_rule` child once per population, caching the `(tier, values)` result, then ordering each tier with `order` and comparing rows of one tier with `compare`.
+`Comparator` implements `sort_population` and `compare_population` in the base class by applying its `constraint_rule` child once per population, caching one ranking object holding the tier, values, and each tier's rows, group, and order, then ordering each tier with `order` and comparing rows of one tier with `compare`. Sorting and pairwise comparison read the same cached ranking, so they agree even when `order` draws random numbers.
 
 - **`__init__(weights, eps_obj, direction=None, constraint_rule=None)`**: holds `weights`/`eps_obj`/`direction` and the rule; omitting `constraint_rule` creates `FeasibilityFirst()`
 - **`sort_population(population) -> np.ndarray`**: returns the whole population from best to worst
@@ -54,7 +54,7 @@ Islands each keep their own comparator: the default is created per `Optimizer`, 
 - **`order(group) -> np.ndarray`**: returns the rows of one-tier `group` from best to worst; `group.f` holds the values from the rule
 - **`compare(group, idx_a, idx_b) -> int`**: compares two rows within one tier; the default uses their positions in `order`
 
-A one-row tier does not call `order`. Columns declared by `get_required_attrs` that are computed on a group are written back to the ranked population. A custom comparator that only implements `order` works with every rule; a custom rule only needs `apply(population)` returning `(tier, values)`, with any columns after the first `n_obj` smaller-better.
+A one-row tier does not call `order`. A custom comparator that only implements `order` works with every rule; a custom rule only needs `apply(population)` returning `(tier, values)`, with any columns after the first `n_obj` smaller-better. The base cache key includes the comparator's own attributes and its constraint rule, so changing an attribute such as `self.k` gives a new ranking without overriding `_criterion_key`. Extra value columns after the objectives are refused by default; a custom comparator whose `order` or `compare` uses them sets the class attribute `accepts_extra_values = True`.
 
 Having `__init__` be an abstract method is different from other components.
 Subclasses implementing a custom `Comparator` must always call `super().__init__(weights, eps_obj, direction=..., constraint_rule=...)`.
@@ -89,21 +89,21 @@ A `Comparator` that derives its full ranking from the population currently being
 This class is the sole exception where the passed `direction` is used directly as the scalarization weights (`score = f @ direction`).
 Not just the sign but also the magnitude functions as a weight, which is a treatment specific to this class, different from the general role split described in [Problem](problem.md) where "`direction` is sign only, and weight magnitude is a separate concept."
 
-The relaxation tolerance `eps_cv` belongs to the constraint rule: `FeasibilityFirst(eps_cv=0.0)` defaults to `0.0`, so `cv == 0` marks a feasible solution. `EpsilonSchedule` writes `comparator.constraint_rule.eps_cv` at every commit point, and that rule must declare `eps_cv`. `Problem(eps_cv=...)` still seeds the default rule until it is removed. A rule decides the tiers and values, so changing its parameters changes the comparator's cache key.
+The relaxation tolerance `eps_cv` belongs to the constraint rule: `FeasibilityFirst(eps_cv=0.0)` defaults to `0.0`, so `cv == 0` marks a feasible solution. `EpsilonSchedule` writes `comparator.constraint_rule.eps_cv` at every commit point, and that rule must declare `eps_cv`. The deprecated `Problem(eps_cv=...)` seeds the default rule's `eps_cv`. A rule decides the tiers and values, so changing its parameters changes the comparator's cache key.
 
 `ParetoComparator(direction=None, *, eps_obj=1e-6, sorter=non_dominated_sort, dominator=None, constraint_rule=None)` ranks the population by dominance relation alone inside each rule tier.
 It's the common base of `NSGA2Comparator`/`HypervolumeComparator`/`NSGA3Comparator`/`RNSGA2Comparator`/`EpsilonDominanceComparator`, and can also be used standalone as a concrete class.
 The `dominator` argument injects a [Dominator](dominance.md) and the `sorter` argument injects a [NonDominatedSorter](nondominated_sorting.md) — independent swap points from each other.
 
 `NSGA2Comparator` adds secondary ranking by crowding distance on top of `ParetoComparator`.
-The sort result is stored in `Population`'s cache (`get_cache`/`set_cache`) under the comparator's full ordering criterion and reused within the generation until the population or criterion changes.
+The ranking is stored as one object in `Population`'s cache (`get_cache`/`set_cache`) under the comparator's full ordering criterion and reused within the generation until the population or criterion changes.
 
 ### Population-relative Comparators
 
 `SPEA2Comparator` and `HypervolumeComparator` compute their ordering from the entire tier group, so `order(group)` and `compare(group, idx_a, idx_b)` use the group passed to them.
-A value-only comparison of two isolated objective/cv tuples is not part of the API; callers that need a pairwise decision (PSO's pbest update, `PairwiseComparisonSet`, `ReferencePointComparisonSet`) place the two rows in one population and call `compare_population()`.
+A value-only comparison of two isolated objective/cv tuples is not part of the API; callers that need pairwise decisions put the rows in one population and call `compare_population()`. PSO compares the new particle rows followed by the personal bests, `PairwiseComparisonSet` compares source rows themselves, and `ReferencePointComparisonSet` combines source rows followed by reference rows, so the rule is applied once per set.
 
-`SPEA2Comparator` uses the `get_required_attrs`/`prepare_population` pair described above: `get_required_attrs` declares a persistent `spea2_fitness` attribute, and `prepare_population` recomputes $S(i)$/$R(i)$/$D(i)$/$F(i)$ per tier and writes it there.
+`SPEA2Comparator` uses the `get_required_attrs`/`prepare_population` pair described above: `get_required_attrs` declares a persistent `spea2_fitness` attribute, and `prepare_population` computes $S(i)$/$R(i)$/$D(i)$/$F(i)$ from each tier's values, writes it there, and keeps the ranking valid.
 Environmental selection (`TruncationSelection` calling `rank_population`) recomputes fitness fresh over the merged pool; surviving rows carry their fitness so `compare_population()` during the next generation's mating selection reuses the persisted values.
 
 `HypervolumeComparator`'s HV computation performs O(N) leave-one-out evaluations per front.

@@ -736,8 +736,14 @@ def test_pairwise_streams_draw_own_streams_and_roll_back_on_retry() -> None:
         rng = np.random.default_rng()
         rng.bit_generator.state = pre_training
         pairs = _pairs(rng, len(archive), 3)
-        exp_x, exp_y = _pair_rows(
-            archive.x, archive.f, archive.get_array("cv"), comparator, pairs
+        exp_x = np.stack(
+            [np.concatenate([archive.x[i], archive.x[j]]) for i, j in pairs]
+        )
+        exp_y = np.array(
+            [
+                1.0 if comparator.compare_population(archive, i, j) <= 0 else 0.0
+                for i, j in pairs
+            ]
         )
         _arr(events[0][1], exp_x)
         _arr(events[0][2], exp_y)
@@ -884,66 +890,27 @@ def _make_ts(name: str):
     return _TRAINING_SET_FACTORIES[name]()
 
 
-def _compare_rows(first_src, first_index, second_src, second_index, comparator):
-    from saealib.population import Population
-
-    attrs = list(first_src.schema.values())
-    data = {}
-    for attr in attrs:
-        name = attr.name
-        if name == "id":
-            first_id = max(int(first_src.get_array(name)[first_index]), 0)
-            second_id = max(int(second_src.get_array(name)[second_index]), 0)
-            data[name] = np.array([first_id, second_id], dtype=np.int64)
-            continue
-        if name not in second_src.schema:
-            continue
-        a = np.asarray(first_src.get_array(name)[first_index])
-        b = np.asarray(second_src.get_array(name)[second_index])
-        if a.shape != b.shape:
-            continue
-        data[name] = np.stack([a, b])
-    pair = Population(attrs, 2, space=getattr(first_src, "space", None))
-    pair._extend_internal(data, preserve_ids=True, allow_duplicate_ids=True)
-    return comparator.compare_population(pair, 0, 1)
-
-
-def _pair_rows(x, f, cv, comparator, pairs):
-    from saealib.population import Population
-
-    f_arr = np.asarray(f, dtype=float).reshape(len(x), -1)
-    cv_values = np.broadcast_to(np.asarray(cv, dtype=float), (len(x),))
-    attrs = [
-        PopulationAttribute("f", float, (f_arr.shape[1],), default=np.nan),
-        PopulationAttribute("g", float, (0,), default=0.0),
-        PopulationAttribute("cv", float, (), default=0.0),
+def _exp_pair(px, population, comparator):
+    pairs = [
+        (i, j) for i in range(len(population)) for j in range(i + 1, len(population))
     ]
-    labels = []
-    for i, j in pairs:
-        pair = Population(attrs, 2)
-        pair._extend_internal(
-            {
-                "f": np.asarray([f_arr[i], f_arr[j]], dtype=float),
-                "g": np.zeros((2, 0)),
-                "cv": np.array([cv_values[i], cv_values[j]], dtype=float),
-            },
-            preserve_ids=True,
-        )
-        labels.append(1.0 if comparator.compare_population(pair, 0, 1) <= 0 else 0.0)
-    train_x = np.stack([np.concatenate([x[i], x[j]]) for i, j in pairs])
+    labels = [
+        1.0 if comparator.compare_population(population, i, j) <= 0 else 0.0
+        for i, j in pairs
+    ]
+    train_x = np.stack([np.concatenate([px[i], px[j]]) for i, j in pairs])
     return train_x, np.asarray(labels)
 
 
-def _exp_pair(x, f, comparator, cv=0.0):
-    pairs = [(i, j) for i in range(len(x)) for j in range(i + 1, len(x))]
-    return _pair_rows(x, f, cv, comparator, pairs)
-
-
 def _exp_ref(train_x, archive, population, comparator):
-    best = int(np.argmin(population.f[:, 0]))
+    from saealib.surrogate.training_set import _combined_population
+
+    combined = _combined_population(archive, population)
+    order = comparator.sort_population(combined)
+    reference = next(int(row) for row in order if int(row) >= len(archive))
     labels = np.array(
         [
-            1.0 if _compare_rows(archive, i, population, best, comparator) <= 0 else 0.0
+            1.0 if comparator.compare_population(combined, i, reference) <= 0 else 0.0
             for i in range(len(archive))
         ]
     )
@@ -973,7 +940,7 @@ def _check_data(name, data, archive, population, comparator, cx, ax, px, encoded
         labels = np.repeat(np.arange(2, -1, -1), n // 3)
         exp = (px[order], np.concatenate([labels, np.zeros(n - len(labels))]))
     elif name == "pairwise":
-        exp = _exp_pair(px, population.f, comparator, cv=population.get_array("cv"))
+        exp = _exp_pair(px, population, comparator)
     else:
         exp = _exp_ref(ax, archive, population, comparator)
     _arr(data.train_x, exp[0])

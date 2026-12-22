@@ -40,8 +40,14 @@ def test_the_augmented_lagrangian_controller_example_runs(language: str) -> None
     path = _DOCS / language / "concepts" / "problem_and_ranking" / "constraints.md"
     namespace = _run(_example_block(path, "class AugmentedLagrangian"), str(path))
     runtime: Any = namespace["runtime"]
+    state: Any = namespace["state"]
     rule = runtime.optimizer.comparator.constraint_rule
-    assert bool((rule.lam > 0).any())
+    assert float(rule.lam[0]) == pytest.approx(1.0, abs=0.05)
+    archive = state.archive
+    feasible = archive.get_array("g").reshape(-1) <= 0.0
+    assert feasible.any()
+    best_f = float(archive.get_array("f").reshape(-1)[feasible].min())
+    assert best_f == pytest.approx(0.5, abs=0.05)
 
 
 @pytest.mark.parametrize("language", ["en", "ja"])

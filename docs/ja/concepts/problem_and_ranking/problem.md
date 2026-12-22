@@ -38,7 +38,7 @@ Problem(
 `eps_cv`に値を渡すと`DeprecationWarning`が出て、制約の許容幅または`EpsilonConstraintHandler`を使うよう案内されます。
 渡された値は既定のハンドラの探索側の緩和として設定され、既定のcomparatorが持つ`FeasibilityFirst`の`eps_cv`の初期値になります。
 探索が実行可能とみなす範囲は広がりますが、報告される実行可能性は変わりません。
-省略時の既定は`0.0`で、制約による判定と一致します。実際に使われる緩和値は`handler.feasibility_threshold`です。
+省略時の既定は`0.0`で、制約による判定と一致します。実行中の探索側の緩和値は`comparator.constraint_rule.eps_cv`で、`EpsilonSchedule`が更新します。`handler.feasibility_threshold`はハンドラに留まります。
 `eps_obj`も既定のcomparatorの許容誤差を決めるだけで、ここに値を渡すと`DeprecationWarning`が出ます。許容誤差は`Optimizer(problem, comparator=...)`に渡すcomparatorに渡してください。
 
 **`cv_aggregator`**：`cv_aggregator(constraints, x, g) -> float`というcallableで、`cv`を計算して`handler.compute_cv`を置き換えます。通常の関数も使えます。

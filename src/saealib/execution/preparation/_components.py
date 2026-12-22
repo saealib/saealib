@@ -350,6 +350,46 @@ def _constraint_handler_diagnostics(problem: object) -> tuple[Diagnostic, ...]:
     )
 
 
+def _pymoo_constraint_rule_diagnostics(
+    part: _OptimizationPart,
+) -> tuple[Diagnostic, ...]:
+    """Refuse a constraint rule a pymoo algorithm cannot rank with."""
+    from saealib.algorithms.pymoo_algorithm import (
+        PymooAlgorithm,
+        _pymoo_rule_error,
+        _pymoo_rule_supported,
+    )
+
+    if not any(
+        isinstance(part.tree[position], PymooAlgorithm) for position in part.positions
+    ):
+        return ()
+    comparator_position = part.root.child_attribute("comparator")
+    comparator = part.tree.get(comparator_position)
+    if comparator is None:
+        return ()
+    rule = getattr(comparator, "constraint_rule", None)
+    if _pymoo_rule_supported(rule):
+        return ()
+    if rule is None:
+        path = comparator_position
+    else:
+        try:
+            path = part.tree.position_of(rule)
+        except KeyError:
+            path = comparator_position
+    error = _pymoo_rule_error(rule)
+    return (
+        Diagnostic(
+            severity=Severity.ERROR,
+            code="pymoo_unsupported_constraint_rule",
+            message=str(error),
+            path=path,
+            resolutions=("Use FeasibilityFirst or Penalty for a PymooAlgorithm run.",),
+        ),
+    )
+
+
 def _component_checks(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
     """Return the slot checks of one optimization part."""
     return (
@@ -364,6 +404,7 @@ def _problem_component_checks(
     """Return the problem-dependent component checks of one optimization part."""
     return (
         *_comparator_diagnostics(part, problem),
+        *_pymoo_constraint_rule_diagnostics(part),
         *_acquisition_diagnostics(part, problem),
         *_constraint_handler_diagnostics(problem),
     )

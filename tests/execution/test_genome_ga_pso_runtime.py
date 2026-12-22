@@ -1101,6 +1101,7 @@ def _swarm_population(runtime: _Runtime) -> dict[str, Any]:
         "pbest_x",
         "pbest_f",
         "pbest_cv",
+        "pbest_g",
     )
 
 
@@ -1142,6 +1143,7 @@ def _expected_velocity(
     pbest_x = np.asarray(population.get_array("pbest_x"), dtype=float)
     pbest_f = np.asarray(population.get_array("pbest_f"), dtype=float)
     pbest_cv = np.asarray(population.get_array("pbest_cv"), dtype=float)
+    pbest_g = np.asarray(population.get_array("pbest_g"), dtype=float).copy()
     uninitialised = np.isnan(pbest_f).any(axis=-1)
     pbest_x = pbest_x.copy()
     pbest_x[uninitialised] = x[uninitialised]
@@ -1151,6 +1153,9 @@ def _expected_velocity(
     ]
     pbest_cv = pbest_cv.copy()
     pbest_cv[uninitialised] = np.asarray(population.get_array("cv"), dtype=float)[
+        uninitialised
+    ]
+    pbest_g[uninitialised] = np.asarray(population.get_array("g"), dtype=float)[
         uninitialised
     ]
     leader = pbest_x[int(np.lexsort((pbest_f[:, 0], pbest_cv))[0])]
@@ -1541,7 +1546,7 @@ def test_the_particle_columns_migrate_across_replacements() -> None:
         hard_max_fe=25,
     )
     collections = ("population", "archive", "pareto_archive")
-    columns = {"velocity", "pbest_x", "pbest_f", "pbest_cv"}
+    columns = {"velocity", "pbest_x", "pbest_f", "pbest_cv", "pbest_g"}
 
     def declared(runtime: _Runtime) -> dict[str, set[str]]:
         return {
@@ -1729,6 +1734,7 @@ def test_the_swarm_tell_refuses_a_short_or_a_repeated_offspring() -> None:
         "pbest_x": x,
         "pbest_f": np.asarray([_sphere(row) for row in x]),
         "pbest_cv": np.zeros(len(x)),
+        "pbest_g": np.asarray([problem.evaluate_constraints(row)[0] for row in x]),
     }
     population._extend_internal({**values, "id": np.arange(len(x))}, preserve_ids=True)
     for cells, ids in (

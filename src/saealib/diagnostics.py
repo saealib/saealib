@@ -378,6 +378,26 @@ DIAGNOSTIC_CODES.register(
     ),
 )
 DIAGNOSTIC_CODES.register(
+    "pymoo_constraint_rule_locked",
+    VocabularyDescriptor(
+        name="pymoo_constraint_rule_locked",
+        description=(
+            "A change to the constraint rule or its parameters was refused "
+            "while a PymooAlgorithm takes part in the run."
+        ),
+    ),
+)
+DIAGNOSTIC_CODES.register(
+    "pymoo_unsupported_constraint_rule",
+    VocabularyDescriptor(
+        name="pymoo_unsupported_constraint_rule",
+        description=(
+            "A PymooAlgorithm run requires a FeasibilityFirst or Penalty "
+            "constraint rule."
+        ),
+    ),
+)
+DIAGNOSTIC_CODES.register(
     "pymoo_pop_size_mismatch",
     VocabularyDescriptor(
         name="pymoo_pop_size_mismatch",
@@ -413,8 +433,8 @@ DIAGNOSTIC_CODES.register(
         name="constraint_handler_threshold_moves",
         description=(
             "A constraint handler updates its own feasibility threshold during a "
-            "run; the search-side relaxation reaches the comparator through "
-            "EpsilonSchedule."
+            "run; that value stays on the handler, while the search-side "
+            "relaxation is the constraint rule's eps_cv written by EpsilonSchedule."
         ),
     ),
 )

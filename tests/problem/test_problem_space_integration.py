@@ -131,6 +131,7 @@ def test_ga_and_pso_determinism_with_bounds_service() -> None:
         PopulationAttribute("pbest_x", float, (prob.dim,), default=np.nan),
         PopulationAttribute("pbest_f", float, (prob.n_obj,), default=np.nan),
         PopulationAttribute("pbest_cv", float, (), default=np.nan),
+        PopulationAttribute("pbest_g", float, (prob.n_constraints,), default=np.nan),
     ]
 
     pso = PSO()

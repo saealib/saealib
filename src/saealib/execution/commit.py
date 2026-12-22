@@ -1143,8 +1143,13 @@ class _CommitPoint:
                     group = [record.component, [], []]
                     self.value_groups[id(record.component)] = group
                 group[1].append(record)
-                if not _unchanged(record.value, prior) or (
-                    getattr(record.component, "_framework_default_comparator", False)
+                if (
+                    not _unchanged(record.value, prior)
+                    or getattr(
+                        record.component, "_always_apply_parameter_writes", False
+                    )
+                    is True
+                    or getattr(record.component, "_framework_default_comparator", False)
                     is True
                 ):
                     group[2].append(record)
@@ -1252,6 +1257,7 @@ class _CommitPoint:
             new = build_tree(self.tables.tree.root)
             self.applied_tree = new
             self._compare_with_published(new)
+        self._check_pymoo_rule_changes()
         self._resolve_value_targets(self.applied_tree)
 
     def _resolve_value_targets(self, tree: Any) -> None:
@@ -1312,8 +1318,12 @@ class _CommitPoint:
                 target[1].append(record)
                 prior = _raw_value(component, _record_name(record))
                 priors[record.key()] = prior
-                if not _unchanged(record.value, prior) or (
-                    getattr(component, "_framework_default_comparator", False) is True
+                if (
+                    not _unchanged(record.value, prior)
+                    or getattr(component, "_always_apply_parameter_writes", False)
+                    is True
+                    or getattr(component, "_framework_default_comparator", False)
+                    is True
                 ):
                     target[2].append(record)
         self.value_groups = resolved
@@ -1398,6 +1408,93 @@ class _CommitPoint:
         while (holder := Position(*parts)) not in self._applied_owners:
             parts = parts[:-1]
         return self._applied_owners[holder]
+
+    def _check_pymoo_rule_changes(self) -> None:
+        """Refuse constraint-rule changes while a pymoo algorithm runs."""
+        from saealib.algorithms.pymoo_algorithm import (
+            PymooAlgorithm,
+            _pymoo_rule_supported,
+        )
+        from saealib.comparators.rules import ConstraintRule
+
+        old_components = [*self.tables.tree.values(), *self.leaving]
+        new_components = list(self.applied_tree.values())
+        if not any(
+            isinstance(component, PymooAlgorithm)
+            for component in (*old_components, *new_components)
+        ):
+            return
+        for component, records, effective in self.value_groups.values():
+            if not effective or not isinstance(component, ConstraintRule):
+                continue
+            record = effective[0]
+            message = (
+                f"cannot change {type(component).__name__}.{_record_name(record)} "
+                "while a PymooAlgorithm run is active"
+            )
+            error = _config_error(
+                record.position,
+                message,
+                "pymoo_constraint_rule_locked",
+                (
+                    "Leave the constraint rule and its parameters fixed for a "
+                    "PymooAlgorithm run.",
+                ),
+            )
+            raise _RejectionError(
+                record.position,
+                error,
+                diagnostic=error.diagnostics[0],
+                source=record.source,
+            )
+        for record, old_value, new_value in self.events:
+            if isinstance(old_value, ConstraintRule) or isinstance(
+                new_value, ConstraintRule
+            ):
+                message = (
+                    "cannot change the constraint rule while a PymooAlgorithm "
+                    "run is active"
+                )
+                error = _config_error(
+                    record.position,
+                    message,
+                    "pymoo_constraint_rule_locked",
+                    ("Leave the constraint rule fixed for a PymooAlgorithm run.",),
+                )
+                raise _RejectionError(
+                    record.position,
+                    error,
+                    diagnostic=error.diagnostics[0],
+                    source=record.source,
+                )
+            old_rule = getattr(old_value, "constraint_rule", None)
+            new_rule = getattr(new_value, "constraint_rule", None)
+            if old_rule is None and new_rule is None:
+                continue
+            if new_rule is not None and not _pymoo_rule_supported(new_rule):
+                message = (
+                    "PymooAlgorithm supports only FeasibilityFirst and Penalty "
+                    f"constraint rules, not {type(new_rule).__name__}"
+                )
+            elif new_rule is not old_rule:
+                message = (
+                    "cannot change the constraint rule while a PymooAlgorithm "
+                    "run is active"
+                )
+            else:
+                continue
+            error = _config_error(
+                record.position,
+                message,
+                "pymoo_constraint_rule_locked",
+                ("Leave the constraint rule fixed for a PymooAlgorithm run.",),
+            )
+            raise _RejectionError(
+                record.position,
+                error,
+                diagnostic=error.diagnostics[0],
+                source=record.source,
+            )
 
     def _check_entering(self) -> None:
         """Check the commit point's restrictions and restore every entry."""

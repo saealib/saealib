@@ -43,6 +43,7 @@ def test_algorithms_resolve_bounds_once_per_ask() -> None:
             PopulationAttribute("pbest_x", float, (2,), default=np.nan),
             PopulationAttribute("pbest_f", float, (1,), default=np.nan),
             PopulationAttribute("pbest_cv", float, (), default=np.nan),
+            PopulationAttribute("pbest_g", float, (0,), default=np.nan),
         ]
     )
     registry = state.problem.space.services

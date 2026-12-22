@@ -41,6 +41,7 @@ _PSO_ATTRS = [
     PopulationAttribute(name="pbest_x", dtype=np.float64, shape=(DIM,), default=np.nan),
     PopulationAttribute(name="pbest_f", dtype=np.float64, shape=(1,), default=np.nan),
     PopulationAttribute(name="pbest_cv", dtype=np.float64, shape=(), default=np.nan),
+    PopulationAttribute(name="pbest_g", dtype=np.float64, shape=(0,), default=np.nan),
 ]
 
 
@@ -101,10 +102,12 @@ def _make_pso_ctx(
         pbest_x = xs.copy()
         pbest_f = fs.copy()
         pbest_cv = np.zeros(N_POP)
+        pbest_g = np.zeros((N_POP, 0))
     else:
         pbest_x = np.full((N_POP, DIM), np.nan)
         pbest_f = np.full((N_POP, 1), np.nan)
         pbest_cv = np.full(N_POP, np.nan)
+        pbest_g = np.full((N_POP, 0), np.nan)
 
     pop = Population(_PSO_ATTRS, init_capacity=N_POP + 5)
     pop.extend(
@@ -117,6 +120,7 @@ def _make_pso_ctx(
             "pbest_x": pbest_x,
             "pbest_f": pbest_f,
             "pbest_cv": pbest_cv,
+            "pbest_g": pbest_g,
         }
     )
     arc = Archive(_PSO_ATTRS, init_capacity=5)
@@ -136,12 +140,15 @@ def _make_offspring(
     pbest_f: np.ndarray,
     pbest_x: np.ndarray | None = None,
     pbest_cv: np.ndarray | None = None,
+    pbest_g: np.ndarray | None = None,
 ) -> Population:
     """Build a simulated evaluated offspring Population for tell() tests."""
     if pbest_x is None:
         pbest_x = ctx.population.get_array("pbest_x").copy()
     if pbest_cv is None:
         pbest_cv = np.zeros(N_POP)
+    if pbest_g is None:
+        pbest_g = ctx.population.get_array("pbest_g").copy()
     offspring = ctx.population.empty_like(capacity=N_POP)
     offspring.extend(
         {
@@ -153,6 +160,7 @@ def _make_offspring(
             "pbest_x": pbest_x,
             "pbest_f": pbest_f,
             "pbest_cv": pbest_cv,
+            "pbest_g": pbest_g,
         }
     )
     return offspring
@@ -164,16 +172,22 @@ def _make_offspring(
 
 
 class TestPSORequiredAttrs:
-    def test_returns_four_attrs(self):
+    def test_returns_five_attrs(self):
         pso = PSO()
         attrs = pso.get_required_attrs(_make_problem())
-        assert len(attrs) == 4
+        assert len(attrs) == 5
 
     def test_attr_names(self):
         pso = PSO()
         attrs = pso.get_required_attrs(_make_problem())
         names = {a.name for a in attrs}
-        assert names == {"velocity", "pbest_x", "pbest_f", "pbest_cv"}
+        assert names == {
+            "velocity",
+            "pbest_x",
+            "pbest_f",
+            "pbest_cv",
+            "pbest_g",
+        }
 
     def test_velocity_shape_and_default(self):
         pso = PSO()
@@ -365,6 +379,7 @@ class TestPSOLeaderSelection:
         pbest_x = ctx.population.get_array("pbest_x").copy()
         pbest_f = ctx.population.get_array("pbest_f").copy()
         pbest_cv = ctx.population.get_array("pbest_cv").copy()
+        pbest_g = ctx.population.get_array("pbest_g").copy()
 
         # Make particle 3 clearly the best (f=0, lower is better for SOC)
         best_idx = 3
@@ -374,7 +389,7 @@ class TestPSOLeaderSelection:
 
         with _standalone(pso, ctx.problem, seed=0):
             leader = pso._leader(
-                ctx.population, pbest_x, pbest_f, pbest_cv, ctx.comparator
+                ctx.population, pbest_x, pbest_f, pbest_cv, pbest_g, ctx.comparator
             )
         np.testing.assert_array_equal(leader, pbest_x[best_idx])
 
@@ -384,9 +399,10 @@ class TestPSOLeaderSelection:
         pbest_x = ctx.population.get_array("pbest_x").copy()
         pbest_f = ctx.population.get_array("pbest_f").copy()
         pbest_cv = ctx.population.get_array("pbest_cv").copy()
+        pbest_g = ctx.population.get_array("pbest_g").copy()
         with _standalone(pso, ctx.problem, seed=0):
             leader = pso._leader(
-                ctx.population, pbest_x, pbest_f, pbest_cv, ctx.comparator
+                ctx.population, pbest_x, pbest_f, pbest_cv, pbest_g, ctx.comparator
             )
         assert leader.shape == (DIM,)
 

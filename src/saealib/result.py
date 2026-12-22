@@ -146,16 +146,16 @@ class Result:
         criterion = self._resolve_criterion(criterion)
         f, _ = self._archive_values()
         if is_default:
-            pool = self._selection_pool(criterion, True)
+            pool = self._selection_pool()
             if self.problem.n_obj == 1:
                 scores = f[pool] @ np.asarray(self.problem.direction, dtype=float)
                 index = int(pool[int(np.argmax(scores))])
             else:
                 index = int(self._first_front(criterion, f, pool)[0])
         else:
-            pool, _values = self._criterion_pool(criterion)
-            order = criterion.sort_population(self.archive.extract(pool))
-            index = int(pool[int(order[0])])
+            ranking = criterion._ranking(self._ranking_archive(), problem=self.problem)
+            order = ranking.sort()
+            index = int(order[0])
         return self._archive_row(index)
 
     def front(
@@ -194,11 +194,20 @@ class Result:
         criterion = self._resolve_criterion(criterion)
         f, _ = self._archive_values()
         if is_default:
-            pool = self._selection_pool(criterion, True)
+            pool = self._selection_pool()
             indices = self._first_front(criterion, f, pool)
         else:
-            pool, values = self._criterion_pool(criterion)
-            indices = self._first_front(criterion, f, pool, values=values)
+            ranking = criterion._ranking(self._ranking_archive(), problem=self.problem)
+            tier_array = np.asarray(ranking.tier)
+            minimum = np.min(tier_array)
+            pool = np.flatnonzero(tier_array == minimum)
+            indices = self._first_front(
+                criterion,
+                f,
+                pool,
+                values=np.asarray(ranking.values, dtype=float),
+                ranking=ranking,
+            )
         return self._archive_rows(indices)
 
     def _resolve_criterion(self, criterion: Comparator | None) -> Comparator:
@@ -222,10 +231,12 @@ class Result:
         cv = np.asarray(archive.get_array("cv"), dtype=float)
         return f, cv
 
-    def _selection_pool(self, criterion: Comparator, is_default: bool) -> np.ndarray:
-        del criterion
-        if not is_default:
-            raise ValidationError("default selection pool needs is_default=True")
+    def _ranking_archive(self) -> Any:
+        """Return a writable copy of the archive for comparator ranking caches."""
+        archive = self.ctx.archive
+        return archive.extract(np.arange(len(archive), dtype=np.intp))
+
+    def _selection_pool(self) -> np.ndarray:
         _, cv = self._archive_values()
         from saealib.problem.constraint import _feasible_rows
 
@@ -239,11 +250,11 @@ class Result:
         return minimum if len(minimum) else np.arange(len(cv))
 
     def _criterion_pool(self, criterion: Comparator) -> tuple[np.ndarray, np.ndarray]:
-        tier, values = criterion._rule_result(self.ctx.archive)
-        tier_array = np.asarray(tier)
+        ranking = criterion._ranking(self._ranking_archive(), problem=self.problem)
+        tier_array = np.asarray(ranking.tier)
         minimum = np.min(tier_array)
         pool = np.flatnonzero(tier_array == minimum)
-        return pool, np.asarray(values, dtype=float)
+        return pool, np.asarray(ranking.values, dtype=float)
 
     def _first_front(
         self,
@@ -252,6 +263,7 @@ class Result:
         pool: np.ndarray,
         *,
         values: np.ndarray | None = None,
+        ranking: Any = None,
     ) -> np.ndarray:
         from saealib.comparators import Dominator, non_dominated_sort
         from saealib.comparators.comparators import _extended_direction
@@ -272,6 +284,8 @@ class Result:
             )
             ranks = np.asarray(ranks)
             return pool[np.flatnonzero(ranks == np.min(ranks))]
+        if ranking is not None:
+            return np.asarray([int(ranking.sort()[0])], dtype=int)
         order = criterion.sort_population(self.ctx.archive.extract(pool))
         return pool[np.asarray(order[:1], dtype=int)]
 

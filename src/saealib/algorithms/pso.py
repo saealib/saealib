@@ -38,6 +38,12 @@ def _particle_columns(problem: Problem) -> list[PopulationAttribute]:
         PopulationAttribute(
             name="pbest_cv", dtype=np.float64, shape=(), default=np.nan
         ),
+        PopulationAttribute(
+            name="pbest_g",
+            dtype=np.float64,
+            shape=(problem.n_constraints,),
+            default=np.nan,
+        ),
     ]
 
 
@@ -45,19 +51,23 @@ def _initialised_pbest(
     x: np.ndarray,
     f: np.ndarray,
     cv: np.ndarray,
+    g: np.ndarray,
     pbest_x: np.ndarray,
     pbest_f: np.ndarray,
     pbest_cv: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    pbest_g: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Return the personal bests with unevaluated particles taken from the swarm."""
     uninit = np.isnan(pbest_f).any(axis=-1)
     pbest_x = pbest_x.copy()
     pbest_f = pbest_f.copy()
     pbest_cv = pbest_cv.copy()
+    pbest_g = pbest_g.copy()
     pbest_x[uninit] = x[uninit]
     pbest_f[uninit] = f[uninit]
     pbest_cv[uninit] = cv[uninit]
-    return pbest_x, pbest_f, pbest_cv
+    pbest_g[uninit] = g[uninit]
+    return pbest_x, pbest_f, pbest_cv, pbest_g
 
 
 def _moved_positions(
@@ -100,39 +110,53 @@ def _updated_pbest(
     pbest_x: np.ndarray,
     pbest_f: np.ndarray,
     pbest_cv: np.ndarray,
+    pbest_g: np.ndarray,
     comparator: Comparator,
     *,
     template: Population,
     g_new: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Return the personal bests after comparing each evaluated particle."""
-    for i in range(len(x_new)):
-        if np.any(np.isnan(f_new[i])):
-            continue
-        if np.any(np.isnan(pbest_f[i])):
-            pbest_x[i] = x_new[i]
-            pbest_f[i] = f_new[i]
-            pbest_cv[i] = cv_new[i]
-            continue
-        pair = template.empty_like(capacity=2)
-        data = {
-            "x": np.stack([x_new[i], pbest_x[i]]),
-            "f": np.stack([f_new[i], pbest_f[i]]),
-            "g": np.stack([g_new[i], np.zeros_like(g_new[i])]),
-            "cv": np.array([cv_new[i], pbest_cv[i]], dtype=float),
-        }
-        if "id" in pair.schema:
-            source_ids = template.get_array("id")
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Return the personal bests after comparing all new rows at once."""
+    uninit = np.any(np.isnan(pbest_f), axis=1)
+    valid_new = ~np.any(np.isnan(f_new), axis=1)
+    initialize = valid_new & uninit
+    pbest_x[initialize] = x_new[initialize]
+    pbest_f[initialize] = f_new[initialize]
+    pbest_cv[initialize] = cv_new[initialize]
+    pbest_g[initialize] = g_new[initialize]
+    candidates = np.flatnonzero(valid_new & ~uninit)
+    if len(candidates) == 0:
+        return pbest_x, pbest_f, pbest_cv, pbest_g
+    m = len(candidates)
+    data = {
+        "x": np.concatenate([x_new[candidates], pbest_x[candidates]]),
+        "f": np.concatenate([f_new[candidates], pbest_f[candidates]]),
+        "g": np.concatenate([g_new[candidates], pbest_g[candidates]]),
+        "cv": np.concatenate([cv_new[candidates], pbest_cv[candidates]]),
+    }
+    pair = template.empty_like(capacity=2 * m)
+    if "id" in pair.schema:
+        source_ids = template.get_array("id")
+        ids = np.empty(2 * m, dtype=np.int64)
+        for position, i in enumerate(candidates):
             current_id = int(source_ids[i]) if i < len(source_ids) else 0
             if current_id < 0:
                 current_id = 0
-            data["id"] = np.array([current_id, current_id], dtype=np.int64)
-        pair._extend_internal(data, preserve_ids=True, allow_duplicate_ids=True)
-        if comparator.compare_population(pair, 0, 1) == -1:
-            pbest_x[i] = x_new[i]
-            pbest_f[i] = f_new[i]
-            pbest_cv[i] = cv_new[i]
-    return pbest_x, pbest_f, pbest_cv
+            ids[position] = current_id
+            ids[m + position] = current_id
+        data["id"] = ids
+    pair._extend_internal(data, preserve_ids=True, allow_duplicate_ids=True)
+    updates: list[int] = []
+    for position, i in enumerate(candidates):
+        if comparator.compare_population(pair, position, m + position) == -1:
+            updates.append(i)
+    if updates:
+        chosen = np.asarray(updates, dtype=np.intp)
+        pbest_x[chosen] = x_new[chosen]
+        pbest_f[chosen] = f_new[chosen]
+        pbest_cv[chosen] = cv_new[chosen]
+        pbest_g[chosen] = g_new[chosen]
+    return pbest_x, pbest_f, pbest_cv, pbest_g
 
 
 def _pso_problem_refusal(problem: Problem | ProblemView) -> str | None:
@@ -260,16 +284,20 @@ class PSO(Algorithm):
         popsize = len(population)
         x = population.get_array("x").copy()
         f = population.get_array("f").copy()
+        g = population.get_array("g").copy()
         cv = population.get_array("cv").copy()
         v = population.get_array("velocity").copy()
         pbest_x = population.get_array("pbest_x").copy()
         pbest_f = population.get_array("pbest_f").copy()
         pbest_cv = population.get_array("pbest_cv").copy()
+        pbest_g = population.get_array("pbest_g").copy()
 
-        pbest_x, pbest_f, pbest_cv = _initialised_pbest(
-            x, f, cv, pbest_x, pbest_f, pbest_cv
+        pbest_x, pbest_f, pbest_cv, pbest_g = _initialised_pbest(
+            x, f, cv, g, pbest_x, pbest_f, pbest_cv, pbest_g
         )
-        leader = self._leader(population, pbest_x, pbest_f, pbest_cv, comparator)
+        leader = self._leader(
+            population, pbest_x, pbest_f, pbest_cv, pbest_g, comparator
+        )
 
         r1 = self.rng.uniform(0.0, 1.0, size=(popsize, self.problem.dim))
         r2 = self.rng.uniform(0.0, 1.0, size=(popsize, self.problem.dim))
@@ -300,6 +328,7 @@ class PSO(Algorithm):
                 "pbest_x": pbest_x,
                 "pbest_f": pbest_f,
                 "pbest_cv": pbest_cv,
+                "pbest_g": pbest_g,
             }
         )
         return candidates
@@ -327,20 +356,26 @@ class PSO(Algorithm):
                 "candidate ids, so the offspring ids must be assigned and unique"
             )
         particles = offspring.extract(np.argsort(ids))
-        pbest_x, pbest_f, pbest_cv = _updated_pbest(
+        pbest_x, pbest_f, pbest_cv, pbest_g = _updated_pbest(
             particles.get_array("x"),
             particles.get_array("f"),
             particles.get_array("cv"),
             particles.get_array("pbest_x").copy(),
             particles.get_array("pbest_f").copy(),
             particles.get_array("pbest_cv").copy(),
+            particles.get_array("pbest_g").copy(),
             comparator,
             template=population,
             g_new=particles.get_array("g"),
         )
         particles.update_rows(
             np.arange(len(particles)),
-            {"pbest_x": pbest_x, "pbest_f": pbest_f, "pbest_cv": pbest_cv},
+            {
+                "pbest_x": pbest_x,
+                "pbest_f": pbest_f,
+                "pbest_cv": pbest_cv,
+                "pbest_g": pbest_g,
+            },
         )
         population.clear()
         population._extend_internal(particles, preserve_ids=True)
@@ -351,6 +386,7 @@ class PSO(Algorithm):
         pbest_x: np.ndarray,
         pbest_f: np.ndarray,
         pbest_cv: np.ndarray,
+        pbest_g: np.ndarray,
         comparator: Comparator,
     ) -> np.ndarray:
         """Return the position of the best personal best of the swarm.
@@ -364,7 +400,7 @@ class PSO(Algorithm):
             {
                 "x": pbest_x,
                 "f": pbest_f,
-                "g": np.zeros((popsize, self.problem.n_constraints)),
+                "g": pbest_g,
                 "cv": pbest_cv,
                 "id": population.get_array("id"),
             },

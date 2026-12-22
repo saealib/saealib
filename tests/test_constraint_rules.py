@@ -39,7 +39,10 @@ from saealib.exceptions import ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive
 from saealib.registry import build, to_spec
-from saealib.surrogate.training_set import PairwiseComparisonSet
+from saealib.surrogate.training_set import (
+    PairwiseComparisonSet,
+    ReferencePointComparisonSet,
+)
 
 
 def _problem(n_obj: int = 1, direction: float = -1.0) -> Problem:
@@ -211,7 +214,9 @@ class TestStochasticRanking:
             assert comp.sort_population(pop).tolist() == [0, 1]
 
     def test_rejects_probability_outside_unit_interval(self) -> None:
-        with pytest.raises(Exception):
+        from saealib.exceptions import ConfigurationError
+
+        with pytest.raises(ConfigurationError, match="pf"):
             StochasticRanking(pf=1.5)
 
 
@@ -294,6 +299,8 @@ class TestExtraValueColumns:
 
     def test_custom_comparator_can_use_extra_columns(self) -> None:
         class SecondColumn(Comparator):
+            accepts_extra_values = True
+
             def __init__(self, direction=None, *, constraint_rule=None):
                 super().__init__(
                     np.empty(0),
@@ -314,7 +321,7 @@ class TestExtraValueColumns:
 
 
 class TestRuleIntegration:
-    def test_required_attribute_computed_on_group_is_written_back(self) -> None:
+    def test_required_attribute_is_written_by_prepare_population(self) -> None:
         attrs = [
             PopulationAttribute("f", np.float64, (2,)),
             PopulationAttribute("g", np.float64, (0,)),
@@ -333,10 +340,12 @@ class TestRuleIntegration:
             preserve_ids=True,
         )
         comp = SPEA2Comparator(direction=np.array([-1.0, -1.0]))
-        comp.sort_population(pop)
+        comp.rank_population(pop)
         expected = comp._compute_fitness(_population(f[:3], [0.0, 0.0, 0.0], n_obj=2))
         np.testing.assert_allclose(pop.get_array("spea2_fitness")[:3], expected)
-        assert np.isnan(pop.get_array("spea2_fitness")[3:]).all()
+        for row in (3, 4):
+            single = comp._compute_fitness(_population([f[row]], [0.0], n_obj=2))
+            assert pop.get_array("spea2_fitness")[row] == pytest.approx(single[0])
 
     def test_equal_rows_compare_equal_and_empty_population_sorts_empty(self) -> None:
         problem = _problem()
@@ -532,3 +541,377 @@ class TestFeasibilityFirstRule:
         assert comp.sort_population(pop).tolist() == [1, 0]
         rule.set_params(eps_cv=0.5)
         assert comp.sort_population(pop).tolist() == [0, 1]
+
+
+class TestFixedReviewRegressions:
+    def test_ranking_cache_uses_comparator_attributes_and_rule_parameters(self) -> None:
+        class ByColumn(Comparator):
+            def __init__(self, k=0, *, constraint_rule=None):
+                super().__init__(
+                    np.empty(0),
+                    1e-6,
+                    constraint_rule=constraint_rule,
+                )
+                self.k = k
+
+            def order(self, group):
+                values = np.asarray(group.get_array("f"), dtype=float)
+                return np.argsort(values[:, self.k], kind="stable")
+
+        f = [[0.0, 2.0], [1.0, 1.0], [2.0, 0.0]]
+        first = ByColumn(0)
+        pop = _population(f, [0.0, 0.0, 0.0])
+        assert first.sort_population(pop).tolist() == [0, 1, 2]
+        assert ByColumn(1).sort_population(pop).tolist() == [2, 1, 0]
+        first.k = 1
+        assert first.sort_population(pop).tolist() == [2, 1, 0]
+
+    def test_extra_values_are_refused_until_comparator_accepts_them(self) -> None:
+        class OrderSecond(Comparator):
+            accepts_extra_values = True
+
+            def __init__(self, *, constraint_rule=None):
+                super().__init__(np.empty(0), 1e-6, constraint_rule=constraint_rule)
+
+            def order(self, group):
+                values = np.asarray(group.get_array("f"), dtype=float)
+                return np.argsort(values[:, 1], kind="stable")
+
+        class Refusing(OrderSecond):
+            accepts_extra_values = False
+
+        pop = _population([0.0, 1.0, 2.0], [5.0, 2.0, 0.0])
+        with pytest.raises(
+            ValidationError, match=r"Refusing.*_ViolationColumn|Provides"
+        ):
+            Refusing(constraint_rule=_ViolationColumn()).sort_population(pop)
+        accepted = OrderSecond(constraint_rule=_ViolationColumn())
+        assert accepted.sort_population(pop).tolist() == [2, 1, 0]
+
+    def test_reversed_f_view_is_not_treated_as_the_population_f(self) -> None:
+        class ReverseColumns(ConstraintRule):
+            def apply(self, population):
+                return np.zeros(len(population)), population.get_array("f")[:, ::-1]
+
+        class FirstValue(Comparator):
+            def __init__(self, *, constraint_rule=None):
+                super().__init__(np.empty(0), 1e-6, constraint_rule=constraint_rule)
+
+            def order(self, group):
+                values = np.asarray(group.get_array("f"), dtype=float)
+                return np.argsort(values[:, 0], kind="stable")
+
+        pop = _population([[0.0, 2.0], [1.0, 1.0]], [0.0, 0.0], n_obj=2)
+        comp = FirstValue(constraint_rule=ReverseColumns())
+        assert comp.sort_population(pop).tolist() == [1, 0]
+
+    def test_negative_row_indices_compare_like_positive_ones(self) -> None:
+        pop = _population([0.0, 1.0, 2.0], [1.0, 0.0, 0.0])
+        comp = NSGA2Comparator()
+        assert comp.compare_population(pop, 1, -1) == comp.compare_population(pop, 1, 2)
+        with pytest.raises(IndexError):
+            comp.compare_population(pop, 0, 3)
+
+    def test_equal_violation_compares_by_objective_not_tie(self) -> None:
+        rule = FeasibilityFirst()
+        comp = SingleObjectiveComparator(direction=-1.0, constraint_rule=rule)
+        pop = _population([3.0, 1.0], [1.0, 1.0])
+        assert comp.sort_population(pop).tolist() == [1, 0]
+        assert comp.compare_population(pop, 0, 1) == 1
+        assert comp.compare_population(pop, 1, 0) == -1
+
+    def test_stochastic_ranking_direct_call_and_result_best_front(self) -> None:
+        from saealib.execution._component_streams import _standalone
+
+        pop = _population([0.0, 1.0, 2.0], [10.0, 10.0, 0.0])
+        direct = SingleObjectiveComparator(
+            direction=-1.0, constraint_rule=StochasticRanking(seed=3)
+        )
+        first = direct.sort_population(pop).tolist()
+        again = SingleObjectiveComparator(
+            direction=-1.0, constraint_rule=StochasticRanking(seed=3)
+        )
+        assert again.sort_population(pop).tolist() == first
+        assert direct.sort_population(pop).tolist() == first
+
+        problem = Problem(
+            func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-2.0, -2.0],
+            ub=[2.0, 2.0],
+            constraints=[InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
+        )
+        comparator = SingleObjectiveComparator(
+            direction=-1.0, constraint_rule=StochasticRanking(seed=5)
+        )
+        optimizer = Optimizer(
+            problem,
+            strategy=DirectStrategy(),
+            comparator=comparator,
+            initializer=LHSInitializer(8, 4, 3),
+            termination=max_gen(2),
+        )
+        runtime = optimizer.create_runtime(seed=7)
+        try:
+            runtime.run()
+            result = runtime.result()
+        finally:
+            runtime.close()
+        assert result.best(result.ctx.comparator)[1].shape == (1,)
+        assert result.front(result.ctx.comparator)[1].shape[1] == 1
+        with _standalone(comparator, problem, seed=7):
+            assert comparator.sort_population(pop).tolist() == sorted(first)
+
+    def test_user_rule_with_random_numbers_runs_in_result(self) -> None:
+        class RandomShuffle(ConstraintRule):
+            def __init__(self, seed=None):
+                self.seed = seed
+
+            def apply(self, population):
+                n = len(population)
+                f = np.asarray(population.get_array("f"), dtype=float)
+                order = self.rng.permutation(n)
+                tier = np.empty(n, dtype=float)
+                tier[order] = np.arange(n, dtype=float)
+                return tier, f
+
+        problem = Problem(
+            func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-2.0, -2.0],
+            ub=[2.0, 2.0],
+        )
+        comparator = SingleObjectiveComparator(constraint_rule=RandomShuffle(seed=4))
+        optimizer = Optimizer(
+            problem,
+            strategy=DirectStrategy(),
+            comparator=comparator,
+            initializer=LHSInitializer(8, 4, 3),
+            termination=max_gen(2),
+        )
+        runtime = optimizer.create_runtime(seed=7)
+        try:
+            runtime.run()
+            result = runtime.result()
+        finally:
+            runtime.close()
+        assert result.best(result.ctx.comparator)[1].shape == (1,)
+        assert result.front(result.ctx.comparator)[1].shape[1] == 1
+
+    def test_rank_objectives_missing_column_lists_available_columns(self) -> None:
+        class ReadsG(SingleObjectiveComparator):
+            def order(self, group):
+                return np.argsort(group.get_array("g")[:, 0], kind="stable")
+
+        comp = ReadsG(direction=-1.0, constraint_rule=StochasticRanking(seed=0))
+        with pytest.raises(ValidationError, match=r"f.*cv|available"):
+            comp.sort_population(_population([0.0, 1.0], [1.0, 0.0]))
+
+    def test_rule_direction_does_not_swallow_problem_errors(self) -> None:
+        from saealib.exceptions import ConfigurationError
+
+        pop = _population([0.0, 1.0], [1.0, 0.0])
+        with pytest.raises(ConfigurationError):
+            Penalty().apply(pop)
+
+    def test_spea2_prepare_uses_penalized_values_and_keeps_ranking_valid(self) -> None:
+        attrs = [
+            PopulationAttribute("f", np.float64, (2,)),
+            PopulationAttribute("g", np.float64, (0,)),
+            PopulationAttribute("cv", np.float64, (), default=0.0),
+            PopulationAttribute("spea2_fitness", np.float64, (), default=np.nan),
+        ]
+        pop = Population(attrs, 4)
+        f = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])
+        pop._extend_internal(
+            {
+                "f": f,
+                "g": np.zeros((3, 0)),
+                "cv": np.array([1.0, 0.0, 0.0]),
+                "spea2_fitness": np.full(3, np.nan),
+            },
+            preserve_ids=True,
+        )
+        comp = SPEA2Comparator(
+            direction=np.array([-1.0, -1.0]), constraint_rule=Penalty(10.0)
+        )
+        order = comp.rank_population(pop)
+        assert order.tolist() == [1, 2, 0]
+        assert comp.compare_population(pop, order[0], order[-1]) == -1
+
+    def test_stochastic_ranking_docstring_mentions_quadratic_time(self) -> None:
+        assert "square" in (StochasticRanking.__doc__ or "")
+
+
+class TestPSOAndPairwiseBatchedRules:
+    def test_random_order_sort_and_compare_agree_across_tiers(self) -> None:
+        calls: list[int] = []
+
+        class RandomOrder(Comparator):
+            def __init__(self, *, constraint_rule=None):
+                super().__init__(np.empty(0), 1e-6, constraint_rule=constraint_rule)
+                self.generator = np.random.default_rng(12)
+
+            def order(self, group):
+                calls.append(len(group))
+                return self.generator.permutation(len(group))
+
+        comp = RandomOrder()
+        pop = _population(
+            [float(i) for i in range(6)],
+            [0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+        )
+        order = comp.sort_population(pop).tolist()
+        assert calls == [5]
+        for i, row_a in enumerate(order):
+            for row_b in order[i + 1 :]:
+                assert comp.compare_population(pop, row_a, row_b) == -1
+                assert comp.compare_population(pop, row_b, row_a) == 1
+        assert calls == [5]
+
+    def test_pso_applies_rule_once_per_set_and_keeps_pbest_g(self) -> None:
+        from saealib import PSO
+
+        sizes: list[int] = []
+        mismatches: list[float] = []
+
+        class SpyRule(ConstraintRule):
+            def apply(self, population):
+                g = np.asarray(population.get_array("g"), dtype=float)
+                cv = np.asarray(population.get_array("cv"), dtype=float)
+                sizes.append(len(population))
+                if len(population) and g.shape[1]:
+                    mismatches.append(
+                        float(np.max(np.abs(np.maximum(g[:, 0], 0.0) - cv)))
+                    )
+                return np.zeros(len(population)), population.get_array("f")
+
+        rule = SpyRule()
+        problem = Problem(
+            func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-2.0, -2.0],
+            ub=[2.0, 2.0],
+            constraints=[InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
+        )
+        optimizer = Optimizer(
+            problem,
+            strategy=DirectStrategy(algorithm=PSO()),
+            comparator=SingleObjectiveComparator(direction=-1.0, constraint_rule=rule),
+            initializer=LHSInitializer(8, 4, 3),
+            termination=max_gen(2),
+        )
+        runtime = optimizer.create_runtime(seed=3)
+        try:
+            state = runtime.run()
+            pop = state.population
+            pbest_g = np.asarray(pop.get_array("pbest_g"), dtype=float)
+            pbest_cv = np.asarray(pop.get_array("pbest_cv"), dtype=float)
+        finally:
+            runtime.close()
+        assert set(sizes) <= {len(pop), 2 * len(pop)}
+        assert 2 not in sizes
+        assert all(value <= 1e-12 for value in mismatches)
+        np.testing.assert_allclose(np.maximum(pbest_g[:, 0], 0.0), pbest_cv)
+
+    def test_pairwise_and_reference_training_apply_rule_once(self) -> None:
+        pairwise_sizes: list[int] = []
+
+        class PairwiseCountingRule(ConstraintRule):
+            def apply(self, population):
+                pairwise_sizes.append(len(population))
+                return FeasibilityFirst().apply(population)
+
+        arc = Archive(
+            [
+                PopulationAttribute("x", np.float64, (2,)),
+                PopulationAttribute("f", np.float64, (1,)),
+                PopulationAttribute("g", np.float64, (0,)),
+                PopulationAttribute("cv", np.float64, ()),
+            ],
+            8,
+        )
+        rows = [
+            (np.array([0.0, 0.0]), 0.0, 1.0),
+            (np.array([1.0, 0.0]), 2.0, 0.0),
+            (np.array([2.0, 0.0]), 1.0, 0.0),
+            (np.array([3.0, 0.0]), 3.0, 0.0),
+        ]
+        for x, f, cv in rows:
+            arc.add(x=x, f=np.array([f]), g=np.zeros(0), cv=cv)
+        problem = _problem()
+
+        pairwise = PairwiseComparisonSet(source="archive")
+        with _standalone(
+            pairwise,
+            problem,
+            seed=0,
+        ):
+            pairwise_data = pairwise.build(
+                arc,
+                None,
+                comparator=SingleObjectiveComparator(
+                    direction=-1.0, constraint_rule=PairwiseCountingRule()
+                ),
+            )
+        assert pairwise_sizes == [4]
+        pairs = [(i, j) for i in range(4) for j in range(i + 1, 4)]
+        expected = []
+        for i, j in pairs:
+            pair = _population([rows[i][1], rows[j][1]], [rows[i][2], rows[j][2]])
+            expected.append(
+                1.0
+                if SingleObjectiveComparator(direction=-1.0).compare_population(
+                    pair, 0, 1
+                )
+                <= 0
+                else 0.0
+            )
+        assert pairwise_data.train_y.tolist() == expected
+
+        reference_sizes: list[int] = []
+
+        class ReferenceCountingRule(ConstraintRule):
+            def apply(self, population):
+                reference_sizes.append(len(population))
+                return FeasibilityFirst().apply(population)
+
+        reference = ReferencePointComparisonSet(ref_source="archive_best")
+        with _standalone(reference, problem, seed=0):
+            reference_data = reference.build(
+                arc,
+                None,
+                comparator=SingleObjectiveComparator(
+                    direction=-1.0, constraint_rule=ReferenceCountingRule()
+                ),
+            )
+        assert reference_sizes == [8]
+        assert reference_data.train_y.shape == (4,)
+
+    def test_spea2_sort_population_does_not_write_required_column(self) -> None:
+        attrs = [
+            PopulationAttribute("f", np.float64, (2,)),
+            PopulationAttribute("g", np.float64, (0,)),
+            PopulationAttribute("cv", np.float64, (), default=0.0),
+            PopulationAttribute("spea2_fitness", np.float64, (), default=np.nan),
+        ]
+        pop = Population(attrs, 2)
+        pop._extend_internal(
+            {
+                "f": np.array([[0.0, 1.0], [1.0, 0.0]]),
+                "g": np.zeros((2, 0)),
+                "cv": np.zeros(2),
+                "spea2_fitness": np.full(2, np.nan),
+            },
+            preserve_ids=True,
+        )
+        SPEA2Comparator().sort_population(pop)
+        assert np.isnan(pop.get_array("spea2_fitness")).all()
+        SPEA2Comparator().prepare_population(pop)
+        assert np.isfinite(pop.get_array("spea2_fitness")).all()

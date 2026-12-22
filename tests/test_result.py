@@ -35,6 +35,13 @@ class _Archive:
         }
         if g is not None:
             self._arrays["g"] = np.asarray(g, dtype=float)
+        self._cache = {}
+
+    def get_cache(self, key):
+        return self._cache.get(key)
+
+    def set_cache(self, key, value):
+        self._cache[key] = value
 
     @property
     def schema(self):

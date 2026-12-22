@@ -27,7 +27,6 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from saealib.comparators import Comparator
-from saealib.comparators.comparators import _array_key, _key_part
 from saealib.comparators.rules import ConstraintRule
 
 if TYPE_CHECKING:
@@ -318,8 +317,6 @@ class DecompositionComparator(Comparator):
     Transactions on Evolutionary Computation*, 11(6), 712-731.
     """
 
-    _accepts_extra_columns = False
-
     def __init__(
         self,
         decomposition: Decomposition,
@@ -355,36 +352,30 @@ class DecompositionComparator(Comparator):
         """Fixed ideal point, or None for dynamic computation."""
         return self._ideal_point
 
-    def _criterion_key(self) -> tuple:
-        """Return the ordering criterion, including weights and scalarization state."""
-        return (
-            *super()._criterion_key(),
-            _key_part(self._decomposition),
-            _array_key(self._ideal_point),
-        )
-
     def _to_min_frame(self, f: np.ndarray) -> np.ndarray:
         if self.direction is None:
             return f
         return f * (-self.direction)
 
     def _scores(self, group: Population) -> np.ndarray:
-        """Return per-row aggregate scores for one tier, with caching."""
-        cache_key = ("decomp_scores", self._criterion_key())
-        cached = group.get_cache(cache_key)
-        if cached is not None:
-            return cached
-        f_arr = np.asarray(group.get_array("f"), dtype=float)
-        if f_arr.ndim != 2 or f_arr.shape[1] != len(self.weights):
-            raise ValueError(
-                f"DecompositionComparator expects {len(self.weights)} value "
-                f"column(s), got {f_arr.shape[1] if f_arr.ndim == 2 else 0}"
+        """Return per-row aggregate scores for one tier."""
+
+        def compute() -> np.ndarray:
+            f_arr = np.asarray(group.get_array("f"), dtype=float)
+            if f_arr.ndim != 2 or f_arr.shape[1] != len(self.weights):
+                raise ValueError(
+                    f"DecompositionComparator expects {len(self.weights)} value "
+                    f"column(s), got {f_arr.shape[1] if f_arr.ndim == 2 else 0}"
+                )
+            f_min = self._to_min_frame(f_arr)
+            z = (
+                self._ideal_point
+                if self._ideal_point is not None
+                else f_min.min(axis=0)
             )
-        f_min = self._to_min_frame(f_arr)
-        z = self._ideal_point if self._ideal_point is not None else f_min.min(axis=0)
-        scores = self._decomposition.aggregate(f_min, self.weights, z)
-        group.set_cache(cache_key, scores)
-        return scores
+            return self._decomposition.aggregate(f_min, self.weights, z)
+
+        return self._tier_cached(group, "decomp_scores", compute)
 
     def order(self, group: Population) -> np.ndarray:
         """Order rows by ascending aggregate score."""

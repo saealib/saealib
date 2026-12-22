@@ -242,40 +242,42 @@ def _level_data(
     return TrainingData(train_x=x, train_y=labels.astype(float))
 
 
-def _compare_rows(
-    first_src: Any,
-    first_index: int,
-    second_src: Any,
-    second_index: int,
-    comparator: Any,
-) -> int:
-    """Compare two rows by placing them together in one population."""
+def _combined_population(first_src: Any, second_src: Any) -> Any:
+    """Return one population with the rows of ``first_src`` then ``second_src``."""
     from saealib.population import Population
 
     attrs = list(first_src.schema.values())
+    n_first = len(first_src)
+    n_second = len(second_src)
+    combined = Population(
+        attrs, n_first + n_second, space=getattr(first_src, "space", None)
+    )
+    if not attrs:
+        return combined
     data: dict[str, np.ndarray] = {}
     for attr in attrs:
         name = attr.name
+        if name == "id":
+            first_ids = np.maximum(
+                np.asarray(first_src.get_array(name), dtype=np.int64), 0
+            )
+            if name in second_src.schema:
+                second_ids = np.maximum(
+                    np.asarray(second_src.get_array(name), dtype=np.int64), 0
+                )
+            else:
+                second_ids = np.zeros(n_second, dtype=np.int64)
+            data[name] = np.concatenate([first_ids, second_ids])
+            continue
         if name not in second_src.schema:
             continue
-        if name == "id":
-            first_id = int(first_src.get_array(name)[first_index])
-            second_id = int(second_src.get_array(name)[second_index])
-            if first_id < 0:
-                first_id = 0
-            if second_id < 0:
-                second_id = 0
-            data[name] = np.array([first_id, second_id], dtype=np.int64)
+        first_array = np.asarray(first_src.get_array(name))
+        second_array = np.asarray(second_src.get_array(name))
+        if first_array.shape[1:] != second_array.shape[1:]:
             continue
-        first_row = np.asarray(first_src.get_array(name)[first_index])
-        second_row = np.asarray(second_src.get_array(name)[second_index])
-        if first_row.shape != second_row.shape:
-            continue
-        data[name] = np.stack([first_row, second_row])
-    pair = Population(attrs, 2, space=getattr(first_src, "space", None))
-    if attrs:
-        pair._extend_internal(data, preserve_ids=True, allow_duplicate_ids=True)
-    return int(comparator.compare_population(pair, 0, 1))
+        data[name] = np.concatenate([first_array, second_array], axis=0)
+    combined._extend_internal(data, preserve_ids=True, allow_duplicate_ids=True)
+    return combined
 
 
 def _pairwise_data(
@@ -303,7 +305,7 @@ def _pairwise_data(
     train_x_pairs = np.stack([np.concatenate([x[i], x[j]]) for i, j in pairs])
     train_y = np.array(
         [
-            1.0 if _compare_rows(src, i, src, j, comparator) <= 0 else 0.0
+            1.0 if comparator.compare_population(src, i, j) <= 0 else 0.0
             for i, j in pairs
         ]
     )
@@ -327,14 +329,20 @@ def _reference_point_data(
         ref_src = population
     else:
         ref_src = archive
-    sorted_idx = comparator.sort_population(ref_src)
-    ref_idx = sorted_idx[0]
     n = len(archive)
+    combined = _combined_population(archive, ref_src)
+    sorted_idx = comparator.sort_population(combined)
+    reference = next(
+        (int(row) for row in sorted_idx if int(row) >= n),
+        None,
+    )
+    if reference is None:
+        raise ValidationError(
+            "ReferencePointComparisonSet: the reference collection has no rows."
+        )
     labels = np.array(
         [
-            1.0
-            if _compare_rows(archive, i, ref_src, int(ref_idx), comparator) <= 0
-            else 0.0
+            1.0 if comparator.compare_population(combined, i, reference) <= 0 else 0.0
             for i in range(n)
         ]
     )

@@ -42,11 +42,11 @@ direction、目的ごとの重み、参照点がProblemの目的数と一致し�
 `Problem`に渡したcomparatorは`DeprecationWarning`を出したうえでOptimizerの明示的なcomparatorとして扱われ、`eps_obj`は既定のcomparatorの許容誤差を決めるだけです。
 `Problem`は目的数から導いた既定のcomparatorを引き続き公開しており、実行ではOptimizer向けに解決されたcomparatorが使われます。
 
-アイランドでは、既定のcomparatorは`Optimizer`ごとに作られるため、2つの島が1つを共有することはありません。複数のOptimizerの`comparator`引数に同じインスタンスを渡した場合は意図どおり共有されますが、ランタイムはそのインスタンスへハンドラの閾値を書き込むため、ハンドラの異なる島で1つを共有することは勧めません。
+アイランドでは、既定のcomparatorは`Optimizer`ごとに作られるため、2つの島が1つを共有することはありません。複数のOptimizerの`comparator`引数に同じインスタンスを渡した場合は制約規則も含めて意図どおり共有されるため、制約規則の異なる島で1つを共有することは勧めません。
 
 ## Comparatorの役割
 
-`Comparator`の基底クラスが`sort_population`と`compare_population`を実装します。集団ごとに`constraint_rule`子コンポーネントを1回適用して`(tier, values)`をキャッシュし、段ごとに`order`で並べ、同じ段の行を`compare`で比較します。
+`Comparator`の基底クラスが`sort_population`と`compare_population`を実装します。集団ごとに`constraint_rule`子コンポーネントを1回適用し、段、比較値、各段の行・group・順序を持つ1つのランキングオブジェクトをキャッシュしてから、段ごとに`order`で並べ、同じ段の行を`compare`で比較します。並べ替えと2点比較は同じキャッシュ済みランキングを読むため、`order`が乱数を引く場合も一致します。
 
 - **`__init__(weights, eps_obj, direction=None, constraint_rule=None)`**: `weights`/`eps_obj`/`direction`と規則を保持します。`constraint_rule`を省くと`FeasibilityFirst()`を作ります
 - **`sort_population(population) -> np.ndarray`**: 個体群全体を最良から最悪へ並べます
@@ -54,7 +54,7 @@ direction、目的ごとの重み、参照点がProblemの目的数と一致し�
 - **`order(group) -> np.ndarray`**: 1つの段の`group`を最良から最悪へ並べます。`group.f`に規則が返した比較値が入ります
 - **`compare(group, idx_a, idx_b) -> int`**: 同じ段の2行を比較します。既定は`order`での位置です
 
-1行だけの段では`order`を呼びません。`get_required_attrs`で宣言した列をgroupで計算した場合は、元の集団へ書き戻します。`order`だけを実装した自作comparatorはどの規則でも動きます。自作規則は`apply(population)`で`(tier, values)`を返すだけで、先頭`n_obj`列より右の列は小さいほど良い値です。
+1行だけの段では`order`を呼びません。`order`だけを実装した自作comparatorはどの規則でも動きます。自作規則は`apply(population)`で`(tier, values)`を返すだけで、先頭`n_obj`列より右の列は小さいほど良い値です。基底のキャッシュ鍵はcomparator自身の属性と制約規則を含むため、`self.k`のような属性を変えると`_criterion_key`を上書きせずに新しい順位になります。目的列より右の追加の比較列は既定では拒否され、`order`や`compare`で使う自作comparatorはクラス属性`accepts_extra_values = True`を設定します。
 
 `__init__`が抽象メソッドである点は、他のコンポーネントと異なります。
 独自の`Comparator`を実装するサブクラスは、必ず`super().__init__(weights, eps_obj, direction=..., constraint_rule=...)`を呼び出さなければなりません。
@@ -83,24 +83,24 @@ direction、目的ごとの重み、参照点がProblemの目的数と一致し�
 | `NSGA3Comparator` | 参照点によるニッチの維持 {cite}`deb2014nsga3` |
 | `RNSGA2Comparator` | ユーザー指定の参照点による選好誘導 {cite}`deb2006rnsga2` |
 
-`SingleObjectiveComparator(direction=None, *, eps_cv=0.0, eps_obj=1e-6)`は`direction`を省略でき、その場合は最小化として扱います。
-`WeightedSumComparator(direction, *, eps_cv=0.0, eps_obj=1e-6)`は`direction`が必須で、省略すると`TypeError`になります。
+`SingleObjectiveComparator(direction=None, *, eps_obj=1e-6, constraint_rule=None)`は`direction`を省略でき、その場合は最小化として扱います。
+`WeightedSumComparator(direction, *, eps_obj=1e-6, constraint_rule=None)`は`direction`が必須で、省略すると`TypeError`になります。
 このクラスに限り、渡した`direction`がそのままスカラー化の重みとして使われます（`score = f @ direction`）。
 符号だけでなく大きさも重みとして機能するため、[Problem](problem.md)で述べた「`direction`は符号のみ、重みの大きさは別の概念」という一般的な役割分担とは異なる、このクラス固有の扱いです。
-緩和の許容幅`eps_cv`は制約規則が持ちます。`FeasibilityFirst(eps_cv=0.0)`の既定は`0.0`なので、`cv == 0`が実行可能を表します。`EpsilonSchedule`は毎世代`comparator.constraint_rule.eps_cv`を書き込み、その規則は`eps_cv`を宣言している必要があります。`Problem(eps_cv=...)`は削除されるまで既定の規則へ値を渡します。規則が段と比較値を決めるため、規則の引数を変えると比較器のキャッシュの鍵も変わります。
+緩和の許容幅`eps_cv`は制約規則が持ちます。`FeasibilityFirst(eps_cv=0.0)`の既定は`0.0`なので、`cv == 0`が実行可能を表します。`EpsilonSchedule`は毎世代`comparator.constraint_rule.eps_cv`を書き込み、その規則は`eps_cv`を宣言している必要があります。非推奨の`Problem(eps_cv=...)`は既定の規則の`eps_cv`の初期値になります。規則が段と比較値を決めるため、規則の引数を変えると比較器のキャッシュの鍵も変わります。
 
 `ParetoComparator(direction=None, *, eps_obj=1e-6, sorter=non_dominated_sort, dominator=None, constraint_rule=None)`は、各段の中で支配関係のみにより個体群をランク付けします。
 `NSGA2Comparator`/`HypervolumeComparator`/`NSGA3Comparator`/`RNSGA2Comparator`/`EpsilonDominanceComparator`の共通基底であり、具象クラスとして単独でも使えます。
 `dominator`引数は[Dominator](dominance.md)、`sorter`引数は[NonDominatedSorter](nondominated_sorting.md)を注入する差し替え点で、互いに独立した軸です。
 `NSGA2Comparator`は、`ParetoComparator`に混雑度距離による副次的な順位付けを加えます。
-ソート結果は`Population`のキャッシュ（`get_cache`/`set_cache`）に比較器の順序基準全体を鍵として保存され、個体群または基準が変更されるまで世代内で使い回されます。
+ランキングは1つのオブジェクトとして`Population`のキャッシュ（`get_cache`/`set_cache`）に比較器の順序基準全体を鍵として保存され、個体群または基準が変更されるまで世代内で使い回されます。
 
 ### 個体群相対的なComparator
 
 `SPEA2Comparator`と`HypervolumeComparator`は段のgroup全体から順序を計算するため、`order(group)`と`compare(group, idx_a, idx_b)`は渡されたgroupを使います。
-2つの孤立した目的値/CVタプルだけを比べる関数はAPIにありません。2点の比較が必要な利用者（PSOのpbest更新、`PairwiseComparisonSet`、`ReferencePointComparisonSet`）は、比べる2行を1つの集団に入れて`compare_population()`を呼びます。
+2つの孤立した目的値/CVタプルだけを比べる関数はAPIにありません。2点比較が必要な利用者は行を1つの集団に入れて`compare_population()`を呼びます。PSOは新しい粒子の行に続けて各粒子のpbestを並べ、`PairwiseComparisonSet`は元の行そのものを比較し、`ReferencePointComparisonSet`は元の行に続けて参照行を並べるため、規則は集合ごとに1回だけ適用されます。
 
-`SPEA2Comparator`は前述の`get_required_attrs`/`prepare_population`の組を使います。`get_required_attrs`が永続的な`spea2_fitness`属性を宣言し、`prepare_population`が段ごとに$S(i)$/$R(i)$/$D(i)$/$F(i)$を再計算してそこに書き込みます。
+`SPEA2Comparator`は前述の`get_required_attrs`/`prepare_population`の組を使います。`get_required_attrs`が永続的な`spea2_fitness`属性を宣言し、`prepare_population`が各段の比較値から$S(i)$/$R(i)$/$D(i)$/$F(i)$を計算してそこに書き込み、ランキングを有効なまま保ちます。
 環境選択（`rank_population`を呼ぶ`TruncationSelection`）は、統合したプール全体に対して適応度を新しく再計算します。打ち切りを生き残った行はその適応度を保持するため、次世代の交配選択における`compare_population()`呼び出しは永続化された値を再利用します。
 `HypervolumeComparator`のHV計算は、フロントごとにO(N)回のleave-one-out評価を行います。
 目的数が多い問題では、この計算コストが大きくなります。

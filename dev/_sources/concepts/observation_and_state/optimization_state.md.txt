@@ -49,6 +49,8 @@ By default each component position derives its stream from the run entropy, posi
 
 `runtime.histories` exposes the recorded `History` of the run separately from an observation.
 
+Arrays returned by `History.channel()`, `History.blocks()`, `History.get()`, and `History.records()` are read-only. For dtypes with a Python buffer format they share recorded memory and `setflags(write=True)` raises; datetime and timedelta blocks are independent read-only copies.
+
 ## Reading a run
 
 ```python

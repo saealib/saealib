@@ -51,7 +51,28 @@ A run binds `rng` and `problem` while the component is active, and a change to `
 
 ## Construction time and use time
 
-The metaclass snapshots each construction call against the signature of `__init__` and stores the arguments in an internal construction record. Copy, deepcopy, and pickle carry that record, and rebuilding a component from it is how the runtime reconstructs a component whose non-declared argument changed.
+The metaclass snapshots each construction call against the signature of its constructor (`__init__`, or `__new__` when `__init__` is `object.__init__`) and stores the arguments in an internal construction record. Copy, deepcopy, and pickle carry that record as part of the component, and rebuilding a component from it is how the runtime reconstructs a component whose non-declared argument changed.
+
+Each run, branch, and cross-validation fold works on a copy of the component, and default values are copied with it.
+To tell "not given" from a given value, use `None`, or a member of an `enum` defined at module level when `None` is a valid value:
+
+```python
+import enum
+from saealib import CrossoverBLXAlpha
+
+
+class Scale(enum.Enum):
+    AUTO = "auto"
+
+
+class ScaledCrossover(CrossoverBLXAlpha):
+    def __init__(self, scale=Scale.AUTO):
+        self.scale = scale
+        super().__init__(prob=0.9, alpha=0.4 if scale is Scale.AUTO else scale)
+```
+
+Do not use `object()` or an instance of an ordinary class for this purpose: its copy is a different object, so an `is` comparison with the default is false inside the run.
+If the default must be an instance of your own class, define `__reduce__` to return the name of the module-level variable that holds it, as a string. Such a default cannot be rebuilt from a component spec; an `enum` member can.
 
 Components are bound when `Optimizer.create_runtime()` prepares the run's copy. After that, writing a bound component's attribute from outside its own role execution is refused: the root message points to `runtime.optimizer.pending`, and a descendant message points to a positioned `SetParameter` or `ReplaceComponent` request. The run applies accepted changes at the next commit point.
 

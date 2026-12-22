@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Add a custom component to an existing contract &#8212; saealib 0.1.1.dev241+ga34dbbcab documentation</title>
+    <title>Add a custom component to an existing contract &#8212; saealib 0.1.1.dev242+gbbd94e4ee documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=34fdb25f"></script>
+    <script src="../_static/documentation_options.js?v=096e5edc"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -621,6 +621,7 @@ Similar names do not imply identical contracts, so a method from another compone
 <code class="docutils literal notranslate"><span class="pre">Evaluator.evaluate_batch(x,</span> <span class="pre">problem)</span></code> returns an <code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code>; the runtime assigns candidate IDs and matches returned rows.</p>
 <p>Components subclass <code class="docutils literal notranslate"><span class="pre">Component</span></code>; the run binds the reserved <code class="docutils literal notranslate"><span class="pre">rng</span></code> and <code class="docutils literal notranslate"><span class="pre">problem</span></code> attributes and uses <code class="docutils literal notranslate"><span class="pre">pending</span></code> for changes held until a commit point.
 Pass through <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> constructor arguments, or replace a component at runtime with <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>.</p>
+<p>For a default that means “not given”, use <code class="docutils literal notranslate"><span class="pre">None</span></code> or an <code class="docutils literal notranslate"><span class="pre">enum</span></code> member, not <code class="docutils literal notranslate"><span class="pre">object()</span></code>; see “Construction time and use time” in <a class="reference internal" href="../framework/component.html"><span class="std std-doc">Component</span></a>.</p>
 </section>
 <section id="extend-an-evaluator">
 <h2>Extend an Evaluator<a class="headerlink" href="#extend-an-evaluator" title="Link to this heading">#</a></h2>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.execution.History &#8212; saealib 0.1.1.dev241+ga34dbbcab documentation</title>
+    <title>saealib.execution.History &#8212; saealib 0.1.1.dev242+gbbd94e4ee documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=34fdb25f"></script>
+    <script src="../../_static/documentation_options.js?v=096e5edc"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -882,13 +882,13 @@
 <td><p>Return active scalar-column rows as read-only views.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.execution.History.get" title="saealib.execution.History.get"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get</span></code></a></p></td>
-<td><p>Return a scalar or block column using its existing read-only views.</p></td>
+<td><p>Return a scalar or block column using its read-only views.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.execution.History.is_enabled" title="saealib.execution.History.is_enabled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_enabled</span></code></a></p></td>
 <td><p>Return whether a channel is enabled.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.execution.History.records" title="saealib.execution.History.records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">records</span></code></a></p></td>
-<td><p>Iterate over read-only, row-aligned records without copying data.</p></td>
+<td><p>Iterate over read-only, row-aligned records without copying row data.</p></td>
 </tr>
 </tbody>
 </table>
@@ -946,6 +946,9 @@
 <dt class="sig sig-object py" id="saealib.execution.History.blocks">
 <span class="sig-prename descclassname"><span class="pre">History.</span></span><span class="sig-name descname"><span class="pre">blocks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">column</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/execution/history.html#History.blocks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.execution.History.blocks" title="Link to this definition">#</a></dt>
 <dd><p>Return each record’s read-only two-dimensional block view.</p>
+<p>Views of a dtype with a buffer format share recorded memory and cannot
+be made writable; datetimes and timedeltas are independent read-only
+copies.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -963,7 +966,8 @@
 <dt class="sig sig-object py" id="saealib.execution.History.channel">
 <span class="sig-prename descclassname"><span class="pre">History.</span></span><span class="sig-name descname"><span class="pre">channel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/execution/history.html#History.channel"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.execution.History.channel" title="Link to this definition">#</a></dt>
 <dd><p>Return active scalar-column rows as read-only views.</p>
-<p>Block columns are not included; use <a class="reference internal" href="#saealib.execution.History.blocks" title="saealib.execution.History.blocks"><code class="xref py py-meth docutils literal notranslate"><span class="pre">blocks()</span></code></a> to read them.</p>
+<p>The views share recorded memory and cannot be made writable. Block
+columns are not included; use <a class="reference internal" href="#saealib.execution.History.blocks" title="saealib.execution.History.blocks"><code class="xref py py-meth docutils literal notranslate"><span class="pre">blocks()</span></code></a> to read them.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>name</strong> (<em>str</em>)</p>
@@ -977,7 +981,7 @@
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.execution.History.get">
 <span class="sig-prename descclassname"><span class="pre">History.</span></span><span class="sig-name descname"><span class="pre">get</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">column</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/execution/history.html#History.get"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.execution.History.get" title="Link to this definition">#</a></dt>
-<dd><p>Return a scalar or block column using its existing read-only views.</p>
+<dd><p>Return a scalar or block column using its read-only views.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1008,7 +1012,9 @@
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.execution.History.records">
 <span class="sig-prename descclassname"><span class="pre">History.</span></span><span class="sig-name descname"><span class="pre">records</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/execution/history.html#History.records"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.execution.History.records" title="Link to this definition">#</a></dt>
-<dd><p>Iterate over read-only, row-aligned records without copying data.</p>
+<dd><p>Iterate over read-only, row-aligned records without copying row data.</p>
+<p>Block arrays use the same read-only views as <a class="reference internal" href="#saealib.execution.History.blocks" title="saealib.execution.History.blocks"><code class="xref py py-meth docutils literal notranslate"><span class="pre">blocks()</span></code></a>, including
+independent copies for dtypes without a buffer format.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>channel</strong> (<em>str</em>)</p>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Component &#8212; saealib 0.1.1.dev241+ga34dbbcab documentation</title>
+    <title>Component &#8212; saealib 0.1.1.dev242+gbbd94e4ee documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=34fdb25f"></script>
+    <script src="../_static/documentation_options.js?v=096e5edc"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -587,7 +587,25 @@ Role methods are validated for compatible overrides, and calls made through a ro
 </section>
 <section id="construction-time-and-use-time">
 <h2>Construction time and use time<a class="headerlink" href="#construction-time-and-use-time" title="Link to this heading">#</a></h2>
-<p>The metaclass snapshots each construction call against the signature of <code class="docutils literal notranslate"><span class="pre">__init__</span></code> and stores the arguments in an internal construction record. Copy, deepcopy, and pickle carry that record, and rebuilding a component from it is how the runtime reconstructs a component whose non-declared argument changed.</p>
+<p>The metaclass snapshots each construction call against the signature of its constructor (<code class="docutils literal notranslate"><span class="pre">__init__</span></code>, or <code class="docutils literal notranslate"><span class="pre">__new__</span></code> when <code class="docutils literal notranslate"><span class="pre">__init__</span></code> is <code class="docutils literal notranslate"><span class="pre">object.__init__</span></code>) and stores the arguments in an internal construction record. Copy, deepcopy, and pickle carry that record as part of the component, and rebuilding a component from it is how the runtime reconstructs a component whose non-declared argument changed.</p>
+<p>Each run, branch, and cross-validation fold works on a copy of the component, and default values are copied with it.
+To tell “not given” from a given value, use <code class="docutils literal notranslate"><span class="pre">None</span></code>, or a member of an <code class="docutils literal notranslate"><span class="pre">enum</span></code> defined at module level when <code class="docutils literal notranslate"><span class="pre">None</span></code> is a valid value:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">enum</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverBLXAlpha</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Scale</span><span class="p">(</span><span class="n">enum</span><span class="o">.</span><span class="n">Enum</span><span class="p">):</span>
+    <span class="n">AUTO</span> <span class="o">=</span> <span class="s2">&quot;auto&quot;</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ScaledCrossover</span><span class="p">(</span><span class="n">CrossoverBLXAlpha</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="n">Scale</span><span class="o">.</span><span class="n">AUTO</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">scale</span> <span class="o">=</span> <span class="n">scale</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.4</span> <span class="k">if</span> <span class="n">scale</span> <span class="ow">is</span> <span class="n">Scale</span><span class="o">.</span><span class="n">AUTO</span> <span class="k">else</span> <span class="n">scale</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Do not use <code class="docutils literal notranslate"><span class="pre">object()</span></code> or an instance of an ordinary class for this purpose: its copy is a different object, so an <code class="docutils literal notranslate"><span class="pre">is</span></code> comparison with the default is false inside the run.
+If the default must be an instance of your own class, define <code class="docutils literal notranslate"><span class="pre">__reduce__</span></code> to return the name of the module-level variable that holds it, as a string. Such a default cannot be rebuilt from a component spec; an <code class="docutils literal notranslate"><span class="pre">enum</span></code> member can.</p>
 <p>Components are bound when <code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime()</span></code> prepares the run’s copy. After that, writing a bound component’s attribute from outside its own role execution is refused: the root message points to <code class="docutils literal notranslate"><span class="pre">runtime.optimizer.pending</span></code>, and a descendant message points to a positioned <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> or <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code> request. The run applies accepted changes at the next commit point.</p>
 </section>
 <section id="invariants-and-diagnostics">

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Component &#8212; saealib 0.1.1.dev241+ga34dbbcab ドキュメント</title>
+    <title>Component &#8212; saealib 0.1.1.dev242+gbbd94e4ee ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=ade709f1"></script>
+    <script src="../_static/documentation_options.js?v=9074e572"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -588,7 +588,25 @@
 </section>
 <section id="id3">
 <h2>構築時と利用時<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p>メタクラスは各構築呼び出しを<code class="docutils literal notranslate"><span class="pre">__init__</span></code>のシグネチャに対してスナップショットし、その引数を内部の構築記録に保存します。コピー、ディープコピー、pickleはこの記録を運び、宣言されていない引数が変更されたコンポーネントを再構築するとき、ランタイムはこの記録から部品を作り直します。</p>
+<p>メタクラスは各構築呼び出しを構築子（<code class="docutils literal notranslate"><span class="pre">__init__</span></code>、<code class="docutils literal notranslate"><span class="pre">__init__</span></code>が<code class="docutils literal notranslate"><span class="pre">object.__init__</span></code>のときは<code class="docutils literal notranslate"><span class="pre">__new__</span></code>）のシグネチャに対してスナップショットし、その引数を内部の構築記録に保存します。コピー、ディープコピー、pickleはこの記録をコンポーネントの一部として運び、宣言されていない引数が変更されたコンポーネントを再構築するとき、ランタイムはこの記録から部品を作り直します。</p>
+<p>実行、分岐、交差検証の各分割は、コンポーネントのコピーを使います。既定値も一緒にコピーされます。
+引数が渡されなかったことを見分けるには、<code class="docutils literal notranslate"><span class="pre">None</span></code>を使います。<code class="docutils literal notranslate"><span class="pre">None</span></code>が有効な値の場合は、モジュールの直下で定義した<code class="docutils literal notranslate"><span class="pre">enum</span></code>のメンバーを使います。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">enum</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverBLXAlpha</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Scale</span><span class="p">(</span><span class="n">enum</span><span class="o">.</span><span class="n">Enum</span><span class="p">):</span>
+    <span class="n">AUTO</span> <span class="o">=</span> <span class="s2">&quot;auto&quot;</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ScaledCrossover</span><span class="p">(</span><span class="n">CrossoverBLXAlpha</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="n">Scale</span><span class="o">.</span><span class="n">AUTO</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">scale</span> <span class="o">=</span> <span class="n">scale</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.4</span> <span class="k">if</span> <span class="n">scale</span> <span class="ow">is</span> <span class="n">Scale</span><span class="o">.</span><span class="n">AUTO</span> <span class="k">else</span> <span class="n">scale</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>この目的に<code class="docutils literal notranslate"><span class="pre">object()</span></code>や通常のクラスのインスタンスは使わないでください。コピーは別のオブジェクトになるため、実行中は既定値との<code class="docutils literal notranslate"><span class="pre">is</span></code>比較が偽になります。
+独自クラスのインスタンスを既定値にする必要がある場合は、それを保持するモジュール変数の名前を文字列で返す<code class="docutils literal notranslate"><span class="pre">__reduce__</span></code>を定義します。この既定値はコンポーネントのspecから復元できませんが、<code class="docutils literal notranslate"><span class="pre">enum</span></code>のメンバーは復元できます。</p>
 <p>コンポーネントは<code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime()</span></code>が実行用のコピーを準備するときに結び付けられます。その後、コンポーネント自身のロール実行の外から結び付け済みコンポーネントの属性を書くと拒否されます。ルートでは<code class="docutils literal notranslate"><span class="pre">runtime.optimizer.pending</span></code>を、子では位置付きの<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>または<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>リクエストを示します。受け付けられた変更は次のコミットポイントで適用されます。</p>
 </section>
 <section id="id4">

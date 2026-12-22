@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>既存の契約に独自Componentを追加する &#8212; saealib 0.1.1.dev241+ga34dbbcab ドキュメント</title>
+    <title>既存の契約に独自Componentを追加する &#8212; saealib 0.1.1.dev242+gbbd94e4ee ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=ade709f1"></script>
+    <script src="../_static/documentation_options.js?v=9074e572"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -620,6 +620,7 @@
 <code class="docutils literal notranslate"><span class="pre">Evaluator.evaluate_batch(x,</span> <span class="pre">problem)</span></code>は<code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code>を返します。候補IDはランタイムが割り当て、返された行を対応付けます。</p>
 <p>コンポーネントは<code class="docutils literal notranslate"><span class="pre">Component</span></code>を継承します。実行が予約済みの<code class="docutils literal notranslate"><span class="pre">rng</span></code>と<code class="docutils literal notranslate"><span class="pre">problem</span></code>を結び付け、<code class="docutils literal notranslate"><span class="pre">pending</span></code>はコミットポイントまで保留する変更に使います。
 コンポーネントは<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>コンストラクタ引数で渡すか、実行時に<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>で置き換えます。</p>
+<p>「引数が渡されなかった」ことを表す既定値には、<code class="docutils literal notranslate"><span class="pre">object()</span></code>ではなく<code class="docutils literal notranslate"><span class="pre">None</span></code>か<code class="docutils literal notranslate"><span class="pre">enum</span></code>のメンバーを使います。詳しくは<a class="reference internal" href="../framework/component.html"><span class="std std-doc">Component</span></a>の「構築時と利用時」を参照してください。</p>
 </section>
 <section id="evaluator">
 <h2>Evaluatorを拡張する<a class="headerlink" href="#evaluator" title="Link to this heading">#</a></h2>

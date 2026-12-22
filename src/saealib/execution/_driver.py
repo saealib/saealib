@@ -315,7 +315,7 @@ class _SigintDeferral:
 
     def __init__(self, runtime: _Runtime) -> None:
         self._runtime = runtime
-        self._owner = self
+        self._owner: _SigintDeferral | None = None
         self._failures: list[BaseException] = []
         self._count = 0
         self._saved: Any = None
@@ -323,6 +323,7 @@ class _SigintDeferral:
         self._enclosing = runtime._sigint_deferral
 
     def __enter__(self) -> _SigintDeferral:
+        self._runtime._sigint_deferral = self
         current = signal.getsignal(signal.SIGINT)
         owner = getattr(current, "__self__", None)
         if isinstance(owner, _SigintDeferral):
@@ -338,14 +339,10 @@ class _SigintDeferral:
             except BaseException as error:
                 self._restore_after(error)
                 raise
-        self._runtime._sigint_deferral = self
         return self
 
     def __exit__(self, exc_type: Any, exc_value: Any, traceback: Any) -> bool:
-        try:
-            self._restore_after(exc_value)
-        finally:
-            self._runtime._sigint_deferral = self._enclosing
+        self._restore_after(exc_value)
         if exc_value is None and self._failures:
             _raise_delivery_failures(self._failures)
         return False
@@ -354,6 +351,11 @@ class _SigintDeferral:
         if signal.getsignal(signal.SIGINT) is self._handler:
             signal.signal(signal.SIGINT, self._saved)
         self._saved = None
+        self._handler = None
+        self._owner = None
+        if self._runtime._sigint_deferral is self:
+            self._runtime._sigint_deferral = self._enclosing
+        self._enclosing = None
 
     def _restore_after(self, in_progress: BaseException | None) -> None:
         try:
@@ -1360,6 +1362,7 @@ class _Runtime:
         deferral = self._sigint_deferral
         assert deferral is not None
         failures = deferral._failures
+        owner = deferral._owner or deferral
 
         try:
             for event in events:
@@ -1373,7 +1376,7 @@ class _Runtime:
                         try:
                             handler(event)
                         except (Exception, KeyboardInterrupt) as error:
-                            if deferral._owner._count >= 2:
+                            if owner._count >= 2:
                                 raise
                             failures.append(error)
                         self._check_close()
@@ -1382,7 +1385,7 @@ class _Runtime:
             if not failures:
                 raise
         except (Exception, KeyboardInterrupt) as error:
-            if deferral._owner._count >= 2:
+            if owner._count >= 2:
                 raise
             failures.append(error)
 

@@ -2133,6 +2133,45 @@ def test_an_interrupt_during_the_handler_restore_keeps_the_in_progress_failure(
         runtime.close()
 
 
+def test_an_interrupted_restore_is_completed_by_close(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runtime = _make(Strategy(n=2))
+    saved = signal.getsignal(signal.SIGINT)
+    real_signal = signal.signal
+    error = SystemExit("restore interrupted")
+    interrupted: list[bool] = []
+
+    def terminate(signum: int, frame: Any) -> None:
+        del signum, frame
+        raise error
+
+    saved_term = real_signal(signal.SIGTERM, terminate)
+
+    def restore_interrupted(signum: int, handler: Any) -> Any:
+        if signum == signal.SIGINT and handler is saved and not interrupted:
+            interrupted.append(True)
+            signal.raise_signal(signal.SIGTERM)
+        return real_signal(signum, handler)
+
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        with monkeypatch.context() as patch:
+            patch.setattr(signal, "signal", restore_interrupted)
+            with pytest.raises(SystemExit) as info:
+                runtime.step()
+        assert info.value is error
+        assert interrupted == [True]
+        runtime.close()
+        assert signal.getsignal(signal.SIGINT) is saved
+        with pytest.raises(KeyboardInterrupt):
+            signal.raise_signal(signal.SIGINT)
+    finally:
+        real_signal(signal.SIGINT, saved)
+        real_signal(signal.SIGTERM, saved_term)
+        runtime.close()
+
+
 def test_a_collect_interrupt_stops_the_poll() -> None:
     class InterruptFirstCollect(LedgerEvaluator):
         def __init__(self) -> None:

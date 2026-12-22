@@ -24,7 +24,6 @@ from saealib.population.population import (
     OBJECTIVE_SOURCE_COLUMN,
     UNKNOWN_SOURCE_CODE,
 )
-from saealib.problem.constraint import EqualityConstraint
 from saealib.problem.problem import Problem
 from saealib.problem.view import ProblemView
 from saealib.space.representation import RepresentationSpec
@@ -107,8 +106,6 @@ class PymooAlgorithm(Algorithm):
         self._requires_complete_batch = not self.allow_partial_tell
         self._working_engine: Any = None
         self._initialized = False
-        self._ieq_idx: np.ndarray = np.empty(0, dtype=np.int64)
-        self._eq_idx: np.ndarray = np.empty(0, dtype=np.int64)
         self._infills: Any = None
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
@@ -137,8 +134,6 @@ class PymooAlgorithm(Algorithm):
         """Drop the working copy and reset every attribute the first ask sets."""
         self._working_engine = None
         self._initialized = False
-        self._ieq_idx = np.empty(0, dtype=np.int64)
-        self._eq_idx = np.empty(0, dtype=np.int64)
         self._infills = None
 
     @classmethod
@@ -170,7 +165,7 @@ class PymooAlgorithm(Algorithm):
         self._working_engine = copy.deepcopy(source)
         engine = self._working_engine
         if not self._initialized:
-            self._ieq_idx, self._eq_idx = _initialize_engine(
+            _initialize_engine(
                 engine,
                 population,
                 problem,
@@ -208,8 +203,6 @@ class PymooAlgorithm(Algorithm):
             pending,
             offspring,
             problem,
-            self._ieq_idx,
-            self._eq_idx,
             idx,
             allow_partial_tell=self.allow_partial_tell,
         )
@@ -219,38 +212,24 @@ class PymooAlgorithm(Algorithm):
             else:
                 _set_candidate_ids(infills, offspring.get_array("id"))
         engine.tell(infills=infills)
-        _mirror_engine_population(
-            population,
-            offspring,
-            engine.pop,
-            problem,
-            self._ieq_idx,
-            self._eq_idx,
-        )
+        _mirror_engine_population(population, offspring, engine.pop, problem)
 
 
 def _build_pymoo_problem(
     problem: Problem | ProblemView, bounds: tuple[np.ndarray, np.ndarray]
-) -> tuple[PymooCoreProblem, np.ndarray, np.ndarray]:
-    """Build the pymoo problem and classify its constraint indices."""
+) -> PymooCoreProblem:
+    """Build a pymoo problem with one inequality channel for the aggregated cv."""
     from saealib._pymoo_problem import _MetadataProblem
 
-    eq_mask = np.array(
-        [isinstance(c, EqualityConstraint) for c in problem.constraints],
-        dtype=bool,
-    )
-    ieq_idx = np.where(~eq_mask)[0]
-    eq_idx = np.where(eq_mask)[0]
     lb, ub = bounds
-    pymoo_problem = _MetadataProblem(
+    return _MetadataProblem(
         n_var=problem.dim,
         n_obj=problem.n_obj,
-        n_ieq_constr=len(ieq_idx),
-        n_eq_constr=len(eq_idx),
+        n_ieq_constr=1 if problem.n_constraints else 0,
+        n_eq_constr=0,
         xl=np.asarray(lb, dtype=float),
         xu=np.asarray(ub, dtype=float),
     )
-    return pymoo_problem, ieq_idx, eq_idx
 
 
 def _validate_idx(idx: Any, size: int, *, rows: int | None = None) -> np.ndarray:
@@ -272,13 +251,12 @@ def _assign_objectives(
     pymoo_pop: _PymooPopulationLike,
     offspring: Population,
     problem: Problem,
-    ieq_idx: np.ndarray,
-    eq_idx: np.ndarray,
     scatter_order: np.ndarray | None = None,
 ) -> None:
-    """Write sign-converted F and scatter G/H by original ask position."""
+    """Write sign-converted F and the aggregated violation as one G column."""
     f = offspring.get_array("f")
-    g = offspring.get_array("g")
+    if problem.n_constraints:
+        cv = np.asarray(offspring.get_array("cv"), dtype=float).reshape(-1, 1)
     if scatter_order is not None:
         scatter_order = _validate_idx(scatter_order, len(pymoo_pop), rows=len(f))
         n = len(pymoo_pop)
@@ -290,27 +268,19 @@ def _assign_objectives(
             f_full = np.zeros((n, f.shape[1]), dtype=float)
         f_full[scatter_order] = f
         f = f_full
-        if g.shape[1] > 0:
-            g_full = np.zeros((n, g.shape[1]), dtype=float)
+        if problem.n_constraints:
+            g_full = np.zeros((n, 1), dtype=float)
             try:
                 old_g = np.asarray(pymoo_pop.get("G"), dtype=float)
                 if old_g.shape == g_full.shape:
                     g_full[:] = old_g
             except (AttributeError, KeyError, TypeError, ValueError):
                 pass
-            try:
-                old_h = np.asarray(pymoo_pop.get("H"), dtype=float)
-                if old_h.shape == (n, len(eq_idx)):
-                    g_full[:, eq_idx] = old_h
-            except (AttributeError, KeyError, TypeError, ValueError):
-                pass
-            g_full[scatter_order] = g
-            g = g_full
+            g_full[scatter_order] = cv
+            cv = g_full
     pymoo_pop.set("F", -problem.direction * f)
-    if len(ieq_idx) > 0:
-        pymoo_pop.set("G", g[:, ieq_idx])
-    if len(eq_idx) > 0:
-        pymoo_pop.set("H", g[:, eq_idx])
+    if problem.n_constraints:
+        pymoo_pop.set("G", cv)
 
 
 def _ask_engine_infills(
@@ -341,22 +311,13 @@ def _tell_targets(
     pymoo_pop: _PymooPopulationLike,
     offspring: Population,
     problem: Problem,
-    ieq_idx: np.ndarray,
-    eq_idx: np.ndarray,
     idx: np.ndarray,
     *,
     allow_partial_tell: bool,
 ) -> _PymooPopulationLike:
     """Assign objectives for a full or partial tell and return its targets."""
     if len(idx) == len(pymoo_pop):
-        _assign_objectives(
-            pymoo_pop,
-            offspring,
-            problem,
-            ieq_idx,
-            eq_idx,
-            scatter_order=idx,
-        )
+        _assign_objectives(pymoo_pop, offspring, problem, scatter_order=idx)
         return pymoo_pop
     if not allow_partial_tell:
         raise ConfigurationError(
@@ -369,7 +330,7 @@ def _tell_targets(
             "DirectStrategy/IndividualBasedStrategy instead."
         )
     infills = pymoo_pop[idx]  # type: ignore  # pymoo Population is ndarray-subscriptable; not worth modeling numpy's full __getitem__ overload set in the Protocol
-    _assign_objectives(infills, offspring, problem, ieq_idx, eq_idx)
+    _assign_objectives(infills, offspring, problem)
     return infills
 
 
@@ -379,11 +340,11 @@ def _initialize_engine(
     problem: Problem,
     bounds: tuple[np.ndarray, np.ndarray],
     rng: np.random.Generator,
-) -> tuple[np.ndarray, np.ndarray]:
+) -> None:
     """Set up the pymoo engine from the already-evaluated initial population."""
     from pymoo.core.termination import NoTermination
 
-    pymoo_problem, ieq_idx, eq_idx = _build_pymoo_problem(problem, bounds)
+    pymoo_problem = _build_pymoo_problem(problem, bounds)
     pymoo_algorithm.setup(
         pymoo_problem,
         termination=NoTermination(),
@@ -402,9 +363,8 @@ def _initialize_engine(
     init.set("X", population.get_array("x"))
     if "id" in population.schema:
         _set_candidate_ids(init, population.get_array("id"))
-    _assign_objectives(init, population, problem, ieq_idx, eq_idx)
+    _assign_objectives(init, population, problem)
     pymoo_algorithm.tell(infills=init)
-    return ieq_idx, eq_idx
 
 
 def _set_candidate_ids(
@@ -459,13 +419,46 @@ def _candidate_ids(
     return values
 
 
+def _survivor_column(
+    n: int,
+    survivor_ids: np.ndarray | None,
+    population: Population,
+    offspring: Population | None,
+    name: str,
+    shape: tuple[int, ...],
+) -> np.ndarray:
+    """Look up one raw value column of each pymoo survivor by candidate ID."""
+    if survivor_ids is None or "id" not in population.schema:
+        raise ConfigurationError(
+            "pymoo survivor candidate provenance is missing; "
+            "survival must preserve saealib_candidate_id"
+        )
+    known: dict[int, np.ndarray] = {}
+    for rows in (population, offspring):
+        if rows is None or "id" not in rows.schema or name not in rows.schema:
+            continue
+        known.update(
+            zip(
+                rows.get_array("id").tolist(),
+                np.asarray(rows.get_array(name)).tolist(),
+                strict=True,
+            )
+        )
+    missing = [int(cid) for cid in survivor_ids if int(cid) not in known]
+    if missing:
+        raise ConfigurationError(
+            f"pymoo survivor candidate {missing[0]} is missing its {name!r} "
+            "values from the current population and offspring"
+        )
+    values = [known[int(cid)] for cid in survivor_ids]
+    return np.asarray(values, dtype=float).reshape((n, *shape))
+
+
 def _mirror_engine_population(
     population: Population,
     offspring: Population | None,
     engine_pop: _PymooPopulationLike | None,
     problem: Problem,
-    ieq_idx: np.ndarray,
-    eq_idx: np.ndarray,
 ) -> None:
     """Replace the saealib population with the engine's surviving rows."""
     assert engine_pop is not None
@@ -478,14 +471,29 @@ def _mirror_engine_population(
         )
     n = len(engine_pop)
     x = np.asarray(engine_pop.get("X"), dtype=float)
-    f = -problem.direction * np.asarray(engine_pop.get("F"), dtype=float)
-    g = np.zeros((n, problem.n_constraints), dtype=float)
-    if len(ieq_idx) > 0:
-        g[:, ieq_idx] = np.asarray(engine_pop.get("G"), dtype=float)
-    if len(eq_idx) > 0:
-        g[:, eq_idx] = np.asarray(engine_pop.get("H"), dtype=float)
-    cv = np.asarray(engine_pop.get("CV"), dtype=float).reshape(n)
-    survivor_ids = _candidate_ids(engine_pop)
+    survivor_ids = _candidate_ids(engine_pop) if "id" in population.schema else None
+    if "id" in population.schema and survivor_ids is None:
+        raise ConfigurationError(
+            "pymoo survivor candidate provenance is missing; "
+            "survival must preserve saealib_candidate_id"
+        )
+    if survivor_ids is not None:
+        f = _survivor_column(
+            n, survivor_ids, population, offspring, "f", (problem.n_obj,)
+        )
+        g = _survivor_column(
+            n,
+            survivor_ids,
+            population,
+            offspring,
+            "g",
+            (problem.n_constraints,),
+        )
+        cv = _survivor_column(n, survivor_ids, population, offspring, "cv", ())
+    else:
+        f = -problem.direction * np.asarray(engine_pop.get("F"), dtype=float)
+        g = np.zeros((n, problem.n_constraints), dtype=float)
+        cv = np.asarray(engine_pop.get("CV"), dtype=float).reshape(n)
     new_pop_data = {
         "x": x,
         "f": f,
@@ -493,12 +501,7 @@ def _mirror_engine_population(
         "cv": cv,
         "pymoo_idx": np.full(n, -1, dtype=np.int64),
     }
-    if "id" in population.schema:
-        if survivor_ids is None:
-            raise ConfigurationError(
-                "pymoo survivor candidate provenance is missing; "
-                "survival must preserve saealib_candidate_id"
-            )
+    if survivor_ids is not None:
         new_pop_data["id"] = survivor_ids
     if OBJECTIVE_SOURCE_COLUMN in population.schema:
         new_pop_data[OBJECTIVE_SOURCE_COLUMN] = _survivor_objective_sources(
@@ -597,7 +600,7 @@ def _simulated_population_size(
     try:
         from pymoo.core.termination import NoTermination
 
-        pymoo_problem, _, _ = _build_pymoo_problem(problem, (problem.lb, problem.ub))
+        pymoo_problem = _build_pymoo_problem(problem, (problem.lb, problem.ub))
         copy_engine: Any = copy.deepcopy(engine)
         copy_engine.setup(
             pymoo_problem,

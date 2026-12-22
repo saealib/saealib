@@ -82,6 +82,7 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 `PymooAlgorithm(pymoo_algorithm, *, allow_partial_tell=False)`は、構築済みの[pymoo](https://pymoo.org/)アルゴリズム（例：`NSGA2()`、`DE()`）をラップし、pymooアルゴリズムでsaealibのask-tellループとサロゲート支援戦略を動かせるようにします。
 
 作業用Populationを正本とみなす`GA`/`PSO`と異なり、`PymooAlgorithm`はエンジンモードで動作します。ラップしたpymooアルゴリズムが独自の個体群と内部の生存状態を保持し、各`tell()`の終了時に作業用Populationがそこから更新されます。
+制約付き問題では、ラップしたエンジンは受け手が集約した制約違反（`cv`。各制約のしきい値と等式の許容幅を反映済み）を単一の不等式ベクトル`G`として受け取り、`H`は空のままです。比較器の`eps_cv`緩和はエンジンへ渡されません。
 利用前に知っておくべき制約があります。
 
 - 現在のランタイムは実行の保存と再開に対応しておらず、アダプターも自身の状態をチェックポイント可能でないと宣言します。

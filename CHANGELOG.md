@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`PymooAlgorithm` constraint channels**: the wrapped engine receives the receiver's aggregated constraint violation as a single inequality `G` (with each constraint's threshold and equality tolerance applied) and no equality `H`; mirrored survivors keep the raw `g` and `cv` of their candidate IDs.
 - **Components constructed through `__new__` record their arguments**.
 - **History array accessors cannot be rewritten**: arrays from `History.channel()`, `blocks()`, `get()`, and `records()` cannot be made writable and cannot change the record; datetime and timedelta blocks are independent read-only copies.
 - **Post-publication callback failures** deliver the remaining handlers and events of that publication (including child publications, transition request and configuration events, queued role-call notifications, and pending run end) before re-raising the first exception or `KeyboardInterrupt` unchanged; later failures are collected during delivery and attached as notes to the first afterwards, or reported with a `RuntimeWarning` when the first exception cannot carry notes, without replacing it or stopping delivery. Close still stops delivery and wins, while direct `CallbackManager.dispatch`, pre-publication events, and role-method errors keep fail-fast behavior.

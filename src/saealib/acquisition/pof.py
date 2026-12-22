@@ -13,71 +13,78 @@ from saealib.acquisition._kernels import (
 )
 from saealib.acquisition.base import PointwiseAcquisition
 from saealib.component._bindings import _binding_of
+from saealib.component.base import Component
 from saealib.exceptions import ValidationError
 from saealib.problem.constraint import EqualityConstraint
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
+    from saealib.diagnostics import Diagnostic
     from saealib.population import Archive
+    from saealib.problem.view import ProblemView
 
 
-def _constraints(source):
-    binding = _binding_of(source)
-    problem = source if binding is None else binding.problem
-    constraints = getattr(problem, "constraints", None)
-    return tuple(constraints) if constraints else ()
+def _bound_constraints(component: Component) -> tuple[Any, ...]:
+    binding = _binding_of(component)
+    return () if binding is None else tuple(binding.problem.constraints or ())
 
 
-def _resolve(constraints, selection, columns, owner):
-    argument = (
-        "constraint_idx" if owner.startswith("Probability") else "constraint_indices"
-    )
-    if selection is None:
-        if not constraints or all(
-            not isinstance(c, EqualityConstraint) and not getattr(c, "threshold", 0.0)
-            for c in constraints
-        ):
-            return None
-        if columns is not None and columns != len(constraints):
+def _constraints_for_columns(
+    constraints: tuple[Any, ...],
+    selection: Sequence[int] | None,
+    n_columns: int | None,
+    argument: str,
+) -> list[Any] | None:
+    """Return one constraint per predicted column, or ``None`` to compare with 0.
+
+    ``n_columns`` is ``None`` while the number of predicted columns is unknown.
+    """
+    if selection is not None:
+        for index in selection:
+            if not 0 <= index < len(constraints):
+                raise ValidationError(
+                    f"{argument} names constraint {index}, but the problem has "
+                    f"{len(constraints)} constraints"
+                )
+        if n_columns is not None and len(selection) != n_columns:
             raise ValidationError(
-                f"{owner}: {columns} columns do not match {len(constraints)} "
-                f"constraints; pass {argument}."
+                f"{argument} names {len(selection)} constraints for {n_columns} "
+                "predicted columns"
             )
-        indices = range(len(constraints))
-    elif isinstance(selection, (int, np.integer)):
-        indices = [int(selection)]
-    else:
-        if not constraints:
-            raise ValidationError(f"{owner}: {argument} needs bound constraints.")
-        if columns is not None and len(selection) != columns:
-            raise ValidationError(f"{owner}: {argument} length != {columns}.")
-        indices = list(selection)
-    selected = []
-    for index in indices:
-        if index < 0 or index >= len(constraints):
-            raise ValidationError(f"{owner}: {argument} {index} is not bound.")
-        selected.append(constraints[index])
-    for constraint in selected:
-        if isinstance(constraint, EqualityConstraint) and not constraint.tolerance > 0:
-            raise ValidationError(f"{owner}: set a tolerance for equality constraints.")
-    return selected
+        return [constraints[index] for index in selection]
+    if all(
+        not isinstance(constraint, EqualityConstraint) and constraint.threshold == 0.0
+        for constraint in constraints
+    ):
+        return None
+    if n_columns is not None and n_columns != len(constraints):
+        raise ValidationError(
+            f"the surrogate predicts {n_columns} columns for {len(constraints)} "
+            f"constraints; pass {argument} to name the constraint of each column"
+        )
+    return list(constraints)
 
 
-def _product(mean, std, constraints):
-    kernel = probability_of_feasibility_kernel
-    if constraints is None:
-        return product_of_feasibility_kernel(mean, std)
-    scores = np.ones(mean.shape[0], dtype=np.float64)
-    for column, constraint in enumerate(constraints):
-        mu, sigma = mean[:, column], std[:, column]
-        if isinstance(constraint, EqualityConstraint):
-            tol = float(constraint.tolerance)
-            mu = np.abs(mu)
-            p = np.maximum(0.0, kernel(mu, sigma, tol) - kernel(mu, sigma, -tol))
-        else:
-            p = kernel(mu, sigma, float(getattr(constraint, "threshold", 0.0)))
-        scores *= p
-    return scores
+def _check_tolerance(constraint: Any) -> None:
+    if isinstance(constraint, EqualityConstraint) and not constraint.tolerance > 0:
+        raise ValidationError(
+            "the probability of satisfying an equality constraint with tolerance 0 "
+            "is always 0; set a tolerance greater than 0"
+        )
+
+
+def _probability(mean: np.ndarray, std: np.ndarray, constraint: Any) -> np.ndarray:
+    _check_tolerance(constraint)
+    if isinstance(constraint, EqualityConstraint):
+        # The interval is symmetric; the positive side keeps the difference of
+        # the two probabilities from cancelling to 0.
+        mean, tolerance = np.abs(mean), constraint.tolerance
+        return np.maximum(
+            0.0,
+            probability_of_feasibility_kernel(mean, std, tolerance)
+            - probability_of_feasibility_kernel(mean, std, -tolerance),
+        )
+    return probability_of_feasibility_kernel(mean, std, constraint.threshold)
 
 
 class ProbabilityOfFeasibility(PointwiseAcquisition):
@@ -99,9 +106,10 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
     obj_idx : int
         Index of the predicted column to evaluate. Default: 0.
     constraint_idx : int or None, optional
-        Bound constraint for ``obj_idx`` (keyword-only); if omitted, map
-        columns one-to-one only, else zero-threshold inequalities compare
-        with 0 and others raise ``ValidationError``.
+        Index of the problem's constraint that the column predicts. When
+        omitted, the surrogate must predict one column per constraint, in the
+        order of the constraints. Inequalities that all have threshold 0 need
+        no such match.
 
     References
     ----------
@@ -119,29 +127,47 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
     # Feasibility probability has no notion of objective direction.
     direction_sensitive: bool = False
 
-    def __init__(self, obj_idx=0, reference=None, *, constraint_idx=None):
+    def __init__(
+        self,
+        obj_idx: int = 0,
+        reference: Any = None,
+        *,
+        constraint_idx: int | None = None,
+    ):
         self.obj_idx = obj_idx
         self.reference = reference
         self.constraint_idx = constraint_idx
 
-    def check_problem(self, problem, population_size):
-        """Refuse a constraint selection the bound problem cannot resolve."""
-        del population_size
-        owner = type(self).__name__
+    def check_problem(
+        self, problem: ProblemView, population_size: int | None
+    ) -> tuple[Diagnostic, ...]:
+        """Refuse a constraint selection that does not fit the problem."""
         if self.obj_idx < 0:
-            raise ValidationError(
-                f"{owner} obj_idx={self.obj_idx} must be non-negative."
-            )
-        constraints = _constraints(problem)
-        if self.constraint_idx is not None:
-            _resolve(constraints, self.constraint_idx, None, owner)
-            return ()
-        resolved = _resolve(constraints, None, None, owner)
-        if resolved is not None and self.obj_idx >= len(resolved):
-            raise ValidationError(
-                f"{owner}: obj_idx={self.obj_idx} needs constraint_idx."
-            )
+            raise ValidationError(f"obj_idx must be at least 0, got {self.obj_idx}")
+        constraint = self._constraint(tuple(problem.constraints or ()), None)
+        if constraint is not None:
+            _check_tolerance(constraint)
         return ()
+
+    def _constraint(
+        self, constraints: tuple[Any, ...], n_columns: int | None
+    ) -> Any | None:
+        if self.constraint_idx is not None:
+            selected = _constraints_for_columns(
+                constraints, [self.constraint_idx], None, "constraint_idx"
+            )
+            return None if selected is None else selected[0]
+        selected = _constraints_for_columns(
+            constraints, None, n_columns, "constraint_idx"
+        )
+        if selected is None:
+            return None
+        if self.obj_idx >= len(selected):
+            raise ValidationError(
+                f"obj_idx {self.obj_idx} has no constraint at the same position; "
+                "pass constraint_idx to name the constraint it predicts"
+            )
+        return selected[self.obj_idx]
 
     def compute_reference(
         self, archive: Archive, rng: np.random.Generator | None = None
@@ -176,6 +202,8 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
         ------
         TypeError
             If prediction does not contain uncertainty estimates.
+        ValidationError
+            If the constraint a predicted column stands for cannot be determined.
         """
         if not prediction.has_uncertainty:
             raise TypeError(
@@ -183,20 +211,18 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
                 "estimates (prediction.std must not be None)."
             )
         assert prediction.std is not None
-        owner = type(self).__name__
-        n = prediction.value.shape[1]
-        if self.obj_idx < 0 or self.obj_idx >= n:
+        n_columns = prediction.value.shape[1]
+        if not 0 <= self.obj_idx < n_columns:
             raise ValidationError(
-                f"{owner} obj_idx={self.obj_idx} is not a prediction column."
+                f"obj_idx {self.obj_idx} is not one of the {n_columns} predicted "
+                "columns"
             )
-        constraints = _resolve(_constraints(self), self.constraint_idx, n, owner)
-        if constraints is not None and self.constraint_idx is None:
-            constraints = [constraints[self.obj_idx]]
-        mu, sigma = (
-            prediction.value[:, [self.obj_idx]],
-            prediction.std[:, [self.obj_idx]],
-        )
-        return _product(mu, sigma, constraints)
+        mu = prediction.value[:, self.obj_idx]  # (n_samples,)
+        sigma = prediction.std[:, self.obj_idx]  # (n_samples,)
+        constraint = self._constraint(_bound_constraints(self), n_columns)
+        if constraint is None:
+            return probability_of_feasibility_kernel(mu, sigma)
+        return _probability(mu, sigma, constraint)
 
 
 class ProductOfFeasibility(PointwiseAcquisition):
@@ -227,9 +253,10 @@ class ProductOfFeasibility(PointwiseAcquisition):
     Parameters
     ----------
     constraint_indices : sequence of int or None, optional
-        Bound constraints for prediction columns in order (keyword-only); if
-        omitted, map columns one-to-one only, else zero-threshold inequalities
-        compare with 0 and others raise ``ValidationError``.
+        Index of the problem's constraint that each column predicts. When
+        omitted, the surrogate must predict one column per constraint, in the
+        order of the constraints. Inequalities that all have threshold 0 need
+        no such match.
 
     Notes
     -----
@@ -255,11 +282,18 @@ class ProductOfFeasibility(PointwiseAcquisition):
             None if constraint_indices is None else tuple(constraint_indices)
         )
 
-    def check_problem(self, problem, population_size):
-        """Refuse a constraint selection the bound problem cannot resolve."""
-        del population_size
-        owner = type(self).__name__
-        _resolve(_constraints(problem), self.constraint_indices, None, owner)
+    def check_problem(
+        self, problem: ProblemView, population_size: int | None
+    ) -> tuple[Diagnostic, ...]:
+        """Refuse a constraint selection that does not fit the problem."""
+        constraints = _constraints_for_columns(
+            tuple(problem.constraints or ()),
+            self.constraint_indices,
+            None,
+            "constraint_indices",
+        )
+        for constraint in constraints or ():
+            _check_tolerance(constraint)
         return ()
 
     def compute_reference(
@@ -297,6 +331,8 @@ class ProductOfFeasibility(PointwiseAcquisition):
         ------
         TypeError
             If prediction does not contain uncertainty estimates.
+        ValidationError
+            If the constraint a predicted column stands for cannot be determined.
         """
         if not prediction.has_uncertainty:
             raise TypeError(
@@ -304,9 +340,17 @@ class ProductOfFeasibility(PointwiseAcquisition):
                 "estimates (prediction.std must not be None)."
             )
         assert prediction.std is not None
-        owner = type(self).__name__
         mu = prediction.value  # (n_samples, n_constraints)
-        constraints = _resolve(
-            _constraints(self), self.constraint_indices, mu.shape[1], owner
+        sigma = prediction.std
+        constraints = _constraints_for_columns(
+            _bound_constraints(self),
+            self.constraint_indices,
+            mu.shape[1],
+            "constraint_indices",
         )
-        return _product(mu, prediction.std, constraints)
+        if constraints is None:
+            return product_of_feasibility_kernel(mu, sigma)
+        scores = np.ones(len(mu), dtype=np.float64)
+        for column, constraint in enumerate(constraints):
+            scores *= _probability(mu[:, column], sigma[:, column], constraint)
+        return scores

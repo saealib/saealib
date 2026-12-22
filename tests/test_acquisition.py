@@ -965,6 +965,20 @@ class TestProbabilityOfFeasibility:
         ):
             acquisition.score(pred)
 
+    def test_zero_tolerance_of_another_constraint_is_accepted(self) -> None:
+        problem = _problem_with_constraints(
+            [
+                InequalityConstraint(lambda x: float(x[0]), threshold=1.0),
+                EqualityConstraint(lambda x: float(x[0]), tolerance=0.0),
+            ]
+        )
+        pred = _pred(value=[[0.5, 0.1]], std=[[1.0, 1.0]])
+        acquisition = ProbabilityOfFeasibility(obj_idx=0)
+        acquisition.check_problem(problem, None)
+        with _standalone(acquisition, problem, seed=0):
+            scores = acquisition.score(pred)
+        assert scores[0] == pytest.approx(norm.cdf(0.5))
+
 
 # ===========================================================================
 # ProductOfFeasibility Tests

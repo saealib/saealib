@@ -31,6 +31,7 @@ from saealib import (
     max_gen,
 )
 from saealib.callback import ConfigurationCommittedEvent
+from saealib.component.position import Position
 from saealib.exceptions import ReplacementRejectedError
 
 
@@ -156,6 +157,16 @@ class _Retuning(Controller):
         return [SetParameter("comparator", "eps_cv", 0.25)]
 
 
+class _Setting(Controller):
+    def __init__(self, position: str, name: str) -> None:
+        self.position = position
+        self.name = name
+
+    def decide(self, state: Any) -> list[Any]:
+        del state
+        return [SetParameter(self.position, self.name, 0.1)]
+
+
 def test_a_refused_controller_command_stops_the_run_and_names_the_controller() -> None:
     runtime = _optimizer().create_runtime(seed=1, on_rejection="stop")
     runtime.add_controller(_Refusing())
@@ -192,6 +203,49 @@ def test_a_refused_controller_command_warns_and_keeps_the_published_configuratio
             assert runtime.step().name == "ADVANCED"
         assert runtime.optimizer.strategy is before
         assert runtime.optimizer.comparator.eps_cv == pytest.approx(0.25)
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize(
+    ("position", "name", "code"),
+    (
+        ("strategy.algorithm.crossover", "probb", "parameter_not_settable"),
+        ("strategy.algorithm.crossoverr", "prob", "parameter_target_unplaced"),
+        ("strategy.surrogate_manager", "foo", "parameter_target_unplaced"),
+    ),
+)
+@pytest.mark.parametrize("policy", ("continue", "stop"))
+def test_a_refused_controller_parameter_path_reports_its_diagnostic(
+    position: str, name: str, code: str, policy: str
+) -> None:
+    runtime = _optimizer().create_runtime(seed=1, on_rejection=policy)
+    runtime.add_controller(_Setting(position, name))
+    try:
+        assert runtime.step().name == "ADVANCED"
+        strategy = runtime.optimizer.strategy
+        assert strategy is not None
+        crossover = strategy.algorithm.crossover
+        version = runtime._runtime.configuration_version
+        charged = runtime._runtime.optimization.observation.fe
+        if policy == "continue":
+            with pytest.warns(RuntimeWarning, match="refused a command"):
+                assert runtime.step().name == "ADVANCED"
+        else:
+            with pytest.raises(ReplacementRejectedError) as raised:
+                runtime.step()
+            error = raised.value
+            assert error.recoverable is True
+            assert error.source == "controller 0 (_Setting)"
+            assert [(d.code, d.path) for d in error.diagnostics] == [
+                (code, Position.parse(position))
+            ]
+            assert runtime._runtime.optimization.observation.fe == charged
+        assert runtime.optimizer.strategy is strategy
+        assert runtime._runtime.configuration_version == version
+        assert crossover.prob == pytest.approx(0.9)
+        assert not hasattr(crossover, "probb")
+        assert not hasattr(strategy, "surrogate_manager")
     finally:
         runtime.close()
 

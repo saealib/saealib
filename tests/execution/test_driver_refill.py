@@ -2784,7 +2784,7 @@ def test_publications_leave_no_arrival_unread_in_failed_and_closing_trials() -> 
         runtime.close()
 
 
-def test_a_plan_failure_after_a_terminal_publication_keeps_finished() -> None:
+def test_a_plan_failure_after_a_terminal_publication_keeps_finished_and_ends() -> None:
     node = Node(n=1)
     runtime = _make(
         node,
@@ -2821,7 +2821,7 @@ def test_a_plan_failure_after_a_terminal_publication_keeps_finished() -> None:
             assert status is not StepStatus.FINISHED
         assert raised_error is error
         assert delivered == [(1, "termination", True)]
-        assert ended == []
+        assert ended == ["termination"]
         assert runtime.optimization.finished is True
         assert runtime.optimization.finish_reason == "termination"
         applied = len(node.applied)

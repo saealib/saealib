@@ -50,6 +50,18 @@ Treat `ctx` as read-only; use `with_post`, a controller, `pending`, or `runtime.
 `ConfigurationCommittedEvent.changes` holds `ConfigurationChange(slot, previous, current, source, position)` entries for the replaced positions.
 A commit point that leaves the configuration unchanged publishes nothing and fires no configuration event.
 
+## Handler failures and closing
+
+Events delivered after a publication keep their order when a handler fails.
+This covers a generation publication, the initial publication, child publication events before their parent, a commit point's evaluation-request events and `ConfigurationCommittedEvent`, queued `RoleCallEvent` notifications, and the end of the run.
+When a handler raises an exception or `KeyboardInterrupt`, the later handlers of the same event and the remaining events of that sequence still run, then the first exception is raised unchanged.
+Later exceptions are attached as notes to it (`__notes__` on Python 3.10). `SystemExit` and `GeneratorExit` propagate immediately.
+The published state stays published, the run stays usable, and the next `step()` advances.
+
+A handler that calls `runtime.close()` stops the later handlers of that event and the remaining events; the close wins, with the first failure as its cause when there is one.
+Events sent before a publication (for example a translated role event during a trial, a generation start before its trial, or the initial evaluation request before the initial publication) and exceptions raised by role methods keep fail-fast behavior: a trial rolls back, and an initial request handler failure remains fatal.
+Direct `CallbackManager.dispatch(event)` also stops at the first handler exception.
+
 ## Default logging output
 
 `Optimizer.create_runtime()` registers `logging_generation` on `GenerationStartEvent` for the run's callback manager.

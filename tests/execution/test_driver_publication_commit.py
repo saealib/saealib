@@ -720,14 +720,41 @@ def test_a_sigint_at_each_commit_stage_finishes_the_publication(
         assert all(
             isinstance(event, PostEvaluationRequestEvent) and event.ctx.step == 0
             for event in events
+            if not isinstance(event, GenerationEndEvent)
         )
-        assert not any(
-            isinstance(event, (PostEvaluationEvent, GenerationEndEvent))
-            for event in events
-        )
+        if position == "finish":
+            finale = [
+                event for event in events if isinstance(event, GenerationEndEvent)
+            ]
+            assert len(finale) == 1
+            assert finale[0].ctx.step == before
+            assert finale[0].ctx.finish_reason == "empty_proposal"
+        else:
+            assert not any(
+                isinstance(event, (PostEvaluationEvent, GenerationEndEvent))
+                for event in events
+            )
         assert runtime.ledger._published_mark >= before
         if position == "finish":
             assert runtime.optimization.finished is True
+    finally:
+        runtime.close()
+
+
+def test_a_deferred_sigint_delivers_publication_events_before_reraising() -> None:
+    runtime = _make(Strategy(n=2))
+    events: list[Any] = []
+    runtime.callbacks.register(GenerationEndEvent, events.append)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        before = runtime.optimization.step_index
+        _signal_inside(runtime, "_swap_published")
+        with pytest.raises(KeyboardInterrupt):
+            runtime.step()
+        assert [event.ctx.step for event in events] == [before]
+        assert runtime.optimization.step_index == before + 1
+        assert runtime.optimization.open_step is None
+        assert runtime.fatal is False
     finally:
         runtime.close()
 

@@ -314,7 +314,7 @@ def test_a_failed_run_start_keeps_its_write_for_the_next_commit() -> None:
 
     assert node.target.value == 7
     assert not runtime._records
-    assert len(calls) == 2
+    assert len(calls) == 1
 
 
 def test_run_start_fires_once_after_a_successful_call() -> None:
@@ -345,7 +345,9 @@ def test_a_run_without_a_step_zero_publication_starts_before_ending() -> None:
         assert len(events) == 2
 
 
-def test_a_failed_run_start_after_a_finishing_publication_is_retried() -> None:
+def test_a_failed_run_start_after_a_finishing_publication_delivers_run_end_once() -> (
+    None
+):
     node = Strategy(n=2)
     runtime = _make(node, hard_max_fe=1)
     error = RuntimeError("run start")
@@ -368,12 +370,12 @@ def test_a_failed_run_start_after_a_finishing_publication_is_retried() -> None:
         assert info.value is error
         assert runtime.optimization.finished is True
         assert calls == [1]
-        assert events == [RunStartEvent]
+        assert events == [RunStartEvent, RunEndEvent]
         assert node.target.value == 0
 
         assert runtime.step() is StepStatus.FINISHED
-        assert calls == [1, 1]
-        assert events == [RunStartEvent, RunStartEvent, RunEndEvent]
+        assert calls == [1]
+        assert events == [RunStartEvent, RunEndEvent]
         assert node.target.value == 0
         assert len(runtime._records.take()) == 1
 
@@ -444,6 +446,34 @@ def test_a_failed_generation_start_keeps_its_write_for_the_next_commit() -> None
     assert node.target.value == 9
     assert not runtime._records
     assert seen == [0, 9]
+
+
+def test_a_generation_start_failure_stops_its_later_handlers() -> None:
+    runtime = _make(BoundedStrategy(stop_at=1))
+    error = RuntimeError("generation start")
+    calls: list[str] = []
+    failed_event: dict[str, Any] = {"event": None}
+
+    def failing(event: GenerationStartEvent) -> None:
+        if failed_event["event"] is None:
+            failed_event["event"] = event
+            calls.append("first")
+            raise error
+
+    def later(event: GenerationStartEvent) -> None:
+        if event is failed_event["event"]:
+            calls.append("later")
+
+    assert runtime.step() is StepStatus.ADVANCED
+    runtime.callbacks.register(GenerationStartEvent, failing)
+    runtime.callbacks.register(GenerationStartEvent, later)
+    with pytest.raises(RuntimeError) as info:
+        runtime.step()
+    assert info.value is error
+    assert calls == ["first"]
+    assert runtime.step() is StepStatus.ADVANCED
+    assert calls == ["first"]
+    assert runtime.step() is StepStatus.FINISHED
 
 
 def test_a_generation_start_handler_sees_no_open_trial() -> None:
@@ -868,10 +898,10 @@ def test_a_run_end_failure_leaves_the_run_finished() -> None:
     assert info.value is error
     assert runtime.optimization.finished is True
     assert runtime.optimization.step_index == 1
-    assert seen == [1]
+    assert seen == [1, 2]
 
     assert runtime.step() is StepStatus.FINISHED
-    assert seen == [1]
+    assert seen == [1, 2]
 
 
 def _raise_once_handler(error: BaseException) -> Any:
@@ -898,7 +928,7 @@ def test_a_generation_failure_after_an_empty_proposal_keeps_finished() -> None:
     assert runtime.optimization.finished is True
     assert runtime.optimization.finish_reason == "empty_proposal"
     assert runtime.optimization.step_index == 2
-    assert end == []
+    assert end == [1]
 
     assert runtime.step() is StepStatus.FINISHED
     assert end == [1]
@@ -1758,7 +1788,7 @@ def test_publication_events_are_ordered_plan_request_generation() -> None:
     ]
 
 
-def test_a_plan_handler_failure_skips_that_generation_end() -> None:
+def test_a_plan_handler_failure_delivers_the_rest_of_the_publication() -> None:
     node = BoundedStrategy(stop_at=3)
     runtime = _make(node)
     log: list[Any] = []
@@ -1776,14 +1806,222 @@ def test_a_plan_handler_failure_skips_that_generation_end() -> None:
 
     failures = _drive(runtime)
 
-    assert [str(failure) for failure in failures] == ["plan observer"]
+    assert failures == [error]
     generation_end = [
         event_context(event).step
         for event in log
         if isinstance(event, GenerationEndEvent)
     ]
-    assert generation_end == [2, 3]
+    assert generation_end == [1, 2, 3]
+    assert not runtime.fatal
     assert runtime.step() is StepStatus.FINISHED
+
+
+def test_a_post_publication_request_handler_failure_delivers_later_events() -> None:
+    runtime = _make(BoundedStrategy(stop_at=3))
+    log: list[Any] = []
+    for event_type in _LIFECYCLE:
+        _record(runtime, event_type, log)
+    error = RuntimeError("request observer")
+    state = {"raised": False}
+
+    def handler(event: PostEvaluationRequestEvent) -> None:
+        if event_context(event).step == 1 and not state["raised"]:
+            state["raised"] = True
+            raise error
+
+    runtime.callbacks.register(PostEvaluationRequestEvent, handler)
+    assert runtime.step() is StepStatus.ADVANCED
+    log.clear()
+
+    with pytest.raises(RuntimeError) as info:
+        runtime.step()
+
+    assert info.value is error
+    assert [type(event).__name__ for event in log] == [
+        "GenerationStartEvent",
+        "PostEvaluationEvent",
+        "PostEvaluationRequestEvent",
+        "GenerationEndEvent",
+    ]
+    assert runtime.optimization.step_index == 2
+    assert not runtime.fatal
+
+    log.clear()
+    assert runtime.step() is StepStatus.ADVANCED
+    assert [type(event).__name__ for event in log][-1] == "GenerationEndEvent"
+
+
+def test_a_keyboard_interrupt_after_publication_delivers_later_events() -> None:
+    runtime = _make(BoundedStrategy(stop_at=3))
+    log: list[Any] = []
+    for event_type in _LIFECYCLE:
+        _record(runtime, event_type, log)
+    interrupt = KeyboardInterrupt("request observer")
+    state = {"raised": False}
+
+    def handler(event: PostEvaluationEvent) -> None:
+        if event_context(event).step == 1 and not state["raised"]:
+            state["raised"] = True
+            raise interrupt
+
+    runtime.callbacks.register(PostEvaluationEvent, handler)
+    assert runtime.step() is StepStatus.ADVANCED
+    log.clear()
+
+    with pytest.raises(KeyboardInterrupt) as info:
+        runtime.step()
+
+    assert info.value is interrupt
+    assert [type(event).__name__ for event in log] == [
+        "GenerationStartEvent",
+        "PostEvaluationEvent",
+        "PostEvaluationRequestEvent",
+        "GenerationEndEvent",
+    ]
+    assert runtime.optimization.step_index == 2
+    assert not runtime.fatal
+    log.clear()
+    assert runtime.step() is StepStatus.ADVANCED
+
+
+@pytest.mark.parametrize("failure", [SystemExit("stop"), GeneratorExit("stop")])
+def test_a_process_exit_after_publication_propagates_immediately(
+    failure: BaseException,
+) -> None:
+    runtime = _make(BoundedStrategy(stop_at=3))
+    ended: list[int] = []
+    state = {"raised": False}
+
+    def fail(event: PostEvaluationEvent) -> None:
+        if event_context(event).step == 1 and not state["raised"]:
+            state["raised"] = True
+            raise failure
+
+    runtime.callbacks.register(PostEvaluationEvent, fail)
+    runtime.callbacks.register(
+        GenerationEndEvent, lambda event: ended.append(event_context(event).step)
+    )
+    assert runtime.step() is StepStatus.ADVANCED
+    with pytest.raises(type(failure)) as info:
+        runtime.step()
+    assert info.value is failure
+    assert ended == []
+    assert not runtime.fatal
+
+
+def test_later_handlers_of_a_publication_event_run_and_keep_their_failures() -> None:
+    runtime = _make(BoundedStrategy(stop_at=3))
+    first = RuntimeError("first observer")
+    second = ValueError("second observer")
+    calls: list[str] = []
+
+    def failing_first(event: GenerationEndEvent) -> None:
+        if event_context(event).step == 1:
+            calls.append("first")
+            raise first
+
+    def failing_second(event: GenerationEndEvent) -> None:
+        if event_context(event).step == 1:
+            calls.append("second")
+            raise second
+
+    def record_third(event: GenerationEndEvent) -> None:
+        if event_context(event).step == 1:
+            calls.append("third")
+
+    runtime.callbacks.register(GenerationEndEvent, failing_first)
+    runtime.callbacks.register(GenerationEndEvent, failing_second)
+    runtime.callbacks.register(GenerationEndEvent, record_third)
+    assert runtime.step() is StepStatus.ADVANCED
+    with pytest.raises(RuntimeError) as info:
+        runtime.step()
+    assert info.value is first
+    assert calls == ["first", "second", "third"]
+    notes = " ".join(getattr(first, "__notes__", ()))
+    assert "ValueError" in notes
+    assert "second observer" in notes
+    assert runtime.step() is StepStatus.ADVANCED
+
+
+def test_an_unprintable_later_failure_keeps_the_first_error() -> None:
+    class UnprintableError(Exception):
+        def __str__(self) -> str:
+            raise RuntimeError("cannot describe this")
+
+    runtime = _make(BoundedStrategy(stop_at=3))
+    first = RuntimeError("first observer")
+
+    def fail_first(event: GenerationEndEvent) -> None:
+        raise first
+
+    def fail_later(event: GenerationEndEvent) -> None:
+        raise UnprintableError()
+
+    runtime.callbacks.register(GenerationEndEvent, fail_first)
+    runtime.callbacks.register(GenerationEndEvent, fail_later)
+    assert runtime.step() is StepStatus.ADVANCED
+    with pytest.raises(RuntimeError) as info:
+        runtime.step()
+    assert info.value is first
+    assert "UnprintableError" in " ".join(getattr(first, "__notes__", ()))
+
+
+def test_failures_from_a_later_event_all_attach_to_the_first_failure() -> None:
+    runtime = _make(BoundedStrategy(stop_at=3))
+    first = RuntimeError("plan observer")
+    later_first = ValueError("generation observer one")
+    later_second = TypeError("generation observer two")
+    state = {"plan": False, "generation": False}
+
+    def fail_plan(event: PostEvaluationEvent) -> None:
+        if event_context(event).step == 1 and not state["plan"]:
+            state["plan"] = True
+            raise first
+
+    def fail_generation_one(event: GenerationEndEvent) -> None:
+        if event_context(event).step == 1 and not state["generation"]:
+            state["generation"] = True
+            raise later_first
+
+    def fail_generation_two(event: GenerationEndEvent) -> None:
+        if event_context(event).step == 1:
+            raise later_second
+
+    runtime.callbacks.register(PostEvaluationEvent, fail_plan)
+    runtime.callbacks.register(GenerationEndEvent, fail_generation_one)
+    runtime.callbacks.register(GenerationEndEvent, fail_generation_two)
+    assert runtime.step() is StepStatus.ADVANCED
+    with pytest.raises(RuntimeError) as info:
+        runtime.step()
+    assert info.value is first
+    notes = " ".join(getattr(first, "__notes__", ()))
+    assert "generation observer one" in notes
+    assert "generation observer two" in notes
+
+
+def test_close_from_a_post_publication_handler_stops_later_events() -> None:
+    runtime = _make(BoundedStrategy(stop_at=3))
+    error = RuntimeError("request observer")
+    calls: list[str] = []
+
+    def close_and_fail(event: PostEvaluationEvent) -> None:
+        calls.append("event")
+        runtime.close()
+        raise error
+
+    runtime.callbacks.register(PostEvaluationEvent, close_and_fail)
+    runtime.callbacks.register(
+        GenerationEndEvent, lambda event: calls.append("generation end")
+    )
+    assert runtime.step() is StepStatus.ADVANCED
+    with pytest.raises(ConfigurationError) as info:
+        runtime.step()
+    assert info.value.code == "runtime_closed"
+    assert info.value.__cause__ is error
+    assert calls == ["event"]
+    assert runtime.closed is True
+    assert runtime.fatal is False
 
 
 def test_a_generation_end_handler_failure_does_not_stop_the_next_step() -> None:
@@ -1863,24 +2101,26 @@ def test_a_generation_start_write_waits_for_the_next_commit() -> None:
     assert node.target.value == 9
 
 
-def test_remaining_handlers_run_after_a_close_in_the_same_dispatch() -> None:
-    runtime = _make()
+def test_close_stops_the_remaining_handlers_of_a_post_publication_event() -> None:
+    runtime = _make(BoundedStrategy(stop_at=2))
     calls: list[str] = []
 
-    def first(event: RunStartEvent) -> None:
+    def first(event: GenerationEndEvent) -> None:
         calls.append("first")
         runtime.close()
 
-    def second(event: RunStartEvent) -> None:
+    def second(event: GenerationEndEvent) -> None:
         calls.append("second")
 
-    runtime.callbacks.register(RunStartEvent, first)
-    runtime.callbacks.register(RunStartEvent, second)
+    runtime.callbacks.register(GenerationEndEvent, first)
+    runtime.callbacks.register(GenerationEndEvent, second)
+    assert runtime.step() is StepStatus.ADVANCED
 
-    with pytest.raises(ConfigurationError):
+    with pytest.raises(ConfigurationError) as info:
         runtime.step()
 
-    assert calls == ["first", "second"]
+    assert info.value.code == "runtime_closed"
+    assert calls == ["first"]
     assert runtime.closed is True
 
 

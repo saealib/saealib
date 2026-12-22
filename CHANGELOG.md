@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Post-publication callback failures** deliver the remaining handlers and events of that publication (including child publications, transition request and configuration events, queued role-call notifications, and pending run end) before re-raising the first exception or `KeyboardInterrupt` unchanged; later failures are attached as notes to the first. Close still stops delivery and wins, while direct `CallbackManager.dispatch`, pre-publication events, and role-method errors keep fail-fast behavior.
 - **Evaluation failures cover single rows**: rows a request already computed are kept, and only failed rows are retried and charged again. `raise` without retries still stops at the first failure. A custom evaluator keeps its successful rows by returning them in a `PARTIAL` or `FAILED` update.
 - **NaN objective and constraint values are evaluation failures** and follow `on_failure` and `retry_limit`; a NaN constraint value no longer counts as satisfied. Infinite values stay valid.
 - **`branch()` and `solve()` share every `Problem` reachable from the template**, so evaluation counts and `hard_max_fe` hold for problems kept in component attributes.

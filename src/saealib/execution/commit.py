@@ -49,7 +49,7 @@ import contextlib
 import gc
 import types
 import warnings
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, NoReturn, cast
 from weakref import WeakKeyDictionary
@@ -971,9 +971,11 @@ class _CommitPoint:
                     gc.enable()
         finally:
             runtime._commit = None
-        self._dispatch_requests()
-        if version:
-            self._dispatch()
+        self._dispatch_after_publication(version)
+
+    def _dispatch_after_publication(self, version: bool) -> None:
+        """Deliver the commit point's request and configuration events."""
+        self.runtime._deliver_after_publication(self._published_events(version))
 
     # ----------------------------------------------------------- consultation
 
@@ -1804,8 +1806,8 @@ class _CommitPoint:
                 fe=owner.observation.fe,
             )
 
-    def _dispatch(self) -> None:
-        """Dispatch the published configuration once."""
+    def _configuration_event(self) -> ConfigurationCommittedEvent:
+        """Return the event reporting the published configuration."""
         runtime = self.runtime
         changes = tuple(
             ConfigurationChange(
@@ -1817,12 +1819,10 @@ class _CommitPoint:
             )
             for record, previous, current in self.events
         )
-        runtime._dispatch(
-            ConfigurationCommittedEvent(
-                ctx=self.optimization.observation,
-                version=runtime.configuration_version,
-                changes=changes,
-            )
+        return ConfigurationCommittedEvent(
+            ctx=self.optimization.observation,
+            version=runtime.configuration_version,
+            changes=changes,
         )
 
     def _ordered_tickets(self) -> list[tuple[Any, _PreparedOptimization]]:
@@ -1834,12 +1834,13 @@ class _CommitPoint:
         tickets.sort(key=lambda pair: pair[0].ticket_id)
         return tickets
 
-    def _dispatch_requests(self) -> None:
-        """Dispatch one request event per evaluated physical request, in order."""
-        runtime = self.runtime
+    def _published_events(self, version: bool) -> Iterator[Any]:
+        """Yield request events, then the configuration event when published."""
         for ticket, prepared in self._ordered_tickets():
             for payload, origin in _request_payloads(prepared.owner, [ticket]):
-                runtime._dispatch(_request_event(prepared.observation, payload, origin))
+                yield _request_event(prepared.observation, payload, origin)
+        if version:
+            yield self._configuration_event()
 
     def _warn_requests(self) -> None:
         """Report the request events of a stopped commit point.

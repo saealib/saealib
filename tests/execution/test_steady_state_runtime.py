@@ -551,6 +551,59 @@ def test_a_stop_cause_drains_the_open_plans(
         runtime.close()
 
 
+def test_delivery_order_changes_same_seed_result_and_fixed_order_reproduces() -> None:
+    def run(forward: bool) -> tuple[list[list[int]], list[list[float]]]:
+        problem = _sphere_problem()
+        evaluator = _HeldEvaluator()
+        algorithm = _RecordingGA(
+            crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4),
+            mutation=MutationUniform(prob=0.0),
+            parent_selection=SequentialSelection(),
+            survivor_selection=TruncationSelection(),
+        )
+        runtime = _runtime_configured(
+            Optimizer(
+                strategy=SteadyStateStrategy(algorithm=algorithm),
+                initializer=RandomInitializer(2, 2),
+                termination=max_fe(6),
+            ),
+            problem,
+            evaluator,
+            seed=11,
+            max_pending=2,
+        )
+        try:
+            assert _settle(runtime) is StepStatus.ADVANCED
+            evaluator.hold_new = True
+            for _ in range(2):
+                assert runtime.step() is StepStatus.ADVANCED
+            assert len(evaluator.held) == 2
+            first, second = (
+                evaluator.held if forward else list(reversed(evaluator.held))
+            )
+            evaluator.release(first)
+            assert runtime.step() is StepStatus.ADVANCED
+            evaluator.release(second)
+            assert runtime.step() is StepStatus.ADVANCED
+            evaluator.hold_new = False
+            for request_id in evaluator.held[2:]:
+                evaluator.release(request_id)
+            assert _drive(runtime)[-1] is StepStatus.FINISHED
+            final = runtime.optimization.observation.population
+            rows = np.asarray(final.get_array("x")[: len(final)], dtype=float)
+            return [list(ids) for ids in algorithm.tells], rows.tolist()
+        finally:
+            runtime.close()
+
+    fixed_tells, fixed_rows = run(True)
+    repeat_tells, repeat_rows = run(True)
+    reversed_tells, reversed_rows = run(False)
+    assert fixed_tells == repeat_tells
+    assert fixed_rows == repeat_rows
+    assert fixed_tells != reversed_tells
+    assert fixed_rows != reversed_rows
+
+
 def test_a_driven_genome_ga_run_on_a_permutation_space_refills_and_drains() -> None:
     problem = _permutation_problem()
     evaluator = _HeldEvaluator(delay=2)

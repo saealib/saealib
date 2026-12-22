@@ -844,6 +844,83 @@ def test_engine_seed_is_drawn_once_into_the_working_engine() -> None:
         assert int(component.rng.integers(0, 2**31 - 1)) == expected_next
 
 
+@pytest.mark.parametrize("configured_seed", [1, 999])
+def test_configured_engine_seed_is_ignored_on_standalone_binding(
+    configured_seed: int,
+) -> None:
+    from pymoo.core.problem import Problem as PymooCoreProblem
+
+    class _Sphere(PymooCoreProblem):
+        def __init__(self) -> None:
+            super().__init__(
+                n_var=_DIM, n_obj=1, xl=np.array(_LOWER), xu=np.array(_UPPER)
+            )
+
+        def _evaluate(self, x: Any, out: Any, *args: Any, **kwargs: Any) -> None:
+            out["F"] = np.sum(np.asarray(x) ** 2, axis=1, keepdims=True)
+
+    problem = _problem()
+    engine = _RecordingPymooGA(pop_size=4, seed=configured_seed)
+    component = _pymoo(problem, engine)
+    population = _initial_population(problem, _X[:4])
+    with _standalone(component, problem, seed=5):
+        probe = copy.deepcopy(component.rng)
+        expected = int(probe.integers(0, 2**31 - 1))
+        result = component.ask(
+            population,
+            _unused_archive(),
+            n_offspring=4,
+            comparator=_unused_comparator(),
+        )
+        assert len(result) == 4
+        working = component._working_engine
+        assert isinstance(working, _RecordingPymooGA)
+        assert working.setup_seeds == [expected]
+    assert engine.setup_seeds == []
+    assert engine.seed == configured_seed
+    assert engine.pop is None
+
+    direct = _RecordingPymooGA(pop_size=4, seed=configured_seed)
+    direct.setup(_Sphere(), verbose=False)
+    assert direct.seed == configured_seed
+    assert direct.random_state is not None
+    expected_state = np.random.default_rng(configured_seed).bit_generator.state
+    assert direct.random_state.bit_generator.state == expected_state
+
+
+def test_configured_engine_seed_is_ignored_in_runtime() -> None:
+    observations = []
+    for configured_seed in (1, 999):
+        problem = _problem()
+        engine = _RecordingPymooGA(pop_size=4, seed=configured_seed)
+        component = _pymoo(problem, engine)
+        with _runtime(
+            problem,
+            DirectStrategy(n_offspring=4, algorithm=component),
+            initializer=FixedRows(_X[:4].tolist()),
+            termination=max_gen(2),
+            seed=11,
+        ) as run:
+            assert _drive(run)[-1] is StepStatus.FINISHED
+            observation = run.optimization.observation
+            population = observation.population
+            working = component._working_engine
+            assert isinstance(working, _RecordingPymooGA)
+            observations.append(
+                (
+                    list(working.setup_seeds),
+                    np.asarray(
+                        population.get_array("x")[: len(population)], dtype=float
+                    ).copy(),
+                )
+            )
+        assert engine.setup_seeds == []
+        assert engine.seed == configured_seed
+        assert engine.pop is None
+    assert observations[0][0] == observations[1][0]
+    np.testing.assert_array_equal(observations[0][1], observations[1][1])
+
+
 def test_columns_follow_pymoo_replacement_and_reinsertion_rebuilds_engine() -> None:
     problem = _problem()
     strategy = DirectStrategy(n_offspring=4, algorithm=_ga(problem))

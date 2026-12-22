@@ -45,6 +45,8 @@ The runtime creates a new observation at each publication boundary. Use `runtime
 | `resumed` | Whether the run continued from saved state |
 | `finish_reason` | Reason the optimization finished, or `None` while running |
 
+By default each component position derives its stream from the run entropy, position, replacement number, and branch key. A component's explicit `seed` replaces that derived stream, so the component draws the same values under every run seed and branch key; leave `seed` unset for independent streams for each branch.
+
 `runtime.histories` exposes the recorded `History` of the run separately from an observation.
 
 ## Reading a run

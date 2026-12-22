@@ -8,11 +8,14 @@ children's positions in call order.
 from __future__ import annotations
 
 import copy
+from typing import Any
 
 import numpy as np
+import pytest
 from test_driver import Strategy, _make
 
 from saealib.acquisition.base import CompositeAcquisition
+from saealib.acquisition.ehvi import EHVIAcquisition
 from saealib.acquisition.mean import MeanPrediction
 from saealib.acquisition.parego import ParEGOAcquisition
 from saealib.execution.driving import StepStatus
@@ -24,6 +27,14 @@ PREDICTION = SurrogatePrediction(
     {
         "objective": PredictionChannel(np.array([[1.0], [2.0]])),
         "constraint": PredictionChannel(np.array([[0.5], [0.25]])),
+    }
+)
+MOO_PREDICTION = SurrogatePrediction(
+    {
+        "objective": PredictionChannel(
+            np.array([[0.5, 1.0], [1.5, 0.5]]),
+            std=np.array([[0.25, 0.25], [0.25, 0.25]]),
+        )
     }
 )
 
@@ -124,6 +135,46 @@ def test_two_acquisition_positions_draw_from_their_own_streams() -> None:
         )
     finally:
         runtime.close()
+
+
+class _AcquisitionNode(Strategy):
+    def __init__(self, acquisition: Any) -> None:
+        super().__init__()
+        self.acquisition = acquisition
+        self.result: Any = None
+
+    def _propose(self, population: Any, progress: Any, limit: Any) -> Any:
+        self.result = self.acquisition.evaluate(
+            CANDIDATES,
+            MOO_PREDICTION,
+            _archive(),
+            progress=progress,
+        )
+        return super()._propose(population, progress, limit)
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        pytest.param(lambda rng: ParEGOAcquisition(alpha=0.1, rng=rng), id="parego"),
+        pytest.param(lambda rng: EHVIAcquisition(n_samples=16, rng=rng), id="ehvi"),
+    ],
+)
+def test_run_bound_stream_replaces_the_constructor_rng(factory: Any) -> None:
+    outputs = []
+    for seed in (1, 999):
+        acquisition = factory(np.random.default_rng(seed))
+        held = copy.deepcopy(acquisition._rng.bit_generator.state)
+        node = _AcquisitionNode(acquisition)
+        runtime = _make(node)
+        try:
+            assert runtime.step() is StepStatus.ADVANCED
+            assert node.result is not None
+            outputs.append(np.asarray(node.result.scores))
+            assert acquisition._rng.bit_generator.state == held
+        finally:
+            runtime.close()
+    np.testing.assert_array_equal(outputs[0], outputs[1])
 
 
 def test_an_explicit_generator_leaves_the_bound_stream_alone() -> None:

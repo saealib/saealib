@@ -113,7 +113,7 @@ pareto_f = result.pareto_archive.get_array("f")
 The `comparator=HypervolumeComparator()` argument cannot be omitted.
 In NSGA-II, `NSGA2Comparator` is the default for `n_obj > 1`, so the same line could be omitted, but as with SPEA2 and NSGA-III, SMS-EMOA also requires an explicit assignment.
 
-**Asynchronous extension**: When evaluation times vary, combine `SteadyStateStrategy` with `AsyncEvaluator` (for example, `max_workers=2`, `max_pending=2`). This extension has a different evaluation order from the sequential configuration above.
+**Asynchronous extension**: When evaluation times vary, combine `SteadyStateStrategy` with `AsyncEvaluator` (for example, `max_workers=2`, `max_pending=2`). This extension has a different evaluation order from the sequential configuration above. Results depend on completion order even with the same seed, so use the sequential configuration when reproducibility with a fixed seed matters; the current runtime does not record or replay the order and batches in which asynchronous results are applied.
 
 ```python
 from saealib import AsyncEvaluator

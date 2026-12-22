@@ -141,13 +141,14 @@ result = minimize(
 ```
 
 `PymooAlgorithm`はエンジンモードで動作します。
-ラップしたpymooアルゴリズムが自身の個体群と内部の生存選択状態を保持し、作業用Populationは基準となるデータではなく各世代後にそこから更新されます。実際の意味（実行の保存と再開には非対応、`n_offspring`は無視される、`PreSelectionStrategy`の部分的な`tell()`には明示的なオプトインが必要）については[Algorithm](../concepts/search_algorithms/algorithm.md)を参照してください。
+ラップしたpymooアルゴリズムが自身の個体群と内部の生存選択状態を保持し、作業用Populationは基準となるデータではなく各世代後にそこから更新されます。ラップしたpymooアルゴリズムに設定した`seed`は、そのエンジンをsaealibの外で直接使う場合にだけ適用されます。アダプター内では、非公開の作業コピーの最初のsetupが、コンポーネントの位置ストリームから引いた1つの整数シードを受け取り、ラップしたエンジン自体は変更されません。実際の意味（実行の保存と再開には非対応、`n_offspring`は無視される、`PreSelectionStrategy`の部分的な`tell()`には明示的なオプトインが必要）については[Algorithm](../concepts/search_algorithms/algorithm.md)を参照してください。
 
 ## DEAPアダプターを使う
 
 `DeapCrossover`と`DeapMutation`は、DEAPの交叉関数と突然変異関数を`Crossover`と`Mutation`として利用します。
 `DeapGenerateUpdateAlgorithm`は、`generate`と`update`を持つDEAPのStrategy（`deap.cma.Strategy`など）をアルゴリズムとして利用します。
 `DeapGenerateUpdateAlgorithm`は制約なしの単目的問題のみをサポートし、`DeapCrossover`と`DeapMutation`は固定長の数値列に対応します。
+各`generate`（反復を含む）呼び出しと`update`呼び出しの周囲で、Pythonの`random`とNumPyの旧来の大域乱数器の両方をコンポーネントのストリームから初期化し、戦略が例外を送出した場合も含めて終了後に復元します。このプロセス大域の差し替えは同一プロセス内の並行利用では安全ではありません。
 これらのアダプターには`deap` extraが必要です。
 
 ## 関連コンセプトと参考情報

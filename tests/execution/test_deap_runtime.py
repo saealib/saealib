@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import random
 import threading
 from typing import Any
 
@@ -37,7 +38,7 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
-from saealib._rng import seeded_global_numpy_random
+from saealib._rng import seeded_global_numpy_random, seeded_global_random
 from saealib.algorithms import DeapGenerateUpdateAlgorithm
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
@@ -66,6 +67,17 @@ from saealib.mutation import DeapMutation
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
 from saealib.strategies.direct import DirectStrategy
+
+
+@pytest.fixture(autouse=True)
+def _restore_global_rngs() -> Any:
+    python_state = random.getstate()
+    numpy_state = np.random.get_state()  # noqa: NPY002
+    try:
+        yield
+    finally:
+        random.setstate(python_state)
+        np.random.set_state(numpy_state)  # noqa: NPY002
 
 
 class _RecordingCma(cma.Strategy):
@@ -97,24 +109,44 @@ class _RecordingCma(cma.Strategy):
 
 
 class _SeedCma(cma.Strategy):
-    """Record the numpy global state seen by every generate call."""
+    """Record both global states seen by generate and update calls."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.states: list[tuple[Any, ...]] = []
+        self.python_states: list[Any] = []
+        self.update_states: list[tuple[Any, ...]] = []
+        self.update_python_states: list[Any] = []
 
     def generate(self, ind_init: Any) -> Any:
         self.states.append(random_state_tuple(np.random.get_state()))  # noqa: NPY002
+        self.python_states.append(random.getstate())
         return super().generate(ind_init)
+
+    def update(self, population: Any) -> None:
+        self.update_states.append(random_state_tuple(np.random.get_state()))  # noqa: NPY002
+        self.update_python_states.append(random.getstate())
+        super().update(population)
 
 
 class _FailingCma(cma.Strategy):
-    """Draw from numpy's global state and then fail generation."""
+    """Draw from both global states and then fail generation."""
 
     def generate(self, ind_init: Any) -> Any:
         del ind_init
         np.random.random()  # noqa: NPY002
+        random.random()
         raise RuntimeError("the generation failed")
+
+
+class _FailingUpdateCma(cma.Strategy):
+    """Draw from both global states and then fail update."""
+
+    def update(self, population: Any) -> None:
+        del population
+        np.random.random()  # noqa: NPY002
+        random.random()
+        raise RuntimeError("the update failed")
 
 
 class _StaticStrategy:
@@ -174,7 +206,7 @@ class _RefillableFailingTell(_FailingTellComponent):
 
 def _expected_cma_rows(strategy: Any, stream: Any) -> np.ndarray:
     template = copy.deepcopy(strategy)
-    with seeded_global_numpy_random(stream):
+    with seeded_global_numpy_random(stream), seeded_global_random(stream):
         individuals = template.generate(lambda row: np.asarray(row, dtype=float))
     return np.stack([np.asarray(individual, dtype=float) for individual in individuals])
 
@@ -421,21 +453,37 @@ def test_engine_seed_comes_from_position_stream_and_global_state_restores() -> N
         assert run.step() is StepStatus.ADVANCED
         stream = run.streams.stream(run.tree.position_of(algorithm))
         expected = copy.deepcopy(stream)
-        seed = int(expected.integers(0, 2**32))
+        numpy_seed = int(expected.integers(0, 2**32))
+        python_seed = int(expected.integers(0, 2**32))
+        update_numpy_seed = int(expected.integers(0, 2**32))
+        update_python_seed = int(expected.integers(0, 2**32))
         expected_stream_state = expected.bit_generator.state
         np.random.seed(123)  # noqa: NPY002
-        before = random_state_tuple(np.random.get_state())  # noqa: NPY002
+        random.seed(123)
+        numpy_before = random_state_tuple(np.random.get_state())  # noqa: NPY002
+        python_before = random.getstate()
         assert run.step() is StepStatus.ADVANCED
         assert _numpy_global_state_equals(
             random_state_tuple(np.random.get_state()),  # noqa: NPY002
-            before,
+            numpy_before,
         )
+        assert random.getstate() == python_before
         working = algorithm._working_strategy
         assert isinstance(working, _SeedCma)
         assert len(working.states) == 1
         assert _numpy_global_state_equals(
             working.states[0],
-            random_state_tuple(np.random.RandomState(seed).get_state()),
+            random_state_tuple(np.random.RandomState(numpy_seed).get_state()),
+        )
+        assert working.python_states[0] == random.Random(python_seed).getstate()
+        assert len(working.update_states) == 1
+        assert _numpy_global_state_equals(
+            working.update_states[0],
+            random_state_tuple(np.random.RandomState(update_numpy_seed).get_state()),
+        )
+        assert (
+            working.update_python_states[0]
+            == random.Random(update_python_seed).getstate()
         )
         assert stream.bit_generator.state == expected_stream_state
 
@@ -450,13 +498,40 @@ def test_engine_seed_comes_from_position_stream_and_global_state_restores() -> N
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         np.random.seed(321)  # noqa: NPY002
-        before = random_state_tuple(np.random.get_state())  # noqa: NPY002
+        random.seed(321)
+        numpy_before = random_state_tuple(np.random.get_state())  # noqa: NPY002
+        python_before = random.getstate()
         with pytest.raises(RuntimeError, match="the generation failed"):
             run.step()
         assert _numpy_global_state_equals(
             random_state_tuple(np.random.get_state()),  # noqa: NPY002
-            before,
+            numpy_before,
         )
+        assert random.getstate() == python_before
+
+    failing_update = DeapGenerateUpdateAlgorithm(
+        _FailingUpdateCma([0.3, 0.3], 1.0, lambda_=4)
+    )
+    with _runtime(
+        problem,
+        DirectStrategy(n_offspring=4, algorithm=failing_update),
+        SerialEvaluator(),
+        initializer=FixedRows(_X[:4].tolist()),
+        termination=max_gen(2),
+        seed=5,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        np.random.seed(654)  # noqa: NPY002
+        random.seed(654)
+        numpy_before = random_state_tuple(np.random.get_state())  # noqa: NPY002
+        python_before = random.getstate()
+        with pytest.raises(RuntimeError, match="the update failed"):
+            run.step()
+        assert _numpy_global_state_equals(
+            random_state_tuple(np.random.get_state()),  # noqa: NPY002
+            numpy_before,
+        )
+        assert random.getstate() == python_before
 
 
 def test_driven_ask_repairs_candidates_and_told_individuals(

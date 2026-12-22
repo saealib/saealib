@@ -57,7 +57,7 @@ print(result.fe, len(seen) > 0)
 ## Construction time and use time
 
 `Optimizer.create_runtime(seed=..., evaluator=..., history_channels=..., on_rejection=...)` copies the optimizer, fills omitted components from the bundled composition and strategy defaults, binds `rng` and `problem`, and validates the configuration.
-The original optimizer is not modified by the run. A seed belongs to the run; pass the same seed to `create_runtime` (or to `minimize`/`maximize`) to reproduce a run.
+The original optimizer is not modified by the run. A seed belongs to the run; pass the same seed to `create_runtime` (or to `minimize`/`maximize`) to reproduce a run when the environment, component configuration, and a deterministic strategy with the same inputs and random streams are the same, and the evaluated results and the order and batches in which results are applied are the same. Deterministic objectives, serial evaluation, and time-independent termination satisfy this; asynchronous completion order, external nondeterminism, and timeouts are not fixed by the seed, and the current runtime does not record or replay the order and batches in which asynchronous results are applied. A component's own explicit `seed` replaces its derived stream and draws the same values under every run seed and branch key; leave it unset for independent streams for each branch.
 
 `Optimizer.validate()` returns formatted ERROR findings for a prepared copy; `Optimizer.diagnose()` returns every diagnostic severity; `Optimizer.describe()` lists the prepared component tree with positions, classes, and parents.
 

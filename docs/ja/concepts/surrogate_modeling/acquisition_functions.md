@@ -11,7 +11,7 @@ page_type: concept
 ## AcquisitionFunctionの役割
 
 `AcquisitionFunction`が実装するメソッドは`prepare(archive, rng=None, *, progress)`と`evaluate(candidates_x, prediction, archive, rng=None, *, prepared=..., progress) -> AcquisitionResult`です。
-`progress`はその判断のカウンター（step、評価回数、決定回数、世代）を持つ`Progress`で、`rng`は呼び出し元が渡さないとき実行がそのコンポーネントに束縛した生成器です。
+`progress`はその判断のカウンター（step、評価回数、決定回数、世代）を持つ`Progress`で、`rng`は呼び出し元が渡さないとき実行がそのコンポーネントに束縛した生成器です。`ParEGOAcquisition`と`EHVIAcquisition`はコンストラクタでも`rng`を受け取りますが、`rng`を渡さない単体呼び出しにだけ使われます。実行内では、コンポーネントの位置ストリームに束縛された生成器がそれを置き換えます。
 点ごとの基準には、便利な基底クラス`PointwiseAcquisition`がこの処理を2つのメソッドに分けます。
 
 **`compute_reference(archive, rng=None) -> Any`**：`PointwiseAcquisition`で、スコアリングに使う参照値（現在の最良値など）をアーカイブから計算します。

@@ -105,7 +105,7 @@ pareto_f = result.pareto_archive.get_array("f")
 
 `comparator=HypervolumeComparator()`の指定は省略できません。 NSGA-IIでは`NSGA2Comparator`が`n_obj > 1`のときの既定値なので同じ呼び出しを省略できましたが、SPEA2やNSGA-IIIと同様、SMS-EMOAでも明示的なcomparatorの設定が必要になります。
 
-**非同期拡張**：評価時間が異なる場合は、`SteadyStateStrategy`を`AsyncEvaluator`（例：`max_workers=2`、`max_pending=2`）と組み合わせられます。ただし、これは上の逐次構成とは評価順序が異なる拡張です。
+**非同期拡張**：評価時間が異なる場合は、`SteadyStateStrategy`を`AsyncEvaluator`（例：`max_workers=2`、`max_pending=2`）と組み合わせられます。ただし、これは上の逐次構成とは評価順序が異なる拡張です。同じシードでも完了順によって結果が変わるため、固定シードでの再現性が必要な場合は逐次構成を使ってください。現在のランタイムは非同期結果の適用順序とまとまりを記録・再生しません。
 
 ```python
 from saealib import AsyncEvaluator

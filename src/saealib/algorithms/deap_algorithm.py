@@ -14,7 +14,7 @@ from saealib._external import (
     _external_settings,
     _pristine_copy_diagnostic,
 )
-from saealib._rng import seeded_global_numpy_random
+from saealib._rng import seeded_global_numpy_random, seeded_global_random
 from saealib.algorithms.base import (
     Algorithm,
 )
@@ -105,7 +105,7 @@ def _generate(
     ind_init: Callable[[np.ndarray], _DeapIndividual],
     rng: np.random.Generator,
 ) -> list[_DeapIndividual]:
-    with seeded_global_numpy_random(rng):
+    with seeded_global_numpy_random(rng), seeded_global_random(rng):
         return list(strategy.generate(ind_init))
 
 
@@ -138,8 +138,10 @@ def _adopt_offspring(
     offspring: Population,
     told: list[_DeapIndividual],
     strategy: _DeapGenerateUpdateLike,
+    rng: np.random.Generator,
 ) -> None:
-    strategy.update(told)
+    with seeded_global_numpy_random(rng), seeded_global_random(rng):
+        strategy.update(told)
     population.clear()
     population._extend_internal(offspring, preserve_ids=True)
 
@@ -164,9 +166,12 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
     -----
     Tested with DEAP 1.4.x. The wrapped strategy cannot be written to a
     component spec. The adapter supports unconstrained single-objective
-    continuous vectors only, and process-global RNG patching is not safe for
-    concurrent use. There is no population-size contract: the strategy's
-    generated count does not have to match the running population.
+    continuous vectors only. It seeds Python's ``random`` and NumPy's legacy
+    process-global generators from the component's stream around ``generate``
+    (including iteration) and ``update``, restoring both even when the strategy
+    raises; this process-global patching is not safe for concurrent use. There
+    is no population-size contract: the strategy's generated count does not
+    have to match the running population.
     """
 
     _allows_concurrent_asks = False
@@ -290,4 +295,4 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
         told = _told_individuals(
             self._last_individuals, offspring, self.allow_partial_tell
         )
-        _adopt_offspring(population, offspring, told, self._working_strategy)
+        _adopt_offspring(population, offspring, told, self._working_strategy, self.rng)

@@ -45,7 +45,9 @@ class EHVIAcquisition(PointwiseAcquisition):
         minimisation).  If None, auto-computed from the archive nadir with
         a 10 % margin.
     rng : np.random.Generator or None
-        Random number generator for MC sampling.
+        Random number generator for MC sampling. Used only by standalone calls
+        that pass no ``rng``; inside a run, the generator bound to the
+        component's position stream is used instead.
     direction : np.ndarray or None
         Per-objective optimization direction (+1 = maximize, -1 = minimize).
         shape: (n_obj,). ``None`` (default) uses the direction of the

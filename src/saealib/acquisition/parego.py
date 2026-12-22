@@ -46,7 +46,9 @@ class ParEGOAcquisition(PointwiseAcquisition):
         Augmentation coefficient (rho in some references).
         Default: 0.05 (mlr3mbo convention).
     rng : np.random.Generator or None
-        Random number generator for weight sampling.
+        Random number generator for weight sampling. Used only by standalone
+        calls that pass no ``rng``; inside a run, the generator bound to the
+        component's position stream is used instead.
     direction : np.ndarray or None
         Per-objective optimization direction (+1 = maximize, -1 = minimize).
         shape: (n_obj,). ``archive.f`` and the predicted mean are converted

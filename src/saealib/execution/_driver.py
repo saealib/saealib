@@ -2520,8 +2520,16 @@ class _Optimization:
         return _split_plan(plan, int(chunks))
 
     def _splittable(self, plan: EvaluationPlan) -> bool:
-        """Return whether a plan is structurally a candidate for splitting."""
-        if self.tables.ledger.max_pending is None or len(plan.requests) != 1:
+        """Return whether a plan is a candidate for splitting.
+
+        A plan is splittable when one request meets the batch conditions, and
+        either the pending limit or a positive reserved-row limit applies.
+        """
+        ledger = self.tables.ledger
+        if (
+            ledger.max_pending is None
+            and (ledger.max_reserved_fe is None or ledger.max_reserved_fe <= 0)
+        ) or len(plan.requests) != 1:
             return False
         if plan.completion_rule == "fidelity_promotion":
             return False
@@ -2531,16 +2539,25 @@ class _Optimization:
         return plan.completion_rule == "all_requests_completed"
 
     def _chunk_count(self, plan: EvaluationPlan) -> int | None:
-        """Return how many chunks the first attempt of the step splits into."""
+        """Return how many chunks the first attempt of the step splits into.
+
+        A positive reserved-row limit caps each chunk at that many rows, also
+        when the pending capacity alone would choose fewer chunks.
+        """
         if not self._splittable(plan):
             return None
-        max_pending = self.tables.ledger.max_pending
-        assert max_pending is not None
-        capacity = max_pending - self.tables.ledger.outstanding()
-        if capacity < 1:
-            return None
+        ledger = self.tables.ledger
         rows = len(plan.requests[0].candidate_ids)
-        return rows if capacity == 1 else min(capacity, rows)
+        chunks: int | None = None
+        if ledger.max_pending is not None:
+            capacity = ledger.max_pending - ledger.outstanding()
+            if capacity >= 1:
+                chunks = rows if capacity == 1 else min(capacity, rows)
+        reserved = ledger.max_reserved_fe
+        if reserved is not None and reserved > 0:
+            reserved_chunks = -(-rows // reserved)
+            chunks = reserved_chunks if chunks is None else max(chunks, reserved_chunks)
+        return chunks
 
     def _register(
         self,

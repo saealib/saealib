@@ -514,21 +514,27 @@ def _split_request(
     """Return the plan of one evaluation request, split by the batch limits.
 
     The batches are bounded by the pending limit and, when the run reserves a
-    row count, by the row-reservation limit; the ledger's queue waits when the
-    free capacity is momentarily empty.
+    positive row count, by the row-reservation limit, including when only that
+    limit is set; the ledger's queue waits when the free capacity is
+    momentarily empty.
     """
     from saealib.execution._driver import _split_plan
 
     tables = optimization.tables
     plan = EvaluationPlan.of(ids, metadata=dict(metadata))
     limit = tables.ledger.max_pending
-    if limit is None:
-        return plan
     reserved = tables.ledger.max_reserved_fe
-    if reserved is not None:
+    if limit is None:
+        if reserved is None or reserved <= 0:
+            return plan
+        limit = reserved
+    elif reserved is not None:
         limit = min(limit, reserved)
     limit = max(1, min(limit, len(ids)))
-    return _split_plan(plan, -(-len(ids) // limit))
+    chunks = -(-len(ids) // limit)
+    if chunks > 1:
+        tables.ledger._estimated_cost(plan.requests[0])
+    return _split_plan(plan, chunks)
 
 
 def _copy_values(optimization: Any, values: dict[str, Any]) -> None:

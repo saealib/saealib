@@ -11,11 +11,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib.callback import CallbackManager, GenerationStartEvent, logging_generation
-from saealib.component.config import (
-    _CONSTRUCTION_KEY,
-    _ConstructionRecord,
-    _omitted_default_value,
-)
+from saealib.component.config import _CONSTRUCTION_KEY, _ConstructionRecord
 from saealib.component.position import Attribute, Index, Key, Position
 from saealib.component.tree import _instance_dictionary, _slot_values, build_tree
 from saealib.diagnostics import Diagnostic, Severity
@@ -389,9 +385,7 @@ def _mapping_child(position: Position | None, key: Any) -> Position | None:
     return position
 
 
-def _iter_reachable(
-    root: Any, memo: dict[int, Any] | None = None
-) -> Iterator[tuple[Any, Position | None]]:
+def _iter_reachable(root: Any) -> Iterator[tuple[Any, Position | None]]:
     """Yield every reachable value with its position path, or ``None``.
 
     The walk covers instance attributes, slots, dictionary keys and values,
@@ -420,16 +414,9 @@ def _iter_reachable(
                 stack.append((item, path))
                 stack.append((key, path))
         elif isinstance(value, (list, tuple, deque)):
-            kind = (
-                list
-                if isinstance(value, list)
-                else tuple
-                if isinstance(value, tuple)
-                else deque
-            )
-            for index in range(kind.__len__(value) - 1, -1, -1):
+            for index in range(len(value) - 1, -1, -1):
                 path = None if position is None else position.child_index(index)
-                stack.append((kind.__getitem__(value, index), path))
+                stack.append((value[index], path))
         elif isinstance(value, (set, frozenset)):
             for item in value:
                 stack.append((item, position))
@@ -441,9 +428,6 @@ def _iter_reachable(
                 if name == _CONSTRUCTION_KEY:
                     if isinstance(attribute, _ConstructionRecord):
                         for argument in attribute.arguments:
-                            if memo is not None and argument.omitted:
-                                default = _omitted_default_value(type(value), argument)
-                                memo[id(default)] = default
                             construction.append((argument.value, None))
                     continue
                 if type(name) is not str or not name.isidentifier():
@@ -469,7 +453,7 @@ def _pin_problem(memo: dict[int, Any], problem: Any) -> None:
 
 
 def _pin_reachable_problems(memo: dict[int, Any], root: Any) -> None:
-    for value, _ in _iter_reachable(root, memo):
+    for value, _ in _iter_reachable(root):
         if isinstance(value, Problem):
             _pin_problem(memo, value)
 

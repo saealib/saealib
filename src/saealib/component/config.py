@@ -65,7 +65,7 @@ import importlib
 import inspect
 import types
 from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Final
 
@@ -355,28 +355,22 @@ class _RecordedArgument:
     copied: bool = True
     type_name: str = ""
     recorded: bool = True
-    omitted: bool = False
 
 
-def _construction_record(state: Iterable[tuple[Any, ...]]) -> _ConstructionRecord:
+def _construction_record(
+    state: Iterable[tuple[str, Any, bool, str, bool]],
+) -> _ConstructionRecord:
     """Build a record from the state a pickle holds."""
-    arguments: list[_RecordedArgument] = []
-    for entry in state:
-        if len(entry) == 5:
-            name, value, copied, type_name, recorded = entry
-            omitted = False
-        else:
-            name, value, copied, type_name, recorded, omitted = entry
-        arguments.append(
-            _RecordedArgument(
-                name=name,
-                value=value,
-                copied=copied,
-                type_name=type_name,
-                recorded=recorded,
-                omitted=bool(omitted),
-            )
+    arguments = [
+        _RecordedArgument(
+            name=name,
+            value=value,
+            copied=copied,
+            type_name=type_name,
+            recorded=recorded,
         )
+        for name, value, copied, type_name, recorded in state
+    ]
     return _ConstructionRecord(tuple(arguments))
 
 
@@ -415,7 +409,7 @@ class _ConstructionRecord:
         memo[id(self)] = copied
         arguments: list[_RecordedArgument] = []
         for argument in self.arguments:
-            if not argument.recorded or argument.omitted:
+            if not argument.recorded:
                 arguments.append(argument)
                 continue
             attempt = _CopyAttempt()
@@ -432,20 +426,8 @@ class _ConstructionRecord:
         return copied
 
     def __reduce_ex__(self, protocol: Any) -> tuple[Any, ...]:
-        state: list[tuple[Any, ...]] = []
+        state: list[tuple[str, Any, bool, str, bool]] = []
         for argument in self.arguments:
-            if argument.omitted:
-                state.append(
-                    (
-                        argument.name,
-                        None,
-                        argument.copied,
-                        argument.type_name,
-                        True,
-                        True,
-                    )
-                )
-                continue
             if not argument.recorded or not _picklable_value(argument.value):
                 state.append(
                     (
@@ -582,42 +564,6 @@ def _picklable_items(value: Any, active: set[int] | None) -> bool:
         active.discard(key)
 
 
-def _default_is_opaque(cls: type, name: str, value: Any, component_type: type) -> bool:
-    """Return whether the encoder can only write one omitted default as opaque."""
-    if _mro_has(type(value), component_type):
-        return False
-    if _canonical_value(value, {}, set()).tag != "opaque":
-        return False
-    hook = _external_configuration_hook(cls)
-    if hook is not None:
-        try:
-            configured = hook(name, value)
-        except Exception:
-            return False
-        if configured is not None:
-            return False
-    return True
-
-
-def _parameter_default(cls: type, name: str) -> tuple[bool, Any]:
-    """Return whether ``name`` is a constructor parameter with a default."""
-    signature = _init_signature(cls)
-    if signature is None:
-        return False, None
-    for parameter in _recordable_parameters(signature):
-        if parameter.name == name and parameter.default is not inspect.Parameter.empty:
-            return True, parameter.default
-    return False, None
-
-
-def _omitted_default_value(cls: type, argument: _RecordedArgument) -> Any:
-    """Return the default object an omitted argument stands for."""
-    if argument.value is not None:
-        return argument.value
-    found, default = _parameter_default(cls, argument.name)
-    return default if found else None
-
-
 def _snapshot_arguments(
     cls: type, args: tuple[Any, ...], kwargs: dict[str, Any], component_type: type
 ) -> tuple[_RecordedArgument, ...] | None:
@@ -636,7 +582,6 @@ def _snapshot_arguments(
             bound = signature.bind(_INSTANCE, *args, **kwargs)
     except TypeError:
         return None
-    supplied = set(bound.arguments)
     bound.apply_defaults()
     arguments = bound.arguments
     recorded: list[_RecordedArgument] = []
@@ -647,16 +592,6 @@ def _snapshot_arguments(
         value = arguments[name]
         if parameter.kind is inspect.Parameter.VAR_KEYWORD:
             value = dict(sorted(dict.items(value)))
-        if (
-            name not in supplied
-            and value is parameter.default
-            and type(value) is not object
-            and _default_is_opaque(cls, name, value, component_type)
-        ):
-            recorded.append(
-                _RecordedArgument(name=name, value=value, copied=True, omitted=True)
-            )
-            continue
         if value is parameter.default and type(value) is object:
             recorded.append(_RecordedArgument(name=name, value=value, copied=True))
             continue
@@ -734,10 +669,6 @@ def _construction_argument_value(component: Any, name: str) -> tuple[bool, Any]:
         return False, None
     for argument in record.arguments:
         if argument.name == name:
-            if argument.omitted:
-                return argument.recorded, _omitted_default_value(
-                    type(component), argument
-                )
             return argument.recorded, argument.value if argument.recorded else None
     return False, None
 
@@ -774,63 +705,6 @@ def _live_public_argument(component: Any, name: str) -> tuple[bool, Any]:
                 return False, None
         return False, None
     return False, None
-
-
-def _constructor_call(
-    cls: type,
-    parameters: tuple[inspect.Parameter, ...],
-    entries: Mapping[str, tuple[bool, Any]],
-) -> tuple[list[Any], dict[str, Any], dict[str, Any]]:
-    """Build a constructor call that leaves omitted arguments out where possible."""
-    supplied: dict[str, Any] = {}
-    last_positional = -1
-    for index, parameter in enumerate(parameters):
-        name = parameter.name
-        omitted, value = entries[name]
-        if omitted:
-            continue
-        if parameter.kind is inspect.Parameter.VAR_POSITIONAL:
-            if type(value) not in (list, tuple):
-                raise ValidationError(f"{_type_name(cls)} takes {name!r} as a sequence")
-            if not value:
-                continue
-            last_positional = index
-        elif parameter.kind in (
-            inspect.Parameter.POSITIONAL_ONLY,
-            inspect.Parameter.POSITIONAL_OR_KEYWORD,
-        ):
-            last_positional = index
-        elif (
-            parameter.kind is inspect.Parameter.VAR_KEYWORD and type(value) is not dict
-        ):
-            raise ValidationError(f"{_type_name(cls)} takes {name!r} as a dictionary")
-        supplied[name] = value
-    gaps: dict[str, Any] = {}
-    for parameter in parameters[: last_positional + 1]:
-        if parameter.name in supplied:
-            continue
-        supplied[parameter.name] = parameter.default
-        if type(parameter.default) is not object and _default_is_opaque(
-            cls, parameter.name, parameter.default, _component_type()
-        ):
-            gaps[parameter.name] = parameter.default
-    bound = inspect.BoundArguments(inspect.Signature(parameters), supplied)
-    return list(bound.args), bound.kwargs, gaps
-
-
-def _mark_omitted(component: Any, gaps: Mapping[str, Any]) -> None:
-    """Keep gap-filling omitted defaults marked in the construction record."""
-    record = _construction_of(component)
-    dictionary = _instance_dictionary(component)
-    if record is None or dictionary is None or not gaps:
-        return
-    arguments = tuple(
-        replace(argument, value=gaps[argument.name], omitted=True)
-        if argument.name in gaps
-        else argument
-        for argument in record.arguments
-    )
-    dictionary[_CONSTRUCTION_KEY] = _ConstructionRecord(arguments)
 
 
 def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
@@ -876,45 +750,51 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
         raise ValidationError(
             f"{_type_name(cls)} does not take the constructor argument {name!r}"
         )
-    entries: dict[str, tuple[bool, Any]] = {}
+    arguments: list[Any] = []
+    keywords: dict[str, Any] = {}
     for parameter in parameters:
         parameter_name = parameter.name
         if parameter_name == name:
             raw = value
-            entries[parameter_name] = (
-                False,
-                raw
-                if raw is parameter.default and type(raw) is object
-                else _copy_recorded_value(raw),
-            )
-            continue
-        if parameter_name not in recorded:
-            raise ValidationError(
-                f"{_type_name(cls)} cannot be rebuilt for {name!r}: its "
-                f"constructor parameter {parameter_name!r} was not recorded"
-            )
-        recorded_argument = recorded[parameter_name]
-        if recorded_argument.omitted:
-            entries[parameter_name] = (True, parameter.default)
-            continue
-        found, live = _live_public_argument(component, parameter_name)
-        if not found:
-            raise ValidationError(
-                f"{_type_name(cls)} cannot be rebuilt for {name!r}: its "
-                f"constructor parameter {parameter_name!r} has no readable "
-                "public attribute, so the construction record cannot be "
-                "mapped to the public configuration"
-            )
-        supplied = (
-            live
-            if live is parameter.default and type(live) is object
-            else _copy_recorded_value(live)
-        )
-        entries[parameter_name] = (False, supplied)
-    arguments, keywords, gaps = _constructor_call(cls, parameters, entries)
-    rebuilt = cls(*arguments, **keywords)
-    _mark_omitted(rebuilt, gaps)
-    return rebuilt
+        else:
+            if parameter_name not in recorded:
+                raise ValidationError(
+                    f"{_type_name(cls)} cannot be rebuilt for {name!r}: its "
+                    f"constructor parameter {parameter_name!r} was not recorded"
+                )
+            found, live = _live_public_argument(component, parameter_name)
+            if not found:
+                raise ValidationError(
+                    f"{_type_name(cls)} cannot be rebuilt for {name!r}: its "
+                    f"constructor parameter {parameter_name!r} has no readable "
+                    "public attribute, so the construction record cannot be "
+                    "mapped to the public configuration"
+                )
+            raw = live
+        if raw is parameter.default and type(raw) is object:
+            supplied = raw
+        else:
+            supplied = _copy_recorded_value(raw)
+        kind = parameter.kind
+        if kind is inspect.Parameter.POSITIONAL_ONLY or (
+            kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+        ):
+            arguments.append(supplied)
+        elif kind is inspect.Parameter.VAR_POSITIONAL:
+            if type(supplied) is not list and type(supplied) is not tuple:
+                raise ValidationError(
+                    f"{_type_name(cls)} takes {parameter_name!r} as a sequence"
+                )
+            arguments.extend(supplied)
+        elif kind is inspect.Parameter.KEYWORD_ONLY:
+            keywords[parameter_name] = supplied
+        else:
+            if type(supplied) is not dict:
+                raise ValidationError(
+                    f"{_type_name(cls)} takes {parameter_name!r} as a dictionary"
+                )
+            keywords.update(supplied)
+    return cls(*arguments, **keywords)
 
 
 def _snapshot_construction(
@@ -1728,8 +1608,6 @@ def capture_configuration(tree: ComponentTree) -> Configuration:
         unrecorded: list[str] = []
         hook = _external_configuration_hook(type(component))
         for argument in record.arguments:
-            if argument.omitted:
-                continue
             if not argument.recorded:
                 type_name = argument.type_name
                 values.append(
@@ -2246,7 +2124,7 @@ def _build_value(value: Any) -> Any:
 
 def _call_arguments(
     cls: type, params: dict[str, Any]
-) -> tuple[list[Any], dict[str, Any], dict[str, Any]]:
+) -> tuple[list[Any], dict[str, Any]]:
     """Return the call arguments one decoded parameter mapping describes."""
     signature = _init_signature(cls)
     if signature is None:
@@ -2258,22 +2136,37 @@ def _call_arguments(
         raise ValidationError(
             f"{_type_name(cls)} does not take the parameter {unknown[0]!r}"
         )
-    entries: dict[str, tuple[bool, Any]] = {}
+    args: list[Any] = []
+    kwargs: dict[str, Any] = {}
     for parameter in parameters:
         name = parameter.name
-        if name in params:
-            entries[name] = (False, _build_value(params[name]))
-            continue
-        if parameter.default is not inspect.Parameter.empty:
-            entries[name] = (True, parameter.default)
-            continue
-        if parameter.kind in (
-            inspect.Parameter.POSITIONAL_ONLY,
-            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        kind = parameter.kind
+        if kind is inspect.Parameter.POSITIONAL_ONLY or (
+            kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
         ):
-            raise ValidationError(f"{_type_name(cls)} needs the parameter {name!r}")
-        entries[name] = (True, None)
-    return _constructor_call(cls, parameters, entries)
+            if name in params:
+                args.append(_build_value(params[name]))
+            elif parameter.default is not inspect.Parameter.empty:
+                args.append(parameter.default)
+            else:
+                raise ValidationError(f"{_type_name(cls)} needs the parameter {name!r}")
+            continue
+        if name not in params:
+            continue
+        value = _build_value(params[name])
+        if kind is inspect.Parameter.VAR_POSITIONAL:
+            if type(value) is not list and type(value) is not tuple:
+                raise ValidationError(f"A variadic parameter {name!r} needs a sequence")
+            args.extend(value)
+        elif kind is inspect.Parameter.KEYWORD_ONLY:
+            kwargs[name] = value
+        else:
+            if type(value) is not dict:
+                raise ValidationError(
+                    f"A keyword parameter {name!r} needs a dictionary"
+                )
+            kwargs.update(value)
+    return args, kwargs
 
 
 def _build_component(spec: Any) -> Any:
@@ -2283,13 +2176,11 @@ def _build_component(spec: Any) -> Any:
     cls = _import_symbol(spec["type"])
     if not _mro_has(type(cls), type) or not _mro_has(cls, _component_type()):
         raise ValidationError(f"{spec['type']!r} does not name a component class")
-    args, kwargs, gaps = _call_arguments(cls, spec["params"])
+    args, kwargs = _call_arguments(cls, spec["params"])
     try:
-        result = cls(*args, **kwargs)
+        return cls(*args, **kwargs)
     except TypeError as error:
         raise ValidationError(f"Cannot build {spec['type']!r}: {error}") from error
-    _mark_omitted(result, gaps)
-    return result
 
 
 def build_from_spec(spec: Any) -> Component:

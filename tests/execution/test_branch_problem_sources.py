@@ -19,7 +19,6 @@ from saealib import (
     max_fe,
     max_gen,
 )
-from saealib.component import Component
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._ledger import (
@@ -37,18 +36,6 @@ from saealib.strategies import OptimizationStrategy
 
 def _problem_with_func(func: Any, **kwargs: Any) -> Problem:
     return _problem(2, func=func, **kwargs)
-
-
-class _Sentinel:
-    pass
-
-
-_SENTINEL = _Sentinel()
-
-
-class _SentinelHolder(Component):
-    def __init__(self, marker: Any = _SENTINEL) -> None:
-        self.marker = marker
 
 
 class _Recorder:
@@ -156,33 +143,6 @@ def test_copy_shares_strategy_held_problem_and_source_and_copies_other_objects()
         assert seen["source"] is source
         assert seen["payload"] == payload
         assert seen["payload"] is not payload
-    finally:
-        runtime.close()
-
-
-def test_branch_copy_keeps_an_omitted_sentinel_default_by_identity() -> None:
-    holder = _SentinelHolder()
-    template = Optimizer(
-        strategy=Strategy(n=1),
-        initializer=RandomInitializer(2, 2),
-        termination=max_gen(1),
-    )
-    setattr(template, "holder", holder)
-    seen: dict[str, Any] = {}
-
-    def action(strategy: Caller, progress: Any) -> None:
-        if progress.step == 1:
-            copied = strategy.branch(strategy.template, key="marker")
-            seen["holder"] = getattr(copied, "holder")
-
-    runtime, _, _, _ = _run(
-        action, _problem(2), attrs={"template": template}, generations=1, seed=13
-    )
-    try:
-        _drive(runtime)
-        copied_holder = seen["holder"]
-        assert copied_holder is not holder
-        assert copied_holder.marker is _SENTINEL
     finally:
         runtime.close()
 

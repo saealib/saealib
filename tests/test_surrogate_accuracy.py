@@ -61,46 +61,6 @@ class _DrawingHolder(Component):
         self.right = right
 
 
-class _Sentinel:
-    pass
-
-
-_SENTINEL = _Sentinel()
-
-
-class _ReadingBatch(list[Any]):
-    reads = 0
-
-    def __getitem__(self, key: Any) -> Any:
-        type(self).reads += 1
-        return super().__getitem__(key)
-
-
-class _BatchSurrogate(Surrogate):
-    def __init__(self) -> None:
-        self.samples = _ReadingBatch([1, 2])
-
-    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
-        del train_x, train_y
-
-    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
-        return SurrogatePrediction.objective(value=np.zeros((len(test_x), 1)))
-
-
-class _SentinelSurrogate(Surrogate):
-    markers: ClassVar[list[bool]] = []
-
-    def __init__(self, marker: Any = _SENTINEL) -> None:
-        self.marker = marker
-
-    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
-        del train_x, train_y
-        type(self).markers.append(self.marker is _SENTINEL)
-
-    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
-        return SurrogatePrediction.objective(value=np.zeros((len(test_x), 1)))
-
-
 class _CopyFailingSurrogate(Surrogate):
     def __deepcopy__(self, memo: dict[int, Any]) -> Surrogate:
         del memo
@@ -287,18 +247,6 @@ class TestKFoldAccuracyEvaluator:
             )
 
 
-def test_accuracy_copy_keeps_an_omitted_sentinel_default_by_identity() -> None:
-    x, y = _sphere_data(6)
-    _SentinelSurrogate.markers.clear()
-
-    KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(
-        _SentinelSurrogate(), x, y
-    )
-
-    assert _SentinelSurrogate.markers
-    assert all(_SentinelSurrogate.markers)
-
-
 def test_accuracy_copies_follow_position_and_fold_run_streams() -> None:
     x, y = _sphere_data(6)
     saved = np.random.get_state()  # noqa: NPY002
@@ -339,16 +287,6 @@ def test_accuracy_copies_follow_position_and_fold_run_streams() -> None:
         assert run(12) != first
     finally:
         np.random.set_state(saved)  # noqa: NPY002
-
-
-def test_accuracy_copy_does_not_read_a_list_subclass_through_its_getitem() -> None:
-    model = _BatchSurrogate()
-    _ReadingBatch.reads = 0
-    x = np.arange(8.0).reshape(-1, 1)
-
-    KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=2).evaluate(model, x, x)
-
-    assert _ReadingBatch.reads == 0
 
 
 # ---------------------------------------------------------------------------

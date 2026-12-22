@@ -43,10 +43,11 @@ Each condition passed to `Termination` is a component that derives from `Termina
 | `max_fe(value)` | The evaluation count reaches `value` (`state.fe >= value`) |
 | `max_gen(value)` | The generation count reaches `value` (`state.gen >= value`) |
 | `max_steps(value)` | The number of completed steps reaches `value` (`state.step >= value`) |
-| `f_target(value)` | The archive's best objective value reaches `value`. For single-objective use; uses `state.direction` to handle minimize and maximize. Doesn't trigger while the archive is empty |
-| `stalled(window, tol=1e-8)` | Stops if no improvement exceeding `tol` occurs for `window` consecutive generations |
+| `f_target(value)` | The archive's best feasible objective value reaches `value`. For single-objective use; uses `state.direction` to handle minimize and maximize. Doesn't trigger while the archive is empty or has no feasible row |
+| `stalled(window, tol=1e-8)` | Stops if no improvement exceeding `tol` occurs in the best feasible score for `window` consecutive generations |
 
-`stalled` is the one stateful built-in condition: it keeps the best score so far, and the generation it was seen at, in its own attributes.
+`stalled` is the one stateful built-in condition: it keeps the best feasible score so far, and the generation it was seen at, in its own attributes.
+Before the first feasible row appears it returns false and records no best score or stall generation; infeasible rows never improve or advance its history.
 It's meant to be used as one instance per run — reusing it across multiple runs leaves the previous state behind.
 Its history is internal, not a runtime parameter, so a parameter write neither exposes nor resets it; the decision it makes after a `window` or `tol` change uses the history it already has.
 

@@ -309,6 +309,35 @@ def test_singleobjective_summary_best_f_matches_result(run) -> None:
     assert best_f[-1] == pytest.approx(float(result.f[0]))
 
 
+def test_summary_best_f_uses_best_feasible_row_not_lower_infeasible_objective() -> None:
+    problem = _constrained_problem()
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,), np.nan),
+        PopulationAttribute("f", np.float64, (1,), np.nan),
+        PopulationAttribute("g", np.float64, (1,), 0.0),
+        PopulationAttribute("cv", np.float64, (), 0.0),
+        PopulationAttribute("id", np.int64, (), -1),
+    ]
+    state = StandaloneState(
+        problem=problem,
+        population=Population(attrs, 1),
+        archive=Archive(attrs, 1),
+        pareto_archive=ParetoArchive(attrs, 1, direction=problem.direction),
+        rng=np.random.default_rng(0),
+    )
+    state.archive.extend(
+        {
+            "x": np.array([[0.1, 0.0], [0.8, 0.0], [0.9, 0.0]]),
+            "f": np.array([[0.01], [0.5], [1.0]]),
+            "g": np.array([[0.4], [-0.3], [-0.4]]),
+            "cv": np.array([0.4, 0.0, 0.0]),
+            "id": np.array([-1, -1, -1]),
+        }
+    )
+    summary = _summary(state)
+    assert summary["best_f"] == pytest.approx(0.5)
+
+
 def test_summary_best_f_uses_archive_selection_for_equal_infeasible_cv() -> None:
     state = _empty_state()
     state.archive.extend(

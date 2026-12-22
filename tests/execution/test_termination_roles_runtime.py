@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pickle
 
+import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
 from test_driver import (
@@ -23,16 +24,79 @@ from saealib.component.config import capture_configuration
 from saealib.exceptions import ConfigurationError
 from saealib.execution.commit import SetParameter
 from saealib.execution.driving import StepStatus
+from saealib.problem import Problem
+from saealib.problem.constraint import InequalityConstraint
 from saealib.registry import to_spec
 from saealib.termination import (
     Termination,
     _MaxFe,
     _OrCondition,
     _Stalled,
+    f_target,
     max_fe,
     max_gen,
+    max_steps,
     stalled,
 )
+
+
+def _infeasible_problem() -> Problem:
+    return Problem(
+        func=lambda x: 0.0,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=[InequalityConstraint(lambda x: 1.0)],
+    )
+
+
+def _drive_until_finished(runtime):
+    statuses = []
+    for _ in range(20):
+        statuses.append(runtime.step())
+        if statuses[-1] is StepStatus.FINISHED:
+            return statuses
+    raise AssertionError("the run did not finish")
+
+
+def test_f_target_does_not_stop_on_an_infeasible_row() -> None:
+    condition = Termination(f_target(0.5), max_steps(2))
+    runtime = _runtime_configured(
+        _optimizer(Strategy(n=2), condition),
+        _infeasible_problem(),
+        ScriptedEvaluator(),
+        seed=11,
+    )
+    try:
+        _drive_until_finished(runtime)
+        assert runtime.optimization.observation.step == 2
+        assert runtime.optimization.finish_reason == "termination"
+        archive = runtime.optimization.observation.archive
+        assert (np.asarray(archive.get_array("cv")) > 0.0).all()
+    finally:
+        runtime.close()
+
+
+def test_stalled_does_not_stop_before_the_first_feasible_row() -> None:
+    stall = stalled(2)
+    assert isinstance(stall, _Stalled)
+    condition = Termination(stall, max_steps(4))
+    runtime = _runtime_configured(
+        _optimizer(Strategy(n=2), condition),
+        _infeasible_problem(),
+        ScriptedEvaluator(),
+        seed=11,
+    )
+    try:
+        _drive_until_finished(runtime)
+        assert runtime.optimization.observation.step == 4
+        assert runtime.optimization.finish_reason == "termination"
+        assert stall._best is None
+        assert stall._stall_gen is None
+    finally:
+        runtime.close()
 
 
 def test_a_combination_sits_at_the_condition_positions() -> None:

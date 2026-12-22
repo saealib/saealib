@@ -15,7 +15,7 @@ from saealib.feedback import (
     TRUE,
 )
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
-from saealib.problem.constraint import _feasible_rows
+from saealib.problem.constraint import _best_feasible_row, _feasible_rows
 from saealib.space import DenseNumericView
 
 SUPPORTED_HISTORY_CHANNELS = frozenset(
@@ -618,12 +618,10 @@ def _generation_summary(
     summary: dict[str, float | int] = {"front_size": front_size}
     if n_obj == 1 and len(archive):
         archive_f = archive.get_array("f")
-        cv = archive.get_array("cv")
-        feasible = np.flatnonzero(_feasible_rows(archive, problem.constraints))
-        pool = feasible if len(feasible) else np.array([int(np.argmin(cv))])
-        best = pool[
-            np.argmax(archive_f[pool] @ np.asarray(problem.direction, dtype=float))
-        ]
+        best = _best_feasible_row(archive, problem.constraints, problem.direction)
+        if best is None:
+            cv = np.asarray(archive.get_array("cv"), dtype=float)
+            best = int(np.argmin(cv))
         summary["best_f"] = float(archive_f[best, 0])
     else:
         summary["best_f"] = np.nan

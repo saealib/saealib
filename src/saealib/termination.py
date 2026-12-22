@@ -13,6 +13,8 @@ from functools import reduce
 from typing import TYPE_CHECKING
 from typing import Any as _Any
 
+import numpy as np
+
 from saealib.component.base import Component as _Component
 from saealib.component.parameters import runtime_parameters as _runtime_parameters
 from saealib.component.roles import ParameterSpec as _ParameterSpec
@@ -20,6 +22,7 @@ from saealib.component.roles import Role as _Role
 from saealib.component.roles import RoleMethod as _RoleMethod
 from saealib.component.roles import register_role as _register_role
 from saealib.exceptions import ValidationError
+from saealib.problem.constraint import _best_feasible_row
 from saealib.registry import register, to_spec
 
 if TYPE_CHECKING:
@@ -232,33 +235,43 @@ class _MaxSteps(TerminationCondition):
         return bool(_steps_reached(state, self.value))
 
 
+def _best_feasible_score(state: OptimizationState) -> float | None:
+    archive = state.archive
+    f = archive.get("f")
+    if f is None or len(f) == 0:
+        return None
+    constraints = getattr(getattr(state, "problem", None), "constraints", ())
+    direction = state.direction
+    row = _best_feasible_row(archive, constraints, direction)
+    if row is None:
+        return None
+    return float(np.sum(np.asarray(f[row], dtype=float) * direction))
+
+
 @_runtime_parameters("value")
 class _FTarget(TerminationCondition):
-    """Stop when the best objective in the archive reaches ``value``."""
+    """Stop when the best feasible objective in the archive reaches ``value``."""
 
     def __init__(self, value: float) -> None:
         self.value = value
         self.__qualname__ = f"f_target({value})"
-        self.__doc__ = f"Terminate when the best objective reaches {value}."
+        self.__doc__ = f"Terminate when the best feasible objective reaches {value}."
 
     @property
     def _registry_spec(self) -> dict[str, _Any]:
         return {"type": "f_target", "params": {"value": self.value}}
 
     def is_terminated(self, state: OptimizationState) -> bool:
-        f = state.archive.get("f")
-        if f is None or len(f) == 0:
+        best_score = _best_feasible_score(state)
+        if best_score is None:
             return False
         direction = state.direction
-        # Work in score space (higher is better) so a single comparison covers
-        # both minimization and maximization.
-        best_score = float((f @ direction).max())
         return bool(best_score >= self.value * float(direction[0]))
 
 
 @_runtime_parameters("window", "tol")
 class _Stalled(TerminationCondition):
-    """Stop after ``window`` generations without an improvement above ``tol``."""
+    """Stop after ``window`` generations without feasible-objective improvement."""
 
     def __init__(self, window: int, tol: float = 1e-8) -> None:
         self.window = window
@@ -273,10 +286,9 @@ class _Stalled(TerminationCondition):
         return {"type": "stalled", "params": {"window": self.window, "tol": self.tol}}
 
     def is_terminated(self, state: OptimizationState) -> bool:
-        f = state.archive.get("f")
-        if f is None or len(f) == 0:
+        best_score = _best_feasible_score(state)
+        if best_score is None:
             return False
-        best_score = float((f @ state.direction).max())
         if self._best is None or best_score > self._best + self.tol:
             self._best = best_score
             self._stall_gen = state.gen
@@ -562,9 +574,10 @@ def f_target(value: float) -> TerminationCondition:
 
     Intended for single-objective problems. The direction is taken from
     ``ctx.direction`` (``-1`` for minimization, ``+1`` for maximization), so the
-    condition is met when the best objective found reaches ``value`` from the
-    correct side (``best <= value`` when minimizing, ``best >= value`` when
-    maximizing). Returns ``False`` while the archive is empty.
+    condition is met when the best feasible objective found reaches ``value``
+    from the correct side (``best <= value`` when minimizing, ``best >= value``
+    when maximizing). Returns ``False`` while the archive is empty or holds no
+    feasible row.
 
     Parameters
     ----------
@@ -574,8 +587,8 @@ def f_target(value: float) -> TerminationCondition:
     Returns
     -------
     TerminationCondition
-        A composable condition that returns True when the best objective in
-        the archive reaches ``value``.
+        A composable condition that returns True when the best feasible
+        objective in the archive reaches ``value``.
 
     Examples
     --------
@@ -589,8 +602,10 @@ def stalled(window: int, tol: float = 1e-8) -> TerminationCondition:
     """
     Create a termination condition based on lack of improvement (stagnation).
 
-    Terminates when the best score (``f @ direction``, higher is better) has not
-    improved by more than ``tol`` for ``window`` consecutive generations.
+    Terminates when the best feasible score (``f @ direction``, higher is
+    better) has not improved by more than ``tol`` for ``window`` consecutive
+    generations. Before the first feasible row appears it returns False and
+    records no history; once feasible rows exist only they update the history.
     Improvement is tracked across calls using ``ctx.gen``; the returned
     condition is therefore stateful and intended to be used once per run.
 

@@ -21,10 +21,12 @@ from saealib.component.parameters import settable_parameters
 from saealib.component.roles import ParameterKind, role_method, roles_of
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.observation import OptimizationState
+from saealib.problem.constraint import InequalityConstraint
 from saealib.registry import build, get, to_spec
 from saealib.termination import (
     Termination,
     TerminationCondition,
+    _Stalled,
     f_target,
     max_fe,
     max_gen,
@@ -51,21 +53,44 @@ def _make_ctx(fe: int = 0, gen: int = 0, step: int = 0) -> OptimizationState:
 
 
 def _make_obj_ctx(
-    f_values, weight: float = -1.0, gen: int = 0, fe: int = 0
+    f_values,
+    weight: float = -1.0,
+    gen: int = 0,
+    fe: int = 0,
+    *,
+    cv_values=None,
+    g_values=None,
+    constraints=(),
 ) -> OptimizationState:
     """
-    Create a context stub with an archive of objective values.
+    Create a context stub with an archive of objective and constraint values.
 
     ``f_values`` is a sequence of single-objective values (shape ``(n,)``);
     ``weight`` is the optimization direction (-1 minimize, +1 maximize).
     """
     f_arr = np.asarray(f_values, dtype=float).reshape(-1, 1)
-    archive = SimpleNamespace(get=lambda key: f_arr if key == "f" else None)
+    cv_arr = (
+        np.zeros(len(f_arr), dtype=float)
+        if cv_values is None
+        else np.asarray(cv_values, dtype=float).reshape(-1)
+    )
+    columns = {"f": f_arr, "cv": cv_arr}
+    schema: dict[str, object] = {}
+    if g_values is not None:
+        columns["g"] = np.asarray(g_values, dtype=float).reshape(len(f_arr), -1)
+        schema["g"] = object()
+    archive = SimpleNamespace(
+        schema=schema,
+        get=columns.get,
+        get_array=lambda key: columns[key],
+    )
+    problem = SimpleNamespace(constraints=tuple(constraints))
     return cast(
         OptimizationState,
         SimpleNamespace(
             archive=archive,
             direction=np.array([weight], dtype=float),
+            problem=problem,
             gen=gen,
             fe=fe,
             step=0,
@@ -663,6 +688,46 @@ class TestFTarget:
         cond = f_target(1e-6)
         assert cond(_make_obj_ctx([], weight=-1.0)) is False
 
+    def test_infeasible_target_does_not_stop(self) -> None:
+        constraint = InequalityConstraint(lambda x: float(x[0]))
+        cond = f_target(0.1)
+        ctx = _make_obj_ctx(
+            [0.05],
+            cv_values=[0.2],
+            g_values=[[0.2]],
+            constraints=[constraint],
+        )
+        assert cond(ctx) is False
+
+    def test_best_feasible_value_ignores_lower_infeasible_objective(self) -> None:
+        constraint = InequalityConstraint(lambda x: float(x[0]))
+        cond = f_target(0.1)
+        ctx = _make_obj_ctx(
+            [0.01, 0.2],
+            cv_values=[0.2, 0.0],
+            g_values=[[0.2], [0.0]],
+            constraints=[constraint],
+        )
+        assert cond(ctx) is False
+        improved = _make_obj_ctx(
+            [0.01, 0.05],
+            cv_values=[0.2, 0.0],
+            g_values=[[0.2], [0.0]],
+            constraints=[constraint],
+        )
+        assert cond(improved) is True
+
+    def test_no_feasible_row_never_stops(self) -> None:
+        constraint = InequalityConstraint(lambda x: float(x[0]))
+        cond = f_target(1000.0)
+        ctx = _make_obj_ctx(
+            [0.01],
+            cv_values=[0.2],
+            g_values=[[0.2]],
+            constraints=[constraint],
+        )
+        assert cond(ctx) is False
+
 
 # ===========================================================================
 # stalled Tests
@@ -692,6 +757,61 @@ class TestStalled:
     def test_empty_archive_returns_false(self) -> None:
         cond = stalled(3)
         assert cond(_make_obj_ctx([], weight=-1.0, gen=10)) is False
+
+    def test_before_first_feasible_row_does_not_record_or_stop(self) -> None:
+        constraint = InequalityConstraint(lambda x: float(x[0]))
+        cond = stalled(1)
+        assert isinstance(cond, _Stalled)
+        for gen, f_value in ((0, 10.0), (1, 5.0), (2, 5.0)):
+            ctx = _make_obj_ctx(
+                [f_value],
+                gen=gen,
+                cv_values=[0.5],
+                g_values=[[0.5]],
+                constraints=[constraint],
+            )
+            assert cond(ctx) is False
+            assert cond._best is None
+            assert cond._stall_gen is None
+
+    def test_feasible_rows_start_and_advance_the_stall_history(self) -> None:
+        constraint = InequalityConstraint(lambda x: float(x[0]))
+        cond = stalled(2)
+        assert isinstance(cond, _Stalled)
+        infeasible = _make_obj_ctx(
+            [0.0],
+            gen=0,
+            cv_values=[0.5],
+            g_values=[[0.5]],
+            constraints=[constraint],
+        )
+        assert cond(infeasible) is False
+        first = _make_obj_ctx(
+            [2.0],
+            gen=1,
+            cv_values=[0.0],
+            g_values=[[0.0]],
+            constraints=[constraint],
+        )
+        assert cond(first) is False
+        assert (cond._best, cond._stall_gen) == (-2.0, 1)
+        worse_infeasible = _make_obj_ctx(
+            [2.0, 0.0],
+            gen=2,
+            cv_values=[0.0, 0.5],
+            g_values=[[0.0], [0.5]],
+            constraints=[constraint],
+        )
+        assert cond(worse_infeasible) is False
+        assert (cond._best, cond._stall_gen) == (-2.0, 1)
+        later = _make_obj_ctx(
+            [2.0, 0.0],
+            gen=3,
+            cv_values=[0.0, 0.5],
+            g_values=[[0.0], [0.5]],
+            constraints=[constraint],
+        )
+        assert cond(later) is True
 
 
 # ===========================================================================

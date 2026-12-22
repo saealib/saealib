@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+import warnings
 from contextlib import closing
 from dataclasses import dataclass
 from typing import Any
@@ -1982,6 +1983,121 @@ def test_an_unprintable_later_failure_keeps_the_first_error() -> None:
         runtime.step()
     assert info.value is first
     assert "UnprintableError" in " ".join(getattr(first, "__notes__", ()))
+
+
+class _NoNotesError(Exception):
+    def add_note(self, note: str) -> None:
+        del note
+        raise TypeError("notes unavailable")
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name == "__notes__":
+            raise AttributeError("notes unavailable")
+        super().__setattr__(name, value)
+
+
+def test_an_unattachable_later_failure_warns_and_still_delivers() -> None:
+    runtime = _make(BoundedStrategy(stop_at=3))
+    first = _NoNotesError()
+    second = LookupError("later observer")
+    log: list[Any] = []
+    state = {"raised": False}
+
+    def fail(event: PostEvaluationEvent) -> None:
+        if event_context(event).step == 1 and not state["raised"]:
+            state["raised"] = True
+            log.append("first")
+            raise first
+
+    def fail_later(event: PostEvaluationEvent) -> None:
+        if event_context(event).step == 1:
+            log.append("later")
+            raise second
+
+    runtime.callbacks.register(PostEvaluationEvent, fail)
+    runtime.callbacks.register(PostEvaluationEvent, fail_later)
+    runtime.callbacks.register(
+        GenerationEndEvent,
+        lambda event: log.append(("end", event_context(event).step))
+        if event_context(event).step == 1
+        else None,
+    )
+    assert runtime.step() is StepStatus.ADVANCED
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with pytest.raises(type(first)) as info:
+            runtime.step()
+
+    assert info.value is first
+    assert log == ["first", "later", ("end", 1)]
+    assert any(
+        "could not attach" in str(warning.message)
+        and "LookupError" in str(warning.message)
+        for warning in caught
+    )
+    assert not runtime.fatal
+
+
+def test_existing_tuple_notes_receive_a_later_failure_after_delivery() -> None:
+    runtime = _make(BoundedStrategy(stop_at=3))
+    first = RuntimeError("first observer")
+    setattr(first, "__notes__", ())
+    second = ValueError("second observer")
+    state = {"raised": False}
+
+    def fail(event: PostEvaluationEvent) -> None:
+        if event_context(event).step == 1 and not state["raised"]:
+            state["raised"] = True
+            raise first
+
+    def fail_later(event: PostEvaluationEvent) -> None:
+        if event_context(event).step == 1:
+            raise second
+
+    runtime.callbacks.register(PostEvaluationEvent, fail)
+    runtime.callbacks.register(PostEvaluationEvent, fail_later)
+    assert runtime.step() is StepStatus.ADVANCED
+    with pytest.raises(RuntimeError) as info:
+        runtime.step()
+    assert info.value is first
+    assert "second observer" in " ".join(getattr(first, "__notes__", ()))
+    assert not runtime.fatal
+
+
+def test_a_warning_error_from_note_attachment_does_not_replace_the_first_failure() -> (
+    None
+):
+    runtime = _make(BoundedStrategy(stop_at=3))
+    first = _NoNotesError()
+    seen: list[int] = []
+    state = {"raised": False}
+
+    def fail(event: PostEvaluationEvent) -> None:
+        if event_context(event).step == 1 and not state["raised"]:
+            state["raised"] = True
+            raise first
+
+    def fail_later(event: PostEvaluationEvent) -> None:
+        if event_context(event).step == 1:
+            raise LookupError("later observer")
+
+    runtime.callbacks.register(PostEvaluationEvent, fail)
+    runtime.callbacks.register(PostEvaluationEvent, fail_later)
+    runtime.callbacks.register(
+        GenerationEndEvent,
+        lambda event: seen.append(event_context(event).step)
+        if event_context(event).step == 1
+        else None,
+    )
+    assert runtime.step() is StepStatus.ADVANCED
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        with pytest.raises(type(first)) as info:
+            runtime.step()
+
+    assert info.value is first
+    assert seen == [1]
+    assert not runtime.fatal
 
 
 def test_failures_from_a_later_event_all_attach_to_the_first_failure() -> None:

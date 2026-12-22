@@ -254,13 +254,18 @@ def _add_exception_note(error: BaseException, note: str) -> None:
     """Attach *note* to *error* on every supported Python version."""
     add_note = getattr(error, "add_note", None)
     if add_note is not None:
-        add_note(note)
-        return
+        try:
+            add_note(note)
+            return
+        except (AttributeError, TypeError):
+            pass
     notes = getattr(error, "__notes__", None)
     if notes is None:
         setattr(error, "__notes__", [note])
-    else:
+    elif isinstance(notes, list):
         notes.append(note)
+    else:
+        setattr(error, "__notes__", [*notes, note])
 
 
 def _exception_label(error: BaseException) -> str:
@@ -273,17 +278,21 @@ def _exception_label(error: BaseException) -> str:
     return f"{name}: {message}" if message else name
 
 
-def _keep_first_failure(
-    first: BaseException | None, error: BaseException
-) -> BaseException:
-    """Return the first failure, noting a later one on it when it is distinct."""
-    if first is None:
-        return error
-    if error is not first:
-        _add_exception_note(
-            first, f"a later failure occurred: {_exception_label(error)}"
-        )
-    return first
+def _attach_later_failures(first: BaseException, later: list[BaseException]) -> None:
+    """Attach later failures to the first as notes, warning if that fails."""
+    notes = [f"a later failure occurred: {_exception_label(error)}" for error in later]
+    try:
+        for note in notes:
+            _add_exception_note(first, note)
+    except BaseException as error:
+        with contextlib.suppress(BaseException):
+            warnings.warn(
+                f"could not attach {len(notes)} later failure note(s) to "
+                f"{_exception_label(first)}: {'; '.join(notes)}; "
+                f"note attachment failed with {_exception_label(error)}",
+                RuntimeWarning,
+                stacklevel=3,
+            )
 
 
 def _interrupt_outranks(in_progress: BaseException | None) -> bool:
@@ -1252,10 +1261,12 @@ class _Runtime:
         later handlers of that event or later events.  Closing stops the next
         handler and event, and the close request wins with the first failure as
         its cause.  Handler exceptions and ``KeyboardInterrupt`` are collected
-        and raised as the first unchanged, with every later failure attached
-        as a note to it; ``SystemExit`` and ``GeneratorExit`` propagate at
-        once.  ``pending`` is a failure already recorded before the events,
-        such as a deferred commit interrupt, and stays the first failure.
+        and raised as the first unchanged after delivery, with later failures
+        attached as notes afterwards; if a note cannot be attached, a warning
+        reports the later failures without replacing the first error.
+        ``SystemExit`` and ``GeneratorExit`` propagate at once.  ``pending``
+        is a failure already recorded before the events, such as a deferred
+        commit interrupt, and stays the first failure.
 
         Parameters
         ----------
@@ -1265,6 +1276,15 @@ class _Runtime:
             Failure recorded before the first event, if any.
         """
         first = pending
+        later: list[BaseException] = []
+
+        def record(error: BaseException) -> None:
+            nonlocal first
+            if first is None:
+                first = error
+            elif error is not first:
+                later.append(error)
+
         try:
             for event in events:
                 self._check_close()
@@ -1277,15 +1297,17 @@ class _Runtime:
                         try:
                             handler(event)
                         except (Exception, KeyboardInterrupt) as error:
-                            first = _keep_first_failure(first, error)
+                            record(error)
                         self._check_close()
             self._check_close()
         except _CloseRequestedError:
             if first is None:
                 raise
         except (Exception, KeyboardInterrupt) as error:
-            first = _keep_first_failure(first, error)
+            record(error)
         if first is not None:
+            if later:
+                _attach_later_failures(first, later)
             raise first
 
     def _take_role_events(self) -> list[Any]:

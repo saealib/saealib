@@ -81,7 +81,7 @@ An explicit assignment to a component attribute from outside its role method is 
 `runtime.callbacks.register(EventType, handler)` receives lifecycle events such as `RunStartEvent`, `RunEndEvent`, `GenerationStartEvent`, `GenerationEndEvent`, `PostEvaluationEvent`, `PostEvaluationRequestEvent`, and `ConfigurationCommittedEvent`.
 Handlers receive an event with `event.ctx`, a read-only observation protocol exposing `archive`, `comparator`, `n_obj`, `gen`, `fe`, `problem`, and `population`.
 Observation fields such as `state.population`, `state.archive`, and `state.pareto_archive` are read-only views; read arrays with `get_array()`.
-After a publication, a handler exception or `KeyboardInterrupt` is re-raised after the remaining handlers and events of that publication, keeping the published state and the run usable; a handler that closes stops the remaining handlers and events, and events sent before publication and role-method errors keep fail-fast behavior. See [CallbackManager](../concepts/observation_and_state/callbacks.md) for details.
+After a publication, a handler exception or `KeyboardInterrupt` is re-raised after the remaining handlers and events of that publication, keeping the published state and the run usable; later failures are attached to it after delivery or reported with a warning when notes cannot be attached. A handler that closes stops the remaining handlers and events, and events sent before publication and role-method errors keep fail-fast behavior. See [CallbackManager](../concepts/observation_and_state/callbacks.md) for details.
 
 ## Related pages
 

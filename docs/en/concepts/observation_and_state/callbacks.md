@@ -55,7 +55,7 @@ A commit point that leaves the configuration unchanged publishes nothing and fir
 Events delivered after a publication keep their order when a handler fails.
 This covers a generation publication, the initial publication, child publication events before their parent, a commit point's evaluation-request events and `ConfigurationCommittedEvent`, queued `RoleCallEvent` notifications, and the end of the run.
 When a handler raises an exception or `KeyboardInterrupt`, the later handlers of the same event and the remaining events of that sequence still run, then the first exception is raised unchanged.
-Later exceptions are attached as notes to it (`__notes__` on Python 3.10). `SystemExit` and `GeneratorExit` propagate immediately.
+Later failures are collected during delivery and attached as notes to the first exception afterwards (`__notes__` on Python 3.10). If the exception cannot carry notes, a `RuntimeWarning` reports the later failures; neither that warning nor a warning turned into an error replaces the first exception or stops delivery. `SystemExit` and `GeneratorExit` propagate immediately.
 The published state stays published, the run stays usable, and the next `step()` advances.
 
 A handler that calls `runtime.close()` stops the later handlers of that event and the remaining events; the close wins, with the first failure as its cause when there is one.

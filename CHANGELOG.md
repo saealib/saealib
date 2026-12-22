@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Failed role calls from mismatched arguments** leave one consistent failed trace record without assigning IDs or delivering events, and keep the native Python `TypeError`.
 - **Role-call subscriptions honor `enabled` and registration order** for role-specific and all-role subscriptions alike.
 - **Components constructed through `__new__` record their arguments** and class-instance default sentinels keep their identity through copy, rebuild, and restore.
 - **History array accessors cannot be rewritten**: arrays from `History.channel()`, `blocks()`, `get()`, and `records()` cannot be made writable and cannot change the record; datetime and timedelta blocks are independent read-only copies.

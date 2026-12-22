@@ -446,16 +446,10 @@ def _invoke_with_hooks(
     input_populations = _populations((*args, *kwargs.values()))
     arguments: dict[str, Any] | None = None
     input_ids: tuple[np.ndarray, ...] = ()
-    if input_populations:
+    if handlers or trace is not None or input_populations:
         try:
-            input_ids = _assign_ids(
-                hooks,
-                where,
-                input_populations,
-                trace is not None,
-                confirm=_bind_check(contract, component, args, kwargs),
-            )
-        except _ArgumentMismatchError:
+            arguments = _bound_arguments(contract, component, args, kwargs)
+        except TypeError:
             if trace is not None:
                 trace.append(
                     _RoleCallRecord(
@@ -471,8 +465,8 @@ def _invoke_with_hooks(
                 )
                 hooks._sequence += 1
             return contract.function(component, *args, **kwargs)
-    if handlers or trace is not None:
-        arguments = _bound_arguments(contract, component, args, kwargs)
+    if input_populations:
+        input_ids = _assign_ids(hooks, where, input_populations, trace is not None)
     record: _RoleCallRecord | None = None
     invocation: _Invocation | None = None
     token: Any = None
@@ -666,27 +660,6 @@ def _facts(value: Any) -> Any:
     return None
 
 
-class _ArgumentMismatchError(Exception):
-    """The arguments of a role call do not bind to the role method."""
-
-
-def _bind_check(
-    contract: _Contract,
-    component: Component,
-    args: tuple[Any, ...],
-    kwargs: dict[str, Any],
-) -> Any:
-    """Return the check that the arguments bind, run before any ID diagnostic."""
-
-    def confirm() -> None:
-        try:
-            contract.signature.bind(component, *args, **kwargs)
-        except TypeError as error:
-            raise _ArgumentMismatchError() from error
-
-    return confirm
-
-
 def _assign_output_ids(
     hooks: _RoleHooks,
     where: tuple[Position | None, str, str],
@@ -716,8 +689,6 @@ def _assign_ids(
     where: tuple[Position | None, str, str],
     populations: list[Population],
     collect: bool,
-    *,
-    confirm: Any = None,
 ) -> tuple[np.ndarray, ...]:
     """Scan, validate, reserve and assign candidate IDs in three phases.
 
@@ -729,11 +700,7 @@ def _assign_ids(
     phase three would assign.  Phase three reserves the allocator above the
     highest assigned ID and assigns each population after reading its
     unassigned rows again, so a population sharing its column with an earlier
-    one in the same call is not assigned twice.  ``confirm`` runs as soon as any
-    population has a row that would be assigned, before any ID-specific
-    diagnostic of any population, so a caller that must not assign on a
-    malformed call raises from it and leaves every column and the allocator as
-    they were.
+    one in the same call is not assigned twice.
     """
     groups: list[tuple[Any, Any, int]] = []
     problems: dict[int, ValidationError] = {}
@@ -765,16 +732,8 @@ def _assign_ids(
             )
     highest = -1
     counts: list[int] = []
-    would_assign = False
     for index, (column, dtype, size) in enumerate(groups):
         if index in problems:
-            try:
-                flagged = bool(
-                    len(column[:size]) and np.any(column[:size] == _UNASSIGNED_ID)
-                )
-            except Exception:
-                flagged = True
-            would_assign = would_assign or flagged
             counts.append(0)
             continue
         ids = column[:size]
@@ -806,9 +765,6 @@ def _assign_ids(
                 ),
             )
         counts.append(count)
-        would_assign = would_assign or bool(count)
-    if would_assign and confirm is not None:
-        confirm()
     for index in sorted(problems):
         raise problems[index]
     total = sum(counts)

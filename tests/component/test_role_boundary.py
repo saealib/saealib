@@ -1592,6 +1592,67 @@ def test_a_failed_call_keeps_a_failed_record() -> None:
     assert record.output is None
 
 
+@pytest.mark.parametrize("mode", ("unassigned", "assigned", "none"))
+def test_a_mismatched_call_records_one_failed_trace_without_side_effects(
+    mode: str,
+) -> None:
+    class Worker(Component):
+        def step(self, population, value):
+            return population
+
+    register_role(
+        Worker,
+        _role(
+            "worker",
+            _method(
+                "step",
+                ParameterSpec("population"),
+                ParameterSpec("value"),
+            ),
+        ),
+    )
+    hooks = _RoleHooks(trace=[])
+    events: list[RoleCallEvent] = []
+    hooks.subscribe(events.append, role="worker")
+    worker = Worker()
+    _bind(worker, hooks=hooks)
+    population = None
+    if mode == "unassigned":
+        population = _population([-1])
+        call_args: tuple[Any, ...] = (population,)
+        call_kwargs: dict[str, Any] = {}
+    elif mode == "assigned":
+        population = _population([7])
+        call_args = (population,)
+        call_kwargs = {}
+    else:
+        call_args = ()
+        call_kwargs = {"value": 1}
+    original = getattr(Worker.__dict__["step"], "__wrapped__")
+    with pytest.raises(TypeError) as expected:
+        original(worker, *call_args, **call_kwargs)
+    with pytest.raises(TypeError) as raised:
+        worker.step(*call_args, **call_kwargs)
+
+    assert type(raised.value) is TypeError
+    assert str(raised.value) == str(expected.value)
+    assert events == []
+    assert len(require(hooks.trace)) == 1
+    record = require(hooks.trace)[0]
+    assert record.sequence == 0
+    assert record.status == "failed"
+    assert record.inputs == ()
+    assert record.input_ids == ()
+    assert record.output is None
+    assert hooks.allocator.next_value == 0
+    if population is not None:
+        assert [int(value) for value in population.get_array("id")] == list(
+            population.get_array("id")
+        )
+        expected_id = -1 if mode == "unassigned" else 7
+        assert [int(value) for value in population.get_array("id")] == [expected_id]
+
+
 @pytest.mark.parametrize("mode", ("plain", "events", "trace"))
 def test_variadic_populations_get_ids_with_and_without_observation(
     mode: str,

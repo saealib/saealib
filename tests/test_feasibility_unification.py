@@ -223,3 +223,38 @@ def test_comparator_archive_and_decomposition_share_one_default() -> None:
 
 
 _RELAXED_CV = (0.0534, 0.01, 0.5, 0.3677, 0.3827, 0.1312, 0.4369)
+
+
+def test_builtin_constraint_mask_matches_row_semantics_including_nan() -> None:
+    constraints = [
+        InequalityConstraint(lambda x: float(x[0]), threshold=0.5),
+        EqualityConstraint(lambda x: float(x[1]), tolerance=0.1),
+    ]
+    rows = np.array(
+        [
+            [0.5, 0.1],
+            [0.6, 0.0],
+            [0.0, 0.2],
+            [np.nan, 0.0],
+            [0.0, np.nan],
+            [np.inf, 0.0],
+            [-np.inf, -np.inf],
+            [0.5, -0.1],
+        ]
+    )
+    expected = [True, False, False, True, True, False, False, True]
+
+    np.testing.assert_array_equal(_feasible_mask(constraints, rows), expected)
+
+
+def test_mask_keeps_row_loop_for_constraint_with_custom_violation() -> None:
+    class _Band(InequalityConstraint):
+        def violation_from_value(self, g: float) -> float:
+            return max(0.0, 1.0 - g, g - 2.0)
+
+    constraints = [_Band(lambda x: float(x[0]))]
+    rows = np.array([[1.5], [0.5], [2.5], [np.nan]])
+
+    np.testing.assert_array_equal(
+        _feasible_mask(constraints, rows), [True, False, False, True]
+    )

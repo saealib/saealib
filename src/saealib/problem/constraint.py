@@ -209,11 +209,22 @@ def _feasible_mask(
     for column, constraint in enumerate(constraints):
         if column >= values.shape[1]:
             break
-        for row in range(values.shape[0]):
-            if not feasible[row]:
-                continue
-            if constraint.violation_from_value(float(values[row, column])) != 0.0:
-                feasible[row] = False
+        column_values = values[:, column]
+        violation = constraint.__class__.violation_from_value
+        if violation is EqualityConstraint.violation_from_value:
+            violations = np.maximum(
+                0.0, np.abs(column_values) - float(constraint.tolerance)
+            )
+            feasible &= ~(violations > 0.0)
+        elif violation is InequalityConstraint.violation_from_value:
+            violations = np.maximum(0.0, column_values - float(constraint.threshold))
+            feasible &= ~(violations > 0.0)
+        else:
+            for row in range(values.shape[0]):
+                if not feasible[row]:
+                    continue
+                if constraint.violation_from_value(float(column_values[row])) != 0.0:
+                    feasible[row] = False
     return feasible
 
 

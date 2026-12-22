@@ -199,6 +199,7 @@ class Comparator(Component, ABC):
         return (
             type(self).__name__,
             _direction_key(self.direction),
+            _array_key(np.asarray(self.weights, dtype=float)),
             float(self.eps_cv),
             float(self.eps_obj),
         )

@@ -98,7 +98,7 @@ It's the common base of `NSGA2Comparator`/`HypervolumeComparator`/`NSGA3Comparat
 The `dominator` argument injects a [Dominator](dominance.md) and the `sorter` argument injects a [NonDominatedSorter](nondominated_sorting.md) — independent swap points from each other.
 
 `NSGA2Comparator` adds secondary ranking by crowding distance on top of `ParetoComparator`.
-The sort result is stored in `Population`'s cache (`get_cache`/`set_cache`) and reused within the generation until the population changes.
+The sort result is stored in `Population`'s cache (`get_cache`/`set_cache`) under the comparator's full ordering criterion and reused within the generation until the population or criterion changes.
 
 ### Population-relative Comparators
 

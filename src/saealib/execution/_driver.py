@@ -1186,7 +1186,11 @@ class _Runtime:
             acknowledging leaves the trial open, so the same exception object
             reaches the caller and the next call continues the trial.
         """
-        with self._guard():
+        if self._guarded:
+            raise self._reentered_error()
+        self._guarded = True
+        failure: BaseException | None = None
+        try:
             if self._closed:
                 raise self._closed_error()
             if self._fatal is not None:
@@ -1194,6 +1198,22 @@ class _Runtime:
             if self.ledger.fatal:
                 self._raise_ledger_fatal()
             return self.optimization.step()
+        except BaseException as exc:
+            failure = exc
+            raise
+        finally:
+            self._guarded = False
+            if self._close_requested:
+                try:
+                    self._finish_close()
+                finally:
+                    if failure is not None and _interrupt_outranks(failure):
+                        raise failure
+                if isinstance(failure, TrialRollbackError) and (failure is self._fatal):
+                    raise failure
+                if failure is None or isinstance(failure, _CloseRequestedError):
+                    raise self._closed_error() from None
+                raise self._closed_error() from failure
 
     @property
     def fatal(self) -> bool:
@@ -1432,38 +1452,6 @@ class _Runtime:
         """Stop the running region when a call-out asked the run to close."""
         if self._close_requested or self._closed:
             raise _CloseRequestedError
-
-    @contextlib.contextmanager
-    def _guard(self) -> Generator[None]:
-        """Guard one region of the run: one step.
-
-        The reentry check of the caller runs before the guard is entered.  A
-        ``close`` inside the region only marks the run; at the exit the cleanup
-        runs once, and the region reports ``runtime_closed`` with the fault that
-        stopped it as the cause.  A failed rollback keeps its own error.
-        """
-        if self._guarded:
-            raise self._reentered_error()
-        self._guarded = True
-        failure: BaseException | None = None
-        try:
-            yield
-        except BaseException as exc:
-            failure = exc
-            raise
-        finally:
-            self._guarded = False
-            if self._close_requested:
-                try:
-                    self._finish_close()
-                finally:
-                    if failure is not None and _interrupt_outranks(failure):
-                        raise failure
-                if isinstance(failure, TrialRollbackError) and (failure is self._fatal):
-                    raise failure
-                if failure is None or isinstance(failure, _CloseRequestedError):
-                    raise self._closed_error() from None
-                raise self._closed_error() from failure
 
     def _check_fatal(self) -> None:
         """Refuse a change on a run that is fatal or broken."""

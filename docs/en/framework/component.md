@@ -51,7 +51,9 @@ A run binds `rng` and `problem` while the component is active, and a change to `
 
 ## Construction time and use time
 
-The metaclass snapshots each construction call against the signature of `__init__` and stores the arguments in an internal construction record. Copy, deepcopy, and pickle carry that record, and rebuilding a component from it is how the runtime reconstructs a component whose non-declared argument changed.
+The metaclass snapshots each construction call against the signature of its constructor (`__init__`, or `__new__` when `__init__` is `object.__init__`) and stores the arguments in an internal construction record. Copy, deepcopy, and pickle carry that record as part of the component, and rebuilding a component from it is how the runtime reconstructs a component whose non-declared argument changed.
+
+A constructor default is recorded and copied like any other argument, so a default that must be recognized by identity uses an `enum` member (for example `class Mode(enum.Enum): FAST = 0` with `mode: Mode = Mode.FAST`) or a class whose `__reduce__` returns the same object. A plain `object()` or an instance of an ordinary class is copied to a new object, so `marker is DEFAULT` becomes false in a run copy, a branch copy, and cross-validation; a class that needs that identity defines `__reduce__` to return its one instance.
 
 Components are bound when `Optimizer.create_runtime()` prepares the run's copy. After that, writing a bound component's attribute from outside its own role execution is refused: the root message points to `runtime.optimizer.pending`, and a descendant message points to a positioned `SetParameter` or `ReplaceComponent` request. The run applies accepted changes at the next commit point.
 

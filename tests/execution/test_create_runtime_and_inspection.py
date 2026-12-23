@@ -157,6 +157,8 @@ def test_two_runs_with_the_same_seed_agree_and_leave_the_optimizer_unchanged() -
         termination=termination,
     )
 
+    before = dict(vars(strategy))
+
     def observations() -> list[tuple[Any, ...]]:
         with optimizer.create_runtime(seed=7) as runtime:
             return _snapshot(list(runtime.iterate()))
@@ -164,6 +166,9 @@ def test_two_runs_with_the_same_seed_agree_and_leave_the_optimizer_unchanged() -
     first = observations()
     second = observations()
 
+    after = vars(strategy)
+    assert after.keys() == before.keys()
+    assert all(after[name] is before[name] for name in before)
     assert first == second
     assert optimizer.strategy is strategy
     assert optimizer.initializer is initializer

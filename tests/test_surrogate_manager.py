@@ -19,6 +19,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 import pytest
+from _support.component_fakes import RecordingComparison, archive_from_rows
 from _support.narrowing import random_state_tuple
 
 from saealib.acquisition import CompositeAcquisition, MeanPrediction
@@ -1316,6 +1317,67 @@ def _manager_problem() -> Problem:
     )
     problem.space.services.register("FeatureEncoder", _IdentityFeatureEncoder())
     return problem
+
+
+class _CloserToOriginWins(RecordingComparison):
+    def predict_proba(self, test_x):
+        a, b = np.split(np.asarray(test_x), 2, axis=1)
+        difference = np.sum(b**2, axis=1) - np.sum(a**2, axis=1)
+        return SurrogatePrediction.objective(
+            value=np.heaviside(difference, 1.0)[:, None]
+        )
+
+
+class _MeanOfTraining(Surrogate):
+    def fit(self, train_x, train_y):
+        del train_x
+        self.mean = float(np.mean(train_y))
+
+    def predict(self, test_x):
+        rows = np.atleast_2d(test_x)
+        return SurrogatePrediction.objective(value=np.full((len(rows), 1), self.mean))
+
+
+class _ShapeRecorder(_MeanOfTraining):
+    def predict(self, test_x):
+        self.shapes = [*getattr(self, "shapes", []), np.shape(test_x)]
+        return super().predict(test_x)
+
+
+def test_win_rate_is_the_mean_probability_of_beating_the_references():
+    archive = archive_from_rows([[1.0, 0.0], [2.0, 0.0]], f=[[1.0], [4.0]])
+    manager = PairwiseSurrogateManager(_CloserToOriginWins(), n_ref=2)
+    with _standalone(manager, _manager_problem(), seed=0):
+        prediction = manager.predict(
+            np.array([[0.0, 0.0], [1.5, 0.0], [3.0, 0.0]]),
+            archive,
+            comparator=SingleObjectiveComparator(direction=-1.0),
+        )
+    np.testing.assert_array_equal(
+        prediction.channels["win_rate"].value[:, 0], [1.0, 0.5, 0.0]
+    )
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="LocalSurrogateManager.predict passes a 1-D row to surrogate.predict",
+)
+def test_local_manager_passes_two_dimensional_rows_to_predict():
+    archive = archive_from_rows([[0.0, 0.0], [4.0, 0.0]], f=[[1.0], [9.0]])
+    surrogate = _ShapeRecorder()
+    manager = LocalSurrogateManager(surrogate, KNNObjectiveSet(1))
+    with _standalone(manager, _manager_problem(), seed=0):
+        manager.predict(np.array([[0.1, 0.0], [3.9, 0.0]]), archive)
+    assert surrogate.shapes == [(1, 2), (1, 2)]
+
+
+def test_local_manager_trains_each_candidate_on_its_own_neighbors():
+    archive = archive_from_rows([[0.0, 0.0], [4.0, 0.0]], f=[[1.0], [9.0]])
+    manager = LocalSurrogateManager(_MeanOfTraining(), KNNObjectiveSet(1))
+    with _standalone(manager, _manager_problem(), seed=0):
+        prediction = manager.predict(np.array([[0.1, 0.0], [3.9, 0.0]]), archive)
+    np.testing.assert_array_equal(prediction.value[:, 0], [1.0, 9.0])
 
 
 class TestPairwiseSurrogateManager:

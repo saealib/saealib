@@ -739,3 +739,36 @@ class TestPymooConstraintRulesAndChannels:
             termination=max_fe(4),
         )
         assert validate_preparation(accepted, problem) == []
+
+    def test_mirror_without_ids_uses_saved_raw_columns(self) -> None:
+        problem = _make_problem(constrained=True)
+        component = PymooAlgorithm(PymooGA(pop_size=2))
+        attrs = [
+            PopulationAttribute("x", float, (problem.dim,), default=np.nan),
+            PopulationAttribute("f", float, (problem.n_obj,), default=np.nan),
+            PopulationAttribute("g", float, (problem.n_constraints,), default=0.0),
+            PopulationAttribute("cv", float, (), default=0.0),
+            *component.get_required_attrs(problem),
+        ]
+        population = Population(attrs, 2)
+        population.extend(
+            {
+                "x": np.zeros((2, problem.dim)),
+                "f": np.zeros((2, 1)),
+                "g": np.zeros((2, problem.n_constraints)),
+                "cv": np.zeros(2),
+                "pymoo_idx": np.full(2, -1, dtype=np.int64),
+            }
+        )
+        engine = _EngineRows(2)
+        engine.set("X", np.array([[0.1] * problem.dim, [0.2] * problem.dim]))
+        engine.set("F", np.array([[99.0], [98.0]]))
+        engine.set("G", np.zeros((2, 1)))
+        engine.set("CV", np.zeros(2))
+        engine.set("saealib_raw_f", np.array([[1.0], [2.0]]))
+        engine.set("saealib_raw_g", np.array([[3.0], [4.0]]))
+        engine.set("saealib_raw_cv", np.array([5.0, 6.0]))
+        _mirror_engine_population(population, None, engine, problem)
+        np.testing.assert_allclose(population.get_array("f"), [[1.0], [2.0]])
+        np.testing.assert_allclose(population.get_array("g"), [[3.0], [4.0]])
+        np.testing.assert_allclose(population.get_array("cv"), [5.0, 6.0])

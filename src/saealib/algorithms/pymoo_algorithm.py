@@ -300,12 +300,28 @@ def _assign_objectives(
     direction = np.asarray(problem.direction, dtype=float)
     f_values = -direction * values
     g_values = tier.reshape(-1, 1)
+    raw_f = np.asarray(collection.get_array("f"), dtype=float)
+    raw_g = (
+        np.asarray(collection.get_array("g"), dtype=float)
+        if "g" in collection.schema
+        else np.zeros((len(collection), problem.n_constraints), dtype=float)
+    )
+    raw_cv = np.asarray(collection.get_array("cv"), dtype=float)
     if scatter_order is not None:
         positions = _validate_idx(scatter_order, len(pymoo_pop), rows=len(f_values))
         n = len(pymoo_pop)
         f_full = np.zeros((n, f_values.shape[1]), dtype=float)
         f_full[positions] = f_values
         f_values = f_full
+        raw_f_full = np.zeros((n, raw_f.shape[1]), dtype=float)
+        raw_f_full[positions] = raw_f
+        raw_f = raw_f_full
+        raw_g_full = np.zeros((n, raw_g.shape[1]), dtype=float)
+        raw_g_full[positions] = raw_g
+        raw_g = raw_g_full
+        raw_cv_full = np.zeros(n, dtype=float)
+        raw_cv_full[positions] = raw_cv
+        raw_cv = raw_cv_full
         if problem.n_constraints:
             g_full = np.zeros((n, 1), dtype=float)
             g_full[positions] = g_values
@@ -313,6 +329,9 @@ def _assign_objectives(
     pymoo_pop.set("F", f_values)
     if problem.n_constraints:
         pymoo_pop.set("G", g_values)
+    pymoo_pop.set("saealib_raw_f", raw_f)
+    pymoo_pop.set("saealib_raw_g", raw_g)
+    pymoo_pop.set("saealib_raw_cv", raw_cv)
 
 
 def _ask_engine_infills(
@@ -488,6 +507,20 @@ def _survivor_column(
     return np.asarray(values, dtype=float).reshape((n, *shape))
 
 
+def _engine_raw_column(
+    engine_pop: _PymooPopulationLike, name: str, shape: tuple[int, ...]
+) -> np.ndarray | None:
+    """Return one raw column saved on a pymoo population when valid."""
+    try:
+        value = engine_pop.get(name)
+        array = np.asarray(value, dtype=float)
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return None
+    if array.shape != shape:
+        return None
+    return array
+
+
 def _mirror_engine_population(
     population: Population,
     offspring: Population | None,
@@ -525,9 +558,15 @@ def _mirror_engine_population(
         )
         cv = _survivor_column(n, survivor_ids, population, offspring, "cv", ())
     else:
-        f = -problem.direction * np.asarray(engine_pop.get("F"), dtype=float)
-        g = np.zeros((n, problem.n_constraints), dtype=float)
-        cv = np.asarray(engine_pop.get("CV"), dtype=float).reshape(n)
+        f = _engine_raw_column(engine_pop, "saealib_raw_f", (n, problem.n_obj))
+        if f is None:
+            f = -problem.direction * np.asarray(engine_pop.get("F"), dtype=float)
+        g = _engine_raw_column(engine_pop, "saealib_raw_g", (n, problem.n_constraints))
+        if g is None:
+            g = np.zeros((n, problem.n_constraints), dtype=float)
+        cv = _engine_raw_column(engine_pop, "saealib_raw_cv", (n,))
+        if cv is None:
+            cv = np.asarray(engine_pop.get("CV"), dtype=float).reshape(n)
     new_pop_data = {
         "x": x,
         "f": f,

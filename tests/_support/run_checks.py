@@ -323,8 +323,8 @@ class CheckedRun(RunModel):
             return "a transition stopped the run"
         if self.lost_rows:
             return "a failed row was dropped"
-        if self.recharged and self.budget is not None:
-            return "failed evaluations used the budget"
+        if (self.recharged or self.unused) and self.budget is not None:
+            return "evaluations without a published row used the budget"
         if self.committed:
             return "a change without a later step"
         if max(commits) > 1:

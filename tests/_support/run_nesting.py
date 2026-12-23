@@ -11,12 +11,13 @@ import numpy as np
 
 from _support.run_components import (
     AppendingStrategy,
+    InjectedError,
     ScopedEvaluator,
     Script,
     scripted_optimizer,
     scripted_problem,
 )
-from _support.run_model import reached, same
+from _support.run_model import same
 from _support.values import check_publication, recorded_problem
 from saealib import AsyncEvaluator, GenerationEndEvent, Islands
 from saealib.execution.driving import StepStatus
@@ -113,7 +114,7 @@ class NestedRun:
         other, second = recorded_problem(
             scripted_problem(self.script, direction=1.0, n_obj=2)
         )
-        self.shared, self.recorders = shared, (first, second)
+        self.recorders = (first, second)
         choices = {"shared": None, "other": other}
         children = [
             scripted_optimizer(
@@ -148,7 +149,6 @@ class NestedRun:
             root = scripted_optimizer(
                 self.script, shared, generations=GENERATIONS, strategy=strategy
             )
-        self.root = root
         scoped = ScopedEvaluator(self.script)
         evaluator = AsyncEvaluator(scoped, max_workers=1) if asynchronous else scoped
         self.runtime = root.create_runtime(
@@ -193,17 +193,20 @@ class NestedRun:
         self.charged[node.group] += missing
         for _ in range(missing):
             self.calls[node.group] += 1
-            if self._fails("evaluate", plan, calls):
-                failure = plan["evaluate"][calls["evaluate"] - 1]
-                if not (isinstance(failure, Exception) or self.options["asynchronous"]):
+            try:
+                self._reach("evaluate", plan, calls)
+            except KeyboardInterrupt:
+                if not self.options["asynchronous"]:
                     node.kept = before
-                raise RuntimeError
+                raise
             node.kept += 1
 
-    def _fails(self, place: str, plan: Any, calls: Counter[str]) -> bool:
+    def _reach(self, place: str, plan: Any, calls: Counter[str]) -> None:
+        """Raise the failure the script holds for this call of ``place``."""
         calls[place] += 1
-        failures = plan[place]
-        return calls[place] <= len(failures) and failures[calls[place] - 1] is not None
+        failure = dict(enumerate(plan[place], 1)).get(calls[place])
+        if failure is not None:
+            raise failure
 
     def _advance(self, node: Node, plan: Any, calls: Counter[str]) -> None:
         if node.done:
@@ -219,8 +222,7 @@ class NestedRun:
                     self._propose(part, step, plan, calls)
                 finally:
                     self.inner_kept[step] = part.kept
-            if self._fails("parent", plan, calls):
-                raise RuntimeError
+            self._reach("parent", plan, calls)
         self._propose(node, node.step, plan, calls)
         node.step += 1
         node.fe = self.charged[node.group]
@@ -228,14 +230,13 @@ class NestedRun:
             node.fe = 3 + 2 * node.step
 
     def _propose(self, node: Node, step: int, plan: Any, calls: Counter[str]) -> None:
-        if self._fails("propose", plan, calls):
-            raise RuntimeError
+        self._reach("propose", plan, calls)
         self._evaluate(node, 3 if step < 0 else 2, plan, calls)
-        if step >= 0 and self._fails("apply", plan, calls):
-            raise RuntimeError
+        if step >= 0:
+            self._reach("apply", plan, calls)
 
-    def _predict(self, plan: Any) -> bool:
-        """Advance the model by one round; return whether the round succeeds."""
+    def _predict(self, plan: Any) -> BaseException | None:
+        """Advance the model by one round; return the failure that stops it."""
         saved = [(node.step, node.fe, node.done) for node in self.nodes]
         calls: Counter[str] = Counter()
         nested = self.shape == "nested islands"
@@ -243,19 +244,19 @@ class NestedRun:
             for index, node in enumerate(self.nodes):
                 self._advance(node, plan, calls)
                 last = index == len(self.nodes) - 1
-                if last and nested and self._fails("parent", plan, calls):
-                    raise RuntimeError
+                if last and nested:
+                    self._reach("parent", plan, calls)
             islands = self.shape in ("islands", "nested islands")
-            if islands and self._fails("parent", plan, calls):
-                raise RuntimeError
-        except RuntimeError:
+            if islands:
+                self._reach("parent", plan, calls)
+        except (InjectedError, KeyboardInterrupt) as failure:
             for node, (step, fe, done) in zip(self.nodes, saved, strict=True):
                 node.step, node.fe, node.done = step, fe, done
-            return False
+            return failure
         self.inner_kept: dict[int, int] = {}
         for node in self.nodes:
             node.kept = 0
-        return True
+        return None
 
     inner_kept: dict[int, int]
 
@@ -300,14 +301,12 @@ class NestedRun:
         except (Exception, KeyboardInterrupt) as error:
             if isinstance(error, AssertionError):
                 raise
-            assert not expected, error
-            reached[f"nested outcome: {type(error).__name__}"] += 1
-            reached[f"nested failure: {self.shape}"] += 1
+            assert error is expected, (error, expected)
             self.failed = True
             same("publications after a failure", self.snapshot(), before)
             same("events after a failure", self.published[events:], [])
         else:
-            assert expected, "a failure inside the step was lost"
+            assert expected is None, "a failure inside the step was lost"
             self.rounds += 1
         for failures in self.script.failures.values():
             failures.clear()
@@ -376,24 +375,33 @@ class NestedRun:
             for entry in copies:
                 generations = list(range(GENERATIONS + 1))
                 same("inner generations", _generations(entry), generations)
+            self._check_outcomes(self.nodes[0].inner.group)
         else:
             assert not copies
         self.sound = True
+
+    def _check_outcomes(self, group: int) -> None:
+        """Check the state each new inner run returned: the one of its last step."""
+        while self.script.outcomes:
+            state = self.script.outcomes.pop()
+            same("inner step", state.step, GENERATIONS)
+            same("inner finished", state.finish_reason is not None, True)
+            same("inner archive rows", len(state.archive), 3 + 2 * GENERATIONS)
+            check_publication(state, self.recorders[group])
 
     def finish(self) -> None:
         """Retry to a success, then compare with a run that never failed."""
         if not self.closed:
             if not self.done:
                 self.advance()
-            reached_values = self.snapshot()
+            retried = self.snapshot()
             self.close()
             if self.failed:
                 shape, problems = self.arguments
                 clean = NestedRun(shape, problems, **self.options)
                 for _ in range(self.rounds + 1):
                     clean.advance_once()
-                reached["nested run compared with a clean run"] += 1
-                for left, right in zip(reached_values, clean.snapshot(), strict=True):
+                for left, right in zip(retried, clean.snapshot(), strict=True):
                     if isinstance(left, tuple):
                         left = left[:2] + left[3:]
                         right = right[:2] + right[3:]

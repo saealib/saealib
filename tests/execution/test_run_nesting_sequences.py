@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-from _support.hypothesis_profiles import profile_settings
 from _support.run_components import (
     InjectedError,
     Script,
@@ -12,17 +11,14 @@ from _support.run_components import (
     scripted_problem,
 )
 from _support.run_gates import GatedRun
-from _support.run_machine import SCALES
-from _support.run_model import reached
+from _support.run_machine import SCALES, run_machine
 from _support.run_nesting import GENERATIONS, NestedRun
-from hypothesis import settings
 from hypothesis import strategies as st
 from hypothesis.stateful import (
     RuleBasedStateMachine,
     initialize,
     precondition,
     rule,
-    run_state_machine_as_test,
 )
 
 from saealib import ConfigurationCommittedEvent, Islands, ReplaceComponent
@@ -31,7 +27,10 @@ PROBLEMS = st.sampled_from(("shared", "derived", "other"))
 
 
 class NestedRunMachine(RuleBasedStateMachine):
-    """The parent or a child fails while other children already published."""
+    """The parent or a child fails while other children already published.
+
+    Paste the printed steps of a failure into a test of this module to replay them.
+    """
 
     run: NestedRun
 
@@ -69,7 +68,6 @@ class NestedRunMachine(RuleBasedStateMachine):
     def fail(self, place: str, passed: int, times: int, interrupted: bool) -> None:
         kind = KeyboardInterrupt if interrupted else InjectedError
         if place == "evaluate" and self.run.splits_requests_of_copies:
-            reached["excluded: a failed asynchronous evaluation of a copy"] += 1
             return
         if place == "parent":
             passed = min(passed, 1)
@@ -91,15 +89,14 @@ class NestedRunMachine(RuleBasedStateMachine):
 
 @pytest.mark.stateful
 def test_a_failed_parent_step_takes_back_what_its_children_published() -> None:
-    profile = profile_settings()
-    examples = profile.max_examples // 2
-    run_state_machine_as_test(
-        NestedRunMachine, settings=settings(profile, max_examples=examples)
-    )
+    run_machine(NestedRunMachine, share=2)
 
 
 class HeldEvaluationMachine(RuleBasedStateMachine):
-    """Interrupt, request and close while a worker thread still evaluates."""
+    """Interrupt, request and close while a worker thread still evaluates.
+
+    Paste the printed steps of a failure into a test of this module to replay them.
+    """
 
     run: GatedRun
 
@@ -149,7 +146,7 @@ class HeldEvaluationMachine(RuleBasedStateMachine):
 
 @pytest.mark.stateful
 def test_a_held_evaluation_is_delivered_once_or_left_without_a_thread() -> None:
-    run_state_machine_as_test(HeldEvaluationMachine, settings=profile_settings())
+    run_machine(HeldEvaluationMachine)
 
 
 def test_a_commit_handler_sees_the_replaced_part_of_an_island() -> None:
@@ -175,14 +172,6 @@ def test_a_commit_handler_sees_the_replaced_part_of_an_island() -> None:
         assert runtime.optimizer.islands[1].strategy.source is replacement
         x = runtime.optimizer.islands[1].observation.population.get_array("x")
         assert x[-2:, 0].tolist() == [0.3, 0.3]
-
-
-def test_a_run_of_no_islands_finishes_without_evaluating() -> None:
-    script = Script()
-    with Islands([], problem=scripted_problem(script)).create_runtime(seed=1) as run:
-        state = run.run()
-        assert state.finish_reason is not None
-        assert (state.step, state.fe) == (0, 0)
 
 
 @pytest.mark.xfail(

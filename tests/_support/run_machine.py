@@ -2,13 +2,34 @@
 
 from __future__ import annotations
 
+from hypothesis import Phase, settings
 from hypothesis import strategies as st
-from hypothesis.stateful import RuleBasedStateMachine, rule
+from hypothesis.stateful import (
+    RuleBasedStateMachine,
+    rule,
+    run_state_machine_as_test,
+)
 
+from _support.hypothesis_profiles import profile_settings
 from _support.run_checks import CheckedRun
-from _support.run_model import Change, reached
+from _support.run_model import Change
 
 SCALES = st.sampled_from((0.2, 0.3, 0.5, 0.9))
+
+
+def run_machine(machine: type[RuleBasedStateMachine], *, share: int = 1) -> None:
+    """Run ``1 / share`` of the profile's examples, and print a failure unshrunk.
+
+    Shrinking a whole run can reach the test timeout, which hides the steps.
+    """
+    profile = profile_settings()
+    slow = (Phase.shrink, Phase.explain)
+    options = settings(
+        profile,
+        max_examples=profile.max_examples // share,
+        phases=[phase for phase in profile.phases if phase not in slow],
+    )
+    run_state_machine_as_test(machine, settings=options)
 
 
 class RunMachine(RuleBasedStateMachine):
@@ -37,10 +58,6 @@ class RunMachine(RuleBasedStateMachine):
 
     def can_replace(self) -> bool:
         """Leave out two orders whose effect the documentation does not state."""
-        if self.model.parameter_waits:
-            reached["excluded: replacement after a parameter of the same place"] += 1
-        elif self.model.retrying:
-            reached["excluded: replacement between an evaluation and its retry"] += 1
-        else:
-            return True
-        return False
+        after_a_parameter_of_the_same_place = self.model.parameter_waits
+        before_a_retry = self.model.retrying
+        return not (after_a_parameter_of_the_same_place or before_a_retry)

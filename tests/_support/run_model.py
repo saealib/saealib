@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -20,7 +19,6 @@ from saealib.execution.driving import StepStatus
 
 SOURCE = "strategy.source"
 REFUSED = ("missing strategy", "refusing source", "negative scale")
-reached: Counter[str] = Counter()
 
 
 @dataclass
@@ -108,9 +106,11 @@ class RunModel:
         self.consulted_step = -1
         self.population: list[tuple[tuple[float, ...], bool]] = []
         self.archive: list[tuple[float, ...]] = []
+        # Rows computed before a failure, which the retry uses again.
         self.bank: list[tuple[float, ...]] = []
         self.unused: list[tuple[float, ...]] = []
         self.skipped: list[tuple[float, ...]] = []
+        # ``short``: the model stopped following the run; only limits are compared.
         self.retrying = self.short = False
         self.finished = self.stopped = self.closed = False
         self.failed = self.recharged = self.lost_rows = False
@@ -186,7 +186,6 @@ class RunModel:
         left = self.budget - self.published_fe
         missing = min(3 if first else 2, left) - len(settled)
         self.short = bool(missing > self.budget - self.fe)
-        reached["excluded: a retry the budget does not cover"] += bool(self.short)
         return self.short
 
     def _commit(self) -> Any:
@@ -243,9 +242,7 @@ class RunModel:
     def _evaluate_guesses(self) -> None:
         rows = [x for x, true in self.population if not true]
         if self.remaining is not None and len(rows) > self.remaining:
-            reached["transition: over the budget"] += 1
             return
-        reached["transition: evaluated rows"] += bool(rows)
         self.fe += len(rows)
         for _ in rows:
             self.calls += 1

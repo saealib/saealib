@@ -11,7 +11,7 @@ from _support.run_components import (
     scripted_optimizer,
     scripted_problem,
 )
-from _support.run_model import reached, same
+from _support.run_model import same
 from _support.values import check_publication, recorded_problem
 from saealib import AsyncEvaluator, GenerationEndEvent, SetParameter
 from saealib.execution.driving import StepStatus
@@ -58,11 +58,9 @@ class InterruptedEvaluator(AsyncEvaluator):
 class GatedRun:
     """Drive one optimization while its evaluations are held or released."""
 
-    def __init__(self, *, generations: int = 3, hard_max_fe: int | None = None):
+    def __init__(self, *, generations: int = 3):
         self.script = Script()
-        self.problem, self.recorder = recorded_problem(
-            scripted_problem(self.script, hard_max_fe=hard_max_fe)
-        )
+        self.problem, self.recorder = recorded_problem(scripted_problem(self.script))
         self.threads = set(threading.enumerate())
         self.inner = GatedEvaluator(self.script)
         self.evaluator = InterruptedEvaluator(self.inner, self.script, max_workers=1)
@@ -73,7 +71,6 @@ class GatedRun:
         self.step, self.finished, self.closed = -1, False, False
         self.scale, self.requested = 1.0, None
         self.waiting = False
-        self.sound = True
         self.delivered: list[int] = []
         self.runtime.callbacks.register(GenerationEndEvent, self._delivered)
 
@@ -140,7 +137,6 @@ class GatedRun:
             else:
                 raise AssertionError("the interrupt was lost")
             same("publications after an interrupt", self._publications(), before)
-            reached["interrupt while polling"] += 1
 
     def close(self, *interrupted: str) -> None:
         """Close while evaluations may run; interrupted closes are repeated."""
@@ -152,7 +148,6 @@ class GatedRun:
                 self.runtime.close()
             except KeyboardInterrupt as error:
                 assert any(error is failure for failure in failures)
-                reached["interrupt while closing"] += 1
         self.closed = True
         for failures_left in self.script.failures.values():
             failures_left.clear()
@@ -168,7 +163,6 @@ class GatedRun:
         late = len(self.recorder.objective_calls) - calls
         assert late <= (rows if held else 0)
         same("deliveries after close", self.delivered, self._generations())
-        reached["closed while an evaluation runs"] += held
         for call in (self.runtime.step, lambda: self.runtime.request(
             SetParameter("strategy.source", "scale", 0.5))):  # fmt: skip
             try:
@@ -182,7 +176,6 @@ class GatedRun:
         return list(range(1, self.step + 1))
 
     def check(self) -> None:
-        self.sound = False
         state = self.runtime.optimizer.observation
         done = self.step + 1
         rows = 3 + 2 * self.step if done else 0
@@ -198,4 +191,3 @@ class GatedRun:
                 if self.step >= 1 and self.requested is None:
                     x = self.runtime.optimizer.strategy.source.scale
                     same("scale", x, self.scale)
-        self.sound = True

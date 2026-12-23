@@ -15,7 +15,7 @@ from _support.run_components import (
     scripted_optimizer,
     scripted_problem,
 )
-from _support.run_model import SOURCE, Change, Rule, RunModel, reached, same
+from _support.run_model import SOURCE, Change, Rule, RunModel, same
 from _support.values import check_publication, recorded_problem, verify_run
 from _support.values_recording import Published
 from saealib import (
@@ -109,7 +109,6 @@ class CheckedRun(RunModel):
     # ------------------------------------------------------------ operations
 
     def request(self, change: Change) -> None:
-        reached[f"request: {change.kind}"] += 1
         if self.closed or self.stopped or change.kind == "unknown name":
             try:
                 self.runtime.request(change.command(self.script))
@@ -153,7 +152,6 @@ class CheckedRun(RunModel):
     def advance(self, how: str = "step") -> Any:
         """Drive the run, and compare its outcome with the predicted one."""
         self.sound = False
-        reached[f"advance: {how}"] += 1
         refusals = self.refusals
         actual: Any = None
         with warnings.catch_warnings(record=True) as caught:
@@ -169,7 +167,7 @@ class CheckedRun(RunModel):
                 else:
                     self.runtime.run()
                     actual = StepStatus.FINISHED
-            except BaseException as error:
+            except (Exception, KeyboardInterrupt) as error:
                 actual = error
         if isinstance(actual, AssertionError):
             raise actual
@@ -177,7 +175,7 @@ class CheckedRun(RunModel):
         while expected is None or (how == "run" and expected is StepStatus.ADVANCED):
             try:
                 expected = self._attempt()
-            except BaseException as error:
+            except (Exception, KeyboardInterrupt) as error:
                 if isinstance(error, AssertionError):
                     raise
                 expected = error
@@ -187,13 +185,13 @@ class CheckedRun(RunModel):
         if isinstance(expected, type):
             assert isinstance(actual, expected), (expected, actual)
         elif isinstance(expected, MissingValueError):
-            assert isinstance(actual, Exception), (expected, actual)
+            assert type(actual) is ValueError, (expected, actual)
+            assert str(actual).startswith("NaN in objective 0 of candidate"), actual
         elif isinstance(expected, str):
             assert getattr(actual, "code", None) == expected, (expected, actual)
         else:
             assert actual is expected, (expected, actual)
         if isinstance(actual, BaseException):
-            reached[f"outcome: {type(actual).__name__}"] += 1
             for note in getattr(actual, "__notes__", ()):
                 assert "AssertionError" not in note, note
         messages = [w for w in caught if issubclass(w.category, RuntimeWarning)]
@@ -309,13 +307,8 @@ class CheckedRun(RunModel):
         self.close()
         self.close()
         self.advance()
-        if self.failed or self.refusals:
-            reason = self._incomparable()
-            if reason:
-                reached[f"not compared: {reason}"] += 1
-            else:
-                self._compare_with_clean_run()
-                reached["compared with a clean run"] += 1
+        if (self.failed or self.refusals) and not self._incomparable():
+            self._compare_with_clean_run()
 
     def _incomparable(self) -> str:
         """Name why a run without the failures would publish other values."""

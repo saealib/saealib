@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from _support.hypothesis_profiles import profile_settings
 from _support.run_checks import CheckedRun
 from _support.run_components import (
     AppendingStrategy,
@@ -15,14 +14,13 @@ from _support.run_components import (
     scripted_optimizer,
     scripted_problem,
 )
-from _support.run_machine import SCALES, RunMachine
-from _support.run_model import Change, Rule, reached
+from _support.run_machine import SCALES, RunMachine, run_machine
+from _support.run_model import Change, Rule
 from hypothesis import strategies as st
 from hypothesis.stateful import (
     initialize,
     precondition,
     rule,
-    run_state_machine_as_test,
 )
 
 from saealib import ConfigurationError
@@ -30,7 +28,11 @@ from saealib.exceptions import TrialRollbackError
 
 
 class RunFailureMachine(RunMachine):
-    """Components, evaluations and handlers fail once or twice, then recover."""
+    """Components, evaluations and handlers fail once or twice, then recover.
+
+    Paste the printed steps of a failure into a test of this module to replay them;
+    they need ``import _support.run_components``.
+    """
 
     @initialize(
         steps=st.integers(0, 2),
@@ -74,7 +76,9 @@ class RunFailureMachine(RunMachine):
         kind=st.sampled_from((InjectedError, MissingValueError, KeyboardInterrupt)),
     )
     def fail_an_evaluation(self, row, times, kind) -> None:
-        if self._idle("evaluate"):
+        evaluating = any(change.kind == "evaluate" for change in self.model.queue)
+        skips_a_row_in_a_transition = self.model.on_failure == "skip" and evaluating
+        if self._idle("evaluate") and not skips_a_row_in_a_transition:
             failures = [kind(f"evaluation {n}") for n in range(times)]
             self.model.fail("evaluate", *[None] * row, *failures)
             self.model.advance()
@@ -94,9 +98,9 @@ class RunFailureMachine(RunMachine):
     @precondition(lambda self: self._open() and self.model.step >= 1)
     @rule(scale=SCALES, fail=st.sampled_from(("", "before", "after")))
     def fail_in_a_transition(self, scale: float, fail: str) -> None:
-        if self.model.on_failure == "skip" and self.model.failures["evaluate"]:
-            reached["excluded: a skipped row inside a transition"] += 1
-        elif self.can_replace():
+        failing = bool(self.model.failures["evaluate"])
+        skips_a_row_in_a_transition = self.model.on_failure == "skip" and failing
+        if self.can_replace() and not skips_a_row_in_a_transition:
             self.model.request(Change("evaluate", scale, fail=fail))
             self.model.advance()
 
@@ -111,7 +115,7 @@ class RunFailureMachine(RunMachine):
 
 @pytest.mark.stateful
 def test_a_failed_operation_keeps_the_published_state_and_can_be_retried() -> None:
-    run_state_machine_as_test(RunFailureMachine, settings=profile_settings())
+    run_machine(RunFailureMachine)
 
 
 class ResistingStrategy(AppendingStrategy):

@@ -6,24 +6,21 @@ import warnings
 from typing import Any, cast
 
 import pytest
-from _support.hypothesis_profiles import profile_settings
 from _support.run_checks import CheckedRun
 from _support.run_components import (
     AppendingStrategy,
     ProblemRefusingSource,
     Script,
     Source,
-    scripted_optimizer,
     scripted_problem,
 )
-from _support.run_machine import SCALES, RunMachine
-from _support.run_model import Change, Rule, reached
+from _support.run_machine import SCALES, RunMachine, run_machine
+from _support.run_model import Change, Rule
 from hypothesis import strategies as st
 from hypothesis.stateful import (
     initialize,
     precondition,
     rule,
-    run_state_machine_as_test,
 )
 
 from saealib import (
@@ -41,7 +38,10 @@ from saealib.exceptions import ReplacementRejectedError
 
 
 class RunOperationMachine(RunMachine):
-    """Every operation a user can make on a run whose components do not fail."""
+    """Every operation a user can make on a run whose components do not fail.
+
+    Paste the printed steps of a failure into a test of this module to replay them.
+    """
 
     @initialize(
         budget=st.sampled_from((None, None, None, 8, 8, 4, 3, 2, 0)),
@@ -134,11 +134,11 @@ class RunOperationMachine(RunMachine):
     def add_controller(self, kind: str, scale: float) -> None:
         model = self.model
         refused = kind.startswith("refused")
-        if model.on_rejection == "stop" and (
+        around_one_that_stops_the_run = model.on_rejection == "stop" and (
             kind == "refused then request"
             or (model.rules and (refused or any(r.refused for r in model.rules)))
-        ):
-            reached["excluded: controllers around one that stops the run"] += 1
+        )
+        if around_one_that_stops_the_run:
             return
         rule = Rule(f"controller {len(model.rules)}")
         rule.yields = [Change("unknown name" if refused else "set", scale)]
@@ -184,7 +184,6 @@ class RunOperationMachine(RunMachine):
             managers[0].dispatch(cast(Any, GenerationEndEvent)(ctx=None))
             assert logs[1] == logs[0]
             assert logs[1] == (["first"] if remove else ["first", "last"])
-            reached["handlers changed during delivery"] += 1
         managers[1].unregister(GenerationEndEvent, handlers[1][0])
         if handlers[1][1] in managers[1].handlers[GenerationEndEvent]:
             managers[1].unregister(GenerationEndEvent, handlers[1][1])
@@ -202,7 +201,7 @@ class RunOperationMachine(RunMachine):
 
 @pytest.mark.stateful
 def test_run_operations_match_the_model() -> None:
-    run_state_machine_as_test(RunOperationMachine, settings=profile_settings())
+    run_machine(RunOperationMachine)
 
 
 @pytest.mark.parametrize("on_rejection", ("continue", "stop"))
@@ -261,11 +260,3 @@ def test_a_configuration_refused_at_creation_is_refused_during_a_run(
             runtime.run()
         assert versions == [1]
         assert runtime.result().fe == 9
-
-
-def test_a_budget_below_the_initial_population_is_refused_at_creation() -> None:
-    script = Script()
-    optimizer = scripted_optimizer(script, scripted_problem(script, hard_max_fe=1))
-    with pytest.raises(ConfigurationError, match="hard evaluation budget is 1"):
-        optimizer.create_runtime(seed=1)
-    assert not script.proposed

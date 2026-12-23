@@ -6,17 +6,13 @@ import ast
 from pathlib import Path
 
 TESTS_ROOT = Path(__file__).resolve().parents[1]
-MAX_PRIVATE_SAEALIB_IMPORTS = 332
+MAX_PRIVATE_SAEALIB_IMPORTS = 401
 
 
 def test_test_files_do_not_import_other_test_files() -> None:
-    test_stems = {
-        path.stem
-        for path in TESTS_ROOT.rglob("test_*.py")
-        if path.name.startswith("test_")
-    }
+    test_stems = {path.stem for path in TESTS_ROOT.rglob("test_*.py")}
     violations: list[str] = []
-    for path in sorted(TESTS_ROOT.rglob("test_*.py")):
+    for path in sorted(TESTS_ROOT.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom):
@@ -52,14 +48,25 @@ def test_private_saealib_imports_stay_within_the_bound() -> None:
     for path in sorted(TESTS_ROOT.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
-            if not isinstance(node, ast.ImportFrom) or node.level != 0:
+            if isinstance(node, ast.Import):
+                count = sum(
+                    1
+                    for alias in node.names
+                    if alias.name.split(".")[0] == "saealib"
+                    and any(part.startswith("_") for part in alias.name.split("."))
+                )
+            elif isinstance(node, ast.ImportFrom) and node.level == 0:
+                parts = (node.module or "").split(".")
+                if parts[0] != "saealib":
+                    continue
+                if any(part.startswith("_") for part in parts):
+                    count = len(node.names)
+                else:
+                    count = sum(alias.name.startswith("_") for alias in node.names)
+            else:
                 continue
-            if not (node.module or "").startswith("saealib"):
-                continue
-            private = [alias.name for alias in node.names if alias.name.startswith("_")]
-            module_parts = (node.module or "").split(".")
-            if private or any(part.startswith("_") for part in module_parts):
-                private_names += max(1, len(private))
+            if count:
+                private_names += count
                 files.add(path)
     assert private_names <= MAX_PRIVATE_SAEALIB_IMPORTS, (
         f"Tests import {private_names} private names from saealib across "

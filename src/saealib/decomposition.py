@@ -375,7 +375,7 @@ class DecompositionComparator(Comparator):
             )
             return self._decomposition.aggregate(f_min, self.weights, z)
 
-        return self._tier_cached(group, "decomp_scores", compute)
+        return self._group_value(group, "decomp_scores", compute)
 
     def order(self, group: Population) -> np.ndarray:
         """Order rows by ascending aggregate score."""

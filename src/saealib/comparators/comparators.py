@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import operator
 from abc import ABC, abstractmethod
-from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -66,7 +65,6 @@ __all__ = [
 ]
 
 _FRAMEWORK_DEFAULT_MARK = "_framework_default_comparator"
-_ACTIVE_TIER: ContextVar[Any] = ContextVar("saealib_active_tier", default=None)
 
 
 def _is_framework_default_comparator(component: Any) -> bool:
@@ -126,24 +124,28 @@ def _same_array_view(value: Any, other: Any) -> bool:
     return value.__array_interface__["data"][0] == other.__array_interface__["data"][0]
 
 
-class _Tier:
-    """One rule tier: its rows, lazy group, order, and per-tier computations."""
+def _compare_by_order(order: np.ndarray, idx_a: int, idx_b: int) -> int:
+    """Compare two local row indices by their positions in ``order``."""
+    positions = np.empty(len(order), dtype=np.intp)
+    positions[order] = np.arange(len(order), dtype=np.intp)
+    pos_a = positions[idx_a]
+    pos_b = positions[idx_b]
+    if pos_a < pos_b:
+        return -1
+    if pos_a > pos_b:
+        return 1
+    return 0
 
-    __slots__ = ("computed", "group", "order", "rows")
+
+class _Tier:
+    """One rule tier: its rows, lazy group, and order."""
+
+    __slots__ = ("group", "order", "rows")
 
     def __init__(self, rows: np.ndarray) -> None:
         self.rows = rows
         self.group: Population | None = None
         self.order: np.ndarray | None = None
-        self.computed: dict[str, Any] = {}
-
-    def get_order(self, comparator: Comparator) -> np.ndarray:
-        if self.order is None:
-            assert self.group is not None
-            self.order = comparator._validated_group_order(
-                self.group, comparator.order(self.group)
-            )
-        return self.order
 
 
 class _Ranking:
@@ -221,13 +223,9 @@ class _Ranking:
     def order_for(self, entry: _Tier) -> np.ndarray:
         if entry.order is None:
             group = self.group_for(entry)
-            token = _ACTIVE_TIER.set(entry)
-            try:
-                entry.order = self._comparator._validated_group_order(
-                    group, self._comparator.order(group)
-                )
-            finally:
-                _ACTIVE_TIER.reset(token)
+            entry.order = self._comparator._validated_group_order(
+                group, self._comparator.order(group)
+            )
         return entry.order
 
     def reset_derived(self) -> None:
@@ -235,7 +233,6 @@ class _Ranking:
         for entry in self._entries:
             entry.group = None
             entry.order = None
-            entry.computed.clear()
         self._sorted = None
 
     def sort(self) -> np.ndarray:
@@ -291,14 +288,9 @@ class _Ranking:
         else:
             local_a = int(np.searchsorted(entry.rows, a))
             local_b = int(np.searchsorted(entry.rows, b))
-        compare = type(comparator).compare
-        if compare is SingleObjectiveComparator.compare:
-            return int(comparator.compare(group, local_a, local_b))
-        token = _ACTIVE_TIER.set(entry)
-        try:
-            return int(comparator.compare(group, local_a, local_b))
-        finally:
-            _ACTIVE_TIER.reset(token)
+        if type(comparator).compare is Comparator.compare:
+            return _compare_by_order(self.order_for(entry), local_a, local_b)
+        return int(comparator.compare(group, local_a, local_b))
 
 
 class Comparator(Component, ABC):
@@ -384,9 +376,9 @@ class Comparator(Component, ABC):
     ) -> tuple[np.ndarray, np.ndarray, bool]:
         """Apply the constraint rule and validate its result."""
         rule = self.constraint_rule
-        try:
+        if "f" in population.schema:
             f_arr = np.asarray(population.get_array("f"), dtype=float)
-        except Exception:
+        else:
             f_arr = None
         n_obj = (
             int(f_arr.shape[1])
@@ -493,14 +485,19 @@ class Comparator(Component, ABC):
         ranking = self._ranking(population, problem)
         return ranking.tier, ranking.values
 
-    def _tier_cached(self, group: Population, name: str, compute: Any) -> Any:
-        """Compute one per-tier value once inside the active ranking tier."""
-        tier = _ACTIVE_TIER.get()
-        if tier is not None and tier.group is group:
-            if name not in tier.computed:
-                tier.computed[name] = compute()
-            return tier.computed[name]
-        return compute()
+    def _group_value(self, group: Population, name: str, compute: Any) -> Any:
+        """Compute and cache one value on the group population."""
+        key = ("comparator_group_value", self._cache_identity(), name)
+        try:
+            cached = group.get_cache(key)
+        except AttributeError:
+            cached = None
+        if cached is not None:
+            return cached
+        value = compute()
+        with contextlib.suppress(AttributeError):
+            group.set_cache(key, value)
+        return value
 
     def _make_group(
         self,
@@ -625,20 +622,8 @@ class Comparator(Component, ABC):
         int
             -1 if a is better, 1 if b is better, 0 if equal.
         """
-        tier = _ACTIVE_TIER.get()
-        if tier is not None and tier.group is group:
-            order = tier.get_order(self)
-        else:
-            order = self._validated_group_order(group, self.order(group))
-        positions = np.empty(len(order), dtype=np.intp)
-        positions[order] = np.arange(len(order), dtype=np.intp)
-        pos_a = positions[idx_a]
-        pos_b = positions[idx_b]
-        if pos_a < pos_b:
-            return -1
-        if pos_a > pos_b:
-            return 1
-        return 0
+        order = self._validated_group_order(group, self.order(group))
+        return _compare_by_order(order, idx_a, idx_b)
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
         """Return population attributes this comparator needs to persist.
@@ -1103,7 +1088,7 @@ class NSGA2Comparator(ParetoComparator):
             )
             return ranks, crowding_distance_all_fronts(f, fronts)
 
-        return self._tier_cached(group, "nsga2_rank_cd", compute)
+        return self._group_value(group, "nsga2_rank_cd", compute)
 
     def order(self, group: Population) -> np.ndarray:
         """Order rows by Pareto rank then crowding distance."""
@@ -1296,7 +1281,7 @@ class SPEA2Comparator(Comparator):
             f_arr = np.asarray(group.get_array("f"), dtype=float)
             return self._compute_fitness_f(f_arr)
 
-        return self._tier_cached(group, "spea2_fitness", compute)
+        return self._group_value(group, "spea2_fitness", compute)
 
     def order(self, group: Population) -> np.ndarray:
         """Order a tier by SPEA2 truncation and fitness.
@@ -1555,7 +1540,7 @@ class HypervolumeComparator(ParetoComparator):
                 )
             return ranks, contrib_all
 
-        return self._tier_cached(group, "hv_keys", compute)
+        return self._group_value(group, "hv_keys", compute)
 
     def order(self, group: Population) -> np.ndarray:
         """Order rows by front rank then descending hypervolume contribution.
@@ -2074,7 +2059,7 @@ class RNSGA2Comparator(ParetoComparator):
                 order = np.empty(0, dtype=np.intp)
             return rank_full, dist_min_full, order
 
-        return self._tier_cached(group, "rnsga2_rank_dist", compute)
+        return self._group_value(group, "rnsga2_rank_dist", compute)
 
     def _order_front(
         self,

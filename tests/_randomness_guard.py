@@ -49,10 +49,15 @@ _nested = threading.local()
 _depths = threading.local()
 
 
+def opted_out() -> bool:
+    """Return whether SAEALIB_RANDOMNESS_GUARD disables the guard."""
+    return os.environ.get(_OPT_OUT, "1").lower() in {"0", "false", "no"}
+
+
 def install() -> None:
     """Patch the random modules so later library imports are recorded."""
     global _installed
-    if _installed or os.environ.get(_OPT_OUT, "1").lower() in {"0", "false", "no"}:
+    if _installed or opted_out():
         return
     _installed = True
 
@@ -94,15 +99,9 @@ def _numpy_function_names(module) -> set[str]:
     return names
 
 
-def installed() -> bool:
-    """Return whether the guard is active in this process."""
-    return _installed
-
-
-def export_payload() -> dict[str, object]:
+def export_payload() -> dict[str, Any]:
     """Return this process's guard state and records in a serialisable form."""
     return {
-        "enabled": _installed,
         "records": [
             [path, qualname, rule, count]
             for (path, qualname, rule), count in sorted(_records.items())
@@ -110,24 +109,10 @@ def export_payload() -> dict[str, object]:
     }
 
 
-def merge_payload(payload: object) -> bool:
-    """Merge records carried in a payload and return whether the guard was active."""
-    if not isinstance(payload, dict):
-        return False
-    records = payload.get("records")
-    if isinstance(records, list):
-        for entry in records:
-            if (
-                isinstance(entry, list)
-                and len(entry) == 4
-                and isinstance(entry[0], str)
-                and isinstance(entry[1], str)
-                and isinstance(entry[2], str)
-                and isinstance(entry[3], int)
-            ):
-                path, qualname, rule, count = entry
-                _records[(path, qualname, rule)] += count
-    return payload.get("enabled") is True
+def merge_payload(payload: dict[str, Any]) -> None:
+    """Merge the records carried in another process's payload."""
+    for path, qualname, rule, count in payload["records"]:
+        _records[(path, qualname, rule)] += count
 
 
 def recorded() -> dict[tuple[str, str, str], int]:

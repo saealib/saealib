@@ -367,6 +367,7 @@ def completion_cases(*, size: int = 2) -> list[CaseConfig]:
 
 
 PAIRWISE_CASES = completion_cases(size=2)
+_DEEP_PARTS = 4
 
 
 def _case_id(case: CaseConfig) -> str:
@@ -813,7 +814,13 @@ def run_combination_case(case: CaseConfig) -> None:
     _run_root(case, observe_run) if case.context == "root" else _run_multi(case)
 
 
+@cache
+def _three_way_cases() -> list[CaseConfig]:
+    return completion_cases(size=3)
+
+
 @pytest.mark.deep
-def test_three_way_component_combinations(checked_runtime: Any) -> None:
-    for index, case in enumerate(completion_cases(size=3)):
+@pytest.mark.parametrize("part", range(_DEEP_PARTS))
+def test_three_way_component_combinations(checked_runtime: Any, part: int) -> None:
+    for case in _three_way_cases()[part::_DEEP_PARTS]:
         _checked_case(case, checked_runtime)

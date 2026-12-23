@@ -290,6 +290,7 @@ def _surrogate_parts(accuracy):
 
 @pytest.mark.xfail(
     strict=True,
+    raises=AssertionError,
     reason=(
         "after SmoothedController writes gen_ctrl=0, GenerationBasedStrategy "
         "skips the surrogate fit; the stale RMSE (>1) clamps to error 1 and "

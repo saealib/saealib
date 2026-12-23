@@ -18,9 +18,9 @@ from _support.component_catalog import (
 )
 from _support.known_defects import (
     PAIR_EXCLUSIONS,
+    failure_defect,
     matching_defects,
     matching_exclusions,
-    matching_failure,
 )
 from _support.values import ValuePolicy, recorded_problem
 
@@ -85,7 +85,7 @@ def _expect(config: dict[str, Any], action: Any) -> None:
     try:
         action()
     except Exception as error:
-        matched = matching_failure(config, error)
+        matched = failure_defect(config, error)
         if matched is not None:
             pytest.xfail(f"{matched.name}: {matched.sentence}")
         raise
@@ -152,22 +152,27 @@ def test_initial_points_are_repaired_before_evaluation(
         problem=problem,
         initializer=initializer,
         guard_initial_design=False,
-        initializer_mode="raw",
     )
     _expect(case.as_dict(), lambda: _root(checked_runtime, case))
 
 
 def test_low_fidelity_rows_are_not_marked_true(checked_runtime: Any) -> None:
     case = _base(planner="promotion", fidelity_evaluator=True)
-    _expect(
-        case.as_dict(),
-        lambda: _root(
-            checked_runtime,
-            case,
-            evaluator=_BiasedFidelity(),
-            policy=ValuePolicy(fidelities=True),
-        ),
-    )
+
+    def action() -> None:
+        try:
+            _root(
+                checked_runtime,
+                case,
+                evaluator=_BiasedFidelity(),
+                policy=ValuePolicy(fidelities=True),
+            )
+        except AssertionError as error:
+            raise AssertionError(
+                f"fidelity 0 value was stored as true: {error}"
+            ) from error
+
+    _expect(case.as_dict(), action)
 
 
 def test_stored_rows_without_g_are_not_recorded_feasible(checked_runtime: Any) -> None:
@@ -234,7 +239,7 @@ def _failing_objective(x: Any) -> float:
     return float(np.sum(values**2))
 
 
-def test_process_joblib_drops_surviving_rows(checked_runtime: Any) -> None:
+def test_process_joblib_keeps_surviving_rows(checked_runtime: Any) -> None:
     case = _base(initializer="row-fixed", process_joblib=True)
     problem = Problem(
         _failing_objective,

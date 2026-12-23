@@ -35,7 +35,7 @@ _ATTRS = [
     PopulationAttribute("id", np.int64, (), -1),
 ]
 _ROW = st.tuples(*(st.integers(0, n) for n in (6, 6, 5, 3, 2)))
-_IDM = st.sampled_from(("fresh", "duplicate", "sentinel", "default"))
+_ID_MODE = st.sampled_from(("fresh", "duplicate", "sentinel", "default"))
 
 
 def _values(row):
@@ -144,7 +144,7 @@ class _CollectionMachine(RuleBasedStateMachine):
     def _append(self, row):
         self.rows.append(dict(row))
 
-    @rule(row=_ROW, id_mode=_IDM)
+    @rule(row=_ROW, id_mode=_ID_MODE)
     def add_row(self, row, id_mode):
         self._warm()
         values = self._values(row)

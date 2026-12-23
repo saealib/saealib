@@ -160,14 +160,17 @@ class _Checker:
         scores = fs[rows, 0] * direction
         if feasible.any():
             candidates, tier = np.flatnonzero(feasible), 0.0
+            local = int(candidates[int(np.argmax(scores[candidates]))])
+            key = (tier, -float(scores[local]))
         else:
             tier = float(np.min(cvs[rows]))
-            candidates = np.flatnonzero(cvs[rows] == tier)
-        local = int(candidates[int(np.argmax(scores[candidates]))])
+            first = np.flatnonzero(cvs[rows] == tier)
+            local = int(first[0])
+            key = (tier, 0.0)
         return (
             float(fs[rows[local], 0]),
             int(ids[rows[local]]),
-            (tier, -float(scores[local])),
+            key,
         )
 
     def archive_id_for(self, observation, x, f):

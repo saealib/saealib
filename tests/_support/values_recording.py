@@ -28,6 +28,8 @@ class _Call:
 
 @dataclass(frozen=True)
 class Published:
+    """One observation and the objective-call count up to its publication."""
+
     observation: Any
     calls_before: int
 
@@ -47,15 +49,23 @@ class Recorder:
             calls.append(entry)
         return entry
 
+    def _fail(self, entry, error):
+        """Mark a call failed, with the objective call of the same evaluation."""
+        with self._lock:
+            entry.failed = True
+            self.failures.append(error)
+            for call in reversed(self.objective_calls):
+                if np.array_equal(call.x, entry.x):
+                    call.failed = True
+                    break
+
     def _record(self, calls, original, *, scalar=False):
         def call(x):
             entry = self._append(calls, x)
             try:
                 value = original(x)
             except BaseException as exc:
-                with self._lock:
-                    entry.failed = True
-                    self.failures.append(exc)
+                self._fail(entry, exc)
                 raise
             recorded = (
                 float(value)
@@ -64,9 +74,7 @@ class Recorder:
             )
             entry.value = recorded
             if np.isnan(recorded).any():
-                entry.failed = True
-                with self._lock:
-                    self.failures.append(ValueError("NaN evaluation value"))
+                self._fail(entry, ValueError("NaN evaluation value"))
             return value
 
         return call
@@ -88,16 +96,14 @@ class Recorder:
                     self._append(self.objective_calls, row, failed=True)
                 raise
             for i, row in enumerate(rows):
-                failed = bool(np.isnan(fs[i]).any())
+                values = [
+                    float(gs[i, col]) if col < gs.shape[1] else 0.0
+                    for col in range(n_constraints)
+                ]
+                failed = bool(np.isnan(fs[i]).any() or np.isnan(values).any())
                 self._append(self.objective_calls, row, fs[i].copy(), failed)
-                for col in range(n_constraints):
-                    val = float(gs[i, col]) if col < gs.shape[1] else 0.0
-                    self._append(
-                        self.constraint_calls[col],
-                        row,
-                        val,
-                        failed or bool(np.isnan(val)),
-                    )
+                for col, value in enumerate(values):
+                    self._append(self.constraint_calls[col], row, value, failed)
             return raw
 
         return evaluate_batch

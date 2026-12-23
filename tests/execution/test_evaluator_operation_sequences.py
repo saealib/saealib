@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import threading
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -44,7 +45,6 @@ class _GatedEvaluator(Evaluator):
         return SerialEvaluator().evaluate_batch(x, problem)
 
     def evaluate_request(self, request, problem):
-        del problem
         job = self.jobs[int(request.request_id)]
         with self.lock:
             self.calls.append(int(request.request_id))
@@ -118,18 +118,7 @@ class _AsyncEvaluatorMachine(RuleBasedStateMachine):
         self.threads |= new
 
     def _wait_until(self, predicate):
-        done = threading.Event()
-
-        def wait():
-            while not self.stopping and not predicate():
-                done.wait(0.0)
-            done.set()
-
-        helper = threading.Thread(target=wait, daemon=True)
-        self.helpers.add(helper)
-        self.threads.add(helper)
-        helper.start()
-        assert done.wait(5.0)
+        assert _wait_for(lambda: self.stopping or predicate())
 
     def _pick(self, statuses, choice):
         jobs = [j for j in self.jobs if j.status in statuses]
@@ -202,9 +191,10 @@ class _AsyncEvaluatorMachine(RuleBasedStateMachine):
         job.status = "done_inner" if job.status == "running" else "detached_done"
         queued = [j for j in self.jobs if j.status == "queued"]
         if queued:
-            assert queued[0].started.wait(5.0)
-            queued[0].status = "running"
-            self._started_thread(before, queued[0])
+            assert _wait_for(lambda: any(job.started.is_set() for job in queued))
+            started = next(job for job in queued if job.started.is_set())
+            started.status = "running"
+            self._started_thread(before, started)
         if self.closing and not any(j.status == "running" for j in self.jobs):
             assert self.close_done.wait(5.0)
             self._check_close_waited()
@@ -426,7 +416,9 @@ def test_async_evaluator_operation_sequences():
 
 
 @pytest.mark.xfail(
-    strict=True, reason="detach() changes a completed handle's status to cancelled"
+    strict=True,
+    raises=AssertionError,
+    reason="detach() changes a completed handle's status to cancelled",
 )
 def test_detaching_a_finished_handle_keeps_its_status():
     evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=1)
@@ -446,18 +438,13 @@ def test_detaching_a_finished_handle_keeps_its_status():
         evaluator.close()
 
 
-def _wait_for(predicate):
-    done = threading.Event()
-
-    def wait():
-        while not predicate():
-            done.wait(0.0)
-        done.set()
-
-    thread = threading.Thread(target=wait, daemon=True)
-    thread.start()
-    assert done.wait(5.0)
-    thread.join(5.0)
+def _wait_for(predicate, timeout=5.0):
+    deadline = time.monotonic() + timeout
+    while not predicate():
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.002)
+    return True
 
 
 def test_close_cancels_queued_work_waits_for_attached_and_not_detached_work():
@@ -547,3 +534,39 @@ def test_close_cancels_queued_work_waits_for_attached_and_not_detached_work():
             evaluator.close()
         for thread in set(threading.enumerate()) - threads_before:
             thread.join(5.0)
+
+
+def test_submitted_jobs_respect_limits_and_each_run_once():
+    jobs, by_request = [], {}
+    inner = _GatedEvaluator(by_request)
+    evaluator = AsyncEvaluator(inner, max_workers=2, max_pending=3)
+    problem = _problem()
+    try:
+        for rid in (1, 2, 3, 4):
+            job = _Job(rid, (100 + rid,), np.zeros((1, 1)), False)
+            jobs.append(job)
+            by_request[rid] = job
+            job.handle = evaluator.submit(
+                EvaluationRequest(
+                    np.int64(rid),
+                    np.asarray([100 + rid], dtype=np.int64),
+                    x=np.full((1, 2), float(rid)),
+                ),
+                problem,
+            )
+        assert jobs[0].started.wait(5.0)
+        assert jobs[1].started.wait(5.0)
+        assert not jobs[2].started.is_set()
+        assert not jobs[3].started.is_set()
+        assert inner.peak <= 2
+        for job in jobs:
+            job.gate.set()
+        for job in jobs:
+            assert job.finished.wait(5.0)
+        assert inner.peak <= 2
+        assert sorted(inner.calls) == [1, 2, 3, 4]
+    finally:
+        for job in jobs:
+            job.gate.set()
+        with contextlib.suppress(Exception):
+            evaluator.close()

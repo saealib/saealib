@@ -51,15 +51,6 @@ wheels = [
 ]
 
 [[package]]
-name = "allpairspy"
-version = "2.5.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/ea/9e/a5a536c22f56cdbbb0236889cff33915e20fb93a0526887367b38e91122e/allpairspy-2.5.1.tar.gz", hash = "sha256:f69d31a3b56eee119d1ec6063e9c732dd44fbba352ef738cb22d9699fc4009fe", size = 14281, upload-time = "2023-07-08T09:08:54.049Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/5a/1a/fedf0f2ff77ec65e599112b2d5402fee5c166d9378b51760b696bd8cde1d/allpairspy-2.5.1-py3-none-any.whl", hash = "sha256:3f97cbac2bbee86f4bfceffd0fd91dca740a120c78e9368af2bad81a2b3426e2", size = 8965, upload-time = "2023-07-08T09:08:51.994Z" },
-]
-
-[[package]]
 name = "autograd"
 version = "1.9.1"
 source = { registry = "https://pypi.org/simple" }
@@ -2437,7 +2428,6 @@ xgboost = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "allpairspy" },
     { name = "hypothesis", version = "6.168.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "hypothesis", version = "6.177.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "lightgbm" },
@@ -2506,7 +2496,6 @@ provides-extras = ["all", "deap", "hdf5", "lightgbm", "parallel", "pymoo", "rich
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "allpairspy", specifier = ">=2.5.1" },
     { name = "hypothesis", specifier = ">=6.168.5" },
     { name = "lightgbm", specifier = ">=3.0.0" },
     { name = "matplotlib", specifier = ">=3.5.0" },

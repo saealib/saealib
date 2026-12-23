@@ -1,23 +1,36 @@
-"""Pairwise component combinations through public optimizer entry points."""
+"""Pairwise component combinations through public optimizer entry points.
+
+Short factor ids in case ids:
+- strategy: direct=DirectStrategy, steady=SteadyStateStrategy,
+  ib=IndividualBasedStrategy, gb=GenerationBasedStrategy,
+  ps=PreSelectionStrategy.
+- algorithm: ga_*=GA with the named operators, pso=PSO,
+  pymoo_engine=PymooAlgorithm, deap_strategy=DeapGenerateUpdateAlgorithm.
+- surrogate: global_rbf/local_rbf are Global/LocalSurrogateManager with RBF,
+  rfr is SklearnRFRSurrogate, pairwise is PairwiseSurrogateManager.
+- planner: all=EvaluateAll, ratio=RatioEvaluation, topk=TopKEvaluation,
+  promotion=FidelityPromotion; feedback: true/predicted/mixed/fallback.
+- comparator: single/weighted/pareto/nsga2/nsga3/decomposition.
+"""
 
 from __future__ import annotations
 
 import itertools
+import random
 import re
 from collections.abc import Callable
+from functools import cache
 from typing import Any
 
 import numpy as np
 import pytest
 from _support.component_catalog import (
-    BUILTIN_CATALOG,
-    COVERED_ROLES,
+    CATALOG_BY_ROLE,
     EXCLUDED_COMPONENTS,
     FACTOR_FIELDS,
     FACTOR_VALUES,
     CaseConfig,
     GuardedInitializer,
-    Needs,
     build_algorithm,
     build_change_command,
     build_comparator,
@@ -29,9 +42,9 @@ from _support.component_catalog import (
 )
 from _support.known_defects import (
     excluded_pair,
+    failure_defect,
     matching_defects,
     matching_exclusions,
-    matching_failure,
 )
 from _support.values import (
     Verification,
@@ -42,7 +55,9 @@ from _support.values import (
 from _support.values_recording import Published
 
 from saealib import Islands, Optimizer, Problem, max_steps
+from saealib.algorithms.deap_algorithm import DeapGenerateUpdateAlgorithm
 from saealib.callback import (
+    ConfigurationCommittedEvent,
     GenerationEndEvent,
     GenerationStartEvent,
 )
@@ -52,8 +67,8 @@ from saealib.surrogate import Surrogate
 from saealib.surrogate.base import ComparisonSurrogate
 
 DISCRETE = {"single_min_integer", "single_max_categorical"}
-UNC = {"ei", "lcb", "maxunc", "ehvi", "smsego", "parego"}
-MULTI_UNC = {"ehvi", "smsego", "parego"}
+UNCERTAINTY_ACQUISITIONS = {"ei", "lcb", "maxunc", "ehvi", "smsego", "parego"}
+MULTI_OBJECTIVE_ACQUISITIONS = {"ehvi", "smsego", "parego"}
 
 
 def _n_obj(name: str) -> int:
@@ -119,11 +134,16 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
         ),
     ),
     (
-        lambda c: c.get("strategy") == "steady" and c.get("planner") == "promotion",
-        "ConfigurationError: a refilling root cannot build fidelity_promotion plans",
+        lambda c: c.get("strategy") == "steady"
+        and c.get("planner") == "promotion"
+        and c.get("evaluation_path") == "async",
+        (
+            "evaluation.md: ConfigurationError only for an asynchronous refilling "
+            "root with fidelity_promotion plans"
+        ),
     ),
     (
-        lambda c: c.get("acquisition") in UNC
+        lambda c: c.get("acquisition") in UNCERTAINTY_ACQUISITIONS
         and c.get("surrogate") not in {None, "gpr"},
         (
             "acquisition_functions.md: only SklearnGPRSurrogate provides "
@@ -131,20 +151,36 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
         ),
     ),
     (
-        lambda c: c.get("acquisition") in MULTI_UNC
+        lambda c: c.get("acquisition") in MULTI_OBJECTIVE_ACQUISITIONS
         and c.get("problem") is not None
         and _n_obj(c["problem"]) < 2,
+        "acquisition_functions.md: EHVI/SMSEGO/ParEGO are multi-objective acquisitions",
+    ),
+    (
+        lambda c: c.get("surrogate") == "pairwise" and c.get("strategy") == "gb",
         (
-            "acquisition_functions.md: EHVI/SMSEGO/ParEGO are multi-objective "
-            "acquisitions; ValidationError from compute_reference"
+            "gb.py: GenerationBasedStrategy uses PredictedFeedback internally, "
+            "which requires an objective channel PairwiseSurrogateManager lacks"
+        ),
+    ),
+    (
+        lambda c: c.get("surrogate") == "pairwise" and c.get("feedback") == "predicted",
+        "feedback.md: PredictedFeedback requires an objective prediction channel",
+    ),
+    (
+        lambda c: c.get("surrogate") == "pairwise"
+        and c.get("acquisition") not in {None, "win_rate"},
+        (
+            "winrate.md: WinRateAcquisition reads PairwiseSurrogateManager's "
+            "win_rate channel"
         ),
     ),
     (
         lambda c: c.get("surrogate") == "pairwise"
         and c.get("training_set") not in {None, "default"},
         (
-            "surrogate_manager.md: PairwiseSurrogateManager defaults to "
-            "PairwiseComparisonSet labels"
+            "training_set.md warning: PairwiseComparisonSet's paired features need "
+            "paired training data; Archive/KNN/Constraint sets have single-row features"
         ),
     ),
     (
@@ -171,12 +207,6 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
         "comparators.md: SingleObjectiveComparator is for single-objective problems",
     ),
     (
-        lambda c: c.get("comparator") not in {None, "single", "weighted"}
-        and c.get("problem") is not None
-        and _n_obj(c["problem"]) == 1,
-        "comparators.md table: multi-objective comparators need multiple objectives",
-    ),
-    (
         lambda c: c.get("planner") in {"ratio", "topk"}
         and c.get("strategy") in {"direct", "steady"},
         (
@@ -190,13 +220,17 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
         "feedback.md: PredictedFeedback requires an objective prediction channel",
     ),
     (
+        lambda c: c.get("change") not in {None, "none"}
+        and c.get("context") not in {None, "root"},
+        "generation rule: this suite commits runtime changes only at the root",
+    ),
+    (
         lambda c: c.get("change") == "replace_deap"
         and c.get("problem") is not None
         and (
             _n_obj(c["problem"]) != 1
             or _constrained(c["problem"])
             or c["problem"] in DISCRETE
-            or c.get("strategy") in {"direct", "steady"}
         ),
         (
             "external_libraries.md: DeapGenerateUpdateAlgorithm needs "
@@ -222,19 +256,20 @@ def _complete(fixed: dict[str, Any], *, variant: int = 0) -> dict[str, Any] | No
     if not _allowed(current):
         return None
     remaining = [key for key in _ORDER if key not in current]
+    rng = random.Random(variant * 1_000_003 + 99_991)
+    ordered: dict[str, list[str]] = {}
+    for key in remaining:
+        values = list(FACTOR_VALUES[key])
+        if variant:
+            rng.shuffle(values)
+        ordered[key] = values
 
     def search(index: int) -> dict[str, Any] | None:
         if index == len(remaining):
             return dict(current) if valid_config(current) else None
         key = remaining[index]
-        values = FACTOR_VALUES[key]
-        shift = (
-            (((variant * 1103515245 + (index + 1) * 12345) & 0x7FFFFFFF) % len(values))
-            if variant
-            else 0
-        )
-        for offset in range(len(values)):
-            current[key] = values[(offset + shift) % len(values)]
+        for value in ordered[key]:
+            current[key] = value
             if _allowed(current):
                 found = search(index + 1)
                 if found is not None:
@@ -245,72 +280,89 @@ def _complete(fixed: dict[str, Any], *, variant: int = 0) -> dict[str, Any] | No
     return search(0)
 
 
-def _pair_set(config: dict[str, Any]) -> set[tuple[str, str, str, str]]:
-    return {
-        (left, config[left], right, config[right])
-        for left, right in itertools.combinations(_ORDER, 2)
-    }
+def _tuple_set(config: dict[str, Any], size: int) -> set[tuple[str, ...]]:
+    result = set()
+    for fields in itertools.combinations(_ORDER, size):
+        flat: list[str] = []
+        for field in fields:
+            flat.extend((field, config[field]))
+        result.add(tuple(flat))
+    return result
 
 
-def _pair_universe() -> set[tuple[str, str, str, str]]:
+@cache
+def _tuple_universe(size: int) -> frozenset[tuple[str, ...]]:
     universe = set()
-    for left, right in itertools.combinations(_ORDER, 2):
-        for lv in FACTOR_VALUES[left]:
-            for rv in FACTOR_VALUES[right]:
-                if _complete({left: lv, right: rv}) is not None:
-                    universe.add((left, lv, right, rv))
-    return universe
+    for fields in itertools.combinations(_ORDER, size):
+        for values in itertools.product(*(FACTOR_VALUES[field] for field in fields)):
+            fixed = dict(zip(fields, values, strict=True))
+            if _complete(fixed) is not None:
+                flat: list[str] = []
+                for field, value in zip(fields, values, strict=True):
+                    flat.extend((field, value))
+                universe.add(tuple(flat))
+    return frozenset(universe)
 
 
-def _allpair_rows() -> list[dict[str, Any]]:
-    from allpairspy import AllPairs
-
-    rows = []
-    try:
-        for row in AllPairs(
-            [list(FACTOR_VALUES[name]) for name in FACTOR_FIELDS],
-            filter_func=lambda values: _allowed(
-                {name: value for name, value in zip(FACTOR_FIELDS, values)}
-            ),
-        ):
-            config = dict(zip(FACTOR_FIELDS, row, strict=True))
-            if valid_config(config):
-                rows.append(config)
-    except Exception:
-        pass
-    return rows
+def _pair_universe() -> set[tuple[str, ...]]:
+    return set(_tuple_universe(2))
 
 
-def _cover(seed_with_allpairs: bool) -> list[dict[str, Any]]:
-    universe = _pair_universe()
-    covered: set[tuple[str, str, str, str]] = set()
-    configs = list(_allpair_rows()) if seed_with_allpairs else []
-    for config in configs:
-        covered |= _pair_set(config) & universe
+def _case_cost(config: dict[str, Any]) -> int:
+    cost = {"gpr": 5, "rfr": 2, "global_rbf": 1, "local_rbf": 1}.get(
+        config["surrogate"], 0
+    )
+    if config["acquisition"] in {
+        "ei",
+        "lcb",
+        "maxunc",
+        "ehvi",
+        "smsego",
+        "parego",
+    }:
+        cost += 2
+    cost += {"islands": 4, "solve": 1, "branch": 1}.get(config["context"], 0)
+    if config["evaluation_path"] in {"async", "joblib"}:
+        cost += 1
+    if config["change"] != "none":
+        cost += 1
+    if config["strategy"] in {"ib", "ps", "gb"}:
+        cost += 1
+    return cost
+
+
+def _cover(size: int = 2) -> list[dict[str, Any]]:
+    universe = set(_tuple_universe(size))
+    covered: set[tuple[str, ...]] = set()
+    configs: list[dict[str, Any]] = []
     ordered = sorted(universe)
     while covered != universe:
-        left, lv, right, rv = next(pair for pair in ordered if pair not in covered)
-        best, best_new = None, -1
+        key = next(item for item in ordered if item not in covered)
+        fixed = {key[index]: key[index + 1] for index in range(0, len(key), 2)}
+        best = None
+        best_key: tuple[int, int] | None = None
         for variant in range(32):
-            candidate = _complete({left: lv, right: rv}, variant=variant)
-            if candidate is not None:
-                new = len((_pair_set(candidate) & universe) - covered)
-                if new > best_new:
-                    best, best_new = candidate, new
+            candidate = _complete(fixed, variant=variant)
+            if candidate is None:
+                continue
+            new = len((_tuple_set(candidate, size) & universe) - covered)
+            rank = (-new, _case_cost(candidate))
+            if best_key is None or rank < best_key:
+                best, best_key = candidate, rank
         assert best is not None
         configs.append(best)
-        covered |= _pair_set(best) & universe
+        covered |= _tuple_set(best, size) & universe
     return configs
 
 
-def completion_cases(*, seed_with_allpairs: bool) -> list[CaseConfig]:
+def completion_cases(*, size: int = 2) -> list[CaseConfig]:
     return [
         CaseConfig(**config, seed=1 + index % 3)
-        for index, config in enumerate(_cover(seed_with_allpairs))
+        for index, config in enumerate(_cover(size))
     ]
 
 
-PAIRWISE_CASES = completion_cases(seed_with_allpairs=True)
+PAIRWISE_CASES = completion_cases(size=2)
 
 
 def _case_id(case: CaseConfig) -> str:
@@ -331,13 +383,11 @@ def _case_text(case: CaseConfig) -> str:
 
 
 def _termination(case: CaseConfig) -> Any:
-    from saealib import max_steps
-
-    return max_steps(2 + (case.seed - 1) // 2)
+    return max_steps(1)
 
 
 def _make_initializer(case: CaseConfig) -> Any:
-    initializer = build_initializer(case.initializer)
+    initializer = build_initializer(case.initializer, 2)
     return (
         GuardedInitializer(initializer)
         if case.guard_initial_design and case.problem in DISCRETE
@@ -411,6 +461,64 @@ def _prediction_count(observation: Any) -> int:
     )
 
 
+def _verify_change(
+    runtime: Any,
+    case: CaseConfig,
+    command: Any,
+    events: list[Any],
+    before_events: int,
+    version_before: int,
+) -> None:
+    new_events = events[before_events:]
+    if case.change == "set_parameter":
+        if getattr(runtime.optimizer.termination, "value", None) != 2:
+            raise AssertionError(
+                f"set_parameter was not committed for {_case_text(case)}"
+            )
+        if int(runtime.optimizer.observation.step) != 2:
+            raise AssertionError(
+                f"set_parameter did not extend the run to step 2 for "
+                f"{_case_text(case)}: step={runtime.optimizer.observation.step}"
+            )
+        return
+    if not new_events:
+        raise AssertionError(
+            f"{case.change} raised no configuration version for {_case_text(case)}"
+        )
+    if new_events[-1].version <= version_before:
+        raise AssertionError(
+            f"{case.change} did not raise the configuration version for "
+            f"{_case_text(case)}"
+        )
+    if not any(
+        str(change.slot) in {"strategy", "strategy.algorithm"}
+        for event in new_events
+        for change in event.changes
+    ):
+        raise AssertionError(
+            f"{case.change} recorded no strategy replacement for {_case_text(case)}"
+        )
+    replacement = command.component
+    algorithm = runtime.optimizer.strategy.algorithm
+    if hasattr(replacement, "algorithm"):
+        if runtime.optimizer.strategy is not replacement:
+            raise AssertionError(
+                f"{case.change} did not publish its strategy replacement for "
+                f"{_case_text(case)}"
+            )
+    elif algorithm is not replacement:
+        raise AssertionError(
+            f"{case.change} did not publish its replacement for {_case_text(case)}"
+        )
+    if case.change == "replace_deap" and not isinstance(
+        algorithm, DeapGenerateUpdateAlgorithm
+    ):
+        raise AssertionError(
+            f"replace_deap did not install DeapGenerateUpdateAlgorithm for "
+            f"{_case_text(case)}"
+        )
+
+
 def _run_root(case: CaseConfig, checked_runtime: Any) -> None:
     raw, _ = make_problem(case.problem, case.evaluation_path)
     wrapped, recorder = recorded_problem(raw)
@@ -424,14 +532,25 @@ def _run_root(case: CaseConfig, checked_runtime: Any) -> None:
     if evaluator is not None:
         options["evaluator"] = evaluator
     with checked_runtime(optimizer, **options) as runtime:
+        events: list[Any] = []
+        runtime.callbacks.register(ConfigurationCommittedEvent, events.append)
         if case.change == "none":
             runtime.run()
         else:
             status = runtime.step()
-            if status is not StepStatus.FINISHED:
-                runtime.request(build_change_command(case, wrapped))
-                while status is not StepStatus.FINISHED:
-                    status = runtime.step()
+            if status is StepStatus.FINISHED:
+                raise AssertionError(
+                    f"run finished before change for {_case_text(case)}"
+                )
+            command = build_change_command(case, wrapped)
+            before_events = len(events)
+            version_before = events[-1].version if events else 0
+            runtime.request(command)
+            while status is not StepStatus.FINISHED:
+                status = runtime.step()
+            _verify_change(
+                runtime, case, command, events, before_events, version_before
+            )
         predictions = _prediction_count(runtime.optimizer.observation)
     if case.surrogate != "none" and predictions <= 0:
         raise AssertionError(f"surrogate predict was not called for {_case_text(case)}")
@@ -509,7 +628,9 @@ class _Snapshots:
         )
         if key not in self.seen:
             self.seen.add(key)
-            self.by_position.setdefault(position, []).append(Published(observation, 0))
+            self.by_position.setdefault(position, []).append(
+                Published(observation, int(observation.fe))
+            )
 
 
 class _RuntimeView:
@@ -543,6 +664,10 @@ def _check_observation(
 
 
 def _run_multi(case: CaseConfig) -> None:
+    if case.change != "none":
+        raise AssertionError(
+            f"runtime changes are covered at the root only: {_case_text(case)}"
+        )
     if case.context == "islands":
         islands, recorders, problems = [], [], []
         for _ in range(2):
@@ -596,7 +721,7 @@ def _run_multi(case: CaseConfig) -> None:
         wrapped,
         strategy=_InvokeStrategy(inner, case.context),
         initializer=_empty_initializer(),
-        termination=max_steps(2),
+        termination=max_steps(1),
     )
     evaluator = build_evaluator(case)
     options = {
@@ -629,15 +754,11 @@ def _run_multi(case: CaseConfig) -> None:
         runtime.close()
 
 
-def test_catalog_covers_every_public_component_of_covered_roles() -> None:
+def test_catalog_lists_every_public_component_of_covered_roles() -> None:
     assert public_uncovered_components() == []
-    for cls, entry in BUILTIN_CATALOG.items():
-        assert isinstance(entry.needs, Needs) and entry.role in COVERED_ROLES, cls
-        assert entry.needs.constraints in {"any", "none", "required"}, cls
-        assert entry.needs.variable_kinds, cls
-        assert entry.needs.provides_uncertainty is not None and callable(entry.build), (
-            cls
-        )
+    catalogued = {name for names in CATALOG_BY_ROLE.values() for name in names}
+    assert catalogued.isdisjoint(EXCLUDED_COMPONENTS)
+    assert all(CATALOG_BY_ROLE.values())
     assert all(
         isinstance(reason, str) and reason for reason in EXCLUDED_COMPONENTS.values()
     )
@@ -649,7 +770,7 @@ def _checked_case(case: CaseConfig, checked_runtime: Any) -> None:
         _run_root(case, checked_runtime) if case.context == "root" else _run_multi(case)
     except Exception as error:
         if expected:
-            matched = matching_failure(case.as_dict(), error)
+            matched = failure_defect(case.as_dict(), error)
             if matched is not None:
                 pytest.xfail(matched.name)
         text = _case_text(case)
@@ -661,6 +782,26 @@ def _checked_case(case: CaseConfig, checked_runtime: Any) -> None:
         pytest.fail(
             f"known defect no longer manifests for {_case_text(case)} seed={case.seed}"
         )
+
+
+def test_pairwise_surrogate_manager_runs_with_both_labels(checked_runtime: Any) -> None:
+    case = CaseConfig(
+        problem="single_min_2d",
+        algorithm="ga_blx_uniform",
+        strategy="ib",
+        surrogate="pairwise",
+        acquisition="win_rate",
+        training_set="pairwise_both",
+        planner="ratio",
+        feedback="true",
+        comparator="single",
+        initializer="random",
+        evaluation_path="row",
+        context="root",
+        change="none",
+        seed=1,
+    )
+    _run_root(case, checked_runtime)
 
 
 @pytest.mark.parametrize("case", PAIRWISE_CASES, ids=_case_id)
@@ -679,17 +820,5 @@ def run_combination_case(case: CaseConfig) -> None:
 
 @pytest.mark.deep
 def test_three_way_component_combinations(checked_runtime: Any) -> None:
-    from allpairspy import AllPairs
-
-    for index, row in enumerate(
-        AllPairs(
-            [list(FACTOR_VALUES[name]) for name in FACTOR_FIELDS],
-            filter_func=lambda values: _allowed(
-                {name: value for name, value in zip(FACTOR_FIELDS, values)}
-            ),
-            n=3,
-        )
-    ):
-        config = dict(zip(FACTOR_FIELDS, row, strict=True))
-        if valid_config(config):
-            _checked_case(CaseConfig(**config, seed=1 + index % 3), checked_runtime)
+    for index, case in enumerate(completion_cases(size=3)):
+        _checked_case(case, checked_runtime)

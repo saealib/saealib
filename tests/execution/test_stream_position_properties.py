@@ -130,7 +130,7 @@ def _run(seed, steps, count, **options):
     count=st.integers(1, 3),
     replacement_seed=st.one_of(st.none(), st.integers(0, 100)),
 )
-def test_other_position_draws_survive_adding_and_replacing(
+def test_other_position_draws_survive_adding_a_component_and_a_seeded_replacement(
     seed, steps, count, replacement_seed
 ):
     baseline = _run(seed, steps, count)

@@ -18,16 +18,13 @@ from saealib import (
     GA,
     PSO,
     AsyncEvaluator,
-    CategoricalVariable,
     CrossoverBLXAlpha,
     DirectStrategy,
     EvaluateAll,
-    FidelityPromotion,
     GenerationBasedStrategy,
     IndividualBasedStrategy,
     InequalityConstraint,
     Initializer,
-    IntegerVariable,
     LHSInitializer,
     LocalSurrogateManager,
     MeanPrediction,
@@ -254,20 +251,6 @@ def test_warm_start_with_complete_stored_rows_matches_truth(checked_runtime) -> 
     assert verification.restricted == []
 
 
-class _FidelityEvaluator(SerialEvaluator):
-    """Return a biased value for the lower fidelity."""
-
-    def evaluate_request(self, request, problem):
-        del problem
-        fidelity = int(request.metadata.get("fidelity", 0))
-        x = np.asarray(request.x, dtype=float)
-        bias = 5.0 * x[:, 1] ** 2 if fidelity == 0 else np.zeros(len(x), dtype=float)
-        f = np.array([[_sphere(row)] for row in x], dtype=float) - bias[:, None]
-        return EvaluationResult(
-            f, np.zeros((len(x), 0)), candidate_ids=request.candidate_ids
-        )
-
-
 class _NoiseEvaluator(SerialEvaluator):
     """Add a fixed offset to each delivered objective value."""
 
@@ -488,106 +471,3 @@ def test_repeated_evaluation_restriction_is_reported(checked_runtime) -> None:
         "repeated: recorded calls not matched to archive rows",
         "repeated: fe not compared with recorded calls",
     ]
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="initial designs of integer variables are not rounded before evaluation",
-)
-def test_integer_initial_design_is_repaired_before_evaluation(checked_runtime) -> None:
-    problem = Problem(
-        _sphere,
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        variables=[IntegerVariable(0, 9), IntegerVariable(0, 9)],
-    )
-    _run(
-        checked_runtime,
-        problem,
-        DirectStrategy(),
-        termination=max_gen(0),
-    )
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="initial designs of categorical variables are not rounded before evaluation",
-)
-def test_categorical_initial_design_is_repaired_before_evaluation(
-    checked_runtime,
-) -> None:
-    problem = Problem(
-        _sphere,
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        variables=[
-            CategoricalVariable(["a", "b", "c"]),
-            CategoricalVariable(["a", "b", "c"]),
-        ],
-    )
-    _run(
-        checked_runtime,
-        problem,
-        DirectStrategy(),
-        termination=max_gen(0),
-    )
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="unpromoted low-fidelity rows are recorded and marked as true evaluations",
-)
-def test_unpromoted_low_fidelity_rows_are_not_marked_true(checked_runtime) -> None:
-    strategy = DirectStrategy(
-        evaluation_planner=FidelityPromotion(0, 1, promotion_count=2)
-    )
-    _run(
-        checked_runtime,
-        _problem(),
-        strategy,
-        evaluator=_FidelityEvaluator(),
-        policy=ValuePolicy(fidelities=True),
-        termination=max_gen(1),
-        seed=0,
-    )
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="stored rows without constraint values are recorded as feasible with cv 0",
-)
-def test_stored_rows_without_g_are_not_recorded_feasible(checked_runtime) -> None:
-    x = np.array([[-1.0, 0.0], [-0.5, 0.5], [-1.5, 1.0], [-0.2, -1.0]])
-    f = np.array([[_sphere(row)] for row in x])
-    _run(
-        checked_runtime,
-        _problem(constrained=True),
-        DirectStrategy(),
-        initializer=_StoredRows(x, f),
-        termination=max_gen(0),
-    )
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="warm-start rows outside the problem bounds are evaluated without clipping",
-)
-def test_stored_rows_outside_bounds_are_repaired(checked_runtime) -> None:
-    problem = Problem(
-        _sphere,
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[1.0, 1.0],
-        ub=[2.0, 2.0],
-    )
-    x = np.array([[0.5, 1.5], [-1.0, 0.0], [1.5, 1.5], [2.5, 2.0]])
-    _run(
-        checked_runtime,
-        problem,
-        DirectStrategy(),
-        initializer=_StoredRows(x),
-        termination=max_gen(0),
-    )

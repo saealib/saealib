@@ -30,7 +30,7 @@ class Defect:
             return all(config.get(factor) == value for factor, value in self.pair)
         return self.condition is not None and bool(self.condition(config))
 
-    def matches_failure(self, error: BaseException) -> bool:
+    def matches_error(self, error: BaseException) -> bool:
         return type(error) is self.failure_type and all(
             marker in str(error) for marker in self.markers
         )
@@ -61,7 +61,7 @@ DEFECTS: tuple[Defect, ...] = (
         "low_fidelity_rows_marked_true",
         "low-fidelity rows are stored in the archive with objective_source true",
         AssertionError,
-        ("archive row id=", "column f: stored"),
+        ("fidelity 0 value was stored as true",),
         condition=lambda c: bool(c.get("fidelity_evaluator")),
     ),
     Defect(
@@ -182,8 +182,8 @@ def excluded_pair(config: Mapping[str, Any]) -> bool:
     return bool(matching_exclusions(config))
 
 
-def matching_failure(config: Mapping[str, Any], error: BaseException) -> Defect | None:
+def failure_defect(config: Mapping[str, Any], error: BaseException) -> Defect | None:
     for item in (*matching_defects(config), *matching_exclusions(config)):
-        if item.matches_failure(error):
+        if item.matches_error(error):
             return item
     return None

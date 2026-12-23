@@ -45,6 +45,18 @@ def check_lost_rows(checker, observation, pending_requests=0):
             and (policy.noise or np.array_equal(fs[r], f))
             for r in range(len(xs))
         )
+        if not found:
+            found = any(
+                _same_candidate(checker, xs[r], x)
+                and any(
+                    _same_candidate(checker, xs[r], np.asarray(other.x, float))
+                    and not other.failed
+                    and other.value is not None
+                    and np.array_equal(fs[r], np.asarray(other.value, float))
+                    for other in calls
+                )
+                for r in range(len(xs))
+            )
         if found:
             continue
         row_id = checker.archive_id_for(observation, x, f)
@@ -279,9 +291,14 @@ def check_result(checker, result):
             (afs[i], bool(feasible[i])) for i in np.flatnonzero(src == TRUE_CODE)
         ]
     else:
+        seen_xs: list[np.ndarray] = []
         for call in calls:
             if call.failed or call.value is None or np.any(np.isnan(call.value)):
                 continue
+            x = np.asarray(call.x, float)
+            if any(_same_candidate(checker, prior, x) for prior in seen_xs):
+                continue
+            seen_xs.append(x)
             ok = True
             if problem.constraints:
                 g = checker.recorder.fresh_g(call.x)

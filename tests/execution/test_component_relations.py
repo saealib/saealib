@@ -19,7 +19,7 @@ from _support.component_catalog import (
     make_problem,
 )
 from _support.invariants import assert_same_publication
-from _support.known_defects import DISCRETE_PROFILES, matching_defects, matching_failure
+from _support.known_defects import DISCRETE_PROFILES, failure_defect, matching_defects
 from _support.values import ValuePolicy, recorded_problem
 
 from saealib import (
@@ -477,28 +477,26 @@ class _FixedAlgorithm(Algorithm):
 
 
 class _Oracle(Surrogate):
-    def __init__(self, func: Any, direction: float, label_mode: bool) -> None:
-        self.func, self.direction, self.label_mode, self.calls = (
-            func,
-            float(direction),
-            label_mode,
-            0,
-        )
+    provides_uncertainty: bool = False
 
-    @property
-    def provides_uncertainty(self) -> bool:  # ty: ignore[incompatible-property-override]
-        return False
+    def __init__(self) -> None:
+        self.calls, self.coef = 0, None
+
+    @staticmethod
+    def _features(x: np.ndarray) -> np.ndarray:
+        x = np.atleast_2d(np.asarray(x, dtype=float))
+        return np.column_stack([np.ones(len(x)), x[:, 0], x[:, 1], x[:, 1] ** 2])
 
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
-        return None
+        self.coef = np.linalg.lstsq(
+            self._features(train_x), np.ravel(train_y), rcond=None
+        )[0]
 
     def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
         self.calls += 1
-        arr = np.atleast_2d(np.asarray(test_x, dtype=float))
-        values = np.asarray(self.func(arr), dtype=float).reshape(len(arr), 1)
-        return SurrogatePrediction.objective(
-            value=values * self.direction if self.label_mode else values
-        )
+        assert self.coef is not None
+        value = (self._features(test_x) @ self.coef).reshape(-1, 1)
+        return SurrogatePrediction.objective(value=value)
 
 
 def _oracle_func(x: Any) -> Any:
@@ -524,7 +522,7 @@ def test_oracle_selects_truly_best_for_direction_and_training_label(
     checked_runtime: Any, kind: str, direction: float
 ) -> None:
     candidates = np.array([[-1.5, 0.1], [0.0, 0.2], [1.5, -0.1]])
-    initial = np.array([[0.0, 1.0], [0.0, -1.0], [0.0, 0.5]])
+    initial = np.array([[-1.4, -0.8], [-0.5, 0.6], [0.0, -1.2], [0.8, 0.9], [1.6, 0.4]])
     problem = Problem(
         _oracle_func,
         dim=2,
@@ -541,10 +539,10 @@ def test_oracle_selects_truly_best_for_direction_and_training_label(
             direction=np.array([direction]),
             lb=[-2.0, -2.0],
             ub=[2.0, 2.0],
-            constraints=[InequalityConstraint(lambda x: float(x[0]) - 0.5)],
+            constraints=[InequalityConstraint(lambda x: float(x[0]) + 0.7)],
         )
     label_mode = kind != "objective"
-    oracle = _Oracle(_oracle_func, direction, label_mode)
+    oracle = _Oracle()
     strategy = PreSelectionStrategy(
         3,
         1,
@@ -557,7 +555,6 @@ def test_oracle_selects_truly_best_for_direction_and_training_label(
     config = {
         "problem": "single_min_2d" if direction < 0 else "single_max_2d",
         "classification_labels": label_mode,
-        "oracle": kind,
     }
     defects = matching_defects(config)
     try:
@@ -588,14 +585,17 @@ def test_oracle_selects_truly_best_for_direction_and_training_label(
         ]
         assert chosen, "oracle selected no fixed candidate"
         values = np.asarray(_oracle_func(candidates), dtype=float).ravel()
-        expected = candidates[int(np.argmax(values * direction))]
+        if kind == "feasibility":
+            expected = candidates[0]
+        else:
+            expected = candidates[int(np.argmax(values * direction))]
         if not any(np.array_equal(expected, row) for row in chosen):
             raise AssertionError(
                 f"oracle selected {chosen[0].tolist()} instead of truly best "
                 f"{expected.tolist()} for label {kind} and direction {direction}"
             )
     except Exception as error:
-        matched = matching_failure(config, error)
+        matched = failure_defect(config, error)
         if matched is not None:
             pytest.xfail(f"{matched.name}: {matched.sentence}")
         raise

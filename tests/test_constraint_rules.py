@@ -1088,48 +1088,55 @@ def test_reference_row_comes_from_ref_source_best() -> None:
     assert data.train_y.tolist() == [1.0, 0.0]
 
 
-def test_vectorized_pairwise_labels_match_the_pair_loop() -> None:
+def _labels_by_pair_loop(comparator, population, pairs):
+    return comparator._pairwise_same_tier_loop(
+        population, *comparator._pairwise_setup(population, pairs)
+    )
+
+
+@pytest.mark.parametrize("n_obj", [2, 3, 4])
+def test_vectorized_pairwise_labels_match_the_pair_loop(n_obj: int) -> None:
     from saealib.comparators import (
         EpsilonDominanceComparator,
         HypervolumeComparator,
         RNSGA2Comparator,
         SPEA2Comparator,
     )
-    from saealib.comparators.comparators import Comparator
 
     rng = np.random.default_rng(5)
     n = 16
-    f = rng.random((n, 2))
+    f = rng.random((n, n_obj))
     cv = np.where(rng.random(n) < 0.3, rng.random(n), 0.0)
-    population = _population(f, cv, n_obj=2)
+    population = _population(f, cv, n_obj=n_obj)
     pairs = np.array([(i, j) for i in range(n) for j in range(i + 1, n)])
+    direction = -np.ones(n_obj)
     comparators = [
-        WeightedSumComparator(np.array([-1.0, -1.0])),
-        ParetoComparator(np.array([-1.0, -1.0])),
-        NSGA2Comparator(np.array([-1.0, -1.0])),
-        SPEA2Comparator(np.array([-1.0, -1.0])),
-        HypervolumeComparator(np.array([-1.0, -1.0])),
-        EpsilonDominanceComparator(0.2, direction=np.array([-1.0, -1.0])),
+        WeightedSumComparator(direction),
+        ParetoComparator(direction),
+        NSGA2Comparator(direction),
+        SPEA2Comparator(direction),
+        HypervolumeComparator(direction),
+        EpsilonDominanceComparator(0.2, direction=direction),
         NSGA3Comparator(
-            np.array([[1.0, 0.0], [0.0, 1.0], [0.5, 0.5]]),
-            direction=np.array([-1.0, -1.0]),
+            np.vstack([np.eye(n_obj), np.full(n_obj, 1.0 / n_obj)]),
+            direction=direction,
             seed=1,
         ),
         RNSGA2Comparator(
-            np.array([[1.0, 0.0], [0.0, 1.0]]),
-            direction=np.array([-1.0, -1.0]),
+            np.eye(n_obj),
+            direction=direction,
         ),
     ]
     for comparator in comparators:
         assert np.array_equal(
             comparator._pairwise_labels(population, pairs),
-            Comparator._pairwise_labels(comparator, population, pairs),
+            _labels_by_pair_loop(comparator, population, pairs),
         ), type(comparator).__name__
     single = _population(rng.random((n, 1)), cv, n_obj=1)
     comparator = SingleObjectiveComparator(-1.0)
     assert np.array_equal(
         comparator._pairwise_labels(single, pairs),
-        Comparator._pairwise_labels(comparator, single, pairs),
+        _labels_by_pair_loop(comparator, single, pairs),
     )
 
 
@@ -1178,12 +1185,12 @@ def test_pairwise_fast_path_requires_builtin_public_methods(
         original = comparator._pairwise_same_tier_loop
 
         def counted(population, ranking, array, same, outcomes, original=original):
-            calls.append(len(same))
+            calls.append(int(same.sum()))
             return original(population, ranking, array, same, outcomes)
 
         monkeypatch.setattr(comparator, "_pairwise_same_tier_loop", counted)
         comparator._pairwise_labels(population, pairs)
-        assert calls == ([] if type(comparator) is SingleObjectiveComparator else [3])
+        assert calls == [0 if type(comparator) is SingleObjectiveComparator else 3]
 
 
 def test_pairwise_fast_path_falls_back_when_values_are_not_finite(
@@ -1194,7 +1201,7 @@ def test_pairwise_fast_path_falls_back_when_values_are_not_finite(
     original = comparator._pairwise_same_tier_loop
 
     def counted(population, ranking, array, same, outcomes):
-        calls.append(len(same))
+        calls.append(int(same.sum()))
         return original(population, ranking, array, same, outcomes)
 
     monkeypatch.setattr(comparator, "_pairwise_same_tier_loop", counted)
@@ -1202,12 +1209,20 @@ def test_pairwise_fast_path_falls_back_when_values_are_not_finite(
     finite = _population([1.0, 2.0, 3.0], [0.0, 0.0, 0.0])
     non_finite = _population([1.0, np.inf, 3.0], [0.0, 0.0, 0.0])
     comparator._pairwise_labels(finite, pairs)
-    assert calls == []
+    assert calls == [0]
     result = comparator._pairwise_labels(non_finite, pairs)
-    assert calls == [3]
-    assert np.array_equal(
-        result, Comparator._pairwise_labels(comparator, non_finite, pairs)
-    )
+    assert calls == [0, 3]
+    assert np.array_equal(result, _labels_by_pair_loop(comparator, non_finite, pairs))
+
+
+@pytest.mark.parametrize("extra", [[], [[np.inf, np.inf], [np.inf, 5.0]]])
+def test_spea2_sorts_infinite_values_by_dominance(extra) -> None:
+    comparator = SPEA2Comparator(np.array([-1.0, -1.0]))
+    values = [[2.0, 2.0], [3.0, 3.0], [-np.inf, 0.0], *extra]
+    pop = _population(values, [0.0] * len(values))
+    order = comparator.sort_population(pop).tolist()
+    assert order[:3] == [2, 0, 1]
+    assert sorted(order) == list(range(len(values)))
 
 
 def test_spea2_compare_agrees_with_dominance_for_infinite_values() -> None:
@@ -1217,9 +1232,7 @@ def test_spea2_compare_agrees_with_dominance_for_infinite_values() -> None:
     pairs = np.array([[0, 1], [0, 2], [1, 2]])
     labels = comparator._pairwise_labels(pop, pairs)
     assert labels.tolist() == [-1, 0, 1]
-    np.testing.assert_array_equal(
-        labels, Comparator._pairwise_labels(comparator, pop, pairs)
-    )
+    np.testing.assert_array_equal(labels, _labels_by_pair_loop(comparator, pop, pairs))
     group = comparator._make_group(
         pop,
         np.array([0, 1], dtype=np.intp),

@@ -3249,7 +3249,7 @@ class _Optimization:
             return False
         if trial.memory.proposed:
             return True
-        if self._run._records.holds_places() and self._outstanding(None):
+        if self._run._records.holds_waiting() and self._outstanding(None):
             return False
         return self._refill_capacity() >= 1
 

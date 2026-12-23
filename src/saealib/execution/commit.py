@@ -410,6 +410,17 @@ class _Record:
         return _place_key(self.position)
 
 
+def _waits_for_evaluations(record: _Record) -> bool:
+    """Return whether a change is held back until no evaluation is in flight.
+
+    Arrived rows hold ``cv`` of the aggregator they were received under.
+    """
+    return record.kind is _PLACE or any(
+        type(segment) is Attribute and segment.name == "violation_aggregator"
+        for segment in record.position.parts
+    )
+
+
 def _apply_operation(records: dict[tuple[Any, ...], _Record], operation: Any) -> None:
     """Apply one write or key cancellation to ``records``."""
     if isinstance(operation, _Record):
@@ -467,9 +478,9 @@ class _RecordStore:
             if record.kind is _PLACE
         )
 
-    def holds_places(self) -> bool:
-        """Return whether the store holds a place record."""
-        return any(record.kind is _PLACE for record in self._records.values())
+    def holds_waiting(self) -> bool:
+        """Return whether the store holds a record that waits for evaluations."""
+        return any(_waits_for_evaluations(record) for record in self._records.values())
 
     def clear(self) -> None:
         """Drop every record."""
@@ -965,16 +976,10 @@ class _CommitPoint:
                         self.tables.streams._prepare_entering(self.entering, self.seeds)
                     )
                     self._apply_values()
-                    if self.values_applied:
-                        self.after = False
+                    self.after = False
                     self._prepare_aggregator_changes()
-                    if self.values_applied:
-                        self.after = True
-                    if self.values_applied or self._changed_aggregators:
-                        self.after = False
+                    self.after = self.values_applied
                     self._run_transitions()
-                    if self.values_applied:
-                        self.after = True
                 else:
                     if not self._row_work():
                         return
@@ -1168,20 +1173,7 @@ class _CommitPoint:
         self.taken = [
             record
             for record in snapshot
-            if not (
-                self.in_flight
-                and (
-                    record.kind is _PLACE
-                    or (
-                        record.kind is _VALUE
-                        and any(
-                            type(segment) is Attribute
-                            and segment.name == "violation_aggregator"
-                            for segment in record.position.parts
-                        )
-                    )
-                )
-            )
+            if not (self.in_flight and _waits_for_evaluations(record))
         ]
         for record in self.taken:
             if record.kind is _VALUE:

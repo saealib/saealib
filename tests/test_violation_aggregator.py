@@ -767,7 +767,7 @@ def test_a_rejected_aggregator_replacement_undoes_other_parameter_writes(
 
 
 @pytest.mark.parametrize("on_rejection", ["stop", "continue"])
-def test_a_transition_failure_before_evaluation_undoes_parameter_writes(
+def test_a_transition_failure_after_parameter_writes_stops_the_run(
     on_rejection: str,
 ) -> None:
     with _constrained_runtime(
@@ -776,7 +776,6 @@ def test_a_transition_failure_before_evaluation_undoes_parameter_writes(
         on_rejection=on_rejection,
     ) as runtime:
         runtime.step()
-        old_comparator = runtime.optimizer.comparator
         runtime.request(SetParameter("violation_aggregator", "scale", 5.0))
         transition = _Raising()
         runtime.request(
@@ -784,17 +783,12 @@ def test_a_transition_failure_before_evaluation_undoes_parameter_writes(
                 "comparator", SingleObjectiveComparator(direction=-1.0), transition
             )
         )
-        if on_rejection == "stop":
-            with pytest.raises(ReplacementRejectedError) as raised:
-                runtime.step()
-            assert raised.value.recoverable is True
-            assert len(raised.value.changes) == 2
-        else:
-            with pytest.warns(RuntimeWarning):
-                runtime.step()
-            runtime.run()
-        assert runtime.optimizer.violation_aggregator.scale == 1.0
-        assert runtime.optimizer.comparator is old_comparator
+        with pytest.raises(ReplacementRejectedError) as raised:
+            runtime.step()
+        assert raised.value.recoverable is False
+        assert len(raised.value.changes) == 2
+        with pytest.raises(ReplacementRejectedError):
+            runtime.step()
         assert transition.closed == ["closed"]
 
 

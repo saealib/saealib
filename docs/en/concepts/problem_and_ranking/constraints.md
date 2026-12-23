@@ -92,10 +92,10 @@ To write a component, subclass `ViolationAggregator` and override `aggregate(sel
 Replacing an aggregator or changing its parameters or its children's parameters waits for in-flight evaluations to finish, then recomputes `cv` from stored `g` without running evaluations: true-evaluation rows of the population and archive, the initialized personal bests of PSO whose recorded origin is a true evaluation, and the Pareto archive, which is rebuilt from the archive by its own insertion rule; predicted rows and personal bests from predicted rows keep their present `cv`.
 The new aggregator and its child components are bound to the problem and random stream before they are called.
 A commit point cannot both change the aggregator and run a transition that requests evaluations; make the two changes in different steps.
-A rejected commit before any evaluation restores every parameter write it applied and closes its transition generators.
+If the new aggregator fails or returns invalid values, the commit is rejected and every parameter write it applied is restored.
 Rows without `g` keep their present treatment.
 Changing the aggregator while pymoo or DEAP is active is refused at the commit point for the same reason a constraint-rule change is.
-When results of several islands are merged, their `cv` values are kept only if every island uses the same aggregator object; otherwise a warning names the default sum and the merged rows are re-derived with it.
+When results of several islands are merged, their `cv` values are kept only if the islands use the same aggregator object, or the same type with equal parameters; otherwise a warning names the default sum and the merged rows are re-derived with it.
 
 ### The former epsilon aggregation
 

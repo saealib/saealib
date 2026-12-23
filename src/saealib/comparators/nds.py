@@ -371,6 +371,15 @@ def crowding_distance_all_fronts(
     return cd
 
 
+def _distances(f: np.ndarray) -> np.ndarray:
+    """Return pairwise distances, infinite from a row with a non-finite value."""
+    with np.errstate(invalid="ignore", over="ignore"):
+        diff = f[:, None, :] - f[None, :, :]
+        dist = np.sqrt((diff**2).sum(axis=2))
+    dist[np.isnan(dist)] = np.inf
+    return dist
+
+
 def spea2_fitness(
     f: np.ndarray,
     direction: np.ndarray | None = None,
@@ -446,8 +455,7 @@ def spea2_fitness(
 
     # --- Density ---
     # Pairwise Euclidean distances in objective space; shape (n_pts, n_pts)
-    diff = f[:, None, :] - f[None, :, :]  # (n_pts, n_pts, n_obj)
-    dist_mat = np.sqrt((diff**2).sum(axis=2))  # (n_pts, n_pts)
+    dist_mat = _distances(f)
 
     # k-th nearest neighbour distance (self-distance 0 sits at index 0)
     k = int(np.floor(np.sqrt(n_pts)))
@@ -509,8 +517,7 @@ def spea2_truncation_order(f: np.ndarray) -> np.ndarray:
     removed: list[int] = []
     while len(remaining) > 1:
         sub = f[remaining]
-        diff = sub[:, None, :] - sub[None, :, :]
-        dist = np.sqrt((diff**2).sum(axis=2))
+        dist = _distances(sub)
         np.fill_diagonal(dist, np.inf)
         sorted_dist = np.sort(dist, axis=1)[:, :-1]  # drop the trailing self +inf
 

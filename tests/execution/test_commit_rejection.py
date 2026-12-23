@@ -875,7 +875,7 @@ def test_a_held_place_record_suppresses_a_fresh_proposal() -> None:
         assert runtime.optimization._outstanding(None)
         proposed = len(node.proposed)
         runtime.request(ReplaceComponent("strategy.recorder", Recorder()))
-        assert runtime._records.holds_places()
+        assert runtime._records.holds_waiting()
         for _ in range(20):
             if not runtime.optimization._outstanding(None):
                 break
@@ -925,6 +925,11 @@ def test_an_aggregator_parameter_waits_for_inflight_evaluations() -> None:
         assert runtime.optimization._outstanding(None)
         assert runtime.optimization.root.violation_aggregator.scale == 1.0
         assert runtime._records
+        for _ in range(40):
+            runtime.step()
+            if not runtime._records:
+                break
+        assert runtime.optimization.root.violation_aggregator.scale == 5.0
     finally:
         runtime.close()
 

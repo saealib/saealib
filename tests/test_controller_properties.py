@@ -299,53 +299,38 @@ def _surrogate_parts(accuracy):
 )
 def test_smoothed_controller_does_not_lock_at_zero_on_generation_based():
     from saealib import (
+        GaussianKernel,
         GenerationBasedStrategy,
+        GlobalSurrogateManager,
         LHSInitializer,
         MeanPrediction,
         Optimizer,
+        RBFSurrogate,
         SmoothedController,
         max_fe,
     )
 
     accuracy = _ScriptedAccuracy((20.0, 20.0, 20.0, 20.0, 0.0))
-    problem, ga, manager = _surrogate_parts(accuracy)
+    problem, ga, _ = _surrogate_parts(accuracy)
     optimizer = Optimizer(
         problem,
         strategy=GenerationBasedStrategy(
             gen_ctrl=3,
             algorithm=ga(),
-            surrogate_manager=manager(),
+            surrogate_manager=GlobalSurrogateManager(
+                RBFSurrogate(kernel=GaussianKernel()), accuracy_evaluator=accuracy
+            ),
             acquisition=MeanPrediction(),
         ),
         initializer=LHSInitializer(15, 10),
-        termination=max_fe(300),
+        termination=max_fe(150),
     )
-    runtime = optimizer.create_runtime(seed=0)
-    controller = SmoothedController(metric="rmse")
-    runtime.add_controller(controller)
-    values: list[int] = []
-    accuracies: list[float | None] = []
-    try:
-        for state in runtime.iterate():
-            values.append(int(runtime.optimizer.strategy.gen_ctrl))
-            accuracy_state = state.surrogate_accuracy.get("strategy.surrogate_manager")
-            accuracies.append(
-                None
-                if accuracy_state is None
-                else float(accuracy_state.metrics["rmse"])
-            )
-    finally:
-        runtime.close()
-    zeros = [index for index, value in enumerate(values) if value == 0]
-    if zeros:
-        first = zeros[0]
-        assert first > 0
-        if accuracies[first] == pytest.approx(accuracies[first - 1]):
-            assert values[-1] != 0
-        else:
-            assert any(value > 0 for value in values[first:])
-    else:
-        assert all(value > 0 for value in values)
+    with optimizer.create_runtime(seed=0) as runtime:
+        runtime.add_controller(SmoothedController(metric="rmse"))
+        values = [int(runtime.optimizer.strategy.gen_ctrl) for _ in runtime.iterate()]
+    if 0 not in values:
+        pytest.fail(f"the poor accuracy did not lower the parameter to 0: {values}")
+    assert any(values[values.index(0) :])
 
 
 def test_smoothed_controller_recovers_when_it_sets_ib_evaluation_ratio_to_zero():

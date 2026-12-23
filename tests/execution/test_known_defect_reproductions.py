@@ -22,7 +22,8 @@ from _support.known_defects import (
     matching_defects,
     matching_exclusions,
 )
-from _support.values import ValuePolicy, recorded_problem
+from _support.values import recorded_problem
+from _support.values_recording import TRUE_CODE
 
 from saealib import (
     EvaluationResult,
@@ -72,11 +73,22 @@ class _StoredRows(Initializer):
 
 
 class _BiasedFidelity(SerialEvaluator):
+    """Offset the objective of fidelity 0 and keep the offset rows."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.low: list[tuple[list[float], list[float]]] = []
+        self.high: list[Any] = []
+
     def evaluate_request(self, request: Any, problem: Any) -> Any:
         result = super().evaluate_request(request, problem)
-        if int(request.metadata.get("fidelity", 0)) == 0:
-            f = result.f - 5.0 * np.atleast_2d(request.payload)[:, 1:2] ** 2
+        fidelity = request.metadata.get("fidelity")
+        if fidelity == 0:
+            x = np.array(request.payload, dtype=float, ndmin=2)
+            f = result.f + 5.0 + x[:, 1:2] ** 2
+            self.low += zip(x.tolist(), f.tolist(), strict=True)
             return EvaluationResult(f, result.g, candidate_ids=result.candidate_ids)
+        self.high += [] if fidelity is None else [fidelity]
         return result
 
 
@@ -95,20 +107,30 @@ def _expect(config: dict[str, Any], action: Any) -> None:
         )
 
 
+def _optimizer(
+    case: CaseConfig, problem: Problem, initializer: Any, *, steps: int = 2
+) -> Optimizer:
+    strategy, _, _, _ = build_strategy(
+        case, problem, build_algorithm(case.algorithm, problem)
+    )
+    return Optimizer(
+        problem,
+        strategy=strategy,
+        initializer=initializer,
+        termination=max_steps(steps),
+        comparator=build_comparator(case.comparator, problem),
+    )
+
+
 def _root(
     checked_runtime: Any,
     case: CaseConfig,
     *,
     raw: Problem | None = None,
     initializer: Any = None,
-    evaluator: Any = None,
-    policy: Any = None,
 ) -> None:
     raw = make_problem(case.problem, case.evaluation_path)[0] if raw is None else raw
     wrapped, recorder = recorded_problem(raw)
-    strategy, _, _, _ = build_strategy(
-        case, wrapped, build_algorithm(case.algorithm, wrapped)
-    )
     if initializer is None:
         initializer = build_initializer(case.initializer)
         if case.guard_initial_design and case.problem in {
@@ -116,23 +138,12 @@ def _root(
             "single_max_categorical",
         }:
             initializer = GuardedInitializer(initializer)
-    optimizer = Optimizer(
-        wrapped,
-        strategy=strategy,
-        initializer=initializer,
-        termination=max_steps(2),
-        comparator=build_comparator(case.comparator, wrapped),
-    )
     options: dict[str, Any] = {
         "seed": case.seed,
         "history_channels": ("summary", "front"),
         "recorder": recorder,
     }
-    if evaluator is not None:
-        options["evaluator"] = evaluator
-    if policy is not None:
-        options["policy"] = policy
-    with checked_runtime(optimizer, **options) as runtime:
+    with checked_runtime(_optimizer(case, wrapped, initializer), **options) as runtime:
         runtime.run()
 
 
@@ -158,21 +169,24 @@ def test_initial_points_are_repaired_before_evaluation(
 
 def test_low_fidelity_rows_are_not_marked_true(checked_runtime: Any) -> None:
     case = _base(planner="promotion", fidelity_evaluator=True)
+    problem = make_problem(case.problem, "row")[0]
+    evaluator = _BiasedFidelity()
+    rows: list[tuple[list[float], list[float]]] = []
+    optimizer = _optimizer(case, problem, build_initializer(case.initializer))
+    with checked_runtime(optimizer, seed=case.seed, evaluator=evaluator) as runtime:
+        runtime.run()
+        archive = runtime.optimizer.observation.archive
+        true = archive.get_array("objective_source") == TRUE_CODE
+        columns = (archive.get_array(name)[true].tolist() for name in ("x", "f"))
+        rows += zip(*columns, strict=True)
+    assert evaluator.low and evaluator.high
 
     def action() -> None:
-        try:
-            _root(
-                checked_runtime,
-                case,
-                evaluator=_BiasedFidelity(),
-                policy=ValuePolicy(fidelities=True),
-            )
-        except AssertionError as error:
-            raise AssertionError(
-                f"fidelity 0 value was stored as true: {error}"
-            ) from error
+        stored = [row for row in rows if row in evaluator.low]
+        assert not stored, f"fidelity 0 value was stored as true: {stored}"
 
     _expect(case.as_dict(), action)
+    assert all(problem.func(np.array(x)) == f[0] for x, f in rows)
 
 
 def test_stored_rows_without_g_are_not_recorded_feasible(checked_runtime: Any) -> None:
@@ -227,7 +241,7 @@ def test_pair_exclusion_has_its_recorded_failure(
     if exclusion.name == "generation_based_topk_planner_without_scores":
         fields["problem"] = "single_max_2d"
     if exclusion.name == "pairwise_classifier_all_labels_equal":
-        fields.update(strategy="ib", planner="ratio")
+        fields.update(strategy="ib", planner="ratio", acquisition="win_rate")
     case = _base(**fields)
     _expect(case.as_dict(), lambda: _root(checked_runtime, case))
 
@@ -249,75 +263,58 @@ def test_process_joblib_keeps_surviving_rows(checked_runtime: Any) -> None:
         lb=[-2.0, -2.0],
         ub=[2.0, 2.0],
     )
-    wrapped, _ = recorded_problem(problem)
-    strategy, _, _, _ = build_strategy(
-        case, wrapped, build_algorithm(case.algorithm, wrapped)
-    )
-    optimizer = Optimizer(
-        wrapped,
-        strategy=strategy,
-        initializer=_StoredRows(np.array([[-1.0, 0.2], [0.8, -0.3], [0.2, 0.4]])),
-        termination=max_steps(2),
-        comparator=build_comparator(case.comparator, wrapped),
-    )
+    initial = _StoredRows(np.array([[-1.0, 0.2], [0.8, -0.3], [0.2, 0.4]]))
 
-    def action() -> None:
+    def surviving_rows(evaluator: Any) -> list[list[float]]:
         with (
-            pytest.warns(RuntimeWarning, match="evaluation failed and was skipped"),
+            pytest.warns(RuntimeWarning, match="row exploded"),
             checked_runtime(
-                optimizer,
-                seed=1,
-                history_channels=("summary", "front"),
-                recorder=None,
-                evaluator=JoblibEvaluator(n_jobs=2, backend="loky", on_failure="skip"),
+                _optimizer(case, problem, initial, steps=0), seed=1, evaluator=evaluator
             ) as runtime,
         ):
             runtime.run()
-            archive_len = len(runtime.optimizer.observation.archive)
-        if archive_len != 2:
-            raise AssertionError(
-                f"process Joblib dropped surviving rows: {archive_len} of 2 survived"
-            )
+            archive = runtime.optimizer.observation.archive
+            return sorted(archive.get_array("x").tolist())
+
+    expected = [[-1.0, 0.2], [0.2, 0.4]]
+    assert surviving_rows(SerialEvaluator(on_failure="skip")) == expected
+
+    def action() -> None:
+        found = surviving_rows(
+            JoblibEvaluator(n_jobs=2, backend="loky", on_failure="skip")
+        )
+        assert found, "process Joblib dropped surviving rows"
+        assert found == expected
 
     _expect(case.as_dict(), action)
 
 
 def test_pso_generation_with_missing_row_updates_swarm(checked_runtime: Any) -> None:
-    case = _base(
-        problem="single_min_2d",
-        algorithm="pso",
-        strategy="ps",
-        surrogate="global_rbf",
-        acquisition="mean",
-        planner="topk",
-        initializer="lhs",
-        failing_rows="missing_row",
-    )
-    raw, _ = make_problem("single_min_2d", "row")
-    wrapped, recorder = recorded_problem(raw)
-    strategy, _, _, _ = build_strategy(case, wrapped, build_algorithm("pso", wrapped))
-    optimizer = Optimizer(
-        wrapped,
-        strategy=strategy,
-        initializer=build_initializer("lhs"),
-        termination=max_steps(3),
-        comparator=build_comparator("single", wrapped),
-    )
-    observations: list[Any] = []
+    case = _base(algorithm="pso", initializer="lhs", failing_rows="missing_row")
+    raw, _ = make_problem(case.problem, "row")
+    objective, calls = raw.func, [0]
+
+    def fail_fourth_call(x: Any) -> float:
+        calls[0] += 1
+        if calls[0] == 4:
+            raise RuntimeError("row exploded")
+        return objective(x)
+
+    raw.func = fail_fourth_call
+    optimizer = _optimizer(case, raw, build_initializer("lhs"), steps=1)
+    with (
+        pytest.warns(RuntimeWarning, match="row exploded"),
+        checked_runtime(
+            optimizer, seed=1, evaluator=SerialEvaluator(on_failure="skip")
+        ) as runtime,
+    ):
+        initial, moved = list(runtime.iterate())
+    assert (len(initial.population), len(moved.archive), calls[0]) == (3, 5, 6)
 
     def action() -> None:
-        with checked_runtime(
-            optimizer, seed=1, history_channels=("summary", "front"), recorder=recorder
-        ) as runtime:
-            observations.extend(list(runtime.iterate()))
-        final = observations[-1]
-        if bool(np.all(np.isnan(final.population.get_array("pbest_f")))):
-            raise AssertionError(
-                "PSO generation with a missing row left every personal best NaN"
-            )
-        if np.array_equal(
-            observations[0].population.get_array("x"), final.population.get_array("x")
-        ):
-            raise AssertionError("PSO generation with a missing row did not move")
+        arrived = set(moved.archive.candidate_ids) - set(initial.archive.candidate_ids)
+        assert arrived <= set(moved.population.candidate_ids), (
+            "PSO generation with a missing row dropped the rows that arrived"
+        )
 
     _expect(case.as_dict(), action)

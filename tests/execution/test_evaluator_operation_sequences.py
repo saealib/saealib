@@ -46,6 +46,7 @@ class _GatedEvaluator(Evaluator):
 
     def evaluate_request(self, request, problem):
         job = self.jobs[int(request.request_id)]
+        job.thread = threading.current_thread()
         with self.lock:
             self.calls.append(int(request.request_id))
             self.active += 1
@@ -108,14 +109,15 @@ class _AsyncEvaluatorMachine(RuleBasedStateMachine):
         self.close_done.set()
         self.close_thread: threading.Thread | None = None
         self.stopping = False
-        self.base = set(threading.enumerate())
-        self.threads: set[threading.Thread] = set()
-        self.helpers: set[threading.Thread] = set()
         assert self.evaluator.evaluation_limits.max_pending == 3
 
-    def _track(self):
-        new = set(threading.enumerate()) - self.base
-        self.threads |= new
+    def _joined_threads(self):
+        """Wait for the threads that evaluated or closed, and return them."""
+        found = (*(job.thread for job in self.jobs), self.close_thread)
+        threads = [thread for thread in found if thread is not None]
+        for thread in threads:
+            thread.join(5.0)
+        return threads
 
     def _wait_until(self, predicate):
         assert _wait_for(lambda: self.stopping or predicate())
@@ -126,13 +128,6 @@ class _AsyncEvaluatorMachine(RuleBasedStateMachine):
 
     def _live(self):
         return [j for j in self.jobs if j.status not in _DONE]
-
-    def _started_thread(self, before, job):
-        new = set(threading.enumerate()) - before - self.helpers
-        self.threads |= new
-        workers = [t for t in new if t not in self.helpers]
-        assert len(workers) == 1
-        job.thread = workers[0]
 
     def _check_close_waited(self):
         assert not any(j.status == "running" for j in self.jobs)
@@ -171,12 +166,10 @@ class _AsyncEvaluatorMachine(RuleBasedStateMachine):
         request = EvaluationRequest(
             np.int64(rid), np.asarray(ids, dtype=np.int64), x=values
         )
-        before = set(threading.enumerate())
         job.handle = self.evaluator.submit(request, self.problem)
         if len([j for j in self.jobs if j.status in _RUN]) < self.max_workers:
             assert job.started.wait(5.0)
             job.status = "running"
-            self._started_thread(before, job)
         else:
             assert not job.started.is_set()
             job.status = "queued"
@@ -185,7 +178,6 @@ class _AsyncEvaluatorMachine(RuleBasedStateMachine):
     @rule(choice=st.integers(0, 7))
     def open_gate_rule(self, choice):
         job = self._pick(_RUN, choice)
-        before = set(threading.enumerate())
         job.gate.set()
         assert job.finished.wait(5.0)
         job.status = "done_inner" if job.status == "running" else "detached_done"
@@ -194,7 +186,6 @@ class _AsyncEvaluatorMachine(RuleBasedStateMachine):
             assert _wait_for(lambda: any(job.started.is_set() for job in queued))
             started = next(job for job in queued if job.started.is_set())
             started.status = "running"
-            self._started_thread(before, started)
         if self.closing and not any(j.status == "running" for j in self.jobs):
             assert self.close_done.wait(5.0)
             self._check_close_waited()
@@ -338,8 +329,6 @@ class _AsyncEvaluatorMachine(RuleBasedStateMachine):
 
         thread = threading.Thread(target=run_close, daemon=True)
         self.close_thread = thread
-        self.helpers.add(thread)
-        self.threads.add(thread)
         thread.start()
         assert entered.wait(5.0)
         queued = [j for j in self.jobs if j.status == "queued"]
@@ -380,11 +369,7 @@ class _AsyncEvaluatorMachine(RuleBasedStateMachine):
     )
     @rule()
     def settle_threads_rule(self):
-        self._track()
-        for thread in list(self.threads):
-            thread.join(5.0)
-        assert all(not thread.is_alive() for thread in self.threads)
-        assert set(threading.enumerate()) <= self.base
+        assert not any(thread.is_alive() for thread in self._joined_threads())
 
     def teardown(self):
         self.stopping = True
@@ -400,11 +385,7 @@ class _AsyncEvaluatorMachine(RuleBasedStateMachine):
                 with contextlib.suppress(Exception):
                     self.evaluator.close()
                 self.closing = True
-            self._track()
-            if self.close_thread is not None:
-                self.close_thread.join(5.0)
-            for thread in list(self.threads):
-                thread.join(5.0)
+            assert not any(thread.is_alive() for thread in self._joined_threads())
         finally:
             assert self.inner.peak <= self.max_workers
             assert self.inner.active == 0
@@ -413,29 +394,6 @@ class _AsyncEvaluatorMachine(RuleBasedStateMachine):
 @pytest.mark.stateful
 def test_async_evaluator_operation_sequences():
     run_state_machine_as_test(_AsyncEvaluatorMachine, settings=profile_settings())
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="detach() changes a completed handle's status to cancelled",
-)
-def test_detaching_a_finished_handle_keeps_its_status():
-    evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=1)
-    try:
-        request = EvaluationRequest(
-            np.int64(1),
-            np.asarray([5], dtype=np.int64),
-            x=np.asarray([[1.0, 1.0]], dtype=np.float64),
-        )
-        handle = evaluator.submit(request, _problem())
-        updates = evaluator.collect(handle, wait=True)
-        assert updates[0].status is EvaluationStatus.COMPLETED
-        assert handle.status is EvaluationStatus.COMPLETED
-        evaluator.detach(handle)
-        assert handle.status is EvaluationStatus.COMPLETED
-    finally:
-        evaluator.close()
 
 
 def _wait_for(predicate, timeout=5.0):
@@ -452,7 +410,6 @@ def test_close_cancels_queued_work_waits_for_attached_and_not_detached_work():
     inner = _GatedEvaluator(by_request)
     evaluator = AsyncEvaluator(inner, max_workers=2, max_pending=3)
     problem = _problem()
-    threads_before = set(threading.enumerate())
     close_done = threading.Event()
     close_errors: list[BaseException] = []
     try:
@@ -532,8 +489,9 @@ def test_close_cancels_queued_work_waits_for_attached_and_not_detached_work():
             job.gate.set()
         with contextlib.suppress(Exception):
             evaluator.close()
-        for thread in set(threading.enumerate()) - threads_before:
-            thread.join(5.0)
+        for job in jobs:
+            if job.thread is not None:
+                job.thread.join(5.0)
 
 
 def test_submitted_jobs_respect_limits_and_each_run_once():

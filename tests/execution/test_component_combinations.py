@@ -42,7 +42,6 @@ from _support.component_catalog import (
 )
 from _support.known_defects import (
     excluded_pair,
-    failure_defect,
     matching_defects,
     matching_exclusions,
 )
@@ -356,10 +355,15 @@ def _cover(size: int = 2) -> list[dict[str, Any]]:
 
 
 def completion_cases(*, size: int = 2) -> list[CaseConfig]:
-    return [
+    cases = [
         CaseConfig(**config, seed=1 + index % 3)
         for index, config in enumerate(_cover(size))
     ]
+    assert not any(
+        matching_defects(case.as_dict()) or matching_exclusions(case.as_dict())
+        for case in cases
+    )
+    return cases
 
 
 PAIRWISE_CASES = completion_cases(size=2)
@@ -765,23 +769,14 @@ def test_catalog_lists_every_public_component_of_covered_roles() -> None:
 
 
 def _checked_case(case: CaseConfig, checked_runtime: Any) -> None:
-    expected = (*matching_defects(case.as_dict()), *matching_exclusions(case.as_dict()))
     try:
         _run_root(case, checked_runtime) if case.context == "root" else _run_multi(case)
     except Exception as error:
-        if expected:
-            matched = failure_defect(case.as_dict(), error)
-            if matched is not None:
-                pytest.xfail(matched.name)
         text = _case_text(case)
         raise AssertionError(
             f"case {text} seed={case.seed} failed; reproduce with "
             f"run_combination_case({text}): {type(error).__name__}: {error}"
         ) from error
-    if expected:
-        pytest.fail(
-            f"known defect no longer manifests for {_case_text(case)} seed={case.seed}"
-        )
 
 
 def test_pairwise_surrogate_manager_runs_with_both_labels(checked_runtime: Any) -> None:

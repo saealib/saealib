@@ -20,7 +20,7 @@ from _support.component_catalog import (
 )
 from _support.invariants import assert_same_publication
 from _support.known_defects import DISCRETE_PROFILES, failure_defect, matching_defects
-from _support.values import ValuePolicy, recorded_problem
+from _support.values import recorded_problem
 
 from saealib import (
     Algorithm,
@@ -387,6 +387,7 @@ def test_evaluation_paths_leave_same_rows_for_deterministic_objective(
         keys = _rows(run.observations[-1])
         reference = keys if reference is None else reference
         assert keys == reference
+        assert (max(run.recorder.batch_sizes, default=0) > 1) == (path == "batch")
 
 
 class _RowsInitializer(Initializer):
@@ -452,7 +453,6 @@ def test_failing_rows_leave_same_surviving_rows_across_paths(
                 raw=raw,
                 evaluator=_evaluator(path, on_failure="skip"),
                 initializer=_RowsInitializer(x),
-                policy=ValuePolicy(),
             )
         keys = _rows(run.observations[-1])
         reference = keys if reference is None else reference

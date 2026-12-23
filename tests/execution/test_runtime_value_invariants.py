@@ -153,10 +153,11 @@ def test_maximization_run_values_match_truth(checked_runtime) -> None:
     assert verification.restricted == []
 
 
-def test_constrained_run_values_match_truth(checked_runtime) -> None:
-    verification, _ = _run(
-        checked_runtime, _problem(constrained=True), DirectStrategy()
-    )
+@pytest.mark.parametrize("threshold", (0.25, -3.0), ids=("some", "none"))
+def test_constrained_run_values_match_truth(checked_runtime, threshold) -> None:
+    problem = _problem(constrained=True)
+    problem.constraints[0].threshold = threshold
+    verification, _ = _run(checked_runtime, problem, DirectStrategy())
     assert verification.restricted == []
 
 
@@ -238,15 +239,19 @@ class _StoredRows(Initializer):
         return candidates
 
 
-def test_warm_start_with_complete_stored_rows_matches_truth(checked_runtime) -> None:
-    x = np.array([[1.0, 2.0], [-1.0, -2.0], [0.5, -0.5], [-1.5, 1.0]])
+@pytest.mark.parametrize("generations", (0, 1))
+@pytest.mark.parametrize("best", ([0.5, -0.5], [0.0, 0.0]), ids=("one", "repeated"))
+def test_warm_start_with_complete_stored_rows_matches_truth(
+    checked_runtime, best, generations
+) -> None:
+    x = np.array([[1.0, 2.0], [0.0, 0.0], best, [-1.5, 1.0]])
     f = np.array([[_sphere(row)] for row in x])
     verification, _ = _run(
         checked_runtime,
         _problem(),
         DirectStrategy(),
         initializer=_StoredRows(x, f),
-        termination=max_gen(1),
+        termination=max_gen(generations),
     )
     assert verification.restricted == []
 
@@ -266,12 +271,16 @@ class _NoiseEvaluator(SerialEvaluator):
         )
 
 
-def test_nondeterministic_objective_restriction_is_reported(checked_runtime) -> None:
-    calls = [0]
+def test_nondeterministic_values_are_matched_without_new_calls(checked_runtime) -> None:
+    calls = [0, 0]
 
     def counter(x: Any) -> float:
         calls[0] += 1
         return _sphere(x) + 1e-4 * calls[0]
+
+    def constraint(x: Any) -> float:
+        calls[1] += 1
+        return -1e-4 * calls[1]
 
     problem = Problem(
         counter,
@@ -280,21 +289,19 @@ def test_nondeterministic_objective_restriction_is_reported(checked_runtime) -> 
         direction=np.array([-1.0]),
         lb=[-2.0, -2.0],
         ub=[2.0, 2.0],
+        constraints=[InequalityConstraint(constraint)],
     )
-    verification, _ = _run(
+    verification, runtime = _run(
         checked_runtime,
         problem,
         DirectStrategy(),
         policy=ValuePolicy(nondeterministic=True),
         termination=max_gen(1),
     )
-    assert (
+    assert verification.restricted == [
         "nondeterministic: true rows matched recorded outcomes"
-        in verification.restricted
-    )
-    assert (
-        "nondeterministic: result f matched recorded outcome" in verification.restricted
-    )
+    ]
+    assert calls == [runtime.optimizer.observation.fe] * 2
 
 
 def test_noise_restriction_is_reported(checked_runtime) -> None:
@@ -311,9 +318,6 @@ def test_noise_restriction_is_reported(checked_runtime) -> None:
         in verification.restricted
     )
     assert "noise: lost rows matched by x without stored f" in verification.restricted
-    assert (
-        "noise: Pareto completeness not compared with calls" in verification.restricted
-    )
 
 
 def test_partial_failure_skips_failed_row_and_keeps_others(checked_runtime) -> None:

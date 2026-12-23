@@ -19,11 +19,10 @@ from saealib.problem import EqualityConstraint, InequalityConstraint
 
 @dataclass(frozen=True)
 class ValuePolicy:
-    """Declared restrictions: noise, nondeterminism, repeated evaluation."""
+    """Declared restrictions: noise and nondeterminism."""
 
     noise: bool = False
     nondeterministic: bool = False
-    repeated: bool = False
 
 
 @dataclass

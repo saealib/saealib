@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 
+from saealib import RoleCallEvent
 from saealib.evaluators import AsyncEvaluator, JoblibEvaluator
 from saealib.feedback import IMPUTED, OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
 from saealib.problem import Problem
@@ -109,14 +110,25 @@ class Recorder:
 
         return evaluate_batch
 
-    def deliver(self, event):
-        """Keep the true rows an optimization received, by candidate id."""
+    def watch(self, runtime):
+        """Keep the true rows the root optimization receives, by candidate id."""
+
+        def role(event):
+            if event.phase == "after" and event.component is runtime.optimizer:
+                self._deliver(event)
+
+        runtime.callbacks.register(RoleCallEvent, role)
+
+    def _deliver(self, event):
+        # A step that fails publishes no role calls, so its rows never arrive here.
         if event.method == "initialize":
             rows, step = event.output.candidates, 0
             known = ~np.isnan(rows.get_array("f")).any(axis=1)
-        else:
+        elif event.method == "apply_results":
             results, step = event.inputs["results"], event.inputs["progress"].step
             rows, known = results.candidates, np.asarray(results.evaluated)
+        else:
+            return
         for row in np.flatnonzero(known):
             g = rows.get_array("g")[row] if "g" in rows.schema else np.empty(0)
             x, f = (np.array(rows.get_array(name)[row], float) for name in ("x", "f"))

@@ -68,6 +68,7 @@ class CheckedRun(RunModel):
         )
         self.component = self.runtime.optimizer.strategy.source
         self.snapshots: list[Published] = []
+        self.recorder.watch(self.runtime)
         self.starts, self.sound = 0, True
         callbacks = self.runtime.callbacks
         for kind, name in (

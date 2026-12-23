@@ -120,12 +120,6 @@ def observe_run(
         assert event.role and event.method
         if event.phase == "before":
             assert event.output is None
-        elif (
-            recorder is not None
-            and event.component is runtime.optimizer
-            and event.method in ("initialize", "apply_results")
-        ):
-            recorder.deliver(event)
 
     def ending(event):
         endings.append(event)
@@ -138,6 +132,7 @@ def observe_run(
         runtime.callbacks.register(RoleCallEvent, role)
         runtime.callbacks.register(RunEndEvent, ending)
         if recorder is not None:
+            recorder.watch(runtime)
             runtime.callbacks.register(RunStartEvent, lambda event: capture(event.ctx))
         yield runtime
         state = runtime.optimizer.observation

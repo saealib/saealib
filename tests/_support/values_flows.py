@@ -19,11 +19,8 @@ def _same_candidate(checker, left, right):
 def check_lost_rows(checker, observation, pending_requests=0):
     """Require every successful objective call to appear in the archive by x and f."""
     policy, v, rec = checker.policy, checker.v, checker.recorder
-    if policy.repeated:
-        v.restrict("repeated: recorded calls not matched to archive rows")
     if pending_requests:
         v.restrict("asynchronous: requests still pending when the run ended")
-    if policy.repeated or pending_requests:
         return
     if policy.noise:
         v.restrict("noise: lost rows matched by x without stored f")
@@ -120,10 +117,14 @@ def check_front(checker, observation):
         for row_id, (step, x, f, g) in checker.recorder.delivered.items()
         if step <= observation.step
     }
-    stored = {}
-    for collection, target in ((archive, rows), (pareto, stored)):
-        ids, xs, fs, gs, _, _ = checker.arrays(collection)
-        target.update(zip(ids.tolist(), zip(xs, fs, gs, strict=True), strict=True))
+    archived, stored = (
+        dict(zip(ids.tolist(), zip(xs, fs, gs, strict=True), strict=True))
+        for ids, xs, fs, gs, _, _ in map(checker.arrays, (archive, pareto))
+    )
+    for row_id, row in archived.items():
+        known = rows.setdefault(row_id, row)
+        if not all(map(np.array_equal, row, known)):
+            checker.fail("archive", row_id, "x, f, g", row, known)
     for row_id, row in stored.items():
         known = rows.get(row_id)
         if known is None and not checker.recorder.delivered:
@@ -149,19 +150,21 @@ def check_front(checker, observation):
 def check_result(checker, result, observation):
     """Compare the result with the default solutions of the published archive."""
     fail, archive, v = checker.fail, observation.archive, checker.v
-    policy, recorder = checker.policy, checker.recorder
+    recorder = checker.recorder
     if not len(archive) or result.x is None:
         raise AssertionError("result row id=-1 column x: no evaluated dense row")
+    rows = () if checker.problem.n_obj == 1 else (len(result.f),)
+    shapes = (*rows, checker.problem.dim), (*rows, checker.problem.n_obj)
+    if (np.shape(result.x), np.shape(result.f)) != shapes:
+        found = np.shape(result.x), np.shape(result.f)
+        fail("result", -1, "x and f shape", found, shapes)
     if int(result.fe) != int(observation.fe):
         fail("result", -1, "fe", int(result.fe), int(observation.fe))
-    if policy.repeated:
-        v.restrict("repeated: fe not compared with recorded calls")
-    else:
-        attempted, fe = len(recorder.objective_calls), int(result.fe)
-        if recorder.failures:
-            v.restrict("failure: fe bounded below by recorded calls")
-        if fe < attempted or (fe > attempted and not recorder.failures):
-            fail("result", -1, "fe", fe, attempted)
+    attempted, fe = len(recorder.objective_calls), int(result.fe)
+    if recorder.failures:
+        v.restrict("failure: fe bounded below by recorded calls")
+    if fe < attempted or (fe > attempted and not recorder.failures):
+        fail("result", -1, "fe", fe, attempted)
     ids, xs, fs, gs, cvs, _ = checker.arrays(archive)
     feasible = bool(checker.feasible(gs).any())
     if bool(result.feasible) != feasible:
@@ -179,3 +182,8 @@ def check_result(checker, result, observation):
     found = sorted(zip(rxs.tolist(), rfs.tolist(), strict=True))
     if found != true and not (checker.problem.n_obj == 1 and found[0] in true):
         fail("result", ids[best[0]], "x, f", found, true)
+    checker.check_collection("result archive", result.ctx.archive, require_true=True)
+    _, xs, fs, _, _, _ = checker.arrays(result.ctx.archive)
+    held = list(zip(xs.tolist(), fs.tolist(), strict=True))
+    if any(row not in held for row in found):
+        fail("result archive", -1, "x, f", held, found)

@@ -463,15 +463,11 @@ def test_population_accepts_surrogate_and_imputed_but_archive_requires_true() ->
         check_publication(bad, recorder)
 
 
-def test_repeated_evaluation_restriction_is_reported(checked_runtime) -> None:
+def test_repeated_evaluation_values_match_truth(checked_runtime) -> None:
     verification, _ = _run(
         checked_runtime,
         _problem(),
         DirectStrategy(evaluation_planner=RepeatedEvaluation(2)),
-        policy=ValuePolicy(repeated=True),
         termination=max_gen(1),
     )
-    assert verification.restricted == [
-        "repeated: recorded calls not matched to archive rows",
-        "repeated: fe not compared with recorded calls",
-    ]
+    assert verification.restricted == []

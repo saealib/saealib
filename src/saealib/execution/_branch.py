@@ -337,7 +337,7 @@ def _create_branch(
             if "g" in rows.schema and "cv" in rows.schema:
                 from saealib.execution._derivation import rederive_collection_cv
 
-                derived: dict[str, tuple[str, str, str]] = {}
+                derived: dict[str, tuple[str, str, str, str]] = {}
                 for part in _driver._optimization_parts(tree).values():
                     for position in part.positions:
                         mapping = getattr(

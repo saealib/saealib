@@ -104,13 +104,15 @@ def collection_x(collection: Any, rows: Any = None) -> Any:
     return genomes.take(rows)
 
 
-def _true_rows(collection: Any, n_rows: int) -> np.ndarray:
+def _true_rows(collection: Any, n_rows: int, column: str | None = None) -> np.ndarray:
     from saealib.feedback import OBJECTIVE_SOURCE_CODES, TRUE
     from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 
-    if OBJECTIVE_SOURCE_COLUMN not in collection.schema:
+    if column is None:
+        column = OBJECTIVE_SOURCE_COLUMN
+    if column not in collection.schema:
         return np.ones(n_rows, dtype=bool)
-    source = np.asarray(collection.get_array(OBJECTIVE_SOURCE_COLUMN))[:n_rows]
+    source = np.asarray(collection.get_array(column))[:n_rows]
     return source == OBJECTIVE_SOURCE_CODES[TRUE]
 
 
@@ -124,10 +126,14 @@ def rederive_collection_cv(
     *,
     constraints: Sequence[Any],
     aggregator: Any,
-    derived_columns: Mapping[str, tuple[str, str, str]] | None = None,
+    derived_columns: Mapping[str, tuple[str, str, str, str]] | None = None,
     true_only: bool = True,
 ) -> None:
-    """Re-derive ``cv`` and declared derived columns of one collection."""
+    """Re-derive ``cv`` and declared derived columns of one collection.
+
+    A derived declaration is ``(g, x, valid, origin)``: the origin column, when
+    present, keeps rows whose origin is not a true evaluation untouched.
+    """
     n_rows = len(collection)
     if "g" in collection.schema and "cv" in collection.schema and n_rows:
         g = np.asarray(collection.get_array("g"), dtype=float)[:n_rows]
@@ -147,7 +153,9 @@ def rederive_collection_cv(
                 )
                 values[indices] = derived
                 _update_column(collection, "cv", values)
-    for target, (g_name, x_name, valid_name) in (derived_columns or {}).items():
+    for target, (g_name, x_name, valid_name, source_name) in (
+        derived_columns or {}
+    ).items():
         if (
             target not in collection.schema
             or g_name not in collection.schema
@@ -160,6 +168,7 @@ def rederive_collection_cv(
         if valid_name in collection.schema:
             valid = np.asarray(collection.get_array(valid_name))[:n_rows]
             mask &= ~np.isnan(valid.reshape(n_rows, -1)).any(axis=1)
+        mask &= _true_rows(collection, n_rows, source_name)
         if not mask.any():
             continue
         indices = np.flatnonzero(mask)

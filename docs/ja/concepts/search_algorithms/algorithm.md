@@ -102,7 +102,7 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 追加のPopulation列が必要な組み込みアルゴリズムは`get_required_attrs(problem)`をオーバーライドして`PopulationAttribute`定義を返します。標準の`x`/`f`/`g`/`cv`/`id`スキーマは実行準備とInitializerが構築します。
 
 新しい実装では、`ask()`は候補IDを持たない候補行の`Population`を返し、`tell()`は`offspring`と`feedback`から作業用`Population`を直接更新します。
-PSOのpbestのような永続的な補助情報は、`get_required_attrs()`で宣言した`Population`属性として扱います。
+PSOのpbestのような永続的な補助情報は、`get_required_attrs()`で宣言した`Population`属性として扱います。PSOは各pbestの目的値の由来も`pbest_source`に記録するため、集約変更時は真の評価由来のパーソナルベストだけを再導出します。
 
 次の例は、現在のPopulationの行を再評価のため再提出し、フィードバック後も作業用Populationを保つ最小アルゴリズムです。
 

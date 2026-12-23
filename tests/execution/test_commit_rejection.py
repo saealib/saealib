@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
 from _support.narrowing import root_strategy
@@ -14,6 +15,7 @@ from test_driver_refill import Node as RefillNode
 from test_driver_refill import PollEvaluator
 from test_driver_refill import _make as _refill_make
 
+from saealib import InequalityConstraint, Problem, ViolationAggregator
 from saealib.component import Component
 from saealib.component.config import _construction_argument_value
 from saealib.component.parameters import runtime_parameters, updates
@@ -880,6 +882,49 @@ def test_a_held_place_record_suppresses_a_fresh_proposal() -> None:
             runtime.step()
             assert len(node.proposed) == proposed
         assert not runtime.optimization._outstanding(None)
+    finally:
+        runtime.close()
+
+
+@runtime_parameters("scale")
+class ScaledAggregator(ViolationAggregator):
+    """Scale every aggregated violation by one parameter."""
+
+    def __init__(self, scale: float = 1.0) -> None:
+        self.scale = float(scale)
+
+    def aggregate(self, violations, x, g):
+        del x, g
+        return self.scale * np.sum(violations, axis=1)
+
+
+def test_an_aggregator_parameter_waits_for_inflight_evaluations() -> None:
+    problem = Problem(
+        func=lambda x: float(x[0]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[InequalityConstraint(lambda x: float(x[0] - 0.5))],
+    )
+    node = Refilling(n=1)
+    root = ScriptedOptimizer(strategy=node, violation_aggregator=ScaledAggregator(1.0))
+    runtime = _runtime_configured(
+        root, problem, PollEvaluator(delay=2), seed=11, max_pending=4
+    )
+    try:
+        for _ in range(40):
+            runtime.step()
+            if runtime.optimization._outstanding(None):
+                break
+        assert runtime.optimization._outstanding(None)
+        assert runtime.optimization.root.violation_aggregator.scale == 1.0
+        runtime.request(SetParameter("violation_aggregator", "scale", 5.0))
+        runtime.step()
+        assert runtime.optimization._outstanding(None)
+        assert runtime.optimization.root.violation_aggregator.scale == 1.0
+        assert runtime._records
     finally:
         runtime.close()
 

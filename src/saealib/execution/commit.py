@@ -769,7 +769,13 @@ class _PreparedOptimization:
             return iter(()) if steps is None else iter(steps)
 
         iterator = self.commit._user_call(
-            record.position, start, starts_value=not self.commit.after
+            record.position,
+            start,
+            starts_value=(
+                not self.commit.after
+                and not self.commit.values_applied
+                and not self.commit._changed_aggregators
+            ),
         )
         self.generator = iterator
         self.generator_position = record.position
@@ -792,6 +798,18 @@ class _PreparedOptimization:
                     "transition may yield only an EvaluateRequest"
                 )
                 raise _RejectionError(record.position, error) from error
+            if self.commit._changed_aggregators:
+                error = _config_error(
+                    record.position,
+                    "a violation aggregator change and a transition requesting "
+                    "evaluations cannot be in the same commit point; make the two "
+                    "changes in different steps",
+                    "aggregator_change_with_evaluation",
+                )
+                raise _RejectionError(
+                    record.position, error, diagnostic=error.diagnostics[0]
+                ) from error
+            self.commit.after = True
             try:
                 outcome = _evaluate_request(
                     self.owner,
@@ -887,6 +905,7 @@ class _CommitPoint:
         self.runtime = optimization._run
         self.tables = optimization.tables
         self.after = False
+        self.values_applied = False
         self.user_called = False
         self.taken: list[_Record] = []
         self.places: list[_Record] = []
@@ -945,8 +964,16 @@ class _CommitPoint:
                         self.tables.streams._prepare_entering(self.entering, self.seeds)
                     )
                     self._apply_values()
+                    if self.values_applied:
+                        self.after = False
                     self._prepare_aggregator_changes()
+                    if self.values_applied:
+                        self.after = True
+                    if self.values_applied or self._changed_aggregators:
+                        self.after = False
                     self._run_transitions()
+                    if self.values_applied:
+                        self.after = True
                 else:
                     if not self._row_work():
                         return
@@ -1140,7 +1167,16 @@ class _CommitPoint:
         self.taken = [
             record
             for record in snapshot
-            if not (self.in_flight and record.kind is _PLACE)
+            if not (
+                self.in_flight
+                and (
+                    record.kind is _PLACE
+                    or (
+                        record.kind is _VALUE
+                        and _under_aggregator_position(record.position)
+                    )
+                )
+            )
         ]
         for record in self.taken:
             if record.kind is _VALUE:
@@ -1874,6 +1910,9 @@ class _CommitPoint:
                 self._record_value_undo(snapshots)
                 self.after = False
                 raise
+        if ordered:
+            self._record_value_undo(snapshots)
+            self.values_applied = True
 
     def _record_value_undo(self, snapshots: Sequence[_ValueSnapshot]) -> None:
         """Append the attribute changes of value application to the raw undo."""
@@ -1957,7 +1996,6 @@ class _CommitPoint:
             rebuild_pareto_archive,
             rederive_collection_cv,
         )
-        from saealib.problem.constraint import ViolationAggregator
 
         parts = _optimization_parts(self.applied_tree)
 
@@ -1993,17 +2031,31 @@ class _CommitPoint:
         self._changed_aggregators = changed
         if not changed:
             return
+        aggregator_positions = set()
+        for owner_position, source_position in changed.items():
+            remainder = source_position.parts[len(owner_position.parts) :]
+            for index, segment in enumerate(remainder):
+                if (
+                    type(segment) is Attribute
+                    and segment.name == "violation_aggregator"
+                ):
+                    aggregator_positions.add(
+                        Position(*owner_position.parts, *remainder[: index + 1])
+                    )
+                    break
+        bound: list[Any] = []
         for position in sorted(self.entering):
-            component = self.applied_tree[position]
-            if not isinstance(component, ViolationAggregator):
+            if not any(_in_subtree(position, root) for root in aggregator_positions):
                 continue
+            component = self.applied_tree[position]
             self.tables._bind(
                 component,
                 position,
                 self.generators[position],
                 self.position_problems[position],
             )
-            self._temporary_bindings.append(component)
+            bound.append(component)
+        self._temporary_bindings.extend(bound)
         from saealib.execution._driver import _copy_collection
 
         pending: dict[Position, dict[str, Any]] = {}
@@ -2017,7 +2069,7 @@ class _CommitPoint:
                 continue
             aggregator = getattr(root, "violation_aggregator", None)
             constraints = owner.problem.constraints
-            derived: dict[str, tuple[str, str, str]] = {}
+            derived: dict[str, tuple[str, str, str, str]] = {}
             for position in parts[owner_position].positions:
                 mapping = getattr(
                     parts[owner_position].tree[position], "_derived_cv_columns", None
@@ -2250,9 +2302,6 @@ class _CommitPoint:
         self._exit_check()
         self._release_temporary_bindings()
         rejected = error if isinstance(error, _RejectionError) else None
-        if self.after and rejected is not None and self._changed_aggregators:
-            self._recover_aggregator_change(error, rejected)
-            return
         if self.after:
             secondary = self._cleanup(error)
             if rejected is None:
@@ -2265,8 +2314,13 @@ class _CommitPoint:
             rejection = self._rejection(rejected)
             runtime._fatal = rejection
             _raise(rejection, secondary or rejected.cause)
+        secondary = self._close_generators()
         self._undo(error)
-        secondary = self._release_hold()
+        hold_failure = self._release_hold()
+        if secondary is None:
+            secondary = hold_failure
+        elif hold_failure is not None:
+            secondary = secondary or hold_failure
         if rejected is None:
             _raise(error, secondary)
         if runtime.on_rejection != "stop":
@@ -2281,107 +2335,23 @@ class _CommitPoint:
             return
         _raise(self._rejection(rejected), secondary or rejected.cause)
 
-    def _recover_aggregator_change(
-        self, error: BaseException, rejected: _RejectionError
-    ) -> None:
-        """Roll back an aggregator change that failed after evaluations started."""
-        from saealib.execution._derivation import (
-            rebuild_pareto_archive,
-            rederive_collection_cv,
-        )
-        from saealib.execution.transition import _rebuild_values
-
-        runtime = self.runtime
-        ledger = self.tables.ledger
-        self._undo(error)
+    def _close_generators(self) -> BaseException | None:
+        """Close every transition generator still open in this commit point."""
         secondary: BaseException | None = None
-
-        def attempt(action: Callable[[], None]) -> None:
-            nonlocal secondary
+        for prepared in self.prepared.values():
+            generator = prepared.generator
+            prepared.generator = None
+            if generator is None:
+                continue
+            position = prepared.generator_position or prepared.position
             try:
-                action()
-            except BaseException as extra:
-                if extra is error:
-                    return
+                self._user_call(position, generator.close)
+            except BaseException as error:
                 if secondary is None:
                     secondary = (
-                        extra.cause if isinstance(extra, _RejectionError) else extra
+                        error.cause if isinstance(error, _RejectionError) else error
                     )
-
-        parts = _optimization_parts(self.tables.tree)
-        try:
-            if not ledger.fatal:
-                attempt(self._release_tickets)
-            for prepared in self.prepared.values():
-                if not (
-                    prepared.values
-                    or ledger.charged_for(prepared.problem) > prepared.charged_before
-                ):
-                    continue
-                attempt(
-                    lambda prepared=prepared: setattr(
-                        prepared,
-                        "values",
-                        _rebuild_values(prepared.owner, prepared.tickets),
-                    )
-                )
-                if not prepared.values:
-                    continue
-                part = parts.get(prepared.position)
-                derived: dict[str, tuple[str, str, str]] = {}
-                if part is not None:
-                    for position in part.positions:
-                        mapping = getattr(
-                            self.tables.tree[position], "_derived_cv_columns", None
-                        )
-                        if mapping:
-                            derived.update(mapping)
-                aggregator = getattr(prepared.owner.root, "violation_aggregator", None)
-                constraints = prepared.owner.problem.constraints
-                try:
-                    rederive_collection_cv(
-                        prepared.values["population"],
-                        constraints=constraints,
-                        aggregator=aggregator,
-                        derived_columns=derived,
-                    )
-                    rederive_collection_cv(
-                        prepared.values["archive"],
-                        constraints=constraints,
-                        aggregator=aggregator,
-                    )
-                    prepared.values["pareto_archive"] = rebuild_pareto_archive(
-                        prepared.values["archive"],
-                        prepared.values["pareto_archive"],
-                    )
-                except BaseException as extra:
-                    if secondary is None:
-                        secondary = extra
-            if any(
-                prepared.values
-                or ledger.charged_for(prepared.problem) > prepared.charged_before
-                for prepared in self.prepared.values()
-            ):
-                attempt(self._publish_values)
-        finally:
-            hold = self.hold
-            self.hold = None
-            if hold is not None and not ledger.fatal:
-                attempt(lambda: ledger.release(hold))
-        if not (runtime._close_requested or runtime._closed):
-            attempt(self._warn_requests)
-        self.after = False
-        self._consume()
-        if runtime.on_rejection != "stop":
-            warnings.warn(
-                f"{rejected.position}: {type(rejected.cause).__name__} refused a "
-                "change; the commit point continues with the published "
-                "configuration",
-                RuntimeWarning,
-                stacklevel=2,
-            )
-            return
-        _raise(self._rejection(rejected), secondary or rejected.cause)
+        return secondary
 
     def _release_hold(self) -> BaseException | None:
         """Release the hold of a commit point that failed before the change.
@@ -2714,6 +2684,14 @@ def _rebuild_component_or_error(
             f"failed: {type(error).__name__}: {error}",
             _REFUSED,
         ) from error
+
+
+def _under_aggregator_position(position: Position) -> bool:
+    """Return whether ``position`` names the violation aggregator or below it."""
+    return any(
+        type(segment) is Attribute and segment.name == "violation_aggregator"
+        for segment in position.parts
+    )
 
 
 def _in_subtree(position: Position, owner: Position) -> bool:

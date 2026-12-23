@@ -44,7 +44,22 @@ def _particle_columns(problem: Problem) -> list[PopulationAttribute]:
             shape=(problem.n_constraints,),
             default=np.nan,
         ),
+        PopulationAttribute(
+            name="pbest_source",
+            dtype=np.uint8,
+            shape=(),
+            default=255,
+        ),
     ]
+
+
+def _origin_codes(rows: Population, column: str) -> np.ndarray:
+    """Return one row's objective source codes, defaulting to true."""
+    from saealib.feedback import OBJECTIVE_SOURCE_CODES, TRUE
+
+    if column in rows.schema:
+        return np.asarray(rows.get_array(column), dtype=np.uint8).copy()
+    return np.full(len(rows), OBJECTIVE_SOURCE_CODES[TRUE], dtype=np.uint8)
 
 
 def _initialised_pbest(
@@ -52,22 +67,26 @@ def _initialised_pbest(
     f: np.ndarray,
     cv: np.ndarray,
     g: np.ndarray,
+    source: np.ndarray,
     pbest_x: np.ndarray,
     pbest_f: np.ndarray,
     pbest_cv: np.ndarray,
     pbest_g: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    pbest_source: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Return the personal bests with unevaluated particles taken from the swarm."""
     uninit = np.isnan(pbest_f).any(axis=-1)
     pbest_x = pbest_x.copy()
     pbest_f = pbest_f.copy()
     pbest_cv = pbest_cv.copy()
     pbest_g = pbest_g.copy()
+    pbest_source = pbest_source.copy()
     pbest_x[uninit] = x[uninit]
     pbest_f[uninit] = f[uninit]
     pbest_cv[uninit] = cv[uninit]
     pbest_g[uninit] = g[uninit]
-    return pbest_x, pbest_f, pbest_cv, pbest_g
+    pbest_source[uninit] = source[uninit]
+    return pbest_x, pbest_f, pbest_cv, pbest_g, pbest_source
 
 
 def _moved_positions(
@@ -110,7 +129,9 @@ def _updated_pbest(
     *,
     template: Population,
     g_new: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    source_new: np.ndarray,
+    pbest_source: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Return the personal bests after comparing all new rows at once."""
     uninit = np.any(np.isnan(pbest_f), axis=1)
     valid_new = ~np.any(np.isnan(f_new), axis=1)
@@ -119,9 +140,10 @@ def _updated_pbest(
     pbest_f[initialize] = f_new[initialize]
     pbest_cv[initialize] = cv_new[initialize]
     pbest_g[initialize] = g_new[initialize]
+    pbest_source[initialize] = source_new[initialize]
     candidates = np.flatnonzero(valid_new & ~uninit)
     if len(candidates) == 0:
-        return pbest_x, pbest_f, pbest_cv, pbest_g
+        return pbest_x, pbest_f, pbest_cv, pbest_g, pbest_source
     m = len(candidates)
     data = {
         "x": np.concatenate([x_new[candidates], pbest_x[candidates]]),
@@ -151,7 +173,8 @@ def _updated_pbest(
         pbest_f[chosen] = f_new[chosen]
         pbest_cv[chosen] = cv_new[chosen]
         pbest_g[chosen] = g_new[chosen]
-    return pbest_x, pbest_f, pbest_cv, pbest_g
+        pbest_source[chosen] = source_new[chosen]
+    return pbest_x, pbest_f, pbest_cv, pbest_g, pbest_source
 
 
 def _pso_problem_refusal(problem: Problem | ProblemView) -> str | None:
@@ -204,8 +227,8 @@ class PSO(Algorithm):
     the inertia weight ``w`` used here.)
     """
 
-    _derived_cv_columns: ClassVar[dict[str, tuple[str, str, str]]] = {
-        "pbest_cv": ("pbest_g", "pbest_x", "pbest_f")
+    _derived_cv_columns: ClassVar[dict[str, tuple[str, str, str, str]]] = {
+        "pbest_cv": ("pbest_g", "pbest_x", "pbest_f", "pbest_source")
     }
 
     # PSO's tell operation updates particle state row-for-row.  A
@@ -291,9 +314,20 @@ class PSO(Algorithm):
         pbest_f = population.get_array("pbest_f").copy()
         pbest_cv = population.get_array("pbest_cv").copy()
         pbest_g = population.get_array("pbest_g").copy()
+        pbest_source = _origin_codes(population, "pbest_source")
+        source = _origin_codes(population, "objective_source")
 
-        pbest_x, pbest_f, pbest_cv, pbest_g = _initialised_pbest(
-            x, f, cv, g, pbest_x, pbest_f, pbest_cv, pbest_g
+        pbest_x, pbest_f, pbest_cv, pbest_g, pbest_source = _initialised_pbest(
+            x,
+            f,
+            cv,
+            g,
+            source,
+            pbest_x,
+            pbest_f,
+            pbest_cv,
+            pbest_g,
+            pbest_source,
         )
         leader = self._leader(
             population, pbest_x, pbest_f, pbest_cv, pbest_g, comparator
@@ -317,19 +351,20 @@ class PSO(Algorithm):
         )
 
         candidates = population.empty_like(capacity=popsize)
-        candidates.extend(
-            {
-                "x": x_new,
-                "f": np.full((popsize, self.problem.n_obj), np.nan),
-                "g": np.zeros((popsize, self.problem.n_constraints)),
-                "cv": np.zeros(popsize),
-                "velocity": v_new,
-                "pbest_x": pbest_x,
-                "pbest_f": pbest_f,
-                "pbest_cv": pbest_cv,
-                "pbest_g": pbest_g,
-            }
-        )
+        data = {
+            "x": x_new,
+            "f": np.full((popsize, self.problem.n_obj), np.nan),
+            "g": np.zeros((popsize, self.problem.n_constraints)),
+            "cv": np.zeros(popsize),
+            "velocity": v_new,
+            "pbest_x": pbest_x,
+            "pbest_f": pbest_f,
+            "pbest_cv": pbest_cv,
+            "pbest_g": pbest_g,
+        }
+        if "pbest_source" in candidates.schema:
+            data["pbest_source"] = pbest_source
+        candidates.extend(data)
         return candidates
 
     def tell(
@@ -355,7 +390,7 @@ class PSO(Algorithm):
                 "candidate ids, so the offspring ids must be assigned and unique"
             )
         particles = offspring.extract(np.argsort(ids))
-        pbest_x, pbest_f, pbest_cv, pbest_g = _updated_pbest(
+        pbest_x, pbest_f, pbest_cv, pbest_g, pbest_source = _updated_pbest(
             particles.get_array("x"),
             particles.get_array("f"),
             particles.get_array("cv"),
@@ -366,16 +401,18 @@ class PSO(Algorithm):
             comparator,
             template=population,
             g_new=particles.get_array("g"),
+            source_new=_origin_codes(particles, "objective_source"),
+            pbest_source=_origin_codes(particles, "pbest_source"),
         )
-        particles.update_rows(
-            np.arange(len(particles)),
-            {
-                "pbest_x": pbest_x,
-                "pbest_f": pbest_f,
-                "pbest_cv": pbest_cv,
-                "pbest_g": pbest_g,
-            },
-        )
+        updated = {
+            "pbest_x": pbest_x,
+            "pbest_f": pbest_f,
+            "pbest_cv": pbest_cv,
+            "pbest_g": pbest_g,
+        }
+        if "pbest_source" in particles.schema:
+            updated["pbest_source"] = pbest_source
+        particles.update_rows(np.arange(len(particles)), updated)
         population.clear()
         population._extend_internal(particles, preserve_ids=True)
 

@@ -117,7 +117,7 @@ The base carries the `algorithm` role, so the Optimizer constructor and `Replace
 A built-in algorithm that needs extra population columns overrides `get_required_attrs(problem)` and returns `PopulationAttribute` definitions; the standard `x`/`f`/`g`/`cv`/`id` schema is built by execution preparation and the initializer.
 
 In a new implementation, `ask()` returns a `Population` of candidate rows without candidate IDs, and `tell()` updates the working `Population` in place from `offspring` and `feedback`.
-Persistent auxiliary information such as PSO's pbest is handled as a `Population` attribute declared with `get_required_attrs()`.
+Persistent auxiliary information such as PSO's pbest is handled as a `Population` attribute declared with `get_required_attrs()`; PSO also records the objective source of each pbest in `pbest_source` so an aggregator change re-derives only personal bests from true evaluations.
 
 The following example implements a minimal algorithm that proposes copies of the current population for re-evaluation and keeps the working population after feedback:
 

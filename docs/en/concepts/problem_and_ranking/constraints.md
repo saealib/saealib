@@ -89,11 +89,13 @@ To write a component, subclass `ViolationAggregator` and override `aggregate(sel
 `self.problem` gives access to the read-only constraints when a function needs a threshold or constraint type.
 
 `EvaluationResult` no longer carries `cv`; custom evaluators return only raw `f` and `g`.
-Replacing an aggregator or changing its parameters at a commit point recomputes `cv` from stored `g` without running evaluations: true-evaluation rows of the population and archive, the initialized personal bests of PSO, and the Pareto archive, which is rebuilt from the archive by its own insertion rule; predicted rows keep their present `cv`.
-The new aggregator is bound to the problem and random stream before it is called, re-derivation is validated before evaluations of the change are issued, and a failure rolls the configuration and columns back.
+Replacing an aggregator or changing its parameters or its children's parameters waits for in-flight evaluations to finish, then recomputes `cv` from stored `g` without running evaluations: true-evaluation rows of the population and archive, the initialized personal bests of PSO whose recorded origin is a true evaluation, and the Pareto archive, which is rebuilt from the archive by its own insertion rule; predicted rows and personal bests from predicted rows keep their present `cv`.
+The new aggregator and its child components are bound to the problem and random stream before they are called.
+A commit point cannot both change the aggregator and run a transition that requests evaluations; make the two changes in different steps.
+A rejected commit before any evaluation restores every parameter write it applied and closes its transition generators.
 Rows without `g` keep their present treatment.
 Changing the aggregator while pymoo or DEAP is active is refused at the commit point for the same reason a constraint-rule change is.
-When results of several islands are merged, their `cv` values are kept if every island uses the same aggregator type with the same parameters; otherwise the merged rows are re-derived with the default sum.
+When results of several islands are merged, their `cv` values are kept only if every island uses the same aggregator object; otherwise the merged rows are re-derived with the default sum.
 
 ### The former epsilon aggregation
 

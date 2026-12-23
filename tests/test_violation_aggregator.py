@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pytest
 
@@ -17,11 +19,15 @@ from saealib import (
     max_fe,
     max_gen,
 )
-from saealib.component import runtime_parameters
+from saealib.comparators import SingleObjectiveComparator
+from saealib.component import Component, runtime_parameters
 from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import ReplacementRejectedError, ValidationError
 from saealib.execution._derivation import aggregate_violations
-from saealib.execution.commit import ReplaceComponent
+from saealib.execution.commit import RejectedParameterChange, ReplaceComponent
+from saealib.execution.transition import EvaluateRequest, Transition
+from saealib.feedback import OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
+from saealib.population import Population, PopulationAttribute
 
 
 def _problem(*, equality: bool = False, constrained: bool = True) -> Problem:
@@ -564,3 +570,248 @@ def test_replacement_parts_must_carry_their_role() -> None:
         runtime.request(ReplaceComponent("violation_aggregator", BoundReflect()))
         with pytest.raises(ReplacementRejectedError, match="violation_aggregator"):
             runtime.step()
+
+
+class _Child(ViolationAggregator):
+    def __init__(self, child: Any) -> None:
+        self.child = child
+
+    def aggregate(self, violations, x, g):
+        del x, g
+        return self.child.factor() * violations[:, 0]
+
+
+class _BoundChild(Component):
+    def factor(self) -> float:
+        return float(self.problem.n_constraints) + 0.0 * self.rng.random()
+
+
+class _Asker(Transition):
+    def __init__(self) -> None:
+        self.generator: Any = None
+        self.closed: list[str] = []
+
+    def apply(self, tctx):
+        del tctx
+
+        def body():
+            try:
+                yield EvaluateRequest(np.empty(0, dtype=np.int64))
+            finally:
+                self.closed.append("closed")
+
+        self.generator = body()
+        return self.generator
+
+
+class _Raising(Transition):
+    def __init__(self) -> None:
+        self.closed: list[str] = []
+
+    def apply(self, tctx):
+        del tctx
+        try:
+            if False:
+                yield None
+            raise RuntimeError("boom")
+        finally:
+            self.closed.append("closed")
+
+
+def _constrained_runtime(aggregator=None, *, comparator=None, on_rejection="stop"):
+    problem = Problem(
+        func=lambda x: float(np.asarray(x, dtype=float)[0]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[InequalityConstraint(lambda x: float(x[0] - 0.5))],
+    )
+    return Optimizer(
+        problem,
+        strategy=DirectStrategy(),
+        initializer=LHSInitializer(6, 6),
+        termination=max_gen(3),
+        comparator=comparator,
+        violation_aggregator=aggregator,
+    ).create_runtime(seed=1, on_rejection=on_rejection)
+
+
+def test_aggregator_change_with_a_transition_request_is_refused_before_evaluation() -> (
+    None
+):
+    with _constrained_runtime(_Scaled(1.0)) as runtime:
+        runtime.step()
+        charged = runtime._runtime.ledger.charged
+        old = runtime.optimizer.violation_aggregator
+        transition = _Asker()
+        runtime.request(
+            ReplaceComponent("violation_aggregator", _Scaled(5.0), transition)
+        )
+        with pytest.raises(ReplacementRejectedError) as raised:
+            runtime.step()
+        error = raised.value
+        assert error.recoverable is True
+        assert "different steps" in str(error)
+        assert len(error.changes) == 1
+        assert runtime.optimizer.violation_aggregator is old
+        assert runtime._runtime.ledger.charged == charged
+        assert transition.closed == ["closed"]
+        assert transition.generator.gi_frame is None
+
+
+@pytest.mark.parametrize("on_rejection", ["stop", "continue"])
+def test_a_rejected_aggregator_change_undoes_every_parameter_write(
+    on_rejection: str,
+) -> None:
+    comparator = SingleObjectiveComparator(
+        direction=-1.0,
+        constraint_rule=__import__(
+            "saealib.comparators", fromlist=["FeasibilityFirst"]
+        ).FeasibilityFirst(eps_cv=0.0),
+    )
+    old = _Scaled(1.0)
+    with _constrained_runtime(
+        old, comparator=comparator, on_rejection=on_rejection
+    ) as runtime:
+        runtime.step()
+        runtime.request(SetParameter("violation_aggregator", "scale", -3.0))
+        runtime.request(SetParameter("comparator.constraint_rule", "eps_cv", 0.5))
+        if on_rejection == "stop":
+            with pytest.raises(ReplacementRejectedError) as raised:
+                runtime.step()
+            error = raised.value
+            assert error.recoverable is True
+            assert len(error.changes) == 2
+            assert all(
+                isinstance(change, RejectedParameterChange) for change in error.changes
+            )
+        else:
+            with pytest.warns(RuntimeWarning):
+                runtime.step()
+            runtime.run()
+        assert runtime.optimizer.violation_aggregator.scale == 1.0
+        assert runtime.optimizer.comparator.constraint_rule.eps_cv == 0.0
+
+
+@pytest.mark.parametrize("on_rejection", ["stop", "continue"])
+def test_a_rejected_aggregator_replacement_undoes_other_parameter_writes(
+    on_rejection: str,
+) -> None:
+    with _constrained_runtime(_Scaled(1.0), on_rejection=on_rejection) as runtime:
+        runtime.step()
+        old = runtime.optimizer.violation_aggregator
+        runtime.request(SetParameter("comparator.constraint_rule", "eps_cv", 0.5))
+        runtime.request(ReplaceComponent("violation_aggregator", _Invalid()))
+        if on_rejection == "stop":
+            with pytest.raises(ReplacementRejectedError) as raised:
+                runtime.step()
+            assert raised.value.recoverable is True
+            assert len(raised.value.changes) == 2
+        else:
+            with pytest.warns(RuntimeWarning):
+                runtime.step()
+            runtime.run()
+        assert runtime.optimizer.violation_aggregator is old
+        assert runtime.optimizer.comparator.constraint_rule.eps_cv == 0.0
+
+
+@pytest.mark.parametrize("on_rejection", ["stop", "continue"])
+def test_a_transition_failure_before_evaluation_undoes_parameter_writes(
+    on_rejection: str,
+) -> None:
+    with _constrained_runtime(
+        _Scaled(1.0),
+        comparator=SingleObjectiveComparator(direction=-1.0),
+        on_rejection=on_rejection,
+    ) as runtime:
+        runtime.step()
+        old_comparator = runtime.optimizer.comparator
+        runtime.request(SetParameter("violation_aggregator", "scale", 5.0))
+        transition = _Raising()
+        runtime.request(
+            ReplaceComponent(
+                "comparator", SingleObjectiveComparator(direction=-1.0), transition
+            )
+        )
+        if on_rejection == "stop":
+            with pytest.raises(ReplacementRejectedError) as raised:
+                runtime.step()
+            assert raised.value.recoverable is True
+            assert len(raised.value.changes) == 2
+        else:
+            with pytest.warns(RuntimeWarning):
+                runtime.step()
+            runtime.run()
+        assert runtime.optimizer.violation_aggregator.scale == 1.0
+        assert runtime.optimizer.comparator is old_comparator
+        assert transition.closed == ["closed"]
+
+
+def test_temporary_binding_covers_aggregator_child_components() -> None:
+    with _constrained_runtime(_Scaled(1.0)) as runtime:
+        runtime.step()
+        runtime.request(ReplaceComponent("violation_aggregator", _Child(_BoundChild())))
+        runtime.run()
+        archive = runtime.result().archive
+        g = archive.get_array("g")[:, 0]
+        ratio = archive.get_array("cv")[g > 0] / g[g > 0]
+        assert np.allclose(ratio, 1.0)
+
+
+def test_rederivation_keeps_personal_bests_from_predicted_rows() -> None:
+    from saealib.algorithms import PSO
+    from saealib.execution._derivation import rederive_collection_cv
+    from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+
+    attrs = [
+        PopulationAttribute("x", np.float64, (1,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("g", np.float64, (1,)),
+        PopulationAttribute("cv", np.float64, (), default=0.0),
+        PopulationAttribute("pbest_x", np.float64, (1,), default=np.nan),
+        PopulationAttribute("pbest_f", np.float64, (1,), default=np.nan),
+        PopulationAttribute("pbest_g", np.float64, (1,), default=np.nan),
+        PopulationAttribute("pbest_cv", np.float64, (), default=np.nan),
+        PopulationAttribute("pbest_source", np.uint8, (), default=255),
+        PopulationAttribute(OBJECTIVE_SOURCE_COLUMN, np.uint8, (), default=255),
+    ]
+    population = Population(attrs, 3)
+    population._extend_internal(
+        {
+            "x": np.array([[0.0], [1.0], [2.0]]),
+            "f": np.array([[0.0], [1.0], [4.0]]),
+            "g": np.array([[2.0], [2.0], [2.0]]),
+            "cv": np.zeros(3),
+            "pbest_x": np.array([[0.0], [1.0], [2.0]]),
+            "pbest_f": np.array([[0.0], [1.0], [4.0]]),
+            "pbest_g": np.array([[2.0], [2.0], [2.0]]),
+            "pbest_cv": np.array([99.0, 88.0, 77.0]),
+            "pbest_source": np.array(
+                [
+                    OBJECTIVE_SOURCE_CODES[TRUE],
+                    OBJECTIVE_SOURCE_CODES[SURROGATE],
+                    255,
+                ],
+                dtype=np.uint8,
+            ),
+            OBJECTIVE_SOURCE_COLUMN: np.array(
+                [
+                    OBJECTIVE_SOURCE_CODES[TRUE],
+                    OBJECTIVE_SOURCE_CODES[SURROGATE],
+                    OBJECTIVE_SOURCE_CODES[TRUE],
+                ],
+                dtype=np.uint8,
+            ),
+        },
+        preserve_ids=True,
+    )
+    constraints = [InequalityConstraint(lambda x: 0.0)]
+    rederive_collection_cv(
+        population,
+        constraints=constraints,
+        aggregator=_Scaled(2.0),
+        derived_columns=PSO._derived_cv_columns,
+    )
+    np.testing.assert_allclose(population.get_array("pbest_cv"), [4.0, 88.0, 77.0])

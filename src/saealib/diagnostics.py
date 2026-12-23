@@ -398,6 +398,16 @@ DIAGNOSTIC_CODES.register(
     ),
 )
 DIAGNOSTIC_CODES.register(
+    "aggregator_change_with_evaluation",
+    VocabularyDescriptor(
+        name="aggregator_change_with_evaluation",
+        description=(
+            "A commit point cannot change the violation aggregator and run a "
+            "transition that requests evaluations together."
+        ),
+    ),
+)
+DIAGNOSTIC_CODES.register(
     "repair_requires_vector_space",
     VocabularyDescriptor(
         name="repair_requires_vector_space",

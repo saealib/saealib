@@ -41,6 +41,8 @@ _PSO_ATTRS = [
     PopulationAttribute(name="pbest_f", dtype=np.float64, shape=(1,), default=np.nan),
     PopulationAttribute(name="pbest_cv", dtype=np.float64, shape=(), default=np.nan),
     PopulationAttribute(name="pbest_g", dtype=np.float64, shape=(0,), default=np.nan),
+    PopulationAttribute(name="objective_source", dtype=np.uint8, shape=(), default=0),
+    PopulationAttribute(name="pbest_source", dtype=np.uint8, shape=(), default=255),
 ]
 
 
@@ -159,6 +161,8 @@ def _make_offspring(
             "pbest_f": pbest_f,
             "pbest_cv": pbest_cv,
             "pbest_g": pbest_g,
+            "pbest_source": ctx.population.get_array("pbest_source").copy(),
+            "objective_source": np.zeros(N_POP, dtype=np.uint8),
         }
     )
     return offspring
@@ -170,10 +174,10 @@ def _make_offspring(
 
 
 class TestPSORequiredAttrs:
-    def test_returns_five_attrs(self):
+    def test_returns_six_attrs(self):
         pso = PSO()
         attrs = pso.get_required_attrs(_make_problem())
-        assert len(attrs) == 5
+        assert len(attrs) == 6
 
     def test_attr_names(self):
         pso = PSO()
@@ -185,6 +189,7 @@ class TestPSORequiredAttrs:
             "pbest_f",
             "pbest_cv",
             "pbest_g",
+            "pbest_source",
         }
 
     def test_velocity_shape_and_default(self):
@@ -286,6 +291,28 @@ class TestPSOPbestInit:
         pbest_f_before = ctx.population.get_array("pbest_f").copy()
         cand = _ask(pso, ctx)
         np.testing.assert_array_equal(cand.get_array("pbest_f"), pbest_f_before)
+
+    def test_pbest_records_objective_source(self):
+        pso = PSO()
+        ctx = _make_pso_ctx(init_pbest=False)
+        sources = np.array([0, 1, 1, 0, 1, 0, 1, 0], dtype=np.uint8)
+        ctx.population.update_array("objective_source", sources)
+        cand = _ask(pso, ctx)
+        np.testing.assert_array_equal(cand.get_array("pbest_source"), sources)
+        offspring = _make_offspring(
+            ctx,
+            f_new=np.zeros((N_POP, 1)),
+            pbest_f=cand.get_array("pbest_f").copy(),
+        ).extract(np.arange(N_POP, dtype=np.intp))
+        offspring.update_array("objective_source", np.full(N_POP, 255, dtype=np.uint8))
+        offspring.update_array("pbest_source", cand.get_array("pbest_source"))
+        ctx.population.clear()
+        ctx.population._extend_internal(cand, preserve_ids=True)
+        _tell(pso, ctx, offspring)
+        np.testing.assert_array_equal(
+            ctx.population.get_array("pbest_source"),
+            np.full(N_POP, 255, dtype=np.uint8),
+        )
 
 
 # ---------------------------------------------------------------------------

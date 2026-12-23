@@ -413,7 +413,9 @@ def _constructor_spec(
             if other is parameter or other.kind is other.VAR_KEYWORD:
                 continue
             other_value, _ = parameter_value(other)
-            if policy is not None and policy.skip_parameter(other.name, other_value):
+            if policy is not None and policy.skip_parameter(
+                other.name, other_value, obj
+            ):
                 continue
             if other_value is _MISSING and other.default is not other.empty:
                 continue
@@ -459,7 +461,7 @@ def _constructor_spec(
         for parameter in parameters:
             name = parameter.name
             value, reserved = parameter_value(parameter)
-            if policy is not None and policy.skip_parameter(name, value):
+            if policy is not None and policy.skip_parameter(name, value, obj):
                 continue
             if parameter.kind is parameter.VAR_KEYWORD:
                 if value is _MISSING:
@@ -471,7 +473,9 @@ def _constructor_spec(
                         "parameter is not a mapping."
                     )
                 for key, item in value.items():
-                    if policy is not None and policy.skip_parameter(str(key), item):
+                    if policy is not None and policy.skip_parameter(
+                        str(key), item, obj
+                    ):
                         continue
                     if key in params:
                         raise ValidationError(
@@ -721,23 +725,39 @@ def to_spec(obj: Any) -> Any:
     return _to_spec(obj, (), set(), {}, "value")
 
 
+def _spec_keeps_direction(spec: Any) -> bool:
+    """Return whether a component spec resolves to a comparator."""
+    if not _is_spec(spec):
+        return False
+    try:
+        target = get(spec["type"])
+    except Exception:
+        return False
+    from saealib.comparators import Comparator
+
+    return isinstance(target, type) and issubclass(target, Comparator)
+
+
 def _strip_params(spec: Any, *names: str) -> Any:
     """Return a copy of ``spec`` with the given param names removed recursively.
 
     Non-spec values (including lists of specs, encountered while descending
     into ``params``) pass through structurally. ``spec`` itself is not
-    mutated.
+    mutated. A comparator's ``direction`` is kept.
     """
     if isinstance(spec, list):
         return [_strip_params(v, *names) for v in spec]
     if not _is_spec(spec):
         return spec
+    keep_direction = _spec_keeps_direction(spec)
     params = spec.get("params", {})
     if isinstance(params, list):
         new_params: Any = [_strip_params(v, *names) for v in params]
     else:
         new_params = {
-            k: _strip_params(v, *names) for k, v in params.items() if k not in names
+            k: _strip_params(v, *names)
+            for k, v in params.items()
+            if k not in names or (k == "direction" and keep_direction)
         }
     return {**spec, "params": new_params}
 

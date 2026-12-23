@@ -323,3 +323,12 @@ class TestMixedConstraints:
         assert sum(
             c.violation_from_value(v) for c, v in zip(constraints, g)
         ) == pytest.approx(0.0)
+
+
+def test_exponential_epsilon_schedule_decays() -> None:
+    from saealib.problem.constraint import exponential_epsilon_schedule
+
+    schedule = exponential_epsilon_schedule(eps0=2.0, decay=0.5)
+    assert schedule(0) == pytest.approx(2.0)
+    assert schedule(1) == pytest.approx(1.0)
+    assert schedule(2) == pytest.approx(0.5)

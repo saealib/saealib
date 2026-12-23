@@ -23,7 +23,8 @@ An evaluator returns raw `f` and `g`, and the runtime computes `cv` in one place
 ## Violation aggregation
 
 The aggregate `cv` has one job: ordering infeasible solutions against each other.
-Its contract is `cv == 0` if and only if every per-constraint violation is zero, plus monotonicity.
+The default sum satisfies `cv == 0` if and only if every per-constraint violation is zero, plus monotonicity.
+A custom aggregator can depart from that equivalence: the epsilon aggregation below returns `|h|` even inside an equality constraint's tolerance, so a reported-feasible row can have `cv > 0`; search uses that `cv`, while reported feasibility still comes from the constraint definitions.
 
 Pass an aggregation function or a `ViolationAggregator` to `Optimizer(problem, violation_aggregator=...)`, `minimize(..., violation_aggregator=...)`, `maximize(..., violation_aggregator=...)`, or a preset.
 The default is `ViolationAggregator()`, which sums the per-constraint violations.
@@ -97,7 +98,7 @@ When results of several islands are merged, their `cv` values are kept if every 
 ### The former epsilon aggregation
 
 The former `EpsilonConstraintHandler` aggregation (`|h(x)|` for equalities and `max(0, g(x) - threshold) ** 2` for inequalities, following {cite}`mezuramontes2011epsilon`) is a function of raw `g`.
-Because `violations` already applies the equality tolerance, an equality inside its feasible band would report zero there; read raw `g` instead of changing the constraint's tolerance, or you would change which solutions are reported as feasible.
+Because `violations` already applies the equality tolerance, an equality inside its feasible band has violation zero there, while this example returns `abs(h)` (for example `0.05` for an equality value `0.05` with tolerance `0.1`); read raw `g` instead of changing the constraint's tolerance, or you would change which solutions are reported as feasible.
 
 ```python
 import numpy as np
@@ -339,6 +340,5 @@ finally:
 - {py:class}`saealib.GradientRepair`
 - {py:class}`saealib.InequalityConstraint`
 - {py:class}`saealib.EqualityConstraint`
-- {py:func}`saealib.problem.constraint.sum_violation`
 - {py:func}`saealib.linear_epsilon_schedule`
 - {py:func}`saealib.exponential_epsilon_schedule`

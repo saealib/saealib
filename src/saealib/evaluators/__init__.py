@@ -138,10 +138,8 @@ def _row_nan_error(
     candidate_id: int,
     f: Any,
     g: Any,
-    cv: Any = None,
 ) -> ValueError | None:
     """Return the failure a row with a NaN channel reports, or None."""
-    del cv
     for label, values in (("constraint", g), ("objective", f)):
         for index, value in enumerate(
             np.atleast_1d(np.asarray(values, dtype=np.float64))
@@ -224,9 +222,8 @@ class EvaluationLimits:
     with their candidate IDs, and only the remaining rows are retried and
     charged again. With ``on_failure="raise"`` and ``retry_limit=0`` evaluation
     stops at the first failing row; with ``on_failure="skip"`` or retries the
-    later rows of the submission still run. A NaN objective, raw constraint
-    value or constraint violation fails its row; positive and negative
-    infinity stay valid values.
+    later rows of the submission still run. A NaN objective or raw constraint
+    value fails its row; positive and negative infinity stay valid values.
 
     Attributes
     ----------

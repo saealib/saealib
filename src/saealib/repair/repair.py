@@ -127,11 +127,33 @@ class BoundReflect(Repair):
         values = np.asarray(x, dtype=float)
         low = np.asarray(lb, dtype=float)
         high = np.asarray(ub, dtype=float)
-        span = high - low
-        with np.errstate(divide="ignore", invalid="ignore"):
-            folded = np.mod(values - low, 2.0 * span)
-            reflected = low + np.where(folded <= span, folded, 2.0 * span - folded)
-        return np.where(span > 0.0, reflected, low)
+        low_b, high_b = np.broadcast_arrays(low, high)
+        low_b = np.broadcast_to(low_b, values.shape)
+        high_b = np.broadcast_to(high_b, values.shape)
+        inside = (values >= low_b) & (values <= high_b)
+        result = np.array(values, dtype=float, copy=True)
+        if inside.all():
+            return result
+        finite_both = np.isfinite(low_b) & np.isfinite(high_b)
+        only_high = np.isneginf(low_b) & np.isfinite(high_b)
+        only_low = np.isfinite(low_b) & np.isposinf(high_b)
+        both_infinite = np.isneginf(low_b) & np.isposinf(high_b)
+        out = ~inside
+        span = high_b - low_b
+        with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+            folded = np.mod(values - low_b, 2.0 * span)
+            reflected = low_b + np.where(folded <= span, folded, 2.0 * span - folded)
+        choose_finite = out & finite_both & (span > 0.0)
+        choose_equal = out & finite_both & (span == 0.0)
+        result[choose_finite] = reflected[choose_finite]
+        result[choose_equal] = low_b[choose_equal]
+        choose_high = out & only_high
+        result[choose_high] = (2.0 * high_b - values)[choose_high]
+        choose_low = out & only_low
+        result[choose_low] = (2.0 * low_b - values)[choose_low]
+        choose_inf = out & both_infinite
+        result[choose_inf] = values[choose_inf]
+        return result
 
 
 @register()
@@ -168,9 +190,20 @@ class BoundReinit(Repair):
         values = np.asarray(x, dtype=float)
         low = np.asarray(lb, dtype=float)
         high = np.asarray(ub, dtype=float)
-        draws = self._generator().uniform(low, high, size=values.shape)
-        outside = (values < low) | (values > high)
-        return np.where(outside, draws, values)
+        low_b = np.broadcast_to(low, values.shape)
+        high_b = np.broadcast_to(high, values.shape)
+        outside = (values < low_b) | (values > high_b)
+        result = np.array(values, dtype=float, copy=True)
+        if not outside.any():
+            return result
+        if (np.isinf(low_b) | np.isinf(high_b))[outside].any():
+            raise ValidationError(
+                "BoundReinit cannot draw an out-of-bounds value into an infinite "
+                "bound; use finite bounds or BoundReflect"
+            )
+        draws = self._generator().uniform(low_b[outside], high_b[outside])
+        result[outside] = draws
+        return result
 
 
 def _numerical_gradient(constraint: Any, x: np.ndarray, value: float) -> np.ndarray:

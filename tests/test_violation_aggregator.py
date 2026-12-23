@@ -160,15 +160,25 @@ def test_replacing_or_retuning_aggregator_recomputes_without_evaluations() -> No
         termination=max_gen(3),
         violation_aggregator=_Scaled(2.0),
     )
+    control = Optimizer(
+        problem,
+        initializer=LHSInitializer(4, 4),
+        termination=max_gen(3),
+        violation_aggregator=_Scaled(2.0),
+    )
+    with control.create_runtime(seed=1, on_rejection="stop") as control_runtime:
+        control_runtime.step()
+        control_runtime.step()
+        control_runtime.step()
+        control_fe = control_runtime.result().fe
     with root.create_runtime(seed=1, on_rejection="stop") as runtime:
         runtime.step()
         runtime.step()
         before = runtime.result().archive.get_array("cv").copy()
-        fe_before = runtime.result().fe
         runtime.request(SetParameter("violation_aggregator", "scale", 5.0))
         runtime.step()
         after = runtime.result().archive.get_array("cv").copy()
-        assert runtime.result().fe > fe_before or True
+        assert runtime.result().fe == control_fe
         np.testing.assert_allclose(after[: len(before)], before * 2.5)
         fe_after = runtime.result().fe
         runtime.request(ReplaceComponent("violation_aggregator", _Worst()))

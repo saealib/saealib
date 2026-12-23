@@ -1306,9 +1306,9 @@ class SPEA2Comparator(Comparator):
     """Comparator implementing SPEA2 fitness-based ranking (Zitzler et al., 2001).
 
     SPEA2 fitness ``F(i) = R(i) + D(i)`` is computed over the **entire feasible
-    set** and used as the ranking criterion — lower is better.  Because the
-    fitness depends on the whole population, pairwise comparison of two isolated
-    points is undefined.
+    set** and used as the ranking criterion — lower is better.  The fitness
+    depends on the group it is computed for, so :meth:`compare` uses the group
+    passed to it.
 
     Ordering rules:
 
@@ -1325,11 +1325,11 @@ class SPEA2Comparator(Comparator):
       ascending constraint violation (Deb 2000 feasibility rule).
 
     .. note::
-        ``compare()`` raises :exc:`NotImplementedError` because SPEA2 fitness is
-        population-relative.  Components that require pairwise comparison (e.g.
-        PSO pbest update, ``PairwiseComparisonSet``) should use a
-        :class:`ParetoComparator` instead.  Tournament selection should call
-        ``compare_population()``, which IS defined and safe to use.
+        ``compare(group, idx_a, idx_b)`` computes fitness over the one-tier
+        ``group`` passed to it, so it is defined for every group.  Pairwise
+        training data compares same-tier rows as a two-row group; PSO compares
+        new rows followed by personal bests as one group and uses
+        ``compare_population()``.
 
     Parameters
     ----------
@@ -1352,7 +1352,6 @@ class SPEA2Comparator(Comparator):
     Mechanics and Engineering, 186(2-4), 311-338.
     """
 
-    is_population_relative: bool = True
     accepts_extra_values = True
 
     def __init__(
@@ -1576,13 +1575,11 @@ class HypervolumeComparator(ParetoComparator):
         populations or many objectives this becomes expensive.
 
     .. note::
-        ``compare()`` raises :exc:`NotImplementedError` because the
-        hypervolume contribution of a point depends on the other points in
-        the population (it is population-relative).  Components that require
-        pairwise comparison (e.g. PSO pbest update,
-        ``PairwiseComparisonSet``) should use a :class:`ParetoComparator`
-        instead.  Tournament selection should call ``compare_population()``,
-        which IS defined and safe to use.
+        ``compare(group, idx_a, idx_b)`` computes contributions over the
+        one-tier ``group`` passed to it, so it is defined for every group.
+        Pairwise training data compares same-tier rows as a two-row group; PSO
+        compares new rows followed by personal bests as one group and uses
+        ``compare_population()``.
 
     .. note::
         **Deferred gap.** Beume et al. (2007) explicitly special-cases
@@ -1635,7 +1632,6 @@ class HypervolumeComparator(ParetoComparator):
     Mechanics and Engineering*, 186(2-4), 311-338.
     """
 
-    is_population_relative: bool = True
     accepts_extra_values = False
 
     def __init__(

@@ -1057,7 +1057,7 @@ def test_reference_row_comes_from_ref_source_best() -> None:
     population._extend_internal(
         {
             "x": np.array([[2.0], [3.0]]),
-            "f": np.array([[0.3, 0.3], [0.5, 0.5]]),
+            "f": np.array([[0.5, 0.5], [0.3, 0.3]]),
             "g": np.zeros((2, 0)),
             "cv": np.zeros(2),
         },

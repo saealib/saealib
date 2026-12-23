@@ -96,7 +96,7 @@ direction、目的ごとの重み、参照点がProblemの目的数と一致し�
 ### 個体群相対的なComparator
 
 `SPEA2Comparator`と`HypervolumeComparator`は段のgroup全体から順序を計算するため、`order(group)`と`compare(group, idx_a, idx_b)`は渡されたgroupを使います。
-2つの孤立した目的値/CVタプルだけを比べる関数はAPIにありません。2点比較が必要な利用者は行を1つの集団に入れて`compare_population()`を呼びます。PSOは新しい粒子の行に続けて各粒子のpbestを並べ、`PairwiseComparisonSet`は元の行そのものを比較し、`ReferencePointComparisonSet`は元の行に続けて参照行を並べるため、規則は集合ごとに1回だけ適用されます。
+2つの孤立した目的値/CVタプルだけを比べる関数はAPIにありません。2点比較が必要な利用者は行を1つの集団に入れて`compare_population()`を呼びます。PSOは新しい粒子の行に続けて各粒子のpbestを並べ、`PairwiseComparisonSet`は元の行に規則を1回適用して同じ段の組を2行だけの集団で比較し、`ReferencePointComparisonSet`は`sort_population(ref_source)[0]`を参照行に選び、アーカイブの行とその参照行に規則を1回適用してラベル付けします。
 
 `SPEA2Comparator`は前述の`get_required_attrs`/`prepare_population`の組を使います。`get_required_attrs`が永続的な`spea2_fitness`属性を宣言し、`prepare_population`が各段の比較値から$S(i)$/$R(i)$/$D(i)$/$F(i)$を計算してそこに書き込み、ランキングを有効なまま保ちます。
 環境選択（`rank_population`を呼ぶ`TruncationSelection`）は、統合したプール全体に対して適応度を新しく再計算します。打ち切りを生き残った行はその適応度を保持するため、次世代の交配選択における`compare_population()`呼び出しは永続化された値を再利用します。

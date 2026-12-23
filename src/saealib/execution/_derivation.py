@@ -8,6 +8,12 @@ from typing import Any
 import numpy as np
 
 from saealib.exceptions import ValidationError
+from saealib.problem.constraint import (
+    ViolationAggregator,
+    _constraint_matrix,
+    _FunctionViolationAggregator,
+    violation_amounts,
+)
 
 
 def _aggregator_name(aggregator: Any) -> str:
@@ -17,49 +23,6 @@ def _aggregator_name(aggregator: Any) -> str:
     if aggregator is None:
         return "ViolationAggregator"
     return type(aggregator).__name__
-
-
-def _violation_matrix(g: Any, width: int) -> np.ndarray:
-    try:
-        values = np.asarray(g, dtype=float)
-    except (TypeError, ValueError) as error:
-        raise ValidationError("constraint values must be numeric") from error
-    if values.ndim == 1:
-        values = values[np.newaxis, :]
-    if values.ndim != 2:
-        raise ValidationError("constraint values must have shape (rows, constraints)")
-    if values.shape[1] != width:
-        raise ValidationError(
-            f"constraint values have {values.shape[1]} column(s); the problem has "
-            f"{width} constraint(s)"
-        )
-    return values
-
-
-def violation_amounts(constraints: Sequence[Any], g: Any) -> np.ndarray:
-    """Return the per-constraint violation amount for every row of ``g``."""
-    from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
-
-    values = _violation_matrix(g, len(constraints))
-    n_rows = values.shape[0]
-    out = np.zeros((n_rows, len(constraints)), dtype=float)
-    for column, constraint in enumerate(constraints):
-        column_values = values[:, column]
-        violation = type(constraint).violation_from_value
-        if violation is EqualityConstraint.violation_from_value:
-            out[:, column] = np.maximum(
-                0.0, np.abs(column_values) - float(constraint.tolerance)
-            )
-        elif violation is InequalityConstraint.violation_from_value:
-            out[:, column] = np.maximum(
-                0.0, column_values - float(constraint.threshold)
-            )
-        else:
-            for row in range(n_rows):
-                out[row, column] = float(
-                    constraint.violation_from_value(float(column_values[row]))
-                )
-    return out
 
 
 def _readonly_array(value: Any) -> Any:
@@ -87,11 +50,6 @@ def aggregate_violations(
     x: Any,
 ) -> np.ndarray:
     """Return one validated aggregate violation per row."""
-    from saealib.problem.constraint import (
-        ViolationAggregator,
-        _FunctionViolationAggregator,
-    )
-
     if aggregator is not None and not isinstance(aggregator, ViolationAggregator):
         if callable(aggregator):
             aggregator = _FunctionViolationAggregator(aggregator)
@@ -100,7 +58,7 @@ def aggregate_violations(
                 "violation_aggregator must be a ViolationAggregator or callable, "
                 f"not {type(aggregator).__name__}"
             )
-    g_values = _violation_matrix(g, len(constraints))
+    g_values = _constraint_matrix(g, len(constraints))
     violations = violation_amounts(constraints, g_values)
     name = _aggregator_name(aggregator)
     try:

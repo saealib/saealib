@@ -1219,3 +1219,17 @@ def test_save_preset_round_trips_a_custom_strategy_with_algorithm(
         )
     finally:
         runtime.close()
+
+
+def test_islands_preset_keeps_comparator_direction(tmp_path: Path) -> None:
+    problem = _problem()
+    island = driving.Optimizer(
+        problem,
+        strategy=DirectStrategy(),
+        comparator=SingleObjectiveComparator(direction=1.0),
+        termination=max_gen(3),
+    )
+    root = Islands([island], problem=problem, migration_interval=0)
+    path = save_preset(root, tmp_path / "islands.yaml")
+    reloaded = load_preset(path)
+    assert reloaded["optimizer"].islands[0].comparator.direction.tolist() == [1.0]

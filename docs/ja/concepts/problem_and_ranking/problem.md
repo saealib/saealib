@@ -47,7 +47,7 @@ Problem(
 | `comparator=` | `Optimizer(problem, comparator=...)`、または`minimize(..., comparator=...)` / `maximize(..., comparator=...)` |
 | `handler=` | `Optimizer(problem, repair=..., violation_aggregator=..., comparator=...)`。移動する緩和には`EpsilonSchedule`を`Runtime.add_controller()`で登録する |
 | `cv_aggregator=` | `Optimizer(problem, violation_aggregator=...)` |
-| `eps_cv=` | `Optimizer(problem, comparator=...)`に渡す比較器の規則の`FeasibilityFirst(eps_cv=...)`、または`EpsilonSchedule` |
+| `eps_cv=` | `Optimizer(problem, comparator=...)`に渡す比較器の規則の`FeasibilityFirst(eps_cv=...)`、または`EpsilonSchedule`を`Runtime.add_controller()`で登録する |
 | `eps_obj=` | `Optimizer(problem, comparator=...)`に渡す比較器の`eps_obj=...` |
 
 ## 生の評価と実行可能性
@@ -92,7 +92,7 @@ Problem(
 各参照は代入と削除を拒否しつつ、通常の公開メソッドとメンバー（値、違反量、勾配、独自の制約メンバー）および`isinstance`判定用のラップした制約クラスを公開します。これには独自の違反集約とpymooアダプターでの`EqualityConstraint`の判別も含まれます。参照のコピーとディープコピーは参照自身を返すため、参照を属性に保持するコンポーネントも`branch()`でコピーできます。`__call__`のような特殊メソッド、2度の読み取り同士の等価判定、pickle化には対応しません。
 `evaluate_constraints`、`space`、`source`、`derive`は従来どおり動作し、`source`と派生問題は通常の`Problem`値です。
 
-保護しないもの：利用者が保持する`Problem`、`source`と派生問題、ユーザーメソッド内の間接評価、およびcomparator、repair、violation aggregator、spaceのようなその他の属性は、ビューを通じてライブオブジェクトとして読まれます。
+保護しないもの：利用者が保持する`Problem`、`source`と派生問題、ユーザーメソッド内の間接評価、および`space`のようなその他の属性は、ビューを通じてライブオブジェクトとして読まれます。
 実行に計上する必要のある評価は、実行の評価器または上記の計上される`solve`経路を通してください。
 
 ## 不変条件

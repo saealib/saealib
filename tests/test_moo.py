@@ -2171,12 +2171,6 @@ class TestSPEA2Comparator:
     # -----------------------------------------------------------------------
     # 2. Class marker
     # -----------------------------------------------------------------------
-    def test_is_population_relative_marker(self) -> None:
-        """SPEA2Comparator.is_population_relative is True."""
-        from saealib.comparators import SPEA2Comparator
-
-        assert SPEA2Comparator.is_population_relative is True
-
     # -----------------------------------------------------------------------
     # 2. compare() raises NotImplementedError
     # -----------------------------------------------------------------------
@@ -2575,12 +2569,6 @@ class TestHypervolumeComparator:
     # -----------------------------------------------------------------------
     # 1. Class marker
     # -----------------------------------------------------------------------
-    def test_is_population_relative_marker(self) -> None:
-        """HypervolumeComparator.is_population_relative is True."""
-        from saealib.comparators import HypervolumeComparator
-
-        assert HypervolumeComparator.is_population_relative is True
-
     # -----------------------------------------------------------------------
     # 2. compare() raises NotImplementedError
     # -----------------------------------------------------------------------

@@ -4,7 +4,6 @@ from saealib.problem.constraint import (
     ViolationAggregator,
     exponential_epsilon_schedule,
     linear_epsilon_schedule,
-    sum_violation,
 )
 from saealib.problem.problem import Problem
 from saealib.problem.pymoo_problem import PymooProblem
@@ -19,5 +18,4 @@ __all__ = [
     "ViolationAggregator",
     "exponential_epsilon_schedule",
     "linear_epsilon_schedule",
-    "sum_violation",
 ]

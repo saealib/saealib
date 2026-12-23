@@ -171,3 +171,147 @@ def test_non_vector_space_refuses_repair_at_preparation() -> None:
     ]
     assert len(repair_messages) == 1
     assert "repair= requires a vector space" in repair_messages[0].message
+
+
+def test_bound_reflect_keeps_in_bounds_values_bit_for_bit() -> None:
+    part = BoundReflect()
+    values = np.array([-0.0, 0.0, 0.1, 0.3, -0.7, 1.5, -2.0, 2.0])
+    result = part.repair(
+        values,
+        constraints=(),
+        lb=np.full(len(values), -2.0),
+        ub=np.full(len(values), 2.0),
+    )
+    assert result.tobytes() == values.tobytes()
+
+
+def test_bound_reflect_uses_the_finite_bound_when_the_other_is_infinite() -> None:
+    part = BoundReflect()
+    result = part.repair(
+        np.array([3.0, 1.0, 5.0]),
+        constraints=(),
+        lb=np.array([-np.inf, -np.inf, -np.inf]),
+        ub=np.array([2.0, 2.0, 2.0]),
+    )
+    np.testing.assert_array_equal(result, [1.0, 1.0, -1.0])
+    result = part.repair(
+        np.array([-3.0, -1.0]),
+        constraints=(),
+        lb=np.array([0.0, 0.0]),
+        ub=np.array([np.inf, np.inf]),
+    )
+    np.testing.assert_array_equal(result, [3.0, 1.0])
+
+
+def test_bound_reinit_infinite_bounds_pass_in_bounds_and_refuse_outside() -> None:
+    part = BoundReinit()
+    values = np.array([1.0, 2.0])
+    result = part.repair(
+        values,
+        constraints=(),
+        lb=np.array([0.0, -np.inf]),
+        ub=np.array([np.inf, 3.0]),
+    )
+    np.testing.assert_array_equal(result, values)
+    assert result.tobytes() == values.tobytes()
+    with pytest.raises(ValidationError, match=r"BoundReinit.*infinite"):
+        part.repair(
+            np.array([-1.0, 2.0]),
+            constraints=(),
+            lb=np.array([0.0, -np.inf]),
+            ub=np.array([np.inf, 3.0]),
+        )
+
+
+class _LinearInequality(InequalityConstraint):
+    def __init__(self, index: int, threshold: float) -> None:
+        super().__init__(lambda x: float(x[index]), threshold=threshold)
+        self.index = index
+        self.gradient_calls = 0
+
+    def gradient(self, x: np.ndarray) -> np.ndarray:
+        del x
+        self.gradient_calls += 1
+        result = np.zeros(2)
+        result[self.index] = 1.0
+        return result
+
+
+def test_gradient_repair_uses_the_analytical_gradient() -> None:
+    constraint = _LinearInequality(0, 0.5)
+    repaired = GradientRepair().repair(
+        np.array([0.8, 0.3]),
+        constraints=[constraint],
+        lb=np.zeros(2),
+        ub=np.ones(2),
+    )
+    assert constraint.gradient_calls > 0
+    assert repaired[0] == pytest.approx(0.5)
+
+
+def test_gradient_repair_runs_more_than_one_iteration() -> None:
+    def circle():
+        return EqualityConstraint(
+            lambda x: float(x[0] ** 2 + x[1] ** 2) - 1.0, tolerance=0.0
+        )
+
+    one_constraint = circle()
+    two_constraint = circle()
+    x = np.array([0.9, 0.9])
+    one = GradientRepair(max_iter=1, epsilon=0.0).repair(
+        x, constraints=[one_constraint], lb=np.zeros(2), ub=np.ones(2)
+    )
+    two = GradientRepair(max_iter=2, epsilon=0.0).repair(
+        x, constraints=[two_constraint], lb=np.zeros(2), ub=np.ones(2)
+    )
+    assert abs(two_constraint.evaluate(two)) < abs(one_constraint.evaluate(one))
+
+
+def test_gradient_repair_stops_on_epsilon() -> None:
+    def circle():
+        return EqualityConstraint(
+            lambda x: float(x[0] ** 2 + x[1] ** 2) - 1.0, tolerance=0.0
+        )
+
+    x = np.array([0.9, 0.9])
+    one = GradientRepair(max_iter=1, epsilon=0.0).repair(
+        x, constraints=[circle()], lb=np.zeros(2), ub=np.ones(2)
+    )
+    stopped = GradientRepair(max_iter=10, epsilon=1e9).repair(
+        x, constraints=[circle()], lb=np.zeros(2), ub=np.ones(2)
+    )
+    np.testing.assert_allclose(stopped, one)
+
+
+def test_gradient_repair_repairs_every_violated_constraint() -> None:
+    first = _LinearInequality(0, 0.5)
+    second = _LinearInequality(1, 0.5)
+    repaired = GradientRepair().repair(
+        np.array([0.8, 0.8]),
+        constraints=[first, second],
+        lb=np.zeros(2),
+        ub=np.ones(2),
+    )
+    np.testing.assert_allclose(repaired, [0.5, 0.5])
+
+
+def test_gradient_repair_uses_inequality_thresholds() -> None:
+    constraint = _LinearInequality(0, 0.5)
+    repaired = GradientRepair().repair(
+        np.array([0.8, 0.3]),
+        constraints=[constraint],
+        lb=np.zeros(2),
+        ub=np.ones(2),
+    )
+    assert constraint.evaluate(repaired) == pytest.approx(0.5)
+
+
+def test_gradient_repair_leaves_equalities_within_tolerance() -> None:
+    constraint = EqualityConstraint(lambda x: float(x[0]), tolerance=0.2)
+    repaired = GradientRepair().repair(
+        np.array([0.1, 0.5]),
+        constraints=[constraint],
+        lb=np.zeros(2),
+        ub=np.ones(2),
+    )
+    np.testing.assert_array_equal(repaired, [0.1, 0.5])

@@ -14,6 +14,7 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
+from saealib.exceptions import ValidationError
 from saealib.registry import register
 
 if TYPE_CHECKING:
@@ -138,38 +139,48 @@ class EqualityConstraint(InequalityConstraint):
         return max(0.0, abs(g) - self.tolerance)
 
 
-def sum_violation(
-    constraints: list[InequalityConstraint],
-    x: np.ndarray,
-    g: np.ndarray,
-) -> float:
-    """
-    Aggregate raw constraint values by summing the per-constraint violations.
+def _constraint_matrix(g: Any, width: int) -> np.ndarray:
+    """Return constraint values as a checked ``(rows, width)`` float matrix."""
+    try:
+        values = np.asarray(g, dtype=float)
+    except (TypeError, ValueError) as error:
+        raise ValidationError("constraint values must be numeric") from error
+    if values.ndim == 1:
+        values = values[np.newaxis, :]
+    if values.ndim != 2:
+        raise ValidationError("constraint values must have shape (rows, constraints)")
+    if values.shape[1] != width:
+        raise ValidationError(
+            f"constraint values have {values.shape[1]} column(s); the problem has "
+            f"{width} constraint(s)"
+        )
+    return values
 
-    Each constraint maps its own raw value through
-    :meth:`InequalityConstraint.violation_from_value`, so inequality
-    (``max(0, g - threshold)``) and equality (``max(0, |h| - tolerance)``)
-    constraints combine freely. The result is zero exactly when every
-    per-constraint violation is zero.
 
-    Parameters
-    ----------
-    constraints : list[InequalityConstraint]
-        The problem's constraints, aligned with ``g``.
-    x : np.ndarray
-        The evaluated design vector. shape = (dim, )
-    g : np.ndarray
-        Raw constraint values g(x). shape = (n_constraints, )
-
-    Returns
-    -------
-    float
-        Sum of the per-constraint violations; ``0.0`` means feasible.
-    """
-    cv = 0.0
-    for gi, c in zip(g, constraints):
-        cv += c.violation_from_value(float(gi))
-    return cv
+def violation_amounts(
+    constraints: Sequence[InequalityConstraint],
+    g: Any,
+) -> np.ndarray:
+    """Return the per-constraint violation amount for every row of ``g``."""
+    values = _constraint_matrix(g, len(constraints))
+    out = np.zeros((values.shape[0], len(constraints)), dtype=float)
+    for column, constraint in enumerate(constraints):
+        column_values = values[:, column]
+        violation = constraint.__class__.violation_from_value
+        if violation is EqualityConstraint.violation_from_value:
+            out[:, column] = np.maximum(
+                0.0, np.abs(column_values) - float(constraint.tolerance)
+            )
+        elif violation is InequalityConstraint.violation_from_value:
+            out[:, column] = np.maximum(
+                0.0, column_values - float(constraint.threshold)
+            )
+        else:
+            for row in range(values.shape[0]):
+                out[row, column] = float(
+                    constraint.violation_from_value(float(column_values[row]))
+                )
+    return out
 
 
 def _feasible_mask(
@@ -197,30 +208,8 @@ def _feasible_mask(
     np.ndarray
         Boolean mask of feasible rows. shape = (n_rows, )
     """
-    values = np.asarray(g, dtype=float)
-    if values.ndim == 1:
-        values = values[np.newaxis, :]
-    feasible = np.ones(values.shape[0], dtype=bool)
-    for column, constraint in enumerate(constraints):
-        if column >= values.shape[1]:
-            break
-        column_values = values[:, column]
-        violation = constraint.__class__.violation_from_value
-        if violation is EqualityConstraint.violation_from_value:
-            violations = np.maximum(
-                0.0, np.abs(column_values) - float(constraint.tolerance)
-            )
-            feasible &= ~(violations > 0.0)
-        elif violation is InequalityConstraint.violation_from_value:
-            violations = np.maximum(0.0, column_values - float(constraint.threshold))
-            feasible &= ~(violations > 0.0)
-        else:
-            for row in range(values.shape[0]):
-                if not feasible[row]:
-                    continue
-                if constraint.violation_from_value(float(column_values[row])) != 0.0:
-                    feasible[row] = False
-    return feasible
+    amounts = violation_amounts(constraints, g)
+    return ~np.any(amounts > 0.0, axis=1)
 
 
 def _feasible_rows(

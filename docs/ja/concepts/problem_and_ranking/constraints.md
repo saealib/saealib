@@ -23,7 +23,8 @@ Historyの`summary`にある`feasible_ratio`と`min_cv`は、`state.population`�
 ## 違反の集約
 
 集約値`cv`の役割は、実行不可能な解どうしを順位付けることだけです。
-契約は「すべての違反が0のとき、かつそのときに限り`cv == 0`」と単調性です。
+既定の合計は「すべての制約ごとの違反が0のとき、かつそのときに限り`cv == 0`」と単調性を満たします。
+独自の集約はこの同値性から離れられます。下のepsilon集約は等式制約の許容幅の内側でも`|h|`を返すため、報告上は実行可能な行の`cv`が正になります。探索はその`cv`を使いますが、報告される実行可能性は制約定義で決まります。
 
 集約関数または`ViolationAggregator`を`Optimizer(problem, violation_aggregator=...)`、`minimize(..., violation_aggregator=...)`、`maximize(..., violation_aggregator=...)`、またはpresetに渡します。
 既定は制約ごとの違反量を合計する`ViolationAggregator()`です。
@@ -97,7 +98,7 @@ pymooやDEAPの実行中は、制約規則の変更と同じ理由で集約の�
 ### 以前のepsilon集約
 
 以前の`EpsilonConstraintHandler`の集約（等式は`|h(x)|`、不等式は`max(0, g(x) - threshold) ** 2`、{cite}`mezuramontes2011epsilon`）は、生の`g`を読む関数として表せます。
-`violations`は等式の許容幅を反映済みなので許容幅の内側では0になります。等式の許容幅を0に変えるのではなく生の`g`を読んでください。許容幅を0にすると報告される実行可能性が変わるためです。
+`violations`は等式の許容幅を反映済みなので、許容幅の内側では違反量が0になります。一方この例は`abs(h)`を返します（許容幅0.1で等式値0.05なら0.05）。等式の許容幅を0に変えるのではなく生の`g`を読んでください。許容幅を0にすると報告される実行可能性が変わるためです。
 
 ```python
 import numpy as np
@@ -331,6 +332,5 @@ finally:
 - {py:class}`saealib.GradientRepair`
 - {py:class}`saealib.InequalityConstraint`
 - {py:class}`saealib.EqualityConstraint`
-- {py:func}`saealib.problem.constraint.sum_violation`
 - {py:func}`saealib.linear_epsilon_schedule`
 - {py:func}`saealib.exponential_epsilon_schedule`

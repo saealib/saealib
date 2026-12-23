@@ -85,10 +85,14 @@ class _PresetWritePolicy:
 
         return isinstance(value, Comparator)
 
-    def skip_parameter(self, name: str, value: object) -> bool:
+    def skip_parameter(
+        self, name: str, value: object, component: object | None = None
+    ) -> bool:
         """Return whether a constructor parameter is left out of the file."""
         if name == "direction":
-            return not self.keep_direction
+            from saealib.comparators import Comparator
+
+            return not isinstance(component, Comparator)
         return name in _STRIPPED_PARAMS or self._is_problem(value)
 
     def unknown_value(self, value: object, position: Position | None) -> dict[str, str]:
@@ -339,17 +343,12 @@ def _optimizer_params(
             ):
                 params[name] = None
             continue
-        keep_direction = name == "comparator"
-        policy.keep_direction = keep_direction
-        try:
-            spec = _to_spec_with_unknown(
-                value,
-                position=position.child_attribute(name),
-                policy=policy,
-            )
-        finally:
-            policy.keep_direction = False
-        stripped = () if keep_direction else _STRIPPED_PARAMS
+        spec = _to_spec_with_unknown(
+            value,
+            position=position.child_attribute(name),
+            policy=policy,
+        )
+        stripped = () if name == "comparator" else _STRIPPED_PARAMS
         params[name] = _strip_params(spec, *stripped)
     return params
 

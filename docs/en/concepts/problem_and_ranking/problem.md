@@ -66,7 +66,7 @@ Passing one raises `ValidationError` naming its replacement and the call to use:
 | `comparator=` | `Optimizer(problem, comparator=...)`, or `minimize(..., comparator=...)` / `maximize(..., comparator=...)` |
 | `handler=` | `Optimizer(problem, repair=..., violation_aggregator=..., comparator=...)`; register `EpsilonSchedule` with `Runtime.add_controller()` for a moving relaxation |
 | `cv_aggregator=` | `Optimizer(problem, violation_aggregator=...)` |
-| `eps_cv=` | `FeasibilityFirst(eps_cv=...)` on the comparator rule passed to `Optimizer(problem, comparator=...)`, or `EpsilonSchedule` |
+| `eps_cv=` | `FeasibilityFirst(eps_cv=...)` on the comparator rule passed to `Optimizer(problem, comparator=...)`, or register `EpsilonSchedule` with `Runtime.add_controller()` |
 | `eps_obj=` | `eps_obj=...` on the comparator passed to `Optimizer(problem, comparator=...)` |
 
 ## Raw evaluation and feasibility
@@ -114,7 +114,7 @@ Direct objective entry points are refused: accessing `evaluate`, `evaluate_batch
 Each reference refuses assignment and deletion while still exposing ordinary public methods and members (values, violations, gradients, custom constraint members) and the wrapped constraint class for `isinstance` checks, including `EqualityConstraint` discrimination in custom aggregators and the pymoo adapter. Copying or deep-copying a reference returns the reference itself, so a component that stores one can be copied by `branch()`. Special methods such as `__call__`, equality between two reads, and pickling are not supported.
 `evaluate_constraints`, `space`, `source`, and `derive` keep their usual behavior; `source` and derived problems are ordinary `Problem` values.
 
-Not protected: the `Problem` the user holds, `source` and derived problems, indirect evaluation inside user methods, and other attributes such as comparator, repair, violation aggregator, and space, which remain live objects read through the view.
+Not protected: the `Problem` the user holds, `source` and derived problems, indirect evaluation inside user methods, and other live attributes such as `space`.
 Evaluations that must count toward a run should go through the run's evaluator or the counted `solve` route above.
 
 ## Invariants

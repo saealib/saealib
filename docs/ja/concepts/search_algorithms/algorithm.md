@@ -83,7 +83,7 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 `PymooAlgorithm(pymoo_algorithm, *, allow_partial_tell=False)`は、構築済みの[pymoo](https://pymoo.org/)アルゴリズム（例：`NSGA2()`、`DE()`）をラップし、pymooアルゴリズムでsaealibのask-tellループとサロゲート支援戦略を動かせるようにします。
 
 作業用Populationを正本とみなす`GA`/`PSO`と異なり、`PymooAlgorithm`はエンジンモードで動作します。ラップしたpymooアルゴリズムが独自の個体群と内部の生存状態を保持し、各`tell()`の終了時に作業用Populationがそこから更新されます。
-ラップしたエンジンは、比較器の制約規則が返す比較値を`F`として（pymooの最小化方向の符号に変換して）受け取り、制約付き問題では規則の段を単一の不等式チャネル`G`として受け取ります。`H`は空のままです。対応する規則は`FeasibilityFirst`（`eps_cv`を含む）と`Penalty`だけで、それ以外の制約規則は準備時に規則名を示すエラーで拒否されます。実行中の制約規則、その引数、または最適化の違反集約の変更は確定点で拒否されます。ミラーした生存行は受け手の生の`f`、`g`と実行側が導出した`cv`を保ちます。
+ラップしたエンジンは、比較器の制約規則が返す比較値を`F`として（pymooの最小化方向の符号に変換して）受け取り、制約付き問題では規則の段を単一の不等式チャネル`G`として受け取ります。`H`は空のままです。対応する規則は組み込みの`FeasibilityFirst`（`eps_cv`を含む）と`Penalty`の型そのものだけで、派生クラスとそれ以外の制約規則は準備時に規則名を示すエラーで拒否されます。実行中の制約規則、その引数、または最適化の違反集約の変更は確定点で拒否されます。ミラーした生存行は受け手の生の`f`、`g`と実行側が導出した`cv`を保ちます。
 利用前に知っておくべきことは次のとおりです。
 
 - 現在のランタイムは実行の保存と再開に対応しておらず、アダプターも自身の状態をチェックポイント可能でないと宣言します。
@@ -129,7 +129,10 @@ class Requeue(Algorithm):
         return candidates
 
     def tell(self, population, offspring, feedback, *, comparator):
-        return None
+        keep = min(len(population), len(offspring))
+        survivors = offspring.extract(comparator.sort_population(offspring)[:keep])
+        population.clear()
+        population.extend(survivors)
 
 
 problem = Problem(

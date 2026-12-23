@@ -98,7 +98,7 @@ Multi-objective PSO (MOPSO) requires a dedicated subclass that manages a non-dom
 `PymooAlgorithm(pymoo_algorithm, *, allow_partial_tell=False)` wraps an already-constructed [pymoo](https://pymoo.org/) algorithm (e.g. `NSGA2()`, `DE()`) so an existing pymoo algorithm can drive saealib's ask-tell loop and surrogate-assisted strategies unchanged.
 
 Unlike `GA`/`PSO`, which treat the working population as the source of truth, `PymooAlgorithm` runs in engine mode: the wrapped pymoo algorithm owns its own population and internal survival state, and the working population is refreshed from it at the end of every `tell()`.
-The wrapped engine receives the comparator's constraint-rule comparison values as `F` (converted to pymoo's minimization sign) and, for a constrained problem, the rule's tiers as the single inequality channel `G`; `H` stays empty. Only `FeasibilityFirst` (including its `eps_cv`) and `Penalty` are supported; any other constraint rule is refused at preparation with an error naming the rule. Changing the constraint rule, its parameters, or the optimizer's violation aggregator during a run is refused at the commit point. Mirrored survivors keep the receiver's raw `f` and `g` and the runtime-derived `cv` values.
+The wrapped engine receives the comparator's constraint-rule comparison values as `F` (converted to pymoo's minimization sign) and, for a constrained problem, the rule's tiers as the single inequality channel `G`; `H` stays empty. Only the exact built-in `FeasibilityFirst` (including its `eps_cv`) and `Penalty` types are supported; subclasses and any other constraint rule are refused at preparation with an error naming the rule. Changing the constraint rule, its parameters, or the optimizer's violation aggregator during a run is refused at the commit point. Mirrored survivors keep the receiver's raw `f` and `g` and the runtime-derived `cv` values.
 Limits worth knowing before reaching for it:
 
 - Saving and resuming a run is not supported by the current runtime, and the adapter declares its state not checkpointable.
@@ -144,7 +144,10 @@ class Requeue(Algorithm):
         return candidates
 
     def tell(self, population, offspring, feedback, *, comparator):
-        return None
+        keep = min(len(population), len(offspring))
+        survivors = offspring.extract(comparator.sort_population(offspring)[:keep])
+        population.clear()
+        population.extend(survivors)
 
 
 problem = Problem(

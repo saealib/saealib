@@ -270,13 +270,6 @@ class Result:
         minimum = np.flatnonzero(cv == np.min(cv))
         return minimum if len(minimum) else np.arange(len(cv))
 
-    def _criterion_pool(self, criterion: Comparator) -> tuple[np.ndarray, np.ndarray]:
-        ranking = criterion._ranking(self._ranking_archive(), problem=self.problem)
-        tier_array = np.asarray(ranking.tier)
-        minimum = np.min(tier_array)
-        pool = np.flatnonzero(tier_array == minimum)
-        return pool, np.asarray(ranking.values, dtype=float)
-
     def _first_front(
         self,
         criterion: Comparator,

@@ -82,8 +82,6 @@ def _moved_positions(
     c1: float,
     c2: float,
     v_max: float | None,
-    problem: Problem,
-    bounds: tuple[np.ndarray, np.ndarray],
     repair: Any,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return the next velocities of the swarm and its repaired positions.
@@ -96,7 +94,6 @@ def _moved_positions(
     if v_max is not None:
         v_new = np.clip(v_new, -v_max, v_max)
     x_new = x + v_new
-    del bounds, problem
     x_new = repair(x_new)
     return v_new, x_new
 
@@ -283,6 +280,7 @@ class PSO(Algorithm):
     ) -> Population:
         """Return one moved particle per row of the working population."""
         del archive, n_offspring
+        _ = _driver_bounds(self.problem)
         popsize = len(population)
         x = population.get_array("x").copy()
         f = population.get_array("f").copy()
@@ -315,8 +313,6 @@ class PSO(Algorithm):
             c1=self.c1,
             c2=self.c2,
             v_max=self.v_max,
-            problem=self.problem,
-            bounds=_driver_bounds(self.problem).bounds,
             repair=self.repair_candidate,
         )
 

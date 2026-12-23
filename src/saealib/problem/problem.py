@@ -100,33 +100,24 @@ class Problem:
         Hard evaluation budget of this problem.
     """
 
-    _REMOVED_ARGUMENTS: ClassVar[dict[str, tuple[str, str]]] = {
+    _REMOVED_ARGUMENTS: ClassVar[dict[str, str]] = {
         "handler": (
-            "Optimizer(problem, repair=..., violation_aggregator=..., comparator=...)",
             "use Optimizer(problem, repair=..., violation_aggregator=..., "
             "comparator=...) and register EpsilonSchedule with "
-            "Runtime.add_controller() for a moving relaxation",
+            "Runtime.add_controller() for a moving relaxation"
         ),
         "cv_aggregator": (
-            "Optimizer(problem, violation_aggregator=...)",
-            "pass the aggregation function or ViolationAggregator to "
-            "Optimizer(problem, violation_aggregator=...)",
+            "use Optimizer(problem, violation_aggregator=...) with "
+            "fn(violations, x, g) or ViolationAggregator"
         ),
-        "comparator": (
-            "Optimizer(problem, comparator=...)",
-            "pass the comparator to Optimizer(problem, comparator=...)",
-        ),
+        "comparator": "use Optimizer(problem, comparator=...)",
         "eps_cv": (
-            "Optimizer(problem, comparator=...)",
-            "pass eps_cv to the comparator rule, for example "
-            "Optimizer(problem, comparator=SingleObjectiveComparator(..., "
-            "constraint_rule=FeasibilityFirst(eps_cv=...))), or use "
-            "EpsilonSchedule with Runtime.add_controller()",
+            "use FeasibilityFirst(eps_cv=...) in the comparator rule of "
+            "Optimizer(problem, comparator=...), or register EpsilonSchedule "
+            "with Runtime.add_controller()"
         ),
         "eps_obj": (
-            "Optimizer(problem, comparator=...)",
-            "pass eps_obj to the comparator given to "
-            "Optimizer(problem, comparator=...)",
+            "use Optimizer(problem, comparator=...) with eps_obj=... on the comparator"
         ),
     }
 
@@ -193,10 +184,8 @@ class Problem:
                     raise ValidationError(
                         f"Problem() got an unexpected keyword argument {name!r}"
                     )
-                replacement, explanation = entry
                 raise ValidationError(
-                    f"Problem({name}=...) was removed in 0.2.0; use "
-                    f"{replacement} instead ({explanation})."
+                    f"Problem({name}=...) was removed in 0.2.0; {entry}."
                 )
         direction = np.asarray(direction, dtype=float)
         if not np.all(np.abs(direction) == 1):

@@ -111,7 +111,7 @@ The `feasible_ratio` and `min_cv` in History's `summary` are computed only over 
 True evaluation values remain in the archive.
 The default criterion of `result.best()` and `result.front()` uses that decision as well: feasible solutions come first and are then filtered by Pareto dominance.
 When no solution is feasible, the default criterion uses the first row with the minimum `cv` for a single-objective problem, and `result.front()` for a multi-objective problem returns the non-dominated solutions among the rows with the minimum `cv`.
-A supplied criterion ranks every row with the minimum `cv`.
+A supplied criterion keeps its own constraint rule and ranks the rows with the smallest rule tier.
 
 ## Customize violation aggregation and repair
 
@@ -126,7 +126,7 @@ The function is always called with all three arguments `f(violations, x, g)`:
 - `x` holds the solutions of those rows: the population's `x` column for vector genomes, or the genome batch for other representations.
 - `g` holds the raw constraint values, shape `(n_rows, n_constraints)`.
 
-Return one finite value of at least 0 per row.
+Return one non-negative value per row; positive infinity is allowed, while NaN, negative values, and a wrong shape are refused.
 The aggregation contract is `cv == 0` if and only if every violation is zero, and its only role is ordering infeasible solutions.
 
 ```python

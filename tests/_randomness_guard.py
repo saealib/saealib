@@ -94,6 +94,42 @@ def _numpy_function_names(module) -> set[str]:
     return names
 
 
+def installed() -> bool:
+    """Return whether the guard is active in this process."""
+    return _installed
+
+
+def export_payload() -> dict[str, object]:
+    """Return this process's guard state and records in a serialisable form."""
+    return {
+        "enabled": _installed,
+        "records": [
+            [path, qualname, rule, count]
+            for (path, qualname, rule), count in sorted(_records.items())
+        ],
+    }
+
+
+def merge_payload(payload: object) -> bool:
+    """Merge records carried in a payload and return whether the guard was active."""
+    if not isinstance(payload, dict):
+        return False
+    records = payload.get("records")
+    if isinstance(records, list):
+        for entry in records:
+            if (
+                isinstance(entry, list)
+                and len(entry) == 4
+                and isinstance(entry[0], str)
+                and isinstance(entry[1], str)
+                and isinstance(entry[2], str)
+                and isinstance(entry[3], int)
+            ):
+                path, qualname, rule, count = entry
+                _records[(path, qualname, rule)] += count
+    return payload.get("enabled") is True
+
+
 def recorded() -> dict[tuple[str, str, str], int]:
     """Return the recorded creation counts keyed by path, name, and rule."""
     return dict(sorted(_records.items()))
@@ -101,8 +137,6 @@ def recorded() -> dict[tuple[str, str, str], int]:
 
 def unexpected() -> list[str]:
     """Return recorded sites that the shared source allowlist does not cover."""
-    if not _installed:
-        return []
     allowed = _allowlist()
     problems = []
     for (path, qualname, rule), count in sorted(_records.items()):
@@ -118,8 +152,6 @@ def unexpected() -> list[str]:
 
 def unhit_runtime_sites() -> list[str]:
     """Return runtime-only allowlist entries that no call exercised."""
-    if not _installed:
-        return []
     return [
         f"{path}::{qualname} {rule}"
         for (path, qualname, rule), entry in sorted(_allowlist().items())
@@ -128,6 +160,9 @@ def unhit_runtime_sites() -> list[str]:
 
 
 def _allowlist():
+    tests = str(Path(__file__).parent)
+    if tests not in sys.path:
+        sys.path.insert(0, tests)
     import test_no_hidden_randomness as scan
 
     return {**scan._PERMANENT, **scan._PENDING}

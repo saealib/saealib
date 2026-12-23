@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import inspect
+import json
 import os
 import pickle
 import random
@@ -139,6 +140,45 @@ def test_record_counts_library_frames_and_ignores_dependencies():
         assert guard.recorded() == {
             ("crossover/crossover.py", "Crossover.crossover", "unseeded-generator"): 2
         }
+    finally:
+        _restore_records(before)
+
+
+def test_node_payloads_merge_and_judge_without_local_installation(monkeypatch):
+    unknown = ("unknown/unknown.py", "Unknown.cross", "unseeded-generator")
+    hit = ("probe/sample.py", "build", "runtime-creation")
+    unhit = ("probe/sample.py", "seed", "runtime-creation")
+    scan_site = ("probe/sample.py", "build", "literal-seed")
+    monkeypatch.setattr(
+        guard,
+        "_allowlist",
+        lambda: {
+            scan_site: SimpleNamespace(runtime_only=False),
+            hit: SimpleNamespace(runtime_only=True),
+            unhit: SimpleNamespace(runtime_only=True),
+        },
+    )
+    before = _records_scope()
+    try:
+        guard._records[unknown] = 1
+        guard._records[hit] = 2
+        first = guard.export_payload()
+        guard._records.clear()
+        guard._records[unknown] = 2
+        second = guard.export_payload()
+        assert json.loads(json.dumps(first)) == first
+        assert json.loads(json.dumps(second)) == second
+        guard._records.clear()
+        monkeypatch.setattr(guard, "_installed", False)
+        assert guard.merge_payload(None) is False
+        assert guard.merge_payload({"enabled": False, "records": []}) is False
+        assert guard.merge_payload(first) is True
+        assert guard.merge_payload(second) is True
+        assert guard.recorded() == {unknown: 3, hit: 2}
+        assert guard.unexpected() == [
+            "unknown/unknown.py::Unknown.cross unseeded-generator (count=3)"
+        ]
+        assert guard.unhit_runtime_sites() == ["probe/sample.py::seed runtime-creation"]
     finally:
         _restore_records(before)
 

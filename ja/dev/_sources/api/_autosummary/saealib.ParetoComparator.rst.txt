@@ -21,6 +21,7 @@
    ~ParetoComparator.compare
    ~ParetoComparator.compare_population
    ~ParetoComparator.get_required_attrs
+   ~ParetoComparator.order
    ~ParetoComparator.prepare_population
    ~ParetoComparator.rank_population
    ~ParetoComparator.set_params
@@ -52,6 +53,9 @@
 
 
 .. automethod:: saealib.ParetoComparator.get_required_attrs
+
+
+.. automethod:: saealib.ParetoComparator.order
 
 
 .. automethod:: saealib.ParetoComparator.prepare_population

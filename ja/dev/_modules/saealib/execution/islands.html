@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.islands &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>saealib.execution.islands &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../../../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1003,10 +1003,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    generation per island in a round. Migration selects the best rows of a</span>
 <span class="sd">    source by that island&#39;s comparator and overwrites the worst rows of a</span>
 <span class="sd">    target by its own comparator, keeping the target rows&#39; candidate IDs.</span>
-<span class="sd">    Values move only between islands whose problems produce the same evaluated</span>
-<span class="sd">    row values: the same objective function, evaluation adapter, constraints,</span>
-<span class="sd">    constraint aggregation and handler, direction, kind of space, number of</span>
-<span class="sd">    variables, and number of objectives. Bounds may differ when either problem</span>
+<span class="sd">    Values move only between islands whose problems produce the same raw</span>
+<span class="sd">    evaluated row values: the same objective function, evaluation adapter,</span>
+<span class="sd">    constraints, direction, kind of space, number of variables, and number of</span>
+<span class="sd">    objectives. Bounds may differ when either problem</span>
 <span class="sd">    was derived with other bounds; a moved row may then lie outside the target</span>
 <span class="sd">    island&#39;s range.</span>
 
@@ -1272,8 +1272,8 @@ window.runMermaid = runMermaid;</script>
             <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="sa">f</span><span class="s2">&quot;migration edge (</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2">) joins islands whose &quot;</span>
                 <span class="s2">&quot;problems differ in their objective function, evaluation &quot;</span>
-                <span class="s2">&quot;adapter, constraints, constraint aggregation, constraint &quot;</span>
-                <span class="s2">&quot;handler, direction, space, dimension, or number of objectives&quot;</span>
+                <span class="s2">&quot;adapter, constraints, direction, space, dimension, or number &quot;</span>
+                <span class="s2">&quot;of objectives&quot;</span>
             <span class="p">)</span>
             <span class="n">diagnostics</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="n">Diagnostic</span><span class="p">(</span>

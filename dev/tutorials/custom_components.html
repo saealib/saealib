@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Add a custom component to an existing contract &#8212; saealib 0.1.1.dev243+g0e0b1b03c documentation</title>
+    <title>Add a custom component to an existing contract &#8212; saealib 0.1.1.dev244+g322f8068b documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3554d475"></script>
+    <script src="../_static/documentation_options.js?v=84ef91ce"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -595,6 +595,14 @@ When you need new search, prediction, evaluation, or generation logic, choose th
 <td><p><code class="docutils literal notranslate"><span class="pre">Evaluator</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">evaluate_batch(x,</span> <span class="pre">problem)</span> <span class="pre">-&gt;</span> <span class="pre">EvaluationResult</span></code></p></td>
 </tr>
+<tr class="row-even"><td><p>Violation aggregation into <code class="docutils literal notranslate"><span class="pre">cv</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">aggregate(violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Candidate repair before bounds clipping and rounding</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Repair</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">repair(x,</span> <span class="pre">*,</span> <span class="pre">constraints,</span> <span class="pre">lb,</span> <span class="pre">ub)</span></code></p></td>
+</tr>
 <tr class="row-even"><td><p>Step proposal and result application</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">propose()</span></code> returning <code class="docutils literal notranslate"><span class="pre">Proposal</span></code>, <code class="docutils literal notranslate"><span class="pre">apply_results()</span></code> updating the working population</p></td>
@@ -638,17 +646,17 @@ The implementation boundary is <code class="docutils literal notranslate"><span 
         <span class="k">return</span> <span class="n">EvaluationResult</span><span class="p">(</span>
             <span class="n">f</span><span class="o">=</span><span class="n">values</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">],</span>
             <span class="n">g</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="mi">0</span><span class="p">)),</span>
-            <span class="n">cv</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">)),</span>
         <span class="p">)</span>
 </pre></div>
 </div>
 <p>Pass a custom Evaluator to <code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code>.
+<code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code> carries raw <code class="docutils literal notranslate"><span class="pre">f</span></code> and <code class="docutils literal notranslate"><span class="pre">g</span></code> only; it has no <code class="docutils literal notranslate"><span class="pre">cv</span></code> field, because the runtime derives <code class="docutils literal notranslate"><span class="pre">cv</span></code> with the optimizer’s violation aggregator.
 <code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code> validates the number of rows and the array shapes.
 For non-vector Genomes, define the payload passed to the evaluation function with <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code>.</p>
 </section>
 <section id="register-or-compose-the-component">
 <h2>Register or compose the component<a class="headerlink" href="#register-or-compose-the-component" title="Link to this heading">#</a></h2>
-<p>Pass a component instance directly to the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> constructor (<code class="docutils literal notranslate"><span class="pre">algorithm=</span></code>, <code class="docutils literal notranslate"><span class="pre">surrogate=</span></code>, <code class="docutils literal notranslate"><span class="pre">acquisition=</span></code>, <code class="docutils literal notranslate"><span class="pre">initializer=</span></code>, <code class="docutils literal notranslate"><span class="pre">strategy=</span></code>, <code class="docutils literal notranslate"><span class="pre">termination=</span></code>, <code class="docutils literal notranslate"><span class="pre">comparator=</span></code>) or to <code class="docutils literal notranslate"><span class="pre">create_runtime(evaluator=...)</span></code>.
+<p>Pass a component instance directly to the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> constructor (<code class="docutils literal notranslate"><span class="pre">algorithm=</span></code>, <code class="docutils literal notranslate"><span class="pre">surrogate=</span></code>, <code class="docutils literal notranslate"><span class="pre">acquisition=</span></code>, <code class="docutils literal notranslate"><span class="pre">initializer=</span></code>, <code class="docutils literal notranslate"><span class="pre">strategy=</span></code>, <code class="docutils literal notranslate"><span class="pre">termination=</span></code>, <code class="docutils literal notranslate"><span class="pre">comparator=</span></code>, <code class="docutils literal notranslate"><span class="pre">repair=</span></code>, <code class="docutils literal notranslate"><span class="pre">violation_aggregator=</span></code>) or to <code class="docutils literal notranslate"><span class="pre">create_runtime(evaluator=...)</span></code>.
 Add <code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code> and register the class with the Registry only when a configuration file or preset constructs it by name.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">register</span><span class="p">,</span> <span class="n">max_fe</span>
@@ -815,7 +823,15 @@ It also replaces <code class="docutils literal notranslate"><span class="pre">ra
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Evaluator</span></code></p></td>
 <td><p>Evaluate candidates</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">EvaluationRequest</span></code> and <code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">EvaluationRequest</span></code> and raw <code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code> (<code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">g</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Repair</span></code></p></td>
+<td><p>Repair one candidate before bounds clipping and rounding</p></td>
+<td><p>One solution plus the problem’s constraints and bounds</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code></p></td>
+<td><p>Derive one <code class="docutils literal notranslate"><span class="pre">cv</span></code> per row from constraint values</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code> arrays for the rows</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Initializer</span></code></p></td>
 <td><p>Propose step-0 rows</p></td>
@@ -824,7 +840,8 @@ It also replaces <code class="docutils literal notranslate"><span class="pre">ra
 </tbody>
 </table>
 </div>
-<p>Check the role and built-in implementation on the relevant concept page before implementing each component.
+<p>A custom Algorithm, Evaluator, Repair, or violation aggregator never calls internal runtime helpers: the runtime calls them at the documented boundaries.
+Check the role and built-in implementation on the relevant concept page before implementing each component.
 <code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code>/<code class="docutils literal notranslate"><span class="pre">tell()</span></code>, <code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.propose()</span></code>/<code class="docutils literal notranslate"><span class="pre">apply_results()</span></code>, and <code class="docutils literal notranslate"><span class="pre">Evaluator.evaluate_batch()</span></code> are different boundaries.</p>
 </section>
 <section id="implementation-and-validation">

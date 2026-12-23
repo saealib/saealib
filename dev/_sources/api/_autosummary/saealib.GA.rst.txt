@@ -19,6 +19,7 @@
    ~GA.ask
    ~GA.branch
    ~GA.check_problem
+   ~GA.repair_candidate
    ~GA.set_params
    ~GA.solve
    ~GA.take
@@ -42,6 +43,9 @@
 
 
 .. automethod:: saealib.GA.check_problem
+
+
+.. automethod:: saealib.GA.repair_candidate
 
 
 .. automethod:: saealib.GA.set_params

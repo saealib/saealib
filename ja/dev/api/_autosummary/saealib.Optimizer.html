@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.Optimizer &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>saealib.Optimizer &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -556,10 +556,11 @@
 <li class="toctree-l2"><a class="reference internal" href="saealib.PymooProblem.html">saealib.PymooProblem</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.InequalityConstraint.html">saealib.InequalityConstraint</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.EqualityConstraint.html">saealib.EqualityConstraint</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.ConstraintHandler.html">saealib.ConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.StaticToleranceHandler.html">saealib.StaticToleranceHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.EpsilonConstraintHandler.html">saealib.EpsilonConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.GradientRepairHandler.html">saealib.GradientRepairHandler</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ViolationAggregator.html">saealib.ViolationAggregator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Repair.html">saealib.Repair</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.BoundReflect.html">saealib.BoundReflect</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.BoundReinit.html">saealib.BoundReinit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.GradientRepair.html">saealib.GradientRepair</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../variables.html">Variables</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -571,6 +572,10 @@
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../comparators.html">比較器</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="saealib.Comparator.html">saealib.Comparator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ConstraintRule.html">saealib.ConstraintRule</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.FeasibilityFirst.html">saealib.FeasibilityFirst</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Penalty.html">saealib.Penalty</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.StochasticRanking.html">saealib.StochasticRanking</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.SingleObjectiveComparator.html">saealib.SingleObjectiveComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.WeightedSumComparator.html">saealib.WeightedSumComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.ParetoComparator.html">saealib.ParetoComparator</a></li>
@@ -854,7 +859,7 @@
 <h1>saealib.Optimizer<a class="headerlink" href="#saealib-optimizer" title="Link to this heading">#</a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="saealib.Optimizer">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">Optimizer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">problem=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">algorithm=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">surrogate=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acquisition=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">initializer=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">termination=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comparator=None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/execution/driving.html#Optimizer"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.Optimizer" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">Optimizer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">problem=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">algorithm=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">surrogate=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acquisition=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">initializer=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">termination=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comparator=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repair=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">violation_aggregator=None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/execution/driving.html#Optimizer"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.Optimizer" title="Link to this definition">#</a></dt>
 <dd><p>ベースクラス: <code class="xref py py-class docutils literal notranslate"><span class="pre">Component</span></code></p>
 <p>One optimization, managed: the root of a driven run.</p>
 <p>The optimizer holds the initializer that produces the candidates of step 0,
@@ -888,6 +893,14 @@ comparator that names no direction takes the problem's direction in
 the run's copy.  <code class="docutils literal notranslate"><span class="pre">None</span></code> chooses one from the problem's objective
 count, direction, and tolerances, and a run of another problem chooses
 again.</p></li>
+<li><p><strong>repair</strong> (<a class="reference internal" href="saealib.Repair.html#saealib.Repair" title="saealib.Repair"><em>Repair</em></a><em>, </em><em>sequence</em><em> of </em><a class="reference internal" href="saealib.Repair.html#saealib.Repair" title="saealib.Repair"><em>Repair</em></a><em>, or </em><em>None</em><em>, </em><em>optional</em>) -- Repair parts applied in order to each candidate, followed by clipping
+to the bounds and rounding integer and categorical variables.  <code class="docutils literal notranslate"><span class="pre">None</span></code>
+applies the projection alone.</p></li>
+<li><p><strong>violation_aggregator</strong> (<a class="reference internal" href="saealib.ViolationAggregator.html#saealib.ViolationAggregator" title="saealib.ViolationAggregator"><em>ViolationAggregator</em></a><em>, </em><em>callable</em><em>, or </em><em>None</em><em>, </em><em>optional</em>) -- Aggregation of per-constraint violations into one value per row.  The
+callable receives <code class="docutils literal notranslate"><span class="pre">(violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code>: the non-negative per-constraint
+violation matrix, the solutions of those rows as the population stores
+them (the <code class="docutils literal notranslate"><span class="pre">x</span></code> column for vector genomes, the genome batch otherwise),
+and the raw constraint values.  <code class="docutils literal notranslate"><span class="pre">None</span></code> uses the default sum.</p></li>
 <li><p><strong>algorithm</strong> (<em>Any</em>)</p></li>
 <li><p><strong>surrogate</strong> (<em>Any</em>)</p></li>
 <li><p><strong>acquisition</strong> (<em>Any</em>)</p></li>
@@ -1018,7 +1031,7 @@ collection.</p>
 <p class="rubric">Method Details</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.Optimizer.__init__">
-<span class="sig-prename descclassname"><span class="pre">Optimizer.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">problem=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">algorithm=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">surrogate=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acquisition=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">initializer=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">termination=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comparator=None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/execution/driving.html#Optimizer.__init__"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.Optimizer.__init__" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Optimizer.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">problem=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">algorithm=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">surrogate=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">acquisition=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">initializer=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">termination=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comparator=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repair=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">violation_aggregator=None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/execution/driving.html#Optimizer.__init__"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.Optimizer.__init__" title="Link to this definition">#</a></dt>
 <dd><dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1030,6 +1043,8 @@ collection.</p>
 <li><p><strong>initializer</strong> (<em>Any</em>)</p></li>
 <li><p><strong>termination</strong> (<em>Any</em>)</p></li>
 <li><p><strong>comparator</strong> (<a class="reference internal" href="saealib.Comparator.html#saealib.Comparator" title="saealib.Comparator"><em>Comparator</em></a><em> | </em><em>None</em>)</p></li>
+<li><p><strong>repair</strong> (<em>Any</em>)</p></li>
+<li><p><strong>violation_aggregator</strong> (<em>Any</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">戻り値の型<span class="colon">:</span></dt>

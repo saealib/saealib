@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Runtime &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>Runtime &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -631,7 +631,7 @@ branchごとに独立したストリームが必要なら、コンポーネン�
 <li><p><code class="docutils literal notranslate"><span class="pre">runtime.add_controller(controller)</span></code>は<code class="docutils literal notranslate"><span class="pre">Controller</span></code>を登録し、その<code class="docutils literal notranslate"><span class="pre">decide(state)</span></code>がコミット済みステップごとに<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>と<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>コマンドを返します。組み込みコントローラーには<code class="docutils literal notranslate"><span class="pre">FixedSchedule</span></code>、<code class="docutils literal notranslate"><span class="pre">ThresholdController</span></code>、<code class="docutils literal notranslate"><span class="pre">SmoothedController</span></code>、<code class="docutils literal notranslate"><span class="pre">StagnationController</span></code>、<code class="docutils literal notranslate"><span class="pre">EpsilonSchedule</span></code>があります。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code>と<code class="docutils literal notranslate"><span class="pre">del</span> <span class="pre">component.pending.name</span></code>は、結び付け済みコンポーネントの変更を保留または取消します。ルートでは<code class="docutils literal notranslate"><span class="pre">runtime.optimizer.pending.name</span></code>を使います。子では、対象パスを明示する位置付きコマンドを使います。</p></li>
 </ul>
-<p><code class="docutils literal notranslate"><span class="pre">on_rejection</span></code>は、コミットポイントで変更が拒否されたときの挙動を選びます。パラメータ値の適用中に送出された<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>は公開前の拒否として扱われ、対象コンポーネントのセッターとハンドラーが変更した属性とスロット（派生属性、差し替えられたインスタンス辞書、構築記録を含む）が復元されます。<code class="docutils literal notranslate"><span class="pre">&quot;continue&quot;</span></code>では警告を出し、公開済みの構成のまま次の試行を実行します。<code class="docutils literal notranslate"><span class="pre">&quot;stop&quot;</span></code>では<code class="docutils literal notranslate"><span class="pre">ReplacementRejectedError</span></code>を送出し、実行は引き続き利用できます。値の適用中に送出されたその他の例外や割込みは復元されず、実行を停止します。コンテナ内部の直接変更や実行外の状態は復元されません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">on_rejection</span></code>は、コミットポイントで変更が拒否されたときの挙動を選びます。パラメータ値の適用中に送出された<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>と、違反の集約の変更の拒否では、そのコミットポイントのすべてのパラメータ書き込みについて、セッターとハンドラーが変更した属性とスロットを復元します。<code class="docutils literal notranslate"><span class="pre">&quot;continue&quot;</span></code>では警告を出し、公開済みの構成のまま次の試行を実行します。<code class="docutils literal notranslate"><span class="pre">&quot;stop&quot;</span></code>では<code class="docutils literal notranslate"><span class="pre">ReplacementRejectedError</span></code>を送出し、実行は引き続き利用できます。値の適用中に送出されたその他の例外や割込み、パラメータ値を適用した後の遷移の失敗、評価を発行した後の失敗では、実行を停止します。コンテナ内部の直接変更や実行外の状態は復元されません。</p>
 <p>どの契約にも宣言されていないパラメータ書き込みは、コンポーネントのロールがその値を直接読む場合、バインディングバージョンを再公開せずに値を変えます。構造置換は新しいバインディングバージョンを公開し、構成が変わったときに<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>を発火します。
 必要なPopulation列を欠く置換は拒否されることがあります。列を準備する遷移を使うか、<code class="docutils literal notranslate"><span class="pre">Population.add_columns()</span></code>で追加します。
 ロールメソッドの外からコンポーネント属性へ直接代入すると、結び付け済みの間は拒否されます。<code class="docutils literal notranslate"><span class="pre">pending</span></code>またはコマンドを使ってください。</p>

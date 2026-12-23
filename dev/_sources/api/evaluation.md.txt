@@ -10,7 +10,7 @@ page_type: reference
 
 An evaluator receives an `EvaluationRequest` whose payload is a `GenomeBatch` (or a dense array) and returns an `EvaluationResult`.
 When `Problem.evaluation_adapter` is set, `Problem.evaluate_batch()` receives the return value of `EvaluationAdapter.transform(genomes, request)`. When it is unset and the payload is a `DenseVectorBatch`, `SerialEvaluator` uses `DenseVectorBatch.array` as the payload.
-`EvaluationResult` requires shape and row-count consistency for `f`, `g`, and `cv`; when `candidate_ids` is provided, it must be unique and match the result row count. When `Evaluator.submit` returns `candidate_ids`, they must exactly match the request's candidate IDs.
+`EvaluationResult` carries raw `f` and `g` (no `cv`) and requires their shape and row-count consistency; when `candidate_ids` is provided, it must be unique and match the result row count. When `Evaluator.submit` returns `candidate_ids`, they must exactly match the request's candidate IDs.
 
 ```{eval-rst}
 .. autosummary::

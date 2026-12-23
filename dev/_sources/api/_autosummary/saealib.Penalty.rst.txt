@@ -1,0 +1,59 @@
+﻿saealib.Penalty
+===============
+
+.. currentmodule:: saealib
+
+.. autoclass:: Penalty
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Penalty.__init__
+   ~Penalty.apply
+   ~Penalty.branch
+   ~Penalty.check_problem
+   ~Penalty.rank_objectives
+   ~Penalty.set_params
+   ~Penalty.solve
+   ~Penalty.take
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.Penalty.__init__
+
+
+.. automethod:: saealib.Penalty.apply
+
+
+.. automethod:: saealib.Penalty.branch
+
+
+.. automethod:: saealib.Penalty.check_problem
+
+
+.. automethod:: saealib.Penalty.rank_objectives
+
+
+.. automethod:: saealib.Penalty.set_params
+
+
+.. automethod:: saealib.Penalty.solve
+
+
+.. automethod:: saealib.Penalty.take
+
+
+

@@ -1,0 +1,55 @@
+﻿saealib.GradientRepair
+======================
+
+.. currentmodule:: saealib
+
+.. autoclass:: GradientRepair
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~GradientRepair.__init__
+   ~GradientRepair.branch
+   ~GradientRepair.check_problem
+   ~GradientRepair.repair
+   ~GradientRepair.set_params
+   ~GradientRepair.solve
+   ~GradientRepair.take
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.GradientRepair.__init__
+
+
+.. automethod:: saealib.GradientRepair.branch
+
+
+.. automethod:: saealib.GradientRepair.check_problem
+
+
+.. automethod:: saealib.GradientRepair.repair
+
+
+.. automethod:: saealib.GradientRepair.set_params
+
+
+.. automethod:: saealib.GradientRepair.solve
+
+
+.. automethod:: saealib.GradientRepair.take
+
+
+

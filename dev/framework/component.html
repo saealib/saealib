@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Component &#8212; saealib 0.1.1.dev243+g0e0b1b03c documentation</title>
+    <title>Component &#8212; saealib 0.1.1.dev244+g322f8068b documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3554d475"></script>
+    <script src="../_static/documentation_options.js?v=84ef91ce"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -566,8 +566,7 @@ A component without declarations keeps every setting fixed for the run.</p>
 Role methods are validated for compatible overrides, and calls made through a role boundary are observed by the runtime.</p>
 <p>Components do not hold the working collections they update through <code class="docutils literal notranslate"><span class="pre">Population</span></code> arguments; a strategy receives the step’s working population and archive and returns a <code class="docutils literal notranslate"><span class="pre">Proposal</span></code> or modifies the population in place through its documented contract.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mutation</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component</span><span class="w"> </span><span class="kn">import</span> <span class="n">runtime_parameters</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mutation</span><span class="p">,</span> <span class="n">runtime_parameters</span>
 
 
 <span class="nd">@runtime_parameters</span><span class="p">(</span><span class="s2">&quot;step_scale&quot;</span><span class="p">)</span>

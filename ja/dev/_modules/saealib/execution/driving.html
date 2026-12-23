@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../../../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1263,6 +1263,16 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        the run&#39;s copy.  ``None`` chooses one from the problem&#39;s objective</span>
 <span class="sd">        count, direction, and tolerances, and a run of another problem chooses</span>
 <span class="sd">        again.</span>
+<span class="sd">    repair : Repair, sequence of Repair, or None, optional</span>
+<span class="sd">        Repair parts applied in order to each candidate, followed by clipping</span>
+<span class="sd">        to the bounds and rounding integer and categorical variables.  ``None``</span>
+<span class="sd">        applies the projection alone.</span>
+<span class="sd">    violation_aggregator : ViolationAggregator, callable, or None, optional</span>
+<span class="sd">        Aggregation of per-constraint violations into one value per row.  The</span>
+<span class="sd">        callable receives ``(violations, x, g)``: the non-negative per-constraint</span>
+<span class="sd">        violation matrix, the solutions of those rows as the population stores</span>
+<span class="sd">        them (the ``x`` column for vector genomes, the genome batch otherwise),</span>
+<span class="sd">        and the raw constraint values.  ``None`` uses the default sum.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1300,6 +1310,8 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">&quot;initializer&quot;</span><span class="p">,</span>
         <span class="s2">&quot;termination&quot;</span><span class="p">,</span>
         <span class="s2">&quot;comparator&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;repair&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;violation_aggregator&quot;</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">_parameter_replacement_advice</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
         <span class="s2">&quot;termination&quot;</span><span class="p">:</span> <span class="p">(</span>
@@ -1321,8 +1333,28 @@ window.runMermaid = runMermaid;</script>
         <span class="n">initializer</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_OMITTED</span><span class="p">,</span>
         <span class="n">termination</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_OMITTED</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">repair</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">violation_aggregator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._bindings</span><span class="w"> </span><span class="kn">import</span> <span class="n">_place_strategy_children</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.constraint</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+            <span class="n">ViolationAggregator</span><span class="p">,</span>
+            <span class="n">_FunctionViolationAggregator</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.repair</span><span class="w"> </span><span class="kn">import</span> <span class="n">Repair</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.repair.repair</span><span class="w"> </span><span class="kn">import</span> <span class="n">_repair_parts</span>
+
+        <span class="k">if</span> <span class="n">repair</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">repair_value</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">repair</span><span class="p">,</span> <span class="n">Repair</span><span class="p">):</span>
+            <span class="n">repair_value</span> <span class="o">=</span> <span class="n">repair</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">repair</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)):</span>
+            <span class="n">repair_value</span> <span class="o">=</span> <span class="n">_repair_parts</span><span class="p">(</span><span class="n">repair</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;repair must be a Repair component or a sequence of them, not &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">repair</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="p">)</span>
 
         <span class="n">omitted</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">strategy</span> <span class="ow">is</span> <span class="n">_OMITTED</span><span class="p">:</span>
@@ -1354,7 +1386,20 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">termination</span> <span class="o">=</span> <span class="n">_termination_slot_value</span><span class="p">(</span><span class="n">termination</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_omitted_components</span> <span class="o">=</span> <span class="n">omitted</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_pending_strategy_children</span> <span class="o">=</span> <span class="n">pending_children</span>
+        <span class="k">if</span> <span class="n">violation_aggregator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">aggregator_value</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">violation_aggregator</span><span class="p">,</span> <span class="n">ViolationAggregator</span><span class="p">):</span>
+            <span class="n">aggregator_value</span> <span class="o">=</span> <span class="n">violation_aggregator</span>
+        <span class="k">elif</span> <span class="nb">callable</span><span class="p">(</span><span class="n">violation_aggregator</span><span class="p">):</span>
+            <span class="n">aggregator_value</span> <span class="o">=</span> <span class="n">_FunctionViolationAggregator</span><span class="p">(</span><span class="n">violation_aggregator</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;violation_aggregator must be a ViolationAggregator or callable, &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">violation_aggregator</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">comparator</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">repair</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">repair_value</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">violation_aggregator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">aggregator_value</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_requested_problem</span> <span class="o">=</span> <span class="n">problem</span></div>
 
 
@@ -1725,9 +1770,29 @@ window.runMermaid = runMermaid;</script>
         <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)])</span>
         <span class="n">unstored</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">values</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">values</span><span class="o">.</span><span class="n">ndim</span><span class="p">)))</span>
         <span class="n">plan</span> <span class="o">=</span> <span class="n">EvaluationPlan</span><span class="o">.</span><span class="n">of</span><span class="p">(</span><span class="n">ids</span><span class="p">[</span><span class="n">unstored</span><span class="p">])</span> <span class="k">if</span> <span class="n">unstored</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="k">else</span> <span class="n">EvaluationPlan</span><span class="p">()</span>
+        <span class="n">stored_rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="o">~</span><span class="n">unstored</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="nb">len</span><span class="p">(</span><span class="n">stored_rows</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="s2">&quot;g&quot;</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span>
+            <span class="ow">and</span> <span class="s2">&quot;cv&quot;</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span>
+            <span class="ow">and</span> <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="p">):</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._derivation</span><span class="w"> </span><span class="kn">import</span> <span class="n">aggregate_violations</span><span class="p">,</span> <span class="n">collection_x</span>
+
+            <span class="n">g_rows</span> <span class="o">=</span> <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)[</span><span class="n">stored_rows</span><span class="p">]</span>
+            <span class="n">x_rows</span> <span class="o">=</span> <span class="n">collection_x</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">stored_rows</span><span class="p">)</span>
+            <span class="n">derived</span> <span class="o">=</span> <span class="n">aggregate_violations</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">violation_aggregator</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span><span class="p">,</span>
+                <span class="n">g_rows</span><span class="p">,</span>
+                <span class="n">x_rows</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">cv_values</span> <span class="o">=</span> <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">cv_values</span><span class="p">[</span><span class="n">stored_rows</span><span class="p">]</span> <span class="o">=</span> <span class="n">derived</span>
+            <span class="n">candidates</span><span class="o">.</span><span class="n">update_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">,</span> <span class="n">cv_values</span><span class="p">)</span>
         <span class="n">_intake</span><span class="p">(</span>
             <span class="n">candidates</span><span class="p">,</span>
-            <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="o">~</span><span class="n">unstored</span><span class="p">),</span>
+            <span class="n">stored_rows</span><span class="p">,</span>
             <span class="n">archive</span><span class="p">,</span>
             <span class="n">pareto_archive</span><span class="p">,</span>
             <span class="n">columns</span><span class="o">=</span><span class="p">(),</span>

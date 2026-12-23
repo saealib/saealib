@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>制約付き最適化 &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>制約付き最適化 &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -565,9 +565,9 @@
 <p><code class="docutils literal notranslate"><span class="pre">minimize()</span></code>では、アルゴリズム、代理モデル、評価戦略に文字列またはインスタンスを指定できます。 このページの例では問題固有の設定だけを追加し、それ以外にはデフォルトを使います。</p>
 <div class="tip admonition">
 <p class="admonition-title">このページでできるようになること</p>
-<p>このページを終えると、<code class="docutils literal notranslate"><span class="pre">Problem</span></code>に制約を定義し、実行可能性を確認しながら<code class="docutils literal notranslate"><span class="pre">ConstraintHandler</span></code>を選べます。</p>
+<p>このページを終えると、<code class="docutils literal notranslate"><span class="pre">Problem</span></code>に制約を定義し、実行可能性を確認しながら違反の集約や修復を設定できます。</p>
 </div>
-<p>単純な目的関数の最適化には<a class="reference internal" href="single_objective.html"><span class="std std-doc">単目的最適化</span></a>を使い、独自の制約処理を実装する場合は<a class="reference internal" href="custom_components.html"><span class="std std-doc">独自コンポーネント</span></a>を参照してください。このページでは、<code class="docutils literal notranslate"><span class="pre">Problem</span></code>への制約定義、実行可能性の確認、<code class="docutils literal notranslate"><span class="pre">ConstraintHandler</span></code>の選択を扱います。</p>
+<p>単純な目的関数の最適化には<a class="reference internal" href="single_objective.html"><span class="std std-doc">単目的最適化</span></a>を使い、独自の制約処理を実装する場合は<a class="reference internal" href="custom_components.html"><span class="std std-doc">独自コンポーネント</span></a>を参照してください。このページでは、<code class="docutils literal notranslate"><span class="pre">Problem</span></code>への制約定義、実行可能性の確認、違反の集約と修復の設定を扱います。</p>
 <section id="problem">
 <h2>Problemを準備する<a class="headerlink" href="#problem" title="Link to this heading">#</a></h2>
 <p>目的関数に加えて、解が満たすべき不等式制約<code class="docutils literal notranslate"><span class="pre">g(x)</span> <span class="pre">&lt;=</span> <span class="pre">0</span></code>を持つ問題を想定します。</p>
@@ -643,22 +643,32 @@
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;feasible: </span><span class="si">{</span><span class="n">feasible</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2"> / </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">feasible</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>同じ判定が<code class="docutils literal notranslate"><span class="pre">result.x</span></code>/<code class="docutils literal notranslate"><span class="pre">result.f</span></code>、履歴の<code class="docutils literal notranslate"><span class="pre">best_f</span></code>と<code class="docutils literal notranslate"><span class="pre">feasible_ratio</span></code>、学習データのラベル、Paretoアーカイブを駆動します。
+<p><code class="docutils literal notranslate"><span class="pre">result.feasible</span></code>は、<code class="docutils literal notranslate"><span class="pre">result.x</span></code>/<code class="docutils literal notranslate"><span class="pre">result.f</span></code>の解がすべての制約を満たすかを示します。<code class="docutils literal notranslate"><span class="pre">False</span></code>のとき、これらは評価済みの解のうち<code class="docutils literal notranslate"><span class="pre">cv</span></code>が最小の解です。
+同じ判定が<code class="docutils literal notranslate"><span class="pre">result.x</span></code>/<code class="docutils literal notranslate"><span class="pre">result.f</span></code>、履歴の<code class="docutils literal notranslate"><span class="pre">best_f</span></code>と<code class="docutils literal notranslate"><span class="pre">feasible_ratio</span></code>、学習データのラベル、Paretoアーカイブを駆動します。
 そのため、<code class="docutils literal notranslate"><span class="pre">cv</span></code>の集約方法や探索中のε緩和には左右されません。
 <code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>で<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>の場合、アルゴリズムの<code class="docutils literal notranslate"><span class="pre">tell()</span></code>の実装によっては、最終個体群にプレースホルダー<code class="docutils literal notranslate"><span class="pre">g=0</span></code>を持つ予測行が含まれることがあります。たとえばGAでは予測行を保持できます。
 Historyの<code class="docutils literal notranslate"><span class="pre">summary</span></code>にある<code class="docutils literal notranslate"><span class="pre">feasible_ratio</span></code>と<code class="docutils literal notranslate"><span class="pre">min_cv</span></code>は、<code class="docutils literal notranslate"><span class="pre">state.population</span></code>のうち真に評価された行だけから計算するため、これらの行は数えられません。真に評価された行が1つもないときは、どちらもNaNになります。
 真の評価値はアーカイブに保持されます。
 <code class="docutils literal notranslate"><span class="pre">result.best()</span></code>と<code class="docutils literal notranslate"><span class="pre">result.front()</span></code>の既定の基準もこの判定を使い、実行可能解を優先したうえでPareto支配で絞り込みます。
 実行可能な解が1つもない場合、既定の基準では単目的は<code class="docutils literal notranslate"><span class="pre">cv</span></code>が最小の最初の行を使い、多目的問題の<code class="docutils literal notranslate"><span class="pre">result.front()</span></code>は<code class="docutils literal notranslate"><span class="pre">cv</span></code>が最小の行のうち非劣な解を返します。
-明示した基準では、<code class="docutils literal notranslate"><span class="pre">cv</span></code>が最小のすべての行をその基準で順位付けします。</p>
+明示した基準では独自の制約規則を保ち、規則の段が最小の行をその基準で順位付けします。</p>
 </section>
-<section id="constrainthandler">
-<h2>ConstraintHandlerで制約処理をカスタマイズする<a class="headerlink" href="#constrainthandler" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">ConstraintHandler</span></code>は、<code class="docutils literal notranslate"><span class="pre">Problem(cv_aggregator=...)</span></code>が設定されていないときに<code class="docutils literal notranslate"><span class="pre">cv</span></code>を供給し、comparatorが使う探索側の緩和を保持します。</p>
-<p><code class="docutils literal notranslate"><span class="pre">Problem</span></code>の<code class="docutils literal notranslate"><span class="pre">handler</span></code>引数を省略すると<code class="docutils literal notranslate"><span class="pre">StaticToleranceHandler</span></code>が使われ、<code class="docutils literal notranslate"><span class="pre">sum_violation</span></code>と同じく制約ごとの違反量の和を<code class="docutils literal notranslate"><span class="pre">cv</span></code>として集約します。</p>
-<p>集約だけを変えたい場合は、ハンドラを書く代わりに<code class="docutils literal notranslate"><span class="pre">Problem(cv_aggregator=...)</span></code>を渡します。集約の契約は「すべての違反が0のとき、かつそのときに限り<code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">==</span> <span class="pre">0</span></code>」で、役割は実行不可能な解どうしの順位付けだけです。実行可能性は常に制約定義から決まります。</p>
+<section id="id4">
+<h2>違反の集約と修復をカスタマイズする<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Problem</span></code>は制約を評価し、制約定義から実行可能性を決めます。違反の集約や目的値の補正は行いません。
+最適化が生の制約ごとの違反量から<code class="docutils literal notranslate"><span class="pre">cv</span></code>を作り、実行不可能な解どうしの順位付けに使います。<code class="docutils literal notranslate"><span class="pre">cv</span></code>は実行可能性を決めません。</p>
+<p>集約関数または<code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code>を<code class="docutils literal notranslate"><span class="pre">minimize(...,</span> <span class="pre">violation_aggregator=...)</span></code>、<code class="docutils literal notranslate"><span class="pre">maximize(...,</span> <span class="pre">violation_aggregator=...)</span></code>、<code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">violation_aggregator=...)</span></code>に渡します。
+既定は制約ごとの違反量の合計です。
+関数は必ず3つの引数<code class="docutils literal notranslate"><span class="pre">f(violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code>で呼び出します。</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">violations</span></code>は形状<code class="docutils literal notranslate"><span class="pre">(n_rows,</span> <span class="pre">n_constraints)</span></code>で、各制約のしきい値または許容幅を反映済み、すべて0以上の値です。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">x</span></code>はそれらの行の解です。ベクトルゲノムでは個体群の<code class="docutils literal notranslate"><span class="pre">x</span></code>列、それ以外の表現ではゲノムバッチです。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">g</span></code>は生の制約値で、形状は<code class="docutils literal notranslate"><span class="pre">(n_rows,</span> <span class="pre">n_constraints)</span></code>です。</p></li>
+</ul>
+<p>行ごとに0以上の値を1つ返します。正の無限大は有効で、NaN、負の値、形状違いは拒否されます。
+集約の契約は「すべての違反が0のとき、かつそのときに限り<code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">==</span> <span class="pre">0</span></code>」で、役割は実行不可能な解どうしの順位付けだけです。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">InequalityConstraint</span><span class="p">,</span> <span class="n">Problem</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">InequalityConstraint</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">minimize</span>
 
 <span class="n">DIM</span> <span class="o">=</span> <span class="mi">5</span>
 <span class="n">LB</span> <span class="o">=</span> <span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="n">DIM</span>
@@ -671,13 +681,6 @@ Historyの<code class="docutils literal notranslate"><span class="pre">summary</
 
 <span class="n">constraint</span> <span class="o">=</span> <span class="n">InequalityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">threshold</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
 
-
-<span class="k">def</span><span class="w"> </span><span class="nf">squared_inequality</span><span class="p">(</span><span class="n">constraints</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">):</span>
-    <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span>
-        <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">gi</span><span class="p">)</span> <span class="o">-</span> <span class="n">c</span><span class="o">.</span><span class="n">threshold</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span> <span class="k">for</span> <span class="n">gi</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="n">constraints</span><span class="p">)</span>
-    <span class="p">)</span>
-
-
 <span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
     <span class="n">func</span><span class="o">=</span><span class="n">expensive_func</span><span class="p">,</span>
     <span class="n">dim</span><span class="o">=</span><span class="n">DIM</span><span class="p">,</span>
@@ -686,58 +689,65 @@ Historyの<code class="docutils literal notranslate"><span class="pre">summary</
     <span class="n">lb</span><span class="o">=</span><span class="n">LB</span><span class="p">,</span>
     <span class="n">ub</span><span class="o">=</span><span class="n">UB</span><span class="p">,</span>
     <span class="n">constraints</span><span class="o">=</span><span class="p">[</span><span class="n">constraint</span><span class="p">],</span>
-    <span class="n">cv_aggregator</span><span class="o">=</span><span class="n">squared_inequality</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">squared_inequality</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">):</span>
+    <span class="k">del</span> <span class="n">x</span><span class="p">,</span> <span class="n">g</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">violations</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+
+<span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">max_fe</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>
+    <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+    <span class="n">violation_aggregator</span><span class="o">=</span><span class="n">squared_inequality</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
+<p>再利用する部品とする場合は<code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code>を継承し、<code class="docutils literal notranslate"><span class="pre">aggregate(self,</span> <span class="pre">violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code>を実装します。
+確定点で集約を差し替えたり引数を変更したりすると、評価を実行せず保存済みの<code class="docutils literal notranslate"><span class="pre">g</span></code>から<code class="docutils literal notranslate"><span class="pre">cv</span></code>を作り直し、失敗したら元に戻します。
+集約の契約と、生の<code class="docutils literal notranslate"><span class="pre">g</span></code>を読む関数として書いた以前のepsilon集約の例は<a class="reference internal" href="../concepts/problem_and_ranking/constraints.html"><span class="std std-doc">制約と違反の集約</span></a>を参照してください。</p>
+<p>修復も同じく最適化が持ちます。<code class="docutils literal notranslate"><span class="pre">repair=</span></code>は<code class="docutils literal notranslate"><span class="pre">Repair</span></code>1つまたは部品の並びを受け取り、順番に適用したあと、必ず境界への切り詰めと整数・カテゴリ変数の丸めを行います。
+組み込みの部品は<code class="docutils literal notranslate"><span class="pre">BoundReflect</span></code>、<code class="docutils literal notranslate"><span class="pre">BoundReinit</span></code>、<code class="docutils literal notranslate"><span class="pre">GradientRepair(max_iter=1,</span> <span class="pre">epsilon=1e-6)</span></code>です。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
-<tr class="row-odd"><th class="head"><p>クラス</p></th>
+<tr class="row-odd"><th class="head"><p>部品</p></th>
 <th class="head"><p>動作</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">StaticToleranceHandler</span></code></p></td>
-<td><p>制約ごとの違反量を合計し、固定の探索側の緩和を持つ（既定）</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">BoundReflect</span></code></p></td>
+<td><p>範囲外の値を境界で折り返す</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code></p></td>
-<td><p>探索側の緩和を世代とともに0へ近づけ、徐々に実行可能領域へ解を追い込む</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">BoundReinit</span></code></p></td>
+<td><p>範囲外の値を<code class="docutils literal notranslate"><span class="pre">self.rng</span></code>で範囲内から一様に引き直す</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GradientRepairHandler</span></code></p></td>
-<td><p>制約の勾配を使って実行不可能解を修復する</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code></p></td>
+<td><p>制約の勾配を使って実行不可能解を実行可能側へ動かす</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code>には、世代番号を受け取り許容誤差を返す関数を渡します。
-その緩和はcomparatorにだけ適用され、報告される実行可能性は制約の許容幅を使い続けます。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">EpsilonConstraintHandler</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">BoundReflect</span><span class="p">,</span> <span class="n">GradientRepair</span><span class="p">,</span> <span class="n">minimize</span>
 
-
-<span class="k">def</span><span class="w"> </span><span class="nf">schedule</span><span class="p">(</span><span class="n">gen</span><span class="p">):</span>
-    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">gen</span> <span class="o">*</span> <span class="mf">0.05</span><span class="p">)</span>
-
-
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
-    <span class="n">func</span><span class="o">=</span><span class="n">expensive_func</span><span class="p">,</span>
-    <span class="n">dim</span><span class="o">=</span><span class="n">DIM</span><span class="p">,</span>
-    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-    <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
-    <span class="n">lb</span><span class="o">=</span><span class="n">LB</span><span class="p">,</span>
-    <span class="n">ub</span><span class="o">=</span><span class="n">UB</span><span class="p">,</span>
-    <span class="n">constraints</span><span class="o">=</span><span class="p">[</span><span class="n">constraint</span><span class="p">],</span>
-    <span class="n">handler</span><span class="o">=</span><span class="n">EpsilonConstraintHandler</span><span class="p">(</span><span class="n">schedule</span><span class="p">),</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">max_fe</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>
+    <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+    <span class="n">repair</span><span class="o">=</span><span class="p">[</span><span class="n">BoundReflect</span><span class="p">(),</span> <span class="n">GradientRepair</span><span class="p">(</span><span class="n">max_iter</span><span class="o">=</span><span class="mi">2</span><span class="p">)],</span>
 <span class="p">)</span>
-<span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">max_fe</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 </pre></div>
 </div>
+<p>非ベクトルゲノム（順列や系列）は準備時に<code class="docutils literal notranslate"><span class="pre">repair=</span></code>を拒否し、既定の動作を保ちます。
+探索側の移動する緩和には、引き続き比較器の規則の<code class="docutils literal notranslate"><span class="pre">FeasibilityFirst(eps_cv=...)</span></code>と<code class="docutils literal notranslate"><span class="pre">EpsilonSchedule</span></code>を使います。その緩和は報告される実行可能性も違反の集約も変えません。</p>
 </section>
 <section id="conceptreference">
 <h2>関連するConceptとReference<a class="headerlink" href="#conceptreference" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.InequalityConstraint.html#saealib.InequalityConstraint" title="saealib.InequalityConstraint"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.InequalityConstraint</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.EqualityConstraint.html#saealib.EqualityConstraint" title="saealib.EqualityConstraint"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.EqualityConstraint</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.Problem.html#saealib.Problem" title="saealib.Problem"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Problem</span></code></a></p></li>
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.ConstraintHandler.html#saealib.ConstraintHandler" title="saealib.ConstraintHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ConstraintHandler</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.StaticToleranceHandler.html#saealib.StaticToleranceHandler" title="saealib.StaticToleranceHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.StaticToleranceHandler</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.EpsilonConstraintHandler.html#saealib.EpsilonConstraintHandler" title="saealib.EpsilonConstraintHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.EpsilonConstraintHandler</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.GradientRepairHandler.html#saealib.GradientRepairHandler" title="saealib.GradientRepairHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.GradientRepairHandler</span></code></a></p></li>
+<li><p><a class="reference internal" href="../api/_autosummary/saealib.ViolationAggregator.html#saealib.ViolationAggregator" title="saealib.ViolationAggregator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ViolationAggregator</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.Repair.html#saealib.Repair" title="saealib.Repair"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Repair</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.BoundReflect.html#saealib.BoundReflect" title="saealib.BoundReflect"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.BoundReflect</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.BoundReinit.html#saealib.BoundReinit" title="saealib.BoundReinit"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.BoundReinit</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.GradientRepair.html#saealib.GradientRepair" title="saealib.GradientRepair"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.GradientRepair</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/highlevel.html#saealib.minimize" title="saealib.minimize"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.minimize()</span></code></a></p></li>
 </ul>
 </section>
@@ -793,7 +803,7 @@ Historyの<code class="docutils literal notranslate"><span class="pre">summary</
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#problem">Problemを準備する</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">制約を定義する</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">実行可能性を確認する</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#constrainthandler">ConstraintHandlerで制約処理をカスタマイズする</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">違反の集約と修復をカスタマイズする</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#conceptreference">関連するConceptとReference</a></li>
 </ul>
   </nav></div>

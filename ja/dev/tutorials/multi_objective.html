@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>多目的最適化 &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>多目的最適化 &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -665,7 +665,7 @@
 <span class="nb">print</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">comparator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">Problem(comparator=...)</span></code>も動作しますが非推奨です。<code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>を出し、値をOptimizerの明示的なcomparatorとして採用します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">Problem(comparator=...)</span></code>は削除されました。渡すと<code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code>を案内するエラーになります。</p>
 </section>
 <section id="pareto">
 <h2>Paretoフロントを取り出す<a class="headerlink" href="#pareto" title="Link to this heading">#</a></h2>
@@ -677,11 +677,14 @@
 <p>探索側の<code class="docutils literal notranslate"><span class="pre">result.ctx.pareto_archive</span></code>は別のアーカイブで、行の追加時に設定された支配関係で刈り込まれます。
 <code class="docutils literal notranslate"><span class="pre">result.front()</span></code>は主アーカイブから選択した基準で非劣解集合を再計算するため、ParetoArchiveが<code class="docutils literal notranslate"><span class="pre">EpsilonDominator</span></code>のような別の支配規則を使う場合は集合が異なることがあります。
 最終結果にはParetoArchiveを直接読むのではなく<code class="docutils literal notranslate"><span class="pre">result.x</span></code>/<code class="docutils literal notranslate"><span class="pre">result.f</span></code>または<code class="docutils literal notranslate"><span class="pre">result.front()</span></code>を使います。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">ParetoComparator</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">FeasibilityFirst</span><span class="p">,</span> <span class="n">ParetoComparator</span>
 
 <span class="n">front_x</span><span class="p">,</span> <span class="n">front_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">front</span><span class="p">()</span>
 <span class="n">relaxed_x</span><span class="p">,</span> <span class="n">relaxed_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">front</span><span class="p">(</span>
-    <span class="n">ParetoComparator</span><span class="p">(</span><span class="n">direction</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span> <span class="n">eps_cv</span><span class="o">=</span><span class="mf">1e-3</span><span class="p">)</span>
+    <span class="n">ParetoComparator</span><span class="p">(</span>
+        <span class="n">direction</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span>
+        <span class="n">constraint_rule</span><span class="o">=</span><span class="n">FeasibilityFirst</span><span class="p">(</span><span class="n">eps_cv</span><span class="o">=</span><span class="mf">1e-3</span><span class="p">),</span>
+    <span class="p">)</span>
 <span class="p">)</span>
 </pre></div>
 </div>

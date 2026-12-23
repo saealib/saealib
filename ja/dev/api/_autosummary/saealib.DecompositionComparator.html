@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.DecompositionComparator &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>saealib.DecompositionComparator &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -556,10 +556,11 @@
 <li class="toctree-l2"><a class="reference internal" href="saealib.PymooProblem.html">saealib.PymooProblem</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.InequalityConstraint.html">saealib.InequalityConstraint</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.EqualityConstraint.html">saealib.EqualityConstraint</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.ConstraintHandler.html">saealib.ConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.StaticToleranceHandler.html">saealib.StaticToleranceHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.EpsilonConstraintHandler.html">saealib.EpsilonConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.GradientRepairHandler.html">saealib.GradientRepairHandler</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ViolationAggregator.html">saealib.ViolationAggregator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Repair.html">saealib.Repair</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.BoundReflect.html">saealib.BoundReflect</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.BoundReinit.html">saealib.BoundReinit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.GradientRepair.html">saealib.GradientRepair</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../variables.html">Variables</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -571,6 +572,10 @@
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../comparators.html">比較器</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="saealib.Comparator.html">saealib.Comparator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ConstraintRule.html">saealib.ConstraintRule</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.FeasibilityFirst.html">saealib.FeasibilityFirst</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Penalty.html">saealib.Penalty</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.StochasticRanking.html">saealib.StochasticRanking</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.SingleObjectiveComparator.html">saealib.SingleObjectiveComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.WeightedSumComparator.html">saealib.WeightedSumComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.ParetoComparator.html">saealib.ParetoComparator</a></li>
@@ -854,40 +859,29 @@
 <h1>saealib.DecompositionComparator<a class="headerlink" href="#saealib-decompositioncomparator" title="Link to this heading">#</a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="saealib.DecompositionComparator">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">DecompositionComparator</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">decomposition</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weights</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ideal_point</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">eps_cv</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">eps_obj</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-06</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/decomposition.html#DecompositionComparator"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.DecompositionComparator" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">DecompositionComparator</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">decomposition</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weights</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ideal_point</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">eps_obj</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-06</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">constraint_rule</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/decomposition.html#DecompositionComparator"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.DecompositionComparator" title="Link to this definition">#</a></dt>
 <dd><p>ベースクラス: <a class="reference internal" href="saealib.Comparator.html#saealib.Comparator" title="saealib.comparators.comparators.Comparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">Comparator</span></code></a></p>
 <p>Comparator that ranks solutions by a scalarization (decomposition) score.</p>
-<p>Implements MOEA/D-style decomposition: each sub-problem is defined by a
-weight vector <code class="docutils literal notranslate"><span class="pre">weights</span></code> and an ideal point <code class="docutils literal notranslate"><span class="pre">ideal_point</span></code>.  The
-ordering follows the library convention (feasibility first, then score).</p>
-<p><strong>Ordering rules</strong>:</p>
-<ol class="arabic simple">
-<li><p>Infeasible individuals (<code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">&gt;</span> <span class="pre">eps_cv</span></code>) are always placed after
-feasible ones, sorted by ascending constraint violation (Deb 2000).</p></li>
-<li><p>Among feasible individuals, the individual with the <em>lower</em> aggregate
-score (as returned by <code class="docutils literal notranslate"><span class="pre">decomposition.aggregate</span></code>) is ranked first.</p></li>
-<li><p>Two individuals with scores within <code class="docutils literal notranslate"><span class="pre">eps_obj</span></code> are considered equal.</p></li>
-</ol>
+<p>Feasibility is handled by the comparator's constraint rule.  Within a
+tier, the individual with the lower aggregate score returned by
+<code class="docutils literal notranslate"><span class="pre">decomposition.aggregate</span></code> is ranked first; scores within <code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>
+are considered equal for pairwise comparison.</p>
 <p><strong>Direction handling</strong>: <code class="docutils literal notranslate"><span class="pre">weights</span></code> contains non-negative magnitudes only.
-Sign conventions (minimize vs. maximize) are expressed via <code class="docutils literal notranslate"><span class="pre">direction</span></code>.
-Before calling <code class="docutils literal notranslate"><span class="pre">decomposition.aggregate</span></code>, objectives are transformed as
-<code class="docutils literal notranslate"><span class="pre">f_min</span> <span class="pre">=</span> <span class="pre">f</span> <span class="pre">*</span> <span class="pre">(-direction)</span></code> so that all objectives are in the
-minimization frame.</p>
-<p><strong>Ideal-point tracking</strong>: when <code class="docutils literal notranslate"><span class="pre">ideal_point=None</span></code>, <code class="docutils literal notranslate"><span class="pre">sort_population</span></code>
-computes the per-objective minimum of the feasible set at each call
-(dynamic tracking).  For <code class="docutils literal notranslate"><span class="pre">compare</span></code>, the pair-wise minimum is used as a
-local approximation — consistent but not globally optimal.</p>
+Objectives are transformed as <code class="docutils literal notranslate"><span class="pre">f_min</span> <span class="pre">=</span> <span class="pre">f</span> <span class="pre">*</span> <span class="pre">(-direction)</span></code> before calling
+<code class="docutils literal notranslate"><span class="pre">decomposition.aggregate</span></code>.</p>
+<p><strong>Ideal-point tracking</strong>: when <code class="docutils literal notranslate"><span class="pre">ideal_point=None</span></code>, the per-objective
+minimum of the group being ranked is used.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>decomposition</strong> (<a class="reference internal" href="saealib.Decomposition.html#saealib.Decomposition" title="saealib.Decomposition"><em>Decomposition</em></a>) -- Scalarization function (e.g. <a class="reference internal" href="saealib.TchebycheffDecomposition.html#saealib.TchebycheffDecomposition" title="saealib.TchebycheffDecomposition"><code class="xref py py-class docutils literal notranslate"><span class="pre">TchebycheffDecomposition</span></code></a>).</p></li>
 <li><p><strong>weights</strong> (<em>np.ndarray</em>) -- Non-negative weight vector, shape <code class="docutils literal notranslate"><span class="pre">(n_obj,)</span></code>.</p></li>
 <li><p><strong>ideal_point</strong> (<em>np.ndarray</em><em> or </em><em>None</em>) -- Reference minimum per objective, shape <code class="docutils literal notranslate"><span class="pre">(n_obj,)</span></code>.  <code class="docutils literal notranslate"><span class="pre">None</span></code> (the
-default) activates dynamic computation from the population.</p></li>
+default) computes it from the rows being ranked.</p></li>
 <li><p><strong>direction</strong> (<em>np.ndarray</em><em> or </em><em>None</em>) -- Per-objective optimization direction: <code class="docutils literal notranslate"><span class="pre">+1</span></code> = maximize,
 <code class="docutils literal notranslate"><span class="pre">-1</span></code> = minimize.  <code class="docutils literal notranslate"><span class="pre">None</span></code> means minimize all objectives.</p></li>
-<li><p><strong>eps_cv</strong> (<em>float</em>) -- Feasibility threshold for constraint violation.</p></li>
 <li><p><strong>eps_obj</strong> (<em>float</em>) -- Score tolerance: differences smaller than this are treated as equal.</p></li>
+<li><p><strong>constraint_rule</strong> (<a class="reference internal" href="saealib.ConstraintRule.html#saealib.ConstraintRule" title="saealib.ConstraintRule"><em>ConstraintRule</em></a><em> or </em><em>None</em>) -- Rule mapping rows to tiers and values.</p></li>
 </ul>
 </dd>
 </dl>
@@ -895,9 +889,6 @@ default) activates dynamic computation from the population.</p></li>
 <p><span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../references.html#id30" title="Qingfu Zhang and Hui Li. Moea/d: a multiobjective evolutionary algorithm based on decomposition. IEEE Transactions on Evolutionary Computation, 11(6):712–731, 2007. doi:10.1109/TEVC.2007.892759.">9</a>]</span>: Zhang, Q., &amp; Li, H. (2007). MOEA/D: A
 multiobjective evolutionary algorithm based on decomposition. <em>IEEE
 Transactions on Evolutionary Computation</em>, 11(6), 712-731.</p>
-<p><span class="bibtex-citation" id="id2">[<a class="reference internal" href="../../references.html#id34" title="Kalyanmoy Deb. An efficient constraint handling method for genetic algorithms. Computer Methods in Applied Mechanics and Engineering, 186(2–4):311–338, 2000. doi:10.1016/S0045-7825(99)00389-8.">10</a>]</span>: Deb, K. (2000). An efficient constraint
-handling method for genetic algorithms. <em>Computer Methods in Applied
-Mechanics and Engineering</em>, 186(2-4), 311-338.</p>
 </dd></dl>
 
 <p class="rubric">Methods</p>
@@ -913,30 +904,33 @@ Mechanics and Engineering</em>, 186(2-4), 311-338.</p>
 <td><p>Check the problem this component is used with before it enters.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.DecompositionComparator.compare" title="saealib.DecompositionComparator.compare"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compare</span></code></a></p></td>
-<td><p>Compare two solutions directly without a Population object.</p></td>
+<td><p>Compare two rows by aggregate score within <code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.DecompositionComparator.compare_population" title="saealib.DecompositionComparator.compare_population"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compare_population</span></code></a></p></td>
-<td><p>Compare two individuals using feasibility rule then aggregate score.</p></td>
+<td><p>Compare rows a and b using the cached ranking of the population.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.DecompositionComparator.get_required_attrs" title="saealib.DecompositionComparator.get_required_attrs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_required_attrs</span></code></a></p></td>
 <td><p>Return population attributes this comparator needs to persist.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.DecompositionComparator.prepare_population" title="saealib.DecompositionComparator.prepare_population"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prepare_population</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.DecompositionComparator.order" title="saealib.DecompositionComparator.order"><code class="xref py py-obj docutils literal notranslate"><span class="pre">order</span></code></a></p></td>
+<td><p>Order rows by ascending aggregate score.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.DecompositionComparator.prepare_population" title="saealib.DecompositionComparator.prepare_population"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prepare_population</span></code></a></p></td>
 <td><p>Freshly recompute and materialize population-relative ranking state.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#saealib.DecompositionComparator.rank_population" title="saealib.DecompositionComparator.rank_population"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rank_population</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.DecompositionComparator.rank_population" title="saealib.DecompositionComparator.rank_population"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rank_population</span></code></a></p></td>
 <td><p>Prepare population-relative ranking state, then sort.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.DecompositionComparator.set_params" title="saealib.DecompositionComparator.set_params"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_params</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.DecompositionComparator.set_params" title="saealib.DecompositionComparator.set_params"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_params</span></code></a></p></td>
 <td><p>Apply declared parameter changes and remember the names written.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#saealib.DecompositionComparator.solve" title="saealib.DecompositionComparator.solve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">solve</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.DecompositionComparator.solve" title="saealib.DecompositionComparator.solve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">solve</span></code></a></p></td>
 <td><p>Run a copy of an inner optimization to its end.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.DecompositionComparator.sort_population" title="saealib.DecompositionComparator.sort_population"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sort_population</span></code></a></p></td>
-<td><p>Sort by aggregate score; infeasible individuals come last.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.DecompositionComparator.sort_population" title="saealib.DecompositionComparator.sort_population"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sort_population</span></code></a></p></td>
+<td><p>Apply the constraint rule, then order each tier.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#saealib.DecompositionComparator.take" title="saealib.DecompositionComparator.take"><code class="xref py py-obj docutils literal notranslate"><span class="pre">take</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.DecompositionComparator.take" title="saealib.DecompositionComparator.take"><code class="xref py py-obj docutils literal notranslate"><span class="pre">take</span></code></a></p></td>
 <td><p>Take the evaluated rows of an inner optimization into this one.</p></td>
 </tr>
 </tbody>
@@ -945,7 +939,7 @@ Mechanics and Engineering</em>, 186(2-4), 311-338.</p>
 <p class="rubric">Method Details</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.DecompositionComparator.__init__">
-<span class="sig-prename descclassname"><span class="pre">DecompositionComparator.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">decomposition</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weights</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ideal_point</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">eps_cv</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">eps_obj</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-06</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/decomposition.html#DecompositionComparator.__init__"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.DecompositionComparator.__init__" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">DecompositionComparator.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">decomposition</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weights</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ideal_point</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">eps_obj</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-06</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">constraint_rule</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/decomposition.html#DecompositionComparator.__init__"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.DecompositionComparator.__init__" title="Link to this definition">#</a></dt>
 <dd><dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -953,8 +947,8 @@ Mechanics and Engineering</em>, 186(2-4), 311-338.</p>
 <li><p><strong>weights</strong> (<em>ndarray</em>)</p></li>
 <li><p><strong>ideal_point</strong> (<em>ndarray</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>direction</strong> (<em>ndarray</em><em> | </em><em>None</em>)</p></li>
-<li><p><strong>eps_cv</strong> (<em>float</em>)</p></li>
 <li><p><strong>eps_obj</strong> (<em>float</em>)</p></li>
+<li><p><strong>constraint_rule</strong> (<a class="reference internal" href="saealib.ConstraintRule.html#saealib.ConstraintRule" title="saealib.comparators.rules.ConstraintRule"><em>ConstraintRule</em></a><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">戻り値の型<span class="colon">:</span></dt>
@@ -1065,41 +1059,12 @@ reported without refusing.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.DecompositionComparator.compare">
-<span class="sig-prename descclassname"><span class="pre">DecompositionComparator.</span></span><span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fa</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cv_a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fb</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cv_b</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/decomposition.html#DecompositionComparator.compare"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.DecompositionComparator.compare" title="Link to this definition">#</a></dt>
-<dd><p>Compare two solutions directly without a Population object.</p>
-<p>When <code class="docutils literal notranslate"><span class="pre">ideal_point</span></code> was not provided at construction time, the
-pair-wise minimum <code class="docutils literal notranslate"><span class="pre">min(fa_min,</span> <span class="pre">fb_min)</span></code> is used as a local
-approximation of the ideal point.  This is consistent for pairwise
-comparison but may differ from <code class="docutils literal notranslate"><span class="pre">sort_population</span></code> results (which use
-the population-wide minimum).</p>
+<span class="sig-prename descclassname"><span class="pre">DecompositionComparator.</span></span><span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">group</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idx_a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idx_b</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/decomposition.html#DecompositionComparator.compare"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.DecompositionComparator.compare" title="Link to this definition">#</a></dt>
+<dd><p>Compare two rows by aggregate score within <code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>fa</strong> (<em>np.ndarray</em>) -- Objective vectors, shape <code class="docutils literal notranslate"><span class="pre">(n_obj,)</span></code>.</p></li>
-<li><p><strong>fb</strong> (<em>np.ndarray</em>) -- Objective vectors, shape <code class="docutils literal notranslate"><span class="pre">(n_obj,)</span></code>.</p></li>
-<li><p><strong>cv_a</strong> (<em>float</em>) -- Constraint violations.</p></li>
-<li><p><strong>cv_b</strong> (<em>float</em>) -- Constraint violations.</p></li>
-</ul>
-</dd>
-<dt class="field-even">戻り値<span class="colon">:</span></dt>
-<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">-1</span></code> if <code class="docutils literal notranslate"><span class="pre">a</span></code> is better, <code class="docutils literal notranslate"><span class="pre">1</span></code> if <code class="docutils literal notranslate"><span class="pre">b</span></code> is better, <code class="docutils literal notranslate"><span class="pre">0</span></code> if equal.</p>
-</dd>
-<dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
-<dd class="field-odd"><p>int</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="saealib.DecompositionComparator.compare_population">
-<span class="sig-prename descclassname"><span class="pre">DecompositionComparator.</span></span><span class="sig-name descname"><span class="pre">compare_population</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idx_a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idx_b</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/decomposition.html#DecompositionComparator.compare_population"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.DecompositionComparator.compare_population" title="Link to this definition">#</a></dt>
-<dd><p>Compare two individuals using feasibility rule then aggregate score.</p>
-<p>Returns <code class="docutils literal notranslate"><span class="pre">-1</span></code> if <code class="docutils literal notranslate"><span class="pre">a</span></code> is better, <code class="docutils literal notranslate"><span class="pre">1</span></code> if <code class="docutils literal notranslate"><span class="pre">b</span></code> is better, <code class="docutils literal notranslate"><span class="pre">0</span></code>
-if equal (within <code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>).</p>
-<dl class="field-list simple">
-<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>population</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a>)</p></li>
+<li><p><strong>group</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a>)</p></li>
 <li><p><strong>idx_a</strong> (<em>int</em>)</p></li>
 <li><p><strong>idx_b</strong> (<em>int</em>)</p></li>
 </ul>
@@ -1111,13 +1076,30 @@ if equal (within <code class="docutils literal notranslate"><span class="pre">ep
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="saealib.DecompositionComparator.compare_population">
+<span class="sig-prename descclassname"><span class="pre">DecompositionComparator.</span></span><span class="sig-name descname"><span class="pre">compare_population</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idx_a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idx_b</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.DecompositionComparator.compare_population" title="Link to this definition">#</a></dt>
+<dd><p>Compare rows a and b using the cached ranking of the population.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>population</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a>) -- The population to compare.</p></li>
+<li><p><strong>idx_a</strong> (<em>int</em>) -- Index of the first individual.</p></li>
+<li><p><strong>idx_b</strong> (<em>int</em>) -- Index of the second individual.</p></li>
+</ul>
+</dd>
+<dt class="field-even">戻り値<span class="colon">:</span></dt>
+<dd class="field-even"><p>-1 if a is better, 1 if b is better, 0 if equal.</p>
+</dd>
+<dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-odd"><p>int</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="saealib.DecompositionComparator.get_required_attrs">
 <span class="sig-prename descclassname"><span class="pre">DecompositionComparator.</span></span><span class="sig-name descname"><span class="pre">get_required_attrs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">problem</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.DecompositionComparator.get_required_attrs" title="Link to this definition">#</a></dt>
 <dd><p>Return population attributes this comparator needs to persist.</p>
-<p>Population-relative ranking state (e.g. SPEA2 fitness) that must
-survive across selections belongs here as a named, typed attribute
-rather than in the population's transient cache. Default: no
-additional attributes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>problem</strong> (<a class="reference internal" href="saealib.Problem.html#saealib.Problem" title="saealib.Problem"><em>Problem</em></a>) -- The optimization problem.</p>
@@ -1132,14 +1114,23 @@ additional attributes.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="saealib.DecompositionComparator.order">
+<span class="sig-prename descclassname"><span class="pre">DecompositionComparator.</span></span><span class="sig-name descname"><span class="pre">order</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">group</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/decomposition.html#DecompositionComparator.order"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.DecompositionComparator.order" title="Link to this definition">#</a></dt>
+<dd><p>Order rows by ascending aggregate score.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>group</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a>)</p>
+</dd>
+<dt class="field-even">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-even"><p>np.ndarray</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="saealib.DecompositionComparator.prepare_population">
 <span class="sig-prename descclassname"><span class="pre">DecompositionComparator.</span></span><span class="sig-name descname"><span class="pre">prepare_population</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.DecompositionComparator.prepare_population" title="Link to this definition">#</a></dt>
 <dd><p>Freshly recompute and materialize population-relative ranking state.</p>
-<p>Default is a no-op — comparators whose ranking depends only on
-per-individual values already stored in <code class="docutils literal notranslate"><span class="pre">f</span></code>/<code class="docutils literal notranslate"><span class="pre">cv</span></code> do not need this.
-Comparators that declare attributes via <a class="reference internal" href="#saealib.DecompositionComparator.get_required_attrs" title="saealib.DecompositionComparator.get_required_attrs"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_required_attrs()</span></code></a>
-should override this to recompute and write those attributes for the
-given population, unconditionally (not reusing any prior cached value).</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>population</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a>) -- The population to prepare ranking state for.</p>
@@ -1154,20 +1145,12 @@ given population, unconditionally (not reusing any prior cached value).</p>
 <dt class="sig sig-object py" id="saealib.DecompositionComparator.rank_population">
 <span class="sig-prename descclassname"><span class="pre">DecompositionComparator.</span></span><span class="sig-name descname"><span class="pre">rank_population</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.DecompositionComparator.rank_population" title="Link to this definition">#</a></dt>
 <dd><p>Prepare population-relative ranking state, then sort.</p>
-<p>Equivalent to calling <a class="reference internal" href="#saealib.DecompositionComparator.prepare_population" title="saealib.DecompositionComparator.prepare_population"><code class="xref py py-meth docutils literal notranslate"><span class="pre">prepare_population()</span></code></a> followed by
-<a class="reference internal" href="#saealib.DecompositionComparator.sort_population" title="saealib.DecompositionComparator.sort_population"><code class="xref py py-meth docutils literal notranslate"><span class="pre">sort_population()</span></code></a>. Callers performing environmental selection on
-a freshly assembled pool (e.g. survivor selection merging population
-and offspring) should call this instead of <a class="reference internal" href="#saealib.DecompositionComparator.sort_population" title="saealib.DecompositionComparator.sort_population"><code class="xref py py-meth docutils literal notranslate"><span class="pre">sort_population()</span></code></a>
-directly, so any population-relative state declared via
-<a class="reference internal" href="#saealib.DecompositionComparator.get_required_attrs" title="saealib.DecompositionComparator.get_required_attrs"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_required_attrs()</span></code></a> is recomputed for the new set before
-ranking.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>population</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a>) -- The population to rank.</p>
 </dd>
 <dt class="field-even">戻り値<span class="colon">:</span></dt>
-<dd class="field-even"><p>Sorted population indices, as returned by
-<a class="reference internal" href="#saealib.DecompositionComparator.sort_population" title="saealib.DecompositionComparator.sort_population"><code class="xref py py-meth docutils literal notranslate"><span class="pre">sort_population()</span></code></a>.</p>
+<dd class="field-even"><p>Sorted population indices.</p>
 </dd>
 <dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
 <dd class="field-odd"><p>np.ndarray</p>
@@ -1223,14 +1206,14 @@ computes at once.</p></li>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.DecompositionComparator.sort_population">
-<span class="sig-prename descclassname"><span class="pre">DecompositionComparator.</span></span><span class="sig-name descname"><span class="pre">sort_population</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/decomposition.html#DecompositionComparator.sort_population"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.DecompositionComparator.sort_population" title="Link to this definition">#</a></dt>
-<dd><p>Sort by aggregate score; infeasible individuals come last.</p>
+<span class="sig-prename descclassname"><span class="pre">DecompositionComparator.</span></span><span class="sig-name descname"><span class="pre">sort_population</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.DecompositionComparator.sort_population" title="Link to this definition">#</a></dt>
+<dd><p>Apply the constraint rule, then order each tier.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>population</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a>) -- The population to sort.</p>
 </dd>
 <dt class="field-even">戻り値<span class="colon">:</span></dt>
-<dd class="field-even"><p>Sorted population indices (int).</p>
+<dd class="field-even"><p>Sorted population row indices, best first.</p>
 </dd>
 <dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
 <dd class="field-odd"><p>np.ndarray</p>
@@ -1334,6 +1317,7 @@ optimization; its bounds may differ.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.DecompositionComparator.compare"><code class="docutils literal notranslate"><span class="pre">DecompositionComparator.compare()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.DecompositionComparator.compare_population"><code class="docutils literal notranslate"><span class="pre">DecompositionComparator.compare_population()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.DecompositionComparator.get_required_attrs"><code class="docutils literal notranslate"><span class="pre">DecompositionComparator.get_required_attrs()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.DecompositionComparator.order"><code class="docutils literal notranslate"><span class="pre">DecompositionComparator.order()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.DecompositionComparator.prepare_population"><code class="docutils literal notranslate"><span class="pre">DecompositionComparator.prepare_population()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.DecompositionComparator.rank_population"><code class="docutils literal notranslate"><span class="pre">DecompositionComparator.rank_population()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.DecompositionComparator.set_params"><code class="docutils literal notranslate"><span class="pre">DecompositionComparator.set_params()</span></code></a></li>

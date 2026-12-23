@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Run an optimization with the high-level API &#8212; saealib 0.1.1.dev243+g0e0b1b03c documentation</title>
+    <title>Run an optimization with the high-level API &#8212; saealib 0.1.1.dev244+g322f8068b documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3554d475"></script>
+    <script src="../_static/documentation_options.js?v=84ef91ce"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -634,6 +634,10 @@ When omitted, the default is <code class="docutils literal notranslate"><span cl
 <code class="docutils literal notranslate"><span class="pre">pop_size</span></code> sets the population size, <code class="docutils literal notranslate"><span class="pre">seed</span></code> sets the initialization seed, and <code class="docutils literal notranslate"><span class="pre">verbose=False</span></code> suppresses generation logs.</p>
 <p>To choose built-in Algorithm, Surrogate, and Strategy components, pass strings or instances to <code class="docutils literal notranslate"><span class="pre">algorithm</span></code>, <code class="docutils literal notranslate"><span class="pre">surrogate</span></code>, and <code class="docutils literal notranslate"><span class="pre">strategy</span></code>.
 The <a class="reference internal" href="component_swap.html"><span class="std std-doc">Swap built-in components</span></a> page covers the selection and swapping procedure.</p>
+<p><code class="docutils literal notranslate"><span class="pre">minimize</span></code> and <code class="docutils literal notranslate"><span class="pre">maximize</span></code> also accept <code class="docutils literal notranslate"><span class="pre">comparator=</span></code>, <code class="docutils literal notranslate"><span class="pre">repair=</span></code>, and <code class="docutils literal notranslate"><span class="pre">violation_aggregator=</span></code> and pass them to the optimizer.
+<code class="docutils literal notranslate"><span class="pre">comparator</span></code> chooses the ranking component (whose constraint rule decides search-side <code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>), <code class="docutils literal notranslate"><span class="pre">repair</span></code> takes one <code class="docutils literal notranslate"><span class="pre">Repair</span></code> or a sequence applied before bounds clipping and rounding, and <code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code> takes a function <code class="docutils literal notranslate"><span class="pre">f(violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code> or a <code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code> that derives one <code class="docutils literal notranslate"><span class="pre">cv</span></code> per row.
+All three can also be stored in a preset; passing one explicitly together with a preset that supplies the same part is an error.
+See <a class="reference internal" href="constraints.html"><span class="std std-doc">Constrained Optimization</span></a> for the aggregation and repair contracts.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">strategy</span></code> argument has two valid modes.
 When you explicitly provide a strategy, whether as the string shorthand <code class="docutils literal notranslate"><span class="pre">&quot;ib&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;gb&quot;</span></code>, or <code class="docutils literal notranslate"><span class="pre">&quot;ps&quot;</span></code>, or as a strategy instance, the bundled preset’s <code class="docutils literal notranslate"><span class="pre">evaluation_planner</span></code> and <code class="docutils literal notranslate"><span class="pre">feedback_builder</span></code> are not applied; the strategy’s own default policies are used.
 When you omit <code class="docutils literal notranslate"><span class="pre">strategy</span></code>, the bundled preset supplies the standard configuration, including <code class="docutils literal notranslate"><span class="pre">RatioEvaluation</span></code> and <code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback(MixedFeedback)</span></code>.
@@ -655,7 +659,7 @@ For multiple objectives, <code class="docutils literal notranslate"><span class=
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">result.best()</span></code> returns one solution and <code class="docutils literal notranslate"><span class="pre">result.front()</span></code> returns the non-dominated set.
 Both accept a <code class="docutils literal notranslate"><span class="pre">Comparator</span></code> as <code class="docutils literal notranslate"><span class="pre">criterion</span></code> and use the default criterion when it is omitted: feasibility first, decided by the per-constraint violations (an inequality is satisfied at <code class="docutils literal notranslate"><span class="pre">0.0</span></code> and an equality at its <code class="docutils literal notranslate"><span class="pre">tolerance</span></code>), then Pareto dominance among the feasible solutions.
-When no solution is feasible, the default criterion uses the first row with the minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code> for a single-objective problem and the non-dominated solutions among the minimum-<code class="docutils literal notranslate"><span class="pre">cv</span></code> rows for a multi-objective problem; a supplied criterion ranks every row with the minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code>.</p>
+When no solution is feasible, the default criterion uses the first row with the minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code> for a single-objective problem and the non-dominated solutions among the minimum-<code class="docutils literal notranslate"><span class="pre">cv</span></code> rows for a multi-objective problem; a supplied criterion keeps its own constraint rule and ranks the rows with the smallest rule tier.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">ParetoComparator</span>
 
 <span class="n">best_x</span><span class="p">,</span> <span class="n">best_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">best</span><span class="p">()</span>

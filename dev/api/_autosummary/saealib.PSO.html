@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.PSO &#8212; saealib 0.1.1.dev243+g0e0b1b03c documentation</title>
+    <title>saealib.PSO &#8212; saealib 0.1.1.dev244+g322f8068b documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3554d475"></script>
+    <script src="../../_static/documentation_options.js?v=84ef91ce"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -555,10 +555,11 @@
 <li class="toctree-l2"><a class="reference internal" href="saealib.PymooProblem.html">saealib.PymooProblem</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.InequalityConstraint.html">saealib.InequalityConstraint</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.EqualityConstraint.html">saealib.EqualityConstraint</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.ConstraintHandler.html">saealib.ConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.StaticToleranceHandler.html">saealib.StaticToleranceHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.EpsilonConstraintHandler.html">saealib.EpsilonConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.GradientRepairHandler.html">saealib.GradientRepairHandler</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ViolationAggregator.html">saealib.ViolationAggregator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Repair.html">saealib.Repair</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.BoundReflect.html">saealib.BoundReflect</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.BoundReinit.html">saealib.BoundReinit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.GradientRepair.html">saealib.GradientRepair</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../variables.html">Variables</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -570,6 +571,10 @@
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../comparators.html">Comparators</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="saealib.Comparator.html">saealib.Comparator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ConstraintRule.html">saealib.ConstraintRule</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.FeasibilityFirst.html">saealib.FeasibilityFirst</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Penalty.html">saealib.Penalty</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.StochasticRanking.html">saealib.StochasticRanking</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.SingleObjectiveComparator.html">saealib.SingleObjectiveComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.WeightedSumComparator.html">saealib.WeightedSumComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.ParetoComparator.html">saealib.ParetoComparator</a></li>
@@ -943,16 +948,19 @@ the inertia weight <code class="docutils literal notranslate"><span class="pre">
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.PSO.get_required_attrs" title="saealib.PSO.get_required_attrs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_required_attrs</span></code></a></p></td>
 <td><p>Return the particle-state columns the driven collections carry.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#saealib.PSO.set_params" title="saealib.PSO.set_params"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_params</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.PSO.repair_candidate" title="saealib.PSO.repair_candidate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">repair_candidate</span></code></a></p></td>
+<td><p>Repair one solution or a batch with the run's repair parts.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.PSO.set_params" title="saealib.PSO.set_params"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_params</span></code></a></p></td>
 <td><p>Change the values the component declares as settable during a run.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.PSO.solve" title="saealib.PSO.solve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">solve</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.PSO.solve" title="saealib.PSO.solve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">solve</span></code></a></p></td>
 <td><p>Run a copy of an inner optimization to its end.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#saealib.PSO.take" title="saealib.PSO.take"><code class="xref py py-obj docutils literal notranslate"><span class="pre">take</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.PSO.take" title="saealib.PSO.take"><code class="xref py py-obj docutils literal notranslate"><span class="pre">take</span></code></a></p></td>
 <td><p>Take the evaluated rows of an inner optimization into this one.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.PSO.tell" title="saealib.PSO.tell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tell</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.PSO.tell" title="saealib.PSO.tell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tell</span></code></a></p></td>
 <td><p>Write the next particle state in particle order into the population.</p></td>
 </tr>
 </tbody>
@@ -1084,6 +1092,23 @@ template that keeps its population elsewhere is refused.</p></li>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p>list[<a class="reference internal" href="saealib.PopulationAttribute.html#saealib.PopulationAttribute" title="saealib.population.population.PopulationAttribute"><em>PopulationAttribute</em></a>]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="saealib.PSO.repair_candidate">
+<span class="sig-prename descclassname"><span class="pre">PSO.</span></span><span class="sig-name descname"><span class="pre">repair_candidate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.PSO.repair_candidate" title="Link to this definition">#</a></dt>
+<dd><p>Repair one solution or a batch with the run’s repair parts.</p>
+<p>The parts configured on the enclosing optimization run in order; the
+result is then clipped to the bounds and integer and categorical
+variables are rounded.  Outside a run the projection alone is applied.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>x</strong> (<em>Any</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>ndarray</em></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1265,6 +1290,7 @@ optimization; its bounds may differ.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.PSO.branch"><code class="docutils literal notranslate"><span class="pre">PSO.branch()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.PSO.check_problem"><code class="docutils literal notranslate"><span class="pre">PSO.check_problem()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.PSO.get_required_attrs"><code class="docutils literal notranslate"><span class="pre">PSO.get_required_attrs()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.PSO.repair_candidate"><code class="docutils literal notranslate"><span class="pre">PSO.repair_candidate()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.PSO.set_params"><code class="docutils literal notranslate"><span class="pre">PSO.set_params()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.PSO.solve"><code class="docutils literal notranslate"><span class="pre">PSO.solve()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.PSO.take"><code class="docutils literal notranslate"><span class="pre">PSO.take()</span></code></a></li>

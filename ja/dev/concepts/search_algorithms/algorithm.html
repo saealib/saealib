@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>探索アルゴリズム &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>探索アルゴリズム &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -490,7 +490,7 @@
 <li class="toctree-l1 has-children"><a class="reference internal" href="../problem_and_ranking.html">問題定義とランキング</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="../problem_and_ranking/problem.html">Problem</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../problem_and_ranking/search_space.html">SearchSpace</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../problem_and_ranking/constraints.html">ConstraintHandler</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../problem_and_ranking/constraints.html">制約と違反の集約</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../problem_and_ranking/comparators.html">Comparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../problem_and_ranking/dominance.html">支配判定器</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../problem_and_ranking/nondominated_sorting.html">NonDominatedSorter</a></li>
@@ -662,7 +662,8 @@
 <section id="id4">
 <h3>GA：補助ユーティリティ<a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
 <p>**<code class="docutils literal notranslate"><span class="pre">duplicate_elimination</span></code>**引数に<code class="docutils literal notranslate"><span class="pre">DuplicateElimination(atol=1e-16,</span> <span class="pre">rtol=0.0,</span> <span class="pre">max_retries=100)</span></code>を渡すと、現在の個体群と重複する子個体を再生成して置き換えます。重複検出の許容誤差は<code class="docutils literal notranslate"><span class="pre">atol</span></code>/<code class="docutils literal notranslate"><span class="pre">rtol</span></code>で、再生成の最大試行回数は<code class="docutils literal notranslate"><span class="pre">max_retries</span></code>で指定します。省略した場合（既定値は<code class="docutils literal notranslate"><span class="pre">None</span></code>）、重複除去は行われません。</p>
-<p><code class="docutils literal notranslate"><span class="pre">saealib.repair_clipping(candidates,</span> <span class="pre">bounds)</span></code>は、候補集合を<code class="docutils literal notranslate"><span class="pre">(lb,</span> <span class="pre">ub)</span></code>に単純に<code class="docutils literal notranslate"><span class="pre">np.clip</span></code>する独立したユーティリティ関数です。<code class="docutils literal notranslate"><span class="pre">GA</span></code>自身は<a class="reference internal" href="../problem_and_ranking/constraints.html"><span class="std std-doc">ConstraintHandler</span></a>の<code class="docutils literal notranslate"><span class="pre">repair()</span></code>（これも既定では<code class="docutils literal notranslate"><span class="pre">np.clip</span></code>）と<code class="docutils literal notranslate"><span class="pre">Problem.repair()</span></code>（<code class="docutils literal notranslate"><span class="pre">Variable</span></code>ごとの射影）を通じて候補を修復します。<code class="docutils literal notranslate"><span class="pre">repair_clipping</span></code>はGAの内部処理に自動接続されません。<code class="docutils literal notranslate"><span class="pre">ConstraintHandler</span></code>を通らないカスタム評価パイプラインを書く場合など、同じクリッピング動作を単独で使いたいときのために公開されています。</p>
+<p>候補は最適化の共通の修復経路で修復されます。<code class="docutils literal notranslate"><span class="pre">Optimizer(repair=...)</span></code>で設定した部品が順番に適用され、その後に必ず境界への切り詰めと整数・カテゴリ変数の丸めが入ります。<code class="docutils literal notranslate"><span class="pre">GA</span></code>は交叉後と突然変異後にこの経路を呼び、<code class="docutils literal notranslate"><span class="pre">PSO</span></code>、<code class="docutils literal notranslate"><span class="pre">pymoo</span></code>、DEAPも同じ経路を使います。非ベクトルゲノムでは準備時に<code class="docutils literal notranslate"><span class="pre">repair=</span></code>が拒否されます。
+<code class="docutils literal notranslate"><span class="pre">saealib.repair_clipping(candidates,</span> <span class="pre">bounds)</span></code>は、候補集合を<code class="docutils literal notranslate"><span class="pre">(lb,</span> <span class="pre">ub)</span></code>に単純に<code class="docutils literal notranslate"><span class="pre">np.clip</span></code>する独立したユーティリティ関数のままで、最適化の内部処理には接続されません。</p>
 </section>
 <section id="pso">
 <h3>PSO法<a class="headerlink" href="#pso" title="Link to this heading">#</a></h3>
@@ -673,9 +674,8 @@
 <h3>外部ライブラリアダプタ<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">PymooAlgorithm(pymoo_algorithm,</span> <span class="pre">*,</span> <span class="pre">allow_partial_tell=False)</span></code>は、構築済みの<a class="reference external" href="https://pymoo.org/">pymoo</a>アルゴリズム（例：<code class="docutils literal notranslate"><span class="pre">NSGA2()</span></code>、<code class="docutils literal notranslate"><span class="pre">DE()</span></code>）をラップし、pymooアルゴリズムでsaealibのask-tellループとサロゲート支援戦略を動かせるようにします。</p>
 <p>作業用Populationを正本とみなす<code class="docutils literal notranslate"><span class="pre">GA</span></code>/<code class="docutils literal notranslate"><span class="pre">PSO</span></code>と異なり、<code class="docutils literal notranslate"><span class="pre">PymooAlgorithm</span></code>はエンジンモードで動作します。ラップしたpymooアルゴリズムが独自の個体群と内部の生存状態を保持し、各<code class="docutils literal notranslate"><span class="pre">tell()</span></code>の終了時に作業用Populationがそこから更新されます。
-制約付き問題では、ラップしたエンジンは受け手が集約した制約違反（<code class="docutils literal notranslate"><span class="pre">cv</span></code>。各制約のしきい値と等式の許容幅を反映済み）を単一の不等式ベクトル<code class="docutils literal notranslate"><span class="pre">G</span></code>として受け取り、<code class="docutils literal notranslate"><span class="pre">H</span></code>は空のままです。比較器の<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>緩和はエンジンへ渡されません。
-等式制約の許容幅が0の場合や、違反量が<code class="docutils literal notranslate"><span class="pre">|h|</span></code>の場合（<code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code>など）、<code class="docutils literal notranslate"><span class="pre">G</span></code>は厳密に満たす点以外では正になるため、エンジンは目的値ではなく制約違反を比較します。
-利用前に知っておくべき制約があります。</p>
+ラップしたエンジンは、比較器の制約規則が返す比較値を<code class="docutils literal notranslate"><span class="pre">F</span></code>として（pymooの最小化方向の符号に変換して）受け取り、制約付き問題では規則の段を単一の不等式チャネル<code class="docutils literal notranslate"><span class="pre">G</span></code>として受け取ります。<code class="docutils literal notranslate"><span class="pre">H</span></code>は空のままです。対応する規則は組み込みの<code class="docutils literal notranslate"><span class="pre">FeasibilityFirst</span></code>（<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>を含む）と<code class="docutils literal notranslate"><span class="pre">Penalty</span></code>の型そのものだけで、派生クラスとそれ以外の制約規則は準備時に規則名を示すエラーで拒否されます。実行中の制約規則、その引数、または最適化の違反集約の変更は確定点で拒否されます。ミラーした生存行は受け手の生の<code class="docutils literal notranslate"><span class="pre">f</span></code>、<code class="docutils literal notranslate"><span class="pre">g</span></code>と実行側が導出した<code class="docutils literal notranslate"><span class="pre">cv</span></code>を保ちます。
+利用前に知っておくべきことは次のとおりです。</p>
 <ul class="simple">
 <li><p>現在のランタイムは実行の保存と再開に対応しておらず、アダプターも自身の状態をチェックポイント可能でないと宣言します。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">ask()</span></code>に渡した<code class="docutils literal notranslate"><span class="pre">n_offspring</span></code>は無視されます。子個体数はラップしたアルゴリズム自身の設定（例：<code class="docutils literal notranslate"><span class="pre">pop_size</span></code>）で固定されます。</p></li>
@@ -693,7 +693,7 @@
 基底クラスが<code class="docutils literal notranslate"><span class="pre">algorithm</span></code>ロールを持つため、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>コンストラクタと<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>がインスタンスを受け付けます。スロットはアルゴリズム固有のメタデータではなく、ロールと呼び出し可能なメソッドのシグネチャを検査します。
 追加のPopulation列が必要な組み込みアルゴリズムは<code class="docutils literal notranslate"><span class="pre">get_required_attrs(problem)</span></code>をオーバーライドして<code class="docutils literal notranslate"><span class="pre">PopulationAttribute</span></code>定義を返します。標準の<code class="docutils literal notranslate"><span class="pre">x</span></code>/<code class="docutils literal notranslate"><span class="pre">f</span></code>/<code class="docutils literal notranslate"><span class="pre">g</span></code>/<code class="docutils literal notranslate"><span class="pre">cv</span></code>/<code class="docutils literal notranslate"><span class="pre">id</span></code>スキーマは実行準備とInitializerが構築します。</p>
 <p>新しい実装では、<code class="docutils literal notranslate"><span class="pre">ask()</span></code>は候補IDを持たない候補行の<code class="docutils literal notranslate"><span class="pre">Population</span></code>を返し、<code class="docutils literal notranslate"><span class="pre">tell()</span></code>は<code class="docutils literal notranslate"><span class="pre">offspring</span></code>と<code class="docutils literal notranslate"><span class="pre">feedback</span></code>から作業用<code class="docutils literal notranslate"><span class="pre">Population</span></code>を直接更新します。
-PSOのpbestのような永続的な補助情報は、<code class="docutils literal notranslate"><span class="pre">get_required_attrs()</span></code>で宣言した<code class="docutils literal notranslate"><span class="pre">Population</span></code>属性として扱います。</p>
+PSOのpbestのような永続的な補助情報は、<code class="docutils literal notranslate"><span class="pre">get_required_attrs()</span></code>で宣言した<code class="docutils literal notranslate"><span class="pre">Population</span></code>属性として扱います。PSOは各pbestの目的値の由来も<code class="docutils literal notranslate"><span class="pre">pbest_source</span></code>に記録するため、集約変更時は真の評価由来のパーソナルベストだけを再導出します。</p>
 <p>次の例は、現在のPopulationの行を再評価のため再提出し、フィードバック後も作業用Populationを保つ最小アルゴリズムです。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Algorithm</span><span class="p">,</span> <span class="n">LHSInitializer</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
@@ -717,7 +717,10 @@ PSOのpbestのような永続的な補助情報は、<code class="docutils liter
         <span class="k">return</span> <span class="n">candidates</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">tell</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="n">feedback</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">comparator</span><span class="p">):</span>
-        <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">keep</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">offspring</span><span class="p">))</span>
+        <span class="n">survivors</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">comparator</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">offspring</span><span class="p">)[:</span><span class="n">keep</span><span class="p">])</span>
+        <span class="n">population</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+        <span class="n">population</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">survivors</span><span class="p">)</span>
 
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
@@ -741,6 +744,8 @@ PSOのpbestのような永続的な補助情報は、<code class="docutils liter
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">tell()</span></code>が受け取る<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>は、候補ID、真の値、評価済みマスク、値の出所を保持します。
+また、実行側が最適化の違反集約を使って導出した<code class="docutils literal notranslate"><span class="pre">cv</span></code>も保持します。アルゴリズム自身が<code class="docutils literal notranslate"><span class="pre">cv</span></code>を計算することはありません。
+生成した候補に設定済みの修復部品と最終的な境界切り詰め・丸めを適用するには、継承した<code class="docutils literal notranslate"><span class="pre">self.repair_candidate(x)</span></code>（1つの解またはバッチ）を呼びます。
 戦略が構築するフィードバックは<code class="docutils literal notranslate"><span class="pre">feedback_builder</span></code>が選択します。<a class="reference internal" href="../observation_and_state/feedback.html"><span class="std std-doc">Feedback</span></a>を参照してください。</p>
 </section>
 <section id="id7">
@@ -748,7 +753,7 @@ PSOのpbestのような永続的な補助情報は、<code class="docutils liter
 <ul class="simple">
 <li><p><a class="reference internal" href="crossover.html"><span class="std std-doc">Crossover</span></a> / <a class="reference internal" href="mutation.html"><span class="std std-doc">Mutation</span></a> / <a class="reference internal" href="parent_selection.html"><span class="std std-doc">ParentSelection</span></a> / <a class="reference internal" href="survivor_selection.html"><span class="std std-doc">SurvivorSelection</span></a>：<code class="docutils literal notranslate"><span class="pre">GA</span></code>が組み合わせる4つの演算子</p></li>
 <li><p><a class="reference internal" href="../problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a>：<code class="docutils literal notranslate"><span class="pre">variables</span></code>による混合変数の定義</p></li>
-<li><p><a class="reference internal" href="../problem_and_ranking/constraints.html"><span class="std std-doc">ConstraintHandler</span></a>：<code class="docutils literal notranslate"><span class="pre">GA</span></code>が候補を修復する<code class="docutils literal notranslate"><span class="pre">repair()</span></code></p></li>
+<li><p><a class="reference internal" href="../problem_and_ranking/constraints.html"><span class="std std-doc">制約と違反の集約</span></a>：<code class="docutils literal notranslate"><span class="pre">Repair</span></code>部品と<code class="docutils literal notranslate"><span class="pre">cv</span></code>を導出する<code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code></p></li>
 <li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>：<code class="docutils literal notranslate"><span class="pre">ask()</span></code>/<code class="docutils literal notranslate"><span class="pre">tell()</span></code>の間で真の評価を行うかを決めます</p></li>
 <li><p><a class="reference internal" href="../observation_and_state/population.html"><span class="std std-doc">Population</span></a>：Populationと<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>のデータ構造</p></li>
 </ul>

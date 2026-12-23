@@ -1,0 +1,59 @@
+﻿saealib.StochasticRanking
+=========================
+
+.. currentmodule:: saealib
+
+.. autoclass:: StochasticRanking
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~StochasticRanking.__init__
+   ~StochasticRanking.apply
+   ~StochasticRanking.branch
+   ~StochasticRanking.check_problem
+   ~StochasticRanking.rank_objectives
+   ~StochasticRanking.set_params
+   ~StochasticRanking.solve
+   ~StochasticRanking.take
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.StochasticRanking.__init__
+
+
+.. automethod:: saealib.StochasticRanking.apply
+
+
+.. automethod:: saealib.StochasticRanking.branch
+
+
+.. automethod:: saealib.StochasticRanking.check_problem
+
+
+.. automethod:: saealib.StochasticRanking.rank_objectives
+
+
+.. automethod:: saealib.StochasticRanking.set_params
+
+
+.. automethod:: saealib.StochasticRanking.solve
+
+
+.. automethod:: saealib.StochasticRanking.take
+
+
+

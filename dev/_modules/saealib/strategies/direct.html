@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.strategies.direct &#8212; saealib 0.1.1.dev243+g0e0b1b03c documentation</title>
+    <title>saealib.strategies.direct &#8212; saealib 0.1.1.dev244+g322f8068b documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=3554d475"></script>
+    <script src="../../../_static/documentation_options.js?v=84ef91ce"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1160,7 +1160,6 @@ window.runMermaid = runMermaid;</script>
             <span class="n">evaluation</span> <span class="o">=</span> <span class="n">EvaluationResult</span><span class="p">(</span>
                 <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
                 <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
-                <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
                 <span class="n">candidate_ids</span><span class="o">=</span><span class="n">ids</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span>
             <span class="p">)</span>
         <span class="n">feedback</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">feedback_builder</span><span class="o">.</span><span class="n">build</span><span class="p">(</span>
@@ -1171,6 +1170,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
             <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
         <span class="p">)</span>
+        <span class="n">feedback</span> <span class="o">=</span> <span class="n">_with_candidate_cv</span><span class="p">(</span><span class="n">feedback</span><span class="p">,</span> <span class="n">candidates</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">feedback</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">):</span>
             <span class="k">return</span>
         <span class="n">offspring</span> <span class="o">=</span> <span class="n">_offspring_for_feedback</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">ids</span><span class="p">,</span> <span class="n">rows</span><span class="p">,</span> <span class="n">feedback</span><span class="p">)</span>
@@ -1280,6 +1280,30 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether ``algorithm`` can run while an earlier ask is in flight.&quot;&quot;&quot;</span>
     <span class="k">return</span> <span class="ow">not</span> <span class="n">_requires_full_population</span><span class="p">(</span><span class="n">algorithm</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span>
         <span class="nb">getattr</span><span class="p">(</span><span class="n">algorithm</span><span class="p">,</span> <span class="s2">&quot;_allows_concurrent_asks&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_with_candidate_cv</span><span class="p">(</span><span class="n">feedback</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">candidates</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fill missing feedback cv from the delivered candidates&#39; derived cv.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">feedback</span><span class="o">.</span><span class="n">cv</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s2">&quot;cv&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">feedback</span>
+    <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="n">lookup</span> <span class="o">=</span> <span class="p">{</span><span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">):</span> <span class="nb">float</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="n">row</span><span class="p">])</span> <span class="k">for</span> <span class="n">row</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">ids</span><span class="p">)}</span>
+    <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+        <span class="p">[</span><span class="n">lookup</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">feedback</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">],</span>
+        <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.feedback</span><span class="w"> </span><span class="kn">import</span> <span class="n">FeedbackResult</span>
+
+    <span class="k">return</span> <span class="n">FeedbackResult</span><span class="p">(</span>
+        <span class="n">feedback</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span>
+        <span class="n">feedback</span><span class="o">.</span><span class="n">f</span><span class="p">,</span>
+        <span class="n">feedback</span><span class="o">.</span><span class="n">g</span><span class="p">,</span>
+        <span class="n">cv</span><span class="p">,</span>
+        <span class="n">feedback</span><span class="o">.</span><span class="n">evaluated_mask</span><span class="p">,</span>
+        <span class="n">feedback</span><span class="o">.</span><span class="n">source</span><span class="p">,</span>
+        <span class="n">feedback</span><span class="o">.</span><span class="n">artifacts</span><span class="p">,</span>
     <span class="p">)</span>
 
 

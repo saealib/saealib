@@ -20,6 +20,7 @@
    ~PSO.branch
    ~PSO.check_problem
    ~PSO.get_required_attrs
+   ~PSO.repair_candidate
    ~PSO.set_params
    ~PSO.solve
    ~PSO.take
@@ -46,6 +47,9 @@
 
 
 .. automethod:: saealib.PSO.get_required_attrs
+
+
+.. automethod:: saealib.PSO.repair_candidate
 
 
 .. automethod:: saealib.PSO.set_params

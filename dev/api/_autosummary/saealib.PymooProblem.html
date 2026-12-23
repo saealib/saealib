@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.PymooProblem &#8212; saealib 0.1.1.dev243+g0e0b1b03c documentation</title>
+    <title>saealib.PymooProblem &#8212; saealib 0.1.1.dev244+g322f8068b documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3554d475"></script>
+    <script src="../../_static/documentation_options.js?v=84ef91ce"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -555,10 +555,11 @@
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">saealib.PymooProblem</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.InequalityConstraint.html">saealib.InequalityConstraint</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.EqualityConstraint.html">saealib.EqualityConstraint</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.ConstraintHandler.html">saealib.ConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.StaticToleranceHandler.html">saealib.StaticToleranceHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.EpsilonConstraintHandler.html">saealib.EpsilonConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.GradientRepairHandler.html">saealib.GradientRepairHandler</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ViolationAggregator.html">saealib.ViolationAggregator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Repair.html">saealib.Repair</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.BoundReflect.html">saealib.BoundReflect</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.BoundReinit.html">saealib.BoundReinit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.GradientRepair.html">saealib.GradientRepair</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../variables.html">Variables</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -570,6 +571,10 @@
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../comparators.html">Comparators</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="saealib.Comparator.html">saealib.Comparator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ConstraintRule.html">saealib.ConstraintRule</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.FeasibilityFirst.html">saealib.FeasibilityFirst</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Penalty.html">saealib.Penalty</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.StochasticRanking.html">saealib.StochasticRanking</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.SingleObjectiveComparator.html">saealib.SingleObjectiveComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.WeightedSumComparator.html">saealib.WeightedSumComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.ParetoComparator.html">saealib.ParetoComparator</a></li>
@@ -865,8 +870,8 @@ suites, real-world models) reuse it unchanged inside saealib.</p>
 <li><p><strong>eq_tolerance</strong> (<em>float</em><em>, </em><em>optional</em>) – Feasibility tolerance forwarded to each <a class="reference internal" href="saealib.EqualityConstraint.html#saealib.EqualityConstraint" title="saealib.EqualityConstraint"><code class="xref py py-class docutils literal notranslate"><span class="pre">EqualityConstraint</span></code></a>
 built from the pymoo problem’s <code class="docutils literal notranslate"><span class="pre">H</span></code> (equality constraint) output.
 Default: 1e-4, the equality tolerance pymoo uses.</p></li>
-<li><p><strong>**problem_kwargs</strong> – Forwarded to <a class="reference internal" href="saealib.Problem.html#saealib.Problem" title="saealib.problem.problem.Problem"><code class="xref py py-class docutils literal notranslate"><span class="pre">Problem</span></code></a> (e.g.
-<code class="docutils literal notranslate"><span class="pre">comparator</span></code>, <code class="docutils literal notranslate"><span class="pre">handler</span></code>, <code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>, <code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>).</p></li>
+<li><p><strong>**problem_kwargs</strong> – Forwarded to <a class="reference internal" href="saealib.Problem.html#saealib.Problem" title="saealib.problem.problem.Problem"><code class="xref py py-class docutils literal notranslate"><span class="pre">Problem</span></code></a> (for example
+<code class="docutils literal notranslate"><span class="pre">source</span></code> or <code class="docutils literal notranslate"><span class="pre">hard_max_fe</span></code>).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
@@ -900,7 +905,7 @@ flip — both conventions agree on “feasible when &lt;= 0”); <code class="do
 <td><p>Return a problem sharing the evaluation function with its own count.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.PymooProblem.evaluate" title="saealib.PymooProblem.evaluate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate</span></code></a></p></td>
-<td><p>Evaluate the objective function at given solution x.</p></td>
+<td><p>Evaluate the raw objective function at given solution x.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.PymooProblem.evaluate_batch" title="saealib.PymooProblem.evaluate_batch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate_batch</span></code></a></p></td>
 <td><p>Evaluate a batch via the wrapped pymoo problem's own vectorized <code class="docutils literal notranslate"><span class="pre">evaluate</span></code>.</p></td>
@@ -933,30 +938,7 @@ Required when <em>variables</em> is not provided.</p></li>
 <li><p><strong>ub</strong> (<em>array_like</em><em>, </em><em>optional</em>) – Upper bounds for design variables. A scalar is broadcast to all
 dimensions; otherwise, the array must have length dim.
 Required when <em>variables</em> is not provided.</p></li>
-<li><p><strong>comparator</strong> (<a class="reference internal" href="saealib.Comparator.html#saealib.Comparator" title="saealib.Comparator"><em>Comparator</em></a><em>, </em><em>optional</em>) – Deprecated. Pass the comparator as <code class="docutils literal notranslate"><span class="pre">Optimizer(comparator=...)</span></code>
-instead. A value passed here emits a <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> and is
-adopted as an explicit <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> comparator setting; a
-comparator passed to <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> takes precedence. If omitted,
-the default comparator follows <code class="docutils literal notranslate"><span class="pre">n_obj</span></code>: <code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">==</span> <span class="pre">1</span></code> uses
-<code class="docutils literal notranslate"><span class="pre">SingleObjectiveComparator</span></code> and <code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code> uses
-<code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>. If the passed comparator’s <code class="docutils literal notranslate"><span class="pre">direction</span></code> is
-unset, this problem’s <code class="docutils literal notranslate"><span class="pre">direction</span></code> is injected.</p></li>
 <li><p><strong>constraints</strong> (<em>list</em><em>[</em><a class="reference internal" href="saealib.InequalityConstraint.html#saealib.InequalityConstraint" title="saealib.InequalityConstraint"><em>InequalityConstraint</em></a><em>]</em><em>, </em><em>optional</em>) – List of inequality constraint definitions. Default: empty list.</p></li>
-<li><p><strong>eps_cv</strong> (<em>float</em><em>, </em><em>optional</em>) – Deprecated. Search-time feasibility relaxation for the default
-handler and comparator; a run ranks <code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">&lt;=</span> <span class="pre">eps_cv</span></code> solutions as
-feasible, and reported feasibility ignores it. Default: 0.0.</p></li>
-<li><p><strong>eps_obj</strong> (<em>float</em><em>, </em><em>optional</em>) – Deprecated. Pass the tolerance on the comparator with
-<code class="docutils literal notranslate"><span class="pre">Optimizer(comparator=...)</span></code> instead. A value passed here emits a
-<code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> and is used as the <code class="docutils literal notranslate"><span class="pre">eps_obj</span></code> of the
-default comparator. Default: 1e-6.</p></li>
-<li><p><strong>handler</strong> (<a class="reference internal" href="saealib.ConstraintHandler.html#saealib.ConstraintHandler" title="saealib.ConstraintHandler"><em>ConstraintHandler</em></a><em>, </em><em>optional</em>) – Constraint-handling strategy. If None, a StaticToleranceHandler
-(sum-of-violations, fixed eps_cv) is used.</p></li>
-<li><p><strong>cv_aggregator</strong> (<em>callable</em><em>, </em><em>optional</em>) – Aggregates raw constraint values into <code class="docutils literal notranslate"><span class="pre">cv</span></code> as
-<code class="docutils literal notranslate"><span class="pre">cv_aggregator(constraints,</span> <span class="pre">x,</span> <span class="pre">g)</span> <span class="pre">-&gt;</span> <span class="pre">float</span></code>. It replaces
-<code class="docutils literal notranslate"><span class="pre">handler.compute_cv</span></code> when given, and a plain function works. The
-default handler aggregates with
-<code class="xref py py-func docutils literal notranslate"><span class="pre">sum_violation()</span></code>, so the default
-<code class="docutils literal notranslate"><span class="pre">cv</span></code> is the sum of the per-constraint violations.</p></li>
 <li><p><strong>variables</strong> (<em>list</em><em>[</em><a class="reference internal" href="saealib.Variable.html#saealib.Variable" title="saealib.Variable"><em>Variable</em></a><em>]</em><em>, </em><em>optional</em>) – Per-dimension variable definitions.  When provided, <em>lb</em> and <em>ub</em>
 are derived from the variable bounds.  <code class="docutils literal notranslate"><span class="pre">len(variables)</span></code> must equal
 <em>dim</em>.</p></li>
@@ -1002,24 +984,14 @@ this problem.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.PymooProblem.evaluate">
-<span class="sig-prename descclassname"><span class="pre">PymooProblem.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">g</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.PymooProblem.evaluate" title="Link to this definition">#</a></dt>
-<dd><p>Evaluate the objective function at given solution x.</p>
-<p>After computing the raw objective, <code class="docutils literal notranslate"><span class="pre">handler.augment_objective</span></code> is
-applied so that penalty-based or augmented-Lagrangian handlers can
-transform the objective using constraint information. The default
-<code class="docutils literal notranslate"><span class="pre">StaticToleranceHandler</span></code> leaves the objective unchanged.</p>
+<span class="sig-prename descclassname"><span class="pre">PymooProblem.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.PymooProblem.evaluate" title="Link to this definition">#</a></dt>
+<dd><p>Evaluate the raw objective function at given solution x.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>x</strong> (<em>np.ndarray</em>) – The solution to evaluate.</p></li>
-<li><p><strong>g</strong> (<em>np.ndarray</em><em>, </em><em>optional</em>) – Pre-computed raw constraint values g(x), shape = (n_constraints, ).
-When None, constraints are evaluated internally if any are defined.
-Pass this to avoid re-evaluating constraints when <code class="docutils literal notranslate"><span class="pre">g</span></code> is already
-available (e.g. from <a class="reference internal" href="#saealib.PymooProblem.evaluate_constraints" title="saealib.PymooProblem.evaluate_constraints"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_constraints()</span></code></a>).</p></li>
-</ul>
+<dd class="field-odd"><p><strong>x</strong> (<em>np.ndarray</em>) – The solution to evaluate.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The objective value(s) at solution x. shape = (n_obj, )</p>
+<dd class="field-even"><p>The raw objective value(s) at solution x. shape = (n_obj, )</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>np.ndarray</p>
@@ -1056,17 +1028,11 @@ available (e.g. from <a class="reference internal" href="#saealib.PymooProblem.e
 <dd class="field-odd"><p><strong>x</strong> (<em>np.ndarray</em>) – The solution to evaluate. shape = (dim, )</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><ul class="simple">
-<li><p><strong>g</strong> (<em>np.ndarray</em>) – Raw constraint values. shape = (n_constraints, )
-Empty array when no constraints are defined.</p></li>
-<li><p><strong>cv</strong> (<em>float</em>) – Aggregate constraint violation, computed by <code class="docutils literal notranslate"><span class="pre">cv_aggregator</span></code>
-when one is configured and by <code class="docutils literal notranslate"><span class="pre">handler.compute_cv</span></code> otherwise.
-0.0 when no constraints are defined.</p></li>
-</ul>
-</p>
+<dd class="field-even"><p><strong>g</strong> – Raw constraint values. shape = (n_constraints, )
+Empty array when no constraints are defined.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>tuple[<em>ndarray</em>, float]</p>
+<dd class="field-odd"><p>np.ndarray</p>
 </dd>
 </dl>
 </dd></dl>

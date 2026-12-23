@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.transition &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>saealib.execution.transition &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../../../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1535,15 +1535,23 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">_split_plan</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">chunks</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_copy_values</span><span class="p">(</span><span class="n">optimization</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fill *values* with copies of the optimization&#39;s published collections.&quot;&quot;&quot;</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_copy_values</span><span class="p">(</span>
+    <span class="n">optimization</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">overrides</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fill *values* with copies of the optimization&#39;s current collections.&quot;&quot;&quot;</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._driver</span><span class="w"> </span><span class="kn">import</span> <span class="n">_copy_collection</span>
 
     <span class="k">for</span> <span class="n">slot</span> <span class="ow">in</span> <span class="n">_SLOTS</span><span class="p">:</span>
-        <span class="n">values</span><span class="p">[</span><span class="n">slot</span><span class="p">]</span> <span class="o">=</span> <span class="n">_copy_collection</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="o">.</span><span class="n">published</span><span class="p">,</span> <span class="n">slot</span><span class="p">))</span>
+        <span class="n">base</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">overrides</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">overrides</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">slot</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">base</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">base</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="o">.</span><span class="n">published</span><span class="p">,</span> <span class="n">slot</span><span class="p">)</span>
+        <span class="n">values</span><span class="p">[</span><span class="n">slot</span><span class="p">]</span> <span class="o">=</span> <span class="n">_copy_collection</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_apply_arrival</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">arrival</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_apply_arrival</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">arrival</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">optimization</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Write the confirmed rows of one arrival into the values copies.</span>
 
 <span class="sd">    The next copies are built before any of the three references is rebound, so</span>
@@ -1551,12 +1559,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._driver</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
         <span class="n">_apply_true_rows</span><span class="p">,</span>
-        <span class="n">_arrival_rows</span><span class="p">,</span>
+        <span class="n">_arrival_true_rows</span><span class="p">,</span>
         <span class="n">_copy_collection</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.driving</span><span class="w"> </span><span class="kn">import</span> <span class="n">_intake</span>
 
-    <span class="n">rows</span> <span class="o">=</span> <span class="n">_arrival_rows</span><span class="p">(</span><span class="n">arrival</span><span class="p">)</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">_arrival_true_rows</span><span class="p">(</span><span class="n">arrival</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
         <span class="k">return</span>
     <span class="n">population</span> <span class="o">=</span> <span class="n">_copy_collection</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="s2">&quot;population&quot;</span><span class="p">])</span>
@@ -1666,6 +1674,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">problem</span><span class="o">=</span><span class="n">optimization</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span>
             <span class="n">hold</span><span class="o">=</span><span class="n">hold</span><span class="p">,</span>
             <span class="n">adopt</span><span class="o">=</span><span class="n">adopt</span><span class="p">,</span>
+            <span class="n">aggregate</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="s2">&quot;violation_aggregator&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
         <span class="p">)</span>
     <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
         <span class="n">ticket</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">&quot;ticket&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
@@ -1784,10 +1793,18 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">_empty_outcome</span><span class="p">(</span><span class="n">optimization</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">refused</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">_commit</span><span class="o">.</span><span class="n">hold</span> <span class="o">=</span> <span class="n">hold</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">values</span><span class="p">:</span>
-        <span class="n">_copy_values</span><span class="p">(</span><span class="n">optimization</span><span class="p">,</span> <span class="n">values</span><span class="p">)</span>
+        <span class="n">commit</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">_commit</span>
+        <span class="n">prepared</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="kc">None</span> <span class="k">if</span> <span class="n">commit</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">commit</span><span class="o">.</span><span class="n">prepared</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">optimization</span><span class="o">.</span><span class="n">position</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">_copy_values</span><span class="p">(</span>
+            <span class="n">optimization</span><span class="p">,</span>
+            <span class="n">values</span><span class="p">,</span>
+            <span class="n">overrides</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">prepared</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">prepared</span><span class="o">.</span><span class="n">collections</span><span class="p">,</span>
+        <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="n">arrival</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">_apply_arrival</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">arrival</span><span class="p">)</span>
+        <span class="n">_apply_arrival</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">arrival</span><span class="p">,</span> <span class="n">optimization</span><span class="p">)</span>
 
     <span class="n">metadata</span> <span class="o">=</span> <span class="p">{</span>
         <span class="o">**</span><span class="n">request</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span>
@@ -1832,7 +1849,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">arrival</span> <span class="ow">in</span> <span class="n">ticket</span><span class="o">.</span><span class="n">arrivals</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">request_origin_kind</span><span class="p">(</span><span class="n">arrival</span><span class="p">)</span> <span class="o">==</span> <span class="n">ORIGIN_KIND_APPENDED_ROWS</span><span class="p">:</span>
                 <span class="k">continue</span>
-            <span class="n">_apply_arrival</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">arrival</span><span class="p">)</span>
+            <span class="n">_apply_arrival</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">arrival</span><span class="p">,</span> <span class="n">optimization</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">values</span>
 </pre></div>
 

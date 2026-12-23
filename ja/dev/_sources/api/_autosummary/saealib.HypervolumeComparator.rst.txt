@@ -21,6 +21,7 @@
    ~HypervolumeComparator.compare
    ~HypervolumeComparator.compare_population
    ~HypervolumeComparator.get_required_attrs
+   ~HypervolumeComparator.order
    ~HypervolumeComparator.prepare_population
    ~HypervolumeComparator.rank_population
    ~HypervolumeComparator.set_params
@@ -52,6 +53,9 @@
 
 
 .. automethod:: saealib.HypervolumeComparator.get_required_attrs
+
+
+.. automethod:: saealib.HypervolumeComparator.order
 
 
 .. automethod:: saealib.HypervolumeComparator.prepare_population

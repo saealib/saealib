@@ -1,0 +1,59 @@
+﻿saealib.ConstraintRule
+======================
+
+.. currentmodule:: saealib
+
+.. autoclass:: ConstraintRule
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ConstraintRule.__init__
+   ~ConstraintRule.apply
+   ~ConstraintRule.branch
+   ~ConstraintRule.check_problem
+   ~ConstraintRule.rank_objectives
+   ~ConstraintRule.set_params
+   ~ConstraintRule.solve
+   ~ConstraintRule.take
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.ConstraintRule.__init__
+
+
+.. automethod:: saealib.ConstraintRule.apply
+
+
+.. automethod:: saealib.ConstraintRule.branch
+
+
+.. automethod:: saealib.ConstraintRule.check_problem
+
+
+.. automethod:: saealib.ConstraintRule.rank_objectives
+
+
+.. automethod:: saealib.ConstraintRule.set_params
+
+
+.. automethod:: saealib.ConstraintRule.solve
+
+
+.. automethod:: saealib.ConstraintRule.take
+
+
+

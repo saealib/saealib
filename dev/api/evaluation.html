@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Evaluation &#8212; saealib 0.1.1.dev243+g0e0b1b03c documentation</title>
+    <title>Evaluation &#8212; saealib 0.1.1.dev244+g322f8068b documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=3554d475"></script>
+    <script src="../_static/documentation_options.js?v=84ef91ce"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -555,10 +555,11 @@
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.PymooProblem.html">saealib.PymooProblem</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.InequalityConstraint.html">saealib.InequalityConstraint</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EqualityConstraint.html">saealib.EqualityConstraint</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ConstraintHandler.html">saealib.ConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.StaticToleranceHandler.html">saealib.StaticToleranceHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EpsilonConstraintHandler.html">saealib.EpsilonConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.GradientRepairHandler.html">saealib.GradientRepairHandler</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ViolationAggregator.html">saealib.ViolationAggregator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.Repair.html">saealib.Repair</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.BoundReflect.html">saealib.BoundReflect</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.BoundReinit.html">saealib.BoundReinit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.GradientRepair.html">saealib.GradientRepair</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="variables.html">Variables</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -570,6 +571,10 @@
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="comparators.html">Comparators</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.Comparator.html">saealib.Comparator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ConstraintRule.html">saealib.ConstraintRule</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.FeasibilityFirst.html">saealib.FeasibilityFirst</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.Penalty.html">saealib.Penalty</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.StochasticRanking.html">saealib.StochasticRanking</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.SingleObjectiveComparator.html">saealib.SingleObjectiveComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.WeightedSumComparator.html">saealib.WeightedSumComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ParetoComparator.html">saealib.ParetoComparator</a></li>
@@ -852,7 +857,7 @@
 <h2>Evaluators and evaluation requests<a class="headerlink" href="#evaluators-and-evaluation-requests" title="Link to this heading">#</a></h2>
 <p>An evaluator receives an <code class="docutils literal notranslate"><span class="pre">EvaluationRequest</span></code> whose payload is a <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> (or a dense array) and returns an <code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code>.
 When <code class="docutils literal notranslate"><span class="pre">Problem.evaluation_adapter</span></code> is set, <code class="docutils literal notranslate"><span class="pre">Problem.evaluate_batch()</span></code> receives the return value of <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter.transform(genomes,</span> <span class="pre">request)</span></code>. When it is unset and the payload is a <code class="docutils literal notranslate"><span class="pre">DenseVectorBatch</span></code>, <code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code> uses <code class="docutils literal notranslate"><span class="pre">DenseVectorBatch.array</span></code> as the payload.
-<code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code> requires shape and row-count consistency for <code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">g</span></code>, and <code class="docutils literal notranslate"><span class="pre">cv</span></code>; when <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code> is provided, it must be unique and match the result row count. When <code class="docutils literal notranslate"><span class="pre">Evaluator.submit</span></code> returns <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>, they must exactly match the request’s candidate IDs.</p>
+<code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code> carries raw <code class="docutils literal notranslate"><span class="pre">f</span></code> and <code class="docutils literal notranslate"><span class="pre">g</span></code> (no <code class="docutils literal notranslate"><span class="pre">cv</span></code>) and requires their shape and row-count consistency; when <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code> is provided, it must be unique and match the result row count. When <code class="docutils literal notranslate"><span class="pre">Evaluator.submit</span></code> returns <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>, they must exactly match the request’s candidate IDs.</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.Evaluator.html#saealib.Evaluator" title="saealib.Evaluator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.Evaluator</span></code></a></p></td>

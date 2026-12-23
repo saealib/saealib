@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.planning &#8212; saealib 0.1.1.dev243+g0e0b1b03c documentation</title>
+    <title>saealib.planning &#8212; saealib 0.1.1.dev244+g322f8068b documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3554d475"></script>
+    <script src="../../_static/documentation_options.js?v=84ef91ce"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1433,7 +1433,7 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Aggregate a completed repeated plan for the standard lifecycle.&quot;&quot;&quot;</span>
     <span class="k">if</span> <span class="n">final_update</span><span class="o">.</span><span class="n">status</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">EvaluationStatus</span><span class="o">.</span><span class="n">COMPLETED</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">final_update</span>
-    <span class="n">observations</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">observations</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">request</span> <span class="ow">in</span> <span class="n">ticket</span><span class="o">.</span><span class="n">requests</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">update</span> <span class="ow">in</span> <span class="n">updates_by_request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">),</span> <span class="p">()):</span>
             <span class="k">if</span> <span class="n">update</span><span class="o">.</span><span class="n">result</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1443,7 +1443,6 @@ window.runMermaid = runMermaid;</script>
                     <span class="p">(</span>
                         <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="p">[</span><span class="n">row</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
                         <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">g</span><span class="p">[</span><span class="n">row</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
-                        <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">cv</span><span class="p">[</span><span class="n">row</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
                     <span class="p">)</span>
                 <span class="p">)</span>
     <span class="n">candidate_ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ticket</span><span class="o">.</span><span class="n">requests</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
@@ -1463,18 +1462,11 @@ window.runMermaid = runMermaid;</script>
         <span class="p">],</span>
         <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span>
     <span class="p">)</span>
-    <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-        <span class="p">[</span>
-            <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">([</span><span class="n">item</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">observations</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">candidate_id</span><span class="p">)]])</span>
-            <span class="k">for</span> <span class="n">candidate_id</span> <span class="ow">in</span> <span class="n">candidate_ids</span>
-        <span class="p">],</span>
-        <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span>
-    <span class="p">)</span>
     <span class="k">return</span> <span class="n">EvaluationUpdate</span><span class="p">(</span>
         <span class="n">final_update</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span>
         <span class="n">final_update</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
         <span class="n">candidate_ids</span><span class="p">,</span>
-        <span class="n">EvaluationResult</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">cv</span><span class="p">,</span> <span class="n">candidate_ids</span><span class="o">=</span><span class="n">candidate_ids</span><span class="p">),</span>
+        <span class="n">EvaluationResult</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">candidate_ids</span><span class="o">=</span><span class="n">candidate_ids</span><span class="p">),</span>
         <span class="n">final_update</span><span class="o">.</span><span class="n">error</span><span class="p">,</span>
         <span class="n">final_update</span><span class="o">.</span><span class="n">sequence</span><span class="p">,</span>
     <span class="p">)</span>
@@ -1486,7 +1478,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">final_update</span><span class="p">:</span> <span class="n">EvaluationUpdate</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationUpdate</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Combine the latest result for each candidate in a multi-request plan.&quot;&quot;&quot;</span>
-    <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="n">ordered_requests</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
         <span class="nb">enumerate</span><span class="p">(</span><span class="n">requests</span><span class="p">),</span>
         <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="p">(</span>
@@ -1502,7 +1494,6 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">values</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">candidate_id</span><span class="p">)]</span> <span class="o">=</span> <span class="p">(</span>
                     <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="p">[</span><span class="n">row</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
                     <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">g</span><span class="p">[</span><span class="n">row</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
-                    <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">cv</span><span class="p">[</span><span class="n">row</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
                 <span class="p">)</span>
     <span class="n">candidate_order</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">seen</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
@@ -1517,12 +1508,11 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">final_update</span>
     <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="n">values</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">candidate_id</span><span class="p">)][</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">candidate_id</span> <span class="ow">in</span> <span class="n">candidate_ids</span><span class="p">])</span>
     <span class="n">g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="n">values</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">candidate_id</span><span class="p">)][</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">candidate_id</span> <span class="ow">in</span> <span class="n">candidate_ids</span><span class="p">])</span>
-    <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="n">values</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">candidate_id</span><span class="p">)][</span><span class="mi">2</span><span class="p">]</span> <span class="k">for</span> <span class="n">candidate_id</span> <span class="ow">in</span> <span class="n">candidate_ids</span><span class="p">])</span>
     <span class="k">return</span> <span class="n">EvaluationUpdate</span><span class="p">(</span>
         <span class="n">final_update</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span>
         <span class="n">final_update</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
         <span class="n">candidate_ids</span><span class="p">,</span>
-        <span class="n">EvaluationResult</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">cv</span><span class="p">,</span> <span class="n">candidate_ids</span><span class="o">=</span><span class="n">candidate_ids</span><span class="p">),</span>
+        <span class="n">EvaluationResult</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">candidate_ids</span><span class="o">=</span><span class="n">candidate_ids</span><span class="p">),</span>
         <span class="n">final_update</span><span class="o">.</span><span class="n">error</span><span class="p">,</span>
         <span class="n">final_update</span><span class="o">.</span><span class="n">sequence</span><span class="p">,</span>
     <span class="p">)</span>

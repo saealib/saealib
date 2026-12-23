@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.Result &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>saealib.Result &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -556,10 +556,11 @@
 <li class="toctree-l2"><a class="reference internal" href="saealib.PymooProblem.html">saealib.PymooProblem</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.InequalityConstraint.html">saealib.InequalityConstraint</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.EqualityConstraint.html">saealib.EqualityConstraint</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.ConstraintHandler.html">saealib.ConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.StaticToleranceHandler.html">saealib.StaticToleranceHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.EpsilonConstraintHandler.html">saealib.EpsilonConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.GradientRepairHandler.html">saealib.GradientRepairHandler</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ViolationAggregator.html">saealib.ViolationAggregator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Repair.html">saealib.Repair</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.BoundReflect.html">saealib.BoundReflect</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.BoundReinit.html">saealib.BoundReinit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.GradientRepair.html">saealib.GradientRepair</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../variables.html">Variables</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -571,6 +572,10 @@
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../comparators.html">比較器</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="saealib.Comparator.html">saealib.Comparator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ConstraintRule.html">saealib.ConstraintRule</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.FeasibilityFirst.html">saealib.FeasibilityFirst</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Penalty.html">saealib.Penalty</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.StochasticRanking.html">saealib.StochasticRanking</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.SingleObjectiveComparator.html">saealib.SingleObjectiveComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.WeightedSumComparator.html">saealib.WeightedSumComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.ParetoComparator.html">saealib.ParetoComparator</a></li>
@@ -902,6 +907,20 @@ for single-objective, <code class="docutils literal notranslate"><span class="pr
 </dd></dl>
 
 <dl class="py attribute">
+<dt class="sig sig-object py" id="saealib.Result.feasible">
+<span class="sig-name descname"><span class="pre">feasible</span></span><a class="headerlink" href="#saealib.Result.feasible" title="Link to this definition">#</a></dt>
+<dd><p>Whether the solutions in <code class="docutils literal notranslate"><span class="pre">x</span></code>/<code class="docutils literal notranslate"><span class="pre">f</span></code> satisfy every constraint within
+its own tolerance. <code class="docutils literal notranslate"><span class="pre">True</span></code> for a problem without constraints. When
+<code class="docutils literal notranslate"><span class="pre">False</span></code>, no evaluated solution is feasible and <code class="docutils literal notranslate"><span class="pre">x</span></code>/<code class="docutils literal notranslate"><span class="pre">f</span></code> hold the
+solutions with the minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>bool</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
 <dt class="sig sig-object py" id="saealib.Result.fe">
 <span class="sig-name descname"><span class="pre">fe</span></span><a class="headerlink" href="#saealib.Result.fe" title="Link to this definition">#</a></dt>
 <dd><p>Rows charged to the optimization's problem at the publication the
@@ -1047,8 +1066,8 @@ no solution is feasible, the default criterion uses the first row
 with the minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code> for a single-objective problem and the
 non-dominated rows among the minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code> rows for a
 multi-objective problem. A supplied criterion keeps its own
-<code class="docutils literal notranslate"><span class="pre">direction</span></code> and <code class="docutils literal notranslate"><span class="pre">eps_cv</span></code> and ranks every row with the minimum
-<code class="docutils literal notranslate"><span class="pre">cv</span></code> when no row is feasible.</p>
+<code class="docutils literal notranslate"><span class="pre">direction</span></code> and constraint rule: the rows with the smallest rule
+tier are ranked by the criterion.</p>
 </dd>
 <dt class="field-even">戻り値<span class="colon">:</span></dt>
 <dd class="field-even"><p>Design variables with shape <code class="docutils literal notranslate"><span class="pre">(dim,)</span></code> and objective values with
@@ -1078,8 +1097,9 @@ Pareto dominance with the criterion's own sorter. When no solution
 is feasible, the default criterion returns the first row with the
 minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code> for a single-objective problem and the non-dominated
 rows among the minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code> rows for a multi-objective problem.
-A supplied criterion keeps its own <code class="docutils literal notranslate"><span class="pre">direction</span></code> and <code class="docutils literal notranslate"><span class="pre">eps_cv</span></code> and
-ranks every row with the minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code> when no row is feasible.</p>
+A supplied criterion keeps its own <code class="docutils literal notranslate"><span class="pre">direction</span></code> and constraint
+rule: the rows with the smallest rule tier are filtered by the
+criterion.</p>
 </dd>
 <dt class="field-even">戻り値<span class="colon">:</span></dt>
 <dd class="field-even"><p>Design variables with shape <code class="docutils literal notranslate"><span class="pre">(n_front,</span> <span class="pre">dim)</span></code> and objective values
@@ -1196,6 +1216,7 @@ when no row of the population is truly evaluated.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Result"><code class="docutils literal notranslate"><span class="pre">Result</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Result.x"><code class="docutils literal notranslate"><span class="pre">Result.x</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Result.f"><code class="docutils literal notranslate"><span class="pre">Result.f</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Result.feasible"><code class="docutils literal notranslate"><span class="pre">Result.feasible</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Result.fe"><code class="docutils literal notranslate"><span class="pre">Result.fe</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Result.gen"><code class="docutils literal notranslate"><span class="pre">Result.gen</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Result.history"><code class="docutils literal notranslate"><span class="pre">Result.history</span></code></a></li>

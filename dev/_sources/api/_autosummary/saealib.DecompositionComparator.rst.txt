@@ -21,6 +21,7 @@
    ~DecompositionComparator.compare
    ~DecompositionComparator.compare_population
    ~DecompositionComparator.get_required_attrs
+   ~DecompositionComparator.order
    ~DecompositionComparator.prepare_population
    ~DecompositionComparator.rank_population
    ~DecompositionComparator.set_params
@@ -52,6 +53,9 @@
 
 
 .. automethod:: saealib.DecompositionComparator.get_required_attrs
+
+
+.. automethod:: saealib.DecompositionComparator.order
 
 
 .. automethod:: saealib.DecompositionComparator.prepare_population

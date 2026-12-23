@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Termination &#8212; saealib 0.1.1.dev243+g0e0b1b03c documentation</title>
+    <title>Termination &#8212; saealib 0.1.1.dev244+g322f8068b documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3554d475"></script>
+    <script src="../../_static/documentation_options.js?v=84ef91ce"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -487,7 +487,7 @@
 <li class="toctree-l1 has-children"><a class="reference internal" href="../problem_and_ranking.html">Problem definition and ranking</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="../problem_and_ranking/problem.html">Problem</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../problem_and_ranking/search_space.html">SearchSpace</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../problem_and_ranking/constraints.html">ConstraintHandler</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../problem_and_ranking/constraints.html">Constraints and violation aggregation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../problem_and_ranking/comparators.html">Comparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../problem_and_ranking/dominance.html">Dominator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../problem_and_ranking/nondominated_sorting.html">NonDominatedSorter</a></li>
@@ -662,7 +662,7 @@ Its history is internal, not a runtime parameter, so a parameter write neither e
 <p>With constraints, both <code class="docutils literal notranslate"><span class="pre">f_target</span></code> and <code class="docutils literal notranslate"><span class="pre">stalled</span></code> wait for the first feasible row and return false before it appears, and <code class="docutils literal notranslate"><span class="pre">stalled</span></code> records no history until then.
 Neither condition stops on its own while a run has not reached feasibility, so combine it with a limit such as <code class="docutils literal notranslate"><span class="pre">max_fe(...)</span> <span class="pre">|</span> <span class="pre">f_target(...)</span></code> or <code class="docutils literal notranslate"><span class="pre">max_fe(...)</span> <span class="pre">|</span> <span class="pre">stalled(...)</span></code>.
 Combining with <code class="docutils literal notranslate"><span class="pre">&amp;</span></code> or <code class="docutils literal notranslate"><span class="pre">Termination.all_of</span></code> does not provide that limit.
-Feasibility used by these conditions comes from the constraint definitions (each constraint’s threshold or tolerance), not from the search-time <code class="docutils literal notranslate"><span class="pre">eps_cv</span></code> relaxation or a custom <code class="docutils literal notranslate"><span class="pre">cv_aggregator</span></code>.</p>
+Feasibility used by these conditions comes from the constraint definitions (each constraint’s threshold or tolerance), not from the search-time <code class="docutils literal notranslate"><span class="pre">eps_cv</span></code> relaxation or the optimizer’s <code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>.</p>
 </section>
 <section id="changing-a-threshold-during-a-run">
 <h2>Changing a threshold during a run<a class="headerlink" href="#changing-a-threshold-during-a-run" title="Link to this heading">#</a></h2>

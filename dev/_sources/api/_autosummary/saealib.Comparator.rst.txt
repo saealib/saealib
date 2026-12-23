@@ -21,6 +21,7 @@
    ~Comparator.compare
    ~Comparator.compare_population
    ~Comparator.get_required_attrs
+   ~Comparator.order
    ~Comparator.prepare_population
    ~Comparator.rank_population
    ~Comparator.set_params
@@ -52,6 +53,9 @@
 
 
 .. automethod:: saealib.Comparator.get_required_attrs
+
+
+.. automethod:: saealib.Comparator.order
 
 
 .. automethod:: saealib.Comparator.prepare_population

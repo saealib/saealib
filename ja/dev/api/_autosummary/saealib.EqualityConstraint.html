@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.EqualityConstraint &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>saealib.EqualityConstraint &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -65,7 +65,7 @@
     <link rel="icon" href="../../_static/icon.svg"/>
     <link rel="index" title="索引" href="../../genindex.html" />
     <link rel="search" title="検索" href="../../search.html" />
-    <link rel="next" title="saealib.ConstraintHandler" href="saealib.ConstraintHandler.html" />
+    <link rel="next" title="saealib.ViolationAggregator" href="saealib.ViolationAggregator.html" />
     <link rel="prev" title="saealib.InequalityConstraint" href="saealib.InequalityConstraint.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="ja"/>
@@ -556,10 +556,11 @@
 <li class="toctree-l2"><a class="reference internal" href="saealib.PymooProblem.html">saealib.PymooProblem</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.InequalityConstraint.html">saealib.InequalityConstraint</a></li>
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">saealib.EqualityConstraint</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.ConstraintHandler.html">saealib.ConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.StaticToleranceHandler.html">saealib.StaticToleranceHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.EpsilonConstraintHandler.html">saealib.EpsilonConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.GradientRepairHandler.html">saealib.GradientRepairHandler</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ViolationAggregator.html">saealib.ViolationAggregator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Repair.html">saealib.Repair</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.BoundReflect.html">saealib.BoundReflect</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.BoundReinit.html">saealib.BoundReinit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.GradientRepair.html">saealib.GradientRepair</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../variables.html">Variables</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -571,6 +572,10 @@
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../comparators.html">比較器</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="saealib.Comparator.html">saealib.Comparator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ConstraintRule.html">saealib.ConstraintRule</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.FeasibilityFirst.html">saealib.FeasibilityFirst</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Penalty.html">saealib.Penalty</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.StochasticRanking.html">saealib.StochasticRanking</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.SingleObjectiveComparator.html">saealib.SingleObjectiveComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.WeightedSumComparator.html">saealib.WeightedSumComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.ParetoComparator.html">saealib.ParetoComparator</a></li>
@@ -859,7 +864,7 @@
 <p>A single equality constraint: h(x) = 0, satisfied within a tolerance.</p>
 <p>The violation is <code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">|h(x)|</span> <span class="pre">-</span> <span class="pre">tolerance)</span></code>, reusing the inequality
 violation path so that mixed inequality/equality problems aggregate through
-the same <a class="reference internal" href="saealib.ConstraintHandler.html#saealib.ConstraintHandler" title="saealib.ConstraintHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">ConstraintHandler</span></code></a>. Only <a class="reference internal" href="#saealib.EqualityConstraint.violation_from_value" title="saealib.EqualityConstraint.violation_from_value"><code class="xref py py-meth docutils literal notranslate"><span class="pre">violation_from_value()</span></code></a> is
+the same violation path. Only <a class="reference internal" href="#saealib.EqualityConstraint.violation_from_value" title="saealib.EqualityConstraint.violation_from_value"><code class="xref py py-meth docutils literal notranslate"><span class="pre">violation_from_value()</span></code></a> is
 overridden; <a class="reference internal" href="#saealib.EqualityConstraint.violation" title="saealib.EqualityConstraint.violation"><code class="xref py py-meth docutils literal notranslate"><span class="pre">violation()</span></code></a> and <a class="reference internal" href="#saealib.EqualityConstraint.evaluate_with_violation" title="saealib.EqualityConstraint.evaluate_with_violation"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_with_violation()</span></code></a> inherit
 the equality behavior automatically.</p>
 <dl class="field-list simple">
@@ -867,16 +872,15 @@ the equality behavior automatically.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>func</strong> (<em>callable</em>) -- Constraint function h(x). Should return a scalar float.</p></li>
 <li><p><strong>tolerance</strong> (<em>float</em><em>, </em><em>optional</em>) -- Feasibility tolerance for <code class="docutils literal notranslate"><span class="pre">|h(x)|</span> <span class="pre">&lt;=</span> <span class="pre">tolerance</span></code>. Default: 1e-4,
-the equality tolerance used by CEC 2006 and pymoo. Set
-<code class="docutils literal notranslate"><span class="pre">tolerance=0.0</span></code> to treat any non-zero residual as a violation, for
-example when a handler such as <code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code> supplies
-the search-time threshold.</p></li>
+the equality tolerance used by CEC 2006 and pymoo. The tolerance
+decides reported feasibility; an aggregator that needs the raw
+equality residual reads <code class="docutils literal notranslate"><span class="pre">g</span></code> instead of changing this tolerance.</p></li>
 </ul>
 </dd>
 </dl>
 <p class="rubric">メモ</p>
 <p>Provide an analytical Jacobian by overriding <a class="reference internal" href="#saealib.EqualityConstraint.gradient" title="saealib.EqualityConstraint.gradient"><code class="xref py py-meth docutils literal notranslate"><span class="pre">gradient()</span></code></a> to return
-<code class="docutils literal notranslate"><span class="pre">∇h(x)</span></code>; this enables gradient-based constraint handlers (e.g. repair).</p>
+<code class="docutils literal notranslate"><span class="pre">∇h(x)</span></code>; this enables gradient-based repair.</p>
 </dd></dl>
 
 <p class="rubric">Methods</p>
@@ -957,8 +961,8 @@ the search-time threshold.</p></li>
 <span class="sig-prename descclassname"><span class="pre">EqualityConstraint.</span></span><span class="sig-name descname"><span class="pre">gradient</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.EqualityConstraint.gradient" title="Link to this definition">#</a></dt>
 <dd><p>Return the gradient of g(x) with respect to x, if available.</p>
 <p>Override this in a subclass to enable gradient-based constraint
-handlers (e.g. gradient-based repair). The default returns <code class="docutils literal notranslate"><span class="pre">None</span></code>,
-signalling that no analytical Jacobian is provided.</p>
+repair. The default returns <code class="docutils literal notranslate"><span class="pre">None</span></code>, signalling that no analytical
+Jacobian is provided.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>x</strong> (<em>np.ndarray</em>) -- The solution at which to evaluate the gradient. shape = (dim, )</p>
@@ -1023,11 +1027,11 @@ gradient is available.</p>
       </div>
     </a>
     <a class="right-next"
-       href="saealib.ConstraintHandler.html"
+       href="saealib.ViolationAggregator.html"
        title="次ページ">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">次へ</p>
-        <p class="prev-next-title">saealib.ConstraintHandler</p>
+        <p class="prev-next-title">saealib.ViolationAggregator</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

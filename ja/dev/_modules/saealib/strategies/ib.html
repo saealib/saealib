@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.strategies.ib &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>saealib.strategies.ib &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../../../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -987,6 +987,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">_offspring_for_feedback</span><span class="p">,</span>
     <span class="n">_require_plan</span><span class="p">,</span>
     <span class="n">_requires_full_population</span><span class="p">,</span>
+    <span class="n">_with_candidate_cv</span><span class="p">,</span>
 <span class="p">)</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
@@ -1069,7 +1070,6 @@ window.runMermaid = runMermaid;</script>
         <span class="n">evaluation</span> <span class="o">=</span> <span class="n">EvaluationResult</span><span class="p">(</span>
             <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
             <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
-            <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
             <span class="n">candidate_ids</span><span class="o">=</span><span class="n">ids</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span>
         <span class="p">)</span>
     <span class="n">feedback</span> <span class="o">=</span> <span class="n">feedback_builder</span><span class="o">.</span><span class="n">build</span><span class="p">(</span>
@@ -1080,6 +1080,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
         <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
     <span class="p">)</span>
+    <span class="n">feedback</span> <span class="o">=</span> <span class="n">_with_candidate_cv</span><span class="p">(</span><span class="n">feedback</span><span class="p">,</span> <span class="n">candidates</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">feedback</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">):</span>
         <span class="n">offspring</span> <span class="o">=</span> <span class="n">_offspring_for_feedback</span><span class="p">(</span>
             <span class="n">candidates</span><span class="p">,</span> <span class="n">ids</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)),</span> <span class="n">feedback</span>

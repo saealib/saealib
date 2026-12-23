@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.evaluators &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>saealib.evaluators &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -961,8 +961,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">Evaluator abstraction.</span>
 
 <span class="sd">An ``Evaluator`` is the single entry point through which the driven runtime</span>
-<span class="sd">turns a batch of candidates into objective values, raw constraint values, and</span>
-<span class="sd">aggregate constraint violations. Centralizing evaluation here enables</span>
+<span class="sd">turns a batch of candidates into raw objective values and raw constraint</span>
+<span class="sd">values. Centralizing evaluation here enables</span>
 <span class="sd">pluggable execution backends (serial, parallel, asynchronous, ...) without</span>
 <span class="sd">changing strategy or algorithm code.</span>
 <span class="sd">&quot;&quot;&quot;</span>
@@ -1106,7 +1106,6 @@ window.runMermaid = runMermaid;</script>
     <span class="n">candidate_id</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">f</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="n">g</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
-    <span class="n">cv</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="ne">ValueError</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the failure a row with a NaN channel reports, or None.&quot;&quot;&quot;</span>
     <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">&quot;constraint&quot;</span><span class="p">,</span> <span class="n">g</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,</span> <span class="n">f</span><span class="p">)):</span>
@@ -1117,10 +1116,6 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">return</span> <span class="ne">ValueError</span><span class="p">(</span>
                     <span class="sa">f</span><span class="s2">&quot;NaN in </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2"> of candidate </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">candidate_id</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
                 <span class="p">)</span>
-    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">cv</span><span class="p">)):</span>
-        <span class="k">return</span> <span class="ne">ValueError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;NaN in constraint violation of candidate </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">candidate_id</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
-        <span class="p">)</span>
     <span class="k">return</span> <span class="kc">None</span>
 
 
@@ -1132,18 +1127,16 @@ window.runMermaid = runMermaid;</script>
 
     <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
     <span class="n">g</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
-    <span class="n">cv</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
-    <span class="n">candidate_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">cost</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">noise</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">outputs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">candidate_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">cost</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">noise</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">outputs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">f</span> <span class="o">=</span> <span class="n">_owned_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">f</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">g</span> <span class="o">=</span> <span class="n">_owned_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">g</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;g&quot;</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">cv</span> <span class="o">=</span> <span class="n">_owned_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cv</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
         <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">f</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">g</span><span class="p">)</span> <span class="o">!=</span> <span class="n">n</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cv</span><span class="p">)</span> <span class="o">!=</span> <span class="n">n</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">g</span><span class="p">)</span> <span class="o">!=</span> <span class="n">n</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;EvaluationResult channel lengths must match&quot;</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="o">=</span> <span class="n">_owned_array</span><span class="p">(</span>
@@ -1202,9 +1195,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    with their candidate IDs, and only the remaining rows are retried and</span>
 <span class="sd">    charged again. With ``on_failure=&quot;raise&quot;`` and ``retry_limit=0`` evaluation</span>
 <span class="sd">    stops at the first failing row; with ``on_failure=&quot;skip&quot;`` or retries the</span>
-<span class="sd">    later rows of the submission still run. A NaN objective, raw constraint</span>
-<span class="sd">    value or constraint violation fails its row; positive and negative</span>
-<span class="sd">    infinity stay valid values.</span>
+<span class="sd">    later rows of the submission still run. A NaN objective or raw constraint</span>
+<span class="sd">    value fails its row; positive and negative infinity stay valid values.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1350,7 +1342,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">request_id</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span>
     <span class="n">candidate_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
     <span class="n">payload</span><span class="p">:</span> <span class="n">GenomeBatch</span>
-    <span class="n">outputs</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">,</span> <span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+    <span class="n">outputs</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">)</span>
     <span class="n">metadata</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
 
 <div class="viewcode-block" id="EvaluationRequest.__init__">
@@ -1360,7 +1352,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">request_id</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span>
         <span class="n">candidate_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">payload</span><span class="p">:</span> <span class="n">GenomeBatch</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">outputs</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">,</span> <span class="s2">&quot;cv&quot;</span><span class="p">),</span>
+        <span class="n">outputs</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">),</span>
         <span class="n">metadata</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -1581,7 +1573,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        EvaluationResult</span>
-<span class="sd">            Batched objective values, raw constraint values, and violations.</span>
+<span class="sd">            Batched raw objective values and raw constraint values.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="o">...</span></div>
 
@@ -2085,7 +2077,6 @@ window.runMermaid = runMermaid;</script>
 
         <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="n">n_constraints</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
 
         <span class="n">raw</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">evaluate_batch</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
         <span class="n">successes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
@@ -2096,17 +2087,14 @@ window.runMermaid = runMermaid;</script>
             <span class="n">candidate_id</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">candidate_ids</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="k">if</span> <span class="n">raw</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                    <span class="n">g_i</span><span class="p">,</span> <span class="n">cv_i</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">evaluate_constraints</span><span class="p">(</span><span class="n">xi</span><span class="p">)</span>
-                    <span class="n">f_i</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">xi</span><span class="p">,</span> <span class="n">g_i</span><span class="p">)</span>
+                    <span class="n">g_i</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">evaluate_constraints</span><span class="p">(</span><span class="n">xi</span><span class="p">)</span>
+                    <span class="n">f_i</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">xi</span><span class="p">)</span>
                 <span class="k">else</span><span class="p">:</span>
                     <span class="n">f_raw</span><span class="p">,</span> <span class="n">g_raw</span> <span class="o">=</span> <span class="n">raw</span>
                     <span class="n">g_i</span> <span class="o">=</span> <span class="n">g_raw</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
-                    <span class="n">cv_i</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">_aggregate_cv</span><span class="p">(</span><span class="n">xi</span><span class="p">,</span> <span class="n">g_i</span><span class="p">)</span>
-                    <span class="n">f_i</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">handler</span><span class="o">.</span><span class="n">augment_objective</span><span class="p">(</span>
-                        <span class="n">f_raw</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">problem</span><span class="o">.</span><span class="n">constraints</span><span class="p">,</span> <span class="n">xi</span><span class="p">,</span> <span class="n">g_i</span>
-                    <span class="p">)</span>
+                    <span class="n">f_i</span> <span class="o">=</span> <span class="n">f_raw</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
                 <span class="k">if</span> <span class="n">detect_nan</span><span class="p">:</span>
-                    <span class="n">nan_failure</span> <span class="o">=</span> <span class="n">_row_nan_error</span><span class="p">(</span><span class="n">candidate_id</span><span class="p">,</span> <span class="n">f_i</span><span class="p">,</span> <span class="n">g_i</span><span class="p">,</span> <span class="n">cv_i</span><span class="p">)</span>
+                    <span class="n">nan_failure</span> <span class="o">=</span> <span class="n">_row_nan_error</span><span class="p">(</span><span class="n">candidate_id</span><span class="p">,</span> <span class="n">f_i</span><span class="p">,</span> <span class="n">g_i</span><span class="p">)</span>
                     <span class="k">if</span> <span class="n">nan_failure</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                         <span class="k">raise</span> <span class="n">nan_failure</span>
             <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
@@ -2117,11 +2105,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">continue</span>
             <span class="n">f</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">f_i</span>
             <span class="n">g</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">g_i</span>
-            <span class="n">cv</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">cv_i</span>
             <span class="n">successes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">first_failure</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">EvaluationResult</span><span class="p">(</span><span class="n">f</span><span class="o">=</span><span class="n">f</span><span class="p">,</span> <span class="n">g</span><span class="o">=</span><span class="n">g</span><span class="p">,</span> <span class="n">cv</span><span class="o">=</span><span class="n">cv</span><span class="p">),</span> <span class="kc">None</span>
+            <span class="k">return</span> <span class="n">EvaluationResult</span><span class="p">(</span><span class="n">f</span><span class="o">=</span><span class="n">f</span><span class="p">,</span> <span class="n">g</span><span class="o">=</span><span class="n">g</span><span class="p">),</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">successes</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="n">first_failure</span>
         <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">successes</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
@@ -2129,7 +2116,6 @@ window.runMermaid = runMermaid;</script>
             <span class="n">EvaluationResult</span><span class="p">(</span>
                 <span class="n">f</span><span class="o">=</span><span class="n">f</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span>
                 <span class="n">g</span><span class="o">=</span><span class="n">g</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span>
-                <span class="n">cv</span><span class="o">=</span><span class="n">cv</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span>
                 <span class="n">candidate_ids</span><span class="o">=</span><span class="n">candidate_ids</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span>
             <span class="p">),</span>
             <span class="n">first_failure</span><span class="p">,</span>
@@ -2246,17 +2232,17 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        EvaluationResult</span>
-<span class="sd">            Batched objective values, raw constraint values, and violations.</span>
+<span class="sd">            Batched raw objective values and raw constraint values.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">joblib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Parallel</span><span class="p">,</span> <span class="n">delayed</span>
 
         <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
         <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 
-        <span class="k">def</span><span class="w"> </span><span class="nf">_eval_one</span><span class="p">(</span><span class="n">xi</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
-            <span class="n">g_i</span><span class="p">,</span> <span class="n">cv_i</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">evaluate_constraints</span><span class="p">(</span><span class="n">xi</span><span class="p">)</span>
-            <span class="n">f_i</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">xi</span><span class="p">,</span> <span class="n">g_i</span><span class="p">)</span>
-            <span class="k">return</span> <span class="n">f_i</span><span class="p">,</span> <span class="n">g_i</span><span class="p">,</span> <span class="n">cv_i</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">_eval_one</span><span class="p">(</span><span class="n">xi</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+            <span class="n">g_i</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">evaluate_constraints</span><span class="p">(</span><span class="n">xi</span><span class="p">)</span>
+            <span class="n">f_i</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">xi</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">f_i</span><span class="p">,</span> <span class="n">g_i</span>
 
         <span class="n">results</span> <span class="o">=</span> <span class="n">Parallel</span><span class="p">(</span>
             <span class="n">n_jobs</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_n_jobs</span><span class="p">,</span>
@@ -2268,9 +2254,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">r</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span>
             <span class="n">n</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span>
         <span class="p">)</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">r</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
 
-        <span class="k">return</span> <span class="n">EvaluationResult</span><span class="p">(</span><span class="n">f</span><span class="o">=</span><span class="n">f</span><span class="p">,</span> <span class="n">g</span><span class="o">=</span><span class="n">g</span><span class="p">,</span> <span class="n">cv</span><span class="o">=</span><span class="n">cv</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="n">EvaluationResult</span><span class="p">(</span><span class="n">f</span><span class="o">=</span><span class="n">f</span><span class="p">,</span> <span class="n">g</span><span class="o">=</span><span class="n">g</span><span class="p">)</span></div>
 </div>
 
 

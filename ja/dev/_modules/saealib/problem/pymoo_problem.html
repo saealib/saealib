@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.problem.pymoo_problem &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>saealib.problem.pymoo_problem &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../../../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -977,7 +977,7 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;One-slot memo so F/G/H for a given x cost exactly one pymoo evaluation.</span>
 
 <span class="sd">    saealib&#39;s ``SerialEvaluator`` calls ``evaluate_constraints(x)`` and then</span>
-<span class="sd">    ``evaluate(x, g)`` back-to-back for the same ``x``. Without this cache, an</span>
+<span class="sd">    ``evaluate(x)`` back-to-back for the same ``x``. Without this cache, an</span>
 <span class="sd">    n-constraint problem would trigger ``n + 1`` pymoo evaluations per</span>
 <span class="sd">    candidate instead of one.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
@@ -1031,8 +1031,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        built from the pymoo problem&#39;s ``H`` (equality constraint) output.</span>
 <span class="sd">        Default: 1e-4, the equality tolerance pymoo uses.</span>
 <span class="sd">    **problem_kwargs</span>
-<span class="sd">        Forwarded to :class:`~saealib.problem.problem.Problem` (e.g.</span>
-<span class="sd">        ``comparator``, ``handler``, ``eps_cv``, ``eps_obj``).</span>
+<span class="sd">        Forwarded to :class:`~saealib.problem.problem.Problem` (for example</span>
+<span class="sd">        ``source`` or ``hard_max_fe``).</span>
 
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>

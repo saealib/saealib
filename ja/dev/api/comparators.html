@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>比較器 &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>比較器 &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -556,10 +556,11 @@
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.PymooProblem.html">saealib.PymooProblem</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.InequalityConstraint.html">saealib.InequalityConstraint</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EqualityConstraint.html">saealib.EqualityConstraint</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ConstraintHandler.html">saealib.ConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.StaticToleranceHandler.html">saealib.StaticToleranceHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.EpsilonConstraintHandler.html">saealib.EpsilonConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.GradientRepairHandler.html">saealib.GradientRepairHandler</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ViolationAggregator.html">saealib.ViolationAggregator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.Repair.html">saealib.Repair</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.BoundReflect.html">saealib.BoundReflect</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.BoundReinit.html">saealib.BoundReinit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.GradientRepair.html">saealib.GradientRepair</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="variables.html">Variables</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -571,6 +572,10 @@
 </details></li>
 <li class="toctree-l1 current active has-children"><a class="current reference internal" href="#">比較器</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.Comparator.html">saealib.Comparator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ConstraintRule.html">saealib.ConstraintRule</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.FeasibilityFirst.html">saealib.FeasibilityFirst</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.Penalty.html">saealib.Penalty</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.StochasticRanking.html">saealib.StochasticRanking</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.SingleObjectiveComparator.html">saealib.SingleObjectiveComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.WeightedSumComparator.html">saealib.WeightedSumComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ParetoComparator.html">saealib.ParetoComparator</a></li>
@@ -854,7 +859,19 @@
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.Comparator.html#saealib.Comparator" title="saealib.Comparator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.Comparator</span></code></a></p></td>
-<td><p>Base class for comparator.</p></td>
+<td><p>Base class for comparators.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.ConstraintRule.html#saealib.ConstraintRule" title="saealib.ConstraintRule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.ConstraintRule</span></code></a></p></td>
+<td><p>Decide which rows come first and by which values they are compared.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.FeasibilityFirst.html#saealib.FeasibilityFirst" title="saealib.FeasibilityFirst"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.FeasibilityFirst</span></code></a></p></td>
+<td><p>Compare feasible rows by their values first, then by violation.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.Penalty.html#saealib.Penalty" title="saealib.Penalty"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.Penalty</span></code></a></p></td>
+<td><p>Rank all rows together by objective value penalized by violation.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.StochasticRanking.html#saealib.StochasticRanking" title="saealib.StochasticRanking"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.StochasticRanking</span></code></a></p></td>
+<td><p>Stochastic ranking with probability <code class="docutils literal notranslate"><span class="pre">pf</span></code> of comparing objectives.</p></td>
 </tr>
 </tbody>
 </table>
@@ -1107,15 +1124,15 @@ SPEA2: Improving the Strength Pareto Evolutionary Algorithm. TIK-Report
 
 <dl class="py function">
 <dt class="sig sig-object py" id="saealib.comparators.default_comparator">
-<span class="sig-prename descclassname"><span class="pre">saealib.comparators.</span></span><span class="sig-name descname"><span class="pre">default_comparator</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n_obj</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">eps_cv</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">eps_obj</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-06</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/saealib/comparators/comparators.html#default_comparator"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.comparators.default_comparator" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">saealib.comparators.</span></span><span class="sig-name descname"><span class="pre">default_comparator</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n_obj</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">eps_obj</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-06</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">constraint_rule</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/saealib/comparators/comparators.html#default_comparator"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.comparators.default_comparator" title="Link to this definition">#</a></dt>
 <dd><p>Return the comparator selected for a problem with this objective count.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>n_obj</strong> (<em>int</em>) -- Number of objectives of the problem.</p></li>
 <li><p><strong>direction</strong> (<em>np.ndarray</em><em> or </em><em>None</em>) -- Per-objective optimization directions. shape = (n_obj, )</p></li>
-<li><p><strong>eps_cv</strong> (<em>float</em><em>, </em><em>optional</em>) -- Constraint-violation tolerance of the returned comparator.</p></li>
 <li><p><strong>eps_obj</strong> (<em>float</em><em>, </em><em>optional</em>) -- Objective-value tolerance of the returned comparator.</p></li>
+<li><p><strong>constraint_rule</strong> (<a class="reference internal" href="_autosummary/saealib.ConstraintRule.html#saealib.ConstraintRule" title="saealib.comparators.rules.ConstraintRule"><em>ConstraintRule</em></a><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">戻り値<span class="colon">:</span></dt>

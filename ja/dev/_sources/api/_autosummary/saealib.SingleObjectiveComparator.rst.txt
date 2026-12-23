@@ -21,6 +21,7 @@
    ~SingleObjectiveComparator.compare
    ~SingleObjectiveComparator.compare_population
    ~SingleObjectiveComparator.get_required_attrs
+   ~SingleObjectiveComparator.order
    ~SingleObjectiveComparator.prepare_population
    ~SingleObjectiveComparator.rank_population
    ~SingleObjectiveComparator.set_params
@@ -52,6 +53,9 @@
 
 
 .. automethod:: saealib.SingleObjectiveComparator.get_required_attrs
+
+
+.. automethod:: saealib.SingleObjectiveComparator.order
 
 
 .. automethod:: saealib.SingleObjectiveComparator.prepare_population

@@ -19,6 +19,7 @@
    ~GenomeGA.ask
    ~GenomeGA.branch
    ~GenomeGA.check_problem
+   ~GenomeGA.repair_candidate
    ~GenomeGA.set_params
    ~GenomeGA.solve
    ~GenomeGA.take
@@ -42,6 +43,9 @@
 
 
 .. automethod:: saealib.GenomeGA.check_problem
+
+
+.. automethod:: saealib.GenomeGA.repair_candidate
 
 
 .. automethod:: saealib.GenomeGA.set_params

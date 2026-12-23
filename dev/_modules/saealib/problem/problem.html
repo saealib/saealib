@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.problem.problem &#8212; saealib 0.1.1.dev243+g0e0b1b03c documentation</title>
+    <title>saealib.problem.problem &#8212; saealib 0.1.1.dev244+g322f8068b documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=3554d475"></script>
+    <script src="../../../_static/documentation_options.js?v=84ef91ce"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -962,7 +962,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">cast</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ClassVar</span><span class="p">,</span> <span class="n">cast</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy.typing</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">npt</span>
@@ -971,14 +971,8 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.evaluators</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluationAdapter</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space</span><span class="w"> </span><span class="kn">import</span> <span class="n">SearchSpace</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._deprecation</span><span class="w"> </span><span class="kn">import</span> <span class="n">warn_deprecated</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span><span class="p">,</span> <span class="n">default_comparator</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.constraint</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">ConstraintHandler</span><span class="p">,</span>
-    <span class="n">InequalityConstraint</span><span class="p">,</span>
-    <span class="n">StaticToleranceHandler</span><span class="p">,</span>
-<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.constraint</span><span class="w"> </span><span class="kn">import</span> <span class="n">InequalityConstraint</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.view</span><span class="w"> </span><span class="kn">import</span> <span class="n">_unwrap_problem</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.variables</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">CategoricalVariable</span><span class="p">,</span>
@@ -1056,44 +1050,36 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Upper bounds for design variables. shape = (dim, )</span>
 <span class="sd">    variables : list[Variable]</span>
 <span class="sd">        Per-dimension variable definitions.</span>
-<span class="sd">    comparator : Comparator</span>
-<span class="sd">        Deprecated comparator instance of this problem. A run adopts it as</span>
-<span class="sd">        an explicit ``Optimizer(comparator=...)`` setting when no comparator</span>
-<span class="sd">        is passed to ``Optimizer``; the run comparator slot is authoritative.</span>
-<span class="sd">    eps_cv : float</span>
-<span class="sd">        Deprecated search-time feasibility relaxation for the default</span>
-<span class="sd">        ``handler``/``comparator``. A run treats ``cv &lt;= eps_cv`` as feasible</span>
-<span class="sd">        when it ranks solutions, and reported feasibility never uses this</span>
-<span class="sd">        value. Mutating this attribute afterwards has no runtime effect; the</span>
-<span class="sd">        running relaxation is the run comparator&#39;s ``eps_cv``, which run</span>
-<span class="sd">        preparation seeds from ``handler.feasibility_threshold`` and</span>
-<span class="sd">        ``EpsilonSchedule`` writes at every commit point. Default: 0.0.</span>
-<span class="sd">    cv_aggregator : callable or None</span>
-<span class="sd">        Aggregation that turns raw constraint values into ``cv``. When set,</span>
-<span class="sd">        it replaces ``handler.compute_cv``. The default is</span>
-<span class="sd">        :func:`~saealib.problem.constraint.sum_violation` through the default</span>
-<span class="sd">        handler.</span>
-<span class="sd">    eps_obj : float</span>
-<span class="sd">        Deprecated epsilon for objective value equality comparison. It seeds</span>
-<span class="sd">        the ``eps_obj`` of the default comparator; configure the comparator</span>
-<span class="sd">        with ``Optimizer(comparator=...)`` instead.</span>
 <span class="sd">    func : callable -&gt; float</span>
 <span class="sd">        Objective function to evaluate solutions.</span>
 <span class="sd">    constraints : list[InequalityConstraint]</span>
 <span class="sd">        List of inequality constraint definitions.</span>
-<span class="sd">    handler : ConstraintHandler</span>
-<span class="sd">        Constraint-handling strategy used to aggregate violations and augment</span>
-<span class="sd">        objectives.</span>
 <span class="sd">    source : Problem or None</span>
 <span class="sd">        Problem that is evaluated once for every row this problem evaluates.</span>
 <span class="sd">    hard_max_fe : int or None</span>
 <span class="sd">        Hard evaluation budget of this problem.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
-    <span class="n">cv_aggregator</span><span class="p">:</span> <span class="p">(</span>
-        <span class="n">Callable</span><span class="p">[[</span><span class="nb">list</span><span class="p">[</span><span class="n">InequalityConstraint</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
-    <span class="p">)</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">_comparator_explicit</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">_REMOVED_ARGUMENTS</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">&quot;handler&quot;</span><span class="p">:</span> <span class="p">(</span>
+            <span class="s2">&quot;use Optimizer(problem, repair=..., violation_aggregator=..., &quot;</span>
+            <span class="s2">&quot;comparator=...) and register EpsilonSchedule with &quot;</span>
+            <span class="s2">&quot;Runtime.add_controller() for a moving relaxation&quot;</span>
+        <span class="p">),</span>
+        <span class="s2">&quot;cv_aggregator&quot;</span><span class="p">:</span> <span class="p">(</span>
+            <span class="s2">&quot;use Optimizer(problem, violation_aggregator=...) with &quot;</span>
+            <span class="s2">&quot;fn(violations, x, g) or ViolationAggregator&quot;</span>
+        <span class="p">),</span>
+        <span class="s2">&quot;comparator&quot;</span><span class="p">:</span> <span class="s2">&quot;use Optimizer(problem, comparator=...)&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;eps_cv&quot;</span><span class="p">:</span> <span class="p">(</span>
+            <span class="s2">&quot;use FeasibilityFirst(eps_cv=...) in the comparator rule of &quot;</span>
+            <span class="s2">&quot;Optimizer(problem, comparator=...), or register EpsilonSchedule &quot;</span>
+            <span class="s2">&quot;with Runtime.add_controller()&quot;</span>
+        <span class="p">),</span>
+        <span class="s2">&quot;eps_obj&quot;</span><span class="p">:</span> <span class="p">(</span>
+            <span class="s2">&quot;use Optimizer(problem, comparator=...) with eps_obj=... on the comparator&quot;</span>
+        <span class="p">),</span>
+    <span class="p">}</span>
 
 <div class="viewcode-block" id="Problem.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Problem.html#saealib.Problem.__init__">[docs]</a>
@@ -1105,21 +1091,14 @@ window.runMermaid = runMermaid;</script>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">lb</span><span class="p">:</span> <span class="n">npt</span><span class="o">.</span><span class="n">ArrayLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">ub</span><span class="p">:</span> <span class="n">npt</span><span class="o">.</span><span class="n">ArrayLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">constraints</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">InequalityConstraint</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">eps_cv</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">eps_obj</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">handler</span><span class="p">:</span> <span class="n">ConstraintHandler</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">cv_aggregator</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span>
-            <span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">InequalityConstraint</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span>
-        <span class="p">]</span>
-        <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">variables</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Variable</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">space</span><span class="p">:</span> <span class="n">SearchSpace</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">evaluation_adapter</span><span class="p">:</span> <span class="n">EvaluationAdapter</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">source</span><span class="p">:</span> <span class="n">Problem</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">hard_max_fe</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">removed</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">        Initialize Problem instance.</span>
@@ -1143,36 +1122,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Upper bounds for design variables. A scalar is broadcast to all</span>
 <span class="sd">            dimensions; otherwise, the array must have length dim.</span>
 <span class="sd">            Required when *variables* is not provided.</span>
-<span class="sd">        comparator : Comparator, optional</span>
-<span class="sd">            Deprecated. Pass the comparator as ``Optimizer(comparator=...)``</span>
-<span class="sd">            instead. A value passed here emits a ``DeprecationWarning`` and is</span>
-<span class="sd">            adopted as an explicit ``Optimizer`` comparator setting; a</span>
-<span class="sd">            comparator passed to ``Optimizer`` takes precedence. If omitted,</span>
-<span class="sd">            the default comparator follows ``n_obj``: ``n_obj == 1`` uses</span>
-<span class="sd">            ``SingleObjectiveComparator`` and ``n_obj &gt; 1`` uses</span>
-<span class="sd">            ``NSGA2Comparator``. If the passed comparator&#39;s ``direction`` is</span>
-<span class="sd">            unset, this problem&#39;s ``direction`` is injected.</span>
 <span class="sd">        constraints : list[InequalityConstraint], optional</span>
 <span class="sd">            List of inequality constraint definitions. Default: empty list.</span>
-<span class="sd">        eps_cv : float, optional</span>
-<span class="sd">            Deprecated. Search-time feasibility relaxation for the default</span>
-<span class="sd">            handler and comparator; a run ranks ``cv &lt;= eps_cv`` solutions as</span>
-<span class="sd">            feasible, and reported feasibility ignores it. Default: 0.0.</span>
-<span class="sd">        eps_obj : float, optional</span>
-<span class="sd">            Deprecated. Pass the tolerance on the comparator with</span>
-<span class="sd">            ``Optimizer(comparator=...)`` instead. A value passed here emits a</span>
-<span class="sd">            ``DeprecationWarning`` and is used as the ``eps_obj`` of the</span>
-<span class="sd">            default comparator. Default: 1e-6.</span>
-<span class="sd">        handler : ConstraintHandler, optional</span>
-<span class="sd">            Constraint-handling strategy. If None, a StaticToleranceHandler</span>
-<span class="sd">            (sum-of-violations, fixed eps_cv) is used.</span>
-<span class="sd">        cv_aggregator : callable, optional</span>
-<span class="sd">            Aggregates raw constraint values into ``cv`` as</span>
-<span class="sd">            ``cv_aggregator(constraints, x, g) -&gt; float``. It replaces</span>
-<span class="sd">            ``handler.compute_cv`` when given, and a plain function works. The</span>
-<span class="sd">            default handler aggregates with</span>
-<span class="sd">            :func:`~saealib.problem.constraint.sum_violation`, so the default</span>
-<span class="sd">            ``cv`` is the sum of the per-constraint violations.</span>
 <span class="sd">        variables : list[Variable], optional</span>
 <span class="sd">            Per-dimension variable definitions.  When provided, *lb* and *ub*</span>
 <span class="sd">            are derived from the variable bounds.  ``len(variables)`` must equal</span>
@@ -1188,6 +1139,16 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        hard_max_fe : int, optional</span>
 <span class="sd">            Hard evaluation budget of this problem.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">removed</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">removed</span><span class="p">:</span>
+                <span class="n">entry</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_REMOVED_ARGUMENTS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">entry</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">&quot;Problem() got an unexpected keyword argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                    <span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;Problem(</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">=...) was removed in 0.2.0; </span><span class="si">{</span><span class="n">entry</span><span class="si">}</span><span class="s2">.&quot;</span>
+                <span class="p">)</span>
         <span class="n">direction</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">direction</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;direction elements must be +1 or -1&quot;</span><span class="p">)</span>
@@ -1249,49 +1210,9 @@ window.runMermaid = runMermaid;</script>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">n_obj</span> <span class="o">=</span> <span class="n">n_obj</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">direction</span> <span class="o">=</span> <span class="n">direction</span>
-        <span class="k">if</span> <span class="n">eps_cv</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">eps_cv</span> <span class="o">=</span> <span class="mf">0.0</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">warn_deprecated</span><span class="p">(</span>
-                <span class="s2">&quot;Problem(eps_cv=...)&quot;</span><span class="p">,</span>
-                <span class="n">since</span><span class="o">=</span><span class="s2">&quot;0.2.0&quot;</span><span class="p">,</span>
-                <span class="n">replacement</span><span class="o">=</span><span class="p">(</span>
-                    <span class="s2">&quot;the constraint tolerances, Problem(cv_aggregator=...) for the &quot;</span>
-                    <span class="s2">&quot;aggregation, or EpsilonSchedule for the schedule&quot;</span>
-                <span class="p">),</span>
-            <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span> <span class="o">=</span> <span class="n">eps_cv</span>
-        <span class="k">if</span> <span class="n">eps_obj</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">eps_obj</span> <span class="o">=</span> <span class="mf">1e-6</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">warn_deprecated</span><span class="p">(</span>
-                <span class="s2">&quot;Problem(eps_obj=...)&quot;</span><span class="p">,</span>
-                <span class="n">since</span><span class="o">=</span><span class="s2">&quot;0.2.0&quot;</span><span class="p">,</span>
-                <span class="n">replacement</span><span class="o">=</span><span class="s2">&quot;Optimizer(comparator=...)&quot;</span><span class="p">,</span>
-            <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">eps_obj</span> <span class="o">=</span> <span class="n">eps_obj</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">func</span> <span class="o">=</span> <span class="n">func</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">constraints</span> <span class="o">=</span> <span class="n">constraints</span> <span class="k">if</span> <span class="n">constraints</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_adapter</span> <span class="o">=</span> <span class="n">evaluation_adapter</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">handler</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">handler</span> <span class="k">if</span> <span class="n">handler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">StaticToleranceHandler</span><span class="p">(</span><span class="n">eps_cv</span><span class="o">=</span><span class="n">eps_cv</span><span class="p">)</span>
-        <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">cv_aggregator</span> <span class="o">=</span> <span class="n">cv_aggregator</span>
-
-        <span class="bp">self</span><span class="o">.</span><span class="n">_comparator_explicit</span> <span class="o">=</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">warn_deprecated</span><span class="p">(</span>
-                <span class="s2">&quot;Problem(comparator=...)&quot;</span><span class="p">,</span>
-                <span class="n">since</span><span class="o">=</span><span class="s2">&quot;0.2.0&quot;</span><span class="p">,</span>
-                <span class="n">replacement</span><span class="o">=</span><span class="s2">&quot;Optimizer(comparator=...)&quot;</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="k">if</span> <span class="n">comparator</span><span class="o">.</span><span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">comparator</span><span class="o">.</span><span class="n">direction</span> <span class="o">=</span> <span class="n">direction</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">comparator</span> <span class="o">=</span> <span class="n">comparator</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">comparator</span> <span class="o">=</span> <span class="n">default_comparator</span><span class="p">(</span>
-                <span class="n">n_obj</span><span class="p">,</span> <span class="n">direction</span><span class="p">,</span> <span class="n">eps_cv</span><span class="o">=</span><span class="n">eps_cv</span><span class="p">,</span> <span class="n">eps_obj</span><span class="o">=</span><span class="n">eps_obj</span>
-            <span class="p">)</span>
         <span class="n">source</span> <span class="o">=</span> <span class="n">_unwrap_problem</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">Problem</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;source must be a Problem or None&quot;</span><span class="p">)</span>
@@ -1436,7 +1357,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Repaired array, same shape as *x*.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">variables</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">x</span>
+            <span class="n">raw_lb</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_space</span><span class="p">,</span> <span class="s2">&quot;lb&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="n">raw_ub</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_space</span><span class="p">,</span> <span class="s2">&quot;ub&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">raw_lb</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">raw_ub</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">x</span>
+            <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">raw_lb</span><span class="p">,</span> <span class="n">raw_ub</span><span class="p">)</span>
         <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">scalar</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span>
         <span class="k">if</span> <span class="n">scalar</span><span class="p">:</span>
@@ -1449,7 +1375,7 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Problem.evaluate_constraints">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Problem.html#saealib.Problem.evaluate_constraints">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_constraints</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_constraints</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">        Evaluate all constraint functions at x.</span>
 
@@ -1463,25 +1389,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        g : np.ndarray</span>
 <span class="sd">            Raw constraint values. shape = (n_constraints, )</span>
 <span class="sd">            Empty array when no constraints are defined.</span>
-<span class="sd">        cv : float</span>
-<span class="sd">            Aggregate constraint violation, computed by ``cv_aggregator``</span>
-<span class="sd">            when one is configured and by ``handler.compute_cv`` otherwise.</span>
-<span class="sd">            0.0 when no constraints are defined.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">constraints</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span> <span class="mf">0.0</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">constraints</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">constraints</span><span class="p">):</span>
             <span class="n">g</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">c</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_aggregate_cv</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">g</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">cv</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="n">g</span></div>
 
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_aggregate_cv</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">g</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Aggregate raw constraint values with the configured aggregator.&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cv_aggregator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cv_aggregator</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">constraints</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">))</span>
-        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">handler</span><span class="o">.</span><span class="n">compute_cv</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">constraints</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">))</span>
 
 <div class="viewcode-block" id="Problem.evaluate_batch">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Problem.html#saealib.Problem.evaluate_batch">[docs]</a>
@@ -1498,11 +1413,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        designs in one call) may override this method to evaluate all rows of</span>
 <span class="sd">        *x* in a single call.</span>
 
-<span class="sd">        The returned values are **raw**: unlike :meth:`evaluate`, the objective</span>
-<span class="sd">        batch is *not* passed through ``handler.augment_objective``, and unlike</span>
-<span class="sd">        :meth:`evaluate_constraints`, the constraint batch is *not* reduced via</span>
-<span class="sd">        ``handler.compute_cv``. Callers are expected to apply those</span>
-<span class="sd">        transformations themselves afterward, per row.</span>
+<span class="sd">        The returned values are raw objectives and raw constraint values.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1525,35 +1436,22 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Problem.evaluate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Problem.html#saealib.Problem.evaluate">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">g</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Evaluate the objective function at given solution x.</span>
-
-<span class="sd">        After computing the raw objective, ``handler.augment_objective`` is</span>
-<span class="sd">        applied so that penalty-based or augmented-Lagrangian handlers can</span>
-<span class="sd">        transform the objective using constraint information. The default</span>
-<span class="sd">        ``StaticToleranceHandler`` leaves the objective unchanged.</span>
+<span class="sd">        Evaluate the raw objective function at given solution x.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        x : np.ndarray</span>
 <span class="sd">            The solution to evaluate.</span>
-<span class="sd">        g : np.ndarray, optional</span>
-<span class="sd">            Pre-computed raw constraint values g(x), shape = (n_constraints, ).</span>
-<span class="sd">            When None, constraints are evaluated internally if any are defined.</span>
-<span class="sd">            Pass this to avoid re-evaluating constraints when ``g`` is already</span>
-<span class="sd">            available (e.g. from :meth:`evaluate_constraints`).</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
-<span class="sd">            The objective value(s) at solution x. shape = (n_obj, )</span>
+<span class="sd">            The raw objective value(s) at solution x. shape = (n_obj, )</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">func</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
-        <span class="k">if</span> <span class="n">g</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">g</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluate_constraints</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">handler</span><span class="o">.</span><span class="n">augment_objective</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">constraints</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span></div>
 </div>
 
 </pre></div>

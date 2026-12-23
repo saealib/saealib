@@ -19,6 +19,7 @@
    ~Algorithm.ask
    ~Algorithm.branch
    ~Algorithm.check_problem
+   ~Algorithm.repair_candidate
    ~Algorithm.set_params
    ~Algorithm.solve
    ~Algorithm.take
@@ -42,6 +43,9 @@
 
 
 .. automethod:: saealib.Algorithm.check_problem
+
+
+.. automethod:: saealib.Algorithm.repair_candidate
 
 
 .. automethod:: saealib.Algorithm.set_params

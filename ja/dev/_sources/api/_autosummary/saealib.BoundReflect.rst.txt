@@ -1,0 +1,55 @@
+﻿saealib.BoundReflect
+====================
+
+.. currentmodule:: saealib
+
+.. autoclass:: BoundReflect
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~BoundReflect.__init__
+   ~BoundReflect.branch
+   ~BoundReflect.check_problem
+   ~BoundReflect.repair
+   ~BoundReflect.set_params
+   ~BoundReflect.solve
+   ~BoundReflect.take
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.BoundReflect.__init__
+
+
+.. automethod:: saealib.BoundReflect.branch
+
+
+.. automethod:: saealib.BoundReflect.check_problem
+
+
+.. automethod:: saealib.BoundReflect.repair
+
+
+.. automethod:: saealib.BoundReflect.set_params
+
+
+.. automethod:: saealib.BoundReflect.solve
+
+
+.. automethod:: saealib.BoundReflect.take
+
+
+

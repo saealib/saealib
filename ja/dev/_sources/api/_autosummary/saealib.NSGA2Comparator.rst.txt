@@ -21,6 +21,7 @@
    ~NSGA2Comparator.compare
    ~NSGA2Comparator.compare_population
    ~NSGA2Comparator.get_required_attrs
+   ~NSGA2Comparator.order
    ~NSGA2Comparator.prepare_population
    ~NSGA2Comparator.rank_population
    ~NSGA2Comparator.set_params
@@ -52,6 +53,9 @@
 
 
 .. automethod:: saealib.NSGA2Comparator.get_required_attrs
+
+
+.. automethod:: saealib.NSGA2Comparator.order
 
 
 .. automethod:: saealib.NSGA2Comparator.prepare_population

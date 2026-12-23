@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.commit &#8212; saealib 0.1.1.dev243+g0e0b1b03c documentation</title>
+    <title>saealib.execution.commit &#8212; saealib 0.1.1.dev244+g322f8068b documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=3554d475"></script>
+    <script src="../../../_static/documentation_options.js?v=84ef91ce"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1030,7 +1030,6 @@ window.runMermaid = runMermaid;</script>
     <span class="n">_construction_argument_names</span><span class="p">,</span>
     <span class="n">_live_public_argument</span><span class="p">,</span>
     <span class="n">_rebuild_construction</span><span class="p">,</span>
-    <span class="n">capture_configuration</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.parameters</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_RESERVED_PARAMETER_NAMES</span><span class="p">,</span>
@@ -1061,6 +1060,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._optimization_parts</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_optimization_parts</span><span class="p">,</span>
     <span class="n">_OptimizationPart</span><span class="p">,</span>
+    <span class="n">_owner_of</span><span class="p">,</span>
     <span class="n">_prepare_child_comparators</span><span class="p">,</span>
     <span class="n">_problem_decided</span><span class="p">,</span>
     <span class="n">position_problems</span><span class="p">,</span>
@@ -1377,6 +1377,17 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">_place_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">position</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_waits_for_evaluations</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">_Record</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether a change is held back until no evaluation is in flight.</span>
+
+<span class="sd">    Arrived rows hold ``cv`` of the aggregator they were received under.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">record</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="n">_PLACE</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="nb">type</span><span class="p">(</span><span class="n">segment</span><span class="p">)</span> <span class="ow">is</span> <span class="n">Attribute</span> <span class="ow">and</span> <span class="n">segment</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;violation_aggregator&quot;</span>
+        <span class="k">for</span> <span class="n">segment</span> <span class="ow">in</span> <span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="o">.</span><span class="n">parts</span>
+    <span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_apply_operation</span><span class="p">(</span><span class="n">records</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="n">_Record</span><span class="p">],</span> <span class="n">operation</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Apply one write or key cancellation to ``records``.&quot;&quot;&quot;</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">operation</span><span class="p">,</span> <span class="n">_Record</span><span class="p">):</span>
@@ -1434,9 +1445,9 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="n">_PLACE</span>
         <span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">holds_places</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether the store holds a place record.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="n">_PLACE</span> <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_records</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">holds_waiting</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether the store holds a record that waits for evaluations.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">_waits_for_evaluations</span><span class="p">(</span><span class="n">record</span><span class="p">)</span> <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_records</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">clear</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Drop every record.&quot;&quot;&quot;</span>
@@ -1533,7 +1544,12 @@ window.runMermaid = runMermaid;</script>
         <span class="n">copies</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="p">)</span>
         <span class="n">replaced</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">slot</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">,</span> <span class="s2">&quot;archive&quot;</span><span class="p">,</span> <span class="s2">&quot;pareto_archive&quot;</span><span class="p">):</span>
-            <span class="n">base</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="n">slot</span><span class="p">]</span> <span class="k">if</span> <span class="n">copies</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">owner</span><span class="o">.</span><span class="n">published</span><span class="p">,</span> <span class="n">slot</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">copies</span><span class="p">:</span>
+                <span class="n">base</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="n">slot</span><span class="p">]</span>
+            <span class="k">elif</span> <span class="n">slot</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">collections</span><span class="p">:</span>
+                <span class="n">base</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">collections</span><span class="p">[</span><span class="n">slot</span><span class="p">]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">base</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">owner</span><span class="o">.</span><span class="n">published</span><span class="p">,</span> <span class="n">slot</span><span class="p">)</span>
             <span class="n">staged</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">staged</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">slot</span><span class="p">)</span>
             <span class="n">operations</span> <span class="o">=</span> <span class="p">()</span> <span class="k">if</span> <span class="n">staged</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">staged</span><span class="o">.</span><span class="n">_operations</span>
             <span class="n">copy</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1571,6 +1587,8 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">copy</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="k">if</span> <span class="n">copy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">replaced</span><span class="p">[</span><span class="n">slot</span><span class="p">]</span> <span class="o">=</span> <span class="n">copy</span>
+            <span class="k">elif</span> <span class="ow">not</span> <span class="n">copies</span> <span class="ow">and</span> <span class="n">slot</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">collections</span><span class="p">:</span>
+                <span class="n">replaced</span><span class="p">[</span><span class="n">slot</span><span class="p">]</span> <span class="o">=</span> <span class="n">base</span>
         <span class="k">if</span> <span class="n">copies</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">slot</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">,</span> <span class="s2">&quot;archive&quot;</span><span class="p">,</span> <span class="s2">&quot;pareto_archive&quot;</span><span class="p">):</span>
                 <span class="n">replaced</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">slot</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="n">slot</span><span class="p">])</span>
@@ -1730,7 +1748,13 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="nb">iter</span><span class="p">(())</span> <span class="k">if</span> <span class="n">steps</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">iter</span><span class="p">(</span><span class="n">steps</span><span class="p">)</span>
 
         <span class="n">iterator</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">commit</span><span class="o">.</span><span class="n">_user_call</span><span class="p">(</span>
-            <span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">starts_value</span><span class="o">=</span><span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">commit</span><span class="o">.</span><span class="n">after</span>
+            <span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">,</span>
+            <span class="n">start</span><span class="p">,</span>
+            <span class="n">starts_value</span><span class="o">=</span><span class="p">(</span>
+                <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">commit</span><span class="o">.</span><span class="n">after</span>
+                <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">commit</span><span class="o">.</span><span class="n">values_applied</span>
+                <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">commit</span><span class="o">.</span><span class="n">_changed_aggregators</span>
+            <span class="p">),</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">generator</span> <span class="o">=</span> <span class="n">iterator</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">generator_position</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">position</span>
@@ -1753,6 +1777,18 @@ window.runMermaid = runMermaid;</script>
                     <span class="s2">&quot;transition may yield only an EvaluateRequest&quot;</span>
                 <span class="p">)</span>
                 <span class="k">raise</span> <span class="n">_RejectionError</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">commit</span><span class="o">.</span><span class="n">_changed_aggregators</span><span class="p">:</span>
+                <span class="n">error</span> <span class="o">=</span> <span class="n">_config_error</span><span class="p">(</span>
+                    <span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">,</span>
+                    <span class="s2">&quot;a violation aggregator change and a transition requesting &quot;</span>
+                    <span class="s2">&quot;evaluations cannot be in the same commit point; make the two &quot;</span>
+                    <span class="s2">&quot;changes in different steps&quot;</span><span class="p">,</span>
+                    <span class="s2">&quot;aggregator_change_with_evaluation&quot;</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="k">raise</span> <span class="n">_RejectionError</span><span class="p">(</span>
+                    <span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="n">diagnostic</span><span class="o">=</span><span class="n">error</span><span class="o">.</span><span class="n">diagnostics</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+                <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">commit</span><span class="o">.</span><span class="n">after</span> <span class="o">=</span> <span class="kc">True</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">outcome</span> <span class="o">=</span> <span class="n">_evaluate_request</span><span class="p">(</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">owner</span><span class="p">,</span>
@@ -1848,6 +1884,7 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span> <span class="o">=</span> <span class="n">optimization</span><span class="o">.</span><span class="n">_run</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">tables</span> <span class="o">=</span> <span class="n">optimization</span><span class="o">.</span><span class="n">tables</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">after</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">values_applied</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">user_called</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">taken</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">_Record</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">places</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">_Record</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
@@ -1870,6 +1907,8 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">hold</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">position_problems</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_applied_owners</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="n">Position</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_temporary_bindings</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_changed_aggregators</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="n">Position</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="n">root_prepared</span> <span class="o">=</span> <span class="n">_PreparedOptimization</span><span class="p">(</span>
             <span class="bp">self</span><span class="p">,</span>
             <span class="n">optimization</span><span class="p">,</span>
@@ -1904,6 +1943,9 @@ window.runMermaid = runMermaid;</script>
                         <span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">streams</span><span class="o">.</span><span class="n">_prepare_entering</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">entering</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">seeds</span><span class="p">)</span>
                     <span class="p">)</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">_apply_values</span><span class="p">()</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">after</span> <span class="o">=</span> <span class="kc">False</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_prepare_aggregator_changes</span><span class="p">()</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">after</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">values_applied</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">_run_transitions</span><span class="p">()</span>
                 <span class="k">else</span><span class="p">:</span>
                     <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_row_work</span><span class="p">():</span>
@@ -2098,7 +2140,7 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">taken</span> <span class="o">=</span> <span class="p">[</span>
             <span class="n">record</span>
             <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">snapshot</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">in_flight</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="n">_PLACE</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">in_flight</span> <span class="ow">and</span> <span class="n">_waits_for_evaluations</span><span class="p">(</span><span class="n">record</span><span class="p">))</span>
         <span class="p">]</span>
         <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">taken</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="n">_VALUE</span><span class="p">:</span>
@@ -2110,8 +2152,13 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">group</span> <span class="o">=</span> <span class="p">[</span><span class="n">record</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="p">[],</span> <span class="p">[]]</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">value_groups</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">component</span><span class="p">)]</span> <span class="o">=</span> <span class="n">group</span>
                 <span class="n">group</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="n">_unchanged</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">prior</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span>
-                    <span class="nb">getattr</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;_framework_default_comparator&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+                <span class="k">if</span> <span class="p">(</span>
+                    <span class="ow">not</span> <span class="n">_unchanged</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">prior</span><span class="p">)</span>
+                    <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span>
+                        <span class="n">record</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;_always_apply_parameter_writes&quot;</span><span class="p">,</span> <span class="kc">False</span>
+                    <span class="p">)</span>
+                    <span class="ow">is</span> <span class="kc">True</span>
+                    <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;_framework_default_comparator&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
                     <span class="ow">is</span> <span class="kc">True</span>
                 <span class="p">):</span>
                     <span class="n">group</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
@@ -2219,6 +2266,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">new</span> <span class="o">=</span> <span class="n">build_tree</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">tree</span><span class="o">.</span><span class="n">root</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span> <span class="o">=</span> <span class="n">new</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_compare_with_published</span><span class="p">(</span><span class="n">new</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_pymoo_rule_changes</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_value_targets</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_resolve_value_targets</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tree</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -2279,8 +2327,12 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">target</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
                 <span class="n">prior</span> <span class="o">=</span> <span class="n">_raw_value</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="n">_record_name</span><span class="p">(</span><span class="n">record</span><span class="p">))</span>
                 <span class="n">priors</span><span class="p">[</span><span class="n">record</span><span class="o">.</span><span class="n">key</span><span class="p">()]</span> <span class="o">=</span> <span class="n">prior</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="n">_unchanged</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">prior</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span>
-                    <span class="nb">getattr</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;_framework_default_comparator&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span>
+                <span class="k">if</span> <span class="p">(</span>
+                    <span class="ow">not</span> <span class="n">_unchanged</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">prior</span><span class="p">)</span>
+                    <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;_always_apply_parameter_writes&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+                    <span class="ow">is</span> <span class="kc">True</span>
+                    <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;_framework_default_comparator&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+                    <span class="ow">is</span> <span class="kc">True</span>
                 <span class="p">):</span>
                     <span class="n">target</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">value_groups</span> <span class="o">=</span> <span class="n">resolved</span>
@@ -2366,6 +2418,146 @@ window.runMermaid = runMermaid;</script>
             <span class="n">parts</span> <span class="o">=</span> <span class="n">parts</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_applied_owners</span><span class="p">[</span><span class="n">holder</span><span class="p">]</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_pymoo_rule_changes</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Refuse ranking changes owned by an external engine optimization.&quot;&quot;&quot;</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithms.deap_algorithm</span><span class="w"> </span><span class="kn">import</span> <span class="n">DeapGenerateUpdateAlgorithm</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithms.pymoo_algorithm</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+            <span class="n">PymooAlgorithm</span><span class="p">,</span>
+            <span class="n">_pymoo_rule_supported</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators.rules</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstraintRule</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span>
+
+        <span class="n">parts</span> <span class="o">=</span> <span class="n">_optimization_parts</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="p">)</span>
+        <span class="n">aggregator_resolution</span> <span class="o">=</span> <span class="s2">&quot;Leave the violation aggregator fixed for this run.&quot;</span>
+        <span class="n">rule_resolution</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">&quot;Leave the constraint rule and its parameters fixed for this run.&quot;</span>
+        <span class="p">)</span>
+        <span class="n">fixed_rule_resolution</span> <span class="o">=</span> <span class="s2">&quot;Leave the constraint rule fixed for this run.&quot;</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">engine_of</span><span class="p">(</span><span class="n">owner</span><span class="p">:</span> <span class="n">Position</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">part</span> <span class="o">=</span> <span class="n">parts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">owner</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">part</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">None</span>
+            <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">algorithm</span> <span class="ow">in</span> <span class="p">(</span>
+                <span class="p">(</span><span class="s2">&quot;pymoo&quot;</span><span class="p">,</span> <span class="n">PymooAlgorithm</span><span class="p">),</span>
+                <span class="p">(</span><span class="s2">&quot;deap&quot;</span><span class="p">,</span> <span class="n">DeapGenerateUpdateAlgorithm</span><span class="p">),</span>
+            <span class="p">):</span>
+                <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
+                    <span class="nb">isinstance</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">tree</span><span class="p">[</span><span class="n">position</span><span class="p">],</span> <span class="n">algorithm</span><span class="p">)</span>
+                    <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="n">part</span><span class="o">.</span><span class="n">positions</span>
+                <span class="p">):</span>
+                    <span class="k">return</span> <span class="n">name</span>
+            <span class="k">return</span> <span class="kc">None</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">under_rule</span><span class="p">(</span><span class="n">position</span><span class="p">:</span> <span class="n">Position</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="n">Position</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
+                <span class="nb">type</span><span class="p">(</span><span class="n">segment</span><span class="p">)</span> <span class="ow">is</span> <span class="n">Attribute</span> <span class="ow">and</span> <span class="n">segment</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;constraint_rule&quot;</span>
+                <span class="k">for</span> <span class="n">segment</span> <span class="ow">in</span> <span class="n">position</span><span class="o">.</span><span class="n">parts</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">owner</span><span class="o">.</span><span class="n">parts</span><span class="p">)</span> <span class="p">:]</span>
+            <span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">same_change</span><span class="p">(</span><span class="n">old</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">new</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">old</span> <span class="ow">is</span> <span class="n">new</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">True</span>
+            <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">old</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">type</span><span class="p">(</span><span class="n">new</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">old</span><span class="p">,</span> <span class="n">Component</span><span class="p">):</span>
+                <span class="n">old_key</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">old</span><span class="p">,</span> <span class="s2">&quot;_criterion_key&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="n">new_key</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">new</span><span class="p">,</span> <span class="s2">&quot;_criterion_key&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">old_key</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">callable</span><span class="p">(</span><span class="n">new_key</span><span class="p">):</span>
+                    <span class="k">try</span><span class="p">:</span>
+                        <span class="k">return</span> <span class="n">old_key</span><span class="p">()</span> <span class="o">==</span> <span class="n">new_key</span><span class="p">()</span>
+                    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+                        <span class="k">return</span> <span class="kc">False</span>
+            <span class="k">return</span> <span class="n">_unchanged</span><span class="p">(</span><span class="n">new</span><span class="p">,</span> <span class="n">old</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">refuse</span><span class="p">(</span>
+            <span class="n">position</span><span class="p">:</span> <span class="n">Position</span><span class="p">,</span>
+            <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+            <span class="n">code</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+            <span class="n">resolution</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+            <span class="n">source</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoReturn</span><span class="p">:</span>
+            <span class="n">error</span> <span class="o">=</span> <span class="n">_config_error</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">code</span><span class="p">,</span> <span class="p">(</span><span class="n">resolution</span><span class="p">,))</span>
+            <span class="k">raise</span> <span class="n">_RejectionError</span><span class="p">(</span>
+                <span class="n">position</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="n">diagnostic</span><span class="o">=</span><span class="n">error</span><span class="o">.</span><span class="n">diagnostics</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span>
+            <span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">refuse_aggregator</span><span class="p">(</span><span class="n">position</span><span class="p">:</span> <span class="n">Position</span><span class="p">,</span> <span class="n">detail</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">refuse</span><span class="p">(</span>
+                <span class="n">position</span><span class="p">,</span>
+                <span class="s2">&quot;a run using an external engine keeps its violation aggregation &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;and cannot change </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2"> during a run&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;external_engine_ranking_fixed&quot;</span><span class="p">,</span>
+                <span class="n">aggregator_resolution</span><span class="p">,</span>
+                <span class="n">source</span><span class="p">,</span>
+            <span class="p">)</span>
+
+        <span class="k">for</span> <span class="n">component</span><span class="p">,</span> <span class="n">_records</span><span class="p">,</span> <span class="n">effective</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">value_groups</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">effective</span><span class="p">:</span>
+                <span class="n">position</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">position</span>
+                <span class="n">owner</span> <span class="o">=</span> <span class="n">_owner_of</span><span class="p">(</span><span class="n">parts</span><span class="p">,</span> <span class="n">position</span><span class="p">)</span>
+                <span class="n">engine</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">owner</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">engine_of</span><span class="p">(</span><span class="n">owner</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">owner</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">engine</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">continue</span>
+                <span class="k">if</span> <span class="n">_unchanged</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">priors</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">key</span><span class="p">(),</span> <span class="n">MISSING</span><span class="p">)):</span>
+                    <span class="k">continue</span>
+                <span class="k">if</span> <span class="n">_aggregator_position</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="n">position</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">refuse_aggregator</span><span class="p">(</span>
+                        <span class="n">position</span><span class="p">,</span>
+                        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">_record_name</span><span class="p">(</span><span class="n">record</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                        <span class="n">record</span><span class="o">.</span><span class="n">source</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="k">if</span> <span class="n">under_rule</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">owner</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="n">ConstraintRule</span><span class="p">):</span>
+                    <span class="n">refuse</span><span class="p">(</span>
+                        <span class="n">position</span><span class="p">,</span>
+                        <span class="sa">f</span><span class="s2">&quot;cannot change </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.&quot;</span>
+                        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_record_name</span><span class="p">(</span><span class="n">record</span><span class="p">)</span><span class="si">}</span><span class="s2"> while a </span><span class="si">{</span><span class="n">engine</span><span class="si">}</span><span class="s2"> run is active&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;pymoo_constraint_rule_locked&quot;</span><span class="p">,</span>
+                        <span class="n">rule_resolution</span><span class="p">,</span>
+                        <span class="n">record</span><span class="o">.</span><span class="n">source</span><span class="p">,</span>
+                    <span class="p">)</span>
+        <span class="k">for</span> <span class="n">record</span><span class="p">,</span> <span class="n">old_value</span><span class="p">,</span> <span class="n">new_value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">events</span><span class="p">:</span>
+            <span class="n">position</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">position</span>
+            <span class="n">owner</span> <span class="o">=</span> <span class="n">_owner_of</span><span class="p">(</span><span class="n">parts</span><span class="p">,</span> <span class="n">position</span><span class="p">)</span>
+            <span class="n">engine</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">owner</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">engine_of</span><span class="p">(</span><span class="n">owner</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">owner</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">engine</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">_aggregator_position</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="n">position</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">same_change</span><span class="p">(</span><span class="n">old_value</span><span class="p">,</span> <span class="n">new_value</span><span class="p">):</span>
+                    <span class="n">refuse_aggregator</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">position</span><span class="p">),</span> <span class="n">record</span><span class="o">.</span><span class="n">source</span><span class="p">)</span>
+                <span class="k">continue</span>
+
+            <span class="k">def</span><span class="w"> </span><span class="nf">rule_of</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">ConstraintRule</span><span class="p">):</span>
+                    <span class="k">return</span> <span class="n">value</span>
+                <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;constraint_rule&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+
+            <span class="n">old_rule</span><span class="p">,</span> <span class="n">new_rule</span> <span class="o">=</span> <span class="n">rule_of</span><span class="p">(</span><span class="n">old_value</span><span class="p">),</span> <span class="n">rule_of</span><span class="p">(</span><span class="n">new_value</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">old_rule</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">new_rule</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">under_rule</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">owner</span><span class="p">):</span>
+                    <span class="k">continue</span>
+            <span class="k">elif</span> <span class="n">same_change</span><span class="p">(</span><span class="n">old_rule</span><span class="p">,</span> <span class="n">new_rule</span><span class="p">):</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="n">engine</span> <span class="o">==</span> <span class="s2">&quot;pymoo&quot;</span>
+                <span class="ow">and</span> <span class="n">new_rule</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="ow">and</span> <span class="ow">not</span> <span class="n">_pymoo_rule_supported</span><span class="p">(</span><span class="n">new_rule</span><span class="p">)</span>
+            <span class="p">):</span>
+                <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="s2">&quot;PymooAlgorithm supports only FeasibilityFirst and Penalty &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;constraint rules, not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">new_rule</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="s2">&quot;cannot change the constraint rule while an engine run is active&quot;</span>
+                <span class="p">)</span>
+            <span class="n">refuse</span><span class="p">(</span>
+                <span class="n">position</span><span class="p">,</span>
+                <span class="n">message</span><span class="p">,</span>
+                <span class="s2">&quot;pymoo_constraint_rule_locked&quot;</span><span class="p">,</span>
+                <span class="n">fixed_rule_resolution</span><span class="p">,</span>
+                <span class="n">record</span><span class="o">.</span><span class="n">source</span><span class="p">,</span>
+            <span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_check_entering</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Check the commit point&#39;s restrictions and restore every entry.&quot;&quot;&quot;</span>
         <span class="n">runtime</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span>
@@ -2424,10 +2616,18 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">diagnostic</span><span class="o">=</span><span class="n">error</span><span class="o">.</span><span class="n">diagnostics</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
                     <span class="n">source</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_source_for</span><span class="p">(</span><span class="n">error</span><span class="o">.</span><span class="n">diagnostics</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
                 <span class="p">)</span>
-        <span class="c1"># The check runs for every entering component and every component that</span>
-        <span class="c1"># contains it, each with the problem and size of its own optimization.</span>
+        <span class="c1"># The check runs for every entering or changed component and every</span>
+        <span class="c1"># component that contains it, each with the problem and size of its</span>
+        <span class="c1"># own optimization.</span>
+        <span class="n">affected</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="n">Position</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">entering</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">record</span><span class="p">,</span> <span class="n">_before</span><span class="p">,</span> <span class="n">_written</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">events</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">position</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="p">:</span>
+                <span class="n">affected</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">_component</span><span class="p">,</span> <span class="n">_records</span><span class="p">,</span> <span class="n">effective</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">value_groups</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">effective</span> <span class="ow">and</span> <span class="n">effective</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">position</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="p">:</span>
+                <span class="n">affected</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">effective</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">position</span><span class="p">)</span>
         <span class="n">by_part</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="n">Position</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
-        <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">entering</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">affected</span><span class="p">):</span>
             <span class="n">node</span><span class="p">:</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">position</span>
             <span class="k">while</span> <span class="n">node</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">owner</span> <span class="o">=</span> <span class="n">owners</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
@@ -2447,12 +2647,22 @@ window.runMermaid = runMermaid;</script>
                     <span class="k">break</span>
                 <span class="n">parts_prefix</span> <span class="o">=</span> <span class="n">parts_prefix</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.preparation._components</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-            <span class="n">_required_component_diagnostics</span><span class="p">,</span>
+            <span class="n">_component_checks</span><span class="p">,</span>
+            <span class="n">_problem_component_checks</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.preparation._representation</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+            <span class="n">_check_representation</span><span class="p">,</span>
         <span class="p">)</span>
 
         <span class="k">for</span> <span class="n">root_position</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">changed_parts</span><span class="p">):</span>
             <span class="n">part</span> <span class="o">=</span> <span class="n">parts</span><span class="p">[</span><span class="n">root_position</span><span class="p">]</span>
-            <span class="k">for</span> <span class="n">diagnostic</span> <span class="ow">in</span> <span class="n">_required_component_diagnostics</span><span class="p">(</span><span class="n">part</span><span class="p">):</span>
+            <span class="n">problem</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">position_problems</span><span class="p">[</span><span class="n">root_position</span><span class="p">]</span>
+            <span class="n">diagnostics</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="o">*</span><span class="n">_component_checks</span><span class="p">(</span><span class="n">part</span><span class="p">),</span>
+                <span class="o">*</span><span class="n">_problem_component_checks</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">problem</span><span class="p">),</span>
+                <span class="o">*</span><span class="n">_check_representation</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">problem</span><span class="p">),</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">diagnostic</span> <span class="ow">in</span> <span class="n">diagnostics</span><span class="p">:</span>
                 <span class="k">if</span> <span class="n">diagnostic</span><span class="o">.</span><span class="n">severity</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">:</span>
                     <span class="k">continue</span>
                 <span class="n">error</span> <span class="o">=</span> <span class="n">ConfigurationError</span><span class="p">(</span>
@@ -2618,6 +2828,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_record_value_undo</span><span class="p">(</span><span class="n">snapshots</span><span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">after</span> <span class="o">=</span> <span class="kc">False</span>
                 <span class="k">raise</span>
+        <span class="k">if</span> <span class="n">ordered</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_record_value_undo</span><span class="p">(</span><span class="n">snapshots</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">values_applied</span> <span class="o">=</span> <span class="kc">True</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_record_value_undo</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">snapshots</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">_ValueSnapshot</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Append the attribute changes of value application to the raw undo.&quot;&quot;&quot;</span>
@@ -2694,6 +2907,105 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">prepared</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">prepared</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
             <span class="n">prepared</span><span class="o">.</span><span class="n">prepare_facts</span><span class="p">()</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_prepare_aggregator_changes</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Re-derive stored cv before any evaluation of an aggregator change.&quot;&quot;&quot;</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._derivation</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+            <span class="n">derived_cv_columns</span><span class="p">,</span>
+            <span class="n">rebuild_pareto_archive</span><span class="p">,</span>
+            <span class="n">rederive_collection_cv</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="n">parts</span> <span class="o">=</span> <span class="n">_optimization_parts</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="p">)</span>
+        <span class="n">changed</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="n">Position</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">positions</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="o">*</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">position</span> <span class="k">for</span> <span class="n">record</span><span class="p">,</span> <span class="n">_old</span><span class="p">,</span> <span class="n">_new</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">events</span><span class="p">),</span>
+            <span class="o">*</span><span class="p">(</span><span class="n">group</span><span class="p">[</span><span class="mi">2</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">position</span> <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">value_groups</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">if</span> <span class="n">group</span><span class="p">[</span><span class="mi">2</span><span class="p">]),</span>
+        <span class="p">]</span>
+        <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="n">positions</span><span class="p">:</span>
+            <span class="n">owner</span> <span class="o">=</span> <span class="n">_owner_of</span><span class="p">(</span><span class="n">parts</span><span class="p">,</span> <span class="n">position</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">owner</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_aggregator_position</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="n">position</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">changed</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="n">position</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_changed_aggregators</span> <span class="o">=</span> <span class="n">changed</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">changed</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">roots</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span>
+            <span class="nb">set</span><span class="p">[</span><span class="n">Position</span><span class="p">],</span>
+            <span class="p">{</span><span class="n">_aggregator_position</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="n">pos</span><span class="p">)</span> <span class="k">for</span> <span class="n">owner</span><span class="p">,</span> <span class="n">pos</span> <span class="ow">in</span> <span class="n">changed</span><span class="o">.</span><span class="n">items</span><span class="p">()},</span>
+        <span class="p">)</span>
+        <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">entering</span><span class="p">):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">_in_subtree</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">root</span><span class="p">)</span> <span class="k">for</span> <span class="n">root</span> <span class="ow">in</span> <span class="n">roots</span><span class="p">):</span>
+                <span class="k">continue</span>
+            <span class="n">component</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="p">[</span><span class="n">position</span><span class="p">]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">_bind</span><span class="p">(</span>
+                <span class="n">component</span><span class="p">,</span>
+                <span class="n">position</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">generators</span><span class="p">[</span><span class="n">position</span><span class="p">],</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">position_problems</span><span class="p">[</span><span class="n">position</span><span class="p">],</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_temporary_bindings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._driver</span><span class="w"> </span><span class="kn">import</span> <span class="n">_copy_collection</span>
+
+        <span class="n">pending</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">owner_position</span><span class="p">,</span> <span class="n">source_position</span> <span class="ow">in</span> <span class="n">changed</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">prepared</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">prepared</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">owner_position</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">prepared</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">owner</span> <span class="o">=</span> <span class="n">prepared</span><span class="o">.</span><span class="n">owner</span>
+            <span class="n">root</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">owner_position</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">root</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">aggregator</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="s2">&quot;violation_aggregator&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="n">constraints</span> <span class="o">=</span> <span class="n">owner</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span>
+            <span class="n">derived</span> <span class="o">=</span> <span class="n">derived_cv_columns</span><span class="p">(</span>
+                <span class="n">parts</span><span class="p">[</span><span class="n">owner_position</span><span class="p">]</span><span class="o">.</span><span class="n">tree</span><span class="p">[</span><span class="n">position</span><span class="p">]</span>
+                <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">[</span><span class="n">owner_position</span><span class="p">]</span><span class="o">.</span><span class="n">positions</span>
+            <span class="p">)</span>
+
+            <span class="k">def</span><span class="w"> </span><span class="nf">base</span><span class="p">(</span><span class="n">slot</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+                <span class="n">value</span> <span class="o">=</span> <span class="n">prepared</span><span class="o">.</span><span class="n">collections</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">slot</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">value</span> <span class="o">=</span> <span class="n">prepared</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">slot</span><span class="p">)</span>
+                <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">owner</span><span class="o">.</span><span class="n">published</span><span class="p">,</span> <span class="n">slot</span><span class="p">)</span> <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">value</span>
+
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">population_copy</span> <span class="o">=</span> <span class="n">_copy_collection</span><span class="p">(</span><span class="n">base</span><span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">))</span>
+                <span class="n">archive_copy</span> <span class="o">=</span> <span class="n">_copy_collection</span><span class="p">(</span><span class="n">base</span><span class="p">(</span><span class="s2">&quot;archive&quot;</span><span class="p">))</span>
+                <span class="n">rederive_collection_cv</span><span class="p">(</span>
+                    <span class="n">population_copy</span><span class="p">,</span>
+                    <span class="n">constraints</span><span class="o">=</span><span class="n">constraints</span><span class="p">,</span>
+                    <span class="n">aggregator</span><span class="o">=</span><span class="n">aggregator</span><span class="p">,</span>
+                    <span class="n">derived_columns</span><span class="o">=</span><span class="n">derived</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="n">rederive_collection_cv</span><span class="p">(</span>
+                    <span class="n">archive_copy</span><span class="p">,</span>
+                    <span class="n">constraints</span><span class="o">=</span><span class="n">constraints</span><span class="p">,</span>
+                    <span class="n">aggregator</span><span class="o">=</span><span class="n">aggregator</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="n">pending</span><span class="p">[</span><span class="n">owner_position</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                    <span class="s2">&quot;population&quot;</span><span class="p">:</span> <span class="n">population_copy</span><span class="p">,</span>
+                    <span class="s2">&quot;archive&quot;</span><span class="p">:</span> <span class="n">archive_copy</span><span class="p">,</span>
+                    <span class="s2">&quot;pareto_archive&quot;</span><span class="p">:</span> <span class="n">rebuild_pareto_archive</span><span class="p">(</span>
+                        <span class="n">archive_copy</span><span class="p">,</span> <span class="n">base</span><span class="p">(</span><span class="s2">&quot;pareto_archive&quot;</span><span class="p">)</span>
+                    <span class="p">),</span>
+                <span class="p">}</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                <span class="n">wrapped</span> <span class="o">=</span> <span class="n">_config_error</span><span class="p">(</span>
+                    <span class="n">source_position</span><span class="p">,</span>
+                    <span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">),</span>
+                    <span class="s2">&quot;violation_aggregation_failed&quot;</span><span class="p">,</span>
+                    <span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Fix the violation aggregator: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,),</span>
+                <span class="p">)</span>
+                <span class="k">raise</span> <span class="n">_RejectionError</span><span class="p">(</span><span class="n">source_position</span><span class="p">,</span> <span class="n">wrapped</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+        <span class="k">for</span> <span class="n">owner_position</span><span class="p">,</span> <span class="n">replacements</span> <span class="ow">in</span> <span class="n">pending</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">prepared</span><span class="p">[</span><span class="n">owner_position</span><span class="p">]</span><span class="o">.</span><span class="n">collections</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">replacements</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_release_temporary_bindings</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Unbind components bound only for this commit point.&quot;&quot;&quot;</span>
+        <span class="n">bindings</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_temporary_bindings</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_temporary_bindings</span><span class="p">,</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">component</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">bindings</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">_binding_of</span><span class="p">(</span><span class="n">component</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">store</span><span class="o">.</span><span class="n">unbind</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
+
     <span class="c1"># ------------------------------------------------------- final placement</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_final_placement</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -2760,6 +3072,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">prepared</span><span class="o">.</span><span class="n">publish_normal</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">version</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_refresh_ancestor_observations</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_temporary_bindings</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_consume</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">prepared</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">prepared</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
             <span class="n">prepared</span><span class="o">.</span><span class="n">record_history</span><span class="p">()</span>
@@ -2859,6 +3172,7 @@ window.runMermaid = runMermaid;</script>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Classify the failure, undo the raw writes, and handle the records.&quot;&quot;&quot;</span>
         <span class="n">runtime</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_exit_check</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_release_temporary_bindings</span><span class="p">()</span>
         <span class="n">rejected</span> <span class="o">=</span> <span class="n">error</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="n">_RejectionError</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">after</span><span class="p">:</span>
             <span class="n">secondary</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cleanup</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
@@ -2872,8 +3186,9 @@ window.runMermaid = runMermaid;</script>
             <span class="n">rejection</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rejection</span><span class="p">(</span><span class="n">rejected</span><span class="p">)</span>
             <span class="n">runtime</span><span class="o">.</span><span class="n">_fatal</span> <span class="o">=</span> <span class="n">rejection</span>
             <span class="n">_raise</span><span class="p">(</span><span class="n">rejection</span><span class="p">,</span> <span class="n">secondary</span> <span class="ow">or</span> <span class="n">rejected</span><span class="o">.</span><span class="n">cause</span><span class="p">)</span>
+        <span class="n">secondary</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_close_generators</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_undo</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
-        <span class="n">secondary</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_release_hold</span><span class="p">()</span>
+        <span class="n">secondary</span> <span class="o">=</span> <span class="n">secondary</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_release_hold</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">rejected</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">_raise</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="n">secondary</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">runtime</span><span class="o">.</span><span class="n">on_rejection</span> <span class="o">!=</span> <span class="s2">&quot;stop&quot;</span><span class="p">:</span>
@@ -2887,6 +3202,20 @@ window.runMermaid = runMermaid;</script>
             <span class="bp">self</span><span class="o">.</span><span class="n">_consume</span><span class="p">()</span>
             <span class="k">return</span>
         <span class="n">_raise</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_rejection</span><span class="p">(</span><span class="n">rejected</span><span class="p">),</span> <span class="n">secondary</span> <span class="ow">or</span> <span class="n">rejected</span><span class="o">.</span><span class="n">cause</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_close_generators</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">secondary</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">for</span> <span class="n">prepared</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">prepared</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="n">generator</span><span class="p">,</span> <span class="n">prepared</span><span class="o">.</span><span class="n">generator</span> <span class="o">=</span> <span class="n">prepared</span><span class="o">.</span><span class="n">generator</span><span class="p">,</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">generator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">position</span> <span class="o">=</span> <span class="n">prepared</span><span class="o">.</span><span class="n">generator_position</span> <span class="ow">or</span> <span class="n">prepared</span><span class="o">.</span><span class="n">position</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_user_call</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">generator</span><span class="o">.</span><span class="n">close</span><span class="p">)</span>
+                <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                    <span class="n">secondary</span> <span class="o">=</span> <span class="n">secondary</span> <span class="ow">or</span> <span class="p">(</span>
+                        <span class="n">error</span><span class="o">.</span><span class="n">cause</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="n">_RejectionError</span><span class="p">)</span> <span class="k">else</span> <span class="n">error</span>
+                    <span class="p">)</span>
+        <span class="k">return</span> <span class="n">secondary</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_release_hold</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Release the hold of a commit point that failed before the change.</span>
@@ -2949,16 +3278,9 @@ window.runMermaid = runMermaid;</script>
                                 <span class="n">_rebuild_values</span><span class="p">(</span><span class="n">prepared</span><span class="o">.</span><span class="n">owner</span><span class="p">,</span> <span class="n">prepared</span><span class="o">.</span><span class="n">tickets</span><span class="p">)</span>
                             <span class="p">)</span>
                         <span class="p">)</span>
-            <span class="k">for</span> <span class="n">prepared</span> <span class="ow">in</span> <span class="n">prepared_states</span><span class="p">:</span>
-                <span class="n">generator</span> <span class="o">=</span> <span class="n">prepared</span><span class="o">.</span><span class="n">generator</span>
-                <span class="n">prepared</span><span class="o">.</span><span class="n">generator</span> <span class="o">=</span> <span class="kc">None</span>
-                <span class="k">if</span> <span class="n">generator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                    <span class="n">position</span> <span class="o">=</span> <span class="n">prepared</span><span class="o">.</span><span class="n">generator_position</span> <span class="ow">or</span> <span class="n">prepared</span><span class="o">.</span><span class="n">position</span>
-                    <span class="n">attempt</span><span class="p">(</span>
-                        <span class="k">lambda</span> <span class="n">position</span><span class="o">=</span><span class="n">position</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">generator</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_user_call</span><span class="p">(</span>
-                            <span class="n">position</span><span class="p">,</span> <span class="n">generator</span><span class="o">.</span><span class="n">close</span>
-                        <span class="p">)</span>
-                    <span class="p">)</span>
+            <span class="n">closed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_close_generators</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">closed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">closed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">error</span> <span class="ow">and</span> <span class="n">secondary</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">secondary</span> <span class="o">=</span> <span class="n">closed</span>
             <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
                 <span class="n">prepared</span><span class="o">.</span><span class="n">values</span>
                 <span class="ow">or</span> <span class="n">ledger</span><span class="o">.</span><span class="n">charged_for</span><span class="p">(</span><span class="n">prepared</span><span class="o">.</span><span class="n">problem</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">prepared</span><span class="o">.</span><span class="n">charged_before</span>
@@ -3097,13 +3419,11 @@ window.runMermaid = runMermaid;</script>
                 <span class="ow">and</span> <span class="n">path</span><span class="o">.</span><span class="n">parts</span><span class="p">[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">position</span><span class="o">.</span><span class="n">parts</span><span class="p">)]</span> <span class="o">==</span> <span class="n">position</span><span class="o">.</span><span class="n">parts</span>
             <span class="p">):</span>
                 <span class="k">return</span> <span class="p">(</span><span class="n">diagnostic</span><span class="p">,)</span>
-        <span class="k">return</span> <span class="p">(</span>
-            <span class="n">_diagnostic</span><span class="p">(</span>
-                <span class="n">position</span><span class="p">,</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">cause</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> refused the change&quot;</span><span class="p">,</span>
-                <span class="n">_REFUSED</span><span class="p">,</span>
-            <span class="p">),</span>
-        <span class="p">)</span>
+        <span class="n">detail</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">cause</span><span class="p">)</span>
+        <span class="n">message</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">cause</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> refused the change&quot;</span>
+        <span class="k">if</span> <span class="n">detail</span><span class="p">:</span>
+            <span class="n">message</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">&quot;: </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">_diagnostic</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">_REFUSED</span><span class="p">),)</span>
 
     <span class="c1"># ------------------------------------------------------------- user calls</span>
 
@@ -3163,10 +3483,22 @@ window.runMermaid = runMermaid;</script>
         <span class="k">assert</span> <span class="n">record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="k">return</span> <span class="n">record</span>
     <span class="n">position</span> <span class="o">=</span> <span class="n">command</span><span class="o">.</span><span class="n">parsed</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="n">command</span><span class="o">.</span><span class="n">component</span>
+    <span class="n">last</span> <span class="o">=</span> <span class="n">position</span><span class="o">.</span><span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">position</span><span class="o">.</span><span class="n">parts</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="nb">type</span><span class="p">(</span><span class="n">last</span><span class="p">)</span> <span class="ow">is</span> <span class="n">Attribute</span>
+        <span class="ow">and</span> <span class="n">last</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;violation_aggregator&quot;</span>
+        <span class="ow">and</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="n">_is_component</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="nb">callable</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.constraint</span><span class="w"> </span><span class="kn">import</span> <span class="n">_FunctionViolationAggregator</span>
+
+        <span class="n">value</span> <span class="o">=</span> <span class="n">_FunctionViolationAggregator</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">_place_record</span><span class="p">(</span>
         <span class="n">runtime</span><span class="p">,</span>
         <span class="n">position</span><span class="p">,</span>
-        <span class="n">command</span><span class="o">.</span><span class="n">component</span><span class="p">,</span>
+        <span class="n">value</span><span class="p">,</span>
         <span class="n">source</span><span class="p">,</span>
         <span class="n">earlier</span><span class="p">,</span>
         <span class="n">command</span><span class="o">.</span><span class="n">transition</span><span class="p">,</span>
@@ -3209,6 +3541,17 @@ window.runMermaid = runMermaid;</script>
             <span class="sa">f</span><span class="s2">&quot;failed: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
             <span class="n">_REFUSED</span><span class="p">,</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_aggregator_position</span><span class="p">(</span><span class="n">owner</span><span class="p">:</span> <span class="n">Position</span><span class="p">,</span> <span class="n">position</span><span class="p">:</span> <span class="n">Position</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">remainder</span> <span class="o">=</span> <span class="n">position</span><span class="o">.</span><span class="n">parts</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">owner</span><span class="o">.</span><span class="n">parts</span><span class="p">)</span> <span class="p">:]</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">remainder</span>
+        <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">remainder</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">is</span> <span class="n">Attribute</span>
+        <span class="ow">and</span> <span class="n">remainder</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;violation_aggregator&quot;</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="n">Position</span><span class="p">(</span><span class="o">*</span><span class="n">owner</span><span class="o">.</span><span class="n">parts</span><span class="p">,</span> <span class="n">remainder</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="k">return</span> <span class="kc">None</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_in_subtree</span><span class="p">(</span><span class="n">position</span><span class="p">:</span> <span class="n">Position</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="n">Position</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -4017,48 +4360,16 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_same_handler</span><span class="p">(</span><span class="n">left</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">right</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether two handlers have the same fully verified declared configuration.</span>
-
-<span class="sd">    The same object counts. Otherwise both must be components of the same type</span>
-<span class="sd">    whose captured declared configuration is fully verifiable and equal;</span>
-<span class="sd">    opaque values, unrecorded values, or a comparison that cannot build the</span>
-<span class="sd">    configuration count as different.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="k">if</span> <span class="n">left</span> <span class="ow">is</span> <span class="n">right</span><span class="p">:</span>
-        <span class="k">return</span> <span class="kc">True</span>
-    <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">left</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">type</span><span class="p">(</span><span class="n">right</span><span class="p">):</span>
-        <span class="k">return</span> <span class="kc">False</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">_is_component</span><span class="p">(</span><span class="n">left</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_is_component</span><span class="p">(</span><span class="n">right</span><span class="p">)):</span>
-        <span class="k">return</span> <span class="kc">False</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">left_config</span> <span class="o">=</span> <span class="n">capture_configuration</span><span class="p">(</span><span class="n">build_tree</span><span class="p">(</span><span class="n">left</span><span class="p">))</span>
-        <span class="n">right_config</span> <span class="o">=</span> <span class="n">capture_configuration</span><span class="p">(</span><span class="n">build_tree</span><span class="p">(</span><span class="n">right</span><span class="p">))</span>
-    <span class="k">except</span> <span class="n">ValidationError</span><span class="p">:</span>
-        <span class="k">return</span> <span class="kc">False</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">_fully_verified</span><span class="p">(</span><span class="n">left_config</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_fully_verified</span><span class="p">(</span><span class="n">right_config</span><span class="p">)):</span>
-        <span class="k">return</span> <span class="kc">False</span>
-    <span class="k">return</span> <span class="n">left_config</span><span class="o">.</span><span class="n">fingerprint</span><span class="p">()</span> <span class="o">==</span> <span class="n">right_config</span><span class="o">.</span><span class="n">fingerprint</span><span class="p">()</span>
-
-
 <span class="k">def</span><span class="w"> </span><span class="nf">same_evaluated_problem</span><span class="p">(</span><span class="n">left</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">right</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether two problems produce the same evaluated row values.</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether two problems produce the same raw evaluated row values.</span>
 
-<span class="sd">    Checks the objective function, evaluation adapter, constraints, constraint</span>
-<span class="sd">    aggregation and handler, direction, kind of space, number of variables, and</span>
-<span class="sd">    number of objectives.</span>
+<span class="sd">    Checks the objective function, evaluation adapter, constraints, direction,</span>
+<span class="sd">    kind of space, number of variables, and number of objectives.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">left_space</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="s2">&quot;space&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="n">right_space</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">right</span><span class="p">,</span> <span class="s2">&quot;space&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">(</span>
         <span class="n">_same_evaluation_problem</span><span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">right</span><span class="p">)</span>
-        <span class="ow">and</span> <span class="n">_same_callable_identity</span><span class="p">(</span>
-            <span class="nb">getattr</span><span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="s2">&quot;cv_aggregator&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-            <span class="nb">getattr</span><span class="p">(</span><span class="n">right</span><span class="p">,</span> <span class="s2">&quot;cv_aggregator&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-        <span class="p">)</span>
-        <span class="ow">and</span> <span class="n">_same_handler</span><span class="p">(</span>
-            <span class="nb">getattr</span><span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="s2">&quot;handler&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">right</span><span class="p">,</span> <span class="s2">&quot;handler&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="p">)</span>
         <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="s2">&quot;dim&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">right</span><span class="p">,</span> <span class="s2">&quot;dim&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="s2">&quot;n_obj&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">right</span><span class="p">,</span> <span class="s2">&quot;n_obj&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span>

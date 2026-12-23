@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>既存の契約に独自Componentを追加する &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>既存の契約に独自Componentを追加する &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -595,6 +595,14 @@
 <td><p><code class="docutils literal notranslate"><span class="pre">Evaluator</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">evaluate_batch(x,</span> <span class="pre">problem)</span> <span class="pre">-&gt;</span> <span class="pre">EvaluationResult</span></code></p></td>
 </tr>
+<tr class="row-even"><td><p>違反量を<code class="docutils literal notranslate"><span class="pre">cv</span></code>へ集約する</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">aggregate(violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>境界切り詰めと丸めの前の候補修復</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Repair</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">repair(x,</span> <span class="pre">*,</span> <span class="pre">constraints,</span> <span class="pre">lb,</span> <span class="pre">ub)</span></code></p></td>
+</tr>
 <tr class="row-even"><td><p>ステップの提案と結果適用</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Proposal</span></code>を返す<code class="docutils literal notranslate"><span class="pre">propose()</span></code>と作業用Populationを更新する<code class="docutils literal notranslate"><span class="pre">apply_results()</span></code></p></td>
@@ -636,17 +644,17 @@
         <span class="k">return</span> <span class="n">EvaluationResult</span><span class="p">(</span>
             <span class="n">f</span><span class="o">=</span><span class="n">values</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">],</span>
             <span class="n">g</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="mi">0</span><span class="p">)),</span>
-            <span class="n">cv</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">)),</span>
         <span class="p">)</span>
 </pre></div>
 </div>
 <p>独自Evaluatorは<code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code>に渡します。
+<code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code>が持つのは生の<code class="docutils literal notranslate"><span class="pre">f</span></code>と<code class="docutils literal notranslate"><span class="pre">g</span></code>だけで、<code class="docutils literal notranslate"><span class="pre">cv</span></code>フィールドはありません。<code class="docutils literal notranslate"><span class="pre">cv</span></code>は実行側が最適化の違反集約を使って導出します。
 <code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code>は行数と配列形状を検証します。
 ベクトルでないGenomeでは、評価関数に渡すpayloadを<code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code>で定義します。</p>
 </section>
 <section id="id3">
 <h2>登録または組み込む<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p>コンポーネントのインスタンスは<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>コンストラクタ（<code class="docutils literal notranslate"><span class="pre">algorithm=</span></code>、<code class="docutils literal notranslate"><span class="pre">surrogate=</span></code>、<code class="docutils literal notranslate"><span class="pre">acquisition=</span></code>、<code class="docutils literal notranslate"><span class="pre">initializer=</span></code>、<code class="docutils literal notranslate"><span class="pre">strategy=</span></code>、<code class="docutils literal notranslate"><span class="pre">termination=</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator=</span></code>）または<code class="docutils literal notranslate"><span class="pre">create_runtime(evaluator=...)</span></code>へ直接渡します。
+<p>コンポーネントのインスタンスは<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>コンストラクタ（<code class="docutils literal notranslate"><span class="pre">algorithm=</span></code>、<code class="docutils literal notranslate"><span class="pre">surrogate=</span></code>、<code class="docutils literal notranslate"><span class="pre">acquisition=</span></code>、<code class="docutils literal notranslate"><span class="pre">initializer=</span></code>、<code class="docutils literal notranslate"><span class="pre">strategy=</span></code>、<code class="docutils literal notranslate"><span class="pre">termination=</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator=</span></code>、<code class="docutils literal notranslate"><span class="pre">repair=</span></code>、<code class="docutils literal notranslate"><span class="pre">violation_aggregator=</span></code>）または<code class="docutils literal notranslate"><span class="pre">create_runtime(evaluator=...)</span></code>へ直接渡します。
 設定ファイルやプリセットが名前でクラスを構築する場合だけ、<code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>を追加してRegistryに登録します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">register</span><span class="p">,</span> <span class="n">max_fe</span>
@@ -805,7 +813,15 @@
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Evaluator</span></code></p></td>
 <td><p>候補を評価する</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">EvaluationRequest</span></code>と<code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">EvaluationRequest</span></code>と生の<code class="docutils literal notranslate"><span class="pre">f</span></code>・<code class="docutils literal notranslate"><span class="pre">g</span></code>を持つ<code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Repair</span></code></p></td>
+<td><p>境界切り詰めと丸めの前に1候補を修復する</p></td>
+<td><p>1つの解と問題の制約・境界</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code></p></td>
+<td><p>制約値から行ごとの<code class="docutils literal notranslate"><span class="pre">cv</span></code>を導出する</p></td>
+<td><p>行ごとの<code class="docutils literal notranslate"><span class="pre">(violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code>配列</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Initializer</span></code></p></td>
 <td><p>ステップ0の候補行を提案する</p></td>
@@ -814,7 +830,7 @@
 </tbody>
 </table>
 </div>
-<p>各コンポーネントを実装する前に、対応するConceptページでロールと組み込み実装を確認します。<code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code>/<code class="docutils literal notranslate"><span class="pre">tell()</span></code>、<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.propose()</span></code>/<code class="docutils literal notranslate"><span class="pre">apply_results()</span></code>、<code class="docutils literal notranslate"><span class="pre">Evaluator.evaluate_batch()</span></code>は異なる境界です。</p>
+<p>各コンポーネントを実装する前に、対応するConceptページでロールと組み込み実装を確認します。<code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code>/<code class="docutils literal notranslate"><span class="pre">tell()</span></code>、<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.propose()</span></code>/<code class="docutils literal notranslate"><span class="pre">apply_results()</span></code>、<code class="docutils literal notranslate"><span class="pre">Evaluator.evaluate_batch()</span></code>は異なる境界です。自作のAlgorithm、Evaluator、Repair、違反集約は実行側の内部関数を呼ぶ必要がなく、実行側が文書化された境界で呼び出します。</p>
 </section>
 <section id="id6">
 <h2>実装と検証<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>

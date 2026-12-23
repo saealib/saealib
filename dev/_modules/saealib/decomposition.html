@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.decomposition &#8212; saealib 0.1.1.dev243+g0e0b1b03c documentation</title>
+    <title>saealib.decomposition &#8212; saealib 0.1.1.dev244+g322f8068b documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3554d475"></script>
+    <script src="../../_static/documentation_options.js?v=84ef91ce"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -985,7 +985,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">_array_key</span><span class="p">,</span> <span class="n">_key_part</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators.rules</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstraintRule</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span>
@@ -1268,28 +1268,17 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    Comparator that ranks solutions by a scalarization (decomposition) score.</span>
 
-<span class="sd">    Implements MOEA/D-style decomposition: each sub-problem is defined by a</span>
-<span class="sd">    weight vector ``weights`` and an ideal point ``ideal_point``.  The</span>
-<span class="sd">    ordering follows the library convention (feasibility first, then score).</span>
-
-<span class="sd">    **Ordering rules**:</span>
-
-<span class="sd">    1. Infeasible individuals (``cv &gt; eps_cv``) are always placed after</span>
-<span class="sd">       feasible ones, sorted by ascending constraint violation (Deb 2000).</span>
-<span class="sd">    2. Among feasible individuals, the individual with the *lower* aggregate</span>
-<span class="sd">       score (as returned by ``decomposition.aggregate``) is ranked first.</span>
-<span class="sd">    3. Two individuals with scores within ``eps_obj`` are considered equal.</span>
+<span class="sd">    Feasibility is handled by the comparator&#39;s constraint rule.  Within a</span>
+<span class="sd">    tier, the individual with the lower aggregate score returned by</span>
+<span class="sd">    ``decomposition.aggregate`` is ranked first; scores within ``eps_obj``</span>
+<span class="sd">    are considered equal for pairwise comparison.</span>
 
 <span class="sd">    **Direction handling**: ``weights`` contains non-negative magnitudes only.</span>
-<span class="sd">    Sign conventions (minimize vs. maximize) are expressed via ``direction``.</span>
-<span class="sd">    Before calling ``decomposition.aggregate``, objectives are transformed as</span>
-<span class="sd">    ``f_min = f * (-direction)`` so that all objectives are in the</span>
-<span class="sd">    minimization frame.</span>
+<span class="sd">    Objectives are transformed as ``f_min = f * (-direction)`` before calling</span>
+<span class="sd">    ``decomposition.aggregate``.</span>
 
-<span class="sd">    **Ideal-point tracking**: when ``ideal_point=None``, ``sort_population``</span>
-<span class="sd">    computes the per-objective minimum of the feasible set at each call</span>
-<span class="sd">    (dynamic tracking).  For ``compare``, the pair-wise minimum is used as a</span>
-<span class="sd">    local approximation — consistent but not globally optimal.</span>
+<span class="sd">    **Ideal-point tracking**: when ``ideal_point=None``, the per-objective</span>
+<span class="sd">    minimum of the group being ranked is used.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1299,24 +1288,20 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Non-negative weight vector, shape ``(n_obj,)``.</span>
 <span class="sd">    ideal_point : np.ndarray or None</span>
 <span class="sd">        Reference minimum per objective, shape ``(n_obj,)``.  ``None`` (the</span>
-<span class="sd">        default) activates dynamic computation from the population.</span>
+<span class="sd">        default) computes it from the rows being ranked.</span>
 <span class="sd">    direction : np.ndarray or None</span>
 <span class="sd">        Per-objective optimization direction: ``+1`` = maximize,</span>
 <span class="sd">        ``-1`` = minimize.  ``None`` means minimize all objectives.</span>
-<span class="sd">    eps_cv : float</span>
-<span class="sd">        Feasibility threshold for constraint violation.</span>
 <span class="sd">    eps_obj : float</span>
 <span class="sd">        Score tolerance: differences smaller than this are treated as equal.</span>
+<span class="sd">    constraint_rule : ConstraintRule or None</span>
+<span class="sd">        Rule mapping rows to tiers and values.</span>
 
 <span class="sd">    References</span>
 <span class="sd">    ----------</span>
 <span class="sd">    :cite:`zhang2007moead`: Zhang, Q., &amp; Li, H. (2007). MOEA/D: A</span>
 <span class="sd">    multiobjective evolutionary algorithm based on decomposition. *IEEE</span>
 <span class="sd">    Transactions on Evolutionary Computation*, 11(6), 712-731.</span>
-
-<span class="sd">    :cite:`deb2000feasibility`: Deb, K. (2000). An efficient constraint</span>
-<span class="sd">    handling method for genetic algorithms. *Computer Methods in Applied</span>
-<span class="sd">    Mechanics and Engineering*, 186(2-4), 311-338.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
 <div class="viewcode-block" id="DecompositionComparator.__init__">
@@ -1328,14 +1313,19 @@ window.runMermaid = runMermaid;</script>
         <span class="n">ideal_point</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">eps_cv</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
         <span class="n">eps_obj</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">,</span>
+        <span class="n">constraint_rule</span><span class="p">:</span> <span class="n">ConstraintRule</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">weights_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">weights</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">direction_arr</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span> <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="p">)</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">weights_arr</span><span class="p">,</span> <span class="n">eps_cv</span><span class="p">,</span> <span class="n">eps_obj</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="n">direction_arr</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="n">weights_arr</span><span class="p">,</span>
+            <span class="n">eps_obj</span><span class="p">,</span>
+            <span class="n">direction</span><span class="o">=</span><span class="n">direction_arr</span><span class="p">,</span>
+            <span class="n">constraint_rule</span><span class="o">=</span><span class="n">constraint_rule</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_decomposition</span> <span class="o">=</span> <span class="n">decomposition</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_ideal_point</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="p">(</span>
             <span class="kc">None</span> <span class="k">if</span> <span class="n">ideal_point</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ideal_point</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
@@ -1352,176 +1342,49 @@ window.runMermaid = runMermaid;</script>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Fixed ideal point, or None for dynamic computation.&quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ideal_point</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_criterion_key</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the ordering criterion, including weights and scalarization state.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="p">(</span>
-            <span class="o">*</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_criterion_key</span><span class="p">(),</span>
-            <span class="n">_key_part</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_decomposition</span><span class="p">),</span>
-            <span class="n">_array_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ideal_point</span><span class="p">),</span>
-        <span class="p">)</span>
-
     <span class="k">def</span><span class="w"> </span><span class="nf">_to_min_frame</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">f</span>
         <span class="k">return</span> <span class="n">f</span> <span class="o">*</span> <span class="p">(</span><span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_scores</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return per-individual aggregate scores (length N), with caching.</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_scores</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">group</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return per-row aggregate scores for one tier.&quot;&quot;&quot;</span>
 
-<span class="sd">        Infeasible individuals receive ``+inf`` so they always sort last.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">cache_key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;decomp_scores&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_criterion_key</span><span class="p">())</span>
-        <span class="n">cached</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_cache</span><span class="p">(</span><span class="n">cache_key</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">cached</span>  <span class="c1"># type: ignore[return-value]  # cached value is Any; runtime type matches return annotation</span>
-
-        <span class="n">f_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="n">cv_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
-        <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">f_arr</span><span class="p">)</span>
-
-        <span class="n">scores</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
-        <span class="n">feasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv_arr</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">feasible</span><span class="p">):</span>
-            <span class="n">f_min</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_to_min_frame</span><span class="p">(</span><span class="n">f_arr</span><span class="p">[</span><span class="n">feasible</span><span class="p">])</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">compute</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+            <span class="n">f_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">group</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">f_arr</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">f_arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;DecompositionComparator expects </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">)</span><span class="si">}</span><span class="s2"> value &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;column(s), got </span><span class="si">{</span><span class="n">f_arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">f_arr</span><span class="o">.</span><span class="n">ndim</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="mi">0</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="p">)</span>
+            <span class="n">f_min</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_to_min_frame</span><span class="p">(</span><span class="n">f_arr</span><span class="p">)</span>
             <span class="n">z</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_ideal_point</span>
                 <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ideal_point</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
                 <span class="k">else</span> <span class="n">f_min</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
             <span class="p">)</span>
-            <span class="n">scores</span><span class="p">[</span><span class="n">feasible</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decomposition</span><span class="o">.</span><span class="n">aggregate</span><span class="p">(</span><span class="n">f_min</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">,</span> <span class="n">z</span><span class="p">)</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decomposition</span><span class="o">.</span><span class="n">aggregate</span><span class="p">(</span><span class="n">f_min</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">,</span> <span class="n">z</span><span class="p">)</span>
 
-        <span class="n">population</span><span class="o">.</span><span class="n">set_cache</span><span class="p">(</span><span class="n">cache_key</span><span class="p">,</span> <span class="n">scores</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">scores</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_group_value</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="s2">&quot;decomp_scores&quot;</span><span class="p">,</span> <span class="n">compute</span><span class="p">)</span>
 
-<div class="viewcode-block" id="DecompositionComparator.sort_population">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.DecompositionComparator.html#saealib.DecompositionComparator.sort_population">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">sort_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Sort by aggregate score; infeasible individuals come last.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        population : Population</span>
-<span class="sd">            The population to sort.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        np.ndarray</span>
-<span class="sd">            Sorted population indices (int).</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">cv_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
-        <span class="n">scores</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scores</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
-
-        <span class="n">feasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv_arr</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">infeasible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv_arr</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-
-        <span class="n">sorted_feasible</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">feasible</span><span class="p">):</span>
-            <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">scores</span><span class="p">[</span><span class="n">feasible</span><span class="p">],</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">)</span>
-            <span class="n">sorted_feasible</span> <span class="o">=</span> <span class="n">feasible</span><span class="p">[</span><span class="n">order</span><span class="p">]</span>
-
-        <span class="n">sorted_infeasible</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">infeasible</span><span class="p">):</span>
-            <span class="n">sorted_infeasible</span> <span class="o">=</span> <span class="n">infeasible</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">cv_arr</span><span class="p">[</span><span class="n">infeasible</span><span class="p">])]</span>
-
-        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">sorted_feasible</span><span class="p">,</span> <span class="n">sorted_infeasible</span><span class="p">])</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span></div>
-
-
-<div class="viewcode-block" id="DecompositionComparator.compare_population">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.DecompositionComparator.html#saealib.DecompositionComparator.compare_population">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">compare_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">idx_a</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">idx_b</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Compare two individuals using feasibility rule then aggregate score.</span>
-
-<span class="sd">        Returns ``-1`` if ``a`` is better, ``1`` if ``b`` is better, ``0``</span>
-<span class="sd">        if equal (within ``eps_obj``).</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        population : Population</span>
-<span class="sd">        idx_a : int</span>
-<span class="sd">        idx_b : int</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        int</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">cv_arr</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span>
-        <span class="n">cv_a</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">cv_arr</span><span class="p">[</span><span class="n">idx_a</span><span class="p">])</span>
-        <span class="n">cv_b</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">cv_arr</span><span class="p">[</span><span class="n">idx_b</span><span class="p">])</span>
-
-        <span class="k">if</span> <span class="n">cv_a</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span> <span class="ow">and</span> <span class="n">cv_b</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">cv_a</span> <span class="o">&lt;</span> <span class="n">cv_b</span><span class="p">:</span>
-                <span class="k">return</span> <span class="o">-</span><span class="mi">1</span>
-            <span class="k">elif</span> <span class="n">cv_a</span> <span class="o">&gt;</span> <span class="n">cv_b</span><span class="p">:</span>
-                <span class="k">return</span> <span class="mi">1</span>
-            <span class="k">return</span> <span class="mi">0</span>
-        <span class="k">if</span> <span class="n">cv_a</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">:</span>
-            <span class="k">return</span> <span class="mi">1</span>
-        <span class="k">if</span> <span class="n">cv_b</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">:</span>
-            <span class="k">return</span> <span class="o">-</span><span class="mi">1</span>
-
-        <span class="n">scores</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scores</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
-        <span class="n">sa</span> <span class="o">=</span> <span class="n">scores</span><span class="p">[</span><span class="n">idx_a</span><span class="p">]</span>
-        <span class="n">sb</span> <span class="o">=</span> <span class="n">scores</span><span class="p">[</span><span class="n">idx_b</span><span class="p">]</span>
-        <span class="k">if</span> <span class="n">sa</span> <span class="o">&lt;</span> <span class="n">sb</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_obj</span><span class="p">:</span>
-            <span class="k">return</span> <span class="o">-</span><span class="mi">1</span>
-        <span class="k">elif</span> <span class="n">sa</span> <span class="o">&gt;</span> <span class="n">sb</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_obj</span><span class="p">:</span>
-            <span class="k">return</span> <span class="mi">1</span>
-        <span class="k">return</span> <span class="mi">0</span></div>
+<div class="viewcode-block" id="DecompositionComparator.order">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.DecompositionComparator.html#saealib.DecompositionComparator.order">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">order</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">group</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Order rows by ascending aggregate score.&quot;&quot;&quot;</span>
+        <span class="n">scores</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scores</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="DecompositionComparator.compare">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.DecompositionComparator.html#saealib.DecompositionComparator.compare">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">compare</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fa</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cv_a</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">fb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cv_b</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Compare two solutions directly without a Population object.</span>
-
-<span class="sd">        When ``ideal_point`` was not provided at construction time, the</span>
-<span class="sd">        pair-wise minimum ``min(fa_min, fb_min)`` is used as a local</span>
-<span class="sd">        approximation of the ideal point.  This is consistent for pairwise</span>
-<span class="sd">        comparison but may differ from ``sort_population`` results (which use</span>
-<span class="sd">        the population-wide minimum).</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        fa, fb : np.ndarray</span>
-<span class="sd">            Objective vectors, shape ``(n_obj,)``.</span>
-<span class="sd">        cv_a, cv_b : float</span>
-<span class="sd">            Constraint violations.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        int</span>
-<span class="sd">            ``-1`` if ``a`` is better, ``1`` if ``b`` is better, ``0`` if equal.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="n">cv_a</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span> <span class="ow">and</span> <span class="n">cv_b</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">cv_a</span> <span class="o">&lt;</span> <span class="n">cv_b</span><span class="p">:</span>
-                <span class="k">return</span> <span class="o">-</span><span class="mi">1</span>
-            <span class="k">elif</span> <span class="n">cv_a</span> <span class="o">&gt;</span> <span class="n">cv_b</span><span class="p">:</span>
-                <span class="k">return</span> <span class="mi">1</span>
-            <span class="k">return</span> <span class="mi">0</span>
-        <span class="k">if</span> <span class="n">cv_a</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">:</span>
-            <span class="k">return</span> <span class="mi">1</span>
-        <span class="k">if</span> <span class="n">cv_b</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">:</span>
-            <span class="k">return</span> <span class="o">-</span><span class="mi">1</span>
-
-        <span class="n">fa_min</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_to_min_frame</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">fa</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
-        <span class="n">fb_min</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_to_min_frame</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">fb</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
-
-        <span class="n">z</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_ideal_point</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ideal_point</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">fa_min</span><span class="p">,</span> <span class="n">fb_min</span><span class="p">)</span>
-        <span class="p">)</span>
-
-        <span class="n">f_batch</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">fa_min</span><span class="p">,</span> <span class="n">fb_min</span><span class="p">])</span>
-        <span class="n">scores</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decomposition</span><span class="o">.</span><span class="n">aggregate</span><span class="p">(</span><span class="n">f_batch</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">,</span> <span class="n">z</span><span class="p">)</span>
-        <span class="n">sa</span><span class="p">,</span> <span class="n">sb</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">scores</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">float</span><span class="p">(</span><span class="n">scores</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
-
+    <span class="k">def</span><span class="w"> </span><span class="nf">compare</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">group</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">idx_a</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">idx_b</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compare two rows by aggregate score within ``eps_obj``.&quot;&quot;&quot;</span>
+        <span class="n">scores</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scores</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
+        <span class="n">sa</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">scores</span><span class="p">[</span><span class="n">idx_a</span><span class="p">])</span>
+        <span class="n">sb</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">scores</span><span class="p">[</span><span class="n">idx_b</span><span class="p">])</span>
         <span class="k">if</span> <span class="n">sa</span> <span class="o">&lt;</span> <span class="n">sb</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_obj</span><span class="p">:</span>
             <span class="k">return</span> <span class="o">-</span><span class="mi">1</span>
-        <span class="k">elif</span> <span class="n">sa</span> <span class="o">&gt;</span> <span class="n">sb</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_obj</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">sa</span> <span class="o">&gt;</span> <span class="n">sb</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_obj</span><span class="p">:</span>
             <span class="k">return</span> <span class="mi">1</span>
         <span class="k">return</span> <span class="mi">0</span></div>
 </div>

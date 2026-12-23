@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.SPEA2Comparator &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>saealib.SPEA2Comparator &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -556,10 +556,11 @@
 <li class="toctree-l2"><a class="reference internal" href="saealib.PymooProblem.html">saealib.PymooProblem</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.InequalityConstraint.html">saealib.InequalityConstraint</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.EqualityConstraint.html">saealib.EqualityConstraint</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.ConstraintHandler.html">saealib.ConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.StaticToleranceHandler.html">saealib.StaticToleranceHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.EpsilonConstraintHandler.html">saealib.EpsilonConstraintHandler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.GradientRepairHandler.html">saealib.GradientRepairHandler</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ViolationAggregator.html">saealib.ViolationAggregator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Repair.html">saealib.Repair</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.BoundReflect.html">saealib.BoundReflect</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.BoundReinit.html">saealib.BoundReinit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.GradientRepair.html">saealib.GradientRepair</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../variables.html">Variables</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -571,6 +572,10 @@
 </details></li>
 <li class="toctree-l1 current active has-children"><a class="reference internal" href="../comparators.html">比較器</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="saealib.Comparator.html">saealib.Comparator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ConstraintRule.html">saealib.ConstraintRule</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.FeasibilityFirst.html">saealib.FeasibilityFirst</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Penalty.html">saealib.Penalty</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.StochasticRanking.html">saealib.StochasticRanking</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.SingleObjectiveComparator.html">saealib.SingleObjectiveComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.WeightedSumComparator.html">saealib.WeightedSumComparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.ParetoComparator.html">saealib.ParetoComparator</a></li>
@@ -854,13 +859,13 @@
 <h1>saealib.SPEA2Comparator<a class="headerlink" href="#saealib-spea2comparator" title="Link to this heading">#</a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="saealib.SPEA2Comparator">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">SPEA2Comparator</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">eps_cv</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">eps_obj</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-06</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dominator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/comparators/comparators.html#SPEA2Comparator"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.SPEA2Comparator" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">SPEA2Comparator</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">eps_obj</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-06</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dominator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">constraint_rule</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/comparators/comparators.html#SPEA2Comparator"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.SPEA2Comparator" title="Link to this definition">#</a></dt>
 <dd><p>ベースクラス: <a class="reference internal" href="saealib.Comparator.html#saealib.Comparator" title="saealib.comparators.comparators.Comparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">Comparator</span></code></a></p>
 <p>Comparator implementing SPEA2 fitness-based ranking (Zitzler et al., 2001).</p>
 <p>SPEA2 fitness <code class="docutils literal notranslate"><span class="pre">F(i)</span> <span class="pre">=</span> <span class="pre">R(i)</span> <span class="pre">+</span> <span class="pre">D(i)</span></code> is computed over the <strong>entire feasible
-set</strong> and used as the ranking criterion — lower is better.  Because the
-fitness depends on the whole population, pairwise comparison of two isolated
-points is undefined.</p>
+set</strong> and used as the ranking criterion — lower is better.  The fitness
+depends on the group it is computed for, so <a class="reference internal" href="#saealib.SPEA2Comparator.compare" title="saealib.SPEA2Comparator.compare"><code class="xref py py-meth docutils literal notranslate"><span class="pre">compare()</span></code></a> uses the group
+passed to it.</p>
 <p>Ordering rules:</p>
 <ul class="simple">
 <li><p><strong>Feasible block</strong>: the non-dominated subset (<code class="docutils literal notranslate"><span class="pre">F(i)</span> <span class="pre">&lt;</span> <span class="pre">1</span></code>) is ordered
@@ -877,20 +882,20 @@ ascending constraint violation (Deb 2000 feasibility rule).</p></li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">注釈</p>
-<p><code class="docutils literal notranslate"><span class="pre">compare()</span></code> raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">NotImplementedError</span></code> because SPEA2 fitness is
-population-relative.  Components that require pairwise comparison (e.g.
-PSO pbest update, <code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>) should use a
-<a class="reference internal" href="saealib.ParetoComparator.html#saealib.ParetoComparator" title="saealib.ParetoComparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">ParetoComparator</span></code></a> instead.  Tournament selection should call
-<code class="docutils literal notranslate"><span class="pre">compare_population()</span></code>, which IS defined and safe to use.</p>
+<p><code class="docutils literal notranslate"><span class="pre">compare(group,</span> <span class="pre">idx_a,</span> <span class="pre">idx_b)</span></code> computes fitness over the one-tier
+<code class="docutils literal notranslate"><span class="pre">group</span></code> passed to it, so it is defined for every group.  Pairwise
+training data compares same-tier rows as a two-row group; PSO compares
+new rows followed by personal bests as one group and uses
+<code class="docutils literal notranslate"><span class="pre">compare_population()</span></code>.</p>
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>direction</strong> (<em>np.ndarray</em><em> or </em><em>None</em>) -- Per-objective optimization directions (+1 = maximize, -1 = minimize).
 None defaults to minimization for all objectives.</p></li>
-<li><p><strong>eps_cv</strong> (<em>float</em>) -- Feasibility threshold for constraint violation.</p></li>
 <li><p><strong>eps_obj</strong> (<em>float</em>) -- Epsilon for objective-value equality (stored for interface compatibility).</p></li>
 <li><p><strong>dominator</strong> (<a class="reference internal" href="saealib.Dominator.html#saealib.Dominator" title="saealib.Dominator"><em>Dominator</em></a><em> or </em><em>None</em>) -- Dominance predicate.  <code class="docutils literal notranslate"><span class="pre">None</span></code> defaults to <a class="reference internal" href="saealib.ParetoDominator.html#saealib.ParetoDominator" title="saealib.ParetoDominator"><code class="xref py py-class docutils literal notranslate"><span class="pre">ParetoDominator</span></code></a>.</p></li>
+<li><p><strong>constraint_rule</strong> (<a class="reference internal" href="saealib.ConstraintRule.html#saealib.ConstraintRule" title="saealib.ConstraintRule"><em>ConstraintRule</em></a><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 </dl>
@@ -916,30 +921,33 @@ Mechanics and Engineering, 186(2-4), 311-338.</p>
 <td><p>Check the problem this component is used with before it enters.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.SPEA2Comparator.compare" title="saealib.SPEA2Comparator.compare"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compare</span></code></a></p></td>
-<td><p>Raise NotImplementedError — SPEA2 fitness is population-relative.</p></td>
+<td><p>Compare two rows by SPEA2 fitness, lower being better.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.SPEA2Comparator.compare_population" title="saealib.SPEA2Comparator.compare_population"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compare_population</span></code></a></p></td>
-<td><p>Compare two individuals using constraint-domination then SPEA2 fitness.</p></td>
+<td><p>Compare rows a and b using the cached ranking of the population.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.SPEA2Comparator.get_required_attrs" title="saealib.SPEA2Comparator.get_required_attrs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_required_attrs</span></code></a></p></td>
 <td><p>Declare persistent SPEA2 fitness storage.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.SPEA2Comparator.prepare_population" title="saealib.SPEA2Comparator.prepare_population"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prepare_population</span></code></a></p></td>
-<td><p>Recompute and store SPEA2 fitness for the current population.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.SPEA2Comparator.order" title="saealib.SPEA2Comparator.order"><code class="xref py py-obj docutils literal notranslate"><span class="pre">order</span></code></a></p></td>
+<td><p>Order a tier by SPEA2 truncation and fitness.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#saealib.SPEA2Comparator.rank_population" title="saealib.SPEA2Comparator.rank_population"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rank_population</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.SPEA2Comparator.prepare_population" title="saealib.SPEA2Comparator.prepare_population"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prepare_population</span></code></a></p></td>
+<td><p>Compute fitness from each tier's values and write the column.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.SPEA2Comparator.rank_population" title="saealib.SPEA2Comparator.rank_population"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rank_population</span></code></a></p></td>
 <td><p>Prepare population-relative ranking state, then sort.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.SPEA2Comparator.set_params" title="saealib.SPEA2Comparator.set_params"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_params</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.SPEA2Comparator.set_params" title="saealib.SPEA2Comparator.set_params"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_params</span></code></a></p></td>
 <td><p>Apply declared parameter changes and remember the names written.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#saealib.SPEA2Comparator.solve" title="saealib.SPEA2Comparator.solve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">solve</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.SPEA2Comparator.solve" title="saealib.SPEA2Comparator.solve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">solve</span></code></a></p></td>
 <td><p>Run a copy of an inner optimization to its end.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.SPEA2Comparator.sort_population" title="saealib.SPEA2Comparator.sort_population"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sort_population</span></code></a></p></td>
-<td><p>Sort feasible individuals via SPEA2 environmental selection.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.SPEA2Comparator.sort_population" title="saealib.SPEA2Comparator.sort_population"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sort_population</span></code></a></p></td>
+<td><p>Apply the constraint rule, then order each tier.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#saealib.SPEA2Comparator.take" title="saealib.SPEA2Comparator.take"><code class="xref py py-obj docutils literal notranslate"><span class="pre">take</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.SPEA2Comparator.take" title="saealib.SPEA2Comparator.take"><code class="xref py py-obj docutils literal notranslate"><span class="pre">take</span></code></a></p></td>
 <td><p>Take the evaluated rows of an inner optimization into this one.</p></td>
 </tr>
 </tbody>
@@ -948,14 +956,14 @@ Mechanics and Engineering, 186(2-4), 311-338.</p>
 <p class="rubric">Method Details</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.SPEA2Comparator.__init__">
-<span class="sig-prename descclassname"><span class="pre">SPEA2Comparator.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">eps_cv</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">eps_obj</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-06</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dominator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/comparators/comparators.html#SPEA2Comparator.__init__"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.SPEA2Comparator.__init__" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">SPEA2Comparator.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">eps_obj</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-06</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dominator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">constraint_rule</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/comparators/comparators.html#SPEA2Comparator.__init__"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.SPEA2Comparator.__init__" title="Link to this definition">#</a></dt>
 <dd><dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>direction</strong> (<em>ndarray</em><em> | </em><em>None</em>)</p></li>
-<li><p><strong>eps_cv</strong> (<em>float</em>)</p></li>
 <li><p><strong>eps_obj</strong> (<em>float</em>)</p></li>
 <li><p><strong>dominator</strong> (<a class="reference internal" href="saealib.Dominator.html#saealib.Dominator" title="saealib.comparators.dominance.Dominator"><em>Dominator</em></a><em> | </em><em>None</em>)</p></li>
+<li><p><strong>constraint_rule</strong> (<a class="reference internal" href="saealib.ConstraintRule.html#saealib.ConstraintRule" title="saealib.comparators.rules.ConstraintRule"><em>ConstraintRule</em></a><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 </dl>
@@ -1063,42 +1071,39 @@ reported without refusing.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.SPEA2Comparator.compare">
-<span class="sig-prename descclassname"><span class="pre">SPEA2Comparator.</span></span><span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fa</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cv_a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fb</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cv_b</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/comparators/comparators.html#SPEA2Comparator.compare"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.SPEA2Comparator.compare" title="Link to this definition">#</a></dt>
-<dd><p>Raise NotImplementedError — SPEA2 fitness is population-relative.</p>
+<span class="sig-prename descclassname"><span class="pre">SPEA2Comparator.</span></span><span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">group</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idx_a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idx_b</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/comparators/comparators.html#SPEA2Comparator.compare"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.SPEA2Comparator.compare" title="Link to this definition">#</a></dt>
+<dd><p>Compare two rows by SPEA2 fitness, lower being better.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>fa</strong> (<em>ndarray</em>)</p></li>
-<li><p><strong>cv_a</strong> (<em>float</em>)</p></li>
-<li><p><strong>fb</strong> (<em>ndarray</em>)</p></li>
-<li><p><strong>cv_b</strong> (<em>float</em>)</p></li>
+<li><p><strong>group</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a>) -- One-tier group being compared.</p></li>
+<li><p><strong>idx_a</strong> (<em>int</em>) -- Index of the first row.</p></li>
+<li><p><strong>idx_b</strong> (<em>int</em>) -- Index of the second row.</p></li>
 </ul>
 </dd>
-<dt class="field-even">戻り値の型<span class="colon">:</span></dt>
-<dd class="field-even"><p>int</p>
+<dt class="field-even">戻り値<span class="colon">:</span></dt>
+<dd class="field-even"><p>-1 if a has lower fitness, 1 if b does, 0 if equal.</p>
+</dd>
+<dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-odd"><p>int</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.SPEA2Comparator.compare_population">
-<span class="sig-prename descclassname"><span class="pre">SPEA2Comparator.</span></span><span class="sig-name descname"><span class="pre">compare_population</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idx_a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idx_b</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/comparators/comparators.html#SPEA2Comparator.compare_population"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.SPEA2Comparator.compare_population" title="Link to this definition">#</a></dt>
-<dd><p>Compare two individuals using constraint-domination then SPEA2 fitness.</p>
-<p>Returns <code class="docutils literal notranslate"><span class="pre">-1</span></code> if <code class="docutils literal notranslate"><span class="pre">a</span></code> is better, <code class="docutils literal notranslate"><span class="pre">1</span></code> if <code class="docutils literal notranslate"><span class="pre">b</span></code> is better, <code class="docutils literal notranslate"><span class="pre">0</span></code> if
-equal.  The feasibility rule (Deb 2000) is applied first: feasible
-individuals always beat infeasible ones.  Among both-infeasible pairs,
-lower constraint violation wins.  Among both-feasible pairs, lower SPEA2
-fitness wins.</p>
+<span class="sig-prename descclassname"><span class="pre">SPEA2Comparator.</span></span><span class="sig-name descname"><span class="pre">compare_population</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idx_a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idx_b</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.SPEA2Comparator.compare_population" title="Link to this definition">#</a></dt>
+<dd><p>Compare rows a and b using the cached ranking of the population.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>population</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a>) -- The population containing both individuals.</p></li>
+<li><p><strong>population</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a>) -- The population to compare.</p></li>
 <li><p><strong>idx_a</strong> (<em>int</em>) -- Index of the first individual.</p></li>
 <li><p><strong>idx_b</strong> (<em>int</em>) -- Index of the second individual.</p></li>
 </ul>
 </dd>
 <dt class="field-even">戻り値<span class="colon">:</span></dt>
-<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">-1</span></code>, <code class="docutils literal notranslate"><span class="pre">0</span></code>, or <code class="docutils literal notranslate"><span class="pre">1</span></code>.</p>
+<dd class="field-even"><p>-1 if a is better, 1 if b is better, 0 if equal.</p>
 </dd>
 <dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
 <dd class="field-odd"><p>int</p>
@@ -1121,12 +1126,29 @@ fitness wins.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="saealib.SPEA2Comparator.prepare_population">
-<span class="sig-prename descclassname"><span class="pre">SPEA2Comparator.</span></span><span class="sig-name descname"><span class="pre">prepare_population</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/comparators/comparators.html#SPEA2Comparator.prepare_population"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.SPEA2Comparator.prepare_population" title="Link to this definition">#</a></dt>
-<dd><p>Recompute and store SPEA2 fitness for the current population.</p>
+<dt class="sig sig-object py" id="saealib.SPEA2Comparator.order">
+<span class="sig-prename descclassname"><span class="pre">SPEA2Comparator.</span></span><span class="sig-name descname"><span class="pre">order</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">group</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/comparators/comparators.html#SPEA2Comparator.order"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.SPEA2Comparator.order" title="Link to this definition">#</a></dt>
+<dd><p>Order a tier by SPEA2 truncation and fitness.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>population</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a>)</p>
+<dd class="field-odd"><p><strong>group</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a>) -- One-tier group whose <code class="docutils literal notranslate"><span class="pre">f</span></code> column holds the rule's values.</p>
+</dd>
+<dt class="field-even">戻り値<span class="colon">:</span></dt>
+<dd class="field-even"><p>Row indices ordered from best to worst.</p>
+</dd>
+<dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="saealib.SPEA2Comparator.prepare_population">
+<span class="sig-prename descclassname"><span class="pre">SPEA2Comparator.</span></span><span class="sig-name descname"><span class="pre">prepare_population</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/comparators/comparators.html#SPEA2Comparator.prepare_population"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.SPEA2Comparator.prepare_population" title="Link to this definition">#</a></dt>
+<dd><p>Compute fitness from each tier's values and write the column.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>population</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a>) -- The population whose ranking state is prepared.</p>
 </dd>
 <dt class="field-even">戻り値の型<span class="colon">:</span></dt>
 <dd class="field-even"><p>None</p>
@@ -1138,20 +1160,12 @@ fitness wins.</p>
 <dt class="sig sig-object py" id="saealib.SPEA2Comparator.rank_population">
 <span class="sig-prename descclassname"><span class="pre">SPEA2Comparator.</span></span><span class="sig-name descname"><span class="pre">rank_population</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.SPEA2Comparator.rank_population" title="Link to this definition">#</a></dt>
 <dd><p>Prepare population-relative ranking state, then sort.</p>
-<p>Equivalent to calling <a class="reference internal" href="#saealib.SPEA2Comparator.prepare_population" title="saealib.SPEA2Comparator.prepare_population"><code class="xref py py-meth docutils literal notranslate"><span class="pre">prepare_population()</span></code></a> followed by
-<a class="reference internal" href="#saealib.SPEA2Comparator.sort_population" title="saealib.SPEA2Comparator.sort_population"><code class="xref py py-meth docutils literal notranslate"><span class="pre">sort_population()</span></code></a>. Callers performing environmental selection on
-a freshly assembled pool (e.g. survivor selection merging population
-and offspring) should call this instead of <a class="reference internal" href="#saealib.SPEA2Comparator.sort_population" title="saealib.SPEA2Comparator.sort_population"><code class="xref py py-meth docutils literal notranslate"><span class="pre">sort_population()</span></code></a>
-directly, so any population-relative state declared via
-<a class="reference internal" href="#saealib.SPEA2Comparator.get_required_attrs" title="saealib.SPEA2Comparator.get_required_attrs"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_required_attrs()</span></code></a> is recomputed for the new set before
-ranking.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>population</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a>) -- The population to rank.</p>
 </dd>
 <dt class="field-even">戻り値<span class="colon">:</span></dt>
-<dd class="field-even"><p>Sorted population indices, as returned by
-<a class="reference internal" href="#saealib.SPEA2Comparator.sort_population" title="saealib.SPEA2Comparator.sort_population"><code class="xref py py-meth docutils literal notranslate"><span class="pre">sort_population()</span></code></a>.</p>
+<dd class="field-even"><p>Sorted population indices.</p>
 </dd>
 <dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
 <dd class="field-odd"><p>np.ndarray</p>
@@ -1207,19 +1221,14 @@ computes at once.</p></li>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.SPEA2Comparator.sort_population">
-<span class="sig-prename descclassname"><span class="pre">SPEA2Comparator.</span></span><span class="sig-name descname"><span class="pre">sort_population</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/comparators/comparators.html#SPEA2Comparator.sort_population"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.SPEA2Comparator.sort_population" title="Link to this definition">#</a></dt>
-<dd><p>Sort feasible individuals via SPEA2 environmental selection.</p>
-<p>Within the feasible block, the non-dominated subset (<code class="docutils literal notranslate"><span class="pre">F(i)</span> <span class="pre">&lt;</span> <span class="pre">1</span></code>)
-is ordered by <code class="xref py py-func docutils literal notranslate"><span class="pre">spea2_truncation_order()</span></code> (Zitzler et al. 2001),
-and the dominated subset (<code class="docutils literal notranslate"><span class="pre">F(i)</span> <span class="pre">&gt;=</span> <span class="pre">1</span></code>) follows,
-ordered by ascending SPEA2 fitness. Infeasible individuals come
-last, ordered by ascending constraint violation.</p>
+<span class="sig-prename descclassname"><span class="pre">SPEA2Comparator.</span></span><span class="sig-name descname"><span class="pre">sort_population</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.SPEA2Comparator.sort_population" title="Link to this definition">#</a></dt>
+<dd><p>Apply the constraint rule, then order each tier.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>population</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a>) -- The population to sort.</p>
 </dd>
 <dt class="field-even">戻り値<span class="colon">:</span></dt>
-<dd class="field-even"><p>Sorted population indices (int).</p>
+<dd class="field-even"><p>Sorted population row indices, best first.</p>
 </dd>
 <dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
 <dd class="field-odd"><p>np.ndarray</p>
@@ -1323,6 +1332,7 @@ optimization; its bounds may differ.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.SPEA2Comparator.compare"><code class="docutils literal notranslate"><span class="pre">SPEA2Comparator.compare()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.SPEA2Comparator.compare_population"><code class="docutils literal notranslate"><span class="pre">SPEA2Comparator.compare_population()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.SPEA2Comparator.get_required_attrs"><code class="docutils literal notranslate"><span class="pre">SPEA2Comparator.get_required_attrs()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.SPEA2Comparator.order"><code class="docutils literal notranslate"><span class="pre">SPEA2Comparator.order()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.SPEA2Comparator.prepare_population"><code class="docutils literal notranslate"><span class="pre">SPEA2Comparator.prepare_population()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.SPEA2Comparator.rank_population"><code class="docutils literal notranslate"><span class="pre">SPEA2Comparator.rank_population()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.SPEA2Comparator.set_params"><code class="docutils literal notranslate"><span class="pre">SPEA2Comparator.set_params()</span></code></a></li>

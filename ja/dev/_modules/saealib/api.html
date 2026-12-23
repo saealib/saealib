@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.api &#8212; saealib 0.1.1.dev243+g0e0b1b03c ドキュメント</title>
+    <title>saealib.api &#8212; saealib 0.1.1.dev244+g322f8068b ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=ac4e6fdb"></script>
+    <script src="../../_static/documentation_options.js?v=1df52a60"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1190,6 +1190,9 @@ window.runMermaid = runMermaid;</script>
     <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">evaluator</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="n">termination</span><span class="p">:</span> <span class="n">Termination</span> <span class="o">|</span> <span class="n">TerminationCondition</span> <span class="o">|</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">repair</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">violation_aggregator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="p">:</span>
     <span class="n">dim</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">dim</span>
 
@@ -1246,6 +1249,16 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">&quot;preset provides &#39;strategy&#39; and strategy was also given; &quot;</span>
                 <span class="s2">&quot;pass one of them.&quot;</span>
             <span class="p">)</span>
+        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="p">(</span><span class="s2">&quot;comparator&quot;</span><span class="p">,</span> <span class="n">comparator</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">&quot;repair&quot;</span><span class="p">,</span> <span class="n">repair</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">&quot;violation_aggregator&quot;</span><span class="p">,</span> <span class="n">violation_aggregator</span><span class="p">),</span>
+        <span class="p">):</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">loaded</span> <span class="ow">and</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;preset provides &#39;</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">&#39; and </span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2"> was also given; &quot;</span>
+                    <span class="s2">&quot;pass one of them.&quot;</span>
+                <span class="p">)</span>
 
         <span class="n">bundled_preset</span> <span class="o">=</span> <span class="n">_default_composition</span><span class="p">()</span>
 
@@ -1291,9 +1304,22 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">placement</span><span class="p">[</span><span class="s2">&quot;acquisition&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">acquisition</span>
 
         <span class="n">optimizer_kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;strategy&quot;</span><span class="p">,</span> <span class="s2">&quot;initializer&quot;</span><span class="p">,</span> <span class="s2">&quot;termination&quot;</span><span class="p">,</span> <span class="s2">&quot;comparator&quot;</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="s2">&quot;strategy&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;initializer&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;termination&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;comparator&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;repair&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;violation_aggregator&quot;</span><span class="p">,</span>
+        <span class="p">):</span>
             <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">loaded</span><span class="p">:</span>
                 <span class="n">optimizer_kwargs</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">loaded</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">optimizer_kwargs</span><span class="p">[</span><span class="s2">&quot;comparator&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">comparator</span>
+        <span class="k">if</span> <span class="n">repair</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">optimizer_kwargs</span><span class="p">[</span><span class="s2">&quot;repair&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">repair</span>
+        <span class="k">if</span> <span class="n">violation_aggregator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">optimizer_kwargs</span><span class="p">[</span><span class="s2">&quot;violation_aggregator&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">violation_aggregator</span>
         <span class="k">if</span> <span class="n">strategy_given</span> <span class="ow">or</span> <span class="n">placement</span><span class="p">:</span>
             <span class="n">optimizer_kwargs</span><span class="p">[</span><span class="s2">&quot;strategy&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">strategy_value</span>
         <span class="n">optimizer_kwargs</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">placement</span><span class="p">)</span>
@@ -1348,6 +1374,9 @@ window.runMermaid = runMermaid;</script>
     <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">evaluator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">termination</span><span class="p">:</span> <span class="n">Termination</span> <span class="o">|</span> <span class="n">TerminationCondition</span> <span class="o">|</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">_UNSET</span><span class="p">,</span>  <span class="c1"># type: ignore</span>
+    <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">repair</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">violation_aggregator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Run surrogate-assisted minimization.</span>
@@ -1412,6 +1441,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Stopping condition. ``None`` means omitted, so the default stop</span>
 <span class="sd">        condition applies. Cannot be combined with ``max_fe`` or a preset</span>
 <span class="sd">        ``termination``.</span>
+<span class="sd">    comparator : Comparator or None</span>
+<span class="sd">        Comparator the run ranks solutions with. ``None`` chooses one from the</span>
+<span class="sd">        problem&#39;s objective count and direction.</span>
+<span class="sd">    repair : Repair, sequence of Repair, or None</span>
+<span class="sd">        Repair parts applied in order to each candidate before clipping and</span>
+<span class="sd">        rounding; ``None`` applies the projection alone.</span>
+<span class="sd">    violation_aggregator : ViolationAggregator, callable, or None</span>
+<span class="sd">        Aggregation of per-constraint violations into one value per row.  The</span>
+<span class="sd">        callable receives ``(violations, x, g)``; ``None`` uses the default sum.</span>
 <span class="sd">    verbose : bool</span>
 <span class="sd">        If ``False``, suppress per-generation log output. Default: ``True``.</span>
 
@@ -1443,6 +1481,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">history_channels</span><span class="p">,</span>
         <span class="n">evaluator</span><span class="p">,</span>
         <span class="n">termination</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">,</span>
+        <span class="n">repair</span><span class="p">,</span>
+        <span class="n">violation_aggregator</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
@@ -1469,6 +1510,9 @@ window.runMermaid = runMermaid;</script>
     <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">evaluator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">termination</span><span class="p">:</span> <span class="n">Termination</span> <span class="o">|</span> <span class="n">TerminationCondition</span> <span class="o">|</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">_UNSET</span><span class="p">,</span>  <span class="c1"># type: ignore</span>
+    <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">repair</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">violation_aggregator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Run surrogate-assisted maximization.</span>
@@ -1537,6 +1581,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Stopping condition. ``None`` means omitted, so the default stop</span>
 <span class="sd">        condition applies. Cannot be combined with ``max_fe`` or a preset</span>
 <span class="sd">        ``termination``.</span>
+<span class="sd">    comparator : Comparator or None</span>
+<span class="sd">        Comparator the run ranks solutions with. ``None`` chooses one from the</span>
+<span class="sd">        problem&#39;s objective count and direction.</span>
+<span class="sd">    repair : Repair, sequence of Repair, or None</span>
+<span class="sd">        Repair parts applied in order to each candidate before clipping and</span>
+<span class="sd">        rounding; ``None`` applies the projection alone.</span>
+<span class="sd">    violation_aggregator : ViolationAggregator, callable, or None</span>
+<span class="sd">        Aggregation of per-constraint violations into one value per row.  The</span>
+<span class="sd">        callable receives ``(violations, x, g)``; ``None`` uses the default sum.</span>
 <span class="sd">    verbose : bool</span>
 <span class="sd">        If ``False``, suppress per-generation log output. Default: ``True``.</span>
 
@@ -1568,6 +1621,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">history_channels</span><span class="p">,</span>
         <span class="n">evaluator</span><span class="p">,</span>
         <span class="n">termination</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">,</span>
+        <span class="n">repair</span><span class="p">,</span>
+        <span class="n">violation_aggregator</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 </pre></div>

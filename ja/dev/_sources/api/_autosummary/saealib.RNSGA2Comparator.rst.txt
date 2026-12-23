@@ -21,6 +21,7 @@
    ~RNSGA2Comparator.compare
    ~RNSGA2Comparator.compare_population
    ~RNSGA2Comparator.get_required_attrs
+   ~RNSGA2Comparator.order
    ~RNSGA2Comparator.prepare_population
    ~RNSGA2Comparator.rank_population
    ~RNSGA2Comparator.set_params
@@ -52,6 +53,9 @@
 
 
 .. automethod:: saealib.RNSGA2Comparator.get_required_attrs
+
+
+.. automethod:: saealib.RNSGA2Comparator.order
 
 
 .. automethod:: saealib.RNSGA2Comparator.prepare_population

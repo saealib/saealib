@@ -21,6 +21,7 @@
    ~WeightedSumComparator.compare
    ~WeightedSumComparator.compare_population
    ~WeightedSumComparator.get_required_attrs
+   ~WeightedSumComparator.order
    ~WeightedSumComparator.prepare_population
    ~WeightedSumComparator.rank_population
    ~WeightedSumComparator.set_params
@@ -52,6 +53,9 @@
 
 
 .. automethod:: saealib.WeightedSumComparator.get_required_attrs
+
+
+.. automethod:: saealib.WeightedSumComparator.order
 
 
 .. automethod:: saealib.WeightedSumComparator.prepare_population

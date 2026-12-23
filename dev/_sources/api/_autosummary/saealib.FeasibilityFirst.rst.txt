@@ -1,0 +1,59 @@
+﻿saealib.FeasibilityFirst
+========================
+
+.. currentmodule:: saealib
+
+.. autoclass:: FeasibilityFirst
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~FeasibilityFirst.__init__
+   ~FeasibilityFirst.apply
+   ~FeasibilityFirst.branch
+   ~FeasibilityFirst.check_problem
+   ~FeasibilityFirst.rank_objectives
+   ~FeasibilityFirst.set_params
+   ~FeasibilityFirst.solve
+   ~FeasibilityFirst.take
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.FeasibilityFirst.__init__
+
+
+.. automethod:: saealib.FeasibilityFirst.apply
+
+
+.. automethod:: saealib.FeasibilityFirst.branch
+
+
+.. automethod:: saealib.FeasibilityFirst.check_problem
+
+
+.. automethod:: saealib.FeasibilityFirst.rank_objectives
+
+
+.. automethod:: saealib.FeasibilityFirst.set_params
+
+
+.. automethod:: saealib.FeasibilityFirst.solve
+
+
+.. automethod:: saealib.FeasibilityFirst.take
+
+
+

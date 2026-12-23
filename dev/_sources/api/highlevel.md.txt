@@ -12,6 +12,8 @@ primary_layer: layer1
 .. autofunction:: saealib.maximize
 ```
 
+Both functions accept `comparator=`, `repair=`, and `violation_aggregator=` and forward them to `Optimizer`.
+
 ```{eval-rst}
 .. autosummary::
    :toctree: _autosummary

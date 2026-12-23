@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>ConstraintHandler &#8212; saealib 0.1.1.dev243+g0e0b1b03c documentation</title>
+    <title>Constraints and violation aggregation &#8212; saealib 0.1.1.dev244+g322f8068b documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3554d475"></script>
+    <script src="../../_static/documentation_options.js?v=84ef91ce"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -487,7 +487,7 @@
 <li class="toctree-l1 current active has-children"><a class="reference internal" href="../problem_and_ranking.html">Problem definition and ranking</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="problem.html">Problem</a></li>
 <li class="toctree-l2"><a class="reference internal" href="search_space.html">SearchSpace</a></li>
-<li class="toctree-l2 current active"><a class="current reference internal" href="#">ConstraintHandler</a></li>
+<li class="toctree-l2 current active"><a class="current reference internal" href="#">Constraints and violation aggregation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="comparators.html">Comparator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="dominance.html">Dominator</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nondominated_sorting.html">NonDominatedSorter</a></li>
@@ -571,7 +571,7 @@
     
     <li class="breadcrumb-item"><a href="../problem_and_ranking.html" class="nav-link">Problem definition and ranking</a></li>
     
-    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">ConstraintHandler</span></li>
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Constraints and violation aggregation</span></li>
   </ul>
 </nav>
 </div>
@@ -588,126 +588,329 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <section class="tex2jax_ignore mathjax_ignore" id="constrainthandler">
-<h1>ConstraintHandler<a class="headerlink" href="#constrainthandler" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p>The basic way to define constraints (<code class="docutils literal notranslate"><span class="pre">InequalityConstraint</span></code>/<code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code>), how to specify <code class="docutils literal notranslate"><span class="pre">Problem</span></code>’s <code class="docutils literal notranslate"><span class="pre">handler</span></code> argument, and how to choose among the three built-in handlers are covered in <a class="reference internal" href="../../tutorials/constraints.html"><span class="std std-doc">Constrained Optimization</span></a>.
-This page focuses on writing a custom <code class="docutils literal notranslate"><span class="pre">ConstraintHandler</span></code>, building on that foundation.</p>
-<section id="constrainthandler-s-role">
-<h2>ConstraintHandler’s role<a class="headerlink" href="#constrainthandler-s-role" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">ConstraintHandler</span></code> exposes its handling of constraints as a set of swappable lifecycle hooks.</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Ask</span>            <span class="o">-&gt;</span> <span class="p">[</span><span class="n">repair</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">constraints</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)]</span>
-               <span class="o">-&gt;</span> <span class="n">evaluate</span> <span class="n">f</span><span class="p">,</span> <span class="n">g</span>
-               <span class="o">-&gt;</span> <span class="p">[</span><span class="n">compute_cv</span><span class="p">(</span><span class="n">constraints</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">)]</span>        <span class="o">-&gt;</span> <span class="n">cv</span>
-               <span class="o">-&gt;</span> <span class="p">[</span><span class="n">augment_objective</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">constraints</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">)]</span> <span class="o">-&gt;</span> <span class="sa">f</span><span class="s1">&#39;</span>
-<span class="n">Tell</span>           <span class="o">-&gt;</span> <span class="n">Comparator</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;, cv) with eps_cv = feasibility_threshold</span>
-<span class="n">Generation</span> <span class="n">end</span> <span class="o">-&gt;</span> <span class="p">[</span><span class="n">on_generation_end</span><span class="p">(</span><span class="n">gen</span><span class="p">,</span> <span class="n">population</span><span class="p">)]</span>
-</pre></div>
-</div>
-<p>Only <code class="docutils literal notranslate"><span class="pre">compute_cv</span></code> is abstract; every other hook has a default implementation.
-A custom <code class="docutils literal notranslate"><span class="pre">ConstraintHandler</span></code> only needs to override the hooks it needs.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">repair(x,</span> <span class="pre">constraints,</span> <span class="pre">lb,</span> <span class="pre">ub)</span></code></strong>: Called after crossover and mutation, before evaluation.
-The default is <code class="docutils literal notranslate"><span class="pre">np.clip(x,</span> <span class="pre">lb,</span> <span class="pre">ub)</span></code> — simply clipping to the bounds.
-An override may add trailing keyword arguments of its own; the base accepts none.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">compute_cv(constraints,</span> <span class="pre">x,</span> <span class="pre">g)</span></code></strong> (abstract): Aggregates the set of constraints into a single <code class="docutils literal notranslate"><span class="pre">cv</span></code> value.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">augment_objective(f,</span> <span class="pre">constraints,</span> <span class="pre">x,</span> <span class="pre">g)</span></code></strong>: Transforms the objective value using constraint information.
-The default is the identity function (no transformation) — this is where you’d override to implement a penalty-function method or the augmented Lagrangian method.
-None of the three built-in handlers override this hook, so it’s currently left open as a future extension point.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">feasibility_threshold</span></code></strong> (property): Defaults to <code class="docutils literal notranslate"><span class="pre">0.0</span></code>.
-This value is a search-time relaxation: the runtime copies it onto the comparator’s <code class="docutils literal notranslate"><span class="pre">eps_cv</span></code> every generation during an <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> run, and it never decides reported feasibility.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">on_generation_end(gen,</span> <span class="pre">population)</span></code></strong>: Called at the end of a generation.
-The default is a no-op; used by handlers with internal state that updates an ε value per generation, such as <code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code>.</p>
-</section>
+  <section class="tex2jax_ignore mathjax_ignore" id="constraints-and-violation-aggregation">
+<h1>Constraints and violation aggregation<a class="headerlink" href="#constraints-and-violation-aggregation" title="Link to this heading">#</a></h1>
+<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p>The basic way to define constraints (<code class="docutils literal notranslate"><span class="pre">InequalityConstraint</span></code>/<code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code>) and configure aggregation or repair is covered in <a class="reference internal" href="../../tutorials/constraints.html"><span class="std std-doc">Constrained Optimization</span></a>.
+This page explains the feasibility decision, the <code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code> and <code class="docutils literal notranslate"><span class="pre">Repair</span></code> roles, and constraint rules.</p>
 <section id="constraint-violation-and-feasibility">
 <h2>Constraint violation and feasibility<a class="headerlink" href="#constraint-violation-and-feasibility" title="Link to this heading">#</a></h2>
-<p>Feasibility is decided from the constraint definitions, not from the aggregate <code class="docutils literal notranslate"><span class="pre">cv</span></code>: a solution is feasible when <code class="docutils literal notranslate"><span class="pre">violation_from_value</span></code> returns zero for every constraint after its own tolerance, that is <code class="docutils literal notranslate"><span class="pre">g(x)</span> <span class="pre">&lt;=</span> <span class="pre">threshold</span></code> for an inequality and <code class="docutils literal notranslate"><span class="pre">|h(x)|</span> <span class="pre">&lt;=</span> <span class="pre">tolerance</span></code> for an equality.
-<code class="docutils literal notranslate"><span class="pre">Result</span></code>, the history’s <code class="docutils literal notranslate"><span class="pre">best_f</span></code> and <code class="docutils literal notranslate"><span class="pre">feasible_ratio</span></code>, the <code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code> training set, and the Pareto archive all use this decision, so relaxing a comparator during search never changes what is reported as feasible.
+<p>Feasibility is decided from the constraint definitions, not from the aggregate <code class="docutils literal notranslate"><span class="pre">cv</span></code>: a solution is feasible when <code class="docutils literal notranslate"><span class="pre">violation_from_value</span></code> returns exactly zero for every constraint after its own tolerance, that is <code class="docutils literal notranslate"><span class="pre">g(x)</span> <span class="pre">&lt;=</span> <span class="pre">threshold</span></code> for an inequality and <code class="docutils literal notranslate"><span class="pre">|h(x)|</span> <span class="pre">&lt;=</span> <span class="pre">tolerance</span></code> for an equality; a NaN or negative violation from a user-defined constraint counts as infeasible.
+<code class="docutils literal notranslate"><span class="pre">Result</span></code>, the history’s <code class="docutils literal notranslate"><span class="pre">best_f</span></code> and <code class="docutils literal notranslate"><span class="pre">feasible_ratio</span></code>, the <code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code> training set, and the Pareto archive all use this decision, so relaxing a comparator during search or changing an aggregator never changes what is reported as feasible.
 With <code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code> and <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>, the final population may contain predicted rows with placeholder <code class="docutils literal notranslate"><span class="pre">g=0</span></code>, depending on the algorithm’s <code class="docutils literal notranslate"><span class="pre">tell()</span></code> implementation; for example, GA can retain them.
 The <code class="docutils literal notranslate"><span class="pre">feasible_ratio</span></code> and <code class="docutils literal notranslate"><span class="pre">min_cv</span></code> in History’s <code class="docutils literal notranslate"><span class="pre">summary</span></code> are computed only over the rows of <code class="docutils literal notranslate"><span class="pre">state.population</span></code> that were truly evaluated, so these rows are not counted; both are NaN when no row has been truly evaluated.
 True evaluation values remain in the archive.
 To classify rows yourself, apply <code class="docutils literal notranslate"><span class="pre">violation_from_value</span></code> to each row’s <code class="docutils literal notranslate"><span class="pre">g</span></code> column: a row is feasible when every result is zero.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Problem</span></code> keeps only raw values: <code class="docutils literal notranslate"><span class="pre">evaluate_constraints(x)</span></code> returns raw <code class="docutils literal notranslate"><span class="pre">g(x)</span></code> and <code class="docutils literal notranslate"><span class="pre">evaluate(x)</span></code> returns the raw objective.
+An evaluator returns raw <code class="docutils literal notranslate"><span class="pre">f</span></code> and <code class="docutils literal notranslate"><span class="pre">g</span></code>, and the runtime computes <code class="docutils literal notranslate"><span class="pre">cv</span></code> in one place for every evaluation path (initial evaluation, driver, asynchronous, islands, transitions, retries, fidelity promotion, and warm starts).</p>
+</section>
+<section id="violation-aggregation">
+<h2>Violation aggregation<a class="headerlink" href="#violation-aggregation" title="Link to this heading">#</a></h2>
 <p>The aggregate <code class="docutils literal notranslate"><span class="pre">cv</span></code> has one job: ordering infeasible solutions against each other.
-Its contract is <code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">==</span> <span class="pre">0</span></code> if and only if every per-constraint violation is zero, plus monotonicity.
-The default aggregation is <code class="docutils literal notranslate"><span class="pre">sum_violation</span></code>, the sum of the per-constraint violations, which is also what <code class="docutils literal notranslate"><span class="pre">StaticToleranceHandler</span></code> computes.
-<code class="docutils literal notranslate"><span class="pre">Problem(cv_aggregator=...)</span></code> replaces it with any callable <code class="docutils literal notranslate"><span class="pre">cv_aggregator(constraints,</span> <span class="pre">x,</span> <span class="pre">g)</span> <span class="pre">-&gt;</span> <span class="pre">float</span></code>, including a plain function; without <code class="docutils literal notranslate"><span class="pre">cv_aggregator</span></code>, a handler’s <code class="docutils literal notranslate"><span class="pre">compute_cv</span></code> supplies <code class="docutils literal notranslate"><span class="pre">cv</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code> is a search-side exception to the aggregation contract: its formula (<code class="docutils literal notranslate"><span class="pre">|h(x)|</span></code> for equalities, <code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">g(x)</span> <span class="pre">-</span> <span class="pre">threshold)</span> <span class="pre">**</span> <span class="pre">2</span></code> for inequalities) reaches zero only when an equality residual is exactly zero, which is stricter than the constraint tolerance.
-That formula is kept for the ε-constrained method, and its relaxation reaches the comparator through <code class="docutils literal notranslate"><span class="pre">feasibility_threshold</span></code>; reported feasibility always comes from the constraint definitions above.</p>
-</section>
-<section id="hooks-overridden-by-the-built-in-handlers">
-<h2>Hooks overridden by the built-in handlers<a class="headerlink" href="#hooks-overridden-by-the-built-in-handlers" title="Link to this heading">#</a></h2>
-<div class="pst-scrollable-table-container"><table class="table">
-<thead>
-<tr class="row-odd"><th class="head"><p>Class</p></th>
-<th class="head"><p>Hooks overridden</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">StaticToleranceHandler</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">compute_cv</span></code> / <code class="docutils literal notranslate"><span class="pre">feasibility_threshold</span></code></p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">compute_cv</span></code> / <code class="docutils literal notranslate"><span class="pre">feasibility_threshold</span></code> / <code class="docutils literal notranslate"><span class="pre">on_generation_end</span></code></p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GradientRepairHandler</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">repair</span></code> / <code class="docutils literal notranslate"><span class="pre">compute_cv</span></code></p></td>
-</tr>
-</tbody>
-</table>
+The default sum satisfies <code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">==</span> <span class="pre">0</span></code> if and only if every per-constraint violation is zero, plus monotonicity.
+A custom aggregator can depart from that equivalence: the epsilon aggregation below returns <code class="docutils literal notranslate"><span class="pre">|h|</span></code> even inside an equality constraint’s tolerance, so a reported-feasible row can have <code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>; search uses that <code class="docutils literal notranslate"><span class="pre">cv</span></code>, while reported feasibility still comes from the constraint definitions.</p>
+<p>Pass an aggregation function or a <code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code> to <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">violation_aggregator=...)</span></code>, <code class="docutils literal notranslate"><span class="pre">minimize(...,</span> <span class="pre">violation_aggregator=...)</span></code>, <code class="docutils literal notranslate"><span class="pre">maximize(...,</span> <span class="pre">violation_aggregator=...)</span></code>, or a preset.
+The default is <code class="docutils literal notranslate"><span class="pre">ViolationAggregator()</span></code>, which sums the per-constraint violations.</p>
+<p>An aggregator is always called with all three arguments:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>f(violations, x, g) -&gt; cv
+</pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code> <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../references.html#id61" title="Efrén Mezura-Montes and Carlos A. Coello Coello. Constraint-handling in nature-inspired numerical optimization: past, present and future. Swarm and Evolutionary Computation, 1(4):173–194, 2011. doi:10.1016/j.swevo.2011.10.001.">1</a>]</span> updates ε per generation via a function <code class="docutils literal notranslate"><span class="pre">schedule(gen)</span> <span class="pre">-&gt;</span> <span class="pre">float</span></code>.
-Built-in schedule-generating functions <code class="docutils literal notranslate"><span class="pre">linear_epsilon_schedule(eps0,</span> <span class="pre">n_gen)</span></code>/<code class="docutils literal notranslate"><span class="pre">exponential_epsilon_schedule(eps0,</span> <span class="pre">decay)</span></code> are also exposed.</p>
-<p><code class="docutils literal notranslate"><span class="pre">GradientRepairHandler</span></code> <span class="bibtex-citation" id="id2">[<a class="reference internal" href="../../references.html#id62" title="Piya Chootinan and Anthony Chen. Constraint handling in genetic algorithms using a gradient-based repair method. Computers &amp; Operations Research, 33(8):2263–2281, 2006. doi:10.1016/j.cor.2005.02.002.">2</a>]</span> overrides <code class="docutils literal notranslate"><span class="pre">repair()</span></code> with a simultaneous Moore-Penrose pseudoinverse update over the currently-violated constraints (equality and inequality alike).
-Constraints whose <code class="docutils literal notranslate"><span class="pre">gradient()</span></code> returns <code class="docutils literal notranslate"><span class="pre">None</span></code> fall back to a forward-difference numerical approximation rather than being skipped.</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">violations</span></code></strong>: shape <code class="docutils literal notranslate"><span class="pre">(n_rows,</span> <span class="pre">n_constraints)</span></code>, the per-constraint violation amounts with each constraint’s threshold or tolerance already applied. Every entry is non-negative.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">x</span></code></strong>: the solutions of those rows. For vector genomes this is the population’s <code class="docutils literal notranslate"><span class="pre">x</span></code> column; for other representations it is what the population stores for them (its genome batch).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">g</span></code></strong>: raw constraint values, shape <code class="docutils literal notranslate"><span class="pre">(n_rows,</span> <span class="pre">n_constraints)</span></code>.</p></li>
+</ul>
+<p>The three arrays are read-only views; writing into them raises an error naming the aggregator and never changes stored values.
+It returns one non-negative value per row, shape <code class="docutils literal notranslate"><span class="pre">(n_rows,)</span></code>. Positive infinity is a valid value, and a raw constraint value of <code class="docutils literal notranslate"><span class="pre">+inf</span></code> may therefore produce a <code class="docutils literal notranslate"><span class="pre">cv</span></code> of <code class="docutils literal notranslate"><span class="pre">+inf</span></code>; only NaN, negative values, and a wrong shape are refused.
+The runtime always passes the same three arguments without inspecting the function’s signature.
+An invalid return or a raised exception is reported as an error naming the aggregator.</p>
+<p>A plain function works:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">DirectStrategy</span><span class="p">,</span>
+    <span class="n">InequalityConstraint</span><span class="p">,</span>
+    <span class="n">LHSInitializer</span><span class="p">,</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
+    <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">max_fe</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+    <span class="n">func</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span>
+    <span class="n">constraints</span><span class="o">=</span><span class="p">[</span><span class="n">InequalityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="p">)))],</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">squared_sum</span><span class="p">(</span><span class="n">violations</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">):</span>
+    <span class="k">del</span> <span class="n">x</span><span class="p">,</span> <span class="n">g</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">violations</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">DirectStrategy</span><span class="p">(),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+    <span class="n">violation_aggregator</span><span class="o">=</span><span class="n">squared_sum</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">state</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">))</span>
+</pre></div>
+</div>
+<p>To write a component, subclass <code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code> and override <code class="docutils literal notranslate"><span class="pre">aggregate(self,</span> <span class="pre">violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code>.
+<code class="docutils literal notranslate"><span class="pre">self.problem</span></code> gives access to the read-only constraints when a function needs a threshold or constraint type.</p>
+<p><code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code> no longer carries <code class="docutils literal notranslate"><span class="pre">cv</span></code>; custom evaluators return only raw <code class="docutils literal notranslate"><span class="pre">f</span></code> and <code class="docutils literal notranslate"><span class="pre">g</span></code>.
+Replacing an aggregator or changing its parameters or its children’s parameters waits for in-flight evaluations to finish, then recomputes <code class="docutils literal notranslate"><span class="pre">cv</span></code> from stored <code class="docutils literal notranslate"><span class="pre">g</span></code> without running evaluations: true-evaluation rows of the population and archive, the initialized personal bests of PSO whose recorded origin is a true evaluation, and the Pareto archive, which is rebuilt from the archive by its own insertion rule; predicted rows and personal bests from predicted rows keep their present <code class="docutils literal notranslate"><span class="pre">cv</span></code>.
+The new aggregator and its child components are bound to the problem and random stream before they are called.
+A commit point cannot both change the aggregator and run a transition that requests evaluations; make the two changes in different steps.
+If the new aggregator fails or returns invalid values, the commit is rejected and every parameter write it applied is restored.
+Rows without <code class="docutils literal notranslate"><span class="pre">g</span></code> keep their present treatment.
+Changing the aggregator while pymoo or DEAP is active is refused at the commit point for the same reason a constraint-rule change is.
+When results of several islands are merged, their <code class="docutils literal notranslate"><span class="pre">cv</span></code> values are kept only if the islands use the same aggregator object, or the same type with equal parameters; otherwise a warning names the default sum and the merged rows are re-derived with it.</p>
+<section id="the-former-epsilon-aggregation">
+<h3>The former epsilon aggregation<a class="headerlink" href="#the-former-epsilon-aggregation" title="Link to this heading">#</a></h3>
+<p>The former <code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code> aggregation (<code class="docutils literal notranslate"><span class="pre">|h(x)|</span></code> for equalities and <code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">g(x)</span> <span class="pre">-</span> <span class="pre">threshold)</span> <span class="pre">**</span> <span class="pre">2</span></code> for inequalities, following <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../references.html#id61" title="Efrén Mezura-Montes and Carlos A. Coello Coello. Constraint-handling in nature-inspired numerical optimization: past, present and future. Swarm and Evolutionary Computation, 1(4):173–194, 2011. doi:10.1016/j.swevo.2011.10.001.">1</a>]</span>) is a function of raw <code class="docutils literal notranslate"><span class="pre">g</span></code>.
+Because <code class="docutils literal notranslate"><span class="pre">violations</span></code> already applies the equality tolerance, an equality inside its feasible band has violation zero there, while this example returns <code class="docutils literal notranslate"><span class="pre">abs(h)</span></code> (for example <code class="docutils literal notranslate"><span class="pre">0.05</span></code> for an equality value <code class="docutils literal notranslate"><span class="pre">0.05</span></code> with tolerance <code class="docutils literal notranslate"><span class="pre">0.1</span></code>); read raw <code class="docutils literal notranslate"><span class="pre">g</span></code> instead of changing the constraint’s tolerance, or you would change which solutions are reported as feasible.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">DirectStrategy</span><span class="p">,</span>
+    <span class="n">EqualityConstraint</span><span class="p">,</span>
+    <span class="n">InequalityConstraint</span><span class="p">,</span>
+    <span class="n">LHSInitializer</span><span class="p">,</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
+    <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">ViolationAggregator</span><span class="p">,</span>
+    <span class="n">max_fe</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">EpsilonAggregation</span><span class="p">(</span><span class="n">ViolationAggregator</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">aggregate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">violations</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">):</span>
+        <span class="k">del</span> <span class="n">x</span><span class="p">,</span> <span class="n">violations</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">g</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">column</span><span class="p">,</span> <span class="n">constraint</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span><span class="p">):</span>
+            <span class="n">raw</span> <span class="o">=</span> <span class="n">g</span><span class="p">[:,</span> <span class="n">column</span><span class="p">]</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">constraint</span><span class="p">,</span> <span class="n">EqualityConstraint</span><span class="p">):</span>
+                <span class="n">total</span> <span class="o">+=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">total</span> <span class="o">+=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">raw</span> <span class="o">-</span> <span class="n">constraint</span><span class="o">.</span><span class="n">threshold</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span>
+        <span class="k">return</span> <span class="n">total</span>
+
+
+<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+    <span class="n">func</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span>
+    <span class="n">constraints</span><span class="o">=</span><span class="p">[</span>
+        <span class="n">InequalityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="p">))),</span>
+        <span class="n">EqualityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span> <span class="n">tolerance</span><span class="o">=</span><span class="mf">1e-4</span><span class="p">),</span>
+    <span class="p">],</span>
+<span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">DirectStrategy</span><span class="p">(),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+    <span class="n">violation_aggregator</span><span class="o">=</span><span class="n">EpsilonAggregation</span><span class="p">(),</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>The equality keeps its normal tolerance, so reported feasibility does not change.
+The search-side relaxation continues to live on the comparator’s constraint rule: <code class="docutils literal notranslate"><span class="pre">FeasibilityFirst(eps_cv=...)</span></code> holds the current value and <code class="docutils literal notranslate"><span class="pre">EpsilonSchedule</span></code> writes it at commit points.</p>
+<p>At a commit point, <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> tunes an aggregator’s declared parameters and <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code> replaces it; <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> and <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code> also address <code class="docutils literal notranslate"><span class="pre">&quot;repair&quot;</span></code> or numbered parts such as <code class="docutils literal notranslate"><span class="pre">&quot;repair[0]&quot;</span></code>.
+A branch or solve copy keeps the configured aggregator and repair parts, and a nested optimizer’s position follows the component tree (<code class="docutils literal notranslate"><span class="pre">&quot;islands[0].repair&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;islands[0].violation_aggregator&quot;</span></code>).</p>
 </section>
-<section id="extension-points-on-inequalityconstraint-equalityconstraint">
-<h2>Extension points on InequalityConstraint/EqualityConstraint<a class="headerlink" href="#extension-points-on-inequalityconstraint-equalityconstraint" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">InequalityConstraint</span></code> itself also has two extension points.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">gradient(x)</span></code></strong>: Returns <code class="docutils literal notranslate"><span class="pre">None</span></code> by default.
-Override it to return an analytical gradient vector; otherwise <code class="docutils literal notranslate"><span class="pre">GradientRepairHandler</span></code> falls back to a numerical approximation.</p>
+</section>
+<section id="repair">
+<h2>Repair<a class="headerlink" href="#repair" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Repair</span></code> is a component role with one method:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">Repair</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">repair</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">constraints</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span> <span class="o">...</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer(repair=...)</span></code>, <code class="docutils literal notranslate"><span class="pre">minimize(repair=...)</span></code>, and <code class="docutils literal notranslate"><span class="pre">maximize(repair=...)</span></code> take one <code class="docutils literal notranslate"><span class="pre">Repair</span></code> or a sequence of them.
+Parts run in order for each candidate, and afterwards one shared function always clips the result to the bounds and rounds integer and categorical variables, whatever the parts return.
+A part that returns NaN or the wrong shape raises an error naming that part.
+Built-in parts are <code class="docutils literal notranslate"><span class="pre">BoundReflect</span></code>, <code class="docutils literal notranslate"><span class="pre">BoundReinit</span></code> (draws from the part’s <code class="docutils literal notranslate"><span class="pre">self.rng</span></code>), and <code class="docutils literal notranslate"><span class="pre">GradientRepair(max_iter=1,</span> <span class="pre">epsilon=1e-6)</span></code> <span class="bibtex-citation" id="id2">[<a class="reference internal" href="../../references.html#id62" title="Piya Chootinan and Anthony Chen. Constraint handling in genetic algorithms using a gradient-based repair method. Computers &amp; Operations Research, 33(8):2263–2281, 2006. doi:10.1016/j.cor.2005.02.002.">2</a>]</span>.
+Constraints whose <code class="docutils literal notranslate"><span class="pre">gradient()</span></code> returns <code class="docutils literal notranslate"><span class="pre">None</span></code> fall back to a forward-difference numerical approximation rather than being skipped.</p>
+<p>GA (after crossover and after mutation), PSO, pymoo, and DEAP all use this shared repair path.
+Non-vector genomes (permutations and sequences) refuse <code class="docutils literal notranslate"><span class="pre">repair=</span></code> at preparation with a clear diagnostic, and keep their default behavior.</p>
+</section>
+<section id="constraint-gradients">
+<h2>Constraint gradients<a class="headerlink" href="#constraint-gradients" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">InequalityConstraint.gradient(x)</span></code> returns <code class="docutils literal notranslate"><span class="pre">None</span></code> by default.
+Override it to return an analytical gradient vector; otherwise <code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code> falls back to a numerical approximation.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">violation_from_value(g)</span></code></strong>: Defines the conversion from the raw constraint value <code class="docutils literal notranslate"><span class="pre">g(x)</span></code> to a violation amount.
 The default is <code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">g</span> <span class="pre">-</span> <span class="pre">threshold)</span></code>.
 <code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code> overrides only this method, defining its own conversion, <code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">|h(x)|</span> <span class="pre">-</span> <span class="pre">tolerance)</span></code>.</p>
 </section>
-<section id="implementing-a-custom-constrainthandler">
-<h2>Implementing a custom ConstraintHandler<a class="headerlink" href="#implementing-a-custom-constrainthandler" title="Link to this heading">#</a></h2>
-<p>If you need a custom constraint-handling strategy, subclass <code class="docutils literal notranslate"><span class="pre">ConstraintHandler</span></code> and implement only <code class="docutils literal notranslate"><span class="pre">compute_cv()</span></code>.
-The following example is a penalty-function method that adds the constraint violation to the objective value.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstraintHandler</span>
+<section id="constraint-rules">
+<h2>Constraint rules<a class="headerlink" href="#constraint-rules" title="Link to this heading">#</a></h2>
+<p>A comparator delegates the treatment of constraints to its <code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>
+child component. A rule returns <code class="docutils literal notranslate"><span class="pre">(tier,</span> <span class="pre">values)</span></code> from <code class="docutils literal notranslate"><span class="pre">apply(population)</span></code>:
+smaller tiers always win, and rows of one tier are compared by <code class="docutils literal notranslate"><span class="pre">values</span></code>. The
+first <code class="docutils literal notranslate"><span class="pre">n_obj</span></code> columns of <code class="docutils literal notranslate"><span class="pre">values</span></code> follow the problem’s direction; extra columns
+are smaller-better. A one-objective problem with an extra violation column runs
+as a two-objective Pareto ranking when paired with <code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">ConstraintRule</span><span class="p">,</span>
+    <span class="n">DirectStrategy</span><span class="p">,</span>
+    <span class="n">InequalityConstraint</span><span class="p">,</span>
+    <span class="n">LHSInitializer</span><span class="p">,</span>
+    <span class="n">NSGA2Comparator</span><span class="p">,</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
+    <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">max_fe</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+    <span class="n">func</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">))]),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span>
+    <span class="n">constraints</span><span class="o">=</span><span class="p">[</span><span class="n">InequalityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="p">)))],</span>
+<span class="p">)</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">PenaltyHandler</span><span class="p">(</span><span class="n">ConstraintHandler</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Adds the violation amount to the objective value as a penalty.&quot;&quot;&quot;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ViolationAsObjective</span><span class="p">(</span><span class="n">ConstraintRule</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Add the constraint violation as a smaller-better value column.&quot;&quot;&quot;</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">penalty_coeff</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e3</span><span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">penalty_coeff</span> <span class="o">=</span> <span class="n">penalty_coeff</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">):</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">cv</span><span class="p">)),</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">([</span><span class="n">f</span><span class="p">,</span> <span class="n">cv</span><span class="p">])</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">compute_cv</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">constraints</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">):</span>
-        <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">gi</span><span class="p">)</span> <span class="k">for</span> <span class="n">gi</span> <span class="ow">in</span> <span class="n">g</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">augment_objective</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="n">constraints</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">):</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_cv</span><span class="p">(</span><span class="n">constraints</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">g</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">f</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">penalty_coeff</span> <span class="o">*</span> <span class="n">cv</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">DirectStrategy</span><span class="p">(),</span>
+    <span class="n">comparator</span><span class="o">=</span><span class="n">NSGA2Comparator</span><span class="p">(</span>
+        <span class="n">direction</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span>
+        <span class="n">constraint_rule</span><span class="o">=</span><span class="n">ViolationAsObjective</span><span class="p">(),</span>
+    <span class="p">),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">state</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="p">))</span>
 </pre></div>
 </div>
-<p>While overriding <code class="docutils literal notranslate"><span class="pre">augment_objective</span></code> to add the penalty to the objective value, you can also implement <code class="docutils literal notranslate"><span class="pre">compute_cv</span></code> to always return <code class="docutils literal notranslate"><span class="pre">0</span></code> as the constraint violation, giving a configuration that handles infeasibility purely through the penalty-function method (treating every solution as feasible).</p>
+<p>Built-in rules are <code class="docutils literal notranslate"><span class="pre">FeasibilityFirst(eps_cv=0.0)</span></code> (the default), <code class="docutils literal notranslate"><span class="pre">Penalty(weight=10.0)</span></code> (one tier, penalized objective values), and
+<code class="docutils literal notranslate"><span class="pre">StochasticRanking(pf=0.45)</span></code> (Runarsson and Yao’s stochastic ranking, which borrows the comparator’s objective ranking through <code class="docutils literal notranslate"><span class="pre">rank_objectives</span></code>).</p>
+</section>
+<section id="augmented-lagrangian-with-a-controller">
+<h2>Augmented Lagrangian with a controller<a class="headerlink" href="#augmented-lagrangian-with-a-controller" title="Link to this heading">#</a></h2>
+<p>A rule can read raw <code class="docutils literal notranslate"><span class="pre">g</span></code> and use the problem constraints’ thresholds. Its
+multipliers are parameters of the rule; a controller updates them at commit
+points with <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> on <code class="docutils literal notranslate"><span class="pre">&quot;comparator.constraint_rule&quot;</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">ConstraintRule</span><span class="p">,</span>
+    <span class="n">Controller</span><span class="p">,</span>
+    <span class="n">DirectStrategy</span><span class="p">,</span>
+    <span class="n">InequalityConstraint</span><span class="p">,</span>
+    <span class="n">LHSInitializer</span><span class="p">,</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
+    <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">SetParameter</span><span class="p">,</span>
+    <span class="n">SingleObjectiveComparator</span><span class="p">,</span>
+    <span class="n">max_fe</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component</span><span class="w"> </span><span class="kn">import</span> <span class="n">Position</span><span class="p">,</span> <span class="n">runtime_parameters</span>
+
+<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+    <span class="n">func</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span>
+    <span class="n">constraints</span><span class="o">=</span><span class="p">[</span><span class="n">InequalityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="p">)))],</span>
+<span class="p">)</span>
+
+
+<span class="nd">@runtime_parameters</span><span class="p">(</span><span class="s2">&quot;lam&quot;</span><span class="p">,</span> <span class="s2">&quot;mu&quot;</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">AugmentedLagrangian</span><span class="p">(</span><span class="n">ConstraintRule</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">lam</span><span class="p">,</span> <span class="n">mu</span><span class="o">=</span><span class="mf">1.0</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">lam</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">lam</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mu</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">mu</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">):</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">thresholds</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">c</span><span class="o">.</span><span class="n">threshold</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span><span class="p">])</span>
+        <span class="n">c</span> <span class="o">=</span> <span class="n">g</span> <span class="o">-</span> <span class="n">thresholds</span>
+        <span class="n">term</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">lam</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">mu</span> <span class="o">*</span> <span class="n">c</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">lam</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+        <span class="n">penalty</span> <span class="o">=</span> <span class="n">term</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">mu</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)),</span> <span class="n">f</span> <span class="o">-</span> <span class="n">penalty</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">UpdateMultipliers</span><span class="p">(</span><span class="n">Controller</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">every</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">every</span> <span class="o">=</span> <span class="n">every</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">decide</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">gen</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">state</span><span class="o">.</span><span class="n">gen</span> <span class="o">%</span> <span class="bp">self</span><span class="o">.</span><span class="n">every</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">()</span>
+        <span class="n">rule</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">tree</span><span class="p">[</span><span class="n">Position</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="s2">&quot;comparator.constraint_rule&quot;</span><span class="p">)]</span>
+        <span class="n">archive</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="p">)))</span>
+        <span class="n">best</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">archive</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)[</span><span class="n">best</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">thresholds</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">c</span><span class="o">.</span><span class="n">threshold</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span><span class="p">])</span>
+        <span class="n">lam</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">rule</span><span class="o">.</span><span class="n">lam</span> <span class="o">+</span> <span class="n">rule</span><span class="o">.</span><span class="n">mu</span> <span class="o">*</span> <span class="p">(</span><span class="n">g</span> <span class="o">-</span> <span class="n">thresholds</span><span class="p">))</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">SetParameter</span><span class="p">(</span><span class="s2">&quot;comparator.constraint_rule&quot;</span><span class="p">,</span> <span class="s2">&quot;lam&quot;</span><span class="p">,</span> <span class="n">lam</span><span class="p">),)</span>
+
+
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">DirectStrategy</span><span class="p">(),</span>
+    <span class="n">comparator</span><span class="o">=</span><span class="n">SingleObjectiveComparator</span><span class="p">(</span>
+        <span class="n">direction</span><span class="o">=-</span><span class="mf">1.0</span><span class="p">,</span>
+        <span class="n">constraint_rule</span><span class="o">=</span><span class="n">AugmentedLagrangian</span><span class="p">([</span><span class="mf">0.0</span><span class="p">]),</span>
+    <span class="p">),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">20</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">400</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="n">runtime</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">runtime</span><span class="o">.</span><span class="n">add_controller</span><span class="p">(</span><span class="n">UpdateMultipliers</span><span class="p">(</span><span class="n">every</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">state</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="p">),</span> <span class="n">runtime</span><span class="o">.</span><span class="n">optimizer</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">constraint_rule</span><span class="o">.</span><span class="n">lam</span><span class="p">)</span>
+<span class="k">finally</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</pre></div>
+</div>
 </section>
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../../tutorials/constraints.html"><span class="std std-doc">Constrained Optimization</span></a>: Defining constraints and basic usage of the built-in handlers</p></li>
-<li><p><a class="reference internal" href="problem.html"><span class="std std-doc">Problem</span></a>: How to pass the <code class="docutils literal notranslate"><span class="pre">handler</span></code> and <code class="docutils literal notranslate"><span class="pre">cv_aggregator</span></code> arguments</p></li>
-<li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>: Where <code class="docutils literal notranslate"><span class="pre">feasibility_threshold</span></code> is synchronized to, as <code class="docutils literal notranslate"><span class="pre">eps_cv</span></code></p></li>
+<li><p><a class="reference internal" href="../../tutorials/constraints.html"><span class="std std-doc">Constrained Optimization</span></a>: Defining constraints and configuring repair or violation aggregation</p></li>
+<li><p><a class="reference internal" href="problem.html"><span class="std std-doc">Problem</span></a>: Raw evaluation, feasibility, and the optimizer-owned settings</p></li>
+<li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>: The <code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code> whose <code class="docutils literal notranslate"><span class="pre">eps_cv</span></code> carries the search-time relaxation</p></li>
 </ul>
 </section>
 <section id="references">
 <h2>References<a class="headerlink" href="#references" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ConstraintHandler.html#saealib.ConstraintHandler" title="saealib.ConstraintHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ConstraintHandler</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.StaticToleranceHandler.html#saealib.StaticToleranceHandler" title="saealib.StaticToleranceHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.StaticToleranceHandler</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.EpsilonConstraintHandler.html#saealib.EpsilonConstraintHandler" title="saealib.EpsilonConstraintHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.EpsilonConstraintHandler</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.GradientRepairHandler.html#saealib.GradientRepairHandler" title="saealib.GradientRepairHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.GradientRepairHandler</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ViolationAggregator.html#saealib.ViolationAggregator" title="saealib.ViolationAggregator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ViolationAggregator</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.Repair.html#saealib.Repair" title="saealib.Repair"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Repair</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.BoundReflect.html#saealib.BoundReflect" title="saealib.BoundReflect"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.BoundReflect</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.BoundReinit.html#saealib.BoundReinit" title="saealib.BoundReinit"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.BoundReinit</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.GradientRepair.html#saealib.GradientRepair" title="saealib.GradientRepair"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.GradientRepair</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.InequalityConstraint.html#saealib.InequalityConstraint" title="saealib.InequalityConstraint"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.InequalityConstraint</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.EqualityConstraint.html#saealib.EqualityConstraint" title="saealib.EqualityConstraint"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.EqualityConstraint</span></code></a></p></li>
-<li><p><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.problem.constraint.sum_violation()</span></code></p></li>
 <li><p><a class="reference internal" href="../../api/problem.html#saealib.linear_epsilon_schedule" title="saealib.linear_epsilon_schedule"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.linear_epsilon_schedule()</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/problem.html#saealib.exponential_epsilon_schedule" title="saealib.exponential_epsilon_schedule"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.exponential_epsilon_schedule()</span></code></a></p></li>
 </ul>
@@ -761,11 +964,15 @@ The following example is a penalty-function method that adds the constraint viol
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#constrainthandler-s-role">ConstraintHandler’s role</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#constraint-violation-and-feasibility">Constraint violation and feasibility</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hooks-overridden-by-the-built-in-handlers">Hooks overridden by the built-in handlers</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#extension-points-on-inequalityconstraint-equalityconstraint">Extension points on InequalityConstraint/EqualityConstraint</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#implementing-a-custom-constrainthandler">Implementing a custom ConstraintHandler</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#violation-aggregation">Violation aggregation</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#the-former-epsilon-aggregation">The former epsilon aggregation</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#repair">Repair</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#constraint-gradients">Constraint gradients</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#constraint-rules">Constraint rules</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#augmented-lagrangian-with-a-controller">Augmented Lagrangian with a controller</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#related-components">Related components</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#references">References</a></li>
 </ul>

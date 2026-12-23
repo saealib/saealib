@@ -21,6 +21,7 @@
    ~EpsilonDominanceComparator.compare
    ~EpsilonDominanceComparator.compare_population
    ~EpsilonDominanceComparator.get_required_attrs
+   ~EpsilonDominanceComparator.order
    ~EpsilonDominanceComparator.prepare_population
    ~EpsilonDominanceComparator.rank_population
    ~EpsilonDominanceComparator.set_params
@@ -52,6 +53,9 @@
 
 
 .. automethod:: saealib.EpsilonDominanceComparator.get_required_attrs
+
+
+.. automethod:: saealib.EpsilonDominanceComparator.order
 
 
 .. automethod:: saealib.EpsilonDominanceComparator.prepare_population

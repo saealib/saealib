@@ -27,6 +27,8 @@ importの方針は[Canonical Imports](../api/imports.md)にまとめています
 | 予測値を候補スコアへ変換する | `AcquisitionFunction` | `prepare()`と`evaluate()`、または`PointwiseAcquisition.compute_reference()`と`score()` |
 | 予測モデル | `Surrogate` | `fit()`と`SurrogatePrediction`を返す`predict()` |
 | 評価バックエンド | `Evaluator` | `evaluate_batch(x, problem) -> EvaluationResult` |
+| 違反量を`cv`へ集約する | `ViolationAggregator` | `aggregate(violations, x, g)` |
+| 境界切り詰めと丸めの前の候補修復 | `Repair` | `repair(x, *, constraints, lb, ub)` |
 | ステップの提案と結果適用 | `OptimizationStrategy` | `Proposal`を返す`propose()`と作業用Populationを更新する`apply_results()` |
 | ステップ0の初期候補 | `Initializer` | `initial_candidates(population, archive, *, progress, limit) -> Population` |
 | 実行時の判断規則 | `Controller` | `SetParameter`/`ReplaceComponent`コマンドを返す`decide(observation)` |
@@ -61,17 +63,17 @@ class BatchSphereEvaluator(Evaluator):
         return EvaluationResult(
             f=values[:, None],
             g=np.empty((len(x), 0)),
-            cv=np.zeros(len(x)),
         )
 ```
 
 独自Evaluatorは`Optimizer.create_runtime(evaluator=...)`に渡します。
+`EvaluationResult`が持つのは生の`f`と`g`だけで、`cv`フィールドはありません。`cv`は実行側が最適化の違反集約を使って導出します。
 `EvaluationResult`は行数と配列形状を検証します。
 ベクトルでないGenomeでは、評価関数に渡すpayloadを`EvaluationAdapter`で定義します。
 
 ## 登録または組み込む
 
-コンポーネントのインスタンスは`Optimizer`コンストラクタ（`algorithm=`、`surrogate=`、`acquisition=`、`initializer=`、`strategy=`、`termination=`、`comparator=`）または`create_runtime(evaluator=...)`へ直接渡します。
+コンポーネントのインスタンスは`Optimizer`コンストラクタ（`algorithm=`、`surrogate=`、`acquisition=`、`initializer=`、`strategy=`、`termination=`、`comparator=`、`repair=`、`violation_aggregator=`）または`create_runtime(evaluator=...)`へ直接渡します。
 設定ファイルやプリセットが名前でクラスを構築する場合だけ、`@register()`を追加してRegistryに登録します。
 
 ```python
@@ -222,10 +224,12 @@ class MyCrossover(Crossover):
 | Operator | 交叉、突然変異、親選択、生存選択 | Algorithmから渡される候補配列とRNG |
 | `Surrogate` | 予測モデルでfit/predictする | Archiveからの学習配列と`SurrogatePrediction` |
 | `OptimizationStrategy` | 提案、評価計画、結果適用 | `Proposal`と`ProposalResults`、作業コレクション |
-| `Evaluator` | 候補を評価する | `EvaluationRequest`と`EvaluationResult` |
+| `Evaluator` | 候補を評価する | `EvaluationRequest`と生の`f`・`g`を持つ`EvaluationResult` |
+| `Repair` | 境界切り詰めと丸めの前に1候補を修復する | 1つの解と問題の制約・境界 |
+| `ViolationAggregator` | 制約値から行ごとの`cv`を導出する | 行ごとの`(violations, x, g)`配列 |
 | `Initializer` | ステップ0の候補行を提案する | 候補`Population`行と`Progress` |
 
-各コンポーネントを実装する前に、対応するConceptページでロールと組み込み実装を確認します。`Algorithm.ask()`/`tell()`、`OptimizationStrategy.propose()`/`apply_results()`、`Evaluator.evaluate_batch()`は異なる境界です。
+各コンポーネントを実装する前に、対応するConceptページでロールと組み込み実装を確認します。`Algorithm.ask()`/`tell()`、`OptimizationStrategy.propose()`/`apply_results()`、`Evaluator.evaluate_batch()`は異なる境界です。自作のAlgorithm、Evaluator、Repair、違反集約は実行側の内部関数を呼ぶ必要がなく、実行側が文書化された境界で呼び出します。
 
 ## 実装と検証
 

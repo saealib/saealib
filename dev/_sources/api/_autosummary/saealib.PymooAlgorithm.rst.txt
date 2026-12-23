@@ -20,6 +20,7 @@
    ~PymooAlgorithm.branch
    ~PymooAlgorithm.check_problem
    ~PymooAlgorithm.get_required_attrs
+   ~PymooAlgorithm.repair_candidate
    ~PymooAlgorithm.set_params
    ~PymooAlgorithm.solve
    ~PymooAlgorithm.take
@@ -46,6 +47,9 @@
 
 
 .. automethod:: saealib.PymooAlgorithm.get_required_attrs
+
+
+.. automethod:: saealib.PymooAlgorithm.repair_candidate
 
 
 .. automethod:: saealib.PymooAlgorithm.set_params

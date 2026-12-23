@@ -139,6 +139,13 @@ class TestPenalty:
         # Values are 3 - 4 = -1 for row 0 and 0 for row 1 under maximize.
         assert comp.sort_population(pop).tolist() == [1, 0]
 
+    def test_zero_weight_keeps_infinite_violation_from_making_nan(self) -> None:
+        rule = Penalty(0.0)
+        pop = _population([1.0, 2.0], [np.inf, 0.0])
+        with _standalone(rule, _problem(), seed=0):
+            _tier, values = rule.apply(pop)
+        np.testing.assert_array_equal(values, [[1.0], [2.0]])
+
 
 class TestStochasticRanking:
     def test_pf_one_orders_by_objective_only(self) -> None:
@@ -1135,3 +1142,87 @@ def test_epsilon_dominance_refuses_extra_columns() -> None:
     pop = _population([1.0, 2.0], [0.0, 1.0])
     with pytest.raises(ValidationError, match="EpsilonDominanceComparator"):
         comparator.sort_population(pop)
+
+
+def test_pairwise_fast_path_requires_builtin_public_methods(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class CustomOrder(SingleObjectiveComparator):
+        def order(self, group):
+            return super().order(group)
+
+    class CustomCompare(ParetoComparator):
+        def compare(self, group, idx_a, idx_b):
+            return super().compare(group, idx_a, idx_b)
+
+    class CustomPopulation(ParetoComparator):
+        def compare_population(self, population, idx_a, idx_b):
+            return super().compare_population(population, idx_a, idx_b)
+
+    direction = np.array([-1.0, -1.0])
+    pairs = np.array([[0, 1], [1, 2], [0, 2]])
+    cases = [
+        (SingleObjectiveComparator(-1.0), _population([1.0, 2.0, 3.0], [0, 0, 0])),
+        (CustomOrder(-1.0), _population([1.0, 2.0, 3.0], [0, 0, 0])),
+        (
+            CustomCompare(direction),
+            _population([[1.0, 1.0], [2.0, 2.0], [0.0, 3.0]], [0, 0, 0]),
+        ),
+        (
+            CustomPopulation(direction),
+            _population([[1.0, 1.0], [2.0, 2.0], [0.0, 3.0]], [0, 0, 0]),
+        ),
+    ]
+    for comparator, population in cases:
+        calls: list[int] = []
+        original = comparator._pairwise_same_tier_loop
+
+        def counted(population, ranking, array, same, outcomes, original=original):
+            calls.append(len(same))
+            return original(population, ranking, array, same, outcomes)
+
+        monkeypatch.setattr(comparator, "_pairwise_same_tier_loop", counted)
+        comparator._pairwise_labels(population, pairs)
+        assert calls == ([] if type(comparator) is SingleObjectiveComparator else [3])
+
+
+def test_pairwise_fast_path_falls_back_when_values_are_not_finite(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    comparator = SingleObjectiveComparator(-1.0)
+    calls: list[int] = []
+    original = comparator._pairwise_same_tier_loop
+
+    def counted(population, ranking, array, same, outcomes):
+        calls.append(len(same))
+        return original(population, ranking, array, same, outcomes)
+
+    monkeypatch.setattr(comparator, "_pairwise_same_tier_loop", counted)
+    pairs = np.array([[0, 1], [1, 2], [0, 2]])
+    finite = _population([1.0, 2.0, 3.0], [0.0, 0.0, 0.0])
+    non_finite = _population([1.0, np.inf, 3.0], [0.0, 0.0, 0.0])
+    comparator._pairwise_labels(finite, pairs)
+    assert calls == []
+    result = comparator._pairwise_labels(non_finite, pairs)
+    assert calls == [3]
+    assert np.array_equal(
+        result, Comparator._pairwise_labels(comparator, non_finite, pairs)
+    )
+
+
+def test_spea2_compare_agrees_with_dominance_for_infinite_values() -> None:
+    direction = np.array([-1.0, -1.0])
+    comparator = SPEA2Comparator(direction)
+    pop = _population([[1.0, 1.0], [np.inf, 2.0], [3.0, -np.inf]], [0, 0, 0])
+    pairs = np.array([[0, 1], [0, 2], [1, 2]])
+    labels = comparator._pairwise_labels(pop, pairs)
+    np.testing.assert_array_equal(
+        labels, Comparator._pairwise_labels(comparator, pop, pairs)
+    )
+    group = comparator._make_group(
+        pop,
+        np.array([0, 1], dtype=np.intp),
+        np.asarray(pop.get_array("f")[:2], dtype=float),
+        True,
+    )
+    assert comparator.compare(group, 0, 1) == int(labels[0])

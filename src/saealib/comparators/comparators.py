@@ -183,6 +183,14 @@ def _pair_dominance_signs(
     return signs
 
 
+def _method_owner(cls: type, name: str) -> type | None:
+    """Return the class in ``cls``'s MRO that implements ``name``."""
+    for base in cls.__mro__:
+        if name in base.__dict__:
+            return base
+    return None
+
+
 class _Tier:
     """One rule tier: its rows, lazy group, and order."""
 
@@ -619,14 +627,92 @@ class Comparator(Component, ABC):
             rows = np.array(array[index], dtype=np.intp)
             values = np.asarray(ranking.values[rows], dtype=float)
             group = self._make_group(population, rows, values, ranking._values_are_f)
+            pair_values = np.asarray(group.get_array("f"), dtype=float)
+            pair_ranking = _Ranking(
+                group,
+                np.zeros(len(rows), dtype=np.intp),
+                pair_values,
+                True,
+            )
+            with contextlib.suppress(AttributeError):
+                group.set_cache(self._ranking_key(), pair_ranking)
             self.prepare_population(group)
-            outcomes[index] = int(self.compare(group, 0, 1))
+            outcomes[index] = int(self.compare_population(group, 0, 1))
         return outcomes
+
+    def _pairwise_loop(self, population: Population, pairs: Any) -> np.ndarray:
+        """Compare pairs through the rule and the public comparison methods."""
+        ranking, array, same, outcomes = self._pairwise_setup(population, pairs)
+        return self._pairwise_same_tier_loop(population, ranking, array, same, outcomes)
 
     def _pairwise_labels(self, population: Population, pairs: Any) -> np.ndarray:
         """Return the comparison sign of every row pair."""
+        spec = next(
+            (
+                _PAIRWISE_SPECS[base]
+                for base in type(self).__mro__
+                if base in _PAIRWISE_SPECS
+            ),
+            None,
+        )
+        if spec is None:
+            return self._pairwise_loop(population, pairs)
+        order_owners, compare_owners, scalar, locked, tie_name = spec
+        kind = type(self)
+        if (
+            _method_owner(kind, "order") not in order_owners
+            or _method_owner(kind, "compare") not in compare_owners
+            or _method_owner(kind, "compare_population") is not Comparator
+        ):
+            return self._pairwise_loop(population, pairs)
+        if locked:
+            from saealib.comparators.nds import non_dominated_sort
+
+            if getattr(self, "_sorter", None) is not non_dominated_sort:
+                return self._pairwise_loop(population, pairs)
         ranking, array, same, outcomes = self._pairwise_setup(population, pairs)
-        return self._pairwise_same_tier_loop(population, ranking, array, same, outcomes)
+        if not same.any():
+            return outcomes
+        values = np.asarray(ranking.values, dtype=float)
+        if not np.isfinite(values).all():
+            return self._pairwise_same_tier_loop(
+                population, ranking, array, same, outcomes
+            )
+        indices = np.flatnonzero(same)
+        if scalar is not None:
+            if scalar == "direction":
+                score = values[:, 0] * getattr(self, "_direction_value")()
+            else:
+                score = values @ getattr(self, "direction")
+            first = score[array[indices, 0]]
+            second = score[array[indices, 1]]
+            eps = float(self.eps_obj)
+            outcomes[indices] = np.where(
+                first > second + eps,
+                -1,
+                np.where(first < second - eps, 1, 0),
+            )
+            return outcomes
+        first = values[array[indices, 0]]
+        second = values[array[indices, 1]]
+        direction = _extended_direction(self.direction, values.shape[1])
+        signs = _pair_dominance_signs(
+            getattr(self, "_dominator"), first, second, direction
+        )
+        if signs is None:
+            return self._pairwise_same_tier_loop(
+                population, ranking, array, same, outcomes
+            )
+        if tie_name is not None:
+            signs = getattr(self, tie_name)(
+                population, ranking, array, indices, first, second, direction, signs
+            )
+            if signs is None:
+                return self._pairwise_same_tier_loop(
+                    population, ranking, array, same, outcomes
+                )
+        outcomes[indices] = signs
+        return outcomes
 
     def _validated_group_order(self, group: Population, order: Any) -> np.ndarray:
         """Validate and normalize an ``order`` result for ``group``."""
@@ -951,25 +1037,6 @@ class SingleObjectiveComparator(Comparator):
             return 1
         return 0
 
-    def _pairwise_labels(self, population: Population, pairs: Any) -> np.ndarray:
-        if type(self) is not SingleObjectiveComparator:
-            return super()._pairwise_labels(population, pairs)
-        ranking, array, same, outcomes = self._pairwise_setup(population, pairs)
-        if same.any():
-            indices = np.flatnonzero(same)
-            scores = (
-                np.asarray(ranking.values[:, 0], dtype=float) * self._direction_value()
-            )
-            first = scores[array[indices, 0]]
-            second = scores[array[indices, 1]]
-            eps = float(self.eps_obj)
-            outcomes[indices] = np.where(
-                first > second + eps,
-                -1,
-                np.where(first < second - eps, 1, 0),
-            )
-        return outcomes
-
 
 class WeightedSumComparator(Comparator):
     """Comparator for multi-objective optimization via weighted scalarization.
@@ -1033,24 +1100,6 @@ class WeightedSumComparator(Comparator):
         if sa < sb - self.eps_obj:
             return 1
         return 0
-
-    def _pairwise_labels(self, population: Population, pairs: Any) -> np.ndarray:
-        if type(self) is not WeightedSumComparator:
-            return super()._pairwise_labels(population, pairs)
-        ranking, array, same, outcomes = self._pairwise_setup(population, pairs)
-        if same.any():
-            assert self.direction is not None
-            indices = np.flatnonzero(same)
-            scores = np.asarray(ranking.values, dtype=float) @ self.direction
-            first = scores[array[indices, 0]]
-            second = scores[array[indices, 1]]
-            eps = float(self.eps_obj)
-            outcomes[indices] = np.where(
-                first > second + eps,
-                -1,
-                np.where(first < second - eps, 1, 0),
-            )
-        return outcomes
 
 
 class ParetoComparator(Comparator):
@@ -1155,28 +1204,6 @@ class ParetoComparator(Comparator):
             return 1
         return 0
 
-    def _pairwise_labels(self, population: Population, pairs: Any) -> np.ndarray:
-        if type(self) not in (
-            ParetoComparator,
-            EpsilonDominanceComparator,
-            NSGA3Comparator,
-        ):
-            return super()._pairwise_labels(population, pairs)
-        ranking, array, same, outcomes = self._pairwise_setup(population, pairs)
-        if same.any():
-            indices = np.flatnonzero(same)
-            values = np.asarray(ranking.values, dtype=float)
-            first = values[array[indices, 0]]
-            second = values[array[indices, 1]]
-            direction = _extended_direction(self.direction, values.shape[1])
-            signs = _pair_dominance_signs(self._dominator, first, second, direction)
-            if signs is None:
-                return self._pairwise_same_tier_loop(
-                    population, ranking, array, same, outcomes
-                )
-            outcomes[indices] = signs
-        return outcomes
-
 
 class NSGA2Comparator(ParetoComparator):
     """Comparator for multi-objective optimization via NSGA-II style ranking.
@@ -1279,28 +1306,6 @@ class NSGA2Comparator(ParetoComparator):
             return 1
         return 0
 
-    def _pairwise_labels(self, population: Population, pairs: Any) -> np.ndarray:
-        if type(self) is not NSGA2Comparator:
-            return super()._pairwise_labels(population, pairs)
-        from saealib.comparators.nds import non_dominated_sort
-
-        if self._sorter is not non_dominated_sort:
-            return super()._pairwise_labels(population, pairs)
-        ranking, array, same, outcomes = self._pairwise_setup(population, pairs)
-        if same.any():
-            indices = np.flatnonzero(same)
-            values = np.asarray(ranking.values, dtype=float)
-            first = values[array[indices, 0]]
-            second = values[array[indices, 1]]
-            direction = _extended_direction(self.direction, values.shape[1])
-            signs = _pair_dominance_signs(self._dominator, first, second, direction)
-            if signs is None:
-                return self._pairwise_same_tier_loop(
-                    population, ranking, array, same, outcomes
-                )
-            outcomes[indices] = signs
-        return outcomes
-
 
 class SPEA2Comparator(Comparator):
     """Comparator implementing SPEA2 fitness-based ranking (Zitzler et al., 2001).
@@ -1399,9 +1404,14 @@ class SPEA2Comparator(Comparator):
 
     def _compute_fitness_f(self, f_arr: np.ndarray) -> np.ndarray:
         direction = _extended_direction(self.direction, f_arr.shape[1])
-        fitness = spea2_fitness(f_arr, direction=direction, dominator=self._dominator)
-        nan_mask = np.isnan(f_arr).any(axis=1) if len(f_arr) else np.zeros(0, bool)
-        return np.where(nan_mask, np.inf, fitness)
+        with np.errstate(invalid="ignore", over="ignore"):
+            fitness = spea2_fitness(
+                f_arr, direction=direction, dominator=self._dominator
+            )
+        if not len(f_arr):
+            return fitness
+        nonfinite = ~np.isfinite(f_arr).all(axis=1)
+        return np.where(nonfinite, np.inf, fitness)
 
     def _compute_fitness(self, population: Population) -> np.ndarray:
         """Compute SPEA2 fitness for the current population."""
@@ -1486,6 +1496,14 @@ class SPEA2Comparator(Comparator):
         int
             -1 if a has lower fitness, 1 if b does, 0 if equal.
         """
+        f_arr = np.asarray(group.get_array("f"), dtype=float)
+        if not np.isfinite(f_arr[[idx_a, idx_b]]).all():
+            direction = _extended_direction(self.direction, f_arr.shape[1])
+            if self._dominator.dominates(f_arr[idx_a], f_arr[idx_b], direction):
+                return -1
+            if self._dominator.dominates(f_arr[idx_b], f_arr[idx_a], direction):
+                return 1
+            return 0
         fitness = self._fitness(group)
         fa = fitness[idx_a]
         fb = fitness[idx_b]
@@ -1494,24 +1512,6 @@ class SPEA2Comparator(Comparator):
         if fa > fb:
             return 1
         return 0
-
-    def _pairwise_labels(self, population: Population, pairs: Any) -> np.ndarray:
-        if type(self) is not SPEA2Comparator:
-            return super()._pairwise_labels(population, pairs)
-        ranking, array, same, outcomes = self._pairwise_setup(population, pairs)
-        if same.any():
-            indices = np.flatnonzero(same)
-            values = np.asarray(ranking.values, dtype=float)
-            first = values[array[indices, 0]]
-            second = values[array[indices, 1]]
-            direction = _extended_direction(self.direction, values.shape[1])
-            signs = _pair_dominance_signs(self._dominator, first, second, direction)
-            if signs is None:
-                return self._pairwise_same_tier_loop(
-                    population, ranking, array, same, outcomes
-                )
-            outcomes[indices] = signs
-        return outcomes
 
 
 def _hv_default_reference_point(
@@ -1766,34 +1766,23 @@ class HypervolumeComparator(ParetoComparator):
             return 1
         return 0
 
-    def _pairwise_labels(self, population: Population, pairs: Any) -> np.ndarray:
-        if type(self) is not HypervolumeComparator:
-            return super()._pairwise_labels(population, pairs)
-        from saealib.comparators.nds import non_dominated_sort
-
-        if self._sorter is not non_dominated_sort:
-            return super()._pairwise_labels(population, pairs)
-        ranking, array, same, outcomes = self._pairwise_setup(population, pairs)
-        if not same.any():
-            return outcomes
-        indices = np.flatnonzero(same)
-        values = np.asarray(ranking.values, dtype=float)
-        first = values[array[indices, 0]]
-        second = values[array[indices, 1]]
-        direction = _extended_direction(self.direction, values.shape[1])
-        if values.shape[1] != 2 or np.isnan(values).any():
-            return self._pairwise_same_tier_loop(
-                population, ranking, array, same, outcomes
-            )
-        signs = _pair_dominance_signs(self._dominator, first, second, direction)
-        if signs is None:
-            return self._pairwise_same_tier_loop(
-                population, ranking, array, same, outcomes
-            )
-        outcomes[indices] = signs
+    def _pairwise_tie_break(
+        self,
+        population: Population,
+        ranking: _Ranking,
+        array: np.ndarray,
+        indices: np.ndarray,
+        first: np.ndarray,
+        second: np.ndarray,
+        direction: np.ndarray | None,
+        signs: np.ndarray,
+    ) -> np.ndarray | None:
+        """Order non-dominated two-objective pairs by HV contribution."""
+        if ranking.values.shape[1] != 2:
+            return None
         equal = signs == 0
         if not equal.any():
-            return outcomes
+            return signs
         equal_indices = indices[equal]
         factor = (
             np.ones(2) if direction is None else -np.asarray(direction, dtype=float)
@@ -1813,9 +1802,7 @@ class HypervolumeComparator(ParetoComparator):
                 np.all(gb <= reference, axis=1),
             ).all()
         ):
-            return self._pairwise_same_tier_loop(
-                population, ranking, array, same, outcomes
-            )
+            return None
         a_first = ga[:, 0] <= gb[:, 0]
         p = np.where(a_first[:, None], ga, gb)
         q = np.where(a_first[:, None], gb, ga)
@@ -1825,6 +1812,10 @@ class HypervolumeComparator(ParetoComparator):
         contrib_b = np.where(a_first, contrib_q, contrib_p)
         diff = contrib_a - contrib_b
         tolerance = 1e-12 * (np.abs(contrib_a) + np.abs(contrib_b) + 1.0)
+        result = signs.copy()
+        positions = np.flatnonzero(equal)
+        result[positions[diff > tolerance]] = -1
+        result[positions[diff < -tolerance]] = 1
         for local in np.flatnonzero(np.abs(diff) <= tolerance):
             idx = int(equal_indices[local])
             rows = np.array(array[idx], dtype=np.intp)
@@ -1832,10 +1823,9 @@ class HypervolumeComparator(ParetoComparator):
             group = self._make_group(
                 population, rows, pair_values, ranking._values_are_f
             )
-            outcomes[idx] = int(self.compare(group, 0, 1))
-        outcomes[equal_indices[diff > tolerance]] = -1
-        outcomes[equal_indices[diff < -tolerance]] = 1
-        return outcomes
+            self.prepare_population(group)
+            result[positions[local]] = int(self.compare(group, 0, 1))
+        return result
 
 
 class EpsilonDominanceComparator(ParetoComparator):
@@ -2362,35 +2352,23 @@ class RNSGA2Comparator(ParetoComparator):
             return 1
         return 0
 
-    def _pairwise_labels(self, population: Population, pairs: Any) -> np.ndarray:
-        if type(self) is not RNSGA2Comparator:
-            return super()._pairwise_labels(population, pairs)
-        from saealib.comparators.nds import non_dominated_sort
-
-        if self._sorter is not non_dominated_sort:
-            return super()._pairwise_labels(population, pairs)
-        ranking, array, same, outcomes = self._pairwise_setup(population, pairs)
-        if not same.any():
-            return outcomes
-        indices = np.flatnonzero(same)
-        values = np.asarray(ranking.values, dtype=float)
-        first = values[array[indices, 0]]
-        second = values[array[indices, 1]]
-        direction = _extended_direction(self.direction, values.shape[1])
-        if np.isnan(values).any():
-            return self._pairwise_same_tier_loop(
-                population, ranking, array, same, outcomes
-            )
-        signs = _pair_dominance_signs(self._dominator, first, second, direction)
-        if signs is None:
-            return self._pairwise_same_tier_loop(
-                population, ranking, array, same, outcomes
-            )
-        outcomes[indices] = signs
+    def _pairwise_tie_break(
+        self,
+        population: Population,
+        ranking: _Ranking,
+        array: np.ndarray,
+        indices: np.ndarray,
+        first: np.ndarray,
+        second: np.ndarray,
+        direction: np.ndarray | None,
+        signs: np.ndarray,
+    ) -> np.ndarray:
+        """Order non-dominated pairs by normalized distance to references."""
+        del population, ranking, array, indices, direction
         equal = signs == 0
         if not equal.any():
-            return outcomes
-        equal_indices = indices[equal]
+            return signs
+        result = signs.copy()
         fa = first[equal]
         fb = second[equal]
         low = np.minimum(fa, fb)
@@ -2403,10 +2381,60 @@ class RNSGA2Comparator(ParetoComparator):
         diff_b = nb[:, None, :] - refs[None, :, :]
         dist_a = np.linalg.norm(diff_a, axis=2).min(axis=1)
         dist_b = np.linalg.norm(diff_b, axis=2).min(axis=1)
-        outcomes[equal_indices] = np.where(
+        result[np.flatnonzero(equal)] = np.where(
             dist_a < dist_b, -1, np.where(dist_a > dist_b, 1, 0)
         )
-        return outcomes
+        return result
+
+
+_PAIRWISE_SPECS: dict[
+    type,
+    tuple[tuple[type, ...], tuple[type, ...], str | None, bool, str | None],
+] = {
+    SingleObjectiveComparator: (
+        (SingleObjectiveComparator,),
+        (SingleObjectiveComparator,),
+        "direction",
+        False,
+        None,
+    ),
+    WeightedSumComparator: (
+        (WeightedSumComparator,),
+        (WeightedSumComparator,),
+        "weights",
+        False,
+        None,
+    ),
+    ParetoComparator: (
+        (ParetoComparator, NSGA3Comparator),
+        (ParetoComparator,),
+        None,
+        False,
+        None,
+    ),
+    NSGA2Comparator: (
+        (NSGA2Comparator,),
+        (NSGA2Comparator,),
+        None,
+        True,
+        None,
+    ),
+    SPEA2Comparator: ((SPEA2Comparator,), (SPEA2Comparator,), None, False, None),
+    HypervolumeComparator: (
+        (HypervolumeComparator,),
+        (HypervolumeComparator,),
+        None,
+        True,
+        "_pairwise_tie_break",
+    ),
+    RNSGA2Comparator: (
+        (RNSGA2Comparator,),
+        (RNSGA2Comparator,),
+        None,
+        True,
+        "_pairwise_tie_break",
+    ),
+}
 
 
 def default_comparator(

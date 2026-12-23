@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import types
+import warnings
 from collections import deque
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
@@ -233,17 +234,19 @@ class Runtime:
         aggregators = [
             getattr(child.root, "violation_aggregator", None) for child in children
         ]
-        keys = [
-            (
-                type(aggregator),
-                None if aggregator is None else aggregator._criterion_key(),
-            )
-            for aggregator in aggregators
-        ]
-        if any(key != keys[0] for key in keys[1:]):
+        if any(
+            not _same_aggregator(aggregators[0], aggregator)
+            for aggregator in aggregators[1:]
+        ):
             from saealib.execution._derivation import rederive_collection_cv
             from saealib.problem.view import _unwrap_problem
 
+            warnings.warn(
+                "island aggregators are not the same object; the merged archive "
+                "is re-derived with the default sum",
+                RuntimeWarning,
+                stacklevel=2,
+            )
             rederive_collection_cv(
                 merged,
                 constraints=_unwrap_problem(first_problem).constraints,
@@ -320,6 +323,18 @@ class Runtime:
     def __exit__(self, exception_type: Any, exception: Any, traceback: Any) -> None:
         del exception_type, exception, traceback
         self._runtime.close()
+
+
+def _same_aggregator(first: Any, second: Any) -> bool:
+    """Return whether two violation aggregators are provably equal."""
+    if first is second:
+        return True
+    if first is None or second is None or type(first) is not type(second):
+        return False
+    try:
+        return bool(first._criterion_key() == second._criterion_key())
+    except Exception:
+        return False
 
 
 def _value_at_position(root: Any, position: Position) -> Any:

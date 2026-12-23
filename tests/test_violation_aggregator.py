@@ -544,12 +544,61 @@ def test_islands_with_different_aggregators_merge_with_default_sum() -> None:
         [island(None), island(doubled)], problem=problem, migration_interval=1
     ).create_runtime(seed=1) as runtime:
         runtime.run()
-        archive = runtime.result().archive
+        with pytest.warns(RuntimeWarning, match="default sum"):
+            archive = runtime.result().archive
         g = archive.get_array("g")
         expected = violation_amounts(problem.constraints, g).sum(axis=1)
         np.testing.assert_allclose(
             archive.get_array("cv")[: len(g)], expected[: len(g)]
         )
+
+
+def test_islands_merge_warns_for_separate_equal_aggregators_and_not_for_none() -> None:
+    import warnings
+
+    from saealib import Islands
+    from saealib.execution._derivation import violation_amounts
+
+    problem = _problem()
+
+    def island(aggregator) -> Optimizer:
+        return Optimizer(
+            problem,
+            strategy=DirectStrategy(),
+            initializer=LHSInitializer(4, 4),
+            termination=max_gen(2),
+            violation_aggregator=aggregator,
+        )
+
+    class CallableAggregator:
+        def __call__(self, violations, x, g):
+            del x, g
+            return 2.0 * np.sum(violations, axis=1)
+
+    for aggregators, expected_warning in (
+        ((CallableAggregator(), CallableAggregator()), True),
+        ((None, None), False),
+    ):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            with Islands(
+                [island(aggregators[0]), island(aggregators[1])],
+                problem=problem,
+                migration_interval=1,
+            ).create_runtime(seed=1) as runtime:
+                runtime.run()
+                archive = runtime.result().archive
+        messages = [str(item.message) for item in caught]
+        if expected_warning:
+            assert len(messages) == 1
+            assert "default sum" in messages[0]
+            g = archive.get_array("g")
+            expected = violation_amounts(problem.constraints, g).sum(axis=1)
+            np.testing.assert_allclose(
+                archive.get_array("cv")[: len(g)], expected[: len(g)]
+            )
+        else:
+            assert messages == []
 
 
 def test_replacement_parts_must_carry_their_role() -> None:
@@ -815,3 +864,15 @@ def test_rederivation_keeps_personal_bests_from_predicted_rows() -> None:
         derived_columns=PSO._derived_cv_columns,
     )
     np.testing.assert_allclose(population.get_array("pbest_cv"), [4.0, 88.0, 77.0])
+
+
+def test_same_aggregator_object_is_always_equal() -> None:
+    from saealib.execution.runtime import _same_aggregator
+
+    class Unstable(ViolationAggregator):
+        def _criterion_key(self):
+            raise RuntimeError("not inspectable")
+
+    aggregator = Unstable()
+    assert _same_aggregator(aggregator, aggregator)
+    assert not _same_aggregator(Unstable(), Unstable())

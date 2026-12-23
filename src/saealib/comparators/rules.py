@@ -352,7 +352,8 @@ class Penalty(ConstraintRule):
         cv = np.asarray(population.get_array("cv"), dtype=float)
         f = np.asarray(population.get_array("f"), dtype=float)
         direction = np.sign(_rule_direction(self, f.shape[1]))
-        values = f - self.weight * cv[:, None] * direction
+        penalty = np.zeros_like(cv) if self.weight == 0.0 else self.weight * cv
+        values = f - penalty[:, None] * direction
         return np.zeros(len(cv), dtype=float), values
 
 

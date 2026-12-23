@@ -168,13 +168,11 @@ def violation_amounts(
         column_values = values[:, column]
         violation = constraint.__class__.violation_from_value
         if violation is EqualityConstraint.violation_from_value:
-            out[:, column] = np.maximum(
+            out[:, column] = np.fmax(
                 0.0, np.abs(column_values) - float(constraint.tolerance)
             )
         elif violation is InequalityConstraint.violation_from_value:
-            out[:, column] = np.maximum(
-                0.0, column_values - float(constraint.threshold)
-            )
+            out[:, column] = np.fmax(0.0, column_values - float(constraint.threshold))
         else:
             for row in range(values.shape[0]):
                 out[row, column] = float(
@@ -192,9 +190,10 @@ def _feasible_mask(
 
     Feasibility is decided from the constraint definitions alone: a row is
     feasible when :meth:`InequalityConstraint.violation_from_value` returns
-    zero for every constraint after its own tolerance. The decision does not
-    depend on how violations are aggregated into ``cv`` and does not use any
-    search-time epsilon relaxation.
+    exactly zero for every constraint after its own tolerance; a NaN or
+    negative violation from a user-defined constraint counts as infeasible.
+    The decision does not depend on how violations are aggregated into ``cv``
+    and does not use any search-time epsilon relaxation.
 
     Parameters
     ----------
@@ -209,7 +208,7 @@ def _feasible_mask(
         Boolean mask of feasible rows. shape = (n_rows, )
     """
     amounts = violation_amounts(constraints, g)
-    return ~np.any(amounts > 0.0, axis=1)
+    return np.all(amounts == 0.0, axis=1)
 
 
 def _feasible_rows(

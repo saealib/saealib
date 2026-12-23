@@ -223,3 +223,19 @@ def test_schedule_helper_stays_public() -> None:
     schedule = linear_epsilon_schedule(0.4, 4)
     assert schedule(0) == pytest.approx(0.4)
     assert schedule(4) == pytest.approx(0.0)
+
+
+def test_mask_counts_nan_and_negative_user_violation_as_infeasible() -> None:
+    class _Invalid(InequalityConstraint):
+        def violation_from_value(self, g: float) -> float:
+            if g > 1.0:
+                return float("nan")
+            if g > 0.0:
+                return -1.0
+            return 0.0
+
+    constraints = [_Invalid(lambda x: float(x[0]))]
+    rows = np.array([[2.0], [0.5], [-1.0], [0.0]])
+    np.testing.assert_array_equal(
+        _feasible_mask(constraints, rows), [False, False, True, True]
+    )

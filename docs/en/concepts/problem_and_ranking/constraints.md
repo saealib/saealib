@@ -10,7 +10,7 @@ This page explains the feasibility decision, the `ViolationAggregator` and `Repa
 
 ## Constraint violation and feasibility
 
-Feasibility is decided from the constraint definitions, not from the aggregate `cv`: a solution is feasible when `violation_from_value` returns zero for every constraint after its own tolerance, that is `g(x) <= threshold` for an inequality and `|h(x)| <= tolerance` for an equality.
+Feasibility is decided from the constraint definitions, not from the aggregate `cv`: a solution is feasible when `violation_from_value` returns exactly zero for every constraint after its own tolerance, that is `g(x) <= threshold` for an inequality and `|h(x)| <= tolerance` for an equality; a NaN or negative violation from a user-defined constraint counts as infeasible.
 `Result`, the history's `best_f` and `feasible_ratio`, the `FeasibilityClassificationSet` training set, and the Pareto archive all use this decision, so relaxing a comparator during search or changing an aggregator never changes what is reported as feasible.
 With `GenerationBasedStrategy` and `gen_ctrl > 0`, the final population may contain predicted rows with placeholder `g=0`, depending on the algorithm's `tell()` implementation; for example, GA can retain them.
 The `feasible_ratio` and `min_cv` in History's `summary` are computed only over the rows of `state.population` that were truly evaluated, so these rows are not counted; both are NaN when no row has been truly evaluated.
@@ -95,7 +95,7 @@ A commit point cannot both change the aggregator and run a transition that reque
 A rejected commit before any evaluation restores every parameter write it applied and closes its transition generators.
 Rows without `g` keep their present treatment.
 Changing the aggregator while pymoo or DEAP is active is refused at the commit point for the same reason a constraint-rule change is.
-When results of several islands are merged, their `cv` values are kept only if every island uses the same aggregator object; otherwise the merged rows are re-derived with the default sum.
+When results of several islands are merged, their `cv` values are kept only if every island uses the same aggregator object; otherwise a warning names the default sum and the merged rows are re-derived with it.
 
 ### The former epsilon aggregation
 

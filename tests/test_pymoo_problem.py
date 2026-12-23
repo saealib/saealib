@@ -87,8 +87,8 @@ class TestPymooProblem:
         # as SerialEvaluator's row-loop fallback does when evaluate_batch is
         # unavailable).
         for xi in x:
-            g_i = problem.evaluate_constraints(xi)
-            problem.evaluate(xi, g_i)
+            problem.evaluate_constraints(xi)
+            problem.evaluate(xi)
         # one evaluate_constraints() (2 constraints) + one evaluate() per row;
         # the cache must collapse this to exactly one real pymoo call per row.
         assert pymoo_problem.n_evaluate_calls == 5
@@ -151,7 +151,7 @@ class TestPymooProblem:
 
         for i, xi in enumerate(x):
             g_i = problem.evaluate_constraints(xi)
-            f_i = problem.evaluate(xi, g_i)
+            f_i = problem.evaluate(xi)
             np.testing.assert_allclose(f_batch[i], f_i)
             np.testing.assert_allclose(g_batch[i], g_i)
 
@@ -171,7 +171,7 @@ class TestPymooProblem:
 
         for i, xi in enumerate(x):
             g_i = problem.evaluate_constraints(xi)
-            f_i = problem.evaluate(xi, g_i)
+            f_i = problem.evaluate(xi)
             np.testing.assert_allclose(f_batch[i], f_i)
             np.testing.assert_allclose(g_batch[i], g_i)
 

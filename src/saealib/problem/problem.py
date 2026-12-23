@@ -470,7 +470,7 @@ class Problem:
         """
         return None
 
-    def evaluate(self, x: Any, g: Any = None) -> np.ndarray:
+    def evaluate(self, x: Any) -> np.ndarray:
         """
         Evaluate the raw objective function at given solution x.
 
@@ -478,14 +478,11 @@ class Problem:
         ----------
         x : np.ndarray
             The solution to evaluate.
-        g : object, optional
-            Ignored.  Constraint values do not change the raw objective.
 
         Returns
         -------
         np.ndarray
             The raw objective value(s) at solution x. shape = (n_obj, )
         """
-        del g
         result = self.func(x)
         return np.atleast_1d(np.asarray(result, dtype=float))

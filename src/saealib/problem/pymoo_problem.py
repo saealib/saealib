@@ -18,7 +18,7 @@ class _EvalCache:
     """One-slot memo so F/G/H for a given x cost exactly one pymoo evaluation.
 
     saealib's ``SerialEvaluator`` calls ``evaluate_constraints(x)`` and then
-    ``evaluate(x, g)`` back-to-back for the same ``x``. Without this cache, an
+    ``evaluate(x)`` back-to-back for the same ``x``. Without this cache, an
     n-constraint problem would trigger ``n + 1`` pymoo evaluations per
     candidate instead of one.
     """

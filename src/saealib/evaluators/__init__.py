@@ -1019,7 +1019,7 @@ class SerialEvaluator(_BundledEvaluator):
             try:
                 if raw is None:
                     g_i = problem.evaluate_constraints(xi)
-                    f_i = problem.evaluate(xi, g_i)
+                    f_i = problem.evaluate(xi)
                 else:
                     f_raw, g_raw = raw
                     g_i = g_raw[i]
@@ -1164,7 +1164,7 @@ class JoblibEvaluator(_BundledEvaluator):
 
         def _eval_one(xi: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
             g_i = problem.evaluate_constraints(xi)
-            f_i = problem.evaluate(xi, g_i)
+            f_i = problem.evaluate(xi)
             return f_i, g_i
 
         results = Parallel(

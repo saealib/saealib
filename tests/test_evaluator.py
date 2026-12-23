@@ -76,9 +76,9 @@ class _CountedBatchSphereProblem(Problem):
             g_raw = np.empty((n, n_c), dtype=float)
         return f_raw, g_raw
 
-    def evaluate(self, x, g=None):
+    def evaluate(self, x):
         self.n_evaluate_calls += 1
-        return super().evaluate(x, g)
+        return super().evaluate(x)
 
     def evaluate_constraints(self, x):
         self.n_evaluate_constraints_calls += 1

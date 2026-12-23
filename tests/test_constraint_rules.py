@@ -34,6 +34,7 @@ from saealib.comparators import (
     RNSGA2Comparator,
     SPEA2Comparator,
 )
+from saealib.component import Component
 from saealib.decomposition import DecompositionComparator, TchebycheffDecomposition
 from saealib.exceptions import ValidationError
 from saealib.execution._component_streams import _standalone
@@ -1240,3 +1241,95 @@ def test_spea2_compare_agrees_with_dominance_for_infinite_values() -> None:
         True,
     )
     assert comparator.compare(group, 0, 1) == int(labels[0])
+
+
+class _Fixed(ConstraintRule):
+    """Return the given pair whatever the population is."""
+
+    def __init__(self, tier: Any, values: Any) -> None:
+        self.tier = tier
+        self.values = values
+
+    def apply(self, population):
+        del population
+        return self.tier, self.values
+
+
+@pytest.mark.parametrize(
+    ("tier", "values", "message"),
+    [
+        (["a", "b"], [[1.0], [2.0]], "non-numeric tier"),
+        ([0, np.nan], [[1.0], [2.0]], "NaN tier"),
+        ([0, 0], [["a"], ["b"]], "non-numeric values"),
+        ([0, 0], [1.0, 2.0], r"values of shape \(2,\)"),
+    ],
+)
+def test_malformed_rule_results_name_the_rule(tier, values, message) -> None:
+    comparator = SingleObjectiveComparator(-1.0, constraint_rule=_Fixed(tier, values))
+    with pytest.raises(ValidationError, match=rf"_Fixed\.apply\(\).*{message}"):
+        comparator.sort_population(_population([1.0, 2.0], [0.0, 0.0]))
+
+
+@pytest.mark.parametrize("order", [[0, 0], [0], [0.0, 1.0]])
+def test_an_order_that_is_not_a_permutation_names_the_comparator(order) -> None:
+    class BadOrder(Comparator):
+        def __init__(self) -> None:
+            super().__init__(np.empty(0), 1e-6, direction=np.array([-1.0]))
+
+        def order(self, group):
+            del group
+            return np.asarray(order)
+
+    comparator = BadOrder()
+    with pytest.raises(ValidationError, match=r"BadOrder\.order\(\).*permutation"):
+        comparator.sort_population(_population([1.0, 2.0], [0.0, 0.0]))
+
+
+def test_order_only_comparator_compares_a_group_by_its_order() -> None:
+    class Descending(Comparator):
+        def __init__(self) -> None:
+            super().__init__(np.empty(0), 1e-6, direction=np.array([-1.0]))
+
+        def order(self, group):
+            return np.argsort(-group.get_array("f")[:, 0], kind="stable")
+
+    comparator = Descending()
+    group = _population([1.0, 3.0], [0.0, 0.0])
+    assert comparator.compare(group, 0, 1) == 1
+    assert comparator.compare(group, 1, 0) == -1
+
+
+def test_rank_objectives_needs_a_comparator_applying_the_rule() -> None:
+    from saealib.exceptions import ConfigurationError
+
+    with pytest.raises(ConfigurationError, match="while a comparator applies"):
+        FeasibilityFirst().rank_objectives(np.zeros((2, 1)))
+
+
+def test_changing_a_nested_value_of_a_rule_reorders_the_same_population() -> None:
+    class Factor(Component):
+        def __init__(self, k: float) -> None:
+            self.k = k
+            self.owner: Any = self
+
+    class Holder(ConstraintRule):
+        def __init__(self) -> None:
+            self.factor = Factor(1.0)
+            self.flipped = {"no"}
+            self.scale = np.float32(1.0)
+
+        def apply(self, population):
+            f = np.asarray(population.get_array("f"), dtype=float)
+            sign = -1.0 if "yes" in self.flipped else 1.0
+            return np.zeros(len(f)), f * self.factor.k * self.scale * sign
+
+    rule = Holder()
+    comparator = SingleObjectiveComparator(-1.0, constraint_rule=rule)
+    pop = _population([1.0, 2.0, 3.0], [0.0, 0.0, 0.0])
+    assert comparator.sort_population(pop).tolist() == [0, 1, 2]
+    rule.factor.k = -1.0
+    assert comparator.sort_population(pop).tolist() == [2, 1, 0]
+    rule.flipped.add("yes")
+    assert comparator.sort_population(pop).tolist() == [0, 1, 2]
+    rule.scale = np.float32(-1.0)
+    assert comparator.sort_population(pop).tolist() == [2, 1, 0]

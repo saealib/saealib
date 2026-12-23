@@ -11,6 +11,7 @@ from saealib import (
     DirectStrategy,
     EqualityConstraint,
     InequalityConstraint,
+    Initializer,
     LHSInitializer,
     Optimizer,
     Problem,
@@ -870,3 +871,121 @@ def test_same_aggregator_object_is_always_equal() -> None:
     aggregator = Unstable()
     assert _same_aggregator(aggregator, aggregator)
     assert not _same_aggregator(Unstable(), Unstable())
+
+
+def _double_sum(violations, x, g):
+    del x, g
+    return 2.0 * np.sum(violations, axis=1)
+
+
+def _assert_archive_violations(archive, scale: float) -> None:
+    g = np.asarray(archive.get_array("g"), dtype=float)
+    expected = scale * np.maximum(g, 0.0).sum(axis=1)
+    assert np.any(expected > 0.0)
+    np.testing.assert_allclose(archive.get_array("cv"), expected)
+
+
+def test_initial_rows_with_stored_values_get_the_aggregate_of_the_run() -> None:
+    evaluated: list[np.ndarray] = []
+    problem = _problem()
+    problem.func = lambda x: (
+        evaluated.append(np.array(x)) or float(np.sum(np.asarray(x) ** 2))
+    )
+    rows_x = np.array([[1.0, 1.0], [0.0, 0.0], [1.5, 0.5], [-1.0, 0.0]])
+
+    class PartlyStored(Initializer):
+        n_init_archive = 4
+        n_init_population = 4
+
+        def initial_candidates(self, population, archive, *, progress, limit):
+            del archive, progress, limit
+            rows = population.empty_like(capacity=4)
+            stored = np.array([True, True, False, False])
+            f = np.where(stored, np.sum(rows_x**2, axis=1), np.nan)
+            g = np.where(stored, rows_x.sum(axis=1) - 0.4, np.nan)
+            rows.extend(
+                {"x": rows_x, "f": f[:, None], "g": g[:, None], "cv": np.zeros(4)}
+            )
+            return rows
+
+    root = Optimizer(
+        problem,
+        strategy=DirectStrategy(),
+        initializer=PartlyStored(),
+        termination=max_fe(2),
+        violation_aggregator=_double_sum,
+    )
+    with root.create_runtime(seed=1) as runtime:
+        runtime.step()
+        archive = runtime.result().archive
+        assert len(archive) == 4
+        _assert_archive_violations(archive, 2.0)
+    np.testing.assert_array_equal(np.sort(evaluated, axis=0), np.sort(rows_x[2:], 0))
+
+
+def test_taken_rows_get_the_aggregate_of_the_taking_optimization() -> None:
+    class SolveThenTake(DirectStrategy):
+        def __init__(self, inner: Optimizer) -> None:
+            super().__init__()
+            self.inner = inner
+
+        def propose(self, population, archive, *, progress, limit, comparator=None):
+            if progress.step == 1:
+                self.take(self.solve(self.inner, key="inner", problem=self.problem))
+                _assert_archive_violations(archive, 2.0)
+            return super().propose(
+                population,
+                archive,
+                progress=progress,
+                limit=limit,
+                comparator=comparator,
+            )
+
+    inner = Optimizer(
+        strategy=DirectStrategy(),
+        initializer=LHSInitializer(8, 8),
+        termination=max_gen(1),
+    )
+    root = Optimizer(
+        _problem(),
+        strategy=SolveThenTake(inner),
+        initializer=LHSInitializer(6, 6),
+        termination=max_gen(1),
+        violation_aggregator=_double_sum,
+    )
+    with root.create_runtime(seed=1) as runtime:
+        runtime.step()
+        before = len(runtime.result().archive)
+        runtime.step()
+        archive = runtime.result().archive
+        assert len(archive) > 2 * before
+        _assert_archive_violations(archive, 2.0)
+
+
+def test_an_aggregator_that_is_not_callable_is_refused_at_construction() -> None:
+    with pytest.raises(ValidationError, match="ViolationAggregator or callable"):
+        Optimizer(_problem(), violation_aggregator=1.0)  # type: ignore[arg-type]
+
+
+def test_a_non_numeric_aggregate_names_the_aggregator() -> None:
+    def words(violations, x, g):
+        del x, g
+        return ["bad"] * len(violations)
+
+    with pytest.raises(ValidationError, match="words must return one non-negative"):
+        aggregate_violations(
+            words, [InequalityConstraint(lambda x: 1.0)], np.zeros((2, 1)), None
+        )
+
+
+@pytest.mark.parametrize(
+    ("g", "message"),
+    [
+        ([["bad"]], "must be numeric"),
+        (np.zeros((1, 1, 1)), "must have shape"),
+        (np.zeros((1, 2)), "2 column"),
+    ],
+)
+def test_malformed_constraint_values_are_refused(g, message) -> None:
+    with pytest.raises(ValidationError, match=message):
+        aggregate_violations(None, [InequalityConstraint(lambda x: 1.0)], g, None)

@@ -862,6 +862,42 @@ class TestReferencePointComparisonSet:
         assert data.train_x.shape == (3, DIM)
         assert data.train_y.shape == (3,)
 
+    @pytest.mark.parametrize("population_has_ids", [True, False])
+    def test_population_reference_with_columns_the_archive_lacks_or_shares(
+        self, population_has_ids: bool
+    ) -> None:
+        identifier = PopulationAttribute("id", np.int64, (), default=-1)
+        archive_only = PopulationAttribute("marker", np.float64, (), default=0.0)
+        resized = PopulationAttribute("extra", np.float64, (2,), default=0.0)
+        archive = Archive([*_ATTRS, identifier, archive_only, resized], 3)
+        for index, value in enumerate([1.0, 2.0, 3.0]):
+            archive.add(
+                x=np.full(DIM, value),
+                f=np.array([value]),
+                g=np.zeros(0),
+                cv=0.0,
+                id=index,
+            )
+        attrs = [*_ATTRS, PopulationAttribute("extra", np.float64, (3,), default=0.0)]
+        if population_has_ids:
+            attrs.append(identifier)
+        population = Population(attrs, 2)
+        population.extend(
+            {
+                "x": np.full((2, DIM), 2.0),
+                "f": np.array([[5.0], [2.0]]),
+                "g": np.zeros((2, 0)),
+                "cv": np.zeros(2),
+            }
+        )
+        data = _build(
+            ReferencePointComparisonSet(ref_source="population_best"),
+            archive,
+            population,
+            problem=_make_problem(),
+        )
+        assert data.train_y.tolist() == [1.0, 1.0, 0.0]
+
     def test_labels_are_binary(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0])
         problem = _make_problem()

@@ -315,3 +315,43 @@ def test_gradient_repair_leaves_equalities_within_tolerance() -> None:
         ub=np.ones(2),
     )
     np.testing.assert_array_equal(repaired, [0.1, 0.5])
+
+
+def test_repair_that_is_not_a_part_is_refused_at_construction() -> None:
+    with pytest.raises(ValidationError, match="must be a Repair component"):
+        Optimizer(_problem(), repair=lambda x: x)  # type: ignore[arg-type]
+
+
+def test_repair_refuses_non_numeric_parts_and_higher_dimensional_input() -> None:
+    from saealib.repair import repair_candidates
+
+    class Words(Repair):
+        def repair(self, x, *, constraints, lb, ub):
+            del x, constraints, lb, ub
+            return ["a", "b"]
+
+    with pytest.raises(ValidationError, match=r"Words\.repair\(\) must return"):
+        repair_candidates(np.zeros(2), problem=_problem(), repair=Words())
+    with pytest.raises(ValidationError, match="one solution or a batch"):
+        repair_candidates(np.zeros((1, 1, 2)), problem=_problem(), repair=_AddOne())
+
+
+def test_bound_reinit_continues_its_stream_between_calls() -> None:
+    part = BoundReinit()
+    part.seed = 7
+    args = dict(constraints=(), lb=np.full(2, -2.0), ub=np.full(2, 2.0))
+    x = np.array([-5.0, 5.0])
+    first = part.repair(x, **args)
+    assert not np.array_equal(first, part.repair(x, **args))
+
+
+def test_gradient_repair_ignores_satisfied_inequalities() -> None:
+    satisfied = InequalityConstraint(lambda x: float(x[1] - 1.0))
+    violated = InequalityConstraint(lambda x: float(x[0] - 0.5))
+    result = GradientRepair().repair(
+        np.array([1.0, 0.0]),
+        constraints=(satisfied, violated),
+        lb=np.full(2, -2.0),
+        ub=np.full(2, 2.0),
+    )
+    np.testing.assert_allclose(result, [0.5, 0.0], atol=1e-6)

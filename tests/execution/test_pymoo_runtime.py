@@ -44,8 +44,11 @@ from saealib import (
     SequentialSelection,
     SerialEvaluator,
     SteadyStateStrategy,
+    StochasticRanking,
     TruncationSelection,
+    ViolationAggregator,
     max_gen,
+    runtime_parameters,
 )
 from saealib.acquisition import MeanPrediction
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
@@ -1754,6 +1757,91 @@ def test_pymoo_refuses_constraint_rule_or_parameter_change_at_commit() -> None:
         assert raised.value.diagnostics[0].code == "pymoo_constraint_rule_locked"
         assert run.configuration_version == version
         assert rule.eps_cv == pytest.approx(0.0)
+
+
+@runtime_parameters("scale")
+class _ScaledSum(ViolationAggregator):
+    def __init__(self, scale: float) -> None:
+        self.scale = scale
+
+    def aggregate(self, violations, x, g):
+        del x, g
+        return self.scale * violations.sum(axis=1)
+
+
+@pytest.mark.parametrize(
+    ("change", "code", "message"),
+    [
+        (
+            SetParameter("violation_aggregator", "scale", 2.0),
+            "external_engine_ranking_fixed",
+            "violation aggregation",
+        ),
+        (
+            ReplaceComponent("violation_aggregator", _ScaledSum(3.0)),
+            "external_engine_ranking_fixed",
+            "violation aggregation",
+        ),
+        (
+            ReplaceComponent(
+                "comparator",
+                SingleObjectiveComparator(-1.0, constraint_rule=StochasticRanking()),
+            ),
+            "pymoo_constraint_rule_locked",
+            "not StochasticRanking",
+        ),
+        (
+            ReplaceComponent(
+                "comparator",
+                SingleObjectiveComparator(-1.0, constraint_rule=Penalty(5.0)),
+            ),
+            "pymoo_constraint_rule_locked",
+            "cannot change the constraint rule",
+        ),
+    ],
+)
+def test_pymoo_run_keeps_its_ranking_when_a_change_is_requested(
+    change, code, message
+) -> None:
+    problem = _threshold_constrained_problem()
+    aggregator = _ScaledSum(1.0)
+    root = DrivenOptimizer(
+        strategy=DirectStrategy(
+            n_offspring=4, algorithm=_pymoo(problem, PymooGA(pop_size=4))
+        ),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(4),
+        violation_aggregator=aggregator,
+    )
+    with closing(
+        _runtime_configured(
+            root, problem, SerialEvaluator(), seed=7, on_rejection="stop"
+        )
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        published = run.optimization.published
+        run.request(change)
+        with pytest.raises(ReplacementRejectedError, match=message) as raised:
+            run.step()
+        assert raised.value.diagnostics[0].code == code
+        assert run.optimization.published is published
+        assert run.optimization.root.violation_aggregator.scale == pytest.approx(1.0)
+
+
+def test_pymoo_run_accepts_an_equal_aggregator() -> None:
+    problem = _threshold_constrained_problem()
+    root = DrivenOptimizer(
+        strategy=DirectStrategy(
+            n_offspring=4, algorithm=_pymoo(problem, PymooGA(pop_size=4))
+        ),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(4),
+        violation_aggregator=_ScaledSum(1.0),
+    )
+    with closing(_runtime_configured(root, problem, SerialEvaluator(), seed=7)) as run:
+        assert run.step() is StepStatus.ADVANCED
+        run.request(ReplaceComponent("violation_aggregator", _ScaledSum(1.0)))
+        assert run.step() is StepStatus.ADVANCED
 
 
 def test_pymoo_allows_unchanged_rule_and_unrelated_island_changes() -> None:

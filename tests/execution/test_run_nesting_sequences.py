@@ -191,7 +191,7 @@ def test_a_run_of_no_islands_finishes_without_evaluating() -> None:
     raises=AssertionError,
     reason=(
         "the requests a failed step leaves use the evaluator's capacity, so the "
-        "retry of a copy divides its rows differently from the failed attempt and adopts none"
+        "retry of a copy divides its rows differently and adopts none"
     ),
 )
 def test_a_retried_copy_keeps_the_rows_an_asynchronous_evaluator_computed() -> None:

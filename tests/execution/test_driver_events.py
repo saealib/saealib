@@ -529,7 +529,6 @@ class ReversingEvaluator(ScriptedEvaluator):
             update_result = EvaluationResult(
                 f=result.f[::-1].copy(),
                 g=result.g[::-1].copy(),
-                cv=result.cv[::-1].copy(),
                 candidate_ids=ids,
             )
             self.orders.append(ids.tolist())

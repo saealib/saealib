@@ -63,10 +63,9 @@ from saealib.population import (
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem
 from saealib.problem.constraint import (
-    ConstraintHandler,
     InequalityConstraint,
-    sum_violation,
 )
+from saealib.repair import Repair
 from saealib.space import ObjectSpace, PermutationSpace, SequenceSpace
 from saealib.space.space import RepresentationSpec
 from saealib.strategies.direct import DirectStrategy
@@ -170,7 +169,7 @@ def _sequence_problem() -> Problem:
     )
 
 
-def _constrained_problem(handler: Any) -> Problem:
+def _constrained_problem() -> Problem:
     return Problem(
         func=_sphere,
         dim=DIM,
@@ -181,7 +180,6 @@ def _constrained_problem(handler: Any) -> Problem:
         constraints=[
             InequalityConstraint(lambda x: float(np.sum(np.asarray(x, dtype=float))))
         ],
-        handler=handler,
     )
 
 
@@ -258,10 +256,12 @@ def _runtime(
     termination: Any = None,
     **options: Any,
 ) -> _Runtime:
+    repair = options.pop("repair", None)
     root = Optimizer(
         strategy=strategy,
         initializer=RandomInitializer(8, 5) if initializer is None else initializer,
         termination=max_gen(2) if termination is None else termination,
+        repair=repair,
     )
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:
@@ -414,16 +414,13 @@ class _OneShort(Algorithm):
         del population, offspring, feedback, comparator
 
 
-class _ClampHandler(ConstraintHandler):
+class _ClampRepair(Repair):
     """Clamp every design vector to 0.5 and count the repairs."""
 
     def __init__(self) -> None:
         self.repairs = 0
 
-    def compute_cv(self, constraints, x, g):
-        return sum_violation(constraints, x, g)
-
-    def repair(self, x, constraints, lb, ub):
+    def repair(self, x, *, constraints, lb, ub):
         del constraints, lb, ub
         self.repairs += 1
         return np.minimum(np.asarray(x, dtype=float), 0.5)
@@ -599,9 +596,7 @@ class _NanRowEvaluator(ScriptedEvaluator):
             return result
         values = np.array(result.f, copy=True)
         values[0] = np.nan
-        return EvaluationResult(
-            values, result.g, result.cv, candidate_ids=result.candidate_ids
-        )
+        return EvaluationResult(values, result.g, candidate_ids=result.candidate_ids)
 
 
 class _ReversedDelivery(ScriptedEvaluator):
@@ -1101,6 +1096,7 @@ def _swarm_population(runtime: _Runtime) -> dict[str, Any]:
         "pbest_x",
         "pbest_f",
         "pbest_cv",
+        "pbest_g",
     )
 
 
@@ -1142,6 +1138,7 @@ def _expected_velocity(
     pbest_x = np.asarray(population.get_array("pbest_x"), dtype=float)
     pbest_f = np.asarray(population.get_array("pbest_f"), dtype=float)
     pbest_cv = np.asarray(population.get_array("pbest_cv"), dtype=float)
+    pbest_g = np.asarray(population.get_array("pbest_g"), dtype=float).copy()
     uninitialised = np.isnan(pbest_f).any(axis=-1)
     pbest_x = pbest_x.copy()
     pbest_x[uninitialised] = x[uninitialised]
@@ -1151,6 +1148,9 @@ def _expected_velocity(
     ]
     pbest_cv = pbest_cv.copy()
     pbest_cv[uninitialised] = np.asarray(population.get_array("cv"), dtype=float)[
+        uninitialised
+    ]
+    pbest_g[uninitialised] = np.asarray(population.get_array("g"), dtype=float)[
         uninitialised
     ]
     leader = pbest_x[int(np.lexsort((pbest_f[:, 0], pbest_cv))[0])]
@@ -1541,7 +1541,7 @@ def test_the_particle_columns_migrate_across_replacements() -> None:
         hard_max_fe=25,
     )
     collections = ("population", "archive", "pareto_archive")
-    columns = {"velocity", "pbest_x", "pbest_f", "pbest_cv"}
+    columns = {"velocity", "pbest_x", "pbest_f", "pbest_cv", "pbest_g"}
 
     def declared(runtime: _Runtime) -> dict[str, set[str]]:
         return {
@@ -1680,12 +1680,14 @@ def test_velocity_clipping_keeps_the_clipped_value() -> None:
         runtime.close()
 
 
-def test_a_constraint_handler_repairs_the_positions_it_evaluates() -> None:
-    handler = _ClampHandler()
-    problem = _constrained_problem(handler)
+def test_a_repair_part_repairs_the_positions_it_evaluates() -> None:
+    handler = _ClampRepair()
+    problem = _constrained_problem()
     evaluator = ScriptedEvaluator()
     swarm = _swarm(problem, cls=_RecordingSwarm)
-    runtime = _runtime(problem, evaluator, _strategy(swarm), hard_max_fe=13)
+    runtime = _runtime(
+        problem, evaluator, _strategy(swarm), hard_max_fe=13, repair=handler
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         start = runtime.optimization.published.population
@@ -1729,6 +1731,7 @@ def test_the_swarm_tell_refuses_a_short_or_a_repeated_offspring() -> None:
         "pbest_x": x,
         "pbest_f": np.asarray([_sphere(row) for row in x]),
         "pbest_cv": np.zeros(len(x)),
+        "pbest_g": np.asarray([problem.evaluate_constraints(row) for row in x]),
     }
     population._extend_internal({**values, "id": np.arange(len(x))}, preserve_ids=True)
     for cells, ids in (
@@ -1904,3 +1907,25 @@ def test_the_true_objective_source_reaches_the_population_and_the_archive() -> N
 
 
 # ------------------------------------------------------- replaying the draws
+
+
+def test_replacing_repair_on_a_permutation_is_refused_at_commit() -> None:
+    from saealib import BoundReflect, ReplaceComponent
+    from saealib.exceptions import ReplacementRejectedError
+
+    problem = _permutation_problem()
+    runtime = _runtime(
+        problem,
+        SerialEvaluator(),
+        _strategy(_genome_algorithm(problem)),
+        initializer=GenomeInitializer(8, 5),
+        on_rejection="stop",
+    )
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        runtime.request(ReplaceComponent("repair", BoundReflect()))
+        with pytest.raises(ReplacementRejectedError, match="vector space"):
+            runtime.step()
+        assert runtime.optimization.root.repair is None
+    finally:
+        runtime.close()

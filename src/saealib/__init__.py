@@ -33,7 +33,16 @@ from saealib.callback import (
     RunStartEvent,
 )
 from saealib.checkpoint import CheckpointCallback
-from saealib.comparators import Comparator, NSGA2Comparator, SingleObjectiveComparator
+from saealib.comparators import (
+    Comparator,
+    ConstraintRule,
+    FeasibilityFirst,
+    NSGA2Comparator,
+    Penalty,
+    SingleObjectiveComparator,
+    StochasticRanking,
+)
+from saealib.component import runtime_parameters
 from saealib.component.boundary import RoleCallEvent
 from saealib.crossover import Crossover, CrossoverSBX, PostCrossover
 from saealib.diagnostics import Diagnostic, Severity
@@ -103,15 +112,19 @@ from saealib.population import (
     PopulationAttribute,
 )
 from saealib.problem import (
-    ConstraintHandler,
-    EpsilonConstraintHandler,
     EqualityConstraint,
     InequalityConstraint,
     Problem,
     ProblemView,
-    StaticToleranceHandler,
+    ViolationAggregator,
 )
 from saealib.registry import register
+from saealib.repair import (
+    BoundReflect,
+    BoundReinit,
+    GradientRepair,
+    Repair,
+)
 from saealib.result import Result
 from saealib.selection import (
     DuplicateElimination,
@@ -184,6 +197,8 @@ __all__ = [
     "ArchiveObjectiveSet",
     "AsyncEvaluator",
     "BatchExpectedImprovement",
+    "BoundReflect",
+    "BoundReinit",
     "CORSDistance",
     "CallbackManager",
     "CategoricalVariable",
@@ -198,8 +213,8 @@ __all__ = [
     "ConfigurationChange",
     "ConfigurationCommittedEvent",
     "ConfigurationError",
-    "ConstraintHandler",
     "ConstraintObjectiveSet",
+    "ConstraintRule",
     "ContinuousVariable",
     "Controller",
     "Crossover",
@@ -218,7 +233,6 @@ __all__ = [
     "Dominator",
     "DuplicateElimination",
     "EHVIAcquisition",
-    "EpsilonConstraintHandler",
     "EpsilonDominanceComparator",
     "EpsilonDominator",
     "EpsilonSchedule",
@@ -245,6 +259,7 @@ __all__ = [
     "Event",
     "ExpectedImprovement",
     "FeasibilityClassificationSet",
+    "FeasibilityFirst",
     "FeedbackBuilder",
     "FeedbackResult",
     "FidelityEvaluation",
@@ -258,7 +273,7 @@ __all__ = [
     "GenomeGA",
     "GenomeInitializer",
     "GlobalSurrogateManager",
-    "GradientRepairHandler",
+    "GradientRepair",
     "HeldOutAccuracyEvaluator",
     "HypervolumeComparator",
     "Individual",
@@ -312,6 +327,7 @@ __all__ = [
     "ParetoComparator",
     "ParetoDominator",
     "ParetoMixin",
+    "Penalty",
     "PendingEvaluation",
     "PerObjectiveSurrogate",
     "PointwiseAcquisition",
@@ -347,6 +363,7 @@ __all__ = [
     "ReferencePointComparisonSet",
     "RegressionSurrogate",
     "RejectedChange",
+    "Repair",
     "RepeatedEvaluation",
     "ReplaceComponent",
     "ReplaceInPopulation",
@@ -381,8 +398,8 @@ __all__ = [
     "SpearmanCorrelation",
     "StagedColumns",
     "StagnationController",
-    "StaticToleranceHandler",
     "SteadyStateStrategy",
+    "StochasticRanking",
     "StrategySwitcher",
     "Surrogate",
     "SurrogateAccuracy",
@@ -410,6 +427,7 @@ __all__ = [
     "TruncationSelection",
     "ValidationError",
     "Variable",
+    "ViolationAggregator",
     "WeightedSumComparator",
     "WeightedSumDecomposition",
     "WinRateAcquisition",
@@ -462,6 +480,7 @@ __all__ = [
     "registry",
     "repair",
     "repair_clipping",
+    "runtime_parameters",
     "save_preset",
     "selection",
     "space",
@@ -498,6 +517,7 @@ _LAZY_EXPORTS: dict[str, str] = {
     "CompositeAcquisition": "saealib.acquisition",
     "CompositeSurrogateManager": "saealib.surrogate",
     "ConstraintObjectiveSet": "saealib.surrogate",
+    "ConstraintRule": "saealib.comparators",
     "Controller": "saealib.controllers",
     "CrossoverBLXAlpha": "saealib.crossover",
     "CrossoverCategorical": "saealib.crossover",
@@ -520,11 +540,11 @@ _LAZY_EXPORTS: dict[str, str] = {
     "FAILED": "saealib._observations",
     "FEATURE": "saealib._observations",
     "FeasibilityClassificationSet": "saealib.surrogate",
+    "FeasibilityFirst": "saealib.comparators",
     "FixedSchedule": "saealib.controllers",
     "GaussianKernel": "saealib.surrogate.rbf_kernels",
     "GenCtrlSwitcher": "saealib.surrogate",
     "GlobalSurrogateManager": "saealib.surrogate",
-    "GradientRepairHandler": "saealib.problem",
     "HUMAN": "saealib._observations",
     "HeldOutAccuracyEvaluator": "saealib.surrogate",
     "HypervolumeComparator": "saealib.comparators",
@@ -561,6 +581,7 @@ _LAZY_EXPORTS: dict[str, str] = {
     "PairwiseComparisonSet": "saealib.surrogate",
     "PairwiseSurrogateManager": "saealib.surrogate",
     "ParEGOAcquisition": "saealib.acquisition",
+    "Penalty": "saealib.comparators",
     "ParetoComparator": "saealib.comparators",
     "ParetoDominator": "saealib.comparators",
     "ParetoMixin": "saealib.population",
@@ -606,6 +627,7 @@ _LAZY_EXPORTS: dict[str, str] = {
     "SpearmanCorrelation": "saealib.surrogate",
     "StagedColumns": "saealib.execution.transition",
     "StagnationController": "saealib.controllers",
+    "StochasticRanking": "saealib.comparators",
     "StrategySwitcher": "saealib.surrogate",
     "SurrogateAccuracy": "saealib.surrogate",
     "SurrogateAccuracyMetric": "saealib.surrogate",

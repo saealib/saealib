@@ -6,7 +6,7 @@ import copy
 import pickle
 import threading
 from contextlib import closing
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 import pytest
@@ -18,15 +18,12 @@ from test_genome_ga_pso_runtime import _genome_algorithm
 
 from saealib import (
     EqualityConstraint,
-    InequalityConstraint,
     Problem,
     ProblemView,
     RandomInitializer,
     SerialEvaluator,
-    StaticToleranceHandler,
     max_gen,
 )
-from saealib.component import runtime_parameters
 from saealib.exceptions import ConfigurationError
 from saealib.execution._driver import _Runtime
 from saealib.execution.driving import (
@@ -35,7 +32,6 @@ from saealib.execution.driving import (
 )
 from saealib.execution.islands import Islands
 from saealib.initializers import GenomeInitializer
-from saealib.problem.constraint import ConstraintHandler, sum_violation
 from saealib.space import PermutationSpace
 from saealib.strategies import OptimizationStrategy
 from saealib.strategies.direct import DirectStrategy
@@ -86,37 +82,6 @@ class _SlottedProblem(Problem):
     __slots__ = ("count", "tag")
     count: int
     tag: str
-
-
-class _LambdaHandler(ConstraintHandler):
-    def __init__(self, fn: Any) -> None:
-        self.fn = fn
-
-    def compute_cv(self, constraints: Any, x: Any, g: Any) -> float:
-        del constraints, x, g
-        return float(self.fn())
-
-
-@runtime_parameters("scale")
-class _WeightedHandler(ConstraintHandler):
-    def __init__(self, scale: float = 1.0) -> None:
-        self.scale = scale
-
-    def compute_cv(self, constraints: Any, x: Any, g: Any) -> float:
-        return self.scale * sum_violation(constraints, x, g)
-
-
-class _DuckHandler:
-    def __init__(self, scale: float) -> None:
-        self.scale = scale
-
-    def compute_cv(self, constraints: Any, x: Any, g: Any) -> float:
-        del constraints, x, g
-        return 0.0
-
-    def augment_objective(self, f: Any, constraints: Any, x: Any, g: Any) -> Any:
-        del constraints, x, g
-        return f
 
 
 class _ArrayEqualityCallable:
@@ -478,7 +443,6 @@ def test_separately_built_problems_with_same_function_migrate_and_take_rows() ->
 
     problem = Problem(_sphere, 2, 1, np.array([-1.0]), [-5.0, -5.0], [5.0, 5.0])
     other = problem.derive(hard_max_fe=1)
-    other.handler = StaticToleranceHandler()
     inner = _template(1, 1)
     added: list[int] = []
 
@@ -500,8 +464,7 @@ def test_separately_built_problems_with_same_function_migrate_and_take_rows() ->
         runtime.close()
 
 
-def test_take_refuses_rows_with_another_cv_aggregator_with_position() -> None:
-    constraint = InequalityConstraint(lambda x: 1.0)
+def test_take_refuses_rows_with_different_constraint_tolerance() -> None:
     problem = Problem(
         _sphere,
         2,
@@ -509,64 +472,16 @@ def test_take_refuses_rows_with_another_cv_aggregator_with_position() -> None:
         np.array([-1.0]),
         [-5.0, -5.0],
         [5.0, 5.0],
-        constraints=[constraint],
+        constraints=[EqualityConstraint(lambda x: float(x[0]), tolerance=1e-4)],
     )
     other = problem.derive(hard_max_fe=1)
-    other.cv_aggregator = lambda constraints, x, g: 0.0
+    other.constraints = [EqualityConstraint(lambda x: float(x[0]), tolerance=1e-1)]
     inner = _template(1, 1)
     errors: list[ConfigurationError] = []
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
-            result = strategy.solve(strategy.inner, key="cv", problem=other)
-            trial = require(runtime.optimization._trial)
-            before = len(trial.archive)
-            with pytest.raises(ConfigurationError) as info:
-                strategy.take(result)
-            errors.append(info.value)
-            assert len(trial.archive) == before
-
-    runtime, _, _, _ = _run(
-        action, problem, attrs={"inner": inner}, generations=1, seed=1
-    )
-    try:
-        _drive(runtime)
-        assert len(errors) == 1
-        assert errors[0].code == "take_problem"
-        assert "strategy" in str(errors[0])
-    finally:
-        runtime.close()
-
-
-@pytest.mark.parametrize("difference", ["handler", "constraint_tolerance"])
-def test_take_refuses_rows_with_different_handler_or_constraint_tolerance(
-    difference: str,
-) -> None:
-    constraints: list[InequalityConstraint] = (
-        [EqualityConstraint(lambda x: float(x[0]), tolerance=1e-4)]
-        if difference == "constraint_tolerance"
-        else []
-    )
-    problem = Problem(
-        _sphere,
-        2,
-        1,
-        np.array([-1.0]),
-        [-5.0, -5.0],
-        [5.0, 5.0],
-        constraints=constraints,
-    )
-    other = problem.derive(hard_max_fe=1)
-    if difference == "handler":
-        other.handler = StaticToleranceHandler(eps_cv=0.5)
-    else:
-        other.constraints = [EqualityConstraint(lambda x: float(x[0]), tolerance=1e-1)]
-    inner = _template(1, 1)
-    errors: list[ConfigurationError] = []
-
-    def action(strategy: Caller, progress: Any) -> None:
-        if progress.step == 1:
-            result = strategy.solve(strategy.inner, key=difference, problem=other)
+            result = strategy.solve(strategy.inner, key="tolerance", problem=other)
             with pytest.raises(ConfigurationError) as info:
                 strategy.take(result)
             errors.append(info.value)
@@ -593,7 +508,6 @@ def test_take_refuses_rows_with_different_space_representation() -> None:
         np.array([-1.0]),
         space=PermutationSpace(3),
         source=problem,
-        handler=problem.handler,
         hard_max_fe=1,
     )
     inner = Optimizer(
@@ -620,104 +534,6 @@ def test_take_refuses_rows_with_different_space_representation() -> None:
         assert errors[0].code == "take_problem"
     finally:
         runtime.close()
-
-
-def _take_with_handler(
-    parent: Problem,
-    handler: Any,
-    *,
-    hard_max_fe: int = 1,
-) -> tuple[list[ConfigurationError], list[int]]:
-    other = parent.derive(hard_max_fe=hard_max_fe)
-    other.handler = handler
-    inner = _template(1, 1)
-    errors: list[ConfigurationError] = []
-    added: list[int] = []
-
-    def action(strategy: Caller, progress: Any) -> None:
-        if progress.step == 1:
-            result = strategy.solve(strategy.inner, key="handler", problem=other)
-            trial = require(runtime.optimization._trial)
-            before = len(trial.archive)
-            try:
-                strategy.take(result)
-            except ConfigurationError as error:
-                errors.append(error)
-            added.append(len(trial.archive) - before)
-
-    runtime, _, _, _ = _run(
-        action, parent, attrs={"inner": inner}, generations=1, seed=1
-    )
-    try:
-        _drive(runtime)
-    finally:
-        runtime.close()
-    return errors, added
-
-
-def test_two_handlers_built_with_different_lambdas_are_refused() -> None:
-    problem = Problem(
-        _sphere,
-        2,
-        1,
-        np.array([-1.0]),
-        [-5.0, -5.0],
-        [5.0, 5.0],
-        handler=_LambdaHandler(lambda: 0.0),
-    )
-    errors, added = _take_with_handler(problem, _LambdaHandler(lambda: 99.0))
-    assert len(errors) == 1
-    assert errors[0].code == "take_problem"
-    assert added == [0]
-
-
-def test_a_handler_whose_declared_parameter_changed_is_refused() -> None:
-    original = _WeightedHandler(1.0)
-    same = _WeightedHandler(1.0)
-    changed = _WeightedHandler(1.0)
-    changed.set_params(scale=2.0)
-    problem = Problem(
-        _sphere,
-        2,
-        1,
-        np.array([-1.0]),
-        [-5.0, -5.0],
-        [5.0, 5.0],
-        handler=original,
-    )
-
-    errors_same, added_same = _take_with_handler(problem, same)
-    errors_changed, added_changed = _take_with_handler(problem, changed)
-
-    assert errors_same == []
-    assert added_same == [1]
-    assert len(errors_changed) == 1
-    assert errors_changed[0].code == "take_problem"
-    assert added_changed == [0]
-
-
-def test_a_duck_typed_handler_is_compared_only_by_identity() -> None:
-    first = _DuckHandler(1.0)
-    second = _DuckHandler(1.0)
-    problem = Problem(
-        _sphere,
-        2,
-        1,
-        np.array([-1.0]),
-        [-5.0, -5.0],
-        [5.0, 5.0],
-        # Problem compares a duck-typed handler by identity; annotation is nominal.
-        handler=cast(ConstraintHandler, first),
-    )
-
-    errors_same, added_same = _take_with_handler(problem, first)
-    errors_other, added_other = _take_with_handler(problem, second)
-
-    assert errors_same == []
-    assert added_same == [1]
-    assert len(errors_other) == 1
-    assert errors_other[0].code == "take_problem"
-    assert added_other == [0]
 
 
 def test_equal_returning_an_array_counts_as_not_equal() -> None:
@@ -755,26 +571,40 @@ def test_equal_returning_an_array_counts_as_not_equal() -> None:
         runtime.close()
 
 
-def test_islands_refuse_rows_when_cv_aggregators_differ() -> None:
-    problem = Problem(_sphere, 2, 1, np.array([-1.0]), [-5.0, -5.0], [5.0, 5.0])
-    left_problem = problem.derive()
-    right_problem = problem.derive()
-    right_problem.cv_aggregator = lambda constraints, x, g: 0.0
+def test_islands_with_different_violation_aggregators_migrate_raw_rows() -> None:
+    from saealib import ViolationAggregator
+    from saealib.problem.constraint import InequalityConstraint
 
-    def island(explicit: Problem) -> Optimizer:
+    constraint = InequalityConstraint(lambda x: float(np.sum(x) - 0.5))
+    problem = Problem(
+        _sphere,
+        2,
+        1,
+        np.array([-1.0]),
+        [-5.0, -5.0],
+        [5.0, 5.0],
+        constraints=[constraint],
+    )
+
+    class Doubled(ViolationAggregator):
+        def aggregate(self, violations, x, g):
+            del x, g
+            return 2.0 * np.sum(violations, axis=1)
+
+    def island(explicit: Problem, aggregator: Any) -> Optimizer:
         return Optimizer(
             strategy=Strategy(n=1),
             initializer=RandomInitializer(1, 1),
             termination=max_gen(1),
             problem=explicit,
+            violation_aggregator=aggregator,
         )
 
     root = Islands(
-        [island(left_problem), island(right_problem)],
+        [island(problem.derive(), None), island(problem.derive(), Doubled())],
         topology="ring",
         migration_interval=1,
     )
-    with pytest.raises(ConfigurationError) as info:
-        _Runtime(root, problem, SerialEvaluator(), seed=1)
-    assert info.value.diagnostics[0].code == "island_problem_mismatch"
-    assert str(info.value.diagnostics[0].path) == "islands[1]"
+    with closing(_Runtime(root, problem, SerialEvaluator(), seed=1)) as runtime:
+        runtime.run()
+        assert root.migration_events

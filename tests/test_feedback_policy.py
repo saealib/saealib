@@ -130,7 +130,7 @@ def test_j6_total_tie_break_uses_batch_index_ascending():
 def test_j6_true_source_precedes_surrogate():
     state = _state()
     evaluation = EvaluationResult(
-        np.array([[4.0]]), np.empty((1, 0)), np.zeros(1), candidate_ids=np.array([10])
+        np.array([[4.0]]), np.empty((1, 0)), candidate_ids=np.array([10])
     )
     result = MixedFeedback().build(
         state.offspring,
@@ -147,7 +147,7 @@ def test_j6_materialize_preserves_unsorted_candidate_order():
     state = _state()
     candidates = state.offspring.extract(np.array([1, 0], dtype=np.intp))
     evaluation = EvaluationResult(
-        np.array([[4.0]]), np.empty((1, 0)), np.zeros(1), candidate_ids=np.array([10])
+        np.array([[4.0]]), np.empty((1, 0)), candidate_ids=np.array([10])
     )
     result = MixedFeedback().build(
         candidates,
@@ -221,7 +221,7 @@ def test_j6_materializes_f_g_cv_from_observation_batch():
 def test_j6_existing_builders_keep_visible_behavior():
     state = _state()
     evaluation = EvaluationResult(
-        np.array([[4.0]]), np.empty((1, 0)), np.zeros(1), candidate_ids=np.array([10])
+        np.array([[4.0]]), np.empty((1, 0)), candidate_ids=np.array([10])
     )
     result = TrueOnlyFeedback().build(
         state.offspring, None, evaluation, [], **_feedback_arguments(state)

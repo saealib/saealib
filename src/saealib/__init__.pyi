@@ -36,6 +36,8 @@ __all__ = [
     "ArchiveObjectiveSet",
     "AsyncEvaluator",
     "BatchExpectedImprovement",
+    "BoundReflect",
+    "BoundReinit",
     "CORSDistance",
     "CallbackManager",
     "CategoricalVariable",
@@ -50,8 +52,8 @@ __all__ = [
     "ConfigurationChange",
     "ConfigurationCommittedEvent",
     "ConfigurationError",
-    "ConstraintHandler",
     "ConstraintObjectiveSet",
+    "ConstraintRule",
     "ContinuousVariable",
     "Controller",
     "Crossover",
@@ -70,7 +72,6 @@ __all__ = [
     "Dominator",
     "DuplicateElimination",
     "EHVIAcquisition",
-    "EpsilonConstraintHandler",
     "EpsilonDominanceComparator",
     "EpsilonDominator",
     "EpsilonSchedule",
@@ -97,6 +98,7 @@ __all__ = [
     "Event",
     "ExpectedImprovement",
     "FeasibilityClassificationSet",
+    "FeasibilityFirst",
     "FeedbackBuilder",
     "FeedbackResult",
     "FidelityEvaluation",
@@ -110,7 +112,7 @@ __all__ = [
     "GenomeGA",
     "GenomeInitializer",
     "GlobalSurrogateManager",
-    "GradientRepairHandler",
+    "GradientRepair",
     "HeldOutAccuracyEvaluator",
     "HypervolumeComparator",
     "Individual",
@@ -164,6 +166,7 @@ __all__ = [
     "ParetoComparator",
     "ParetoDominator",
     "ParetoMixin",
+    "Penalty",
     "PendingEvaluation",
     "PerObjectiveSurrogate",
     "PointwiseAcquisition",
@@ -199,6 +202,7 @@ __all__ = [
     "ReferencePointComparisonSet",
     "RegressionSurrogate",
     "RejectedChange",
+    "Repair",
     "RepeatedEvaluation",
     "ReplaceComponent",
     "ReplaceInPopulation",
@@ -233,8 +237,8 @@ __all__ = [
     "SpearmanCorrelation",
     "StagedColumns",
     "StagnationController",
-    "StaticToleranceHandler",
     "SteadyStateStrategy",
+    "StochasticRanking",
     "StrategySwitcher",
     "Surrogate",
     "SurrogateAccuracy",
@@ -262,6 +266,7 @@ __all__ = [
     "TruncationSelection",
     "ValidationError",
     "Variable",
+    "ViolationAggregator",
     "WeightedSumComparator",
     "WeightedSumDecomposition",
     "WinRateAcquisition",
@@ -314,6 +319,7 @@ __all__ = [
     "registry",
     "repair",
     "repair_clipping",
+    "runtime_parameters",
     "save_preset",
     "selection",
     "space",
@@ -614,6 +620,9 @@ from saealib.comparators import (
     Comparator as Comparator,
 )
 from saealib.comparators import (
+    ConstraintRule as ConstraintRule,
+)
+from saealib.comparators import (
     Dominator as Dominator,
 )
 from saealib.comparators import (
@@ -621,6 +630,9 @@ from saealib.comparators import (
 )
 from saealib.comparators import (
     EpsilonDominator as EpsilonDominator,
+)
+from saealib.comparators import (
+    FeasibilityFirst as FeasibilityFirst,
 )
 from saealib.comparators import (
     HypervolumeComparator as HypervolumeComparator,
@@ -641,6 +653,9 @@ from saealib.comparators import (
     ParetoDominator as ParetoDominator,
 )
 from saealib.comparators import (
+    Penalty as Penalty,
+)
+from saealib.comparators import (
     RNSGA2Comparator as RNSGA2Comparator,
 )
 from saealib.comparators import (
@@ -648,6 +663,9 @@ from saealib.comparators import (
 )
 from saealib.comparators import (
     SPEA2Comparator as SPEA2Comparator,
+)
+from saealib.comparators import (
+    StochasticRanking as StochasticRanking,
 )
 from saealib.comparators import (
     WeightedSumComparator as WeightedSumComparator,
@@ -667,6 +685,7 @@ from saealib.comparators import (
 from saealib.comparators import (
     spea2_fitness as spea2_fitness,
 )
+from saealib.component import runtime_parameters as runtime_parameters
 from saealib.component.boundary import RoleCallEvent as RoleCallEvent
 from saealib.controllers import (
     Controller as Controller,
@@ -991,16 +1010,7 @@ from saealib.population import (
     PopulationAttribute as PopulationAttribute,
 )
 from saealib.problem import (
-    ConstraintHandler as ConstraintHandler,
-)
-from saealib.problem import (
-    EpsilonConstraintHandler as EpsilonConstraintHandler,
-)
-from saealib.problem import (
     EqualityConstraint as EqualityConstraint,
-)
-from saealib.problem import (
-    GradientRepairHandler as GradientRepairHandler,
 )
 from saealib.problem import (
     InequalityConstraint as InequalityConstraint,
@@ -1015,7 +1025,7 @@ from saealib.problem import (
     PymooProblem as PymooProblem,
 )
 from saealib.problem import (
-    StaticToleranceHandler as StaticToleranceHandler,
+    ViolationAggregator as ViolationAggregator,
 )
 from saealib.problem import (
     exponential_epsilon_schedule as exponential_epsilon_schedule,
@@ -1024,6 +1034,10 @@ from saealib.problem import (
     linear_epsilon_schedule as linear_epsilon_schedule,
 )
 from saealib.registry import register as register
+from saealib.repair import BoundReflect as BoundReflect
+from saealib.repair import BoundReinit as BoundReinit
+from saealib.repair import GradientRepair as GradientRepair
+from saealib.repair import Repair as Repair
 from saealib.repair import repair_clipping as repair_clipping
 from saealib.result import Result as Result
 from saealib.selection import (

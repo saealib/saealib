@@ -12,6 +12,7 @@ from test_driver import ScriptedEvaluator
 
 import saealib.initializers.initializer as initializer_module
 from saealib.comparators import (
+    FeasibilityFirst,
     NSGA3Comparator,
     SingleObjectiveComparator,
     SPEA2Comparator,
@@ -110,6 +111,24 @@ def _attributes(problem: Problem) -> list[PopulationAttribute]:
 def _ids_of(collection: Any) -> list[int]:
     size = len(collection)
     return np.asarray(collection.get_array("id")[:size]).tolist()
+
+
+def _compare_pair(component, fa, fb, cv_a=0.0, cv_b=0.0):
+    attrs = [
+        PopulationAttribute("f", float, (len(fa),), default=np.nan),
+        PopulationAttribute("g", float, (0,), default=0.0),
+        PopulationAttribute("cv", float, (), default=0.0),
+    ]
+    pop = Population(attrs, 2)
+    pop._extend_internal(
+        {
+            "f": np.asarray([fa, fb], dtype=float),
+            "g": np.zeros((2, 0)),
+            "cv": np.array([cv_a, cv_b], dtype=float),
+        },
+        preserve_ids=True,
+    )
+    return component.compare_population(pop, 0, 1)
 
 
 class RecordingStrategy(OptimizationStrategy):
@@ -223,7 +242,6 @@ class NanViolationEvaluator(ScriptedEvaluator):
         replacement = EvaluationResult(
             result.f,
             result.g,
-            np.full(len(result.cv), np.nan),
             candidate_ids=result.candidate_ids,
         )
         return replacement
@@ -237,7 +255,6 @@ class NanObjectiveEvaluator(ScriptedEvaluator):
         replacement = EvaluationResult(
             np.full_like(result.f, np.nan),
             result.g,
-            result.cv,
             candidate_ids=result.candidate_ids,
         )
         return replacement
@@ -606,11 +623,9 @@ def _assert_step_zero_refused(
 @pytest.mark.parametrize(
     ("n_obj", "evaluator_class"),
     [
-        (1, NanViolationEvaluator),
-        (2, NanViolationEvaluator),
         (1, NanObjectiveEvaluator),
     ],
-    ids=["violation-single", "violation-multi", "objective-single"],
+    ids=["objective-single"],
 )
 def test_a_nan_evaluation_delivery_is_refused_at_step_zero(
     n_obj: int, evaluator_class: type
@@ -624,7 +639,7 @@ def test_a_nan_evaluation_delivery_is_refused_at_step_zero(
     try:
         _assert_step_zero_refused(
             runtime,
-            r"NaN in (objective|constraint violation)",
+            r"NaN in objective",
             2,
             error_type=ValueError,
         )
@@ -785,7 +800,7 @@ def test_a_tolerance_change_before_step_zero_flips_the_adopted_order() -> None:
     )
     runtime = _runtime_configured(root, _minimize(), ScriptedEvaluator(), seed=91)
     try:
-        position = Position.parse("comparator")
+        position = Position.parse("comparator.constraint_rule")
         runtime.request(SetParameter(position, "eps_cv", 2.0))
         assert runtime.step() is StepStatus.ADVANCED
         adopted = runtime.optimization.published.population
@@ -793,7 +808,7 @@ def test_a_tolerance_change_before_step_zero_flips_the_adopted_order() -> None:
         assert adopted.get_array("f")[:2].tolist() == [[1.0], [2.0]]
         component = root.comparator
         assert component is not None
-        assert component.eps_cv == 2.0
+        assert component.constraint_rule.eps_cv == 2.0
         assert component.eps_obj == comparator.eps_obj
     finally:
         runtime.close()
@@ -815,16 +830,16 @@ def test_a_one_sided_tolerance_write_keeps_the_other_tolerance() -> None:
         assert component.rank_population(population).tolist() == [1, 0]
         component.set_params(eps_obj=0.5)
         assert component.eps_obj == 0.5
-        assert component.eps_cv == 0.0
-        assert component.compare(np.array([1.0]), 0.0, np.array([1.4]), 0.0) == 0
-        component.set_params(eps_cv=2.0)
-        assert component.eps_cv == 2.0
+        assert component.constraint_rule.eps_cv == 0.0
+        assert _compare_pair(component, np.array([1.0]), np.array([1.4])) == 0
+        component.constraint_rule.set_params(eps_cv=2.0)
+        assert component.constraint_rule.eps_cv == 2.0
         assert component.eps_obj == 0.5
-        assert component.compare(np.array([1.0]), 0.0, np.array([1.4]), 0.0) == 0
-        assert component.compare(np.array([1.0]), 0.0, np.array([0.6]), 0.0) == 0
+        assert _compare_pair(component, np.array([1.0]), np.array([1.4])) == 0
+        assert _compare_pair(component, np.array([1.0]), np.array([0.6])) == 0
         component.set_params(eps_obj=1e-6)
-        assert component.compare(np.array([1.0]), 0.0, np.array([1.4]), 0.0) == -1
-        assert component.compare(np.array([1.0]), 0.0, np.array([0.6]), 0.0) == 1
+        assert _compare_pair(component, np.array([1.0]), np.array([1.4])) == -1
+        assert _compare_pair(component, np.array([1.0]), np.array([0.6])) == 1
         assert component.rank_population(population).tolist() == [0, 1]
     finally:
         store.close()
@@ -853,13 +868,11 @@ def test_a_nsga3_ranking_reuses_its_cache_and_follows_a_tolerance_change() -> No
         )
         assert component.rank_population(population).tolist() == [1, 2, 3, 0]
         keys = list(population._cache)
-        assert len(keys) == 1
         assert component.rank_population(population).tolist() == [1, 2, 3, 0]
         assert list(population._cache) == keys
-        component.set_params(eps_cv=1.0)
+        component.constraint_rule.set_params(eps_cv=1.0)
         assert component.rank_population(population).tolist() == [0, 1, 2, 3]
-        assert len(population._cache) == 2
-        assert list(population._cache) != keys
+        assert set(population._cache) != set(keys)
     finally:
         store.close()
 
@@ -879,22 +892,25 @@ def test_a_ranking_uses_the_comparators_own_rank_population() -> None:
 
 
 @pytest.mark.parametrize("maximization", [False, True], ids=["minimize", "maximize"])
-def test_the_default_comparator_uses_the_problem_tolerances(maximization: bool) -> None:
+def test_the_comparator_uses_its_configured_tolerances(maximization: bool) -> None:
     problem = _maximize() if maximization else _minimize()
-    problem.eps_cv = 0.5
-    problem.eps_obj = 0.25
+    comparator = SingleObjectiveComparator(
+        direction=1.0 if maximization else -1.0,
+        eps_obj=0.25,
+        constraint_rule=FeasibilityFirst(eps_cv=0.5),
+    )
     rows = [
         {"x": [0.0, 0.0], "f": [1.0], "cv": 0.25},
         {"x": [1.0, 1.0], "f": [2.0], "cv": 0.0},
     ]
-    _, runtime = _run(PreparedRows(rows), problem)
+    _, runtime = _run(PreparedRows(rows), problem, comparator=comparator)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         component = runtime.optimization.root.comparator
-        assert component.eps_cv == 0.5
+        assert component.constraint_rule.eps_cv == 0.5
         assert component.eps_obj == 0.25
-        assert component.compare(np.array([1.0]), 0.0, np.array([1.2]), 0.0) == 0
-        assert component.compare(np.array([1.0]), 0.0, np.array([1.3]), 0.0) == (
+        assert _compare_pair(component, np.array([1.0]), np.array([1.2])) == 0
+        assert _compare_pair(component, np.array([1.0]), np.array([1.3])) == (
             1 if maximization else -1
         )
         adopted = runtime.optimization.published.population.get_array("f")[:2].tolist()
@@ -925,12 +941,12 @@ def test_a_nsga3_ranking_keys_its_order_by_the_generator_of_its_position() -> No
         population = Population(_attributes(problem), 4, space=problem.space)
         population.extend({"f": np.array([[0.0, 1.0], [1.0, 0.0]]), "cv": np.zeros(2)})
         first_order = first.rank_population(population)
-        assert len(population._cache) == 1
+        first_keys = set(population._cache)
         advanced = first_rng.bit_generator.state["state"]["state"]
         assert first.rank_population(population).tolist() == first_order.tolist()
         assert first_rng.bit_generator.state["state"]["state"] == advanced
         second.rank_population(population)
-        assert len(population._cache) == 2
+        assert len(set(population._cache) - first_keys) > 0
         assert public._rng is None
         assert (
             second_rng.bit_generator.state["state"]["state"]
@@ -964,7 +980,6 @@ class TradeoffEvaluator(ScriptedEvaluator):
         return EvaluationResult(
             np.column_stack((rows, 5.0 - rows)),
             result.g,
-            np.zeros(len(ids)),
             candidate_ids=result.candidate_ids,
         )
 
@@ -1097,9 +1112,9 @@ def test_an_explicit_comparator_enters_the_run_as_its_own_copy(
         assert settings is not comparator
         assert settings.direction.tolist() == [1.0 if direction is not None else -1.0]
         comparator.direction = np.array([-1.0])
-        comparator.eps_cv = 9.0
+        comparator.constraint_rule.eps_cv = 9.0
         assert settings.direction.tolist() == [1.0 if direction is not None else -1.0]
-        assert component.eps_cv == 0.0
+        assert component.constraint_rule.eps_cv == 0.0
         assert comparator.direction.tolist() == [-1.0]
         assert runtime.step() is StepStatus.ADVANCED
         assert (

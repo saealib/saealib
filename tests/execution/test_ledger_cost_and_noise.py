@@ -57,7 +57,6 @@ def _values_block(
     result = EvaluationResult(
         values,
         np.zeros((len(candidate_ids), problem.n_constraints), dtype=np.float64),
-        np.zeros(len(candidate_ids), dtype=np.float64),
         candidate_ids=candidate_ids,
         cost=None if cost is None else np.asarray(cost, dtype=np.float64),
         noise=None if noise is None else np.asarray(noise, dtype=np.float64),
@@ -228,7 +227,6 @@ def test_a_retry_carries_the_measurement_of_the_rows_it_confirms() -> None:
             return EvaluationResult(
                 result.f,
                 result.g,
-                result.cv,
                 candidate_ids=result.candidate_ids,
                 cost=np.linspace(0.5, 1.5, count),
                 noise=np.asarray(ids, dtype=np.float64).reshape(-1, problem.n_obj),
@@ -397,7 +395,6 @@ def test_a_promoted_request_reports_cost_and_noise_for_both_fidelities() -> None
             return EvaluationResult(
                 result.f,
                 result.g,
-                result.cv,
                 candidate_ids=result.candidate_ids,
                 cost=np.full(len(ids), fidelity + 0.5),
                 noise=np.asarray(ids, dtype=np.float64).reshape(-1, problem.n_obj),

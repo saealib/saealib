@@ -128,8 +128,9 @@ def _error_from_metric(value: float, metric: str) -> float:
 class EpsilonSchedule(Controller):
     """Write the comparator's constraint relaxation from a generation schedule.
 
-    The controller returns ``SetParameter("comparator", "eps_cv", schedule(gen))``
-    at every commit point, where ``gen`` is the generation in the observation
+    The controller returns
+    ``SetParameter("comparator.constraint_rule", "eps_cv", schedule(gen))`` at
+    every commit point, where ``gen`` is the generation in the observation
     published before the step, so the selection of a step uses ``schedule(gen)``.
     A generation-based strategy advances ``gen`` by more than one per step, and
     the schedule follows that counter.
@@ -145,9 +146,9 @@ class EpsilonSchedule(Controller):
     plan nor the binding version, and a pending asynchronous evaluation does
     not delay it.
 
-    This controller moves the search-side relaxation of the bound comparator
-    only.  The problem's constraint handler and the Pareto archive keep their
-    own thresholds.
+    This controller moves the search-side relaxation of the comparator's
+    constraint rule only; the rule must declare ``eps_cv``.  The problem's
+    constraint definitions and the Pareto archive keep their own thresholds.
     """
 
     def __init__(self, schedule: Callable[[int], float]) -> None:
@@ -161,7 +162,7 @@ class EpsilonSchedule(Controller):
         """Return the relaxation the step starts with."""
         return (
             SetParameter(
-                position="comparator",
+                position="comparator.constraint_rule",
                 name="eps_cv",
                 value=float(self.schedule(state.gen)),
             ),

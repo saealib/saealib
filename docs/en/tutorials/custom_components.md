@@ -28,6 +28,8 @@ When you need new search, prediction, evaluation, or generation logic, choose th
 | Predicted values to candidate scores | `AcquisitionFunction` | `prepare()` and `evaluate()`, or `PointwiseAcquisition.compute_reference()` and `score()` |
 | Prediction model | `Surrogate` | `fit()` and `predict()` returning `SurrogatePrediction` |
 | Evaluation backend | `Evaluator` | `evaluate_batch(x, problem) -> EvaluationResult` |
+| Violation aggregation into `cv` | `ViolationAggregator` | `aggregate(violations, x, g)` |
+| Candidate repair before bounds clipping and rounding | `Repair` | `repair(x, *, constraints, lb, ub)` |
 | Step proposal and result application | `OptimizationStrategy` | `propose()` returning `Proposal`, `apply_results()` updating the working population |
 | Initial candidates of step 0 | `Initializer` | `initial_candidates(population, archive, *, progress, limit) -> Population` |
 | A runtime decision rule | `Controller` | `decide(observation)` returning `SetParameter` / `ReplaceComponent` commands |
@@ -64,17 +66,17 @@ class BatchSphereEvaluator(Evaluator):
         return EvaluationResult(
             f=values[:, None],
             g=np.empty((len(x), 0)),
-            cv=np.zeros(len(x)),
         )
 ```
 
 Pass a custom Evaluator to `Optimizer.create_runtime(evaluator=...)`.
+`EvaluationResult` carries raw `f` and `g` only; it has no `cv` field, because the runtime derives `cv` with the optimizer's violation aggregator.
 `EvaluationResult` validates the number of rows and the array shapes.
 For non-vector Genomes, define the payload passed to the evaluation function with `EvaluationAdapter`.
 
 ## Register or compose the component
 
-Pass a component instance directly to the `Optimizer` constructor (`algorithm=`, `surrogate=`, `acquisition=`, `initializer=`, `strategy=`, `termination=`, `comparator=`) or to `create_runtime(evaluator=...)`.
+Pass a component instance directly to the `Optimizer` constructor (`algorithm=`, `surrogate=`, `acquisition=`, `initializer=`, `strategy=`, `termination=`, `comparator=`, `repair=`, `violation_aggregator=`) or to `create_runtime(evaluator=...)`.
 Add `@register()` and register the class with the Registry only when a configuration file or preset constructs it by name.
 
 ```python
@@ -233,9 +235,12 @@ When extending an existing role, define the component's responsibility and state
 | Operator | Crossover, mutation, parent selection, and survivor selection | Candidate arrays and RNG passed by the Algorithm |
 | `Surrogate` | Fit and predict with the prediction model | Training arrays from the Archive and `SurrogatePrediction` |
 | `OptimizationStrategy` | Proposal, evaluation plan, and result application | `Proposal` and `ProposalResults` with working collections |
-| `Evaluator` | Evaluate candidates | `EvaluationRequest` and `EvaluationResult` |
+| `Evaluator` | Evaluate candidates | `EvaluationRequest` and raw `EvaluationResult` (`f`, `g`) |
+| `Repair` | Repair one candidate before bounds clipping and rounding | One solution plus the problem's constraints and bounds |
+| `ViolationAggregator` | Derive one `cv` per row from constraint values | `(violations, x, g)` arrays for the rows |
 | `Initializer` | Propose step-0 rows | Candidate `Population` rows and `Progress` |
 
+A custom Algorithm, Evaluator, Repair, or violation aggregator never calls internal runtime helpers: the runtime calls them at the documented boundaries.
 Check the role and built-in implementation on the relevant concept page before implementing each component.
 `Algorithm.ask()`/`tell()`, `OptimizationStrategy.propose()`/`apply_results()`, and `Evaluator.evaluate_batch()` are different boundaries.
 

@@ -12,6 +12,8 @@ primary_layer: layer1
 .. autofunction:: saealib.maximize
 ```
 
+どちらの関数も`comparator=`、`repair=`、`violation_aggregator=`を受け取り、`Optimizer`へ渡します。
+
 ```{eval-rst}
 .. autosummary::
    :toctree: _autosummary

@@ -42,10 +42,10 @@ class Islands(Optimizer):
     generation per island in a round. Migration selects the best rows of a
     source by that island's comparator and overwrites the worst rows of a
     target by its own comparator, keeping the target rows' candidate IDs.
-    Values move only between islands whose problems produce the same evaluated
-    row values: the same objective function, evaluation adapter, constraints,
-    constraint aggregation and handler, direction, kind of space, number of
-    variables, and number of objectives. Bounds may differ when either problem
+    Values move only between islands whose problems produce the same raw
+    evaluated row values: the same objective function, evaluation adapter,
+    constraints, direction, kind of space, number of variables, and number of
+    objectives. Bounds may differ when either problem
     was derived with other bounds; a moved row may then lie outside the target
     island's range.
 
@@ -294,8 +294,8 @@ class Islands(Optimizer):
             message = (
                 f"migration edge ({source}, {target}) joins islands whose "
                 "problems differ in their objective function, evaluation "
-                "adapter, constraints, constraint aggregation, constraint "
-                "handler, direction, space, dimension, or number of objectives"
+                "adapter, constraints, direction, space, dimension, or number "
+                "of objectives"
             )
             diagnostics.append(
                 Diagnostic(

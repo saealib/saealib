@@ -302,6 +302,16 @@ class Optimizer(Component):
         the run's copy.  ``None`` chooses one from the problem's objective
         count, direction, and tolerances, and a run of another problem chooses
         again.
+    repair : Repair, sequence of Repair, or None, optional
+        Repair parts applied in order to each candidate, followed by clipping
+        to the bounds and rounding integer and categorical variables.  ``None``
+        applies the projection alone.
+    violation_aggregator : ViolationAggregator, callable, or None, optional
+        Aggregation of per-constraint violations into one value per row.  The
+        callable receives ``(violations, x, g)``: the non-negative per-constraint
+        violation matrix, the solutions of those rows as the population stores
+        them (the ``x`` column for vector genomes, the genome batch otherwise),
+        and the raw constraint values.  ``None`` uses the default sum.
 
     Attributes
     ----------
@@ -339,6 +349,8 @@ class Optimizer(Component):
         "initializer",
         "termination",
         "comparator",
+        "repair",
+        "violation_aggregator",
     )
     _parameter_replacement_advice: ClassVar[Mapping[str, str]] = {
         "termination": (
@@ -358,8 +370,28 @@ class Optimizer(Component):
         initializer: Any = _OMITTED,
         termination: Any = _OMITTED,
         comparator: Comparator | None = None,
+        repair: Any = None,
+        violation_aggregator: Any = None,
     ) -> None:
         from saealib.execution._bindings import _place_strategy_children
+        from saealib.problem.constraint import (
+            ViolationAggregator,
+            _FunctionViolationAggregator,
+        )
+        from saealib.repair import Repair
+        from saealib.repair.repair import _repair_parts
+
+        if repair is None:
+            repair_value = None
+        elif isinstance(repair, Repair):
+            repair_value = repair
+        elif isinstance(repair, (list, tuple)):
+            repair_value = _repair_parts(repair)
+        else:
+            raise ValidationError(
+                "repair must be a Repair component or a sequence of them, not "
+                f"{type(repair).__name__}"
+            )
 
         omitted: set[str] = set()
         if strategy is _OMITTED:
@@ -391,7 +423,20 @@ class Optimizer(Component):
         self.termination = _termination_slot_value(termination)
         self._omitted_components = omitted
         self._pending_strategy_children = pending_children
+        if violation_aggregator is None:
+            aggregator_value = None
+        elif isinstance(violation_aggregator, ViolationAggregator):
+            aggregator_value = violation_aggregator
+        elif callable(violation_aggregator):
+            aggregator_value = _FunctionViolationAggregator(violation_aggregator)
+        else:
+            raise ValidationError(
+                "violation_aggregator must be a ViolationAggregator or callable, "
+                f"not {type(violation_aggregator).__name__}"
+            )
         self.comparator: Any = comparator
+        self.repair: Any = repair_value
+        self.violation_aggregator: Any = aggregator_value
         self._requested_problem = problem
 
     @property
@@ -735,9 +780,29 @@ class Optimizer(Component):
         values = np.asarray(candidates.get_array("f")[: len(candidates)])
         unstored = np.isnan(values).any(axis=tuple(range(1, values.ndim)))
         plan = EvaluationPlan.of(ids[unstored]) if unstored.any() else EvaluationPlan()
+        stored_rows = np.flatnonzero(~unstored)
+        if (
+            len(stored_rows)
+            and "g" in candidates.schema
+            and "cv" in candidates.schema
+            and candidates.get_array("g").shape[1]
+        ):
+            from saealib.execution._derivation import aggregate_violations, collection_x
+
+            g_rows = candidates.get_array("g")[stored_rows]
+            x_rows = collection_x(candidates, stored_rows)
+            derived = aggregate_violations(
+                self.violation_aggregator,
+                self.problem.constraints,
+                g_rows,
+                x_rows,
+            )
+            cv_values = candidates.get_array("cv").copy()
+            cv_values[stored_rows] = derived
+            candidates.update_array("cv", cv_values)
         _intake(
             candidates,
-            np.flatnonzero(~unstored),
+            stored_rows,
             archive,
             pareto_archive,
             columns=(),

@@ -22,7 +22,6 @@ from _support.rng import restore_global_rngs as restore_global_rngs  # noqa: E40
 from deap import cma  # noqa: E402
 
 from saealib.algorithms import DeapGenerateUpdateAlgorithm  # noqa: E402
-from saealib.comparators import SingleObjectiveComparator  # noqa: E402
 from saealib.exceptions import ConfigurationError  # noqa: E402
 from saealib.population import (  # noqa: E402
     Archive,
@@ -46,7 +45,6 @@ def _problem(dim: int = 3) -> Problem:
         direction=np.array([-1.0]),
         lb=np.full(dim, -5.0).tolist(),
         ub=np.full(dim, 5.0).tolist(),
-        comparator=SingleObjectiveComparator(direction=-1.0),
     )
 
 

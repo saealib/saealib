@@ -2,27 +2,27 @@
 
 from __future__ import annotations
 
-import inspect
-
 import numpy as np
 import pytest
 
 from saealib import (
-    EpsilonConstraintHandler,
     EqualityConstraint,
     InequalityConstraint,
     Problem,
-    StaticToleranceHandler,
     linear_epsilon_schedule,
 )
-from saealib.comparators import NSGA2Comparator, SingleObjectiveComparator
+from saealib.comparators import (
+    NSGA2Comparator,
+    SingleObjectiveComparator,
+)
 from saealib.decomposition import (
     DecompositionComparator,
     TchebycheffDecomposition,
 )
 from saealib.evaluators import SerialEvaluator
+from saealib.execution._derivation import aggregate_violations, violation_amounts
 from saealib.population import ParetoArchive, PopulationAttribute
-from saealib.problem import PymooProblem, sum_violation
+from saealib.problem import PymooProblem
 from saealib.problem.constraint import _feasible_mask
 
 _DIM = 2
@@ -38,7 +38,6 @@ def _constraints() -> list[InequalityConstraint]:
 def _problem(
     constraints: list[InequalityConstraint] | None = None,
     *,
-    cv_aggregator=None,
     n_obj: int = 1,
 ) -> Problem:
     return Problem(
@@ -49,7 +48,6 @@ def _problem(
         lb=[-1.0, -1.0],
         ub=[1.0, 1.0],
         constraints=_constraints() if constraints is None else constraints,
-        cv_aggregator=cv_aggregator,
     )
 
 
@@ -69,48 +67,47 @@ def test_default_tolerances_follow_research_convention() -> None:
 
     assert inequality.threshold == pytest.approx(0.0)
     assert equality.tolerance == pytest.approx(1e-4)
-    assert inspect.signature(PymooProblem.__init__).parameters[
-        "eq_tolerance"
-    ].default == pytest.approx(1e-4)
+    defaults = PymooProblem.__init__.__kwdefaults__
+    assert defaults is not None
+    assert defaults["eq_tolerance"] == pytest.approx(1e-4)
 
 
-def test_default_aggregation_is_bit_identical_to_the_static_handler() -> None:
+def test_default_aggregation_sums_per_constraint_violations() -> None:
     problem = _problem()
-    handler = StaticToleranceHandler()
-    points = [
-        np.array([0.0, 0.0]),
-        np.array([0.1, 1e-4]),
-        np.array([-0.2, 9e-5]),
-        np.array([-0.3, 2e-4]),
-        np.array([5.0, -7.0]),
-    ]
-
+    points = np.array(
+        [
+            [0.0, 0.0],
+            [0.1, 1e-4],
+            [-0.2, 9e-5],
+            [-0.3, 2e-4],
+            [5.0, -7.0],
+        ]
+    )
     for point in points:
-        g, cv = problem.evaluate_constraints(point)
-        assert cv == handler.compute_cv(problem.constraints, point, g)
-        assert cv == sum_violation(problem.constraints, point, g)
-
-    explicit = _problem(cv_aggregator=sum_violation)
-    for point in points:
-        _, cv = explicit.evaluate_constraints(point)
-        assert cv == problem.evaluate_constraints(point)[1]
+        g = problem.evaluate_constraints(point)
+        violations = violation_amounts(problem.constraints, g[np.newaxis, :])
+        assert aggregate_violations(
+            None, problem.constraints, g[np.newaxis, :], point[np.newaxis, :]
+        )[0] == pytest.approx(np.sum(violations))
 
 
-def test_plain_function_aggregator_replaces_the_handler_aggregation() -> None:
-    def worst_violation(constraints, x, g) -> float:
-        return max(
-            (c.violation_from_value(float(gi)) for gi, c in zip(g, constraints)),
-            default=0.0,
-        )
+def test_plain_function_aggregator_uses_violations_x_and_raw_g() -> None:
+    def worst_violation(violations, x, g):
+        return np.max(violations, axis=1)
 
-    problem = _problem(cv_aggregator=worst_violation)
+    problem = _problem()
     point = np.array([0.3, 5e-4])
-
-    _, cv = problem.evaluate_constraints(point)
+    g = problem.evaluate_constraints(point)
+    cv = aggregate_violations(
+        worst_violation, problem.constraints, g[np.newaxis, :], point[np.newaxis, :]
+    )[0]
 
     assert cv == pytest.approx(0.3)
-    assert cv == worst_violation(problem.constraints, point, point)
-    assert cv != StaticToleranceHandler().compute_cv(problem.constraints, point, point)
+    assert cv != float(
+        aggregate_violations(
+            None, problem.constraints, g[np.newaxis, :], point[np.newaxis, :]
+        )[0]
+    )
 
 
 class _BatchProblem(Problem):
@@ -121,91 +118,58 @@ class _BatchProblem(Problem):
         return f, g
 
 
-def test_batch_evaluation_uses_the_configured_aggregator() -> None:
-    def doubled(constraints, x, g) -> float:
-        return 2.0 * sum_violation(constraints, x, g)
-
-    problems = [
-        _problem(cv_aggregator=doubled),
-        _problem(cv_aggregator=doubled),
-    ]
-    batch_points = np.array([[0.0, 0.0], [0.5, 1e-4], [0.5, 5e-4]])
-    problems[0] = _BatchProblem(
-        func=lambda x: np.sum(np.asarray(x, dtype=float) ** 2),
+def test_batch_evaluation_returns_raw_values_and_runtime_uses_aggregator() -> None:
+    problem = _BatchProblem(
+        func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
         dim=_DIM,
         n_obj=1,
         direction=np.array([-1.0]),
         lb=[-1.0, -1.0],
         ub=[1.0, 1.0],
         constraints=_constraints(),
-        cv_aggregator=doubled,
+    )
+    batch_points = np.array([[0.0, 0.0], [0.5, 1e-4], [0.5, 5e-4]])
+    result = SerialEvaluator().evaluate_batch(batch_points, problem)
+    assert not hasattr(result, "cv")
+    np.testing.assert_allclose(result.g, batch_points)
+    np.testing.assert_allclose(
+        aggregate_violations(
+            lambda v, x, g: 2.0 * np.sum(v, axis=1),
+            problem.constraints,
+            result.g,
+            batch_points,
+        ),
+        [0.0, 1.0, 1.0008],
     )
 
-    result = SerialEvaluator().evaluate_batch(batch_points, problems[0])
 
-    expected = [
-        doubled(problems[0].constraints, point, np.array([point[0], point[1]]))
-        for point in batch_points
-    ]
-    np.testing.assert_array_equal(result.cv, np.asarray(expected, dtype=float))
-
-
-_BOUNDARY_ROWS = np.array(
-    [
-        [0.0, 0.0],
-        [0.0, 1e-4],
-        [0.0, 1.0001e-4],
-        [-1e-12, 0.0],
-        [1e-12, 0.0],
-        [-0.5, -1e-4],
-    ]
-)
-_BOUNDARY_FEASIBLE = np.array([True, True, False, True, False, True])
-_BOUNDARY_F = np.array([[index] for index in range(len(_BOUNDARY_ROWS))], dtype=float)
-
-
-def test_epsilon_aggregation_keeps_its_formula_and_is_a_search_side_exception() -> None:
-    handler = EpsilonConstraintHandler(linear_epsilon_schedule(eps0=0.5, n_gen=4))
+def test_epsilon_formula_is_a_function_of_violations_x_and_raw_g() -> None:
     constraints = _constraints()
     point = np.array([0.3, 5e-5])
-    g = np.array([0.3, 5e-5])
 
-    cv = handler.compute_cv(constraints, point, g)
+    def epsilon_aggregate(violations, x, g):
+        del violations, x
+        total = np.zeros(len(g))
+        for row in range(len(g)):
+            value = 0.0
+            for column, constraint in enumerate(constraints):
+                raw = float(g[row, column])
+                if isinstance(constraint, EqualityConstraint):
+                    value += abs(raw)
+                else:
+                    value += max(0.0, raw - constraint.threshold) ** 2
+            total[row] = value
+        return total
 
+    cv = aggregate_violations(
+        epsilon_aggregate, constraints, point[np.newaxis, :], point[np.newaxis, :]
+    )[0]
     assert cv == pytest.approx(0.3**2 + 5e-5)
-    assert cv > 0.0
-    assert bool(_feasible_mask(constraints, g[np.newaxis, :])[0]) is False
+    g_rows = point[np.newaxis, :]
+    assert bool(_feasible_mask(constraints, g_rows)[0]) is False
     equality_feasible = np.array([-0.1, 5e-5])
     assert (
         bool(_feasible_mask(constraints, equality_feasible[np.newaxis, :])[0]) is True
-    )
-    assert handler.compute_cv(
-        constraints, equality_feasible, equality_feasible
-    ) == pytest.approx(abs(5e-5))
-
-
-def test_problem_eps_cv_is_deprecated_and_relaxes_search_only() -> None:
-    with pytest.warns(DeprecationWarning, match=r"Problem\(eps_cv=\.\.\.\)"):
-        problem = _problem()
-        deprecated = Problem(
-            func=problem.func,
-            dim=_DIM,
-            n_obj=1,
-            direction=problem.direction,
-            lb=[-1.0, -1.0],
-            ub=[1.0, 1.0],
-            eps_cv=1e-3,
-            constraints=_constraints(),
-        )
-
-    assert _problem().eps_cv == pytest.approx(0.0)
-    assert deprecated.eps_cv == pytest.approx(1e-3)
-    assert deprecated.handler.feasibility_threshold == pytest.approx(1e-3)
-    assert deprecated.comparator.eps_cv == pytest.approx(1e-3)
-
-    g_rows = np.array([[0.0, 5e-5]])
-    np.testing.assert_array_equal(
-        _feasible_mask(deprecated.constraints, g_rows), [True]
     )
 
 
@@ -213,16 +177,11 @@ def test_comparator_archive_and_decomposition_share_one_default() -> None:
     decomposition = TchebycheffDecomposition()
     archive = ParetoArchive(_attrs(), 4, direction=np.array([-1.0]))
 
-    assert SingleObjectiveComparator().eps_cv == pytest.approx(0.0)
-    assert NSGA2Comparator().eps_cv == pytest.approx(0.0)
+    assert SingleObjectiveComparator().constraint_rule.eps_cv == pytest.approx(0.0)
+    assert NSGA2Comparator().constraint_rule.eps_cv == pytest.approx(0.0)
     comparator = DecompositionComparator(decomposition, np.array([0.5, 0.5]))
-    assert comparator.eps_cv == pytest.approx(0.0)
+    assert comparator.constraint_rule.eps_cv == pytest.approx(0.0)
     assert archive.eps_cv == pytest.approx(0.0)
-    assert _problem().eps_cv == pytest.approx(0.0)
-    assert StaticToleranceHandler().feasibility_threshold == pytest.approx(0.0)
-
-
-_RELAXED_CV = (0.0534, 0.01, 0.5, 0.3677, 0.3827, 0.1312, 0.4369)
 
 
 def test_builtin_constraint_mask_matches_row_semantics_including_nan() -> None:
@@ -257,4 +216,26 @@ def test_mask_keeps_row_loop_for_constraint_with_custom_violation() -> None:
 
     np.testing.assert_array_equal(
         _feasible_mask(constraints, rows), [True, False, False, True]
+    )
+
+
+def test_schedule_helper_stays_public() -> None:
+    schedule = linear_epsilon_schedule(0.4, 4)
+    assert schedule(0) == pytest.approx(0.4)
+    assert schedule(4) == pytest.approx(0.0)
+
+
+def test_mask_counts_nan_and_negative_user_violation_as_infeasible() -> None:
+    class _Invalid(InequalityConstraint):
+        def violation_from_value(self, g: float) -> float:
+            if g > 1.0:
+                return float("nan")
+            if g > 0.0:
+                return -1.0
+            return 0.0
+
+    constraints = [_Invalid(lambda x: float(x[0]))]
+    rows = np.array([[2.0], [0.5], [-1.0], [0.0]])
+    np.testing.assert_array_equal(
+        _feasible_mask(constraints, rows), [False, False, True, True]
     )

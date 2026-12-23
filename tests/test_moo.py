@@ -50,6 +50,7 @@ from saealib.decomposition import (
     TchebycheffDecomposition,
     WeightedSumDecomposition,
 )
+from saealib.exceptions import ValidationError
 from saealib.indicators import (
     _non_dominated,
     hypervolume_contributions,
@@ -89,6 +90,14 @@ def _make_pop(f_values: np.ndarray, cv_values: np.ndarray | None = None) -> Popu
     for i in range(n):
         pop.append(f=f_values[i], cv=float(cv_values[i]))
     return pop
+
+
+def _compare_pair(comp, fa, fb, cv_a=0.0, cv_b=0.0):
+    pop = _make_pop(
+        np.stack([np.asarray(fa, dtype=float), np.asarray(fb, dtype=float)]),
+        np.array([cv_a, cv_b], dtype=float),
+    )
+    return comp.compare_population(pop, 0, 1)
 
 
 def _selection_state(pool: Population, comp: SPEA2Comparator):
@@ -495,24 +504,24 @@ class TestSingleObjectiveComparator:
         comp = SingleObjectiveComparator(direction=1.0)
         order = comp.sort_population(pop)
         assert order.tolist() == [1, 2, 0]  # descending: 3, 2, 1
-        assert comp.compare(f[1], 0.0, f[0], 0.0) == -1  # 3.0 better than 1.0
-        assert comp.compare(f[0], 0.0, f[1], 0.0) == 1
-        assert comp.compare(f[1], 0.0, f[2], 0.0) == -1  # 3.0 better than 2.0
-        assert comp.compare(f[0], 0.0, f[0], 0.0) == 0
+        assert _compare_pair(comp, f[1], f[0]) == -1  # 3.0 better than 1.0
+        assert _compare_pair(comp, f[0], f[1]) == 1
+        assert _compare_pair(comp, f[1], f[2]) == -1  # 3.0 better than 2.0
+        assert _compare_pair(comp, f[0], f[0]) == 0
 
     def test_minimize_regression(self) -> None:
         """direction=-1 behavior is unchanged: lower fitness is better."""
         comp = SingleObjectiveComparator(direction=-1.0)
-        assert comp.compare(np.array([1.0]), 0.0, np.array([2.0]), 0.0) == -1
-        assert comp.compare(np.array([2.0]), 0.0, np.array([1.0]), 0.0) == 1
-        assert comp.compare(np.array([1.0]), 0.0, np.array([1.0]), 0.0) == 0
+        assert _compare_pair(comp, [1.0], [2.0]) == -1
+        assert _compare_pair(comp, [2.0], [1.0]) == 1
+        assert _compare_pair(comp, [1.0], [1.0]) == 0
 
     def test_direction_none_defaults_to_minimize(self) -> None:
         """A standalone comparator with direction=None behaves as minimize."""
         comp = SingleObjectiveComparator()
         assert comp.direction is None
-        assert comp.compare(np.array([1.0]), 0.0, np.array([2.0]), 0.0) == -1
-        assert comp.compare(np.array([2.0]), 0.0, np.array([1.0]), 0.0) == 1
+        assert _compare_pair(comp, [1.0], [2.0]) == -1
+        assert _compare_pair(comp, [2.0], [1.0]) == 1
 
         f = np.array([[3.0], [1.0], [2.0]])
         pop = _make_pop(f)
@@ -561,13 +570,13 @@ class TestParetoComparator:
         order = comp.sort_population(pop)
         assert list(order) == [1, 2, 0]
 
-    def test_sort_population_not_cached(self) -> None:
-        """ParetoComparator does not write to the pareto_sort cache."""
+    def test_sort_population_cached_by_criterion(self) -> None:
+        """ParetoComparator caches its order under the comparator criterion."""
         f = np.array([[0.0, 1.0], [1.0, 0.0]])
         pop = _make_pop(f)
         comp = ParetoComparator()
         comp.sort_population(pop)
-        assert pop.get_cache("pareto_sort") is None
+        assert pop.get_cache(("comparator_sort", comp._cache_identity())) is not None
 
     def test_sort_population_nan_last_among_feasible(self) -> None:
         """NaN objective rows are placed last within the feasible block."""
@@ -860,12 +869,122 @@ class TestComparatorDefaultRankingHooks:
         sorted_direct = comparator.sort_population(population)
         assert np.array_equal(ranked, sorted_direct)
 
+    def test_comparator_has_no_eps_cv_argument_or_attribute(self) -> None:
+        import inspect
+
+        for cls in (
+            SingleObjectiveComparator,
+            WeightedSumComparator,
+            ParetoComparator,
+            NSGA2Comparator,
+            SPEA2Comparator,
+            HypervolumeComparator,
+            EpsilonDominanceComparator,
+        ):
+            assert "eps_cv" not in inspect.signature(cls).parameters
+        comparator = SingleObjectiveComparator()
+        assert not hasattr(comparator, "eps_cv")
+        with pytest.raises(TypeError):
+            SingleObjectiveComparator(eps_cv=0.5)  # type: ignore[call-arg]
+
+    def test_feasibility_first_rule_tolerance_moves_with_its_parameter(self) -> None:
+        from saealib.comparators import FeasibilityFirst
+
+        rule = FeasibilityFirst(eps_cv=0.0)
+        comp = SingleObjectiveComparator(direction=-1.0, constraint_rule=rule)
+        pop = _make_pop(np.array([[0.1], [1.0]]), np.array([0.4, 0.0]))
+        assert comp.sort_population(pop).tolist() == [1, 0]
+        rule.set_params(eps_cv=0.5)
+        assert comp.sort_population(pop).tolist() == [0, 1]
+
+
+class TestComparatorRuleBase:
+    def test_value_only_compare_is_gone(self) -> None:
+        import inspect
+
+        parameters = list(inspect.signature(Comparator.compare).parameters)
+        assert parameters == ["self", "group", "idx_a", "idx_b"]
+
+    def test_order_only_comparator_works_through_the_base(self) -> None:
+        class FirstValue(Comparator):
+            def __init__(self, direction=None, *, constraint_rule=None):
+                super().__init__(
+                    np.empty(0),
+                    1e-6,
+                    direction=direction,
+                    constraint_rule=constraint_rule,
+                )
+
+            def order(self, group):
+                values = np.asarray(group.get_array("f"), dtype=float)
+                return np.argsort(values[:, 0], kind="stable")
+
+        f = np.array([[5.0], [1.0], [3.0]])
+        cv = np.array([0.0, 1.0, 0.0])
+        pop = _make_pop(f, cv)
+        comparator = FirstValue()
+        assert comparator.sort_population(pop).tolist() == [2, 0, 1]
+        assert comparator.compare_population(pop, 2, 0) == -1
+        assert comparator.compare_population(pop, 0, 2) == 1
+        assert comparator.compare_population(pop, 2, 1) == -1
+        assert comparator.compare_population(pop, 1, 2) == 1
+        assert comparator.compare_population(pop, 0, 0) == 0
+
+    def test_rule_result_is_applied_once_and_reused_for_compare(self) -> None:
+        from saealib.comparators import ConstraintRule
+
+        calls: list[int] = []
+
+        class CountingRule(ConstraintRule):
+            def apply(self, population):
+                calls.append(len(population))
+                cv = population.get_array("cv")
+                return np.where(cv > 0, cv, 0.0), population.get_array("f")
+
+        comp = SingleObjectiveComparator(direction=-1.0, constraint_rule=CountingRule())
+        pop = _make_pop(np.array([[1.0], [2.0], [3.0]]), np.array([0.0, 0.0, 1.0]))
+        order = comp.sort_population(pop)
+        assert calls == [3]
+        assert order.tolist() == [0, 1, 2]
+        assert comp.compare_population(pop, 0, 1) == -1
+        assert calls == [3]
+
+    def test_rule_shape_and_nan_errors_name_the_rule(self) -> None:
+        from saealib.comparators import ConstraintRule
+
+        class BadShape(ConstraintRule):
+            def apply(self, population):
+                return np.zeros(len(population) - 1), population.get_array("f")
+
+        class BadValues(ConstraintRule):
+            def apply(self, population):
+                f = np.asarray(population.get_array("f"), dtype=float).copy()
+                f[0, 0] = np.nan
+                return np.zeros(len(population)), f
+
+        pop = _make_pop(np.array([[1.0], [2.0]]))
+        with pytest.raises(ValidationError, match="BadShape"):
+            SingleObjectiveComparator(constraint_rule=BadShape()).sort_population(pop)
+        with pytest.raises(ValidationError, match="BadValues"):
+            SingleObjectiveComparator(constraint_rule=BadValues()).sort_population(pop)
+
 
 # ===========================================================================
 # Problem Comparator Auto-selection Tests
 # ===========================================================================
 class TestProblemComparatorAutoSelection:
-    """Tests for Problem's automatic comparator selection."""
+    """Tests for the default comparator selected from the problem's objectives."""
+
+    def _runtime(self, problem, comparator=None):
+        from saealib import Optimizer, RandomInitializer, max_gen
+
+        root = Optimizer(
+            problem,
+            initializer=RandomInitializer(1, 1),
+            termination=max_gen(1),
+            comparator=comparator,
+        )
+        return root.create_runtime(seed=1)
 
     def test_single_objective_uses_single_objective_comparator(self) -> None:
         p = Problem(
@@ -876,7 +995,8 @@ class TestProblemComparatorAutoSelection:
             lb=[-5.0, -5.0],
             ub=[5.0, 5.0],
         )
-        assert isinstance(p.comparator, SingleObjectiveComparator)
+        with self._runtime(p) as runtime:
+            assert isinstance(runtime.optimizer.comparator, SingleObjectiveComparator)
 
     def test_multi_objective_uses_pareto_comparator(self) -> None:
         p = Problem(
@@ -887,7 +1007,8 @@ class TestProblemComparatorAutoSelection:
             lb=[-5.0, -5.0],
             ub=[5.0, 5.0],
         )
-        assert isinstance(p.comparator, NSGA2Comparator)
+        with self._runtime(p) as runtime:
+            assert isinstance(runtime.optimizer.comparator, NSGA2Comparator)
 
     def test_custom_comparator_overrides_auto_selection(self) -> None:
         custom = WeightedSumComparator(direction=np.array([-1.0, -1.0]))
@@ -898,9 +1019,10 @@ class TestProblemComparatorAutoSelection:
             direction=np.array([-1.0, -1.0]),
             lb=[-5.0, -5.0],
             ub=[5.0, 5.0],
-            comparator=custom,
         )
-        assert p.comparator is custom
+        with self._runtime(p, custom) as runtime:
+            assert isinstance(runtime.optimizer.comparator, WeightedSumComparator)
+            assert runtime.optimizer.comparator is not custom
 
     def test_custom_comparator_with_none_direction_gets_injected(self) -> None:
         """A comparator constructed with direction=None inherits Problem's direction."""
@@ -913,12 +1035,11 @@ class TestProblemComparatorAutoSelection:
             direction=np.array([-1.0]),
             lb=[-5.0, -5.0],
             ub=[5.0, 5.0],
-            comparator=comp,
         )
-        assert p.comparator is comp
-        direction = p.comparator.direction
-        assert direction is not None
-        assert direction[0] == -1.0
+        with self._runtime(p, comp) as runtime:
+            direction = runtime.optimizer.comparator.direction
+            assert direction is not None
+            assert direction[0] == -1.0
 
     def test_problem_evaluate_returns_n_obj_values(self) -> None:
         p = Problem(
@@ -1234,7 +1355,7 @@ class TestParetoDominator:
         fa = np.array([5.0, 5.0])
         fb = np.array([0.0, 0.0])
         # Both would dominate each other; first check wins → -1.
-        result = comp.compare(fa, 0.0, fb, 0.0)
+        result = _compare_pair(comp, fa, fb)
         assert result == -1
 
     def test_custom_dominator_affects_sort_population(self) -> None:
@@ -2050,27 +2171,18 @@ class TestSPEA2Comparator:
     # -----------------------------------------------------------------------
     # 2. Class marker
     # -----------------------------------------------------------------------
-    def test_is_population_relative_marker(self) -> None:
-        """SPEA2Comparator.is_population_relative is True."""
-        from saealib.comparators import SPEA2Comparator
-
-        assert SPEA2Comparator.is_population_relative is True
-
     # -----------------------------------------------------------------------
     # 2. compare() raises NotImplementedError
     # -----------------------------------------------------------------------
-    def test_compare_raises(self) -> None:
-        """compare() raises NotImplementedError with a guiding message."""
+    def test_compare_group_uses_fitness(self) -> None:
+        """compare() compares rows of one tier group by SPEA2 fitness."""
         from saealib.comparators import SPEA2Comparator
 
         comp = SPEA2Comparator()
-        with pytest.raises(NotImplementedError, match="population-relative"):
-            comp.compare(
-                np.array([0.0, 0.0]),
-                0.0,
-                np.array([1.0, 1.0]),
-                0.0,
-            )
+        group = _make_pop(np.array([[0.0, 0.0], [1.0, 1.0]]))
+        assert comp.compare(group, 0, 1) == -1
+        assert comp.compare(group, 1, 0) == 1
+        assert comp.compare(group, 0, 0) == 0
 
     # -----------------------------------------------------------------------
     # 3. sort_population: dominance chain
@@ -2457,27 +2569,18 @@ class TestHypervolumeComparator:
     # -----------------------------------------------------------------------
     # 1. Class marker
     # -----------------------------------------------------------------------
-    def test_is_population_relative_marker(self) -> None:
-        """HypervolumeComparator.is_population_relative is True."""
-        from saealib.comparators import HypervolumeComparator
-
-        assert HypervolumeComparator.is_population_relative is True
-
     # -----------------------------------------------------------------------
     # 2. compare() raises NotImplementedError
     # -----------------------------------------------------------------------
-    def test_compare_raises(self) -> None:
-        """compare() raises NotImplementedError with a guiding message."""
+    def test_compare_group_uses_rank_and_contribution(self) -> None:
+        """compare() compares rows of one tier group by rank and HV contribution."""
         from saealib.comparators import HypervolumeComparator
 
         comp = HypervolumeComparator()
-        with pytest.raises(NotImplementedError, match="population-relative"):
-            comp.compare(
-                np.array([0.0, 0.0]),
-                0.0,
-                np.array([1.0, 1.0]),
-                0.0,
-            )
+        group = _make_pop(np.array([[0.0, 0.0], [1.0, 1.0]]))
+        assert comp.compare(group, 0, 1) == -1
+        assert comp.compare(group, 1, 0) == 1
+        assert comp.compare(group, 0, 0) == 0
 
     # -----------------------------------------------------------------------
     # 3. sort_population: dominated point sorts after first-front points;
@@ -3240,7 +3343,7 @@ class TestComparatorCacheCriterionKeys:
         comp = NSGA2Comparator()
         order1 = comp.sort_population(pop)
         assert list(order1) == [1, 2, 0]
-        comp.eps_cv = 1.0
+        comp.constraint_rule.eps_cv = 1.0
         order2 = comp.sort_population(pop)
         assert order1 is not order2
         assert list(order2) == [0, 1, 2]
@@ -3255,12 +3358,16 @@ class TestComparatorCacheCriterionKeys:
         )
         order1 = comparator.sort_population(pop)
         assert list(order1) == [1, 0]
-        comparator.eps_cv = 1.0
+        comparator.constraint_rule.eps_cv = 1.0
         order2 = comparator.sort_population(pop)
         assert order2 is not order1
         assert list(order2) == [0, 1]
+        from saealib.comparators import FeasibilityFirst
+
         cold = DecompositionComparator(
-            TchebycheffDecomposition(), np.array([0.5, 0.5]), eps_cv=1.0
+            TchebycheffDecomposition(),
+            np.array([0.5, 0.5]),
+            constraint_rule=FeasibilityFirst(eps_cv=1.0),
         ).sort_population(_make_pop(f, cv))
         assert np.array_equal(order2, cold)
 
@@ -3361,9 +3468,11 @@ class TestComparatorCacheCriterionKeys:
         c1.prepare_population(pop)
         assert list(c1.sort_population(pop)) == [1, 0]
 
-        c2 = SPEA2Comparator(eps_cv=1.0)
+        from saealib.comparators import FeasibilityFirst
+
+        c2 = SPEA2Comparator(constraint_rule=FeasibilityFirst(eps_cv=1.0))
         order2 = c2.sort_population(pop)
-        cold = SPEA2Comparator(eps_cv=1.0)
+        cold = SPEA2Comparator(constraint_rule=FeasibilityFirst(eps_cv=1.0))
         cold.prepare_population(_make_pop(f, cv))
         assert list(order2) == [0, 1]
         assert np.array_equal(order2, cold.sort_population(pop))
@@ -3373,10 +3482,12 @@ class TestComparatorCacheCriterionKeys:
         f = np.array([[0.0, 0.0], [1.0, 1.0]])
         cv = np.array([0.5, 0.0])
         pop = _make_pop(f, cv)
-        comp = SPEA2Comparator()
+        from saealib.comparators import FeasibilityFirst
+
+        comp = SPEA2Comparator(constraint_rule=FeasibilityFirst(eps_cv=0.0))
         order1 = comp.sort_population(pop)
         assert list(order1) == [1, 0]
-        comp.eps_cv = 1.0
+        comp.constraint_rule.eps_cv = 1.0
         order2 = comp.sort_population(pop)
         assert list(order2) == [0, 1]
 

@@ -58,7 +58,6 @@ from saealib.initializers import (
 )
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import InequalityConstraint, Problem
-from saealib.problem.constraint import StaticToleranceHandler
 from saealib.strategies.direct import DirectStrategy, SteadyStateStrategy
 from saealib.termination import max_fe, max_gen
 
@@ -1667,21 +1666,15 @@ def test_serial_retry_recomputes_only_the_failed_row() -> None:
 
 
 def test_vector_batch_row_failure_keeps_successes_and_retries_only_failed_row() -> None:
-    class Handler(StaticToleranceHandler):
-        def augment_objective(self, f, constraints, x, g):
-            visits.append(float(np.sum(np.asarray(x, dtype=float) ** 2)))
-            if len(visits) == 2:
-                raise ValueError("bad row")
-            return f
-
     class VectorProblem(Problem):
         def evaluate_batch(self, x):
             charges.append(len(x))
             values = np.sum(np.asarray(x, dtype=float) ** 2, axis=1, keepdims=True)
+            if len(x) > 1:
+                values[1, 0] = np.nan
             return values, np.empty((len(x), 0))
 
     charges: list[int] = []
-    visits: list[float] = []
     problem = VectorProblem(
         lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
         2,
@@ -1689,7 +1682,6 @@ def test_vector_batch_row_failure_keeps_successes_and_retries_only_failed_row() 
         np.array([-1.0]),
         [-1.0, -1.0],
         [1.0, 1.0],
-        handler=Handler(),
     )
     evaluator = SerialEvaluator(on_failure="skip", retry_limit=1)
     runtime = _Runtime(
@@ -1698,7 +1690,6 @@ def test_vector_batch_row_failure_keeps_successes_and_retries_only_failed_row() 
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         assert charges == [5, 1]
-        assert len(visits) == 6
         assert runtime.ledger.charged == 6
         assert len(runtime.optimization.observation.archive) == 5
     finally:
@@ -1809,7 +1800,7 @@ def test_async_serial_retry_last_attempt_stops_at_first_failing_row() -> None:
 
 
 def _channel_problem(channel: str) -> tuple[Problem, dict[str, int]]:
-    calls = {"objective": 0, "constraint": 0, "violation": 0}
+    calls = {"objective": 0, "constraint": 0}
 
     def objective(x: Any) -> float:
         calls["objective"] += 1
@@ -1818,22 +1809,15 @@ def _channel_problem(channel: str) -> tuple[Problem, dict[str, int]]:
         return float(np.sum(np.asarray(x, dtype=float) ** 2))
 
     constraints: list[Any] = []
-    if channel in {"constraint", "violation"}:
+    if channel == "constraint":
 
         def constraint(x: Any) -> float:
             calls["constraint"] += 1
-            if channel == "constraint" and calls["constraint"] == 2:
+            if calls["constraint"] == 2:
                 return float("nan")
             return float(np.asarray(x, dtype=float)[0] - 10.0)
 
         constraints = [InequalityConstraint(constraint)]
-
-    def cv_aggregator(constraints: Any, x: Any, g: Any) -> float:
-        del constraints, x, g
-        calls["violation"] += 1
-        if channel == "violation" and calls["violation"] == 2:
-            return float("nan")
-        return 0.0
 
     problem = Problem(
         func=objective,
@@ -1843,7 +1827,6 @@ def _channel_problem(channel: str) -> tuple[Problem, dict[str, int]]:
         lb=[-5.0, -5.0],
         ub=[5.0, 5.0],
         constraints=constraints,
-        cv_aggregator=cv_aggregator if channel == "violation" else None,
     )
     return problem, calls
 
@@ -1865,7 +1848,7 @@ def _nan_evaluator(kind: str, *, mode: str, retry_limit: int = 0) -> Any:
 
 
 @pytest.mark.parametrize("kind", ["serial", "async", "custom"])
-@pytest.mark.parametrize("channel", ["objective", "constraint", "violation"])
+@pytest.mark.parametrize("channel", ["objective", "constraint"])
 def test_nan_row_follows_skip_for_every_evaluator_and_names_its_channel(
     kind: str, channel: str
 ) -> None:
@@ -1887,8 +1870,6 @@ def test_nan_row_follows_skip_for_every_evaluator_and_names_its_channel(
         assert calls["objective"] == 3
         if channel == "constraint":
             assert calls["constraint"] == 3
-        if channel == "violation":
-            assert calls["violation"] == 3
         assert runtime.ledger.charged == 3
         observation = runtime.optimization.observation
         assert len(observation.archive) == 2
@@ -2024,7 +2005,7 @@ def test_infinite_objective_and_constraint_rows_stay_valid(
             cv = np.asarray(archived.get_array("cv")[:3], dtype=float)
             assert all(item == value for item in g.reshape(-1))
             if value > 0:
-                assert np.isinf(cv).all()
+                assert (cv == value).all()
             else:
                 assert (cv == 0.0).all()
     finally:

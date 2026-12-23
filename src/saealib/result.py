@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -67,6 +68,11 @@ class Result:
         Best objective values under the default criterion. Shape ``(n_obj,)``
         for single-objective, ``(n_pareto, n_obj)`` for multi-objective. Use
         :meth:`best` or :meth:`front` to select a different criterion.
+    feasible : bool
+        Whether the solutions in ``x``/``f`` satisfy every constraint within
+        its own tolerance. ``True`` for a problem without constraints. When
+        ``False``, no evaluated solution is feasible and ``x``/``f`` hold the
+        solutions with the minimum ``cv``.
     fe : int
         Rows charged to the optimization's problem at the publication the
         result was built from, including the rows of step 0; equal to
@@ -94,6 +100,7 @@ class Result:
     gen: int
     ctx: OptimizationState
     history: History | None = None
+    feasible: bool = field(init=False, default=False)
 
     def _with_default_view(self) -> Result:
         """Set ``x``/``f`` to the default-criterion view and return the result."""
@@ -108,6 +115,7 @@ class Result:
             self.x, self.f = self.best()
         else:
             self.x, self.f = self.front()
+        self.feasible = bool(self._feasible_archive_rows().any())
         return self
 
     def best(
@@ -126,8 +134,8 @@ class Result:
             with the minimum ``cv`` for a single-objective problem and the
             non-dominated rows among the minimum ``cv`` rows for a
             multi-objective problem. A supplied criterion keeps its own
-            ``direction`` and ``eps_cv`` and ranks every row with the minimum
-            ``cv`` when no row is feasible.
+            ``direction`` and constraint rule: the rows with the smallest rule
+            tier are ranked by the criterion.
 
         Returns
         -------
@@ -145,16 +153,37 @@ class Result:
         is_default = criterion is None
         criterion = self._resolve_criterion(criterion)
         f, _ = self._archive_values()
-        pool = self._selection_pool(criterion, is_default)
-
-        if is_default and self.problem.n_obj == 1:
-            scores = f[pool] @ np.asarray(self.problem.direction, dtype=float)
-            index = int(pool[int(np.argmax(scores))])
-        elif is_default:
-            index = int(self._first_front(criterion, f, pool)[0])
+        if is_default:
+            pool = self._selection_pool()
+            if self.problem.n_obj == 1:
+                scores = f[pool] @ np.asarray(self.problem.direction, dtype=float)
+                index = int(pool[int(np.argmax(scores))])
+            else:
+                index = int(self._first_front(criterion, f, pool)[0])
         else:
-            order = criterion.sort_population(self.archive.extract(pool))
-            index = int(pool[int(order[0])])
+            archive = self._ranking_archive()
+            rule = getattr(criterion, "constraint_rule", None)
+            if rule is not None:
+                from saealib.comparators.rules import _rule_binding
+                from saealib.component._bindings import _binding_of
+
+                direction = getattr(criterion, "direction", None)
+                with (
+                    _rule_binding(
+                        rule,
+                        None
+                        if direction is None
+                        else np.asarray(direction, dtype=float),
+                        int(self.problem.n_obj),
+                        self.problem,
+                    )
+                    if _binding_of(rule) is None
+                    else contextlib.nullcontext()
+                ):
+                    order = criterion.sort_population(archive)
+            else:
+                order = criterion.sort_population(archive)
+            index = int(order[0])
         return self._archive_row(index)
 
     def front(
@@ -172,8 +201,9 @@ class Result:
             is feasible, the default criterion returns the first row with the
             minimum ``cv`` for a single-objective problem and the non-dominated
             rows among the minimum ``cv`` rows for a multi-objective problem.
-            A supplied criterion keeps its own ``direction`` and ``eps_cv`` and
-            ranks every row with the minimum ``cv`` when no row is feasible.
+            A supplied criterion keeps its own ``direction`` and constraint
+            rule: the rows with the smallest rule tier are filtered by the
+            criterion.
 
         Returns
         -------
@@ -191,8 +221,21 @@ class Result:
         is_default = criterion is None
         criterion = self._resolve_criterion(criterion)
         f, _ = self._archive_values()
-        pool = self._selection_pool(criterion, is_default)
-        indices = self._first_front(criterion, f, pool)
+        if is_default:
+            pool = self._selection_pool()
+            indices = self._first_front(criterion, f, pool)
+        else:
+            ranking = criterion._ranking(self._ranking_archive(), problem=self.problem)
+            tier_array = np.asarray(ranking.tier)
+            minimum = np.min(tier_array)
+            pool = np.flatnonzero(tier_array == minimum)
+            indices = self._first_front(
+                criterion,
+                f,
+                pool,
+                values=np.asarray(ranking.values, dtype=float),
+                ranking=ranking,
+            )
         return self._archive_rows(indices)
 
     def _resolve_criterion(self, criterion: Comparator | None) -> Comparator:
@@ -201,7 +244,6 @@ class Result:
         if criterion is None:
             return ParetoComparator(
                 direction=np.asarray(self.problem.direction, dtype=float),
-                eps_cv=0.0,
             )
         if not isinstance(criterion, Comparator):
             raise ValidationError("criterion must be a Comparator instance or None.")
@@ -217,39 +259,56 @@ class Result:
         cv = np.asarray(archive.get_array("cv"), dtype=float)
         return f, cv
 
-    def _selection_pool(self, criterion: Comparator, is_default: bool) -> np.ndarray:
-        _, cv = self._archive_values()
-        if is_default:
-            from saealib.problem.constraint import _feasible_rows
+    def _ranking_archive(self) -> Any:
+        """Return a writable copy of the archive for comparator ranking caches."""
+        archive = self.ctx.archive
+        return archive.extract(np.arange(len(archive), dtype=np.intp))
 
-            feasible = _feasible_rows(self.ctx.archive, self.problem.constraints)
-        else:
-            feasible = cv <= float(criterion.eps_cv)
-        indices = np.flatnonzero(feasible)
+    def _feasible_archive_rows(self) -> np.ndarray:
+        from saealib.problem.constraint import _feasible_rows
+
+        return _feasible_rows(self.ctx.archive, self.problem.constraints)
+
+    def _selection_pool(self) -> np.ndarray:
+        _, cv = self._archive_values()
+        indices = np.flatnonzero(self._feasible_archive_rows())
         if len(indices):
             return indices
-        if is_default and self.problem.n_obj == 1:
+        if self.problem.n_obj == 1:
             return np.asarray([int(np.argmin(cv))])
         minimum = np.flatnonzero(cv == np.min(cv))
         return minimum if len(minimum) else np.arange(len(cv))
 
     def _first_front(
-        self, criterion: Comparator, f: np.ndarray, pool: np.ndarray
+        self,
+        criterion: Comparator,
+        f: np.ndarray,
+        pool: np.ndarray,
+        *,
+        values: np.ndarray | None = None,
+        ranking: Any = None,
     ) -> np.ndarray:
         from saealib.comparators import Dominator, non_dominated_sort
+        from saealib.comparators.comparators import _extended_direction
 
         dominator = getattr(criterion, "dominator", None)
         if isinstance(dominator, Dominator):
             sorter = getattr(criterion, "sorter", None)
             if not callable(sorter):
                 sorter = non_dominated_sort
+            feature = f[pool] if values is None else values[pool]
+            direction = getattr(criterion, "direction", None)
+            if values is not None:
+                direction = _extended_direction(direction, feature.shape[1])
             ranks, _ = sorter(
-                f[pool],
-                direction=getattr(criterion, "direction", None),
+                feature,
+                direction=direction,
                 dominator=dominator,
             )
             ranks = np.asarray(ranks)
             return pool[np.flatnonzero(ranks == np.min(ranks))]
+        if ranking is not None:
+            return np.asarray([int(ranking.sort(criterion)[0])], dtype=int)
         order = criterion.sort_population(self.ctx.archive.extract(pool))
         return pool[np.asarray(order[:1], dtype=int)]
 

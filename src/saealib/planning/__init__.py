@@ -412,7 +412,7 @@ def _aggregate_repeated_updates(
     """Aggregate a completed repeated plan for the standard lifecycle."""
     if final_update.status is not EvaluationStatus.COMPLETED:
         return final_update
-    observations: dict[int, list[tuple[np.ndarray, np.ndarray, np.ndarray]]] = {}
+    observations: dict[int, list[tuple[np.ndarray, np.ndarray]]] = {}
     for request in ticket.requests:
         for update in updates_by_request.get(int(request.request_id), ()):
             if update.result is None:
@@ -422,7 +422,6 @@ def _aggregate_repeated_updates(
                     (
                         np.asarray(update.result.f[row], dtype=np.float64),
                         np.asarray(update.result.g[row], dtype=np.float64),
-                        np.asarray(update.result.cv[row], dtype=np.float64),
                     )
                 )
     candidate_ids = np.asarray(ticket.requests[0].candidate_ids, dtype=np.int64)
@@ -442,18 +441,11 @@ def _aggregate_repeated_updates(
         ],
         dtype=np.float64,
     )
-    cv = np.asarray(
-        [
-            np.mean([item[2] for item in observations[int(candidate_id)]])
-            for candidate_id in candidate_ids
-        ],
-        dtype=np.float64,
-    )
     return EvaluationUpdate(
         final_update.request_id,
         final_update.status,
         candidate_ids,
-        EvaluationResult(f, g, cv, candidate_ids=candidate_ids),
+        EvaluationResult(f, g, candidate_ids=candidate_ids),
         final_update.error,
         final_update.sequence,
     )
@@ -465,7 +457,7 @@ def _combine_plan_updates(
     final_update: EvaluationUpdate,
 ) -> EvaluationUpdate:
     """Combine the latest result for each candidate in a multi-request plan."""
-    values: dict[int, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
+    values: dict[int, tuple[np.ndarray, np.ndarray]] = {}
     ordered_requests = sorted(
         enumerate(requests),
         key=lambda item: (
@@ -481,7 +473,6 @@ def _combine_plan_updates(
                 values[int(candidate_id)] = (
                     np.asarray(update.result.f[row], dtype=np.float64),
                     np.asarray(update.result.g[row], dtype=np.float64),
-                    np.asarray(update.result.cv[row], dtype=np.float64),
                 )
     candidate_order: list[int] = []
     seen: set[int] = set()
@@ -496,12 +487,11 @@ def _combine_plan_updates(
         return final_update
     f = np.asarray([values[int(candidate_id)][0] for candidate_id in candidate_ids])
     g = np.asarray([values[int(candidate_id)][1] for candidate_id in candidate_ids])
-    cv = np.asarray([values[int(candidate_id)][2] for candidate_id in candidate_ids])
     return EvaluationUpdate(
         final_update.request_id,
         final_update.status,
         candidate_ids,
-        EvaluationResult(f, g, cv, candidate_ids=candidate_ids),
+        EvaluationResult(f, g, candidate_ids=candidate_ids),
         final_update.error,
         final_update.sequence,
     )

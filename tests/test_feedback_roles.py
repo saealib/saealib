@@ -134,7 +134,6 @@ def test_an_unbound_builder_reads_the_problem_it_is_given() -> None:
     evaluation = EvaluationResult(
         np.array([[4.0]]),
         np.empty((1, 0)),
-        np.zeros(1),
         candidate_ids=np.array([10], dtype=np.int64),
     )
     builder = TrueOnlyFeedback()
@@ -191,7 +190,6 @@ def test_predicted_feedback_and_the_evaluation_width_need_no_problem() -> None:
     evaluation = EvaluationResult(
         np.array([[4.0]]),
         np.empty((1, 0)),
-        np.zeros(1),
         candidate_ids=np.array([10], dtype=np.int64),
     )
     mixed = MixedFeedback().build(

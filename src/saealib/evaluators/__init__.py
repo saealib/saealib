@@ -2,8 +2,8 @@
 Evaluator abstraction.
 
 An ``Evaluator`` is the single entry point through which the driven runtime
-turns a batch of candidates into objective values, raw constraint values, and
-aggregate constraint violations. Centralizing evaluation here enables
+turns a batch of candidates into raw objective values and raw constraint
+values. Centralizing evaluation here enables
 pluggable execution backends (serial, parallel, asynchronous, ...) without
 changing strategy or algorithm code.
 """
@@ -138,7 +138,6 @@ def _row_nan_error(
     candidate_id: int,
     f: Any,
     g: Any,
-    cv: Any,
 ) -> ValueError | None:
     """Return the failure a row with a NaN channel reports, or None."""
     for label, values in (("constraint", g), ("objective", f)):
@@ -149,10 +148,6 @@ def _row_nan_error(
                 return ValueError(
                     f"NaN in {label} {index} of candidate {int(candidate_id)}"
                 )
-    if np.isnan(float(cv)):
-        return ValueError(
-            f"NaN in constraint violation of candidate {int(candidate_id)}"
-        )
     return None
 
 
@@ -162,18 +157,16 @@ class EvaluationResult:
 
     f: np.ndarray
     g: np.ndarray
-    cv: np.ndarray
-    candidate_ids: np.ndarray | None = None
-    cost: np.ndarray | None = None
-    noise: np.ndarray | None = None
-    outputs: dict[str, np.ndarray] = field(default_factory=dict)
+    candidate_ids: np.ndarray | None = field(default=None, kw_only=True)
+    cost: np.ndarray | None = field(default=None, kw_only=True)
+    noise: np.ndarray | None = field(default=None, kw_only=True)
+    outputs: dict[str, np.ndarray] = field(default_factory=dict, kw_only=True)
 
     def __post_init__(self) -> None:
         self.f = _owned_array(self.f, dtype=np.dtype(np.float64), ndim=2, name="f")
         self.g = _owned_array(self.g, dtype=np.dtype(np.float64), ndim=2, name="g")
-        self.cv = _owned_array(self.cv, dtype=np.dtype(np.float64), ndim=1, name="cv")
         n = len(self.f)
-        if len(self.g) != n or len(self.cv) != n:
+        if len(self.g) != n:
             raise ValidationError("EvaluationResult channel lengths must match")
         if self.candidate_ids is not None:
             self.candidate_ids = _owned_array(
@@ -229,9 +222,8 @@ class EvaluationLimits:
     with their candidate IDs, and only the remaining rows are retried and
     charged again. With ``on_failure="raise"`` and ``retry_limit=0`` evaluation
     stops at the first failing row; with ``on_failure="skip"`` or retries the
-    later rows of the submission still run. A NaN objective, raw constraint
-    value or constraint violation fails its row; positive and negative
-    infinity stay valid values.
+    later rows of the submission still run. A NaN objective or raw constraint
+    value fails its row; positive and negative infinity stay valid values.
 
     Attributes
     ----------
@@ -368,7 +360,7 @@ class EvaluationRequest:
     request_id: np.int64
     candidate_ids: np.ndarray
     payload: GenomeBatch
-    outputs: tuple[str, ...] = ("f", "g", "cv")
+    outputs: tuple[str, ...] = ("f", "g")
     metadata: Mapping[str, Any] = field(default_factory=dict)
 
     def __init__(
@@ -376,7 +368,7 @@ class EvaluationRequest:
         request_id: np.int64,
         candidate_ids: np.ndarray,
         payload: GenomeBatch | np.ndarray | None = None,
-        outputs: tuple[str, ...] = ("f", "g", "cv"),
+        outputs: tuple[str, ...] = ("f", "g"),
         metadata: Mapping[str, Any] | None = None,
         *,
         x: np.ndarray | None = None,
@@ -582,7 +574,7 @@ class Evaluator(ABC):
         Returns
         -------
         EvaluationResult
-            Batched objective values, raw constraint values, and violations.
+            Batched raw objective values and raw constraint values.
         """
         ...
 
@@ -1013,7 +1005,6 @@ class SerialEvaluator(_BundledEvaluator):
 
         f = np.empty((n, problem.n_obj), dtype=float)
         g = np.empty((n, n_constraints), dtype=float)
-        cv = np.zeros(n, dtype=float)
 
         raw = problem.evaluate_batch(payload)
         successes: list[int] = []
@@ -1024,17 +1015,14 @@ class SerialEvaluator(_BundledEvaluator):
             candidate_id = int(candidate_ids[i])
             try:
                 if raw is None:
-                    g_i, cv_i = problem.evaluate_constraints(xi)
-                    f_i = problem.evaluate(xi, g_i)
+                    g_i = problem.evaluate_constraints(xi)
+                    f_i = problem.evaluate(xi)
                 else:
                     f_raw, g_raw = raw
                     g_i = g_raw[i]
-                    cv_i = problem._aggregate_cv(xi, g_i)
-                    f_i = problem.handler.augment_objective(
-                        f_raw[i], problem.constraints, xi, g_i
-                    )
+                    f_i = f_raw[i]
                 if detect_nan:
-                    nan_failure = _row_nan_error(candidate_id, f_i, g_i, cv_i)
+                    nan_failure = _row_nan_error(candidate_id, f_i, g_i)
                     if nan_failure is not None:
                         raise nan_failure
             except Exception as exc:
@@ -1045,11 +1033,10 @@ class SerialEvaluator(_BundledEvaluator):
                 continue
             f[i] = f_i
             g[i] = g_i
-            cv[i] = cv_i
             successes.append(i)
 
         if first_failure is None:
-            return EvaluationResult(f=f, g=g, cv=cv), None
+            return EvaluationResult(f=f, g=g), None
         if not successes:
             return None, first_failure
         rows = np.asarray(successes, dtype=np.intp)
@@ -1057,7 +1044,6 @@ class SerialEvaluator(_BundledEvaluator):
             EvaluationResult(
                 f=f[rows],
                 g=g[rows],
-                cv=cv[rows],
                 candidate_ids=candidate_ids[rows],
             ),
             first_failure,
@@ -1166,17 +1152,17 @@ class JoblibEvaluator(_BundledEvaluator):
         Returns
         -------
         EvaluationResult
-            Batched objective values, raw constraint values, and violations.
+            Batched raw objective values and raw constraint values.
         """
         from joblib import Parallel, delayed
 
         x = np.atleast_2d(np.asarray(x, dtype=float))
         n = len(x)
 
-        def _eval_one(xi: np.ndarray) -> tuple[np.ndarray, np.ndarray, float]:
-            g_i, cv_i = problem.evaluate_constraints(xi)
-            f_i = problem.evaluate(xi, g_i)
-            return f_i, g_i, cv_i
+        def _eval_one(xi: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+            g_i = problem.evaluate_constraints(xi)
+            f_i = problem.evaluate(xi)
+            return f_i, g_i
 
         results = Parallel(
             n_jobs=self._n_jobs,
@@ -1188,9 +1174,8 @@ class JoblibEvaluator(_BundledEvaluator):
         g = np.array([r[1] for r in results], dtype=float).reshape(
             n, problem.n_constraints
         )
-        cv = np.array([r[2] for r in results], dtype=float)
 
-        return EvaluationResult(f=f, g=g, cv=cv)
+        return EvaluationResult(f=f, g=g)
 
 
 def _read_evaluation_limits(evaluator: Any) -> EvaluationLimits:

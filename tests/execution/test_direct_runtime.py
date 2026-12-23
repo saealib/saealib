@@ -58,10 +58,9 @@ from saealib.planning import (
 )
 from saealib.problem import Problem
 from saealib.problem.constraint import (
-    ConstraintHandler,
     InequalityConstraint,
-    sum_violation,
 )
+from saealib.repair import Repair
 from saealib.selection.dedup import DuplicateElimination
 from saealib.space import PermutationSpace, ServiceRegistry, VectorSpace
 from saealib.strategies.direct import DirectStrategy
@@ -116,7 +115,7 @@ def _permutation_problem() -> Problem:
     )
 
 
-def _constrained_problem(handler: Any) -> Problem:
+def _constrained_problem() -> Problem:
     return Problem(
         func=_sphere,
         dim=DIM,
@@ -127,7 +126,6 @@ def _constrained_problem(handler: Any) -> Problem:
         constraints=[
             InequalityConstraint(lambda x: float(np.sum(np.asarray(x, dtype=float))))
         ],
-        handler=handler,
     )
 
 
@@ -783,10 +781,12 @@ def _driven_runtime(
     initializer: Initializer | None = None,
     **options: Any,
 ) -> _Runtime:
+    repair = options.pop("repair", None)
     root = Optimizer(
         strategy=strategy,
         initializer=RandomInitializer(8, 5) if initializer is None else initializer,
         termination=max_gen(2),
+        repair=repair,
     )
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:
@@ -968,7 +968,6 @@ def test_only_rows_of_both_delivery_masks_reach_the_builder() -> None:
         assert call["evaluation"].candidate_ids.tolist() == [12]
         assert np.allclose(np.asarray(call["evaluation"].f), [[0.25]])
         assert np.array_equal(call["evaluation"].g, np.zeros((1, 0)))
-        assert np.array_equal(call["evaluation"].cv, np.zeros(1))
     finally:
         runtime.close()
 
@@ -998,7 +997,6 @@ def test_an_explicit_builder_receives_the_successful_rows_of_the_delivery() -> N
         assert np.array_equal(
             call["evaluation"].g, np.zeros((3, problem.n_constraints))
         )
-        assert np.array_equal(call["evaluation"].cv, np.zeros(3))
         rows = algorithm.rows[0]
         assert rows["ids"] == [5, 6, 7]
         assert np.allclose(np.asarray(rows["f"]), true_values)
@@ -1118,7 +1116,7 @@ def test_a_worsened_child_leaves_the_parents_while_both_archives_keep_it() -> No
 
 
 def test_missing_constraint_channels_keep_the_delivered_values() -> None:
-    problem = _constrained_problem(ClampHandler())
+    problem = _constrained_problem()
 
     def rewrite(result: FeedbackResult) -> FeedbackResult:
         return FeedbackResult(
@@ -1152,7 +1150,7 @@ def test_missing_constraint_channels_keep_the_delivered_values() -> None:
 def test_a_builder_can_change_the_selection_constraints_while_archives_keep_true() -> (
     None
 ):
-    problem = _constrained_problem(ClampHandler())
+    problem = _constrained_problem()
 
     def rewrite(result: FeedbackResult) -> FeedbackResult:
         return FeedbackResult(
@@ -2119,26 +2117,18 @@ def test_only_the_gate_draws_from_the_algorithm_generator() -> None:
 # ------------------------------------------------ constraints and variation
 
 
-class ClampHandler(ConstraintHandler):
-    """Clamp every design vector to 0.5 and count the lifecycle calls."""
+class ClampRepair(Repair):
+    """Clamp every design vector to 0.5 and count the repair calls."""
 
     def __init__(self) -> None:
         self.repairs = 0
-        self.generation_ends = 0
         self.before: list[float] = []
 
-    def compute_cv(self, constraints, x, g):
-        return sum_violation(constraints, x, g)
-
-    def repair(self, x, constraints, lb, ub):
+    def repair(self, x, *, constraints, lb, ub):
         del constraints, lb, ub
         self.repairs += 1
         self.before.append(float(np.max(x)))
         return np.minimum(np.asarray(x, dtype=float), 0.5)
-
-    def on_generation_end(self, gen, population):
-        del gen, population
-        self.generation_ends += 1
 
 
 class BoostCrossover(Crossover):
@@ -2159,8 +2149,8 @@ class BoostMutation(Mutation):
 
 
 def test_a_constrained_generation_repairs_before_and_after_the_mutation() -> None:
-    handler = ClampHandler()
-    problem = _constrained_problem(handler)
+    handler = ClampRepair()
+    problem = _constrained_problem()
     hooks = []
     crossover = BoostCrossover().with_post(
         lambda offspring, parents, rng, ctx=None: hooks.append("crossover") or offspring
@@ -2171,7 +2161,7 @@ def test_a_constrained_generation_repairs_before_and_after_the_mutation() -> Non
     )
     strategy = _driven_strategy(problem, crossover=crossover, mutation=mutation)
     evaluator = Recorder()
-    runtime = _driven_runtime(problem, evaluator, strategy)
+    runtime = _driven_runtime(problem, evaluator, strategy, repair=handler)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -2180,7 +2170,6 @@ def test_a_constrained_generation_repairs_before_and_after_the_mutation() -> Non
         assert handler.repairs == 8
         assert max(handler.before[:4]) > 0.5
         assert max(handler.before[4:]) > 0.5
-        assert handler.generation_ends == 0
         assert hooks[0:2] == ["crossover", "crossover"]
         assert hooks[2:] == ["mutation"] * 4
     finally:

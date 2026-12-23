@@ -65,7 +65,6 @@ class _RequestOffsetMixin(ScriptedEvaluator):
         return EvaluationResult(
             result.f + float(int(request.request_id) + 1),
             result.g,
-            result.cv,
             candidate_ids=result.candidate_ids,
             cost=result.cost,
             noise=result.noise,
@@ -90,7 +89,6 @@ class _FidelityOffsetEvaluator(ScriptedEvaluator):
         return EvaluationResult(
             result.f + offset,
             result.g,
-            result.cv,
             candidate_ids=result.candidate_ids,
             cost=result.cost,
             noise=result.noise,

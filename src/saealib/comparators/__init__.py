@@ -24,21 +24,31 @@ from saealib.comparators.nds import (
     non_dominated_sort,
     spea2_fitness,
 )
+from saealib.comparators.rules import (
+    ConstraintRule,
+    FeasibilityFirst,
+    Penalty,
+    StochasticRanking,
+)
 
 __all__ = [
     "Comparator",
+    "ConstraintRule",
     "Dominator",
     "EpsilonDominanceComparator",
     "EpsilonDominator",
+    "FeasibilityFirst",
     "HypervolumeComparator",
     "NSGA2Comparator",
     "NSGA3Comparator",
     "NonDominatedSorter",
     "ParetoComparator",
     "ParetoDominator",
+    "Penalty",
     "RNSGA2Comparator",
     "SPEA2Comparator",
     "SingleObjectiveComparator",
+    "StochasticRanking",
     "WeightedSumComparator",
     "crowding_distance",
     "crowding_distance_all_fronts",

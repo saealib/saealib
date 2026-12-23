@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from contextlib import closing
-from functools import cmp_to_key
 from typing import Any
 
 import numpy as np
@@ -74,6 +73,27 @@ _TRUE = int(OBJECTIVE_SOURCE_CODES[TRUE])
 _SURROGATE = int(OBJECTIVE_SOURCE_CODES[SURROGATE])
 
 
+def _compare_pair(template, first, first_idx, second, second_idx, comparator):
+    pop = template.empty_like(capacity=2)
+    data = {}
+    for attr in pop.schema.values():
+        name = attr.name
+        if name == "id":
+            first_id = max(int(first.get_array(name)[first_idx]), 0)
+            second_id = max(int(second.get_array(name)[second_idx]), 0)
+            data[name] = np.array([first_id, second_id], dtype=np.int64)
+            continue
+        if name not in first.schema or name not in second.schema:
+            continue
+        a = np.asarray(first.get_array(name)[first_idx])
+        b = np.asarray(second.get_array(name)[second_idx])
+        if a.shape != b.shape:
+            continue
+        data[name] = np.stack([a, b])
+    pop._extend_internal(data, preserve_ids=True, allow_duplicate_ids=True)
+    return comparator.compare_population(pop, 0, 1)
+
+
 @runtime_parameters("F", "CR")
 class _PlainDE(Algorithm):
     """Differential evolution that carries each trial's target in a column."""
@@ -116,17 +136,13 @@ class _PlainDE(Algorithm):
     def tell(self, population, offspring, feedback, *, comparator):
         del feedback
         targets = np.asarray(offspring.get_array("target_idx"), dtype=np.int64)
-        parent_f = np.asarray(population.get_array("f"), dtype=float)
-        parent_cv = np.asarray(population.get_array("cv"), dtype=float)
-        trial_f = np.asarray(offspring.get_array("f"), dtype=float)
-        trial_cv = np.asarray(offspring.get_array("cv"), dtype=float)
         n = len(population)
         choice = np.arange(n, dtype=np.intp)
         for row in range(len(offspring)):
             target = int(targets[row])
             if (
-                comparator.compare(
-                    trial_f[row], trial_cv[row], parent_f[target], parent_cv[target]
+                _compare_pair(
+                    population, offspring, row, population, target, comparator
                 )
                 < 0
             ):
@@ -167,12 +183,7 @@ class _PlainCMAES(Algorithm):
     def tell(self, population, offspring, feedback, *, comparator):
         del feedback
         x = np.asarray(offspring.get_array("x"), dtype=float)
-        f = np.asarray(offspring.get_array("f"), dtype=float)
-        cv = np.asarray(offspring.get_array("cv"), dtype=float)
-        order = sorted(
-            range(len(offspring)),
-            key=cmp_to_key(lambda i, j: comparator.compare(f[i], cv[i], f[j], cv[j])),
-        )
+        order = comparator.sort_population(offspring)
         selected = x[order[: self.mu]]
         self.mean = self.weights @ selected
         population.clear()

@@ -4751,7 +4751,7 @@ def test_a_replicate_fold_with_a_failed_status_keeps_no_rows() -> None:
         setattr(driver_module, "_replicate_rows", original)
     entry, arrivals, folded = captured[0]
     assert folded is not None
-    ids, f, _, _ = folded
+    ids, f, _g = folded
     expected = _mean_values(evaluator, {int(value.request_id) for value in arrivals})
     np.testing.assert_allclose(
         np.asarray(f, dtype=np.float64),
@@ -4913,7 +4913,6 @@ class ScaledEvaluator(ScriptedEvaluator):
         return EvaluationResult(
             scaled,
             result.g,
-            result.cv,
             candidate_ids=np.array(ids, dtype=np.int64),
         )
 

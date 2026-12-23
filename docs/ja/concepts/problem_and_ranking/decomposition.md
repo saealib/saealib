@@ -34,14 +34,14 @@ MOEA/D{cite}`zhang2007moead`のようにサブ問題ごとの重みベクトル�
 
 ## DecompositionComparator
 
-`DecompositionComparator(decomposition, weights, ideal_point=None, direction=None, *, eps_cv=0.0, eps_obj=1e-6)`は、[Comparator](comparators.md)のサブクラスとしてMOEA/D風の順位付けを実装します。
+`DecompositionComparator(decomposition, weights, ideal_point=None, direction=None, *, eps_obj=1e-6, constraint_rule=None)`は、[Comparator](comparators.md)のサブクラスとしてMOEA/D風の順位付けを実装します。実行可能性の段は制約規則が扱います。
 
 順序付けの規則は、実行可能性を優先（実行可能性優先{cite}`deb2000feasibility`）した上で、集約スコアの昇順で並べます。
 
 `ideal_point`を省略（`None`）すると、`sort_population`は個体群の実行可能個体から理想点を動的に計算します。
 一方、2点だけを比較する`compare`では、その2点の目的関数値の最小値をローカルな理想点近似として使います。
 この2つの計算方法は完全には一致しない場合があります。
-`sort_population`はスコアを個体群のキャッシュに保存し、その鍵は`direction`、`weights`、`eps_cv`、`eps_obj`、分解オブジェクト、`ideal_point`を含む比較器の基準全体です。個体群が同じままこれらのいずれかを変えると順序を計算し直し、基準の異なる比較器どうしでキャッシュを共有しません。
+`sort_population`はスコアを個体群のキャッシュに保存し、その鍵は`direction`、`weights`、`eps_obj`、分解オブジェクト、`ideal_point`、制約規則の基準を含む比較器の基準全体です。個体群が同じままこれらのいずれかを変えると順序を計算し直し、基準の異なる比較器どうしでキャッシュを共有しません。
 
 `weights`は非負の大きさのみを持ち、符号（最小化/最大化）は`direction`が表現するという役割分担になっています。
 [Problem](problem.md)の`direction`/`weight`の役割分担と対応します。

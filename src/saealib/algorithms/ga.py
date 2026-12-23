@@ -324,20 +324,6 @@ def _mutate_candidates(
     return cand
 
 
-def _repair(
-    problem: Problem,
-    cand: np.ndarray,
-    bounds: tuple[np.ndarray, np.ndarray],
-    handler: Any,
-    constraints: Any,
-) -> np.ndarray:
-    """Repair ``cand`` row by row through ``handler``, then through the problem."""
-    lb, ub = bounds
-    for i in range(len(cand)):
-        cand[i] = handler.repair(cand[i], constraints, lb, ub)
-    return problem.repair(cand)
-
-
 def _variation(
     parents: np.ndarray,
     *,
@@ -394,6 +380,7 @@ def _offspring_genomes(
     categorical_mutation: Mutation,
     duplicate_elimination: DuplicateElimination | None,
     gate_rng: np.random.Generator,
+    repair: Callable[[np.ndarray], np.ndarray],
 ) -> np.ndarray:
     """Return the driven offspring genomes, before truncation."""
     pop = population.get_array("x")
@@ -401,8 +388,6 @@ def _offspring_genomes(
     mixed = bool(problem.integer_mask.any() or problem.categorical_mask.any())
     if mixed:
         _require_typed_crossover(crossover, integer_crossover, categorical_crossover)
-    handler = problem.handler
-    constraints = problem.constraints
 
     def generate(count: int) -> np.ndarray:
         n_pair = math.ceil(count / crossover.n_children)
@@ -443,7 +428,7 @@ def _offspring_genomes(
                 operator_rng=lambda: None,
                 context=None,
             ),
-            repair=lambda cand: _repair(problem, cand, bounds, handler, constraints),
+            repair=repair,
         )
 
     cand = generate(target)
@@ -686,6 +671,7 @@ class GA(Algorithm):
             categorical_mutation=self.categorical_mutation,
             duplicate_elimination=self.duplicate_elimination,
             gate_rng=self.rng,
+            repair=self.repair_candidate,
         )
         candidates = population.empty_like(capacity=target)
         candidates.extend({"x": cand[:target]})

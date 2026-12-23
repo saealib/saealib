@@ -30,8 +30,7 @@ Componentは、設定可能なオブジェクトと、それを駆動する実�
 
 ```python
 import numpy as np
-from saealib import Mutation
-from saealib.component import runtime_parameters
+from saealib import Mutation, runtime_parameters
 
 
 @runtime_parameters("step_scale")

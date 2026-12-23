@@ -12,7 +12,14 @@ from _algorithm_boundary import tell as algorithm_tell
 from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 
-from saealib import minimize
+from saealib import (
+    LHSInitializer,
+    Optimizer,
+    Penalty,
+    StochasticRanking,
+    max_fe,
+    minimize,
+)
 from saealib.algorithms.pymoo_algorithm import (
     PymooAlgorithm,
     _assign_objectives,
@@ -20,8 +27,12 @@ from saealib.algorithms.pymoo_algorithm import (
     _candidate_ids,
     _mirror_engine_population,
 )
-from saealib.comparators import NSGA2Comparator, SingleObjectiveComparator
+from saealib.comparators import (
+    FeasibilityFirst,
+    SingleObjectiveComparator,
+)
 from saealib.exceptions import ConfigurationError
+from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
@@ -55,12 +66,10 @@ def _make_problem(
     n_obj: int = 1, direction: float = -1.0, constrained: bool = False
 ) -> Problem:
     if n_obj == 1:
-        comparator = SingleObjectiveComparator(direction=direction)
 
         def func(x: np.ndarray) -> np.ndarray:
             return np.array([np.sum(x**2)])
     else:
-        comparator = NSGA2Comparator(direction=np.full(n_obj, direction))
 
         def func(x: np.ndarray) -> np.ndarray:
             f1 = x[0]
@@ -81,7 +90,6 @@ def _make_problem(
         direction=np.full(n_obj, direction),
         lb=[0.0] * DIM if n_obj > 1 else [-5.0] * DIM,
         ub=[1.0] * DIM if n_obj > 1 else [5.0] * DIM,
-        comparator=comparator,
         constraints=constraints,
     )
 
@@ -115,8 +123,10 @@ def _rows_with_true_values(
         PopulationAttribute("id", np.int64, (), default=-1),
     ]
     rows = Population(attrs, init_capacity=len(x_values))
-    g = np.asarray([problem.evaluate_constraints(x)[0] for x in x_values])
-    cv = np.asarray([problem.evaluate_constraints(x)[1] for x in x_values], dtype=float)
+    from saealib.execution._derivation import aggregate_violations
+
+    g = np.asarray([problem.evaluate_constraints(x) for x in x_values])
+    cv = aggregate_violations(None, problem.constraints, g, x_values)
     f = np.asarray([problem.func(x) for x in x_values])
     rows._extend_internal(
         {"x": x_values, "f": f, "g": g, "cv": cv, "id": ids},
@@ -308,7 +318,7 @@ class TestPymooAlgorithmAskTell:
         algo = PymooAlgorithm(PymooGA(pop_size=N_POP))
         ctx = _make_ctx(algo, problem)
         cand = algorithm_ask(algo, ctx, _DummyProvider())
-        g = np.array([problem.evaluate_constraints(x)[0] for x in cand.x])
+        g = np.array([problem.evaluate_constraints(x) for x in cand.x])
         f = np.array([problem.func(x) for x in cand.x])
         cand.update_array("f", f)
         cand.update_array("g", g)
@@ -654,3 +664,136 @@ class TestPymooAlgorithmEndToEnd:
             verbose=False,
         )
         assert result.fe > 0
+
+
+class TestPymooConstraintRulesAndChannels:
+    def test_assign_objectives_sends_values_and_tier_with_eps_cv(self) -> None:
+        problem = _make_problem(constrained=True)
+        rows = _rows_with_true_values(
+            problem,
+            np.array([[0.2] + [0.0] * 4, [1.4] + [0.0] * 4]),
+            np.arange(2, dtype=np.int64),
+        )
+        rows.update_array("f", np.array([[3.0], [1.0]]))
+        rows.update_array("cv", np.array([0.1, 0.5]))
+        comparator = SingleObjectiveComparator(
+            direction=-1.0, constraint_rule=FeasibilityFirst(eps_cv=0.3)
+        )
+        engine = _EngineRows(2)
+        _assign_objectives(engine, rows, problem, comparator)
+        np.testing.assert_allclose(engine.get("F"), [[3.0], [1.0]])
+        np.testing.assert_allclose(engine.get("G"), [[0.0], [0.5]])
+
+    def test_assign_objectives_sends_penalty_values_and_zero_tier(self) -> None:
+        problem = _make_problem(constrained=True)
+        rows = _rows_with_true_values(
+            problem,
+            np.array([[0.2] + [0.0] * 4, [1.4] + [0.0] * 4]),
+            np.arange(2, dtype=np.int64),
+        )
+        rows.update_array("f", np.array([[1.0], [4.0]]))
+        rows.update_array("cv", np.array([0.5, 0.0]))
+        comparator = SingleObjectiveComparator(
+            direction=-1.0, constraint_rule=Penalty(10.0)
+        )
+        engine = _EngineRows(2)
+        _assign_objectives(engine, rows, problem, comparator)
+        np.testing.assert_allclose(engine.get("F"), [[6.0], [4.0]])
+        np.testing.assert_allclose(engine.get("G"), [[0.0], [0.0]])
+
+    def test_preparation_refuses_other_constraint_rules_and_names_them(self) -> None:
+        problem = _make_problem(constrained=True)
+        component = PymooAlgorithm(PymooGA(pop_size=4))
+        root = Optimizer(
+            problem,
+            strategy=DirectStrategy(n_offspring=4, algorithm=component),
+            comparator=SingleObjectiveComparator(
+                direction=-1.0,
+                constraint_rule=StochasticRanking(pf=0.5),
+            ),
+            initializer=LHSInitializer(4, 4),
+            termination=max_fe(4),
+        )
+        _, diagnostics = preparation_diagnostics(root, problem)
+        found = [
+            item
+            for item in diagnostics
+            if item.code == "pymoo_unsupported_constraint_rule"
+        ]
+        assert len(found) == 1
+        assert "StochasticRanking" in found[0].message
+        assert any(
+            "StochasticRanking" in message
+            for message in validate_preparation(root, problem)
+        )
+
+        accepted = Optimizer(
+            problem,
+            strategy=DirectStrategy(n_offspring=4, algorithm=component),
+            comparator=SingleObjectiveComparator(
+                direction=-1.0, constraint_rule=Penalty(5.0)
+            ),
+            initializer=LHSInitializer(4, 4),
+            termination=max_fe(4),
+        )
+        assert validate_preparation(accepted, problem) == []
+
+    def test_mirror_without_ids_uses_saved_raw_columns(self) -> None:
+        problem = _make_problem(constrained=True)
+        component = PymooAlgorithm(PymooGA(pop_size=2))
+        attrs = [
+            PopulationAttribute("x", float, (problem.dim,), default=np.nan),
+            PopulationAttribute("f", float, (problem.n_obj,), default=np.nan),
+            PopulationAttribute("g", float, (problem.n_constraints,), default=0.0),
+            PopulationAttribute("cv", float, (), default=0.0),
+            *component.get_required_attrs(problem),
+        ]
+        population = Population(attrs, 2)
+        population.extend(
+            {
+                "x": np.zeros((2, problem.dim)),
+                "f": np.zeros((2, 1)),
+                "g": np.zeros((2, problem.n_constraints)),
+                "cv": np.zeros(2),
+                "pymoo_idx": np.full(2, -1, dtype=np.int64),
+            }
+        )
+        engine = _EngineRows(2)
+        engine.set("X", np.array([[0.1] * problem.dim, [0.2] * problem.dim]))
+        engine.set("F", np.array([[99.0], [98.0]]))
+        engine.set("G", np.zeros((2, 1)))
+        engine.set("CV", np.zeros(2))
+        engine.set("saealib_raw_f", np.array([[1.0], [2.0]]))
+        engine.set("saealib_raw_g", np.array([[3.0], [4.0]]))
+        engine.set("saealib_raw_cv", np.array([5.0, 6.0]))
+        _mirror_engine_population(population, None, engine, problem)
+        np.testing.assert_allclose(population.get_array("f"), [[1.0], [2.0]])
+        np.testing.assert_allclose(population.get_array("g"), [[3.0], [4.0]])
+        np.testing.assert_allclose(population.get_array("cv"), [5.0, 6.0])
+
+
+def test_repaired_candidates_survive_in_the_population_with_their_values() -> None:
+    from saealib import Repair
+
+    class HalfGrid(Repair):
+        def repair(self, x, *, constraints, lb, ub):
+            del constraints, lb, ub
+            return np.round(x * 2) / 2
+
+    def func(x: np.ndarray) -> float:
+        return float(np.sum((x - 2.3) ** 2))
+
+    result = minimize(
+        Problem(func, dim=2, n_obj=1, direction=np.array([-1.0]), lb=[0, 0], ub=[9, 9]),
+        algorithm=PymooAlgorithm(PymooGA(pop_size=N_POP)),
+        strategy=DirectStrategy(),
+        repair=HalfGrid(),
+        pop_size=N_POP,
+        max_fe=60,
+        seed=0,
+        verbose=False,
+    )
+    x = result.population.get_array("x")
+    f = result.population.get_array("f")[:, 0]
+    assert (x == np.round(x * 2) / 2).any(axis=1).all()
+    np.testing.assert_allclose([func(row) for row in x], f)

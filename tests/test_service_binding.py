@@ -43,6 +43,7 @@ def test_algorithms_resolve_bounds_once_per_ask() -> None:
             PopulationAttribute("pbest_x", float, (2,), default=np.nan),
             PopulationAttribute("pbest_f", float, (1,), default=np.nan),
             PopulationAttribute("pbest_cv", float, (), default=np.nan),
+            PopulationAttribute("pbest_g", float, (0,), default=np.nan),
         ]
     )
     registry = state.problem.space.services
@@ -69,7 +70,7 @@ def test_algorithms_resolve_bounds_once_per_ask() -> None:
         state,
         cast(Any, SimpleNamespace(dispatch=lambda event: None)),
     )
-    require.assert_any_call("BoundsService")
+    require.assert_not_called()
 
     state = _state()
     registry = state.problem.space.services

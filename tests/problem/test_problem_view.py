@@ -129,8 +129,8 @@ def test_objects_the_problem_holds_are_returned_as_they_are() -> None:
     derived = problem.derive()
     derived_view = ProblemView(derived)
 
-    assert view.handler is problem.handler
-    assert view.comparator is problem.comparator
+    assert not hasattr(problem, "handler")
+    assert not hasattr(problem, "comparator")
     assert view.space is problem.space
     assert derived_view.source is problem
     assert isinstance(derived_view.source, Problem)
@@ -329,10 +329,9 @@ def test_constraint_references_are_read_only_and_keep_values_and_gradients() -> 
     )
     assert references[1].gradient(x).tolist() == [1.0, 1.0]
 
-    g, cv = view.evaluate_constraints(x)
-    expected_g, expected_cv = problem.evaluate_constraints(x)
+    g = view.evaluate_constraints(x)
+    expected_g = problem.evaluate_constraints(x)
     np.testing.assert_allclose(g, expected_g)
-    assert cv == pytest.approx(expected_cv)
 
     with pytest.raises(AttributeError):
         references[0].func = lambda value: 42.0

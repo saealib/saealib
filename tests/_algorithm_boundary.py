@@ -44,8 +44,6 @@ class StandaloneState:
             else default_comparator(
                 problem.n_obj,
                 getattr(problem, "direction", None),
-                eps_cv=float(getattr(problem, "eps_cv", 0.0)),
-                eps_obj=float(getattr(problem, "eps_obj", 1e-6)),
             )
         )
         self.offspring = offspring

@@ -86,7 +86,7 @@ class _MidRun(Controller):
                 )
             ]
         if state.step == 2:
-            return [SetParameter("comparator", "eps_cv", 0.33)]
+            return [SetParameter("comparator.constraint_rule", "eps_cv", 0.33)]
         return []
 
 
@@ -142,7 +142,7 @@ def test_a_public_transition_runs_on_a_mid_run_replacement_and_retune() -> None:
 
     assert [position for position, _ in transition.contexts] == ["strategy"]
     assert any(str(position) == "strategy" for position in committed)
-    assert final.comparator.eps_cv == pytest.approx(0.33)
+    assert final.comparator.constraint_rule.eps_cv == pytest.approx(0.33)
 
 
 class _Refusing(Controller):
@@ -154,7 +154,7 @@ class _Refusing(Controller):
 class _Retuning(Controller):
     def decide(self, state: Any) -> list[Any]:
         del state
-        return [SetParameter("comparator", "eps_cv", 0.25)]
+        return [SetParameter("comparator.constraint_rule", "eps_cv", 0.25)]
 
 
 class _Setting(Controller):
@@ -174,7 +174,7 @@ def test_a_refused_controller_command_stops_the_run_and_names_the_controller() -
         assert runtime.step().name == "ADVANCED"
         before_version = runtime._runtime.configuration_version
         before_fe = runtime._runtime.optimization.observation.fe
-        before_epsilon = float(runtime.optimizer.comparator.eps_cv)
+        before_epsilon = float(runtime.optimizer.comparator.constraint_rule.eps_cv)
         before_strategy = runtime.optimizer.strategy
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
@@ -182,9 +182,9 @@ def test_a_refused_controller_command_stops_the_run_and_names_the_controller() -
         assert raised.value.diagnostics
         assert runtime._runtime.configuration_version == before_version
         assert runtime._runtime.optimization.observation.fe == before_fe
-        assert float(runtime.optimizer.comparator.eps_cv) == pytest.approx(
-            before_epsilon
-        )
+        assert float(
+            runtime.optimizer.comparator.constraint_rule.eps_cv
+        ) == pytest.approx(before_epsilon)
         assert runtime.optimizer.strategy is before_strategy
     finally:
         runtime.close()
@@ -202,7 +202,9 @@ def test_a_refused_controller_command_warns_and_keeps_the_published_configuratio
         with pytest.warns(RuntimeWarning, match="refused a command"):
             assert runtime.step().name == "ADVANCED"
         assert runtime.optimizer.strategy is before
-        assert runtime.optimizer.comparator.eps_cv == pytest.approx(0.25)
+        assert runtime.optimizer.comparator.constraint_rule.eps_cv == pytest.approx(
+            0.25
+        )
     finally:
         runtime.close()
 
@@ -286,7 +288,9 @@ def test_rejected_generator_controller_finalizes_within_its_own_consultation() -
                 yield SetParameter("comparator", "missing", 0.3)
             finally:
                 finalized_in.append(self._rt._runtime._commit.controller_source)
-                self._rt.request(SetParameter("comparator", "eps_cv", 0.77))
+                self._rt.request(
+                    SetParameter("comparator.constraint_rule", "eps_cv", 0.77)
+                )
 
     class _Empty:
         def decide(self, state: Any) -> list[Any]:
@@ -301,6 +305,8 @@ def test_rejected_generator_controller_finalizes_within_its_own_consultation() -
         with pytest.warns(RuntimeWarning, match="refused a command"):
             assert runtime.step().name == "ADVANCED"
         assert finalized_in == ["controller 0 (_YieldingReject)"]
-        assert float(runtime.optimizer.comparator.eps_cv) == pytest.approx(0.0)
+        assert float(
+            runtime.optimizer.comparator.constraint_rule.eps_cv
+        ) == pytest.approx(0.0)
     finally:
         runtime.close()

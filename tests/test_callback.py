@@ -62,7 +62,6 @@ def _make_problem() -> Problem:
         direction=np.array([-1.0]),
         lb=[-5.0] * DIM,
         ub=[5.0] * DIM,
-        comparator=SingleObjectiveComparator(),
     )
 
 
@@ -110,7 +109,7 @@ def _make_ctx(
     return SimpleNamespace(
         problem=problem,
         n_obj=problem.n_obj,
-        comparator=problem.comparator,
+        comparator=SingleObjectiveComparator(),
         population=pop,
         archive=arc,
         pareto_archive=_make_pareto_archive(),

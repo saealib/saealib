@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import copy
 import random
+from contextlib import closing
 from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from _support.narrowing import random_state_tuple, root_strategy
 from pymoo.algorithms.moo.gde3 import GDE3
 from pymoo.algorithms.moo.nsga2 import NSGA2
@@ -17,7 +19,7 @@ from pymoo.operators.mutation.pm import PM
 from test_direct_runtime import FixedRows, ReversedDelivery, SplitPlanner
 from test_driver import ScriptedEvaluator
 from test_generation_based_runtime import _gb
-from test_genome_ga_pso_runtime import _ClampHandler
+from test_genome_ga_pso_runtime import _ClampRepair
 from test_individual_based_runtime import (
     _SURROGATE,
     _TRUE,
@@ -37,12 +39,16 @@ from test_steady_state_runtime import _settle
 
 from saealib import (
     GA,
+    Penalty,
     PreSelectionStrategy,
     SequentialSelection,
     SerialEvaluator,
     SteadyStateStrategy,
+    StochasticRanking,
     TruncationSelection,
+    ViolationAggregator,
     max_gen,
+    runtime_parameters,
 )
 from saealib.acquisition import MeanPrediction
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
@@ -80,7 +86,6 @@ from saealib.problem import Problem, ProblemView
 from saealib.problem.constraint import (
     EqualityConstraint,
     InequalityConstraint,
-    sum_violation,
 )
 from saealib.strategies.direct import DirectStrategy
 from saealib.variables import ContinuousVariable, IntegerVariable
@@ -505,13 +510,12 @@ def test_constrained_pymoo_engine_receives_receiver_cv_for_threshold_and_toleran
         for collection in (obs.population, obs.archive):
             x = np.asarray(collection.get_array("x"), dtype=float)
             expected_g = np.asarray(
-                [problem.evaluate_constraints(row)[0] for row in x], dtype=float
+                [problem.evaluate_constraints(row) for row in x], dtype=float
             )
+            from saealib.execution._derivation import aggregate_violations
+
             expected_cv = np.asarray(
-                [
-                    sum_violation(problem.constraints, row, row_g)
-                    for row, row_g in zip(x, expected_g, strict=True)
-                ],
+                aggregate_violations(None, problem.constraints, expected_g, x),
                 dtype=float,
             )
             np.testing.assert_allclose(
@@ -565,13 +569,12 @@ def test_builtin_pymoo_constrained_run_round_trips_g_and_cv() -> None:
             g = np.asarray(collection.get_array("g"), dtype=float)
             cv = np.asarray(collection.get_array("cv"), dtype=float)
             expected_g = np.asarray(
-                [problem.evaluate_constraints(row)[0] for row in x], dtype=float
+                [problem.evaluate_constraints(row) for row in x], dtype=float
             )
+            from saealib.execution._derivation import aggregate_violations
+
             expected_cv = np.asarray(
-                [
-                    sum_violation(problem.constraints, row, row_g)
-                    for row, row_g in zip(x, expected_g, strict=True)
-                ],
+                aggregate_violations(None, problem.constraints, expected_g, x),
                 dtype=float,
             )
             np.testing.assert_allclose(g, expected_g, rtol=1e-12, atol=1e-12)
@@ -704,28 +707,40 @@ def test_driven_full_tell_scatters_reordered_offspring_and_ids() -> None:
         _assert_rows(problem, population)
 
 
-def test_driven_ask_repairs_candidates_with_handler_and_problem() -> None:
-    handler = _ClampHandler()
+def test_driven_ask_repairs_candidates_with_repair_part_and_problem() -> None:
+    from test_individual_based_runtime import _runtime as _live_runtime
+
+    class _Capture(SerialEvaluator):
+        def __init__(self) -> None:
+            super().__init__()
+            self.rows: list[np.ndarray] = []
+
+        def evaluate_request(self, request: Any, problem: Any) -> Any:
+            self.rows.append(np.asarray(request.x, dtype=float).copy())
+            return super().evaluate_request(request, problem)
+
+    handler = _ClampRepair()
     problem = Problem(
         func=lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
         dim=2,
         n_obj=1,
         direction=np.array([-1.0]),
         variables=[IntegerVariable(-3, 3), ContinuousVariable(-2.0, 2.0)],
-        handler=handler,
     )
     component = _pymoo(problem)
-    population = _initial_population(
-        problem, np.asarray([[-1.0, 0.0], [1.0, -0.5], [2.0, 0.5], [-2.0, 1.0]])
-    )
-    with _standalone(component, problem, seed=5):
-        candidates = component.ask(
-            population,
-            _unused_archive(),
-            n_offspring=4,
-            comparator=_unused_comparator(),
-        )
-    x = np.asarray(candidates.get_array("x"), dtype=float)
+    evaluator = _Capture()
+    with _live_runtime(
+        problem,
+        DirectStrategy(n_offspring=4, algorithm=component),
+        evaluator=evaluator,
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(2),
+        seed=5,
+        repair=handler,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+    x = evaluator.rows[-1]
     assert handler.repairs == 4
     assert (x <= 0.5).all()
     np.testing.assert_array_equal(x[:, 0], np.round(x[:, 0]))
@@ -1662,3 +1677,268 @@ def test_pymoo_portable_checkpointing_refuses_initial_and_replacement() -> None:
         assert len(run.optimization.published.archive) == archive_rows
         assert list(run.optimization.published.population.schema) == columns
         assert run.ledger.charged == charged
+
+
+def test_penalty_run_mirrors_raw_values_not_penalized_channels() -> None:
+    from saealib.comparators import SingleObjectiveComparator
+
+    problem = _threshold_constrained_problem()
+    component = _pymoo(problem, PymooGA(pop_size=4))
+    root = DrivenOptimizer(
+        strategy=DirectStrategy(n_offspring=4, algorithm=component),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(2),
+        comparator=SingleObjectiveComparator(
+            direction=problem.direction, constraint_rule=Penalty(10.0)
+        ),
+    )
+    with closing(_runtime_configured(root, problem, SerialEvaluator(), seed=19)) as run:
+        assert _drive(run)[-1] is StepStatus.FINISHED
+        observation = run.optimization.observation
+        engine = component._working_engine
+        assert engine is not None
+        engine_pop = engine.pop
+        assert engine_pop is not None
+        engine_f = np.asarray(engine_pop.get("F"), dtype=float)
+        for collection in (observation.population, observation.archive):
+            x = np.asarray(collection.get_array("x"), dtype=float)
+            f = np.asarray(collection.get_array("f"), dtype=float)
+            g = np.asarray(collection.get_array("g"), dtype=float)
+            cv = np.asarray(collection.get_array("cv"), dtype=float)
+            expected_f = np.asarray([problem.func(row) for row in x]).reshape(-1, 1)
+            expected_g = np.asarray(
+                [problem.evaluate_constraints(row) for row in x], dtype=float
+            )
+            from saealib.execution._derivation import aggregate_violations
+
+            expected_cv = np.asarray(
+                aggregate_violations(None, problem.constraints, expected_g, x),
+                dtype=float,
+            )
+            np.testing.assert_allclose(f, expected_f, rtol=1e-12, atol=1e-12)
+            np.testing.assert_allclose(g, expected_g, rtol=1e-12, atol=1e-12)
+            np.testing.assert_allclose(cv, expected_cv, rtol=1e-12, atol=1e-12)
+        assert not np.allclose(
+            engine_f,
+            -problem.direction
+            * np.asarray(observation.population.get_array("f"), dtype=float),
+        ) or np.all(
+            np.asarray(observation.population.get_array("cv"), dtype=float) == 0.0
+        )
+
+
+def test_pymoo_refuses_constraint_rule_or_parameter_change_at_commit() -> None:
+    problem = _threshold_constrained_problem()
+    component = _pymoo(problem, PymooGA(pop_size=4))
+    root = DrivenOptimizer(
+        strategy=DirectStrategy(n_offspring=4, algorithm=component),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(4),
+    )
+    with closing(
+        _runtime_configured(
+            root, problem, SerialEvaluator(), seed=7, on_rejection="stop"
+        )
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        rule = run.optimization.root.comparator.constraint_rule
+        rule_position = run.tree.position_of(rule)
+        version = run.configuration_version
+        published = run.optimization.published
+        run.request(SetParameter(rule_position, "eps_cv", 0.25))
+        with pytest.raises(ReplacementRejectedError) as raised:
+            run.step()
+        assert raised.value.diagnostics[0].code == "pymoo_constraint_rule_locked"
+        assert run.configuration_version == version
+        assert run.optimization.published is published
+        run.request(ReplaceComponent(rule_position, Penalty(5.0)))
+        with pytest.raises(ReplacementRejectedError) as raised:
+            run.step()
+        assert raised.value.diagnostics[0].code == "pymoo_constraint_rule_locked"
+        assert run.configuration_version == version
+        assert rule.eps_cv == pytest.approx(0.0)
+
+
+@runtime_parameters("scale")
+class _ScaledSum(ViolationAggregator):
+    def __init__(self, scale: float) -> None:
+        self.scale = scale
+
+    def aggregate(self, violations, x, g):
+        del x, g
+        return self.scale * violations.sum(axis=1)
+
+
+@pytest.mark.parametrize(
+    ("change", "code", "message"),
+    [
+        (
+            SetParameter("violation_aggregator", "scale", 2.0),
+            "external_engine_ranking_fixed",
+            "violation aggregation",
+        ),
+        (
+            ReplaceComponent("violation_aggregator", _ScaledSum(3.0)),
+            "external_engine_ranking_fixed",
+            "violation aggregation",
+        ),
+        (
+            ReplaceComponent(
+                "comparator",
+                SingleObjectiveComparator(-1.0, constraint_rule=StochasticRanking()),
+            ),
+            "pymoo_constraint_rule_locked",
+            "not StochasticRanking",
+        ),
+        (
+            ReplaceComponent(
+                "comparator",
+                SingleObjectiveComparator(-1.0, constraint_rule=Penalty(5.0)),
+            ),
+            "pymoo_constraint_rule_locked",
+            "cannot change the constraint rule",
+        ),
+    ],
+)
+def test_pymoo_run_keeps_its_ranking_when_a_change_is_requested(
+    change, code, message
+) -> None:
+    problem = _threshold_constrained_problem()
+    aggregator = _ScaledSum(1.0)
+    root = DrivenOptimizer(
+        strategy=DirectStrategy(
+            n_offspring=4, algorithm=_pymoo(problem, PymooGA(pop_size=4))
+        ),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(4),
+        violation_aggregator=aggregator,
+    )
+    with closing(
+        _runtime_configured(
+            root, problem, SerialEvaluator(), seed=7, on_rejection="stop"
+        )
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        published = run.optimization.published
+        run.request(change)
+        with pytest.raises(ReplacementRejectedError, match=message) as raised:
+            run.step()
+        assert raised.value.diagnostics[0].code == code
+        assert run.optimization.published is published
+        assert run.optimization.root.violation_aggregator.scale == pytest.approx(1.0)
+
+
+def test_pymoo_run_accepts_an_equal_aggregator() -> None:
+    problem = _threshold_constrained_problem()
+    root = DrivenOptimizer(
+        strategy=DirectStrategy(
+            n_offspring=4, algorithm=_pymoo(problem, PymooGA(pop_size=4))
+        ),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(4),
+        violation_aggregator=_ScaledSum(1.0),
+    )
+    with closing(_runtime_configured(root, problem, SerialEvaluator(), seed=7)) as run:
+        assert run.step() is StepStatus.ADVANCED
+        run.request(ReplaceComponent("violation_aggregator", _ScaledSum(1.0)))
+        assert run.step() is StepStatus.ADVANCED
+
+
+def test_pymoo_allows_unchanged_rule_and_unrelated_island_changes() -> None:
+    from saealib import FeasibilityFirst, Islands, SingleObjectiveComparator
+
+    problem = _threshold_constrained_problem()
+    component = _pymoo(problem, PymooGA(pop_size=4))
+    root = DrivenOptimizer(
+        strategy=DirectStrategy(n_offspring=4, algorithm=component),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(6),
+    )
+    with closing(_runtime_configured(root, problem, SerialEvaluator(), seed=7)) as run:
+        assert run.step() is StepStatus.ADVANCED
+        comparator = run.optimization.root.comparator
+        comparator_position = run.tree.position_of(comparator)
+        run.request(
+            ReplaceComponent(
+                comparator_position,
+                SingleObjectiveComparator(
+                    direction=problem.direction,
+                    eps_obj=1e-9,
+                    constraint_rule=FeasibilityFirst(),
+                ),
+            )
+        )
+        assert run.step() is StepStatus.ADVANCED
+        rule_position = run.tree.position_of(
+            run.optimization.root.comparator.constraint_rule
+        )
+        run.request(SetParameter(rule_position, "eps_cv", 0.0))
+        run.step()
+
+    from saealib import (
+        GA,
+        CrossoverBLXAlpha,
+        MutationUniform,
+        SequentialSelection,
+        TruncationSelection,
+    )
+
+    def island(algorithm=None):
+        if algorithm is None:
+            algorithm = GA(
+                CrossoverBLXAlpha(prob=0.7, alpha=0.4),
+                MutationUniform(prob=0.3),
+                SequentialSelection(),
+                TruncationSelection(),
+            )
+        return DrivenOptimizer(
+            strategy=DirectStrategy(n_offspring=4, algorithm=algorithm),
+            initializer=DrivenRandom(4, 4),
+            termination=max_gen(2),
+        )
+
+    islands_root = Islands(
+        [island(_pymoo(problem, PymooGA(pop_size=4))), island()],
+        problem=problem,
+        migration_interval=0,
+    )
+    with closing(
+        _runtime_configured(islands_root, problem, SerialEvaluator(), seed=7)
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        run.request(
+            ReplaceComponent("islands[1].comparator.constraint_rule", Penalty(5.0))
+        )
+        run.request(
+            ReplaceComponent(
+                "islands[1].violation_aggregator",
+                lambda violations, x, g: 2.0 * np.sum(violations, axis=1),
+            )
+        )
+        run.step()
+
+
+def test_pymoo_refuses_a_constraint_rule_subclass() -> None:
+    from saealib import FeasibilityFirst
+
+    class Derived(FeasibilityFirst):
+        pass
+
+    problem = _threshold_constrained_problem()
+    component = _pymoo(problem, PymooGA(pop_size=4))
+    root = DrivenOptimizer(
+        problem,
+        strategy=DirectStrategy(n_offspring=4, algorithm=component),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(2),
+        comparator=SingleObjectiveComparator(
+            direction=problem.direction, constraint_rule=Derived()
+        ),
+    )
+    _, diagnostics = preparation_diagnostics(root, problem)
+    assert [
+        item
+        for item in diagnostics
+        if item.code == "pymoo_unsupported_constraint_rule"
+        and "Derived" in item.message
+    ]

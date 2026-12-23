@@ -151,7 +151,7 @@ class PymooAlgorithm(Algorithm):
         comparator: Comparator,
     ) -> Population:
         """Return the wrapped engine's next infill candidates."""
-        del archive, n_offspring, comparator
+        del archive, n_offspring
         problem = self.problem
         source = (
             self._working_engine
@@ -171,11 +171,13 @@ class PymooAlgorithm(Algorithm):
                 problem,
                 _driver_bounds(problem).bounds,
                 self.rng,
+                comparator,
             )
             self._initialized = True
         infills = _ask_engine_infills(engine)
         self._infills = infills
-        x = _repair_candidates(problem, np.asarray(infills.get("X"), dtype=float))
+        x = self.repair_candidate(np.asarray(infills.get("X"), dtype=float))
+        infills.set("X", x)
         candidates = population.empty_like(capacity=len(x))
         candidates.extend({"x": x, "pymoo_idx": np.arange(len(x), dtype=np.int64)})
         return candidates
@@ -189,7 +191,7 @@ class PymooAlgorithm(Algorithm):
         comparator: Comparator,
     ) -> None:
         """Update the engine with the evaluated candidates and mirror its survivors."""
-        del feedback, comparator
+        del feedback
         self._working_engine, self._infills = copy.deepcopy(
             (self._working_engine, self._infills)
         )
@@ -204,6 +206,7 @@ class PymooAlgorithm(Algorithm):
             offspring,
             problem,
             idx,
+            comparator=comparator,
             allow_partial_tell=self.allow_partial_tell,
         )
         if "id" in offspring.schema:
@@ -247,40 +250,89 @@ def _validate_idx(idx: Any, size: int, *, rows: int | None = None) -> np.ndarray
     return values
 
 
+def _pymoo_rule_supported(rule: Any) -> bool:
+    """Return whether a pymoo run accepts ``rule``."""
+    from saealib.comparators import FeasibilityFirst, Penalty
+
+    return type(rule) in (FeasibilityFirst, Penalty)
+
+
+def _pymoo_rule_error(rule: Any) -> ConfigurationError:
+    """Return the refusal of a constraint rule pymoo cannot rank with."""
+    name = type(rule).__name__ if rule is not None else "None"
+    return ConfigurationError(
+        "PymooAlgorithm supports only FeasibilityFirst and Penalty constraint "
+        f"rules (with FeasibilityFirst's eps_cv), not {name}"
+    )
+
+
+def _rule_values_and_tier(
+    collection: Any,
+    problem: Problem,
+    comparator: Any,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return the comparator rule's tier and values for ``collection``."""
+    if comparator is None:
+        from saealib.comparators import default_comparator
+
+        comparator = default_comparator(problem.n_obj, problem.direction)
+    rule = getattr(comparator, "constraint_rule", None)
+    if not _pymoo_rule_supported(rule):
+        raise _pymoo_rule_error(rule)
+    tier, values = comparator._rule_result(collection)
+    values = np.asarray(values, dtype=float)
+    if values.shape[1] != problem.n_obj:
+        raise ConfigurationError(
+            f"{type(rule).__name__}.apply() returned {values.shape[1]} value "
+            f"column(s) for a pymoo problem with {problem.n_obj} objective(s)"
+        )
+    return np.asarray(tier, dtype=float), values
+
+
 def _assign_objectives(
     pymoo_pop: _PymooPopulationLike,
-    offspring: Population,
+    collection: Population,
     problem: Problem,
+    comparator: Any = None,
     scatter_order: np.ndarray | None = None,
 ) -> None:
-    """Write sign-converted F and the aggregated violation as one G column."""
-    f = offspring.get_array("f")
-    if problem.n_constraints:
-        cv = np.asarray(offspring.get_array("cv"), dtype=float).reshape(-1, 1)
+    """Write F = rule values and G = rule tier to a pymoo population."""
+    tier, values = _rule_values_and_tier(collection, problem, comparator)
+    direction = np.asarray(problem.direction, dtype=float)
+    f_values = -direction * values
+    g_values = tier.reshape(-1, 1)
+    raw_f = np.asarray(collection.get_array("f"), dtype=float)
+    raw_g = (
+        np.asarray(collection.get_array("g"), dtype=float)
+        if "g" in collection.schema
+        else np.zeros((len(collection), problem.n_constraints), dtype=float)
+    )
+    raw_cv = np.asarray(collection.get_array("cv"), dtype=float)
     if scatter_order is not None:
-        scatter_order = _validate_idx(scatter_order, len(pymoo_pop), rows=len(f))
+        positions = _validate_idx(scatter_order, len(pymoo_pop), rows=len(f_values))
         n = len(pymoo_pop)
-        try:
-            f_full = np.array(pymoo_pop.get("F"), dtype=float, copy=True)
-            if f_full.shape != (n, f.shape[1]):
-                f_full = np.zeros((n, f.shape[1]), dtype=float)
-        except (AttributeError, KeyError, TypeError, ValueError):
-            f_full = np.zeros((n, f.shape[1]), dtype=float)
-        f_full[scatter_order] = f
-        f = f_full
+        f_full = np.zeros((n, f_values.shape[1]), dtype=float)
+        f_full[positions] = f_values
+        f_values = f_full
+        raw_f_full = np.zeros((n, raw_f.shape[1]), dtype=float)
+        raw_f_full[positions] = raw_f
+        raw_f = raw_f_full
+        raw_g_full = np.zeros((n, raw_g.shape[1]), dtype=float)
+        raw_g_full[positions] = raw_g
+        raw_g = raw_g_full
+        raw_cv_full = np.zeros(n, dtype=float)
+        raw_cv_full[positions] = raw_cv
+        raw_cv = raw_cv_full
         if problem.n_constraints:
             g_full = np.zeros((n, 1), dtype=float)
-            try:
-                old_g = np.asarray(pymoo_pop.get("G"), dtype=float)
-                if old_g.shape == g_full.shape:
-                    g_full[:] = old_g
-            except (AttributeError, KeyError, TypeError, ValueError):
-                pass
-            g_full[scatter_order] = cv
-            cv = g_full
-    pymoo_pop.set("F", -problem.direction * f)
+            g_full[positions] = g_values
+            g_values = g_full
+    pymoo_pop.set("F", f_values)
     if problem.n_constraints:
-        pymoo_pop.set("G", cv)
+        pymoo_pop.set("G", g_values)
+    pymoo_pop.set("saealib_raw_f", raw_f)
+    pymoo_pop.set("saealib_raw_g", raw_g)
+    pymoo_pop.set("saealib_raw_cv", raw_cv)
 
 
 def _ask_engine_infills(
@@ -296,28 +348,18 @@ def _ask_engine_infills(
     return infills
 
 
-def _repair_candidates(problem: Problem, x: np.ndarray) -> np.ndarray:
-    """Repair candidate rows with the handler and problem repair."""
-    handler = problem.handler
-    constraints = problem.constraints
-    lb, ub = problem.lb, problem.ub
-    for i in range(len(x)):
-        x[i] = handler.repair(x[i], constraints, lb, ub)
-        x[i] = problem.repair(x[i])
-    return x
-
-
 def _tell_targets(
     pymoo_pop: _PymooPopulationLike,
     offspring: Population,
     problem: Problem,
     idx: np.ndarray,
     *,
+    comparator: Any,
     allow_partial_tell: bool,
 ) -> _PymooPopulationLike:
     """Assign objectives for a full or partial tell and return its targets."""
     if len(idx) == len(pymoo_pop):
-        _assign_objectives(pymoo_pop, offspring, problem, scatter_order=idx)
+        _assign_objectives(pymoo_pop, offspring, problem, comparator, scatter_order=idx)
         return pymoo_pop
     if not allow_partial_tell:
         raise ConfigurationError(
@@ -330,7 +372,7 @@ def _tell_targets(
             "DirectStrategy/IndividualBasedStrategy instead."
         )
     infills = pymoo_pop[idx]  # type: ignore  # pymoo Population is ndarray-subscriptable; not worth modeling numpy's full __getitem__ overload set in the Protocol
-    _assign_objectives(infills, offspring, problem)
+    _assign_objectives(infills, offspring, problem, comparator)
     return infills
 
 
@@ -340,6 +382,7 @@ def _initialize_engine(
     problem: Problem,
     bounds: tuple[np.ndarray, np.ndarray],
     rng: np.random.Generator,
+    comparator: Any = None,
 ) -> None:
     """Set up the pymoo engine from the already-evaluated initial population."""
     from pymoo.core.termination import NoTermination
@@ -363,7 +406,7 @@ def _initialize_engine(
     init.set("X", population.get_array("x"))
     if "id" in population.schema:
         _set_candidate_ids(init, population.get_array("id"))
-    _assign_objectives(init, population, problem)
+    _assign_objectives(init, population, problem, comparator)
     pymoo_algorithm.tell(infills=init)
 
 
@@ -454,6 +497,20 @@ def _survivor_column(
     return np.asarray(values, dtype=float).reshape((n, *shape))
 
 
+def _engine_raw_column(
+    engine_pop: _PymooPopulationLike, name: str, shape: tuple[int, ...]
+) -> np.ndarray | None:
+    """Return one raw column saved on a pymoo population when valid."""
+    try:
+        value = engine_pop.get(name)
+        array = np.asarray(value, dtype=float)
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return None
+    if array.shape != shape:
+        return None
+    return array
+
+
 def _mirror_engine_population(
     population: Population,
     offspring: Population | None,
@@ -491,9 +548,15 @@ def _mirror_engine_population(
         )
         cv = _survivor_column(n, survivor_ids, population, offspring, "cv", ())
     else:
-        f = -problem.direction * np.asarray(engine_pop.get("F"), dtype=float)
-        g = np.zeros((n, problem.n_constraints), dtype=float)
-        cv = np.asarray(engine_pop.get("CV"), dtype=float).reshape(n)
+        f = _engine_raw_column(engine_pop, "saealib_raw_f", (n, problem.n_obj))
+        if f is None:
+            f = -problem.direction * np.asarray(engine_pop.get("F"), dtype=float)
+        g = _engine_raw_column(engine_pop, "saealib_raw_g", (n, problem.n_constraints))
+        if g is None:
+            g = np.zeros((n, problem.n_constraints), dtype=float)
+        cv = _engine_raw_column(engine_pop, "saealib_raw_cv", (n,))
+        if cv is None:
+            cv = np.asarray(engine_pop.get("CV"), dtype=float).reshape(n)
     new_pop_data = {
         "x": x,
         "f": f,

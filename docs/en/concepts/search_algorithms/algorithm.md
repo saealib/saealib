@@ -80,9 +80,9 @@ Passing `DuplicateElimination(atol=1e-16, rtol=0.0, max_retries=100)` to the **`
 The tolerance for duplicate detection is given by `atol`/`rtol`, and the maximum number of regeneration attempts by `max_retries`.
 If omitted (the default `None`), no duplicate elimination is performed.
 
-`saealib.repair_clipping(candidates, bounds)` is a standalone utility function that simply `np.clip`s a set of candidates into `(lb, ub)`.
-`GA` itself repairs candidates via [ConstraintHandler](../problem_and_ranking/constraints.md)'s `repair()` (which also defaults to `np.clip`) and `Problem.repair()` (per-`Variable` projection); `repair_clipping` is not automatically wired into GA's internal processing.
-It's exposed for cases where you want the same clipping behavior standalone — for example, when writing a custom evaluation pipeline that doesn't go through `ConstraintHandler`.
+Candidates are repaired through the optimizer's shared repair path: the parts configured with `Optimizer(repair=...)` run in order, then the result is always clipped to the bounds and integer and categorical variables are rounded.
+`GA` calls that path after crossover and after mutation, and `PSO`, `pymoo`, and DEAP use the same path; non-vector genomes refuse `repair=` at preparation.
+`saealib.repair_clipping(candidates, bounds)` remains a standalone utility that simply `np.clip`s a set of candidates into `(lb, ub)`; it is not wired into the optimizer internals.
 
 ### PSO
 
@@ -98,8 +98,7 @@ Multi-objective PSO (MOPSO) requires a dedicated subclass that manages a non-dom
 `PymooAlgorithm(pymoo_algorithm, *, allow_partial_tell=False)` wraps an already-constructed [pymoo](https://pymoo.org/) algorithm (e.g. `NSGA2()`, `DE()`) so an existing pymoo algorithm can drive saealib's ask-tell loop and surrogate-assisted strategies unchanged.
 
 Unlike `GA`/`PSO`, which treat the working population as the source of truth, `PymooAlgorithm` runs in engine mode: the wrapped pymoo algorithm owns its own population and internal survival state, and the working population is refreshed from it at the end of every `tell()`.
-For constrained problems, the wrapped engine receives the receiver's aggregated constraint violation (`cv`, with each constraint's threshold and equality tolerance applied) as a single inequality vector `G`; `H` stays empty, and the comparator's `eps_cv` relaxation is not passed to the engine.
-With an equality constraint whose tolerance is 0 or whose violation is `|h|` (for example under `EpsilonConstraintHandler`), `G` is positive except at exact satisfaction, so the engine compares constraint violation rather than objectives.
+The wrapped engine receives the comparator's constraint-rule comparison values as `F` (converted to pymoo's minimization sign) and, for a constrained problem, the rule's tiers as the single inequality channel `G`; `H` stays empty. Only the exact built-in `FeasibilityFirst` (including its `eps_cv`) and `Penalty` types are supported; subclasses and any other constraint rule are refused at preparation with an error naming the rule. Changing the constraint rule, its parameters, or the optimizer's violation aggregator during a run is refused at the commit point. Mirrored survivors keep the receiver's raw `f` and `g` and the runtime-derived `cv` values.
 Limits worth knowing before reaching for it:
 
 - Saving and resuming a run is not supported by the current runtime, and the adapter declares its state not checkpointable.
@@ -118,7 +117,7 @@ The base carries the `algorithm` role, so the Optimizer constructor and `Replace
 A built-in algorithm that needs extra population columns overrides `get_required_attrs(problem)` and returns `PopulationAttribute` definitions; the standard `x`/`f`/`g`/`cv`/`id` schema is built by execution preparation and the initializer.
 
 In a new implementation, `ask()` returns a `Population` of candidate rows without candidate IDs, and `tell()` updates the working `Population` in place from `offspring` and `feedback`.
-Persistent auxiliary information such as PSO's pbest is handled as a `Population` attribute declared with `get_required_attrs()`.
+Persistent auxiliary information such as PSO's pbest is handled as a `Population` attribute declared with `get_required_attrs()`; PSO also records the objective source of each pbest in `pbest_source` so an aggregator change re-derives only personal bests from true evaluations.
 
 The following example implements a minimal algorithm that proposes copies of the current population for re-evaluation and keeps the working population after feedback:
 
@@ -145,7 +144,10 @@ class Requeue(Algorithm):
         return candidates
 
     def tell(self, population, offspring, feedback, *, comparator):
-        return None
+        keep = min(len(population), len(offspring))
+        survivors = offspring.extract(comparator.sort_population(offspring)[:keep])
+        population.clear()
+        population.extend(survivors)
 
 
 problem = Problem(
@@ -169,13 +171,15 @@ print(result.fe, result.x.shape)
 ```
 
 `FeedbackResult` received by `tell()` preserves candidate IDs, true values, the evaluated mask, and the value source.
+It also carries the `cv` that the runtime derived with the optimizer's violation aggregator; an algorithm never computes `cv` itself.
+To apply the configured repair parts and final bounds clipping and rounding to generated candidates, call the inherited `self.repair_candidate(x)` (one solution or a batch).
 The feedback a strategy builds is selected by its `feedback_builder`; see [Feedback](../observation_and_state/feedback.md).
 
 ## Related components
 
 - [Crossover](crossover.md) / [Mutation](mutation.md) / [ParentSelection](parent_selection.md) / [SurvivorSelection](survivor_selection.md): The four operators `GA` combines
 - [Problem](../problem_and_ranking/problem.md): Defining mixed variables via `variables`
-- [ConstraintHandler](../problem_and_ranking/constraints.md): The `repair()` that `GA` uses to repair candidates
+- [Constraints and violation aggregation](../problem_and_ranking/constraints.md): `Repair` parts and the `violation_aggregator` that derives `cv`
 - [OptimizationStrategy](../execution_and_evaluation/strategies.md): Decides which candidates receive true evaluation between `ask()`/`tell()`
 - [Population](../observation_and_state/population.md): Population and `GenomeBatch` data structures
 

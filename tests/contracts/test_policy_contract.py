@@ -214,7 +214,6 @@ def test_feedback_sources_and_objective_channel_requirement():
     evaluation = EvaluationResult(
         np.array([[4.0]], dtype=np.float64),
         np.empty((1, 0), dtype=np.float64),
-        np.zeros(1, dtype=np.float64),
         candidate_ids=np.array([10], dtype=np.int64),
     )
     prediction = SurrogatePrediction(
@@ -294,7 +293,6 @@ def test_mixed_missing_rows_are_available_to_explicit_fallback():
     evaluation = EvaluationResult(
         np.array([[4.0]], dtype=np.float64),
         np.empty((1, 0), dtype=np.float64),
-        np.zeros(1, dtype=np.float64),
         candidate_ids=np.array([10], dtype=np.int64),
     )
     result = ComparatorWorstFallback().build(

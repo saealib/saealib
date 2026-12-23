@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from saealib.comparators import (
+    FeasibilityFirst,
     SingleObjectiveComparator,
 )
 from saealib.registry import build, to_spec
@@ -27,10 +28,14 @@ def test_runtime_reads_the_comparator_from_the_state() -> None:
 
 
 def test_comparator_spec_round_trip() -> None:
-    comparator = SingleObjectiveComparator(direction=1.0, eps_cv=0.5, eps_obj=1e-3)
+    comparator = SingleObjectiveComparator(
+        direction=1.0,
+        eps_obj=1e-3,
+        constraint_rule=FeasibilityFirst(eps_cv=0.5),
+    )
 
     rebuilt = build(to_spec(comparator))
 
     assert isinstance(rebuilt, SingleObjectiveComparator)
-    assert rebuilt.eps_cv == pytest.approx(0.5)
+    assert rebuilt.constraint_rule.eps_cv == pytest.approx(0.5)
     assert rebuilt.eps_obj == pytest.approx(1e-3)

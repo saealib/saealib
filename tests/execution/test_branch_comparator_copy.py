@@ -107,13 +107,17 @@ def test_branch_default_comparator_uses_its_problem_and_written_values() -> None
         template = caller.inner
         assert template.comparator.direction.tolist() == [-1.0]
         runtime.request(
-            SetParameter(runtime.tree.position_of(template.comparator), "eps_cv", 0.25)
+            SetParameter(
+                runtime.tree.position_of(template.comparator.constraint_rule),
+                "eps_cv",
+                0.25,
+            )
         )
         assert runtime.step() is StepStatus.ADVANCED
-        assert template.comparator.eps_cv == 0.25
+        assert template.comparator.constraint_rule.eps_cv == 0.25
         child = caller.children[0]
         assert child.comparator.direction.tolist() == [1.0]
-        assert child.comparator.eps_cv == 0.25
+        assert child.comparator.constraint_rule.eps_cv == 0.25
         assert child.comparator is not template.comparator
     finally:
         runtime.close()
@@ -131,36 +135,18 @@ def test_branch_explicit_comparator_copy_keeps_written_values() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         runtime.request(
-            SetParameter(runtime.tree.position_of(template.comparator), "eps_cv", 0.25)
+            SetParameter(
+                runtime.tree.position_of(template.comparator.constraint_rule),
+                "eps_cv",
+                0.25,
+            )
         )
         assert runtime.step() is StepStatus.ADVANCED
-        assert template.comparator.eps_cv == 0.25
+        assert template.comparator.constraint_rule.eps_cv == 0.25
         child = caller.children[0]
         assert child.comparator.direction.tolist() == [1.0]
-        assert child.comparator.eps_cv == 0.25
+        assert child.comparator.constraint_rule.eps_cv == 0.25
         assert child.comparator is not template.comparator
-    finally:
-        runtime.close()
-
-
-def test_branch_copy_keeps_eps_cv_written_back_to_its_construction_value() -> None:
-    outer = _problem(2)
-    outer.eps_cv = 0.1
-    branch_problem = _problem(2, direction=1.0)
-    branch_problem.eps_cv = 0.8
-    runtime, caller = _branching_runtime(_template(1, 1), outer, branch_problem)
-    try:
-        assert runtime.step() is StepStatus.ADVANCED
-        template = caller.inner
-        assert template.comparator.eps_cv == 0.1
-        position = runtime.tree.position_of(template.comparator)
-        runtime.request(SetParameter(position, "eps_cv", 0.3))
-        runtime.request(SetParameter(position, "eps_cv", 0.1))
-        assert runtime.step() is StepStatus.ADVANCED
-        assert template.comparator.eps_cv == 0.1
-        child = caller.children[0]
-        assert child.comparator.direction.tolist() == [1.0]
-        assert child.comparator.eps_cv == 0.1
     finally:
         runtime.close()
 
@@ -353,5 +339,24 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
         assert created
         grandchild = created[0]
         assert grandchild.comparator.direction.tolist() == [1.0]
+    finally:
+        runtime.close()
+
+
+def test_a_branch_copy_keeps_a_replaced_rule_when_rechoosing_default() -> None:
+    from saealib import Penalty
+
+    outer = _problem(2)
+    runtime, caller = _branching_runtime(_template(1, 1), outer, _problem(2))
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        rule_position = runtime.tree.position_of(
+            caller.inner.comparator.constraint_rule
+        )
+        runtime.request(ReplaceComponent(rule_position, Penalty(7.0)))
+        assert runtime.step() is StepStatus.ADVANCED
+        child = caller.children[0]
+        assert isinstance(child.comparator.constraint_rule, Penalty)
+        assert child.comparator.constraint_rule.weight == 7.0
     finally:
         runtime.close()

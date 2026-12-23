@@ -7,7 +7,13 @@ import numpy as np
 import pytest
 
 import saealib.api as api
-from saealib import maximize, minimize
+from saealib import (
+    BoundReflect,
+    SingleObjectiveComparator,
+    ViolationAggregator,
+    maximize,
+    minimize,
+)
 from saealib.acquisition.winrate import WinRateAcquisition
 from saealib.algorithms.pso import PSO
 from saealib.api import _UNSET, _UnsetType
@@ -524,6 +530,57 @@ class TestMaximizePreset:
         )
         assert isinstance(result.x, np.ndarray)
         assert result.fe > 0
+
+
+class TestMinimizeOptionalComponents:
+    def test_forwarded_to_optimizer(self, monkeypatch):
+        comparator = SingleObjectiveComparator(direction=-1.0)
+        repair = BoundReflect()
+        aggregator = ViolationAggregator()
+        captured = _prepared_optimizer(
+            monkeypatch,
+            minimize,
+            lambda x: np.sum(x**2),
+            dim=2,
+            lb=[-1, -1],
+            ub=[1, 1],
+            algorithm="GA",
+            max_fe=10,
+            seed=0,
+            verbose=False,
+            comparator=comparator,
+            repair=repair,
+            violation_aggregator=aggregator,
+        )
+        assert captured["constructed"].comparator is comparator
+        assert captured["constructed"].repair is repair
+        assert captured["constructed"].violation_aggregator is aggregator
+
+    @pytest.mark.parametrize(
+        ("key", "value"),
+        [
+            ("repair", BoundReflect()),
+            ("violation_aggregator", ViolationAggregator()),
+            ("comparator", SingleObjectiveComparator(direction=-1.0)),
+        ],
+    )
+    def test_preset_and_explicit_component_are_refused(self, key, value):
+        from saealib.registry import to_spec
+
+        preset = {key: to_spec(value)}
+        with pytest.raises(ValidationError, match=f"preset provides '{key}'"):
+            minimize(
+                lambda x: np.sum(x**2),
+                dim=2,
+                lb=[-1, -1],
+                ub=[1, 1],
+                algorithm="GA",
+                preset=preset,
+                max_fe=10,
+                seed=0,
+                verbose=False,
+                **{key: value},
+            )
 
 
 class TestPopSizeExceedsDefaultArchive:

@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from saealib.comparators import Comparator
-from saealib.comparators.comparators import _array_key, _key_part
+from saealib.comparators.rules import ConstraintRule
 
 if TYPE_CHECKING:
     from saealib.population import Population
@@ -281,28 +281,17 @@ class DecompositionComparator(Comparator):
     """
     Comparator that ranks solutions by a scalarization (decomposition) score.
 
-    Implements MOEA/D-style decomposition: each sub-problem is defined by a
-    weight vector ``weights`` and an ideal point ``ideal_point``.  The
-    ordering follows the library convention (feasibility first, then score).
-
-    **Ordering rules**:
-
-    1. Infeasible individuals (``cv > eps_cv``) are always placed after
-       feasible ones, sorted by ascending constraint violation (Deb 2000).
-    2. Among feasible individuals, the individual with the *lower* aggregate
-       score (as returned by ``decomposition.aggregate``) is ranked first.
-    3. Two individuals with scores within ``eps_obj`` are considered equal.
+    Feasibility is handled by the comparator's constraint rule.  Within a
+    tier, the individual with the lower aggregate score returned by
+    ``decomposition.aggregate`` is ranked first; scores within ``eps_obj``
+    are considered equal for pairwise comparison.
 
     **Direction handling**: ``weights`` contains non-negative magnitudes only.
-    Sign conventions (minimize vs. maximize) are expressed via ``direction``.
-    Before calling ``decomposition.aggregate``, objectives are transformed as
-    ``f_min = f * (-direction)`` so that all objectives are in the
-    minimization frame.
+    Objectives are transformed as ``f_min = f * (-direction)`` before calling
+    ``decomposition.aggregate``.
 
-    **Ideal-point tracking**: when ``ideal_point=None``, ``sort_population``
-    computes the per-objective minimum of the feasible set at each call
-    (dynamic tracking).  For ``compare``, the pair-wise minimum is used as a
-    local approximation — consistent but not globally optimal.
+    **Ideal-point tracking**: when ``ideal_point=None``, the per-objective
+    minimum of the group being ranked is used.
 
     Parameters
     ----------
@@ -312,24 +301,20 @@ class DecompositionComparator(Comparator):
         Non-negative weight vector, shape ``(n_obj,)``.
     ideal_point : np.ndarray or None
         Reference minimum per objective, shape ``(n_obj,)``.  ``None`` (the
-        default) activates dynamic computation from the population.
+        default) computes it from the rows being ranked.
     direction : np.ndarray or None
         Per-objective optimization direction: ``+1`` = maximize,
         ``-1`` = minimize.  ``None`` means minimize all objectives.
-    eps_cv : float
-        Feasibility threshold for constraint violation.
     eps_obj : float
         Score tolerance: differences smaller than this are treated as equal.
+    constraint_rule : ConstraintRule or None
+        Rule mapping rows to tiers and values.
 
     References
     ----------
     :cite:`zhang2007moead`: Zhang, Q., & Li, H. (2007). MOEA/D: A
     multiobjective evolutionary algorithm based on decomposition. *IEEE
     Transactions on Evolutionary Computation*, 11(6), 712-731.
-
-    :cite:`deb2000feasibility`: Deb, K. (2000). An efficient constraint
-    handling method for genetic algorithms. *Computer Methods in Applied
-    Mechanics and Engineering*, 186(2-4), 311-338.
     """
 
     def __init__(
@@ -339,14 +324,19 @@ class DecompositionComparator(Comparator):
         ideal_point: np.ndarray | None = None,
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
+        constraint_rule: ConstraintRule | None = None,
     ) -> None:
         weights_arr = np.asarray(weights, dtype=float)
         direction_arr = (
             np.asarray(direction, dtype=float) if direction is not None else None
         )
-        super().__init__(weights_arr, eps_cv, eps_obj, direction=direction_arr)
+        super().__init__(
+            weights_arr,
+            eps_obj,
+            direction=direction_arr,
+            constraint_rule=constraint_rule,
+        )
         self._decomposition = decomposition
         self._ideal_point: np.ndarray | None = (
             None if ideal_point is None else np.asarray(ideal_point, dtype=float)
@@ -362,167 +352,43 @@ class DecompositionComparator(Comparator):
         """Fixed ideal point, or None for dynamic computation."""
         return self._ideal_point
 
-    def _criterion_key(self) -> tuple:
-        """Return the ordering criterion, including weights and scalarization state."""
-        return (
-            *super()._criterion_key(),
-            _key_part(self._decomposition),
-            _array_key(self._ideal_point),
-        )
-
     def _to_min_frame(self, f: np.ndarray) -> np.ndarray:
         if self.direction is None:
             return f
         return f * (-self.direction)
 
-    def _scores(self, population: Population) -> np.ndarray:
-        """Return per-individual aggregate scores (length N), with caching.
+    def _scores(self, group: Population) -> np.ndarray:
+        """Return per-row aggregate scores for one tier."""
 
-        Infeasible individuals receive ``+inf`` so they always sort last.
-        """
-        cache_key = ("decomp_scores", self._criterion_key())
-        cached = population.get_cache(cache_key)
-        if cached is not None:
-            return cached  # type: ignore[return-value]  # cached value is Any; runtime type matches return annotation
-
-        f_arr = population.get_array("f")
-        cv_arr = population.get_array("cv")
-        n = len(f_arr)
-
-        scores = np.full(n, np.inf)
-        feasible = np.where(cv_arr <= self.eps_cv)[0]
-        if len(feasible):
-            f_min = self._to_min_frame(f_arr[feasible])
+        def compute() -> np.ndarray:
+            f_arr = np.asarray(group.get_array("f"), dtype=float)
+            if f_arr.ndim != 2 or f_arr.shape[1] != len(self.weights):
+                raise ValueError(
+                    f"DecompositionComparator expects {len(self.weights)} value "
+                    f"column(s), got {f_arr.shape[1] if f_arr.ndim == 2 else 0}"
+                )
+            f_min = self._to_min_frame(f_arr)
             z = (
                 self._ideal_point
                 if self._ideal_point is not None
                 else f_min.min(axis=0)
             )
-            scores[feasible] = self._decomposition.aggregate(f_min, self.weights, z)
+            return self._decomposition.aggregate(f_min, self.weights, z)
 
-        population.set_cache(cache_key, scores)
-        return scores
+        return self._group_value(group, "decomp_scores", compute)
 
-    def sort_population(self, population: Population) -> np.ndarray:
-        """
-        Sort by aggregate score; infeasible individuals come last.
+    def order(self, group: Population) -> np.ndarray:
+        """Order rows by ascending aggregate score."""
+        scores = self._scores(group)
+        return np.argsort(scores, kind="stable").astype(np.intp)
 
-        Parameters
-        ----------
-        population : Population
-            The population to sort.
-
-        Returns
-        -------
-        np.ndarray
-            Sorted population indices (int).
-        """
-        cv_arr = population.get_array("cv")
-        scores = self._scores(population)
-
-        feasible = np.where(cv_arr <= self.eps_cv)[0]
-        infeasible = np.where(cv_arr > self.eps_cv)[0]
-
-        sorted_feasible: np.ndarray = np.empty(0, int)
-        if len(feasible):
-            order = np.argsort(scores[feasible], kind="stable")
-            sorted_feasible = feasible[order]
-
-        sorted_infeasible: np.ndarray = np.empty(0, int)
-        if len(infeasible):
-            sorted_infeasible = infeasible[np.argsort(cv_arr[infeasible])]
-
-        return np.concatenate([sorted_feasible, sorted_infeasible]).astype(int)
-
-    def compare_population(self, population: Population, idx_a: int, idx_b: int) -> int:
-        """
-        Compare two individuals using feasibility rule then aggregate score.
-
-        Returns ``-1`` if ``a`` is better, ``1`` if ``b`` is better, ``0``
-        if equal (within ``eps_obj``).
-
-        Parameters
-        ----------
-        population : Population
-        idx_a : int
-        idx_b : int
-
-        Returns
-        -------
-        int
-        """
-        cv_arr = population.get_array("cv")
-        cv_a = float(cv_arr[idx_a])
-        cv_b = float(cv_arr[idx_b])
-
-        if cv_a > self.eps_cv and cv_b > self.eps_cv:
-            if cv_a < cv_b:
-                return -1
-            elif cv_a > cv_b:
-                return 1
-            return 0
-        if cv_a > self.eps_cv:
-            return 1
-        if cv_b > self.eps_cv:
-            return -1
-
-        scores = self._scores(population)
-        sa = scores[idx_a]
-        sb = scores[idx_b]
+    def compare(self, group: Population, idx_a: int, idx_b: int) -> int:
+        """Compare two rows by aggregate score within ``eps_obj``."""
+        scores = self._scores(group)
+        sa = float(scores[idx_a])
+        sb = float(scores[idx_b])
         if sa < sb - self.eps_obj:
             return -1
-        elif sa > sb + self.eps_obj:
-            return 1
-        return 0
-
-    def compare(self, fa: np.ndarray, cv_a: float, fb: np.ndarray, cv_b: float) -> int:
-        """
-        Compare two solutions directly without a Population object.
-
-        When ``ideal_point`` was not provided at construction time, the
-        pair-wise minimum ``min(fa_min, fb_min)`` is used as a local
-        approximation of the ideal point.  This is consistent for pairwise
-        comparison but may differ from ``sort_population`` results (which use
-        the population-wide minimum).
-
-        Parameters
-        ----------
-        fa, fb : np.ndarray
-            Objective vectors, shape ``(n_obj,)``.
-        cv_a, cv_b : float
-            Constraint violations.
-
-        Returns
-        -------
-        int
-            ``-1`` if ``a`` is better, ``1`` if ``b`` is better, ``0`` if equal.
-        """
-        if cv_a > self.eps_cv and cv_b > self.eps_cv:
-            if cv_a < cv_b:
-                return -1
-            elif cv_a > cv_b:
-                return 1
-            return 0
-        if cv_a > self.eps_cv:
-            return 1
-        if cv_b > self.eps_cv:
-            return -1
-
-        fa_min = self._to_min_frame(np.asarray(fa, dtype=float))
-        fb_min = self._to_min_frame(np.asarray(fb, dtype=float))
-
-        z = (
-            self._ideal_point
-            if self._ideal_point is not None
-            else np.minimum(fa_min, fb_min)
-        )
-
-        f_batch = np.stack([fa_min, fb_min])
-        scores = self._decomposition.aggregate(f_batch, self.weights, z)
-        sa, sb = float(scores[0]), float(scores[1])
-
-        if sa < sb - self.eps_obj:
-            return -1
-        elif sa > sb + self.eps_obj:
+        if sa > sb + self.eps_obj:
             return 1
         return 0

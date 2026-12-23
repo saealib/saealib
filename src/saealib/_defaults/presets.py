@@ -21,7 +21,14 @@ from saealib.registry import (
     build,
 )
 
-_PRESET_TOP_LEVEL_KEYS = ("strategy", "initializer", "termination", "comparator")
+_PRESET_TOP_LEVEL_KEYS = (
+    "strategy",
+    "initializer",
+    "termination",
+    "comparator",
+    "repair",
+    "violation_aggregator",
+)
 _FLAT_CHILD_KEYS = (
     "algorithm",
     "surrogate_manager",
@@ -30,12 +37,20 @@ _FLAT_CHILD_KEYS = (
     "feedback_builder",
 )
 _FLAT_PRESET_KEYS = frozenset(
-    {"schema_version", "strategy", "termination", *_FLAT_CHILD_KEYS}
+    {
+        "schema_version",
+        "strategy",
+        "termination",
+        "comparator",
+        "repair",
+        "violation_aggregator",
+        *_FLAT_CHILD_KEYS,
+    }
 )
 _NESTED_PRESET_KEYS = frozenset(
     {"schema_version", "optimizer", *_PRESET_TOP_LEVEL_KEYS}
 )
-_STRIPPED_PARAMS = ("dim", "direction")
+_STRIPPED_PARAMS = ("dim",)
 
 
 class _PresetWritePolicy:
@@ -69,8 +84,14 @@ class _PresetWritePolicy:
 
         return isinstance(value, Comparator)
 
-    def skip_parameter(self, name: str, value: object) -> bool:
+    def skip_parameter(
+        self, name: str, value: object, component: object | None = None
+    ) -> bool:
         """Return whether a constructor parameter is left out of the file."""
+        if name == "direction":
+            from saealib.comparators import Comparator
+
+            return not isinstance(component, Comparator)
         return name in _STRIPPED_PARAMS or self._is_problem(value)
 
     def unknown_value(self, value: object, position: Position | None) -> dict[str, str]:
@@ -326,7 +347,8 @@ def _optimizer_params(
             position=position.child_attribute(name),
             policy=policy,
         )
-        params[name] = _strip_params(spec, *_STRIPPED_PARAMS)
+        stripped = () if name == "comparator" else _STRIPPED_PARAMS
+        params[name] = _strip_params(spec, *stripped)
     return params
 
 
@@ -337,8 +359,9 @@ def save_preset(opt: Any, path: str | Path) -> Path:
     ----------
     opt : Optimizer
         Optimizer whose configured ``strategy``, ``initializer``,
-        ``termination``, and ``comparator`` are written.  Omitted or filled
-        components are not written.
+        ``termination``, ``comparator``, ``repair``, and
+        ``violation_aggregator`` are written.  Omitted or filled components are
+        not written.
     path : str or Path
         Destination file path.  The ``.yaml`` extension is added if absent.
 
@@ -528,6 +551,9 @@ def _nested_from_flat_keys(
         )
     if strategy is not None:
         merged["strategy"] = strategy
+    for key in ("comparator", "repair", "violation_aggregator"):
+        if key in flat and flat[key] is not None:
+            merged[key] = flat[key]
     return merged
 
 

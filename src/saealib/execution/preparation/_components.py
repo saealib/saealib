@@ -21,7 +21,13 @@ from saealib.execution.preparation._common import (
 __all__ = ["_component_checks"]
 
 # A root termination may be any callable, so it is not required to carry a role.
-_ROOT_SLOTS = ("strategy", "initializer", "comparator")
+_ROOT_SLOTS = (
+    "strategy",
+    "initializer",
+    "comparator",
+    "repair",
+    "violation_aggregator",
+)
 _STRATEGY_SLOTS = (
     "algorithm",
     "evaluation_planner",
@@ -33,6 +39,8 @@ _SLOT_ROLES = {
     "strategy": "strategy",
     "initializer": "initialization",
     "comparator": "comparator",
+    "repair": "repair",
+    "violation_aggregator": "violation_aggregator",
     "algorithm": "algorithm",
     "evaluation_planner": "evaluation_planner",
     "feedback_builder": "feedback",
@@ -111,13 +119,33 @@ def _protocol_diagnostic(
     )
 
 
+def _root_attribute_positions(part: _OptimizationPart, name: str) -> list[Position]:
+    """Return direct slot positions below ``part.root`` that name ``name``."""
+    from saealib.component.position import Attribute, Index, Key
+
+    found: list[Position] = []
+    for position in part.positions:
+        if position == part.root:
+            continue
+        remainder = position.parts[len(part.root.parts) :]
+        if not remainder or type(remainder[0]) is not Attribute:
+            continue
+        if remainder[0].name != name:
+            continue
+        if len(remainder) == 1 or (
+            len(remainder) == 2 and type(remainder[1]) in (Index, Key)
+        ):
+            found.append(position)
+    return found
+
+
 def _protocol_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
     diagnostics: list[Diagnostic] = []
     for name in _ROOT_SLOTS:
-        position = part.root.child_attribute(name)
-        component = part.tree.get(position)
-        if component is not None and not _carries_role(component, _SLOT_ROLES[name]):
-            diagnostics.append(_protocol_diagnostic(component, name, position))
+        for position in _root_attribute_positions(part, name):
+            component = part.tree[position]
+            if not _carries_role(component, _SLOT_ROLES[name]):
+                diagnostics.append(_protocol_diagnostic(component, name, position))
     strategy_position = part.root.child_attribute("strategy")
     strategy = part.tree.get(strategy_position)
     if strategy is not None:
@@ -128,6 +156,30 @@ def _protocol_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
                 component, _SLOT_ROLES[name]
             ):
                 diagnostics.append(_protocol_diagnostic(component, name, position))
+    from saealib.comparators.rules import ConstraintRule
+
+    for comparator_position in _root_attribute_positions(part, "comparator"):
+        comparator = part.tree[comparator_position]
+        rule = getattr(comparator, "constraint_rule", None)
+        if rule is None:
+            continue
+        try:
+            rule_position = part.tree.position_of(rule)
+        except KeyError:
+            continue
+        if not isinstance(rule, ConstraintRule):
+            diagnostics.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="component_protocol_mismatch",
+                    message=(
+                        f"{type(rule).__name__} in the constraint_rule position "
+                        "does not carry the required 'constraint_rule' role."
+                    ),
+                    path=rule_position,
+                    resolutions=("Place a ConstraintRule at constraint_rule.",),
+                )
+            )
     return tuple(diagnostics)
 
 
@@ -314,38 +366,42 @@ def _evaluator_diagnostics(evaluator: object | None) -> tuple[Diagnostic, ...]:
     return ()
 
 
-def _overrides_generation_end(handler: object) -> bool:
-    declaring = [
-        base for base in type(handler).__mro__ if "on_generation_end" in vars(base)
-    ]
-    return len(declaring) > 1
+def _pymoo_constraint_rule_diagnostics(
+    part: _OptimizationPart,
+) -> tuple[Diagnostic, ...]:
+    """Refuse a constraint rule a pymoo algorithm cannot rank with."""
+    from saealib.algorithms.pymoo_algorithm import (
+        PymooAlgorithm,
+        _pymoo_rule_error,
+        _pymoo_rule_supported,
+    )
 
-
-def _constraint_handler_diagnostics(problem: object) -> tuple[Diagnostic, ...]:
-    handler, error = _read_declaration(problem, "handler")
-    if (
-        error is not None
-        or handler is _MISSING
-        or handler is None
-        or not _overrides_generation_end(handler)
+    if not any(
+        isinstance(part.tree[position], PymooAlgorithm) for position in part.positions
     ):
         return ()
+    comparator_position = part.root.child_attribute("comparator")
+    comparator = part.tree.get(comparator_position)
+    if comparator is None:
+        return ()
+    rule = getattr(comparator, "constraint_rule", None)
+    if _pymoo_rule_supported(rule):
+        return ()
+    if rule is None:
+        path = comparator_position
+    else:
+        try:
+            path = part.tree.position_of(rule)
+        except KeyError:
+            path = comparator_position
+    error = _pymoo_rule_error(rule)
     return (
         Diagnostic(
-            severity=Severity.WARNING,
-            code="constraint_handler_threshold_moves",
-            message=(
-                f"{type(handler).__name__} overrides on_generation_end, so its "
-                "feasibility threshold moves during a run; the search-side "
-                "relaxation is the comparator's eps_cv, written by EpsilonSchedule "
-                "at the commit point, and does not follow it."
-            ),
-            path=ContractPath(components=("optimizer", "problem")),
-            resolutions=(
-                "Register EpsilonSchedule with Runtime.add_controller() to "
-                "schedule the relaxation.",
-                "Move the violation aggregation to Problem(cv_aggregator=...).",
-            ),
+            severity=Severity.ERROR,
+            code="pymoo_unsupported_constraint_rule",
+            message=str(error),
+            path=path,
+            resolutions=("Use FeasibilityFirst or Penalty for a PymooAlgorithm run.",),
         ),
     )
 
@@ -358,12 +414,47 @@ def _component_checks(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
     )
 
 
+def _repair_diagnostics(
+    part: _OptimizationPart, problem: object
+) -> tuple[Diagnostic, ...]:
+    """Refuse repair parts for a problem whose space is not vectors."""
+    positions = _root_attribute_positions(part, "repair")
+    if not positions:
+        return ()
+    space, error = _read_declaration(problem, "space")
+    if error is not None or space is _MISSING or space is None:
+        return ()
+    representation, error = _read_declaration(space, "representation")
+    if error is not None or representation is _MISSING or representation is None:
+        return ()
+    kind = getattr(representation, "kind", "unknown")
+    if kind == "vector":
+        return ()
+    return tuple(
+        Diagnostic(
+            severity=Severity.ERROR,
+            code="repair_requires_vector_space",
+            message=(
+                "repair= requires a vector space; this problem uses the "
+                f"{kind!r} representation, which has no candidate repair."
+            ),
+            path=position,
+            resolutions=(
+                "Drop repair= for this problem, or use a vector space for the "
+                "problem's variables.",
+            ),
+        )
+        for position in positions
+    )
+
+
 def _problem_component_checks(
     part: _OptimizationPart, problem: object
 ) -> tuple[Diagnostic, ...]:
     """Return the problem-dependent component checks of one optimization part."""
     return (
         *_comparator_diagnostics(part, problem),
+        *_pymoo_constraint_rule_diagnostics(part),
         *_acquisition_diagnostics(part, problem),
-        *_constraint_handler_diagnostics(problem),
+        *_repair_diagnostics(part, problem),
     )

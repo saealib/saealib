@@ -21,7 +21,7 @@ from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as algorithm_ask
 
 from saealib import GA, SequentialSelection, TruncationSelection, minimize
-from saealib.comparators import NSGA2Comparator, SingleObjectiveComparator
+from saealib.comparators import NSGA2Comparator
 from saealib.crossover.crossover import (
     Crossover,
     CrossoverBLXAlpha,
@@ -73,7 +73,6 @@ def _make_problem() -> Problem:
         direction=np.array([-1.0]),
         lb=[-5.0] * DIM,
         ub=[5.0] * DIM,
-        comparator=SingleObjectiveComparator(),
     )
 
 
@@ -796,7 +795,6 @@ def _make_moo_ctx(f_values: np.ndarray, rng_seed: int = 0) -> StandaloneState:
         direction=direction,
         lb=[-10.0] * n_obj,
         ub=[10.0] * n_obj,
-        comparator=comparator,
     )
     arc = Archive(attrs, init_capacity=5)
     pareto_arc = ParetoArchive(attrs, init_capacity=5, direction=direction)
@@ -806,6 +804,7 @@ def _make_moo_ctx(f_values: np.ndarray, rng_seed: int = 0) -> StandaloneState:
         archive=arc,
         pareto_archive=pareto_arc,
         rng=np.random.default_rng(rng_seed),
+        comparator=comparator,
     )
 
 

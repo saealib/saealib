@@ -104,11 +104,11 @@ def _direct_optimizer() -> Optimizer:
 def test_fixed_schedule_writes_a_parameter_on_the_driven_runtime() -> None:
     runtime = _direct_optimizer().create_runtime(seed=1)
     runtime.add_controller(
-        FixedSchedule({1: [SetParameter("comparator", "eps_cv", 0.25)]})
+        FixedSchedule({1: [SetParameter("comparator.constraint_rule", "eps_cv", 0.25)]})
     )
     try:
         runtime.run()
-        epsilon = runtime.optimizer.comparator.eps_cv
+        epsilon = runtime.optimizer.comparator.constraint_rule.eps_cv
     finally:
         runtime.close()
 
@@ -231,13 +231,13 @@ def test_stagnation_controller_fires_on_the_driven_runtime() -> None:
     runtime = _direct_optimizer().create_runtime(seed=1)
     controller = StagnationController(
         patience=2,
-        commands=[SetParameter("comparator", "eps_cv", 0.25)],
+        commands=[SetParameter("comparator.constraint_rule", "eps_cv", 0.25)],
         measure=lambda state: 1.0,
     )
     runtime.add_controller(controller)
     try:
         runtime.run()
-        epsilon = runtime.optimizer.comparator.eps_cv
+        epsilon = runtime.optimizer.comparator.constraint_rule.eps_cv
     finally:
         runtime.close()
 
@@ -252,12 +252,14 @@ def test_epsilon_schedule_runs_on_the_driven_runtime() -> None:
     seen: list[tuple[int, float]] = []
     runtime.callbacks.register(
         GenerationStartEvent,
-        lambda event: seen.append((event.ctx.gen, float(event.ctx.comparator.eps_cv))),
+        lambda event: seen.append(
+            (event.ctx.gen, float(event.ctx.comparator.constraint_rule.eps_cv))
+        ),
     )
     runtime.add_controller(EpsilonSchedule(schedule))
     try:
         final = runtime.run()
-        epsilon = runtime.optimizer.comparator.eps_cv
+        epsilon = runtime.optimizer.comparator.constraint_rule.eps_cv
     finally:
         runtime.close()
 

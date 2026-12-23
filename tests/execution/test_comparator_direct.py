@@ -91,7 +91,7 @@ def test_user_comparator_subclass_overrides_run_in_optimizer() -> None:
 
 
 def test_shared_comparator_runs_in_two_optimizers() -> None:
-    shared = SingleObjectiveComparator(direction=-1.0, eps_cv=0.0, eps_obj=1e-6)
+    shared = SingleObjectiveComparator(direction=-1.0, eps_obj=1e-6)
     opt_a = Optimizer(
         problem=_sphere_problem(),
         strategy=DirectStrategy(n_offspring=2, algorithm=_ga()),
@@ -110,12 +110,12 @@ def test_shared_comparator_runs_in_two_optimizers() -> None:
     assert opt_b.comparator is shared
     _run_to_end(opt_a.create_runtime(evaluator=SerialEvaluator(), seed=3))
     _run_to_end(opt_b.create_runtime(evaluator=SerialEvaluator(), seed=5))
-    assert shared.eps_cv == 0.0
+    assert shared.constraint_rule.eps_cv == 0.0
     assert shared.eps_obj == 1e-6
 
 
 def test_runtime_eps_write_does_not_leak_to_user_comparator() -> None:
-    user_cmp = SingleObjectiveComparator(direction=-1.0, eps_cv=0.0, eps_obj=1e-6)
+    user_cmp = SingleObjectiveComparator(direction=-1.0, eps_obj=1e-6)
     opt = Optimizer(
         problem=_sphere_problem(),
         strategy=DirectStrategy(n_offspring=2, algorithm=_ga()),
@@ -126,12 +126,14 @@ def test_runtime_eps_write_does_not_leak_to_user_comparator() -> None:
     runtime = opt.create_runtime(evaluator=SerialEvaluator(), seed=7)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        runtime.request(SetParameter(Position.parse("comparator"), "eps_cv", 2.5))
+        runtime.request(
+            SetParameter(Position.parse("comparator.constraint_rule"), "eps_cv", 2.5)
+        )
         runtime.request(SetParameter(Position.parse("comparator"), "eps_obj", 0.25))
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.optimizer.comparator.eps_cv == 2.5
+        assert runtime.optimizer.comparator.constraint_rule.eps_cv == 2.5
         assert runtime.optimizer.comparator.eps_obj == 0.25
-        assert user_cmp.eps_cv == 0.0
+        assert user_cmp.constraint_rule.eps_cv == 0.0
         assert user_cmp.eps_obj == 1e-6
     finally:
         runtime.close()

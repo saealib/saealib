@@ -47,7 +47,6 @@ class _MetadataEvaluator(Evaluator):
         return EvaluationResult(
             f=np.zeros((count, problem.n_obj)),
             g=np.zeros((count, problem.n_constraints)),
-            cv=np.zeros(count),
             cost=cost,
             noise=noise,
         )
@@ -156,7 +155,7 @@ def test_epsilon_summary_reports_strict_feasibility_and_relaxed_diagnostics(
                 state.population.cv.copy(),
                 state.population.get_array("g").copy(),
                 state.population.get_array(OBJECTIVE_SOURCE_COLUMN).copy(),
-                float(state.comparator.eps_cv),
+                float(state.comparator.constraint_rule.eps_cv),
             )
 
         runtime.callbacks.register(GenerationEndEvent, record)

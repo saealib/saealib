@@ -1,12 +1,9 @@
-"""
-Comparators module.
-
-This module defines comparator classes and Pareto-related utility functions
-for ranking and comparing solutions in single- and multi-objective optimization.
-"""
+"""Comparators rank and compare rows of an optimization population."""
 
 from __future__ import annotations
 
+import contextlib
+import operator
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 
@@ -26,6 +23,17 @@ from saealib.comparators.nds import (
     spea2_fitness,
     spea2_truncation_order,
 )
+from saealib.comparators.rules import (
+    ConstraintRule,
+    FeasibilityFirst,
+    Penalty,
+    _rule_binding,
+    _rule_comparator,
+    _value_key,
+)
+from saealib.comparators.rules import (
+    _IdentityKey as _IdentityKey,
+)
 from saealib.component.base import Component
 from saealib.component.parameters import updates
 from saealib.component.roles import (
@@ -34,7 +42,26 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
+from saealib.exceptions import ValidationError
 from saealib.population import PopulationAttribute
+
+if TYPE_CHECKING:
+    from saealib.population import Population
+    from saealib.problem import Problem
+
+__all__ = [
+    "Comparator",
+    "EpsilonDominanceComparator",
+    "HypervolumeComparator",
+    "NSGA2Comparator",
+    "NSGA3Comparator",
+    "ParetoComparator",
+    "RNSGA2Comparator",
+    "SPEA2Comparator",
+    "SingleObjectiveComparator",
+    "WeightedSumComparator",
+    "default_comparator",
+]
 
 _FRAMEWORK_DEFAULT_MARK = "_framework_default_comparator"
 
@@ -49,81 +76,282 @@ def _mark_framework_default_comparator(component: Any) -> None:
     setattr(component, _FRAMEWORK_DEFAULT_MARK, True)
 
 
-def _direction_key(direction: np.ndarray | None) -> tuple[float, ...] | None:
-    return tuple(direction.tolist()) if direction is not None else None
-
-
-def _array_key(arr: np.ndarray | None) -> bytes | None:
-    return None if arr is None else np.ascontiguousarray(arr).tobytes()
-
-
-class _IdentityKey:
-    """Hashable key that compares a part by object identity."""
-
-    __slots__ = ("_value",)
-
-    def __init__(self, value: Any) -> None:
-        self._value = value
-
-    def __eq__(self, other: object) -> bool:
-        return isinstance(other, _IdentityKey) and self._value is other._value
-
-    def __hash__(self) -> int:
-        return id(self._value)
-
-
-def _key_part(value: Any) -> Any:
-    try:
-        hash(value)
-    except TypeError:
-        return _IdentityKey(value)
-    return value
-
-
-def _weights_key(weights: Any) -> Any:
-    if weights is None:
+def _extended_direction(
+    direction: np.ndarray | None, columns: int
+) -> np.ndarray | None:
+    """Return ``direction`` with smaller-better entries for extra columns."""
+    if direction is None:
         return None
-    try:
-        return _array_key(np.asarray(weights, dtype=float))
-    except (TypeError, ValueError):
-        return _key_part(weights)
+    base = np.asarray(direction, dtype=float)
+    if len(base) == columns:
+        return base
+    extra = np.full(columns - len(base), -1.0, dtype=float)
+    return np.concatenate([base, extra])
 
 
-if TYPE_CHECKING:
-    from collections.abc import Callable
+def _same_array_view(value: Any, other: Any) -> bool:
+    """Return whether two arrays are views of the same layout and storage."""
+    if not isinstance(value, np.ndarray) or not isinstance(other, np.ndarray):
+        return False
+    if (
+        value.shape != other.shape
+        or value.strides != other.strides
+        or value.dtype != other.dtype
+    ):
+        return False
+    if value.size == 0:
+        return value is other
+    return value.__array_interface__["data"][0] == other.__array_interface__["data"][0]
 
-    from saealib.population import Population
-    from saealib.problem import Problem
+
+def _compare_by_order(order: np.ndarray, idx_a: int, idx_b: int) -> int:
+    """Compare two local row indices by their positions in ``order``."""
+    positions = np.empty(len(order), dtype=np.intp)
+    positions[order] = np.arange(len(order), dtype=np.intp)
+    pos_a = positions[idx_a]
+    pos_b = positions[idx_b]
+    if pos_a < pos_b:
+        return -1
+    if pos_a > pos_b:
+        return 1
+    return 0
+
+
+def _pair_dominance_signs(
+    dominator: Dominator,
+    a: np.ndarray,
+    b: np.ndarray,
+    direction: np.ndarray | None,
+) -> np.ndarray | None:
+    """Return ``-1``, ``1``, or ``0`` for each pair under dominance."""
+    if type(dominator) is ParetoDominator:
+        quantize = None
+    elif type(dominator) is EpsilonDominator:
+        quantize = dominator._quantize
+    else:
+        return None
+    factor = None if direction is None else -np.asarray(direction, dtype=float)
+
+    def dominates(left: np.ndarray, right: np.ndarray) -> np.ndarray:
+        lq = left if quantize is None else quantize(left)
+        right_values = np.where(np.isnan(right), np.inf, right)
+        rq = right_values if quantize is None else quantize(right_values)
+        if factor is not None:
+            lq, rq = lq * factor, rq * factor
+        with np.errstate(invalid="ignore"):
+            return (
+                (~np.isnan(left).any(axis=1))
+                & np.all(lq <= rq, axis=1)
+                & np.any(lq < rq, axis=1)
+            )
+
+    forward = dominates(a, b)
+    backward = dominates(b, a)
+    signs = np.zeros(len(a), dtype=int)
+    signs[forward] = -1
+    signs[(~forward) & backward] = 1
+    return signs
+
+
+_UNDECIDED = 2
+
+
+def _scalar_signs(first: np.ndarray, second: np.ndarray, eps: float) -> np.ndarray:
+    """Return ``-1``, ``1``, or ``0`` for each pair of higher-is-better scores."""
+    return np.where(first > second + eps, -1, np.where(first < second - eps, 1, 0))
+
+
+def _method_owner(cls: type, name: str) -> type:
+    """Return the class in ``cls``'s MRO that implements ``name``."""
+    return next(base for base in cls.__mro__ if name in base.__dict__)
+
+
+class _Tier:
+    """One rule tier: its rows, lazy group, and order."""
+
+    __slots__ = ("group", "order", "rows")
+
+    def __init__(self, rows: np.ndarray) -> None:
+        self.rows = rows
+        self.group: Population | None = None
+        self.order: np.ndarray | None = None
+
+
+class _Ranking:
+    """The one cached ranking object of a comparator on one population."""
+
+    __slots__ = (
+        "_entries",
+        "_entry_by_key",
+        "_population",
+        "_single_tier",
+        "_sorted",
+        "_values_are_f",
+        "tier",
+        "values",
+    )
+
+    def __init__(
+        self,
+        population: Population,
+        tier: np.ndarray,
+        values: np.ndarray,
+        values_are_f: bool,
+    ) -> None:
+        self._population = population
+        self._values_are_f = values_are_f
+        self.tier = tier
+        self.values = values
+        self._entries: list[_Tier] = []
+        self._entry_by_key: dict[Any, _Tier] | None = None
+        if len(tier):
+            order = np.argsort(tier, kind="stable")
+            sorted_tier = tier[order]
+            boundaries = np.flatnonzero(sorted_tier[1:] != sorted_tier[:-1]) + 1
+            starts = np.concatenate(([0], boundaries))
+            ends = np.concatenate((boundaries, [len(sorted_tier)]))
+            for start, end in zip(starts, ends):
+                self._entries.append(_Tier(order[start:end]))
+        self._single_tier = len(self._entries) == 1
+        self._sorted: np.ndarray | None = None
+
+    @staticmethod
+    def _tier_key(value: Any) -> Any:
+        return value.item() if isinstance(value, np.generic) else value
+
+    def entry_for(self, tier_value: Any) -> _Tier:
+        if self._single_tier:
+            return self._entries[0]
+        if self._entry_by_key is None:
+            self._entry_by_key = {
+                self._tier_key(self.tier[entry.rows[0]]): entry
+                for entry in self._entries
+            }
+        return self._entry_by_key[self._tier_key(tier_value)]
+
+    def group_for(self, entry: _Tier, comparator: Comparator) -> Population:
+        if entry.group is None:
+            if (
+                len(entry.rows) == len(self.tier)
+                and self._single_tier
+                and self._values_are_f
+            ):
+                entry.group = self._population
+            else:
+                entry.group = comparator._make_group(
+                    self._population,
+                    entry.rows,
+                    self.values[entry.rows],
+                    self._values_are_f,
+                )
+        return entry.group
+
+    def order_for(self, entry: _Tier, comparator: Comparator) -> np.ndarray:
+        if entry.order is None:
+            group = self.group_for(entry, comparator)
+            entry.order = comparator._validated_group_order(
+                group, comparator.order(group)
+            )
+        return entry.order
+
+    def reset_derived(self) -> None:
+        """Drop groups and orders after a persisted column was written."""
+        for entry in self._entries:
+            entry.group = None
+            entry.order = None
+        self._sorted = None
+
+    def sort(self, comparator: Comparator) -> np.ndarray:
+        if self._sorted is not None:
+            return self._sorted
+        if not self._entries:
+            result = np.empty(0, dtype=np.intp)
+        else:
+            pieces: list[np.ndarray] = []
+            for entry in self._entries:
+                if len(entry.rows) == 1:
+                    pieces.append(entry.rows)
+                else:
+                    pieces.append(entry.rows[self.order_for(entry, comparator)])
+            result = (
+                pieces[0].astype(np.intp, copy=False)
+                if len(pieces) == 1
+                else np.concatenate(pieces).astype(np.intp)
+            )
+        result.flags.writeable = False
+        self._sorted = result
+        return result
+
+    def compare_rows(self, comparator: Comparator, idx_a: int, idx_b: int) -> int:
+        n_rows = len(self._population)
+        a = int(operator.index(idx_a))
+        b = int(operator.index(idx_b))
+        if a < 0:
+            a += n_rows
+        if b < 0:
+            b += n_rows
+        if not 0 <= a < n_rows:
+            raise IndexError(
+                f"row index {idx_a} out of range for population of {n_rows}"
+            )
+        if not 0 <= b < n_rows:
+            raise IndexError(
+                f"row index {idx_b} out of range for population of {n_rows}"
+            )
+        if a == b:
+            return 0
+        tier_a = self.tier[a]
+        tier_b = self.tier[b]
+        if tier_a != tier_b:
+            return -1 if tier_a < tier_b else 1
+        entry = self.entry_for(tier_a)
+        if len(entry.rows) <= 1:
+            return 0
+        group = self.group_for(entry, comparator)
+        if len(entry.rows) == n_rows:
+            local_a = a
+            local_b = b
+        else:
+            local_a = int(np.searchsorted(entry.rows, a))
+            local_b = int(np.searchsorted(entry.rows, b))
+        if type(comparator).compare is Comparator.compare:
+            return _compare_by_order(
+                self.order_for(entry, comparator), local_a, local_b
+            )
+        return int(comparator.compare(group, local_a, local_b))
 
 
 class Comparator(Component, ABC):
-    """
-    Base class for comparator.
+    """Base class for comparators.
+
+    A comparator applies its ``constraint_rule`` to the whole population once
+    per ranking, then orders each tier with :meth:`order`.  Rows of one tier
+    are compared pairwise by :meth:`compare`.
 
     Attributes
     ----------
     weights : np.ndarray
-        Weights for objectives. shape = (n_obj, )
-    eps_cv : float
-        Epsilon for constraint violation feasibility threshold. Under
-        ``Optimizer`` execution run preparation writes the constraint
-        handler's ``feasibility_threshold`` here and ``EpsilonSchedule``
-        writes ``schedule(gen)`` at every commit point, so a run with a
-        schedule takes the scheduled value and a run without one keeps the
-        value preparation wrote.
+        Weights or direction values for objectives. shape = (n_obj, )
     eps_obj : float
         Epsilon for objective value equality comparison.
     direction : np.ndarray or None
         Per-objective optimization directions (+1 = maximize, -1 = minimize).
         None means all objectives are minimized.
+    constraint_rule : ConstraintRule
+        Rule that maps rows to a tier and comparison values.
+    accepts_extra_values : bool
+        Whether :meth:`order` and :meth:`compare` accept value columns after the
+        first ``n_obj`` columns returned by the constraint rule.  Defaults to
+        ``False``; set it to ``True`` on a custom comparator that uses them.
     aligns_population_to_reference_points : bool
-        Whether the default population size is aligned to this comparator's
-        ``reference_points`` as ``4 * ceil(n_ref / 4)``. The base class
-        defaults to False; set it to True on a comparator that needs the default
-        population to follow its reference-point layout.
+        Whether the default population size follows this comparator's
+        reference-point layout.
     """
 
     aligns_population_to_reference_points: bool = False
+    accepts_extra_values: bool = False
+    _always_apply_parameter_writes: bool = True
+    _volatile_key_attributes: frozenset[str] = frozenset()
 
     def set_params(self, /, **changes: Any) -> None:
         """Apply declared parameter changes and remember the names written."""
@@ -133,29 +361,313 @@ class Comparator(Component, ABC):
         if added:
             self.__dict__["_written_parameters"] = (*recorded, *added)
 
-    @updates("eps_cv", "eps_obj")
-    def _retune(self, eps_cv: float, eps_obj: float) -> None:
-        """Write both tolerances onto this comparator."""
-        self.eps_cv = float(eps_cv)
+    @updates("eps_obj")
+    def _retune(self, eps_obj: float) -> None:
+        """Write the objective tolerance onto this comparator."""
         self.eps_obj = float(eps_obj)
 
     @abstractmethod
     def __init__(
         self,
         weights: np.ndarray,
-        eps_cv: float,
         eps_obj: float,
         direction: np.ndarray | None = None,
+        *,
+        constraint_rule: ConstraintRule | None = None,
     ):
         self.weights = weights
-        self.eps_cv = eps_cv
         self.eps_obj = eps_obj
         self.direction = direction
+        self.constraint_rule = (
+            FeasibilityFirst() if constraint_rule is None else constraint_rule
+        )
 
-    @abstractmethod
-    def sort_population(self, population: Population) -> np.ndarray:
+    def _criterion_key(self) -> tuple:
+        """Return a hashable key of everything affecting this comparator's order."""
+        excluded = {"_written_parameters", *self._volatile_key_attributes}
+        attributes = []
+        for name, value in sorted(self.__dict__.items()):
+            if name.startswith("__") or name in excluded:
+                continue
+            attributes.append((name, _value_key(value)))
+        return (type(self), tuple(attributes))
+
+    def _cache_identity(self) -> tuple:
+        """Return the key identifying cached rankings of this comparator."""
+        return self._criterion_key()
+
+    def _ranking_key(self) -> tuple:
+        return ("comparator_sort", self._cache_identity())
+
+    def _evaluate_rule(
+        self, population: Population, problem: Any = None
+    ) -> tuple[np.ndarray, np.ndarray, bool]:
+        """Apply the constraint rule and validate its result."""
+        rule = self.constraint_rule
+        if "f" in population.schema:
+            f_arr = np.asarray(population.get_array("f"), dtype=float)
+        else:
+            f_arr = None
+        n_obj = (
+            int(f_arr.shape[1])
+            if f_arr is not None and f_arr.ndim == 2
+            else (len(self.direction) if self.direction is not None else 0)
+        )
+        direction = self.direction
+        needs_binding = not (
+            type(rule) is FeasibilityFirst
+            or (type(rule) is Penalty and direction is not None)
+        )
+        binding = (
+            _rule_binding(
+                rule,
+                None if direction is None else np.asarray(direction, dtype=float),
+                n_obj,
+                problem,
+            )
+            if needs_binding
+            else contextlib.nullcontext()
+        )
+        active = (
+            contextlib.nullcontext()
+            if type(rule) is FeasibilityFirst
+            else _rule_comparator(self)
+        )
+        with active, binding:
+            result = rule.apply(population)
+        if not isinstance(result, (tuple, list)) or len(result) != 2:
+            raise ValidationError(
+                f"{type(rule).__name__}.apply() must return a (tier, values) pair"
+            )
+        raw_tier, raw_values = result
+        values_are_f = f_arr is not None and _same_array_view(raw_values, f_arr)
+        n_rows = len(population)
+        tier = np.asarray(raw_tier)
+        if tier.ndim != 1 or len(tier) != n_rows:
+            raise ValidationError(
+                f"{type(rule).__name__}.apply() returned tier of shape "
+                f"{tier.shape}; expected ({n_rows},)"
+            )
+        if tier.dtype.kind not in "biuf":
+            raise ValidationError(
+                f"{type(rule).__name__}.apply() returned a non-numeric tier "
+                f"of dtype {tier.dtype}"
+            )
+        if np.isnan(tier).any():
+            raise ValidationError(f"{type(rule).__name__}.apply() returned a NaN tier")
+        try:
+            values = np.asarray(raw_values, dtype=float)
+        except (TypeError, ValueError) as error:
+            raise ValidationError(
+                f"{type(rule).__name__}.apply() returned non-numeric values"
+            ) from error
+        if values.ndim != 2 or values.shape[0] != n_rows:
+            raise ValidationError(
+                f"{type(rule).__name__}.apply() returned values of shape "
+                f"{values.shape}; expected ({n_rows}, n_cols)"
+            )
+        if values.shape[1] < n_obj:
+            raise ValidationError(
+                f"{type(rule).__name__}.apply() returned {values.shape[1]} value "
+                f"column(s); expected at least {n_obj}"
+            )
+        if not self.accepts_extra_values and values.shape[1] != n_obj:
+            raise ValidationError(
+                f"{type(self).__name__} cannot rank the extra value column(s) "
+                f"returned by {type(rule).__name__}.apply(): got "
+                f"{values.shape[1]} columns for {n_obj} objective(s); set "
+                f"{type(self).__name__}.accepts_extra_values = True if its "
+                "order() and compare() use them"
+            )
+        nan_mask = np.isnan(values)
+        if nan_mask.any():
+            allowed = np.zeros_like(nan_mask)
+            if f_arr is not None and f_arr.ndim == 2:
+                shared = min(values.shape[1], f_arr.shape[1])
+                allowed[:, :shared] = np.isnan(f_arr[:, :shared])
+            if np.any(nan_mask & ~allowed):
+                raise ValidationError(
+                    f"{type(rule).__name__}.apply() returned NaN in values"
+                )
+        return tier, values, values_are_f
+
+    def _ranking(self, population: Population, problem: Any = None) -> _Ranking:
+        """Return the one cached ranking object for ``population``."""
+        key = self._ranking_key()
+        try:
+            cached = population.get_cache(key)
+        except AttributeError:
+            cached = None
+        if isinstance(cached, _Ranking):
+            return cached
+        tier, values, values_are_f = self._evaluate_rule(population, problem)
+        ranking = _Ranking(population, tier, values, values_are_f)
+        with contextlib.suppress(AttributeError):
+            population.set_cache(key, ranking)
+        return ranking
+
+    def _rule_result(
+        self, population: Population, problem: Any = None
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return the cached rule tier and values for ``population``."""
+        ranking = self._ranking(population, problem)
+        return ranking.tier, ranking.values
+
+    def _group_value(self, group: Population, name: str, compute: Any) -> Any:
+        """Compute and cache one value on the group population."""
+        key = ("comparator_group_value", self._cache_identity(), name)
+        try:
+            cached = group.get_cache(key)
+        except AttributeError:
+            cached = None
+        if cached is not None:
+            return cached
+        value = compute()
+        with contextlib.suppress(AttributeError):
+            group.set_cache(key, value)
+        return value
+
+    def _make_group(
+        self,
+        population: Population,
+        rows: np.ndarray,
+        values: np.ndarray,
+        values_are_f: bool,
+    ) -> Population:
+        """Return a population of ``rows`` whose f column holds ``values``."""
+        from saealib.population import Population
+
+        f_arr = population.get_array("f")
+        rows_arr = np.asarray(rows, dtype=np.intp)
+        if values.shape[1] == f_arr.shape[1]:
+            if len(rows_arr) == len(population) and values_are_f:
+                return population
+            group = population.extract(rows_arr)
+            if not values_are_f:
+                group.update_rows(
+                    np.arange(len(rows_arr), dtype=np.intp),
+                    {"f": np.asarray(values, dtype=f_arr.dtype)},
+                )
+            return group
+        attrs: list[PopulationAttribute] = []
+        for attr in population.schema.values():
+            if attr.name == "f":
+                attrs.append(
+                    PopulationAttribute(
+                        "f", attr.dtype, (values.shape[1],), default=attr.default
+                    )
+                )
+            else:
+                attrs.append(attr)
+        group = Population(
+            attrs, len(rows_arr), space=getattr(population, "space", None)
+        )
+        data: dict[str, np.ndarray] = {}
+        for attr in attrs:
+            if attr.name == "f":
+                data[attr.name] = np.asarray(values, dtype=attr.dtype)
+            else:
+                data[attr.name] = np.array(
+                    population.get_array(attr.name)[rows_arr], copy=True
+                )
+        group._extend_internal(data, preserve_ids=True)
+        return group
+
+    def _pairwise_setup(
+        self, population: Population, pairs: Any
+    ) -> tuple[_Ranking, np.ndarray, np.ndarray, np.ndarray]:
+        """Apply the rule once and split pairs into different and equal tiers."""
+        ranking = self._ranking(population)
+        array = np.asarray(pairs, dtype=np.intp).reshape(-1, 2)
+        outcomes = np.empty(len(array), dtype=int)
+        same = np.zeros(len(array), dtype=bool)
+        if len(array):
+            tier_a, tier_b = ranking.tier[array[:, 0]], ranking.tier[array[:, 1]]
+            same = tier_a == tier_b
+            outcomes[~same] = np.where(tier_a[~same] < tier_b[~same], -1, 1)
+        return ranking, array, same, outcomes
+
+    def _pairwise_same_tier_loop(
+        self,
+        population: Population,
+        ranking: _Ranking,
+        array: np.ndarray,
+        same: np.ndarray,
+        outcomes: np.ndarray,
+    ) -> np.ndarray:
+        """Compare same-tier pairs as two-row groups."""
+        for index in np.flatnonzero(same):
+            rows = np.array(array[index], dtype=np.intp)
+            values = np.asarray(ranking.values[rows], dtype=float)
+            group = self._make_group(population, rows, values, ranking._values_are_f)
+            pair_values = np.asarray(group.get_array("f"), dtype=float)
+            pair_ranking = _Ranking(
+                group, np.zeros(len(rows), dtype=np.intp), pair_values, True
+            )
+            with contextlib.suppress(AttributeError):
+                group.set_cache(self._ranking_key(), pair_ranking)
+            self.prepare_population(group)
+            outcomes[index] = int(self.compare_population(group, 0, 1))
+        return outcomes
+
+    def _fast_pair_signs(
+        self, first: np.ndarray, second: np.ndarray
+    ) -> np.ndarray | None:
+        """Return the comparison sign of row pairs, each ranked on its own.
+
+        ``first`` and ``second`` hold finite values, one pair per row.
+        ``_UNDECIDED`` marks a pair that must be ranked as a group, and ``None``
+        means that no pair can be decided here.
         """
-        Sort population based on their attributes.
+        del first, second
+        return None
+
+    def _has_fast_pair_signs(self) -> bool:
+        """Return whether no subclass changed the ranking the shortcut mirrors."""
+        owner = _method_owner(type(self), "_fast_pair_signs")
+        return all(
+            issubclass(owner, _method_owner(type(self), name))
+            for name in ("order", "compare", "compare_population", "prepare_population")
+        )
+
+    def _pairwise_labels(self, population: Population, pairs: Any) -> np.ndarray:
+        """Return the comparison sign of every row pair."""
+        ranking, array, same, outcomes = self._pairwise_setup(population, pairs)
+        rows = np.flatnonzero(same)
+        if len(rows) and self._has_fast_pair_signs():
+            values = np.asarray(ranking.values, dtype=float)
+            if np.isfinite(values).all():
+                signs = self._fast_pair_signs(
+                    values[array[rows, 0]], values[array[rows, 1]]
+                )
+                if signs is not None:
+                    outcomes[rows] = signs
+                    same[rows[signs != _UNDECIDED]] = False
+        return self._pairwise_same_tier_loop(population, ranking, array, same, outcomes)
+
+    def _validated_group_order(self, group: Population, order: Any) -> np.ndarray:
+        """Validate and normalize an ``order`` result for ``group``."""
+        try:
+            result = np.asarray(order)
+        except Exception as error:
+            raise ValidationError(
+                f"{type(self).__name__}.order() must return row indices"
+            ) from error
+        rows = len(group)
+        if (
+            result.ndim != 1
+            or result.dtype.kind not in "iu"
+            or len(result) != rows
+            or not np.array_equal(np.sort(result), np.arange(rows))
+        ):
+            raise ValidationError(
+                f"{type(self).__name__}.order() must return a permutation of "
+                f"the {rows} group rows as a one-dimensional integer array"
+            )
+        return result.astype(np.intp, copy=False)
+
+    def sort_population(self, population: Population) -> np.ndarray:
+        """Apply the constraint rule, then order each tier.
 
         Parameters
         ----------
@@ -165,14 +677,12 @@ class Comparator(Component, ABC):
         Returns
         -------
         np.ndarray
-            Sorted population indices.
+            Sorted population row indices, best first.
         """
-        pass
+        return self._ranking(population).sort(self)
 
-    @abstractmethod
     def compare_population(self, population: Population, idx_a: int, idx_b: int) -> int:
-        """
-        Compare individual a and b in population.
+        """Compare rows a and b using the cached ranking of the population.
 
         Parameters
         ----------
@@ -186,63 +696,37 @@ class Comparator(Component, ABC):
         Returns
         -------
         int
-            Comparison result.
-            -1 if the individual a is better than the individual b.
-            1 if the individual a is worse than the individual b.
-            0 if the individual a is equal to the individual b.
+            -1 if a is better, 1 if b is better, 0 if equal.
         """
-        pass
+        return self._ranking(population).compare_rows(self, idx_a, idx_b)
 
     @abstractmethod
-    def compare(self, fa: np.ndarray, cv_a: float, fb: np.ndarray, cv_b: float) -> int:
-        """
-        Compare two solutions directly from raw values.
+    def order(self, group: Population) -> np.ndarray:
+        """Return the rows of ``group`` (one tier) from best to worst."""
+        raise NotImplementedError
 
-        This is the low-overhead variant of ``compare_population`` that avoids
-        constructing or indexing into a Population object.
+    def compare(self, group: Population, idx_a: int, idx_b: int) -> int:
+        """Compare rows a and b of one tier by their positions in ``order``.
 
         Parameters
         ----------
-        fa : np.ndarray
-            Objective values of solution a. shape = (n_obj,)
-        cv_a : float
-            Constraint violation of solution a.
-        fb : np.ndarray
-            Objective values of solution b. shape = (n_obj,)
-        cv_b : float
-            Constraint violation of solution b.
+        group : Population
+            One-tier group whose rows are compared.
+        idx_a : int
+            Index of the first row.
+        idx_b : int
+            Index of the second row.
 
         Returns
         -------
         int
-            -1 if a is better than b, 1 if b is better than a, 0 if equal.
+            -1 if a is better, 1 if b is better, 0 if equal.
         """
-        pass
-
-    def _criterion_key(self) -> tuple:
-        """Hashable key identifying everything affecting this comparator's ordering.
-
-        Used as part of population cache keys so that entries written by one
-        comparator are never reused by another whose ordering criterion
-        differs. Overrides must extend ``super()._criterion_key()`` with any
-        additional parameters that change the ordering result; arrays enter
-        the key in value-based hashable form.
-        """
-        return (
-            type(self).__name__,
-            _direction_key(self.direction),
-            _weights_key(self.weights),
-            float(self.eps_cv),
-            float(self.eps_obj),
-        )
+        order = self._validated_group_order(group, self.order(group))
+        return _compare_by_order(order, idx_a, idx_b)
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
         """Return population attributes this comparator needs to persist.
-
-        Population-relative ranking state (e.g. SPEA2 fitness) that must
-        survive across selections belongs here as a named, typed attribute
-        rather than in the population's transient cache. Default: no
-        additional attributes.
 
         Parameters
         ----------
@@ -259,12 +743,6 @@ class Comparator(Component, ABC):
     def prepare_population(self, population: Population) -> None:
         """Freshly recompute and materialize population-relative ranking state.
 
-        Default is a no-op — comparators whose ranking depends only on
-        per-individual values already stored in ``f``/``cv`` do not need this.
-        Comparators that declare attributes via :meth:`get_required_attrs`
-        should override this to recompute and write those attributes for the
-        given population, unconditionally (not reusing any prior cached value).
-
         Parameters
         ----------
         population : Population
@@ -275,14 +753,6 @@ class Comparator(Component, ABC):
     def rank_population(self, population: Population) -> np.ndarray:
         """Prepare population-relative ranking state, then sort.
 
-        Equivalent to calling :meth:`prepare_population` followed by
-        :meth:`sort_population`. Callers performing environmental selection on
-        a freshly assembled pool (e.g. survivor selection merging population
-        and offspring) should call this instead of :meth:`sort_population`
-        directly, so any population-relative state declared via
-        :meth:`get_required_attrs` is recomputed for the new set before
-        ranking.
-
         Parameters
         ----------
         population : Population
@@ -291,11 +761,41 @@ class Comparator(Component, ABC):
         Returns
         -------
         np.ndarray
-            Sorted population indices, as returned by
-            :meth:`sort_population`.
+            Sorted population indices.
         """
         self.prepare_population(population)
         return self.sort_population(population)
+
+    def _rank_objective_values(self, values: np.ndarray) -> np.ndarray:
+        """Rank rows of ``values`` under this comparator, ignoring constraints."""
+        from saealib.population import Population
+
+        array = np.asarray(values, dtype=float)
+        if array.ndim != 2:
+            raise ValidationError(
+                f"{type(self).__name__} rank_objectives expects a 2-D array"
+            )
+        n = len(array)
+        attrs = [
+            PopulationAttribute("f", np.float64, (array.shape[1],), default=np.nan),
+            PopulationAttribute("cv", np.float64, (), default=0.0),
+        ]
+        group = Population(attrs, max(n, 1))
+        if n:
+            group._extend_internal(
+                {"f": array, "cv": np.zeros(n, dtype=float)}, preserve_ids=True
+            )
+        try:
+            order = self._validated_group_order(group, self.order(group))
+        except KeyError as error:
+            missing = error.args[0] if error.args else "unknown"
+            raise ValidationError(
+                f"{type(self).__name__}.order() requested column {missing!r}; "
+                "rank_objectives() provides only the columns 'f' and 'cv'"
+            ) from error
+        ranks = np.empty(n, dtype=np.intp)
+        ranks[order] = np.arange(n, dtype=np.intp)
+        return ranks
 
 
 register_role(
@@ -328,12 +828,16 @@ register_role(
                 returns="the sign of the comparison",
             ),
             RoleMethod(
+                name="order",
+                parameters=(ParameterSpec("group"),),
+                returns="the row indices in ranked order",
+            ),
+            RoleMethod(
                 name="compare",
                 parameters=(
-                    ParameterSpec("fa"),
-                    ParameterSpec("cv_a"),
-                    ParameterSpec("fb"),
-                    ParameterSpec("cv_b"),
+                    ParameterSpec("group"),
+                    ParameterSpec("idx_a"),
+                    ParameterSpec("idx_b"),
                 ),
                 returns="the sign of the comparison",
             ),
@@ -348,98 +852,114 @@ register_role(
 
 
 class SingleObjectiveComparator(Comparator):
-    """Comparator for single-objective optimization."""
+    """Comparator for single-objective optimization.
+
+    Parameters
+    ----------
+    direction : float or None
+        Optimization direction: ``-1`` minimizes and ``+1`` maximizes.
+        ``None`` minimizes.
+    eps_obj : float
+        Epsilon for objective-value equality comparison.
+    constraint_rule : ConstraintRule or None
+        Rule mapping rows to tiers and values.  ``None`` creates
+        :class:`FeasibilityFirst`.
+    """
 
     def __init__(
         self,
         direction: float | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
+        constraint_rule: ConstraintRule | None = None,
     ):
-        direction_arr = np.array([direction]) if direction is not None else None
+        direction_arr = (
+            np.atleast_1d(np.asarray(direction, dtype=float)).ravel()
+            if direction is not None
+            else None
+        )
         weights = direction_arr if direction_arr is not None else np.empty(0)
-        super().__init__(weights, eps_cv, eps_obj, direction=direction_arr)
+        super().__init__(
+            weights,
+            eps_obj,
+            direction=direction_arr,
+            constraint_rule=constraint_rule,
+        )
 
-    def sort_population(self, population: Population) -> np.ndarray:
-        """
-        Sort population based on their fitness and constraint violations.
+    def _direction_value(self) -> float:
+        direction = self.direction
+        if direction is None:
+            return -1.0
+        if isinstance(direction, np.ndarray):
+            return float(direction.flat[0])
+        return float(direction[0])
+
+    def _single_f(self, group: Population) -> np.ndarray:
+        f = group.get_array("f")
+        if type(f) is not np.ndarray or f.dtype != np.float64:
+            f = np.asarray(f, dtype=float)
+        if f.ndim != 2 or f.shape[1] != 1:
+            columns = f.shape[1] if f.ndim == 2 else 0
+            raise ValidationError(
+                f"SingleObjectiveComparator cannot rank {columns} value columns; "
+                "use a multi-objective comparator for extra columns"
+            )
+        return f
+
+    def order(self, group: Population) -> np.ndarray:
+        """Order rows by their single objective value in the problem direction.
 
         Parameters
         ----------
-        population : Population
-            The population to sort.
+        group : Population
+            One-tier group whose ``f`` column holds one value per row.
 
         Returns
         -------
         np.ndarray
-            Sorted population indices.
+            Row indices ordered from best to worst.
         """
-        f = population.get_array("f")
-        cv = population.get_array("cv")
-        return self._sort(f, cv)
+        f = self._single_f(group)
+        scores = f[:, 0] * self._direction_value()
+        return np.argsort(-scores, kind="stable").astype(np.intp)
 
-    def compare_population(self, population: Population, idx_a: int, idx_b: int) -> int:
-        """Compare individuals a and b; returns -1/0/1."""
-        f = population.get_array("f")
-        cv = population.get_array("cv")
-        return self.compare(f[idx_a], cv[idx_a], f[idx_b], cv[idx_b])
+    def compare(self, group: Population, idx_a: int, idx_b: int) -> int:
+        """Compare two rows by their single objective value.
 
-    def compare(self, fa: np.ndarray, cv_a: float, fb: np.ndarray, cv_b: float) -> int:
-        """Compare two solutions directly without a Population object."""
-        return self._compare(fa, cv_a, fb, cv_b)
+        Parameters
+        ----------
+        group : Population
+            One-tier group whose ``f`` column holds one value per row.
+        idx_a : int
+            Index of the first row.
+        idx_b : int
+            Index of the second row.
 
-    def _compare(
-        self, fitness_a: np.ndarray, cv_a: float, fitness_b: np.ndarray, cv_b: float
-    ) -> int:
-        """Constraint-domination comparison; -1=a better, 1=b better, 0=equal."""
-        if cv_a > self.eps_cv and cv_b > self.eps_cv:
-            if cv_a < cv_b:
-                return -1
-            elif cv_a > cv_b:
-                return 1
-            else:
-                return 0
-        elif cv_a > self.eps_cv and cv_b <= self.eps_cv:
-            return 1
-        elif cv_a <= self.eps_cv and cv_b > self.eps_cv:
+        Returns
+        -------
+        int
+            ``-1`` if a is better, ``1`` if b is better, and ``0`` if equal
+            within ``eps_obj``.
+        """
+        f = self._single_f(group)
+        d = self._direction_value()
+        sa = float(f[idx_a, 0] * d)
+        sb = float(f[idx_b, 0] * d)
+        if sa > sb + self.eps_obj:
             return -1
-        else:
-            d = self.direction[0] if self.direction is not None else -1.0
-            sa = fitness_a[0] * d
-            sb = fitness_b[0] * d
-            if sa > sb + self.eps_obj:
-                return -1
-            elif sa < sb - self.eps_obj:
-                return 1
-            else:
-                return 0
+        if sa < sb - self.eps_obj:
+            return 1
+        return 0
 
-    def _sort(self, fitness: np.ndarray, cv: np.ndarray) -> np.ndarray:
-        """
-        Sort solutions based on their fitness and constraint violations.
-
-        Parameters
-        ----------
-        fitness : np.ndarray
-            Objective values of solutions. shape = (n_individuals, n_obj)
-        cv : np.ndarray
-            Constraint violations of solutions. shape = (n_individuals, )
-
-        Returns
-        -------
-        np.ndarray
-            Sorted indices of the solutions.
-        """
-        d = self.direction[0] if self.direction is not None else -1.0
-        cv_key = np.where(cv > self.eps_cv, cv, 0)
-        obj_key = fitness.flatten() * d
-        return np.lexsort((-obj_key, cv_key))
+    def _fast_pair_signs(
+        self, first: np.ndarray, second: np.ndarray
+    ) -> np.ndarray | None:
+        d = self._direction_value()
+        return _scalar_signs(first[:, 0] * d, second[:, 0] * d, self.eps_obj)
 
 
 class WeightedSumComparator(Comparator):
-    """
-    Comparator for multi-objective optimization via weighted scalarization.
+    """Comparator for multi-objective optimization via weighted scalarization.
 
     Aggregates multiple objectives into a single scalar using a weighted
     dot product: score = f @ weights. The sign convention for weights
@@ -450,6 +970,9 @@ class WeightedSumComparator(Comparator):
 
     Parameters
     ----------
+    constraint_rule : ConstraintRule or None
+        Rule mapping rows to tiers and values. ``None`` creates
+        :class:`FeasibilityFirst`.
     direction : np.ndarray
         Per-objective optimization directions (±1). shape = (n_obj,)
     """
@@ -458,65 +981,62 @@ class WeightedSumComparator(Comparator):
         self,
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
+        constraint_rule: ConstraintRule | None = None,
     ):
         if direction is None:
             raise TypeError(
                 "WeightedSumComparator() missing required argument: 'direction'"
             )
         _dir = np.asarray(direction, dtype=float)
-        super().__init__(_dir, eps_cv, eps_obj, direction=_dir)
+        super().__init__(
+            _dir,
+            eps_obj,
+            direction=_dir,
+            constraint_rule=constraint_rule,
+        )
 
-    def sort_population(self, population: Population) -> np.ndarray:
-        """Sort population by weighted sum of objectives, with feasibility first."""
-        f = population.get_array("f")  # (n_ind, n_obj)
-        cv = population.get_array("cv")  # (n_ind,)
-        scalar = f @ self.direction  # (n_ind,) weighted sum per individual
-        cv_key = np.where(cv > self.eps_cv, cv, 0)
-        return np.lexsort((-scalar, cv_key))
-
-    def compare_population(self, population: Population, idx_a: int, idx_b: int) -> int:
-        """Compare two individuals by weighted sum; -1=a better, 1=b better, 0=equal."""
-        f = population.get_array("f")
-        cv = population.get_array("cv")
-        return self.compare(f[idx_a], float(cv[idx_a]), f[idx_b], float(cv[idx_b]))
-
-    def compare(self, fa: np.ndarray, cv_a: float, fb: np.ndarray, cv_b: float) -> int:
-        """Compare two solutions directly without a Population object."""
-        return self._compare(fa, cv_a, fb, cv_b)
-
-    def _compare(self, fa: np.ndarray, cv_a: float, fb: np.ndarray, cv_b: float) -> int:
-        if cv_a > self.eps_cv and cv_b > self.eps_cv:
-            if cv_a < cv_b:
-                return -1
-            elif cv_a > cv_b:
-                return 1
-            else:
-                return 0
-        elif cv_a > self.eps_cv:
-            return 1
-        elif cv_b > self.eps_cv:
-            return -1
+    def _scalar(self, group: Population) -> np.ndarray:
         assert self.direction is not None
-        sa = float(np.dot(fa, self.direction))
-        sb = float(np.dot(fb, self.direction))
+        f = np.asarray(group.get_array("f"), dtype=float)
+        if f.ndim != 2 or f.shape[1] != len(self.direction):
+            raise ValidationError(
+                f"WeightedSumComparator expects {len(self.direction)} value "
+                f"column(s), got {f.shape[1] if f.ndim == 2 else 0}"
+            )
+        return f @ self.direction
+
+    def order(self, group: Population) -> np.ndarray:
+        """Order rows by descending weighted sum."""
+        return np.argsort(-self._scalar(group), kind="stable").astype(np.intp)
+
+    def compare(self, group: Population, idx_a: int, idx_b: int) -> int:
+        """Compare two rows by their weighted sum."""
+        scalar = self._scalar(group)
+        sa = float(scalar[idx_a])
+        sb = float(scalar[idx_b])
         if sa > sb + self.eps_obj:
             return -1
-        elif sa < sb - self.eps_obj:
+        if sa < sb - self.eps_obj:
             return 1
         return 0
 
+    def _fast_pair_signs(
+        self, first: np.ndarray, second: np.ndarray
+    ) -> np.ndarray | None:
+        return _scalar_signs(
+            first @ self.direction, second @ self.direction, self.eps_obj
+        )
+
 
 class ParetoComparator(Comparator):
-    """
-    Comparator for multi-objective optimization via non-dominated sorting only.
+    """Comparator for multi-objective optimization via non-dominated sorting only.
 
     Implements rank-only Pareto ordering:
 
     - sort_population: Pareto front rank order (no crowding distance tiebreaking).
-      Infeasible individuals (cv > eps) are always ranked after feasible ones,
-      ordered by ascending constraint violation.
+      Rows in a higher rule tier are always ranked after lower tiers,
+      ordered by tier.
     - compare_population: Pareto dominance (-1 = a dominates b, 1 = b
       dominates a, 0 = non-dominated). Infeasibility is handled with the
       standard constraint-domination rule.
@@ -530,36 +1050,37 @@ class ParetoComparator(Comparator):
 
     Parameters
     ----------
+    constraint_rule : ConstraintRule or None
+        Rule mapping rows to tiers and values. ``None`` creates
+        :class:`FeasibilityFirst`.
     direction : np.ndarray or None
         Per-objective optimization directions (+1 = maximize, -1 = minimize).
         None means all objectives are minimized (standard Pareto dominance).
     """
 
+    accepts_extra_values = True
+
     def __init__(
         self,
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
         sorter: NonDominatedSorter = non_dominated_sort,
         dominator: Dominator | None = None,
+        constraint_rule: ConstraintRule | None = None,
     ):
         direction_arr = (
             np.asarray(direction, dtype=float) if direction is not None else None
         )
-        super().__init__(np.empty(0), eps_cv, eps_obj, direction=direction_arr)
+        super().__init__(
+            np.empty(0),
+            eps_obj,
+            direction=direction_arr,
+            constraint_rule=constraint_rule,
+        )
         self._sorter = sorter
-        # Use None-sentinel to avoid a shared mutable default.
         self._dominator: Dominator = (
             dominator if dominator is not None else ParetoDominator()
-        )
-
-    def _criterion_key(self) -> tuple:
-        return (
-            *super()._criterion_key(),
-            _key_part(self._sorter),
-            _key_part(self._dominator),
-            self._dominator._criterion_key(),
         )
 
     @property
@@ -572,56 +1093,39 @@ class ParetoComparator(Comparator):
         """The dominance predicate used by this comparator."""
         return self._dominator
 
-    def sort_population(self, population: Population) -> np.ndarray:
-        """Sort by Pareto front rank; infeasible individuals come last."""
-        f = population.get_array("f")
-        cv = population.get_array("cv")
-        feasible = np.where(cv <= self.eps_cv)[0]
-        infeasible = np.where(cv > self.eps_cv)[0]
+    def _order_f(self, f: np.ndarray) -> np.ndarray:
+        direction = _extended_direction(self.direction, f.shape[1])
+        ranks, _ = self._sorter(f, direction=direction, dominator=self._dominator)
+        return np.argsort(ranks, kind="stable").astype(np.intp)
 
-        sorted_feasible = np.empty(0, int)
-        if len(feasible):
-            ranks, _ = self._sorter(
-                f[feasible], direction=self.direction, dominator=self._dominator
-            )
-            order = np.argsort(ranks, kind="stable")
-            sorted_feasible = feasible[order]
+    def order(self, group: Population) -> np.ndarray:
+        """Order rows by non-dominated front rank."""
+        f = np.asarray(group.get_array("f"), dtype=float)
+        return self._order_f(f)
 
-        sorted_infeasible = np.empty(0, int)
-        if len(infeasible):
-            sorted_infeasible = infeasible[np.argsort(cv[infeasible])]
-
-        return np.concatenate([sorted_feasible, sorted_infeasible]).astype(int)
-
-    def compare_population(self, population: Population, idx_a: int, idx_b: int) -> int:
-        """Compare via Pareto dominance; -1=a dominates, 1=b dominates, 0=equal."""
-        f = population.get_array("f")
-        cv = population.get_array("cv")
-        return self.compare(f[idx_a], float(cv[idx_a]), f[idx_b], float(cv[idx_b]))
-
-    def compare(self, fa: np.ndarray, cv_a: float, fb: np.ndarray, cv_b: float) -> int:
-        """Compare two solutions directly without a Population object."""
-        if cv_a > self.eps_cv and cv_b > self.eps_cv:
-            if cv_a < cv_b:
-                return -1
-            elif cv_a > cv_b:
-                return 1
-            return 0
-        elif cv_a > self.eps_cv:
-            return 1
-        elif cv_b > self.eps_cv:
+    def compare(self, group: Population, idx_a: int, idx_b: int) -> int:
+        """Compare two rows by Pareto dominance."""
+        f = np.asarray(group.get_array("f"), dtype=float)
+        direction = _extended_direction(self.direction, f.shape[1])
+        if self._dominator.dominates(f[idx_a], f[idx_b], direction):
             return -1
-
-        if self._dominator.dominates(fa, fb, self.direction):
-            return -1
-        if self._dominator.dominates(fb, fa, self.direction):
+        if self._dominator.dominates(f[idx_b], f[idx_a], direction):
             return 1
         return 0
 
+    def _fast_pair_signs(
+        self, first: np.ndarray, second: np.ndarray
+    ) -> np.ndarray | None:
+        return _pair_dominance_signs(
+            self._dominator,
+            first,
+            second,
+            _extended_direction(self.direction, first.shape[1]),
+        )
+
 
 class NSGA2Comparator(ParetoComparator):
-    """
-    Comparator for multi-objective optimization via NSGA-II style ranking.
+    """Comparator for multi-objective optimization via NSGA-II style ranking.
 
     Extends ParetoComparator with crowding-distance-based secondary ordering:
 
@@ -630,14 +1134,17 @@ class NSGA2Comparator(ParetoComparator):
       crowded-comparison operator (prec_n): lower rank wins, ties broken by
       higher crowding distance -- see :meth:`compare_population`
 
-    Infeasible individuals (cv > eps) are always ranked after feasible
-    ones, ordered by ascending constraint violation.
+    Rows in a higher rule tier are always ranked after lower tiers,
+    ordered by tier.
 
     The sort result is cached in the Population cache and automatically
     invalidated when the population is modified.
 
     Parameters
     ----------
+    constraint_rule : ConstraintRule or None
+        Rule mapping rows to tiers and values. ``None`` creates
+        :class:`FeasibilityFirst`.
     direction : np.ndarray or None
         Per-objective optimization directions (+1 = maximize, -1 = minimize).
         None means all objectives are minimized.
@@ -647,62 +1154,56 @@ class NSGA2Comparator(ParetoComparator):
         self,
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
         sorter: NonDominatedSorter = non_dominated_sort,
         dominator: Dominator | None = None,
+        constraint_rule: ConstraintRule | None = None,
     ):
         super().__init__(
             direction,
-            eps_cv=eps_cv,
             eps_obj=eps_obj,
             sorter=sorter,
             dominator=dominator,
+            constraint_rule=constraint_rule,
         )
 
-    def sort_population(self, population: Population) -> np.ndarray:
-        """Sort by Pareto front rank then crowding distance (NSGA-II style)."""
-        _cache_key = ("pareto_sort", self._criterion_key())
-        cached = population.get_cache(_cache_key)
-        if cached is not None:
-            return cached
-
-        f = population.get_array("f")  # (n, n_obj)
-        cv = population.get_array("cv")  # (n,)
-        feasible = np.where(cv <= self.eps_cv)[0]
-        infeasible = np.where(cv > self.eps_cv)[0]
-
-        rank_full = np.full(len(population), np.inf)
-        cd_full = np.zeros(len(population))
-
-        sorted_feasible = np.empty(0, int)
-        if len(feasible):
+    def _rank_and_distance(self, group: Population) -> tuple[np.ndarray, np.ndarray]:
+        def compute() -> tuple[np.ndarray, np.ndarray]:
+            f = np.asarray(group.get_array("f"), dtype=float)
+            direction = _extended_direction(self.direction, f.shape[1])
             ranks, fronts = self._sorter(
-                f[feasible], direction=self.direction, dominator=self._dominator
+                f, direction=direction, dominator=self._dominator
             )
-            cd = crowding_distance_all_fronts(f[feasible], fronts)
-            order = np.lexsort((-cd, ranks))
-            sorted_feasible = feasible[order]
-            rank_full[feasible] = ranks
-            cd_full[feasible] = cd
+            return ranks, crowding_distance_all_fronts(f, fronts)
 
-        sorted_infeasible = np.empty(0, int)
-        if len(infeasible):
-            sorted_infeasible = infeasible[np.argsort(cv[infeasible])]
+        return self._group_value(group, "nsga2_rank_cd", compute)
 
-        result = np.concatenate([sorted_feasible, sorted_infeasible]).astype(int)
-        population.set_cache(_cache_key, result)
-        _rc_key = ("nsga2_rank_cd", self._criterion_key())
-        population.set_cache(_rc_key, (rank_full, cd_full))
-        return result
+    def order(self, group: Population) -> np.ndarray:
+        """Order rows by Pareto rank then crowding distance."""
+        ranks, cd = self._rank_and_distance(group)
+        return np.lexsort((-cd, ranks)).astype(np.intp)
 
-    def compare_population(self, population: Population, idx_a: int, idx_b: int) -> int:
-        """Compare via the NSGA-II crowded comparison operator.
+    def compare(self, group: Population, idx_a: int, idx_b: int) -> int:
+        """Compare by Pareto rank, then higher crowding distance.
 
         Implements the partial order defined by Deb et al. (2002) (Section
         III-B.2, "Crowded-Comparison Operator", operator prec_n): prefer
         the lower (better) nondomination rank; if ranks are equal, prefer
         the individual with the larger crowding distance.
+
+        Parameters
+        ----------
+        group : Population
+            One-tier group being compared.
+        idx_a : int
+            Index of the first row.
+        idx_b : int
+            Index of the second row.
+
+        Returns
+        -------
+        int
+            -1 if a is preferred, 1 if b is preferred, 0 if tied.
 
         References
         ----------
@@ -711,48 +1212,36 @@ class NSGA2Comparator(ParetoComparator):
         algorithm: NSGA-II. *IEEE Transactions on Evolutionary
         Computation*, 6(2), 182-197.
         """
-        cv = population.get_array("cv")
-        cv_a = float(cv[idx_a])
-        cv_b = float(cv[idx_b])
-
-        if cv_a > self.eps_cv and cv_b > self.eps_cv:
-            if cv_a < cv_b:
-                return -1
-            if cv_a > cv_b:
-                return 1
-            return 0
-        if cv_a > self.eps_cv:
-            return 1
-        if cv_b > self.eps_cv:
-            return -1
-
-        # Both feasible: rank first, then crowding distance (higher = better).
-        self.sort_population(population)
-        _rc_key = ("nsga2_rank_cd", self._criterion_key())
-        cached = population.get_cache(_rc_key)
-        assert cached is not None
-        rank_full, cd_full = cached
-        rank_a, rank_b = rank_full[idx_a], rank_full[idx_b]
+        ranks, cd = self._rank_and_distance(group)
+        rank_a, rank_b = ranks[idx_a], ranks[idx_b]
         if rank_a < rank_b:
             return -1
         if rank_a > rank_b:
             return 1
-        cd_a, cd_b = cd_full[idx_a], cd_full[idx_b]
+        cd_a, cd_b = cd[idx_a], cd[idx_b]
         if cd_a > cd_b:
             return -1
         if cd_a < cd_b:
             return 1
         return 0
 
+    def _fast_pair_signs(
+        self, first: np.ndarray, second: np.ndarray
+    ) -> np.ndarray | None:
+        from saealib.comparators.nds import non_dominated_sort
+
+        if self._sorter is not non_dominated_sort:
+            return None
+        return super()._fast_pair_signs(first, second)
+
 
 class SPEA2Comparator(Comparator):
-    """
-    Comparator implementing SPEA2 fitness-based ranking (Zitzler et al., 2001).
+    """Comparator implementing SPEA2 fitness-based ranking (Zitzler et al., 2001).
 
     SPEA2 fitness ``F(i) = R(i) + D(i)`` is computed over the **entire feasible
-    set** and used as the ranking criterion — lower is better.  Because the
-    fitness depends on the whole population, pairwise comparison of two isolated
-    points is undefined.
+    set** and used as the ranking criterion — lower is better.  The fitness
+    depends on the group it is computed for, so :meth:`compare` uses the group
+    passed to it.
 
     Ordering rules:
 
@@ -769,19 +1258,17 @@ class SPEA2Comparator(Comparator):
       ascending constraint violation (Deb 2000 feasibility rule).
 
     .. note::
-        ``compare()`` raises :exc:`NotImplementedError` because SPEA2 fitness is
-        population-relative.  Components that require pairwise comparison (e.g.
-        PSO pbest update, ``PairwiseComparisonSet``) should use a
-        :class:`ParetoComparator` instead.  Tournament selection should call
-        ``compare_population()``, which IS defined and safe to use.
+        ``compare(group, idx_a, idx_b)`` computes fitness over the one-tier
+        ``group`` passed to it, so it is defined for every group.  Pairwise
+        training data compares same-tier rows as a two-row group; PSO compares
+        new rows followed by personal bests as one group and uses
+        ``compare_population()``.
 
     Parameters
     ----------
     direction : np.ndarray or None
         Per-objective optimization directions (+1 = maximize, -1 = minimize).
         None defaults to minimization for all objectives.
-    eps_cv : float
-        Feasibility threshold for constraint violation.
     eps_obj : float
         Epsilon for objective-value equality (stored for interface compatibility).
     dominator : Dominator or None
@@ -798,21 +1285,25 @@ class SPEA2Comparator(Comparator):
     Mechanics and Engineering, 186(2-4), 311-338.
     """
 
-    is_population_relative: bool = True
-    """Marker indicating that ``compare()`` is unavailable for this comparator."""
+    accepts_extra_values = True
 
     def __init__(
         self,
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
         dominator: Dominator | None = None,
+        constraint_rule: ConstraintRule | None = None,
     ):
         direction_arr = (
             np.asarray(direction, dtype=float) if direction is not None else None
         )
-        super().__init__(np.empty(0), eps_cv, eps_obj, direction=direction_arr)
+        super().__init__(
+            np.empty(0),
+            eps_obj,
+            direction=direction_arr,
+            constraint_rule=constraint_rule,
+        )
         self._dominator: Dominator = (
             dominator if dominator is not None else ParetoDominator()
         )
@@ -822,54 +1313,40 @@ class SPEA2Comparator(Comparator):
         """The dominance predicate used by this comparator."""
         return self._dominator
 
-    def _criterion_key(self) -> tuple:
-        return (
-            *super()._criterion_key(),
-            _key_part(self._dominator),
-            self._dominator._criterion_key(),
-        )
-
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
         """Declare persistent SPEA2 fitness storage."""
         return [PopulationAttribute("spea2_fitness", np.float64, (), default=np.nan)]
 
+    def _compute_fitness_f(self, f_arr: np.ndarray) -> np.ndarray:
+        direction = _extended_direction(self.direction, f_arr.shape[1])
+        return spea2_fitness(f_arr, direction=direction, dominator=self._dominator)
+
     def _compute_fitness(self, population: Population) -> np.ndarray:
         """Compute SPEA2 fitness for the current population."""
-        f_arr = population.get_array("f")
-        cv_arr = population.get_array("cv")
-        n = len(f_arr)
-        fitness_all = np.full(n, np.inf)
-        feasible = np.where(cv_arr <= self.eps_cv)[0]
-        if len(feasible):
-            f_feasible = spea2_fitness(
-                f_arr[feasible], direction=self.direction, dominator=self._dominator
-            )
-            nan_mask = np.isnan(f_arr[feasible]).any(axis=1)
-            f_feasible = np.where(nan_mask, np.inf, f_feasible)
-            fitness_all[feasible] = f_feasible
-        return fitness_all
-
-    def _fallback_fitness_key(self) -> tuple | None:
-        key = ("spea2_fitness_fallback", self._criterion_key())
-        try:
-            hash(key)
-        except TypeError:
-            # An unhashable custom dominator cannot be keyed: recompute fresh.
-            return None
-        return key
+        f_arr = np.asarray(population.get_array("f"), dtype=float)
+        return self._compute_fitness_f(f_arr)
 
     def prepare_population(self, population: Population) -> None:
-        """Recompute and store SPEA2 fitness for the current population."""
-        fitness = self._compute_fitness(population)
+        """Compute fitness from each tier's values and write the column.
+
+        Parameters
+        ----------
+        population : Population
+            The population whose ranking state is prepared.
+        """
+        ranking = self._ranking(population)
+        fitness_all = np.full(len(population), np.inf, dtype=float)
+        for entry in ranking._entries:
+            rows = entry.rows
+            fitness_all[rows] = self._compute_fitness_f(
+                np.asarray(ranking.values[rows], dtype=float)
+            )
         if "spea2_fitness" in population.schema:
-            population.update_array("spea2_fitness", fitness)
-        else:
-            key = self._fallback_fitness_key()
-            if key is not None:
-                population.set_cache(key, fitness)
+            population.update_array("spea2_fitness", fitness_all)
+            ranking.reset_derived()
+            population.set_cache(self._ranking_key(), ranking)
 
     def _assigned_fitness(self, population: Population) -> np.ndarray | None:
-        """Return persisted fitness when every active row has a value."""
         if "spea2_fitness" not in population.schema:
             return None
         values = population.get_array("spea2_fitness")
@@ -877,140 +1354,73 @@ class SPEA2Comparator(Comparator):
             return None
         return values
 
-    def _fitness(self, population: Population) -> np.ndarray:
-        """Return persisted SPEA2 fitness or compute it through the fallback."""
-        assigned = self._assigned_fitness(population)
-        if assigned is not None:
-            return assigned
-        key = self._fallback_fitness_key()
-        if key is not None:
-            cached = population.get_cache(key)
-            if cached is not None:
-                return cached
-        fitness_all = self._compute_fitness(population)
-        if key is not None:
-            population.set_cache(key, fitness_all)
-        return fitness_all
+    def _fitness(self, group: Population) -> np.ndarray:
+        def compute() -> np.ndarray:
+            assigned = self._assigned_fitness(group)
+            if assigned is not None:
+                return assigned
+            f_arr = np.asarray(group.get_array("f"), dtype=float)
+            return self._compute_fitness_f(f_arr)
 
-    def sort_population(self, population: Population) -> np.ndarray:
-        """
-        Sort feasible individuals via SPEA2 environmental selection.
+        return self._group_value(group, "spea2_fitness", compute)
 
-        Within the feasible block, the non-dominated subset (``F(i) < 1``)
-        is ordered by :func:`spea2_truncation_order` (Zitzler et al. 2001),
-        and the dominated subset (``F(i) >= 1``) follows,
-        ordered by ascending SPEA2 fitness. Infeasible individuals come
-        last, ordered by ascending constraint violation.
+    def order(self, group: Population) -> np.ndarray:
+        """Order a tier by SPEA2 truncation and fitness.
 
         Parameters
         ----------
-        population : Population
-            The population to sort.
+        group : Population
+            One-tier group whose ``f`` column holds the rule's values.
 
         Returns
         -------
         np.ndarray
-            Sorted population indices (int).
+            Row indices ordered from best to worst.
         """
-        f_arr = population.get_array("f")
-        cv_arr = population.get_array("cv")
-        fitness_all = self._fitness(population)
+        f_arr = np.asarray(group.get_array("f"), dtype=float)
+        fitness_all = self._fitness(group)
+        nondominated = np.where(fitness_all < 1.0)[0]
+        dominated = np.where(fitness_all >= 1.0)[0]
+        truncation = np.empty(0, dtype=np.intp)
+        if len(nondominated):
+            truncation = nondominated[spea2_truncation_order(f_arr[nondominated])]
+        dominated_order = dominated[np.argsort(fitness_all[dominated], kind="stable")]
+        return np.concatenate([truncation, dominated_order]).astype(np.intp)
 
-        feasible = np.where(cv_arr <= self.eps_cv)[0]
-        infeasible = np.where(cv_arr > self.eps_cv)[0]
-
-        sorted_feasible: np.ndarray = np.empty(0, int)
-        if len(feasible):
-            fitness_feasible = fitness_all[feasible]
-            nondominated_local = np.where(fitness_feasible < 1.0)[0]
-            dominated_local = np.where(fitness_feasible >= 1.0)[0]
-
-            truncation_order = np.empty(0, int)
-            if len(nondominated_local):
-                truncation_order = nondominated_local[
-                    spea2_truncation_order(f_arr[feasible][nondominated_local])
-                ]
-
-            dominated_order = dominated_local[
-                np.argsort(fitness_feasible[dominated_local], kind="stable")
-            ]
-
-            order = np.concatenate([truncation_order, dominated_order]).astype(int)
-            sorted_feasible = feasible[order]
-
-        sorted_infeasible: np.ndarray = np.empty(0, int)
-        if len(infeasible):
-            inf_order = np.argsort(cv_arr[infeasible], kind="stable")
-            sorted_infeasible = infeasible[inf_order]
-
-        return np.concatenate([sorted_feasible, sorted_infeasible]).astype(int)
-
-    def compare_population(self, population: Population, idx_a: int, idx_b: int) -> int:
-        """
-        Compare two individuals using constraint-domination then SPEA2 fitness.
-
-        Returns ``-1`` if ``a`` is better, ``1`` if ``b`` is better, ``0`` if
-        equal.  The feasibility rule (Deb 2000) is applied first: feasible
-        individuals always beat infeasible ones.  Among both-infeasible pairs,
-        lower constraint violation wins.  Among both-feasible pairs, lower SPEA2
-        fitness wins.
+    def compare(self, group: Population, idx_a: int, idx_b: int) -> int:
+        """Compare two rows by SPEA2 fitness, lower being better.
 
         Parameters
         ----------
-        population : Population
-            The population containing both individuals.
+        group : Population
+            One-tier group being compared.
         idx_a : int
-            Index of the first individual.
+            Index of the first row.
         idx_b : int
-            Index of the second individual.
+            Index of the second row.
 
         Returns
         -------
         int
-            ``-1``, ``0``, or ``1``.
+            -1 if a has lower fitness, 1 if b does, 0 if equal.
         """
-        cv_arr = population.get_array("cv")
-        cv_a = float(cv_arr[idx_a])
-        cv_b = float(cv_arr[idx_b])
-
-        # Both infeasible: lower cv wins
-        if cv_a > self.eps_cv and cv_b > self.eps_cv:
-            if cv_a < cv_b:
-                return -1
-            elif cv_a > cv_b:
-                return 1
-            return 0
-
-        # One infeasible: feasible wins
-        if cv_a > self.eps_cv:
-            return 1
-        if cv_b > self.eps_cv:
-            return -1
-
-        # Both feasible: lower SPEA2 fitness wins
-        fitness_all = self._fitness(population)
-        fa = fitness_all[idx_a]
-        fb = fitness_all[idx_b]
+        fitness = self._fitness(group)
+        fa = fitness[idx_a]
+        fb = fitness[idx_b]
         if fa < fb:
             return -1
-        elif fa > fb:
+        if fa > fb:
             return 1
         return 0
 
-    def compare(
-        self,
-        fa: np.ndarray,
-        cv_a: float,
-        fb: np.ndarray,
-        cv_b: float,
-    ) -> int:
-        """Raise NotImplementedError — SPEA2 fitness is population-relative."""
-        raise NotImplementedError(
-            "SPEA2Comparator.compare() is undefined: SPEA2 fitness is "
-            "population-relative and cannot be computed from two isolated "
-            "points. Use compare_population() / sort_population(), or supply "
-            "a ParetoComparator for components that require pairwise "
-            "compare() (e.g. PSO pbest update, PairwiseComparisonSet)."
+    def _fast_pair_signs(
+        self, first: np.ndarray, second: np.ndarray
+    ) -> np.ndarray | None:
+        return _pair_dominance_signs(
+            self._dominator,
+            first,
+            second,
+            _extended_direction(self.direction, first.shape[1]),
         )
 
 
@@ -1050,9 +1460,8 @@ class HypervolumeComparator(ParetoComparator):
 
     Ordering rules:
 
-    - **Feasibility first** (Deb 2000): infeasible individuals (cv > eps_cv)
-      are placed after all feasible ones, ordered by ascending constraint
-      violation.
+    - **Feasibility first** (Deb 2000): rows in a higher rule tier are placed
+      after lower tiers, ordered by tier.
     - **Primary key**: non-dominated front rank (ascending, lower = better).
     - **Secondary key** (within a front): exclusive hypervolume contribution
       (descending, higher = better).
@@ -1076,13 +1485,11 @@ class HypervolumeComparator(ParetoComparator):
         populations or many objectives this becomes expensive.
 
     .. note::
-        ``compare()`` raises :exc:`NotImplementedError` because the
-        hypervolume contribution of a point depends on the other points in
-        the population (it is population-relative).  Components that require
-        pairwise comparison (e.g. PSO pbest update,
-        ``PairwiseComparisonSet``) should use a :class:`ParetoComparator`
-        instead.  Tournament selection should call ``compare_population()``,
-        which IS defined and safe to use.
+        ``compare(group, idx_a, idx_b)`` computes contributions over the
+        one-tier ``group`` passed to it, so it is defined for every group.
+        Pairwise training data compares same-tier rows as a two-row group; PSO
+        compares new rows followed by personal bests as one group and uses
+        ``compare_population()``.
 
     .. note::
         **Deferred gap.** Beume et al. (2007) explicitly special-cases
@@ -1097,8 +1504,6 @@ class HypervolumeComparator(ParetoComparator):
     direction : np.ndarray or None
         Per-objective optimization directions (+1 = maximize, -1 = minimize).
         None defaults to minimization for all objectives.
-    eps_cv : float
-        Feasibility threshold for constraint violation.
     eps_obj : float
         Epsilon for objective-value equality (stored for interface
         compatibility).
@@ -1137,27 +1542,26 @@ class HypervolumeComparator(ParetoComparator):
     Mechanics and Engineering*, 186(2-4), 311-338.
     """
 
-    is_population_relative: bool = True
-    """Marker indicating that ``compare()`` is unavailable for this comparator."""
+    accepts_extra_values = False
 
     def __init__(
         self,
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
         reference_point: np.ndarray | None = None,
         margin: float = 0.1,
         last_front_only: bool = False,
         sorter: NonDominatedSorter = non_dominated_sort,
         dominator: Dominator | None = None,
+        constraint_rule: ConstraintRule | None = None,
     ):
         super().__init__(
             direction,
-            eps_cv=eps_cv,
             eps_obj=eps_obj,
             sorter=sorter,
             dominator=dominator,
+            constraint_rule=constraint_rule,
         )
         self._reference_point = (
             None
@@ -1179,186 +1583,139 @@ class HypervolumeComparator(ParetoComparator):
 
     @property
     def margin(self) -> float:
-        """Unused by the default reference-point computation; see class docstring."""
+        """Unused by the default reference-point computation."""
         return self._margin
 
-    def _keys(self, population: Population) -> tuple[np.ndarray, np.ndarray]:
-        """Return per-individual ``(rank_all, contrib_all)`` arrays, cached.
-
-        Arrays have length N (population size).  Infeasible individuals
-        receive ``+inf`` rank and ``-inf`` contribution so they sort last.
-        Results are cached under ``("hv_keys", criterion_key)``.
-        """
-        cached = population.get_cache(("hv_keys", self._criterion_key()))
-        if cached is not None:
-            return cached  # type: ignore[return-value]  # cached value is Any; runtime type matches return annotation
-
-        # Lazy import avoids a circular dependency at module load time.
-        from saealib.indicators import hypervolume_contributions
-
-        f_arr = population.get_array("f")
-        cv_arr = population.get_array("cv")
-        n = len(f_arr)
-
-        rank_all = np.full(n, np.inf)  # infeasible → +inf (worst rank)
-        contrib_all = np.full(n, -np.inf)  # infeasible → -inf (worst contrib)
-
-        feasible = np.where(cv_arr <= self.eps_cv)[0]
-        if len(feasible):
-            ranks, fronts = self._sorter(
-                f_arr[feasible],
-                direction=self.direction,
-                dominator=self._dominator,
-            )
-            rank_all[feasible] = ranks
-
-            if self._last_front_only:
-                contrib_all[feasible] = 0.0
-                fronts = fronts[-1:]
-
-            for front in fronts:  # front = local indices into feasible subset
-                local = np.asarray(front, dtype=int)
-                gidx = feasible[local]
-                front_f = f_arr[gidx]
-                ref_point = (
-                    self._reference_point
-                    if self._reference_point is not None
-                    else _hv_default_reference_point(front_f, self.direction)
-                )
-                contribs = hypervolume_contributions(
-                    front_f,
-                    reference_point=ref_point,
-                    direction=self.direction,
-                )
-                contrib_all[gidx] = contribs
-
-        keys = (rank_all, contrib_all)
-        population.set_cache(("hv_keys", self._criterion_key()), keys)
-        return keys
-
-    def _criterion_key(self) -> tuple:
-        return (
-            *super()._criterion_key(),
-            _array_key(self._reference_point),
-            self._last_front_only,
-        )
-
-    def sort_population(self, population: Population) -> np.ndarray:
-        """
-        Sort by front rank then HV contribution; infeasible individuals last.
-
-        Within the feasible block the primary sort key is non-dominated front
-        rank (ascending) and the secondary key is exclusive hypervolume
-        contribution (descending).  Infeasible individuals follow, sorted by
-        ascending constraint violation.
+    def _keys(self, group: Population) -> tuple[np.ndarray, np.ndarray]:
+        """Return front ranks and exclusive hypervolume contributions.
 
         Parameters
         ----------
-        population : Population
-            The population to sort.
+        group : Population
+            One-tier group whose ``f`` column holds the rule's values.
+
+        Returns
+        -------
+        tuple of np.ndarray
+            Front ranks and per-row hypervolume contributions.
+        """
+
+        def compute() -> tuple[np.ndarray, np.ndarray]:
+            from saealib.indicators import hypervolume_contributions
+
+            f_arr = np.asarray(group.get_array("f"), dtype=float)
+            n = len(f_arr)
+            direction = _extended_direction(self.direction, f_arr.shape[1])
+            ranks, fronts = self._sorter(
+                f_arr, direction=direction, dominator=self._dominator
+            )
+            contrib_all = np.full(n, -np.inf, dtype=float)
+            if self._last_front_only:
+                contrib_all[:] = 0.0
+                fronts_used = fronts[-1:]
+            else:
+                fronts_used = fronts
+            for front in fronts_used:
+                local = np.asarray(front, dtype=int)
+                front_f = f_arr[local]
+                ref_point = (
+                    self._reference_point
+                    if self._reference_point is not None
+                    else _hv_default_reference_point(front_f, direction)
+                )
+                contrib_all[local] = hypervolume_contributions(
+                    front_f, reference_point=ref_point, direction=direction
+                )
+            return ranks, contrib_all
+
+        return self._group_value(group, "hv_keys", compute)
+
+    def order(self, group: Population) -> np.ndarray:
+        """Order rows by front rank then descending hypervolume contribution.
+
+        Parameters
+        ----------
+        group : Population
+            One-tier group whose ``f`` column holds the rule's values.
 
         Returns
         -------
         np.ndarray
-            Sorted population indices (int).
+            Row indices ordered from best to worst.
         """
-        cv_arr = population.get_array("cv")
-        rank_all, contrib_all = self._keys(population)
+        ranks, contrib = self._keys(group)
+        return np.lexsort((-contrib, ranks)).astype(np.intp)
 
-        feasible = np.where(cv_arr <= self.eps_cv)[0]
-        infeasible = np.where(cv_arr > self.eps_cv)[0]
-
-        sorted_feasible: np.ndarray = np.empty(0, int)
-        if len(feasible):
-            # lexsort: last key is primary -> rank ascending, then -contrib ascending
-            order = np.lexsort((-contrib_all[feasible], rank_all[feasible]))
-            sorted_feasible = feasible[order]
-
-        sorted_infeasible: np.ndarray = np.empty(0, int)
-        if len(infeasible):
-            sorted_infeasible = infeasible[np.argsort(cv_arr[infeasible])]
-
-        return np.concatenate([sorted_feasible, sorted_infeasible]).astype(int)
-
-    def compare_population(self, population: Population, idx_a: int, idx_b: int) -> int:
-        """
-        Compare two individuals using constraint-domination then HV ranking.
-
-        Returns ``-1`` if ``a`` is better, ``1`` if ``b`` is better, ``0``
-        if equal.  The feasibility rule (Deb 2000) is applied first.  Among
-        both-feasible pairs, lower front rank wins; within the same front,
-        higher HV contribution wins.
+    def compare(self, group: Population, idx_a: int, idx_b: int) -> int:
+        """Compare by front rank, then higher exclusive HV contribution.
 
         Parameters
         ----------
-        population : Population
-            The population containing both individuals.
+        group : Population
+            One-tier group being compared.
         idx_a : int
-            Index of the first individual.
+            Index of the first row.
         idx_b : int
-            Index of the second individual.
+            Index of the second row.
 
         Returns
         -------
         int
-            ``-1``, ``0``, or ``1``.
+            -1 if a is preferred, 1 if b is preferred, 0 if tied.
         """
-        cv_arr = population.get_array("cv")
-        cv_a = float(cv_arr[idx_a])
-        cv_b = float(cv_arr[idx_b])
-
-        # Both infeasible: lower cv wins
-        if cv_a > self.eps_cv and cv_b > self.eps_cv:
-            if cv_a < cv_b:
-                return -1
-            elif cv_a > cv_b:
-                return 1
-            return 0
-
-        # One infeasible: feasible wins
-        if cv_a > self.eps_cv:
-            return 1
-        if cv_b > self.eps_cv:
-            return -1
-
-        # Both feasible: lower rank wins; tie-break on higher HV contribution
-        rank_all, contrib_all = self._keys(population)
-        ra = rank_all[idx_a]
-        rb = rank_all[idx_b]
+        ranks, contrib = self._keys(group)
+        ra, rb = ranks[idx_a], ranks[idx_b]
         if ra < rb:
             return -1
-        elif ra > rb:
+        if ra > rb:
             return 1
-
-        ca = contrib_all[idx_a]
-        cb = contrib_all[idx_b]
+        ca, cb = contrib[idx_a], contrib[idx_b]
         if ca > cb:
             return -1
-        elif ca < cb:
+        if ca < cb:
             return 1
         return 0
 
-    def compare(
-        self,
-        fa: np.ndarray,
-        cv_a: float,
-        fb: np.ndarray,
-        cv_b: float,
-    ) -> int:
-        """Raise NotImplementedError — HV contribution is population-relative."""
-        raise NotImplementedError(
-            "HypervolumeComparator.compare() is undefined: the exclusive "
-            "hypervolume contribution of a point is population-relative and "
-            "cannot be computed from two isolated points.  Use "
-            "compare_population() / sort_population(), or supply a "
-            "ParetoComparator for components that require pairwise "
-            "compare() (e.g. PSO pbest update, PairwiseComparisonSet)."
+    def _fast_pair_signs(
+        self, first: np.ndarray, second: np.ndarray
+    ) -> np.ndarray | None:
+        from saealib.comparators.nds import non_dominated_sort
+
+        if self._sorter is not non_dominated_sort:
+            return None
+        signs = super()._fast_pair_signs(first, second)
+        if signs is None:
+            return None
+        ties = np.flatnonzero(signs == 0)
+        if not len(ties):
+            return signs
+        signs[ties] = _UNDECIDED
+        if first.shape[1] != 2:
+            return signs
+        direction = _extended_direction(self.direction, 2)
+        factor = (
+            np.ones(2) if direction is None else -np.asarray(direction, dtype=float)
         )
+        a, b = first[ties] * factor, second[ties] * factor
+        if self._reference_point is None:
+            reference = np.maximum(a, b) + 1.0
+        else:
+            reference = np.broadcast_to(
+                np.asarray(self._reference_point, dtype=float) * factor, a.shape
+            )
+        low = np.where((a[:, 0] <= b[:, 0])[:, None], a, b)
+        high = np.where((a[:, 0] <= b[:, 0])[:, None], b, a)
+        gain_low = (high[:, 0] - low[:, 0]) * (reference[:, 1] - low[:, 1])
+        gain_high = (reference[:, 0] - high[:, 0]) * (low[:, 1] - high[:, 1])
+        diff = np.where(a[:, 0] <= b[:, 0], 1.0, -1.0) * (gain_low - gain_high)
+        inside = (np.maximum(a, b) <= reference).all(axis=1)
+        clear = inside & (np.abs(diff) > 1e-12 * (gain_low + gain_high + 1.0))
+        signs[ties[clear]] = np.where(diff[clear] > 0, -1, 1)
+        return signs
 
 
 class EpsilonDominanceComparator(ParetoComparator):
-    """
-    Comparator using ε-box dominance instead of standard Pareto dominance.
+    """Comparator using ε-box dominance instead of standard Pareto dominance.
 
     Wraps :class:`EpsilonDominator` and injects it into the
     :class:`ParetoComparator` dominance seam via the ``dominator=`` argument.
@@ -1396,13 +1753,13 @@ class EpsilonDominanceComparator(ParetoComparator):
         requires strictly positive objective values.
     direction : np.ndarray or None
         See :class:`ParetoComparator`.
-    eps_cv : float
-        See :class:`ParetoComparator`.
     eps_obj : float
         See :class:`ParetoComparator`.
     sorter : NonDominatedSorter
         See :class:`ParetoComparator`.
     """
+
+    accepts_extra_values = False
 
     def __init__(
         self,
@@ -1410,27 +1767,27 @@ class EpsilonDominanceComparator(ParetoComparator):
         mode: str = "additive",
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
         sorter: NonDominatedSorter = non_dominated_sort,
+        constraint_rule: ConstraintRule | None = None,
     ):
         super().__init__(
             direction,
-            eps_cv=eps_cv,
             eps_obj=eps_obj,
             sorter=sorter,
             dominator=EpsilonDominator(eps, mode),
+            constraint_rule=constraint_rule,
         )
 
     @property
     def eps(self) -> float | np.ndarray:
         """Box size(s) used by the underlying EpsilonDominator."""
-        return self._dominator.eps  # type: ignore  # eps defined in concrete subclass; not visible through abstract base
+        return self._dominator.eps  # ty: ignore[missing-attribute]
 
     @property
     def mode(self) -> str:
         """Quantization mode of the underlying EpsilonDominator."""
-        return self._dominator.mode  # type: ignore  # mode defined in concrete subclass; not visible through abstract base
+        return self._dominator.mode  # ty: ignore[missing-attribute]
 
 
 def _normalize_objectives(
@@ -1462,7 +1819,6 @@ def _normalize_objectives(
     f = f * (-direction) if direction is not None else f
     ideal = f.min(axis=0)
     f_trans = f - ideal
-
     n_obj = f_trans.shape[1]
     eps_asf = 1e-6
     extreme = np.empty((n_obj, n_obj))
@@ -1471,7 +1827,6 @@ def _normalize_objectives(
         w[j] = 1.0
         asf = np.max(f_trans / w, axis=1)
         extreme[j] = f_trans[np.argmin(asf)]
-
     try:
         plane = np.linalg.solve(extreme, np.ones(n_obj))
         if np.any(plane <= 0):
@@ -1480,7 +1835,6 @@ def _normalize_objectives(
     except np.linalg.LinAlgError:
         intercepts = f_trans.max(axis=0).astype(float)
         intercepts[intercepts <= 0] = 1.0
-
     f_norm = f_trans / intercepts
     return f_norm, ideal, intercepts
 
@@ -1508,17 +1862,12 @@ def _associate_to_reference_points(
     dist : np.ndarray
         Shape ``(n,)`` float. Perpendicular distance to that reference line.
     """
-    ref_norms_sq = np.sum(reference_points**2, axis=1)  # (n_ref,)
+    ref_norms_sq = np.sum(reference_points**2, axis=1)
     ref_norms_sq = np.maximum(ref_norms_sq, 1e-30)
-
-    # scalar projection coefficients: (n, n_ref)
-    scalars = f_norm @ reference_points.T / ref_norms_sq  # (n, n_ref)
-    # projected vectors: (n, n_ref, n_obj)
+    scalars = f_norm @ reference_points.T / ref_norms_sq
     proj = scalars[:, :, None] * reference_points[None, :, :]
-    # perpendicular distances: (n, n_ref)
     diff = f_norm[:, None, :] - proj
     d_perp = np.linalg.norm(diff, axis=2)
-
     assoc_idx = np.argmin(d_perp, axis=1)
     dist = d_perp[np.arange(len(f_norm)), assoc_idx]
     return assoc_idx, dist
@@ -1561,120 +1910,23 @@ def _niche_count_select(
     pool = list(front_local)
     selected = []
     for _ in range(n_needed):
-        # reference points that still have candidates in the pool
         pool_refs = {int(assoc[i]) for i in pool}
         min_nc = min(niche_count[r] for r in pool_refs)
         min_refs = [r for r in pool_refs if niche_count[r] == min_nc]
         chosen_ref = int(rng.choice(min_refs))
-
         candidates = [i for i in pool if assoc[i] == chosen_ref]
         if niche_count[chosen_ref] == 0:
             i_star = candidates[int(np.argmin(dist[candidates]))]
         else:
             i_star = int(rng.choice(candidates))
-
         selected.append(i_star)
         pool.remove(i_star)
         niche_count[chosen_ref] += 1
-
     return np.array(selected, dtype=int)
 
 
-def _ranked_nsga3(
-    comparator: NSGA3Comparator,
-    population: Population,
-    cache_key: tuple,
-    generator: Callable[[], np.random.Generator],
-) -> np.ndarray:
-    """Return the NSGA-III order of ``population`` for ``comparator``.
-
-    Parameters
-    ----------
-    comparator : NSGA3Comparator
-        Comparison settings the order is computed with.
-    population : Population
-        The population to sort.
-    cache_key : tuple
-        Key the order is cached under in the population.
-    generator : callable
-        Returns the generator that breaks a niche tie.  It is called only when
-        a feasible front is ranked, so a set without one leaves the generator
-        alone.
-
-    Returns
-    -------
-    np.ndarray
-        Sorted population indices.
-    """
-    cached = population.get_cache(cache_key)
-    if cached is not None:
-        return cached
-
-    f = population.get_array("f")
-    cv = population.get_array("cv")
-    feasible = np.where(cv <= comparator.eps_cv)[0]
-    infeasible = np.where(cv > comparator.eps_cv)[0]
-
-    sorted_feasible: list[int] = []
-    if len(feasible):
-        f_feasible = f[feasible]
-        n_feasible = len(feasible)
-        _ranks, fronts = comparator._sorter(
-            f_feasible,
-            direction=comparator.direction,
-            dominator=comparator._dominator,
-        )
-        assoc_full = np.full(n_feasible, -1, dtype=int)
-        dist_full = np.full(n_feasible, np.inf)
-        niche_count = np.zeros(len(comparator._reference_points), dtype=int)
-
-        # Deb & Jain (2014) normalizes over S_t = F_1 union
-        # ... union F_l, the fronts accumulated up to and including the
-        # last one needed to reach the target population size, not over
-        # the full combined population R_t. This generalizes NSGA-III's
-        # single-boundary-front selection to every front (see the class
-        # docstring), so each front is, in turn, treated as if it were that
-        # boundary front l: S_t is the union of fronts processed so far,
-        # recomputed fresh at every step.
-        s_t_local: list[int] = []
-        for front_list in fronts:
-            front_local = np.array(front_list, dtype=int)
-            s_t_local.extend(front_local.tolist())
-            s_idx = np.array(s_t_local, dtype=int)
-
-            f_norm, _, _ = _normalize_objectives(
-                f_feasible[s_idx], comparator.direction
-            )
-            assoc_s, dist_s = _associate_to_reference_points(
-                f_norm, comparator._reference_points
-            )
-            assoc_full[s_idx] = assoc_s
-            dist_full[s_idx] = dist_s
-
-            ordered = _niche_count_select(
-                front_local,
-                assoc_full,
-                dist_full,
-                niche_count,
-                len(front_local),
-                generator(),
-            )
-            sorted_feasible.extend(feasible[ordered].tolist())
-
-    sorted_infeasible: np.ndarray = np.empty(0, int)
-    if len(infeasible):
-        sorted_infeasible = infeasible[np.argsort(cv[infeasible])]
-
-    result = np.concatenate(
-        [np.array(sorted_feasible, dtype=int), sorted_infeasible]
-    ).astype(int)
-    population.set_cache(cache_key, result)
-    return result
-
-
 class NSGA3Comparator(ParetoComparator):
-    """
-    Comparator for many-objective optimization via NSGA-III style ranking.
+    """Comparator for many-objective optimization via NSGA-III style ranking.
 
     Extends ParetoComparator with reference-point-based niche preservation:
 
@@ -1713,8 +1965,6 @@ class NSGA3Comparator(ParetoComparator):
     direction : np.ndarray or None
         Per-objective optimization directions (``+1`` maximize, ``-1`` minimize).
         ``None`` means all objectives are minimized.
-    eps_cv : float
-        Constraint-violation tolerance.
     eps_obj : float
         Objective tolerance (passed to base class).
     sorter : NonDominatedSorter
@@ -1733,24 +1983,26 @@ class NSGA3Comparator(ParetoComparator):
     """
 
     aligns_population_to_reference_points = True
+    accepts_extra_values = False
+    _volatile_key_attributes = frozenset({"_rng"})
 
     def __init__(
         self,
         reference_points: np.ndarray,
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
         sorter: NonDominatedSorter = non_dominated_sort,
         dominator: Dominator | None = None,
         seed: int | None = None,
+        constraint_rule: ConstraintRule | None = None,
     ) -> None:
         super().__init__(
             direction,
-            eps_cv=eps_cv,
             eps_obj=eps_obj,
             sorter=sorter,
             dominator=dominator,
+            constraint_rule=constraint_rule,
         )
         self._reference_points = np.asarray(reference_points, dtype=float)
         self.seed = seed
@@ -1768,7 +2020,6 @@ class NSGA3Comparator(ParetoComparator):
         return self._reference_points
 
     def _tie_rng(self) -> np.random.Generator:
-        """Return the active run stream when bound, else the private generator."""
         from saealib.component._bindings import _binding_of
 
         if _binding_of(self) is not None:
@@ -1779,41 +2030,53 @@ class NSGA3Comparator(ParetoComparator):
             self._rng = _standalone_generator()
         return self._rng
 
-    def rank_population(self, population: Population) -> np.ndarray:
-        """Prepare the ranking state of ``population``, then order its rows."""
-        self.prepare_population(population)
-        return self.sort_population(population)
-
-    def sort_population(self, population: Population) -> np.ndarray:
-        """Sort by Pareto front rank then NSGA-III niche preservation."""
+    def _cache_identity(self) -> tuple:
         from saealib.component._bindings import _binding_of
 
         if _binding_of(self) is not None:
-            stream = self.rng
-            return _ranked_nsga3(
-                self,
-                population,
-                ("pareto_sort", self._criterion_key(), stream),
-                lambda: stream,
-            )
-        return _ranked_nsga3(
-            self,
-            population,
-            ("pareto_sort", self._criterion_key()),
-            self._tie_rng,
-        )
+            return (*self._criterion_key(), self.rng)
+        return self._criterion_key()
 
-    def _criterion_key(self) -> tuple:
-        return (
-            *super()._criterion_key(),
-            self._cache_token,
-            _array_key(self._reference_points),
+    _fast_pair_signs = ParetoComparator._fast_pair_signs
+
+    def order(self, group: Population) -> np.ndarray:
+        """Order a tier by Pareto fronts and NSGA-III niche preservation."""
+        f = np.asarray(group.get_array("f"), dtype=float)
+        n = len(f)
+        if n == 0:
+            return np.empty(0, dtype=np.intp)
+        _ranks, fronts = self._sorter(
+            f, direction=self.direction, dominator=self._dominator
         )
+        assoc_full = np.full(n, -1, dtype=int)
+        dist_full = np.full(n, np.inf)
+        niche_count = np.zeros(len(self._reference_points), dtype=int)
+        s_t_local: list[int] = []
+        sorted_rows: list[int] = []
+        for front_list in fronts:
+            front_local = np.array(front_list, dtype=int)
+            s_t_local.extend(front_local.tolist())
+            s_idx = np.array(s_t_local, dtype=int)
+            f_norm, _, _ = _normalize_objectives(f[s_idx], self.direction)
+            assoc_s, dist_s = _associate_to_reference_points(
+                f_norm, self._reference_points
+            )
+            assoc_full[s_idx] = assoc_s
+            dist_full[s_idx] = dist_s
+            ordered = _niche_count_select(
+                front_local,
+                assoc_full,
+                dist_full,
+                niche_count,
+                len(front_local),
+                self._tie_rng(),
+            )
+            sorted_rows.extend(ordered.tolist())
+        return np.asarray(sorted_rows, dtype=np.intp)
 
 
 class RNSGA2Comparator(ParetoComparator):
-    """
-    Comparator for multi-objective optimization via R-NSGA-II style ranking.
+    """Comparator for multi-objective optimization via R-NSGA-II style ranking.
 
     Extends ParetoComparator with reference-point-based secondary ordering:
 
@@ -1848,8 +2111,6 @@ class RNSGA2Comparator(ParetoComparator):
     direction : np.ndarray or None
         Per-objective optimization directions (``+1`` maximize, ``-1`` minimize).
         ``None`` means all objectives are minimized.
-    eps_cv : float
-        Constraint-violation tolerance.
     eps_obj : float
         Objective tolerance (passed to base class).
     sorter : NonDominatedSorter
@@ -1864,23 +2125,25 @@ class RNSGA2Comparator(ParetoComparator):
     Proceedings of GECCO 2006, 635-642.
     """
 
+    accepts_extra_values = False
+
     def __init__(
         self,
         reference_points: np.ndarray,
         epsilon: float = 0.001,
         direction: np.ndarray | None = None,
         *,
-        eps_cv: float = 0.0,
         eps_obj: float = 1e-6,
         sorter: NonDominatedSorter = non_dominated_sort,
         dominator: Dominator | None = None,
+        constraint_rule: ConstraintRule | None = None,
     ) -> None:
         super().__init__(
             direction,
-            eps_cv=eps_cv,
             eps_obj=eps_obj,
             sorter=sorter,
             dominator=dominator,
+            constraint_rule=constraint_rule,
         )
         self._reference_points = np.asarray(reference_points, dtype=float)
         self._epsilon = float(epsilon)
@@ -1895,90 +2158,76 @@ class RNSGA2Comparator(ParetoComparator):
         """ε-clearing radius in normalized objective space."""
         return self._epsilon
 
-    def sort_population(self, population: Population) -> np.ndarray:
-        """Sort by Pareto front rank then reference-point proximity (R-NSGA-II)."""
-        _cache_key = ("pareto_sort", self._criterion_key())
-        cached = population.get_cache(_cache_key)
-        if cached is not None:
-            return cached
-
-        f = population.get_array("f")
-        cv = population.get_array("cv")
-        feasible = np.where(cv <= self.eps_cv)[0]
-        infeasible = np.where(cv > self.eps_cv)[0]
-
-        rank_full = np.full(len(population), np.inf)
-        dist_min_full = np.full(len(population), np.inf)
-
-        sorted_feasible: list[int] = []
-        if len(feasible):
-            _ranks, fronts = self._sorter(
-                f[feasible], direction=self.direction, dominator=self._dominator
+    def _keys(self, group: Population) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        def compute() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+            f = np.asarray(group.get_array("f"), dtype=float)
+            k = len(f)
+            ranks, fronts = self._sorter(
+                f, direction=self.direction, dominator=self._dominator
             )
+            rank_full = np.asarray(ranks, dtype=float)
+            dist_min_full = np.full(k, np.inf)
+            if k:
+                f_min = f.min(axis=0)
+                f_max = f.max(axis=0)
+                f_norm = (f - f_min) / np.maximum(f_max - f_min, 1e-12)
+                diff = f_norm[:, None, :] - self._reference_points[None, :, :]
+                dist_matrix = np.linalg.norm(diff, axis=2)
+                assoc_idx = np.argmin(dist_matrix, axis=1)
+                dist_min = dist_matrix[np.arange(k), assoc_idx]
+                dist_min_full = dist_min
+                sorted_rows: list[int] = []
+                for front_list in fronts:
+                    front_local = np.array(front_list, dtype=int)
+                    ordered = self._order_front(
+                        front_local, dist_matrix, assoc_idx, dist_min
+                    )
+                    sorted_rows.extend(ordered.tolist())
+                order = np.asarray(sorted_rows, dtype=np.intp)
+            else:
+                order = np.empty(0, dtype=np.intp)
+            return rank_full, dist_min_full, order
 
-            f_feasible = f[feasible]
-            f_min = f_feasible.min(axis=0)
-            f_max = f_feasible.max(axis=0)
-            f_norm = (f_feasible - f_min) / np.maximum(f_max - f_min, 1e-12)
+        return self._group_value(group, "rnsga2_rank_dist", compute)
 
-            # Euclidean distance to each reference point
-            diff = f_norm[:, None, :] - self._reference_points[None, :, :]
-            dist_matrix = np.linalg.norm(diff, axis=2)  # (n_feasible, n_ref)
-            assoc_idx = np.argmin(dist_matrix, axis=1)  # (n_feasible,)
-            dist_min = dist_matrix[np.arange(len(feasible)), assoc_idx]
+    def _order_front(
+        self,
+        front_local: np.ndarray,
+        dist_matrix: np.ndarray,
+        assoc_idx: np.ndarray,
+        dist_min: np.ndarray,
+    ) -> np.ndarray:
+        front_dist = dist_matrix[front_local]
+        ranks_per_ref = (
+            np.argsort(
+                np.argsort(front_dist, axis=0, kind="stable"), axis=0, kind="stable"
+            )
+            + 1
+        )
+        min_rank = ranks_per_ref.min(axis=1)
+        base_order = np.lexsort((dist_min[front_local], min_rank))
+        ordered = front_local[base_order]
+        selected: list[int] = []
+        cleared: list[int] = []
+        best_dist: dict[int, float] = {}
+        for idx in ordered:
+            ref = int(assoc_idx[idx])
+            d_val = float(dist_min[idx])
+            if ref in best_dist and abs(d_val - best_dist[ref]) < self._epsilon:
+                cleared.append(idx)
+            else:
+                selected.append(idx)
+                if ref not in best_dist:
+                    best_dist[ref] = d_val
+        return np.array(selected + cleared, dtype=int)
 
-            rank_full[feasible] = _ranks
-            dist_min_full[feasible] = dist_min
+    def order(self, group: Population) -> np.ndarray:
+        """Order rows by Pareto fronts and reference-point proximity."""
+        return self._keys(group)[2]
 
-            for front_list in fronts:
-                front_local = np.array(front_list, dtype=int)
-                ordered = self._order_front(
-                    front_local, dist_matrix, assoc_idx, dist_min
-                )
-                sorted_feasible.extend(feasible[ordered].tolist())
-
-        sorted_infeasible: np.ndarray = np.empty(0, int)
-        if len(infeasible):
-            sorted_infeasible = infeasible[np.argsort(cv[infeasible])]
-
-        result = np.concatenate(
-            [np.array(sorted_feasible, dtype=int), sorted_infeasible]
-        ).astype(int)
-        population.set_cache(_cache_key, result)
-        _rd_key = ("rnsga2_rank_dist", self._criterion_key())
-        population.set_cache(_rd_key, (rank_full, dist_min_full))
-        return result
-
-    def compare_population(self, population: Population, idx_a: int, idx_b: int) -> int:
-        """Compare via R-NSGA-II operator: rank first, then reference-point distance.
-
-        Lower rank wins; within the same rank, closer to the nearest reference
-        point wins (smaller distance is better, opposite of NSGA-II crowding
-        distance). Infeasibility is handled with the standard constraint-
-        domination rule (Deb 2000).
-        """
-        cv = population.get_array("cv")
-        cv_a = float(cv[idx_a])
-        cv_b = float(cv[idx_b])
-
-        if cv_a > self.eps_cv and cv_b > self.eps_cv:
-            if cv_a < cv_b:
-                return -1
-            if cv_a > cv_b:
-                return 1
-            return 0
-        if cv_a > self.eps_cv:
-            return 1
-        if cv_b > self.eps_cv:
-            return -1
-
-        # Both feasible: rank first, then distance to nearest reference point
-        # (smaller distance = better, i.e. closer to user preference).
-        self.sort_population(population)
-        _rd_key = ("rnsga2_rank_dist", self._criterion_key())
-        cached = population.get_cache(_rd_key)
-        assert cached is not None
-        rank_full, dist_min_full = cached
+    def compare(self, group: Population, idx_a: int, idx_b: int) -> int:
+        """Compare by rank, then distance to the nearest reference point."""
+        rank_full, dist_min_full, _ = self._keys(group)
         rank_a, rank_b = rank_full[idx_a], rank_full[idx_b]
         if rank_a < rank_b:
             return -1
@@ -1991,77 +2240,39 @@ class RNSGA2Comparator(ParetoComparator):
             return 1
         return 0
 
-    def _order_front(
-        self,
-        front_local: np.ndarray,
-        dist_matrix: np.ndarray,
-        assoc_idx: np.ndarray,
-        dist_min: np.ndarray,
-    ) -> np.ndarray:
-        """Order a single front via the R-NSGA-II procedure (Deb & Sundar 2006).
+    def _fast_pair_signs(
+        self, first: np.ndarray, second: np.ndarray
+    ) -> np.ndarray | None:
+        from saealib.comparators.nds import non_dominated_sort
 
-        Step 1: for each reference point, rank the front's individuals in
-        ascending order of normalized Euclidean distance to that point
-        (closest = rank 1). Step 2: each individual's crowding-distance-
-        equivalent is the minimum of its per-reference-point ranks from
-        Step 1 (smaller = preferred); ties are broken by the individual's
-        raw distance to its nearest reference point for determinism, since
-        the paper does not specify a tie-break. Step 3 (ε-clearing):
-        solutions within
-        ``epsilon`` of a higher-ranked solution sharing the same nearest
-        reference point are moved to the back of their reference-point
-        group.
-        """
-        front_dist = dist_matrix[front_local]  # (n_front, n_ref)
-        # Step 1: per-reference-point rank (1 = closest), vectorized via a
-        # double argsort; Step 2: minimum rank across reference points.
-        ranks_per_ref = (
-            np.argsort(
-                np.argsort(front_dist, axis=0, kind="stable"), axis=0, kind="stable"
+        if self._sorter is not non_dominated_sort:
+            return None
+        signs = super()._fast_pair_signs(first, second)
+        if signs is None:
+            return None
+        ties = np.flatnonzero(signs == 0)
+        a, b = first[ties], second[ties]
+        low = np.minimum(a, b)
+        width = np.maximum(np.maximum(a, b) - low, 1e-12)
+        refs = self._reference_points
+        near_a, near_b = (
+            np.linalg.norm(((rows - low) / width)[:, None, :] - refs, axis=2).min(
+                axis=1
             )
-            + 1
+            for rows in (a, b)
         )
-        min_rank = ranks_per_ref.min(axis=1)
-
-        base_order = np.lexsort((dist_min[front_local], min_rank))  # ascending both
-        ordered = front_local[base_order]
-
-        # ε-clearing: within each reference-point group, move solutions
-        # that are within epsilon of a higher-ranked solution to the back.
-        selected: list[int] = []
-        cleared: list[int] = []
-        # track the lowest dist already accepted per reference point
-        best_dist: dict[int, float] = {}
-
-        for idx in ordered:
-            ref = int(assoc_idx[idx])
-            d_val = float(dist_min[idx])
-            if ref in best_dist and abs(d_val - best_dist[ref]) < self._epsilon:
-                cleared.append(idx)
-            else:
-                selected.append(idx)
-                if ref not in best_dist:
-                    best_dist[ref] = d_val
-
-        return np.array(selected + cleared, dtype=int)
-
-    def _criterion_key(self) -> tuple:
-        return (
-            *super()._criterion_key(),
-            _array_key(self._reference_points),
-            float(self._epsilon),
-        )
+        signs[ties] = np.where(near_a < near_b, -1, np.where(near_a > near_b, 1, 0))
+        return signs
 
 
 def default_comparator(
     n_obj: int,
     direction: np.ndarray | None,
     *,
-    eps_cv: float = 0.0,
     eps_obj: float = 1e-6,
+    constraint_rule: ConstraintRule | None = None,
 ) -> Comparator:
-    """
-    Return the comparator selected for a problem with this objective count.
+    """Return the comparator selected for a problem with this objective count.
 
     Parameters
     ----------
@@ -2069,8 +2280,6 @@ def default_comparator(
         Number of objectives of the problem.
     direction : np.ndarray or None
         Per-objective optimization directions. shape = (n_obj, )
-    eps_cv : float, optional
-        Constraint-violation tolerance of the returned comparator.
     eps_obj : float, optional
         Objective-value tolerance of the returned comparator.
 
@@ -2083,7 +2292,11 @@ def default_comparator(
     if n_obj == 1:
         return SingleObjectiveComparator(
             direction=None if direction is None else direction[0],
-            eps_cv=eps_cv,
             eps_obj=eps_obj,
+            constraint_rule=constraint_rule,
         )
-    return NSGA2Comparator(direction=direction, eps_cv=eps_cv, eps_obj=eps_obj)
+    return NSGA2Comparator(
+        direction=direction,
+        eps_obj=eps_obj,
+        constraint_rule=constraint_rule,
+    )

@@ -28,6 +28,7 @@ from saealib.strategies.direct import (
     _offspring_for_feedback,
     _require_plan,
     _requires_full_population,
+    _with_candidate_cv,
 )
 
 if TYPE_CHECKING:
@@ -110,7 +111,6 @@ def _apply_completed_results(
         evaluation = EvaluationResult(
             candidates.get_array("f")[rows],
             candidates.get_array("g")[rows],
-            candidates.get_array("cv")[rows],
             candidate_ids=ids[rows],
         )
     feedback = feedback_builder.build(
@@ -121,6 +121,7 @@ def _apply_completed_results(
         population=population,
         comparator=comparator,
     )
+    feedback = _with_candidate_cv(feedback, candidates)
     if len(feedback.candidate_ids):
         offspring = _offspring_for_feedback(
             candidates, ids, np.arange(len(ids)), feedback

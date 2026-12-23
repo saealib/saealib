@@ -88,16 +88,7 @@ def _default_comparator(problem: object) -> object:
     return default_comparator(
         int(getattr(problem, "n_obj")),
         getattr(problem, "direction", None),
-        eps_cv=float(getattr(problem, "eps_cv", 0.0)),
-        eps_obj=float(getattr(problem, "eps_obj", 1e-6)),
     )
-
-
-def _problem_comparator(problem: object) -> object | None:
-    """Return the comparator a problem adopts as an explicit setting, if any."""
-    if not getattr(problem, "_comparator_explicit", False):
-        return None
-    return getattr(problem, "comparator", None)
 
 
 def _clone_default(value: object) -> object:
@@ -346,6 +337,9 @@ def _ensure_comparator(component: Any, problem: Any) -> None:
 
     def _with_direction(comparator: Any) -> Any:
         copied = copy(comparator)
+        rule = getattr(comparator, "constraint_rule", None)
+        if rule is not None:
+            copied.constraint_rule = deepcopy(rule)
         if getattr(copied, "direction", None) is None:
             direction = getattr(problem, "direction", None)
             if direction is not None:
@@ -356,17 +350,18 @@ def _ensure_comparator(component: Any, problem: Any) -> None:
     if published is None and getattr(component, "strategy", None) is None:
         return
     if published is None or _is_framework_default_comparator(published):
-        explicit = _problem_comparator(problem)
-        selected = _default_comparator(problem) if explicit is None else explicit
+        selected = _default_comparator(problem)
         placed = _with_direction(selected)
         written = _written_comparator_parameters(published)
         if written:
             placed.set_params(**written)
-        if explicit is None:
-            _mark_framework_default_comparator(placed)
+        if published is not None:
+            rule = getattr(published, "constraint_rule", None)
+            if rule is not None and hasattr(placed, "constraint_rule"):
+                object.__setattr__(placed, "constraint_rule", deepcopy(rule))
+        _mark_framework_default_comparator(placed)
         component.comparator = placed
-        if explicit is None:
-            _set_comparator_default_provenance(component, problem, selected)
+        _set_comparator_default_provenance(component, problem, selected)
     elif _binding_of(published) is None:
         component.comparator = _with_direction(published)
     if getattr(component, "comparator", None) is not None:
@@ -492,6 +487,12 @@ def _fill_optimization_defaults(
     pending: dict[str, Any] = (
         dict(pending_children) if isinstance(pending_children, Mapping) else {}
     )
+    if hasattr(component, "violation_aggregator") and (
+        getattr(component, "violation_aggregator", None) is None
+    ):
+        from saealib.problem.constraint import ViolationAggregator
+
+        component.violation_aggregator = ViolationAggregator()
     strategy = getattr(component, "strategy", None)
     strategy_omitted = strategy is None and "strategy" in omitted
     build_spec = _spec_builder(problem)
@@ -503,8 +504,6 @@ def _fill_optimization_defaults(
         nonlocal composition
         if composition is None:
             comparator = _raw_comparator(component)
-            if comparator is None:
-                comparator = _problem_comparator(problem)
             if comparator is None:
                 comparator = _default_comparator(problem)
             composition = _resolve_composition(

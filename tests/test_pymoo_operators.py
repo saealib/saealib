@@ -22,7 +22,6 @@ from saealib import (
     TruncationSelection,
     minimize,
 )
-from saealib.comparators import SingleObjectiveComparator
 from saealib.crossover import PymooCrossover
 from saealib.mutation import PymooMutation
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
@@ -408,7 +407,6 @@ def _make_continuous_ctx(n_pop=10, seed=0, identical=False):
         direction=np.array([-1.0]),
         lb=[-1.0] * DIM,
         ub=[1.0] * DIM,
-        comparator=SingleObjectiveComparator(),
     )
     attrs = [
         PopulationAttribute(name="x", dtype=np.float64, shape=(DIM,)),

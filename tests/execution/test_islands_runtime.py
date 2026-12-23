@@ -13,6 +13,7 @@ from pymoo.algorithms.soo.nonconvex.ga import GA
 from test_driver import CandidateSource, ScriptedEvaluator, Strategy
 
 from saealib import (
+    Algorithm,
     GenomeGA,
     InequalityConstraint,
     OrderCrossover,
@@ -145,7 +146,7 @@ class RecordingStrategy(FixedStrategy):
         )
 
 
-class _CannotTakeRows(Component):
+class _CannotTakeRows(Algorithm):
     _assumptions: ClassVar[dict[str, bool]] = {
         "population.accepts_injected_rows": False
     }

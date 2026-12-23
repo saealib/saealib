@@ -378,6 +378,66 @@ DIAGNOSTIC_CODES.register(
     ),
 )
 DIAGNOSTIC_CODES.register(
+    "external_engine_ranking_fixed",
+    VocabularyDescriptor(
+        name="external_engine_ranking_fixed",
+        description=(
+            "A run using an external engine keeps its own ranking values and "
+            "cannot change the violation aggregation or its parameters."
+        ),
+    ),
+)
+DIAGNOSTIC_CODES.register(
+    "violation_aggregation_failed",
+    VocabularyDescriptor(
+        name="violation_aggregation_failed",
+        description=(
+            "The configured violation aggregation raised or returned an invalid "
+            "per-row value while recomputing stored rows."
+        ),
+    ),
+)
+DIAGNOSTIC_CODES.register(
+    "aggregator_change_with_evaluation",
+    VocabularyDescriptor(
+        name="aggregator_change_with_evaluation",
+        description=(
+            "A commit point cannot change the violation aggregator and run a "
+            "transition that requests evaluations together."
+        ),
+    ),
+)
+DIAGNOSTIC_CODES.register(
+    "repair_requires_vector_space",
+    VocabularyDescriptor(
+        name="repair_requires_vector_space",
+        description=(
+            "Candidate repair needs a vector space; a permutation or sequence "
+            "space has no candidate repair."
+        ),
+    ),
+)
+DIAGNOSTIC_CODES.register(
+    "pymoo_constraint_rule_locked",
+    VocabularyDescriptor(
+        name="pymoo_constraint_rule_locked",
+        description=(
+            "A change to the constraint rule or its parameters was refused "
+            "while a PymooAlgorithm takes part in the run."
+        ),
+    ),
+)
+DIAGNOSTIC_CODES.register(
+    "pymoo_unsupported_constraint_rule",
+    VocabularyDescriptor(
+        name="pymoo_unsupported_constraint_rule",
+        description=(
+            "A PymooAlgorithm run requires a FeasibilityFirst or Penalty "
+            "constraint rule."
+        ),
+    ),
+)
+DIAGNOSTIC_CODES.register(
     "pymoo_pop_size_mismatch",
     VocabularyDescriptor(
         name="pymoo_pop_size_mismatch",
@@ -404,17 +464,6 @@ DIAGNOSTIC_CODES.register(
         description=(
             "A component declares that its state cannot be exported to a "
             "portable checkpoint."
-        ),
-    ),
-)
-DIAGNOSTIC_CODES.register(
-    "constraint_handler_threshold_moves",
-    VocabularyDescriptor(
-        name="constraint_handler_threshold_moves",
-        description=(
-            "A constraint handler updates its own feasibility threshold during a "
-            "run; the search-side relaxation reaches the comparator through "
-            "EpsilonSchedule."
         ),
     ),
 )

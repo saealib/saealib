@@ -19,7 +19,7 @@ page_type: concept
 | `SequentialSelection` | なし | 比較を行わず、個体群のインデックスを順番に割り当てるだけ |
 | `LinearRankSelection` | なし | 順位から導いた線形ランクベースの確率で選択する |
 
-`TournamentSelection`は、`comparator.compare_population`による1対1比較を繰り返してトーナメント内の最良個体を選びます{cite}`blickle1996selection`。 `compare_population`は[SPEA2Comparator](../problem_and_ranking/comparators.md)や[HypervolumeComparator](../problem_and_ranking/comparators.md)のように2点だけの直接比較（`compare()`）が使えないComparatorでも定義されているため、どの`Comparator`と組み合わせても問題なく動作します。
+`TournamentSelection`は、`comparator.compare_population`による1対1比較を繰り返してトーナメント内の最良個体を選びます{cite}`blickle1996selection`。 `compare_population`は集団に規則を適用し、同じ段の行を比較器の`compare`で比べるため、[SPEA2Comparator](../problem_and_ranking/comparators.md)や[HypervolumeComparator](../problem_and_ranking/comparators.md)を含むどの`Comparator`でも動作します。
 
 `SequentialSelection`は比較を一切行わないため、選択圧という概念自体を持たない最も単純な選択方式です。 どの`Comparator`とも組み合わせられます。
 

@@ -214,7 +214,7 @@ def test_smoothed_controller_rejects_a_rate_outside_the_unit_interval() -> None:
 
 
 def test_stagnation_controller_fires_once_per_patience_window() -> None:
-    command = SetParameter("comparator", "eps_cv", 0.2)
+    command = SetParameter("comparator.constraint_rule", "eps_cv", 0.2)
     controller = StagnationController(
         patience=2, commands=[command], measure=lambda current: 1.0
     )
@@ -234,7 +234,7 @@ def test_stagnation_controller_restarts_its_window_on_improvement() -> None:
     measures = {0: 1.0, 1: 2.0, 2: 2.0, 3: 3.0, 4: 3.0}
     controller = StagnationController(
         patience=2,
-        commands=[SetParameter("comparator", "eps_cv", 0.2)],
+        commands=[SetParameter("comparator.constraint_rule", "eps_cv", 0.2)],
         measure=lambda current: measures[current.step],
     )
 
@@ -255,7 +255,7 @@ def test_stagnation_controller_requires_a_measure() -> None:
 
 def test_every_helper_round_trips_through_to_spec() -> None:
     helpers: list[Controller] = [
-        FixedSchedule({1: [SetParameter("comparator", "eps_cv", 0.5)]}),
+        FixedSchedule({1: [SetParameter("comparator.constraint_rule", "eps_cv", 0.5)]}),
         FixedSchedule({}, key="gen"),
         ThresholdController(
             position="strategy", levels=[(0.0, "fallback"), (1.0, "primary")]

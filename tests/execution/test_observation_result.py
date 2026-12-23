@@ -19,7 +19,11 @@ from saealib import (
     max_gen,
 )
 from saealib.callback import InitialEvaluationStartEvent
-from saealib.comparators import ParetoComparator, WeightedSumComparator
+from saealib.comparators import (
+    FeasibilityFirst,
+    ParetoComparator,
+    WeightedSumComparator,
+)
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 from saealib.execution.history import History
@@ -39,7 +43,6 @@ def _raw_violation_sum(constraints, x, g) -> float:
 def _problem(
     n_obj: int = 1,
     constraints: list | None = None,
-    cv_aggregator=None,
 ) -> Problem:
     return Problem(
         func=lambda x: np.sum(np.asarray(x, dtype=float) ** 2) * np.ones(n_obj),
@@ -49,7 +52,6 @@ def _problem(
         lb=[-1.0, -1.0],
         ub=[1.0, 1.0],
         constraints=[] if constraints is None else list(constraints),
-        cv_aggregator=cv_aggregator,
     )
 
 
@@ -141,7 +143,6 @@ def _single_objective_equality_tolerance():
     problem = _problem(
         1,
         constraints=[EqualityConstraint(lambda x: 0.0)],
-        cv_aggregator=_raw_violation_sum,
     )
     rows = {
         "x": np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
@@ -156,7 +157,6 @@ def _multi_objective_equality_tolerance():
     problem = _problem(
         2,
         constraints=[EqualityConstraint(lambda x: 0.0)],
-        cv_aggregator=_raw_violation_sum,
     )
     rows = {
         "x": np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
@@ -247,7 +247,10 @@ def test_result_from_observation_matches_expected_values(case) -> None:
 
     criteria = [
         None,
-        ParetoComparator(direction=problem.direction.copy(), eps_cv=0.5),
+        ParetoComparator(
+            direction=problem.direction.copy(),
+            constraint_rule=FeasibilityFirst(eps_cv=0.5),
+        ),
         WeightedSumComparator(direction=problem.direction.copy()),
     ]
     for criterion in criteria:

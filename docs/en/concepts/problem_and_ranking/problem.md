@@ -6,7 +6,7 @@ page_type: concept
 
 # Problem
 
-`Problem` brings the objective function, objective directions, constraints, comparison method, and SearchSpace together.
+`Problem` brings the objective function, objective directions, constraints, and SearchSpace together.
 `Optimizer` and each component use this `Problem` to refer to the same optimization target.
 
 For a vector representation, `VectorSpace` is created from `lb`, `ub`, or `variables`.
@@ -20,8 +20,7 @@ The `Problem` constructor accepts the following arguments.
 ```python
 Problem(
     func, dim, n_obj, direction, lb=None, ub=None,
-    comparator=None, constraints=None, *,
-    eps_cv=None, eps_obj=None, handler=None, cv_aggregator=None,
+    constraints=None, *,
     variables=None, space=None, evaluation_adapter=None,
 )
 ```
@@ -39,30 +38,9 @@ Passing any other value raises an exception at construction time.
 They are required when neither `variables` nor `space` supplies the representation.
 When `variables` is provided, the bounds are derived from the variables' ranges.
 
-**`comparator`**: Deprecated.
-Configure the [Comparator](comparators.md) that compares solutions with the `comparator` argument of `Optimizer`, which keeps it on the optimizer rather than on the problem.
-A value passed here emits a `DeprecationWarning` and is adopted as an explicit comparator of the `Optimizer` created for this problem; a comparator passed to `Optimizer` takes precedence over it.
-Without an explicit comparator, `Optimizer` selects one from the number of objectives (`SingleObjectiveComparator` when `n_obj == 1`, `NSGA2Comparator` when `n_obj > 1`) and records that choice as a framework default.
-`Problem` keeps its own `comparator` attribute as the default derived from this problem; it is not the object a run compares with.
-A comparator with an unset (`None`) `direction` receives this problem's `direction` when it enters the optimizer slot.
-
-**`constraints`**: A list of inequality constraints (`InequalityConstraint`).
+**`constraints`**: A list of constraints (`InequalityConstraint` and `EqualityConstraint`).
 How to define them is covered in [Constrained Optimization](../../tutorials/constraints.md).
-
-**`eps_cv`**/**`eps_obj`**: Deprecated search-side tolerances.
-Feasibility is decided by the constraint definitions, not by `eps_cv`: a solution is feasible when every per-constraint violation is zero after its own tolerance, and `Result`, the history's `best_f` and `feasible_ratio`, training-set labels, and the Pareto archive all use that decision.
-Passing a value as `eps_cv` emits a `DeprecationWarning` recommending constraint tolerances or `EpsilonConstraintHandler`.
-The value is set as the default handler's search-time relaxation, and the runtime copies it to the comparator's `eps_cv` each generation.
-This widens the region the search treats as feasible, but does not change reported feasibility.
-Without it the default is `0.0`, which matches the constraint-based decision. Its concrete running value is `handler.feasibility_threshold`.
-`eps_obj` likewise only seeds the default comparator; pass the tolerance to the comparator you pass to `Optimizer(problem, comparator=...)` instead.
-
-**`handler`**: The [ConstraintHandler](constraints.md) responsible for aggregating constraint violations and correcting the objective function.
-If omitted, `StaticToleranceHandler` is used.
-
-**`cv_aggregator`**: A callable `cv_aggregator(constraints, x, g) -> float` that computes `cv`, replacing `handler.compute_cv`; a plain function works.
-The default aggregation is `sum_violation`, the sum of the per-constraint violations, so `cv` is zero exactly when every violation is zero.
-See [ConstraintHandler](constraints.md) for the aggregation contract.
+`Problem` evaluates constraints and decides feasibility from their definitions. It does not aggregate violations or rank solutions.
 
 **`variables`**: Specifies each design variable's type as a list of `Variable`.
 This can be omitted for problems with only continuous variables, in which case every dimension is treated as `ContinuousVariable`.
@@ -77,13 +55,47 @@ Set it explicitly on `Problem` when the representation and objective-input forma
 
 ```{note}
 Older tutorials have examples using a `weight=` argument, but the current `Problem` has no such argument.
-Passing `weight=` raises `TypeError`.
+Passing `weight=` raises `ValidationError`.
 ```
 
-## What Problem holds
+The `comparator`, `handler`, `cv_aggregator`, `eps_cv`, and `eps_obj` arguments were removed in 0.2.0.
+Passing one raises `ValidationError` naming its replacement and the call to use:
+
+| Removed argument | Replacement |
+|---|---|
+| `comparator=` | `Optimizer(problem, comparator=...)`, or `minimize(..., comparator=...)` / `maximize(..., comparator=...)` |
+| `handler=` | `Optimizer(problem, repair=..., violation_aggregator=..., comparator=...)`; register `EpsilonSchedule` with `Runtime.add_controller()` for a moving relaxation |
+| `cv_aggregator=` | `Optimizer(problem, violation_aggregator=...)` |
+| `eps_cv=` | `FeasibilityFirst(eps_cv=...)` on the comparator rule passed to `Optimizer(problem, comparator=...)`, or register `EpsilonSchedule` with `Runtime.add_controller()` |
+| `eps_obj=` | `eps_obj=...` on the comparator passed to `Optimizer(problem, comparator=...)` |
+
+## Raw evaluation and feasibility
+
+`Problem` holds and evaluates raw values only:
+
+- `Problem.evaluate(x)` returns the raw objective value `f(x)`.
+- `Problem.evaluate_constraints(x)` returns the raw constraint values `g(x)`.
+- `Problem.evaluate_batch(x)` returns `(f, g)` when the problem supports batch evaluation, otherwise `None`.
+
+Evaluators return those raw `f` and `g` arrays in an `EvaluationResult`.
+The runtime derives `cv` from stored `g` with the optimizer's [violation aggregator](constraints.md); `EvaluationResult` has no `cv` field.
 
 `constraints` decides feasibility through `violation_from_value`: `g(x) <= threshold` for an inequality and `|h(x)| <= tolerance` for an equality, with defaults of `0` and `1e-4`.
-This decision is independent of the `cv` aggregation, and `Result`, the history's `best_f` and `feasible_ratio`, training-set labels, and the Pareto archive all apply it.
+This decision is independent of how `cv` is aggregated, and `Result`, the history's `best_f` and `feasible_ratio`, training-set labels, and the Pareto archive all apply it.
+
+`repair` projects one solution onto the valid variable domains.
+For a problem made with `space=` only, `Problem.repair(x)` clips to the space bounds when the space exposes them; otherwise it leaves the representation unchanged.
+Candidate repair parts and the runtime's final clipping and rounding are configured with `Optimizer(repair=...)`.
+
+## What lives on Optimizer
+
+The optimizer owns the three choices that used to sit on `Problem`:
+
+- **`comparator=`**: the [Comparator](comparators.md) that ranks solutions; its `constraint_rule` child decides tiers and values.
+- **`violation_aggregator=`**: the function or [ViolationAggregator](constraints.md) that turns per-constraint violations into `cv`.
+- **`repair=`**: one repair part or a sequence of parts applied to each candidate before bounds clipping and rounding.
+
+All three are accepted by `Optimizer`, `minimize`, and `maximize`, can be saved in presets, and have runtime positions (`comparator`, `violation_aggregator`, `repair`, or `repair[0]`, `islands[0].repair`, and so on).
 
 `direction` is a `±1` array, unified across all of saealib, representing sign only.
 `DecompositionComparator` accepts `weights`, non-negative weights for aggregating multiple objectives into a scalar value, independent of direction.
@@ -99,10 +111,10 @@ Runs expose a `ProblemView` as a component's `problem` and as an observation's `
 It reads attributes and ordinary methods live from the wrapped `Problem`, freezes `direction` and `n_obj`, and makes arrays read-only.
 Direct objective entry points are refused: accessing `evaluate`, `evaluate_batch`, or `func` raises `AttributeError` naming the counted route, `self.solve(template, key=..., problem=...)` from an active component role with the default evaluator. Passing `problem=self.problem` makes the child share this problem's evaluation count, so give the child a condition such as `max_gen` rather than its own `max_fe`; to give the child its own `max_fe` budget, pass `problem=self.problem.derive()`.
 `constraints` is a tuple of read-only references.
-Each reference refuses assignment and deletion while still exposing ordinary public methods and members (values, violations, gradients, custom constraint members) and the wrapped constraint class for `isinstance` checks, including `EqualityConstraint` discrimination in handlers and the pymoo adapter. Copying or deep-copying a reference returns the reference itself, so a component that stores one can be copied by `branch()`. Special methods such as `__call__`, equality between two reads, and pickling are not supported.
+Each reference refuses assignment and deletion while still exposing ordinary public methods and members (values, violations, gradients, custom constraint members) and the wrapped constraint class for `isinstance` checks, including `EqualityConstraint` discrimination in custom aggregators and the pymoo adapter. Copying or deep-copying a reference returns the reference itself, so a component that stores one can be copied by `branch()`. Special methods such as `__call__`, equality between two reads, and pickling are not supported.
 `evaluate_constraints`, `space`, `source`, and `derive` keep their usual behavior; `source` and derived problems are ordinary `Problem` values.
 
-Not protected: the `Problem` the user holds, `source` and derived problems, indirect evaluation inside user methods, and other attributes such as `handler`, comparator, and space, which remain live objects read through the view.
+Not protected: the `Problem` the user holds, `source` and derived problems, indirect evaluation inside user methods, and other live attributes such as `space`.
 Evaluations that must count toward a run should go through the run's evaluator or the counted `solve` route above.
 
 ## Invariants
@@ -148,7 +160,8 @@ For a variable type that needs a correspondence between category values and an i
 
 ## External library adapters
 
-`PymooProblem(pymoo_problem, *, eq_tolerance=1e-4, **problem_kwargs)` wraps an already-constructed [pymoo](https://pymoo.org/) problem instance (a built-in benchmark, or existing research code) as a `Problem`, forwarding `problem_kwargs` (`comparator`, `handler`, `eps_cv`, `eps_obj`) to `Problem.__init__`; its `eq_tolerance` default is the equality tolerance `1e-4`, and the forwarded `comparator`, `eps_cv`, and `eps_obj` keep the deprecation described above.
+`PymooProblem(pymoo_problem, *, eq_tolerance=1e-4, **problem_kwargs)` wraps an already-constructed [pymoo](https://pymoo.org/) problem instance (a built-in benchmark, or existing research code) as a `Problem`, forwarding `problem_kwargs` such as `source` and `hard_max_fe` to `Problem.__init__`.
+Its `eq_tolerance` default is the equality tolerance `1e-4`.
 `direction` is always all `-1`, since pymoo problems are unconditionally minimization; pymoo's inequality constraints (`G`) map to `InequalityConstraint` and equality constraints (`H`) to `EqualityConstraint`, both verbatim (no sign flip).
 
 pymoo problems batch-evaluate (`_evaluate(X, out)`), and `PymooProblem.evaluate_batch` exploits this directly by calling the wrapped problem's own `evaluate(X, return_as_dictionary=True)` once for the whole batch; `SerialEvaluator` uses this automatically whenever it's available.
@@ -159,10 +172,9 @@ See [Installation](../../getting_started/installation.md) for the `pymoo` extra.
 ## Related components
 
 - [Comparator](comparators.md): Swaps out how solutions are compared, via the `comparator` argument of `Optimizer`
-- [ConstraintHandler](constraints.md): The `handler` and `cv_aggregator` arguments, and the feasibility decision
-- [ConstraintHandler](constraints.md): Swaps out how constraint violations are handled, via the `handler` argument
+- [Constraints and violation aggregation](constraints.md): Feasibility, `violation_aggregator`, `Repair`, and constraint rules
 - [Crossover](../search_algorithms/crossover.md) / [Mutation](../search_algorithms/mutation.md): Operators applied per variable type as defined in `variables`
-- [Constrained Optimization](../../tutorials/constraints.md): How to define constraints and choose a built-in `ConstraintHandler`
+- [Constrained Optimization](../../tutorials/constraints.md): Defining constraints and configuring repair or violation aggregation
 
 ## References
 

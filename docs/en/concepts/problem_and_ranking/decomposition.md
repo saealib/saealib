@@ -36,14 +36,14 @@ A larger value applies a stronger penalty to solutions that deviate from the wei
 
 ## DecompositionComparator
 
-`DecompositionComparator(decomposition, weights, ideal_point=None, direction=None, *, eps_cv=0.0, eps_obj=1e-6)` implements MOEA/D-style ranking as a subclass of [Comparator](comparators.md).
+`DecompositionComparator(decomposition, weights, ideal_point=None, direction=None, *, eps_obj=1e-6, constraint_rule=None)` implements MOEA/D-style ranking as a subclass of [Comparator](comparators.md); the constraint rule handles feasibility tiers.
 
 The ordering rule prioritizes feasibility (feasibility-first {cite}`deb2000feasibility`), then sorts by ascending aggregated score.
 
 If `ideal_point` is omitted (`None`), `sort_population` dynamically computes the ideal point from the population's feasible individuals.
 `compare`, which compares only two points, on the other hand, uses the minimum of those two points' objective values as a local approximation of the ideal point.
 These two computation methods may not fully agree.
-`sort_population` caches scores on the population under the full comparator criterion, including `direction`, `weights`, `eps_cv`, `eps_obj`, the decomposition object, and `ideal_point`; changing any of these on an unchanged population recomputes the order, and comparators with different criteria do not share entries.
+`sort_population` caches scores on the population under the full comparator criterion, including `direction`, `weights`, `eps_obj`, the decomposition object, `ideal_point`, and the constraint rule criterion; changing any of these on an unchanged population recomputes the order, and comparators with different criteria do not share entries.
 
 `weights` carries only non-negative magnitude, with the sign (minimize/maximize) expressed by `direction` — a role split corresponding to the `direction`/`weight` role split described in [Problem](problem.md).
 

@@ -130,7 +130,6 @@ class MyDirectStrategy(OptimizationStrategy):
             evaluation = EvaluationResult(
                 candidates.get_array("f")[rows],
                 candidates.get_array("g")[rows],
-                candidates.get_array("cv")[rows],
                 candidate_ids=ids[rows],
             )
         feedback = self.feedback_builder.build(

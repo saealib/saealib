@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import types
+import warnings
 from collections import deque
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
@@ -208,12 +209,14 @@ class Runtime:
                 None,
             )
             return None, cause
-        non_empty = [archive for archive in archives if len(archive) > 0]
-        total_rows = sum(len(archive) for archive in non_empty)
-        merged = non_empty[0].empty_like(capacity=max(total_rows, 1))
-        merged._extend_internal(non_empty[0], preserve_ids=True)
+        non_empty = [archive for archive in children if len(archive.published.archive)]
+        archives = [child.published.archive for child in non_empty]
+        merged = archives[0].empty_like(
+            capacity=max(sum(len(archive) for archive in archives), 1)
+        )
+        merged._extend_internal(archives[0], preserve_ids=True)
         seen_ids = {int(cid) for cid in merged.get_array("id")}
-        for archive in non_empty[1:]:
+        for archive in archives[1:]:
             archive_ids = np.asarray(archive.get_array("id"), dtype=np.int64)
             keep = np.array(
                 [
@@ -228,6 +231,24 @@ class Runtime:
             subset = archive.extract(keep)
             merged._extend_internal(subset, preserve_ids=True)
             seen_ids.update(int(archive_ids[idx]) for idx in keep)
+        aggregators = [
+            getattr(child.root, "violation_aggregator", None) for child in children
+        ]
+        if not all(_same_aggregator(aggregators[0], item) for item in aggregators[1:]):
+            from saealib.execution._derivation import rederive_collection_cv
+            from saealib.problem.view import _unwrap_problem
+
+            warnings.warn(
+                "island aggregators differ; merged archive cv uses the default sum",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+            rederive_collection_cv(
+                merged,
+                constraints=_unwrap_problem(first_problem).constraints,
+                aggregator=None,
+                true_only=False,
+            )
         return (
             target.observation._with_merged_archive(
                 merged,
@@ -298,6 +319,17 @@ class Runtime:
     def __exit__(self, exception_type: Any, exception: Any, traceback: Any) -> None:
         del exception_type, exception, traceback
         self._runtime.close()
+
+
+def _same_aggregator(first: Any, second: Any) -> bool:
+    if first is second:
+        return True
+    if first is None or second is None or type(first) is not type(second):
+        return False
+    try:
+        return bool(first._criterion_key() == second._criterion_key())
+    except Exception:
+        return False
 
 
 def _value_at_position(root: Any, position: Position) -> Any:

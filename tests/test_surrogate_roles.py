@@ -17,13 +17,11 @@ from saealib.component._bindings import _binding_of
 from saealib.component.roles import ParameterKind, role_method, roles_of
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.problem.constraint import (
-    ConstraintHandler,
-    EpsilonConstraintHandler,
-    GradientRepairHandler,
     InequalityConstraint,
-    StaticToleranceHandler,
+    ViolationAggregator,
 )
 from saealib.registry import build, to_spec
+from saealib.repair import GradientRepair, Repair
 from saealib.surrogate.base import ComparisonSurrogate, RegressionSurrogate, Surrogate
 from saealib.surrogate.per_objective import PerObjectiveSurrogate
 from saealib.surrogate.rbf import RBFSurrogate
@@ -73,18 +71,17 @@ def test_each_base_carries_its_role() -> None:
         "fit",
         "predict",
     ]
-    assert [role.name for role in roles_of(ConstraintHandler)] == ["constraint_handler"]
-    assert [method.name for method in roles_of(ConstraintHandler)[0].methods] == [
-        "repair",
-        "compute_cv",
-        "augment_objective",
-        "on_generation_end",
+    assert [role.name for role in roles_of(Repair)] == ["repair"]
+    assert [method.name for method in roles_of(Repair)[0].methods] == ["repair"]
+    assert [role.name for role in roles_of(ViolationAggregator)] == [
+        "violation_aggregator"
+    ]
+    assert [method.name for method in roles_of(ViolationAggregator)[0].methods] == [
+        "aggregate"
     ]
     assert [role.name for role in roles_of(RegressionSurrogate)] == ["surrogate"]
     assert [role.name for role in roles_of(PerObjectiveSurrogate)] == ["surrogate"]
-    assert [role.name for role in roles_of(StaticToleranceHandler)] == [
-        "constraint_handler"
-    ]
+    assert [role.name for role in roles_of(GradientRepair)] == ["repair"]
 
 
 def test_a_comparison_surrogate_carries_a_second_role_before_the_surrogate() -> None:
@@ -109,76 +106,44 @@ def test_the_role_parameters_are_the_arrays_the_bases_take() -> None:
     assert require(
         role_method(ComparisonSurrogate, "predict_proba")
     ).parameter_names == ("test_x",)
-    assert require(role_method(ConstraintHandler, "repair")).parameter_names == (
+    assert require(role_method(Repair, "repair")).parameter_names == (
         "x",
         "constraints",
         "lb",
         "ub",
     )
-    assert require(role_method(ConstraintHandler, "compute_cv")).parameter_names == (
-        "constraints",
+    assert require(role_method(ViolationAggregator, "aggregate")).parameter_names == (
+        "violations",
         "x",
         "g",
-    )
-    assert require(
-        role_method(ConstraintHandler, "augment_objective")
-    ).parameter_names == (
-        "f",
-        "constraints",
-        "x",
-        "g",
-    )
-    assert require(
-        role_method(ConstraintHandler, "on_generation_end")
-    ).parameter_names == (
-        "gen",
-        "population",
     )
 
 
 def test_methods_outside_the_role_table_are_not_role_methods() -> None:
     assert role_method(Surrogate, "post_fit") is None
     assert role_method(Surrogate, "contract") is None
-    assert role_method(ConstraintHandler, "feasibility_threshold") is None
+    assert role_method(Repair, "feasibility_threshold") is None
 
 
-def test_an_unbound_surrogate_and_handler_run_with_the_role_arguments() -> None:
+def test_an_unbound_surrogate_and_aggregator_run_with_the_role_arguments() -> None:
     rbf = RBFSurrogate(GaussianKernel())
     rbf.fit(X, Y)
     prediction = rbf.predict(TEST)
     classifier = SklearnSVCClassificationSurrogate(random_state=7)
     classifier.fit(X, LABELS)
-    handler = StaticToleranceHandler()
-    constraints = [InequalityConstraint(_constraint)]
+    aggregator = ViolationAggregator()
     point = np.array([1.0, 1.0])
     raw = np.array([_constraint(point)])
-    bounds = (np.full(2, -2.0), np.full(2, 2.0))
     assert prediction.value.shape == (2, 1)
     np.testing.assert_array_equal(
         classifier.predict(TEST).value, classifier.predict_proba(TEST).value
     )
-    np.testing.assert_array_equal(handler.repair(point, constraints, *bounds), point)
-    assert handler.compute_cv(constraints, point, raw) == pytest.approx(
-        _constraint(point)
-    )
     np.testing.assert_array_equal(
-        handler.augment_objective(np.array([2.0]), constraints, point, raw),
-        np.array([2.0]),
+        aggregator.aggregate(raw[:, None], point[None, :], raw[:, None]),
+        [raw[0]],
     )
-    assert handler.on_generation_end(1, None) is None
     assert _binding_of(rbf) is None
-    assert _binding_of(handler) is None
-
-
-def test_an_override_with_trailing_kwargs_is_accepted() -> None:
-    class RepairWithKeyword(StaticToleranceHandler):
-        def repair(self, x, constraints, lb, ub, **kwargs):
-            return super().repair(x, constraints, lb, ub)
-
-    result = RepairWithKeyword().repair(
-        np.array([2.0]), [], np.array([-1.0]), np.array([1.0])
-    )
-    np.testing.assert_array_equal(result, np.array([1.0]))
+    assert _binding_of(aggregator) is None
 
 
 def test_a_renamed_surrogate_parameter_is_refused() -> None:
@@ -195,14 +160,11 @@ def test_a_renamed_surrogate_parameter_is_refused() -> None:
     assert "Renamed.fit" in str(refused.value)
 
 
-def test_a_renamed_handler_parameter_is_refused() -> None:
+def test_a_renamed_repair_parameter_is_refused() -> None:
     with pytest.raises(ConfigurationError) as refused:
 
-        class Renamed(ConstraintHandler):
-            def compute_cv(self, constraints, x, g):
-                return 0.0
-
-            def repair(self, point, constraints, lb, ub):  # ty: ignore[lost-keyword-for-regular-parameter]
+        class Renamed(Repair):
+            def repair(self, point, *, constraints, lb, ub):  # ty: ignore[lost-keyword-for-regular-parameter]
                 return point
 
     assert refused.value.code == "role_signature_mismatch"
@@ -212,15 +174,18 @@ def test_a_renamed_handler_parameter_is_refused() -> None:
 def test_the_base_repair_refuses_an_undeclared_keyword() -> None:
     bounds = (np.array([-1.0]), np.array([1.0]))
     with pytest.raises(TypeError):
-        StaticToleranceHandler().repair(
-            np.array([2.0]), [], *bounds, parent=np.array([0.0])
+        GradientRepair().repair(
+            np.array([2.0]),
+            constraints=[],
+            lb=bounds[0],
+            ub=bounds[1],
+            parent=np.array([0.0]),
         )
-    repaired = GradientRepairHandler().repair(
-        np.array([2.0]),
-        [InequalityConstraint(_constraint)],
-        np.full(2, -2.0),
-        np.full(2, 2.0),
-        parent=np.zeros(2),
+    repaired = GradientRepair().repair(
+        np.array([2.0, 2.0]),
+        constraints=[InequalityConstraint(_constraint)],
+        lb=np.full(2, -2.0),
+        ub=np.full(2, 2.0),
     )
     assert repaired.shape == (2,)
 
@@ -314,14 +279,6 @@ SURROGATES = [
     pytest.param(_torch, id="torch"),
 ]
 
-HANDLER_FACTORIES = {
-    "static": StaticToleranceHandler,
-    "epsilon": lambda: EpsilonConstraintHandler(_epsilon),
-    "gradient": lambda: GradientRepairHandler(max_iter=2),
-}
-
-SERIALIZABLE_HANDLERS = ["static", "gradient"]
-
 
 def _fitted(surrogate) -> None:
     if isinstance(surrogate, PerObjectiveSurrogate):
@@ -367,47 +324,7 @@ def test_a_torch_surrogate_is_refused_by_the_registry() -> None:
         to_spec(surrogate)
 
 
-@pytest.mark.parametrize("name", HANDLER_FACTORIES)
-def test_a_handler_copy_and_pickle_keep_its_violation(name: str) -> None:
-    handler = HANDLER_FACTORIES[name]()
-    constraints = [InequalityConstraint(_constraint)]
-    point = np.array([1.0, 1.0])
-    expected = handler.compute_cv(constraints, point, np.array([_constraint(point)]))
-    for clone in (
-        copy.copy(handler),
-        copy.deepcopy(handler),
-        pickle.loads(pickle.dumps(handler)),
-    ):
-        assert clone.compute_cv(
-            constraints, point, np.array([_constraint(point)])
-        ) == pytest.approx(expected)
-        assert _binding_of(clone) is None
-
-
-@pytest.mark.parametrize("name", SERIALIZABLE_HANDLERS)
-def test_a_handler_serializes_and_rebuilds(name: str) -> None:
-    handler = HANDLER_FACTORIES[name]()
-    constraints = [InequalityConstraint(_constraint)]
-    point = np.array([1.0, 1.0])
-    expected = handler.compute_cv(constraints, point, np.array([_constraint(point)]))
-    spec = to_spec(handler)
-    rebuilt = build(spec)
-    assert to_spec(rebuilt) == spec
-    assert rebuilt.compute_cv(
-        constraints, point, np.array([_constraint(point)])
-    ) == pytest.approx(expected)
-
-
-def test_an_epsilon_handler_serializes_its_recorded_schedule() -> None:
-    handler = EpsilonConstraintHandler(_epsilon)
-    spec = to_spec(handler)
-    assert spec["params"] == {"schedule": {"callable": f"{__name__}._epsilon"}}
-    rebuilt = build(spec)
-    assert rebuilt._schedule(2) == pytest.approx(handler._schedule(2))
-    assert to_spec(rebuilt) == spec
-
-
-def test_a_plain_assignment_to_an_unbound_surrogate_and_handler_takes_effect() -> None:
+def test_a_plain_assignment_to_an_unbound_surrogate_and_repair_takes_effect() -> None:
     surrogate = RBFSurrogate(GaussianKernel())
     surrogate.fit(X, Y)
     surrogate.n_obj = 3
@@ -418,12 +335,12 @@ def test_a_plain_assignment_to_an_unbound_surrogate_and_handler_takes_effect() -
     assert surrogate.n_features_in_ is None
     surrogate.fit(X, Y)
     assert surrogate.predict(TEST).value.shape == (2, 1)
-    handler = GradientRepairHandler(max_iter=2)
-    handler.max_iter = 3
-    handler.epsilon = 1e-8
-    assert handler.max_iter == 3
-    assert handler.epsilon == 1e-8
-    for target in (surrogate, handler):
+    repair = GradientRepair(max_iter=2)
+    repair.max_iter = 3
+    repair.epsilon = 1e-8
+    assert repair.max_iter == 3
+    assert repair.epsilon == 1e-8
+    for target in (surrogate, repair):
         for name in ("rng", "problem", "pending"):
             with pytest.raises(ConfigurationError) as refused:
                 setattr(target, name, object())

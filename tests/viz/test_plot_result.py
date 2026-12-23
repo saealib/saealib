@@ -55,7 +55,6 @@ def _result(n_obj: int = 2, dim: int = 3) -> Result:
     problem = SimpleNamespace(
         n_obj=n_obj,
         direction=np.full(n_obj, -1.0),
-        eps_cv=0.0,
         space=SimpleNamespace(services=services),
     )
     ctx = SimpleNamespace(

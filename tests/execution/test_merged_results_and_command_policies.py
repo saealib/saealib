@@ -428,7 +428,7 @@ def test_controller_drops_all_commands_when_mixed_with_rejected_command(
 
         def decide(self, state: Any) -> Any:
             del state
-            good = SetParameter("comparator", "eps_cv", 0.33)
+            good = SetParameter("comparator.constraint_rule", "eps_cv", 0.33)
             bad = SetParameter("comparator", "no_such_parameter", 0.5)
             if bad_first:
                 self._rt.request(bad)
@@ -450,7 +450,7 @@ def test_controller_drops_all_commands_when_mixed_with_rejected_command(
             warnings.simplefilter("always")
             runtime.step()
         assert len(caught) == 1
-        assert runtime.result().ctx.tree.root.comparator.eps_cv == 0.0
+        assert runtime.result().ctx.tree.root.comparator.constraint_rule.eps_cv == 0.0
 
 
 def test_optimizer_form_preset_runs_and_refuses_overlaps(tmp_path: Path) -> None:

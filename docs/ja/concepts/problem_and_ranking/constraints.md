@@ -3,126 +3,336 @@ primary_layer: layer3
 page_type: concept
 ---
 
-# ConstraintHandler
+# 制約と違反の集約
 
-制約の基本的な定義方法（`InequalityConstraint`/`EqualityConstraint`）、`Problem`の`handler`引数の指定方法、組み込み3種のハンドラの選び方は[制約付き最適化](../../tutorials/constraints.md)で扱っています。
-このページでは、それらを踏まえた上で独自の`ConstraintHandler`を書きたい場合に絞って説明します。
-
-## ConstraintHandlerの役割
-
-`ConstraintHandler`は、制約の処理方式を差し替え可能なライフサイクルフックの集合として公開しています。
-
-```
-Ask            -> [repair(x, constraints, lb, ub)]
-               -> evaluate f, g
-               -> [compute_cv(constraints, x, g)]        -> cv
-               -> [augment_objective(f, constraints, x, g)] -> f'
-Tell           -> Comparator(f', cv) with eps_cv = feasibility_threshold
-                  （探索中の緩和であり、報告される実行可能性は
-                  制約ごとの違反量で決まる）
-Generation end -> [on_generation_end(gen, population)]
-```
-
-抽象メソッドは`compute_cv`だけであり、残りのフックはいずれも既定実装を持ちます。
-独自の`ConstraintHandler`は、必要なフックだけをオーバーライドすればよいです。
-
-**`repair(x, constraints, lb, ub)`**：交叉と突然変異の後、評価の前に呼ばれます。
-既定は`np.clip(x, lb, ub)`で、境界にクリップするだけです。
-オーバーライドは末尾に独自のキーワード引数を追加できますが、基底は受け取りません。
-
-**`compute_cv(constraints, x, g)`**（抽象）：制約群を単一の`cv`値へ集約します。
-
-**`augment_objective(f, constraints, x, g)`**：目的関数値を制約情報で変換します。
-既定は恒等関数（変換しない）で、ペナルティ関数法やaugmented Lagrangian法を実装する際にオーバーライドする場所です。
-組み込み3種のハンドラはいずれもこのフックをオーバーライドしていないため、現状は将来の拡張点として空いています。
-
-**`feasibility_threshold`**（プロパティ）：既定`0.0`。
-この値は探索中の緩和であり、`Optimizer`実行中は毎世代`Comparator`の`eps_cv`へ書き写されます。報告される実行可能性を決めることはありません。
-
-**`on_generation_end(gen, population)`**：世代の終わりに呼ばれます。
-既定はno-opで、`EpsilonConstraintHandler`のようにε値を世代ごとに更新する内部状態を持つハンドラが使います。
+制約の基本的な定義（`InequalityConstraint`/`EqualityConstraint`）と、集約や修復の設定方法は[制約付き最適化](../../tutorials/constraints.md)で説明しています。
+このページでは、実行可能性の判定、`ViolationAggregator`と`Repair`の役割、制約規則を説明します。
 
 ## 制約違反と実行可能性
 
-実行可能性は集約後の`cv`ではなく制約定義から決まります。制約ごとに`violation_from_value`が許容幅の内側で0を返すとき、つまり不等式なら`g(x) <= threshold`、等式なら`|h(x)| <= tolerance`のとき、その解は実行可能です。
-`Result`、履歴の`best_f`と`feasible_ratio`、`FeasibilityClassificationSet`、Paretoアーカイブはすべてこの判定を使うため、探索中にcomparatorを緩和しても報告される実行可能性は変わりません。
+実行可能性は集約値`cv`ではなく制約定義で決まります。各制約の許容幅を反映した`violation_from_value`がすべて厳密に0の解が実行可能であり、不等式は`g(x) <= threshold`、等式は`|h(x)| <= tolerance`です。ユーザー定義の制約が返す違反量がNaNまたは負なら実行不可能として扱います。
+`Result`、履歴の`best_f`と`feasible_ratio`、`FeasibilityClassificationSet`学習データ、Paretoアーカイブはすべてこの判定を使うため、探索中に比較器を緩和したり集約を変えたりしても、報告される実行可能性は変わりません。
 `GenerationBasedStrategy`で`gen_ctrl > 0`の場合、アルゴリズムの`tell()`の実装によっては、最終個体群にプレースホルダー`g=0`を持つ予測行が含まれることがあります。たとえばGAでは予測行を保持できます。
 Historyの`summary`にある`feasible_ratio`と`min_cv`は、`state.population`のうち真に評価された行だけから計算するため、これらの行は数えられません。真に評価された行が1つもないときは、どちらもNaNになります。
 真の評価値はアーカイブに保持されます。
-自分で行を分類する場合は、各行の`g`列に`violation_from_value`を適用します。すべての結果が0の行が実行可能です。
+行を自分で分類する場合は、各行の`g`列に`violation_from_value`を適用し、すべての結果が0なら実行可能と判定します。
 
-集約後の`cv`の役割は1つで、実行不可能な解どうしの順位付けです。
-契約は「すべての制約違反が0のとき、かつそのときに限り`cv == 0`」と単調性です。
-既定の集約は制約ごとの違反量の和である`sum_violation`で、`StaticToleranceHandler`が計算する値と同じです。
-`Problem(cv_aggregator=...)`に`cv_aggregator(constraints, x, g) -> float`というcallable（通常の関数も可）を渡すと置き換えられます。`cv_aggregator`を渡さない場合、ハンドラの`compute_cv`が`cv`を供給します。
+`Problem`は生の値だけを保持します。`evaluate_constraints(x)`は生の`g(x)`を、`evaluate(x)`は生の目的値を返します。
+評価器は生の`f`と`g`を返し、実行側がすべての評価経路（初期評価、driver、非同期、islands、transition、再試行、fidelity promotion、warm start）で1か所だけ`cv`を計算します。
 
-`EpsilonConstraintHandler`は集約契約に対する探索側の例外です。その式（等式は`|h(x)|`、不等式は`max(0, g(x) - threshold) ** 2`）は、等式の残差が厳密に0のときだけ0になるため、制約の許容幅より厳しくなります。
-この式はε制約法のために維持され、その緩和は`feasibility_threshold`を通じてcomparatorに届きます。報告される実行可能性は常に上記の制約定義から決まります。
+## 違反の集約
 
-## 組み込みハンドラがオーバーライドするフック
+集約値`cv`の役割は、実行不可能な解どうしを順位付けることだけです。
+既定の合計は「すべての制約ごとの違反が0のとき、かつそのときに限り`cv == 0`」と単調性を満たします。
+独自の集約はこの同値性から離れられます。下のepsilon集約は等式制約の許容幅の内側でも`|h|`を返すため、報告上は実行可能な行の`cv`が正になります。探索はその`cv`を使いますが、報告される実行可能性は制約定義で決まります。
 
-| クラス | オーバーライドするフック |
-|---|---|
-| `StaticToleranceHandler` | `compute_cv` / `feasibility_threshold` |
-| `EpsilonConstraintHandler` | `compute_cv` / `feasibility_threshold` / `on_generation_end` |
-| `GradientRepairHandler` | `repair` / `compute_cv` |
+集約関数または`ViolationAggregator`を`Optimizer(problem, violation_aggregator=...)`、`minimize(..., violation_aggregator=...)`、`maximize(..., violation_aggregator=...)`、またはpresetに渡します。
+既定は制約ごとの違反量を合計する`ViolationAggregator()`です。
 
-`EpsilonConstraintHandler`{cite}`mezuramontes2011epsilon`は、`schedule(gen) -> float`という関数でεを世代ごとに更新します。
-`linear_epsilon_schedule(eps0, n_gen)`/`exponential_epsilon_schedule(eps0, decay)`という組み込みのスケジュール生成関数も公開されています。
+集約は必ず3つの引数すべてを渡して呼び出します。
 
-`GradientRepairHandler`{cite}`chootinan2006gradientrepair`は、現在違反している等式制約と不等式制約に対して、Moore-Penrose擬似逆行列による同時更新を行う`repair()`を実装します。
-`gradient()`が`None`を返す制約は、スキップせず前進差分による数値近似へフォールバックします。
+```text
+f(violations, x, g) -> cv
+```
 
-## InequalityConstraint/EqualityConstraintの拡張点
+- **`violations`**：形状`(n_rows, n_constraints)`の、制約ごとの違反量です。各制約のしきい値または許容幅を反映済みで、0以上です。
+- **`x`**：それらの行の解です。ベクトルゲノムでは個体群の`x`列、それ以外の表現では個体群が行ごとに保存しているもの（ゲノムバッチ）です。
+- **`g`**：生の制約値で、形状は`(n_rows, n_constraints)`です。
 
-`InequalityConstraint`自体にも2つの拡張点があります。
+3つの配列は読み取り専用のビューです。書き込むと集約の名前を示すエラーになり、保存値は変わりません。
+戻り値は行ごとに1つずつ、0以上の値で、形状は`(n_rows,)`です。正の無限大は有効な値なので、生の制約値`+inf`から`cv`が`+inf`になることがあります。拒否するのはNaN、負の値、形状違いだけです。
+実行側は関数のシグネチャを調べて呼び分けず、常に同じ3引数を渡します。
+不正な戻り値または例外は、集約の名前を示すエラーになります。
 
-**`gradient(x)`**：既定は`None`を返します。
-オーバーライドして解析的な勾配ベクトルを返さない場合、`GradientRepairHandler`は数値近似へフォールバックします。
+通常の関数もそのまま渡せます。
+
+```python
+import numpy as np
+from saealib import (
+    DirectStrategy,
+    InequalityConstraint,
+    LHSInitializer,
+    Optimizer,
+    Problem,
+    max_fe,
+)
+
+problem = Problem(
+    func=lambda x: float(np.sum(np.asarray(x) ** 2)),
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+    constraints=[InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
+)
+
+
+def squared_sum(violations, x, g):
+    del x, g
+    return np.sum(violations**2, axis=1)
+
+
+optimizer = Optimizer(
+    problem,
+    strategy=DirectStrategy(),
+    initializer=LHSInitializer(12, 8),
+    termination=max_fe(20),
+    violation_aggregator=squared_sum,
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    state = runtime.run()
+print(state.archive.get_array("cv"))
+```
+
+部品として書く場合は`ViolationAggregator`を継承し、`aggregate(self, violations, x, g)`をオーバーライドします。
+しきい値や制約の種類が必要な関数は、`self.problem`から読み取り専用の制約を参照できます。
+
+`EvaluationResult`は`cv`を持たなくなりました。自作評価器は生の`f`と`g`だけを返します。
+確定点で集約を差し替えたり、集約または子部品の引数を変更したりすると、実行中の評価の完了を待ってから、評価を実行せずに保存済みの`g`から`cv`を作り直します。対象は個体群とアーカイブの真の評価を持つ行、記録した由来が真の評価であるPSOの初期化済みパーソナルベスト、そしてアーカイブから独自の挿入規則で作り直すParetoアーカイブです。予測行と予測行由来のパーソナルベストは現在の`cv`を保ちます。
+新しい集約と子部品は呼び出す前に問題と乱数ストリームへ結び付けます。
+同じ確定点で集約を変更し、評価を要求する遷移を実行することはできません。二つの変更は別のステップに分けてください。
+新しい集約が失敗するか不正な値を返すと、コミットは拒否され、適用済みのパラメータ書き込みはすべて元に戻ります。
+`g`を持たない行は現在の扱いを保ちます。
+pymooやDEAPの実行中は、制約規則の変更と同じ理由で集約の変更を確定点で拒否します。
+複数の島の結果を統合するとき、すべての島の集約が同じオブジェクトか、同じ型で引数も等しければ`cv`の値を保ち、そうでなければ既定の合計を示す警告を出して統合した行を既定の合計で作り直します。
+
+### 以前のepsilon集約
+
+以前の`EpsilonConstraintHandler`の集約（等式は`|h(x)|`、不等式は`max(0, g(x) - threshold) ** 2`、{cite}`mezuramontes2011epsilon`）は、生の`g`を読む関数として表せます。
+`violations`は等式の許容幅を反映済みなので、許容幅の内側では違反量が0になります。一方この例は`abs(h)`を返します（許容幅0.1で等式値0.05なら0.05）。等式の許容幅を0に変えるのではなく生の`g`を読んでください。許容幅を0にすると報告される実行可能性が変わるためです。
+
+```python
+import numpy as np
+from saealib import (
+    DirectStrategy,
+    EqualityConstraint,
+    InequalityConstraint,
+    LHSInitializer,
+    Optimizer,
+    Problem,
+    ViolationAggregator,
+    max_fe,
+)
+
+
+class EpsilonAggregation(ViolationAggregator):
+    def aggregate(self, violations, x, g):
+        del x, violations
+        total = np.zeros(len(g))
+        for column, constraint in enumerate(self.problem.constraints):
+            raw = g[:, column]
+            if isinstance(constraint, EqualityConstraint):
+                total += np.abs(raw)
+            else:
+                total += np.maximum(0.0, raw - constraint.threshold) ** 2
+        return total
+
+
+problem = Problem(
+    func=lambda x: float(np.sum(np.asarray(x) ** 2)),
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+    constraints=[
+        InequalityConstraint(lambda x: 1.0 - float(np.sum(x))),
+        EqualityConstraint(lambda x: float(x[0] - x[1]), tolerance=1e-4),
+    ],
+)
+optimizer = Optimizer(
+    problem,
+    strategy=DirectStrategy(),
+    initializer=LHSInitializer(12, 8),
+    termination=max_fe(20),
+    violation_aggregator=EpsilonAggregation(),
+)
+```
+
+等式は通常の許容幅のままなので、報告される実行可能性は変わりません。
+探索側の緩和は引き続き比較器の制約規則が持ちます。`FeasibilityFirst(eps_cv=...)`が現在値を保持し、`EpsilonSchedule`が確定点で書き込みます。
+
+確定点では`SetParameter`で集約の宣言済み引数を調整でき、`ReplaceComponent`で差し替えられます。`SetParameter`と`ReplaceComponent`は`"repair"`や`"repair[0]"`のような番号付きの部品にも使えます。
+`branch`や`solve`のコピーは設定済みの集約と修復部品を保持し、入れ子の最適化の位置はコンポーネント木に従います（`"islands[0].repair"`、`"islands[0].violation_aggregator"`）。
+
+## 修復
+
+`Repair`は1つのメソッドを持つコンポーネントのロールです。
+
+```python
+class Repair(Component):
+    def repair(self, x, *, constraints, lb, ub) -> np.ndarray: ...
+```
+
+`Optimizer(repair=...)`、`minimize(repair=...)`、`maximize(repair=...)`は`Repair`1つ、またはその並びを受け取ります。
+部品は各候補に順番に適用され、その後に共通の関数が必ず境界への切り詰めと整数・カテゴリ変数の丸めを行います。利用者の部品が何を返しても同じです。
+NaNや不正な形状を返した部品は、その部品名を示すエラーになります。
+組み込みの部品は`BoundReflect`、`BoundReinit`（部品の`self.rng`から抽選）、`GradientRepair(max_iter=1, epsilon=1e-6)`です（{cite}`chootinan2006gradientrepair`）。
+`gradient()`が`None`を返す制約はスキップされず、前進差分の数値近似へフォールバックします。
+
+GA（交叉後と突然変異後）、PSO、pymoo、DEAPはすべてこの共通の修復経路を使います。
+非ベクトルゲノム（順列や系列）では準備時に`repair=`が明確な診断付きで拒否され、既定の動作は変わりません。
+
+## 制約の勾配
+
+`InequalityConstraint.gradient(x)`は既定で`None`を返します。
+解析的な勾配ベクトルを返すようオーバーライドしない場合、`GradientRepair`は数値近似へフォールバックします。
 
 **`violation_from_value(g)`**：生の制約値`g(x)`から違反量への変換を定義します。
 既定は`max(0, g - threshold)`です。
-`EqualityConstraint`はこのメソッドだけをオーバーライドし、`max(0, |h(x)| - tolerance)`という独自の変換を定義しています。
+`EqualityConstraint`はこのメソッドだけをオーバーライドし、`max(0, |h(x)| - tolerance)`を定義します。
 
-## 独自ConstraintHandlerの実装方法
+## 制約規則
 
-独自の制約処理戦略が必要な場合は、`ConstraintHandler`を継承して`compute_cv()`だけを実装すればよいです。
-次の例は、制約違反量を目的関数値へ加算するペナルティ関数法です。
+比較器は制約の扱いを子コンポーネントの`constraint_rule`に委ねます。規則は`apply(population)`から`(tier, values)`を返します。段が小さい行が常に勝ち、同じ段の行は`values`で比べます。`values`の先頭`n_obj`列は問題の方向に従い、それより右の列は小さいほど良いです。1目的問題に追加の違反列を付けると、`NSGA2Comparator`では2目的のPareto順位付けになります。
 
 ```python
-from saealib import ConstraintHandler
+import numpy as np
+from saealib import (
+    ConstraintRule,
+    DirectStrategy,
+    InequalityConstraint,
+    LHSInitializer,
+    NSGA2Comparator,
+    Optimizer,
+    Problem,
+    max_fe,
+)
+
+problem = Problem(
+    func=lambda x: np.asarray([float(np.sum(np.asarray(x) ** 2))]),
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+    constraints=[InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
+)
 
 
-class PenaltyHandler(ConstraintHandler):
-    """Adds the violation amount to the objective value as a penalty."""
+class ViolationAsObjective(ConstraintRule):
+    """Add the constraint violation as a smaller-better value column."""
 
-    def __init__(self, penalty_coeff: float = 1e3):
-        self.penalty_coeff = penalty_coeff
+    def apply(self, population):
+        f = np.asarray(population.get_array("f"), dtype=float)
+        cv = np.asarray(population.get_array("cv"), dtype=float)
+        return np.zeros(len(cv)), np.column_stack([f, cv])
 
-    def compute_cv(self, constraints, x, g):
-        return sum(max(0.0, gi) for gi in g)
 
-    def augment_objective(self, f, constraints, x, g):
-        cv = self.compute_cv(constraints, x, g)
-        return f + self.penalty_coeff * cv
+optimizer = Optimizer(
+    problem,
+    strategy=DirectStrategy(),
+    comparator=NSGA2Comparator(
+        direction=problem.direction,
+        constraint_rule=ViolationAsObjective(),
+    ),
+    initializer=LHSInitializer(12, 8),
+    termination=max_fe(20),
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    state = runtime.run()
+print(len(state.archive))
 ```
 
-`augment_objective`をオーバーライドしてペナルティを目的関数値に加算する一方で、`compute_cv`は制約違反として`0`を返す実装にすれば、ペナルティ関数法だけで実行可能性を扱わない（全解を実行可能とみなす）構成にもできます。
+組み込みの規則は`FeasibilityFirst(eps_cv=0.0)`（既定）、`Penalty(weight=10.0)`（全行を同じ段に置き、違反量で目的値を罰する）、`StochasticRanking(pf=0.45)`（Runarsson--Yaoの確率的ランキング。`rank_objectives`で比較器の目的順位を借ります）です。
+
+## コントローラーを使った拡張ラグランジュ法
+
+規則は生の`g`を読み、問題の制約が持つしきい値を使えます。乗数は規則自身のパラメータとし、コントローラーが確定点で`comparator.constraint_rule`への`SetParameter`によって更新します。
+
+```python
+import numpy as np
+from saealib import (
+    ConstraintRule,
+    Controller,
+    DirectStrategy,
+    InequalityConstraint,
+    LHSInitializer,
+    Optimizer,
+    Problem,
+    SetParameter,
+    SingleObjectiveComparator,
+    max_fe,
+)
+from saealib.component import Position, runtime_parameters
+
+problem = Problem(
+    func=lambda x: float(np.sum(np.asarray(x) ** 2)),
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+    constraints=[InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
+)
+
+
+@runtime_parameters("lam", "mu")
+class AugmentedLagrangian(ConstraintRule):
+    def __init__(self, lam, mu=1.0):
+        self.lam = np.asarray(lam, dtype=float)
+        self.mu = float(mu)
+
+    def apply(self, population):
+        f = np.asarray(population.get_array("f"), dtype=float)
+        g = np.asarray(population.get_array("g"), dtype=float)
+        thresholds = np.array([c.threshold for c in self.problem.constraints])
+        c = g - thresholds
+        term = (np.maximum(0.0, self.lam + self.mu * c) ** 2 - self.lam**2)
+        penalty = term.sum(axis=1) / (2.0 * self.mu)
+        return np.zeros(len(c)), f - penalty[:, None] * self.problem.direction
+
+
+class UpdateMultipliers(Controller):
+    def __init__(self, every=1):
+        self.every = every
+
+    def decide(self, state):
+        if state.gen == 0 or state.gen % self.every:
+            return ()
+        rule = state.tree[Position.parse("comparator.constraint_rule")]
+        archive = state.archive.extract(np.arange(len(state.archive)))
+        best = int(state.comparator.sort_population(archive)[0])
+        g = np.asarray(archive.get_array("g")[best], dtype=float)
+        thresholds = np.array([c.threshold for c in state.problem.constraints])
+        lam = np.maximum(0.0, rule.lam + rule.mu * (g - thresholds))
+        return (SetParameter("comparator.constraint_rule", "lam", lam),)
+
+
+optimizer = Optimizer(
+    problem,
+    strategy=DirectStrategy(),
+    comparator=SingleObjectiveComparator(
+        direction=-1.0,
+        constraint_rule=AugmentedLagrangian([0.0]),
+    ),
+    initializer=LHSInitializer(20, 20),
+    termination=max_fe(400),
+)
+runtime = optimizer.create_runtime(seed=0)
+runtime.add_controller(UpdateMultipliers(every=1))
+try:
+    state = runtime.run()
+    print(len(state.archive), runtime.optimizer.comparator.constraint_rule.lam)
+finally:
+    runtime.close()
+```
 
 ## 関連コンポーネント
 
-- [制約付き最適化](../../tutorials/constraints.md)：制約の定義と組み込みハンドラの基本的な使い方
-- [Problem](problem.md)：`handler`引数と`cv_aggregator`引数の渡し方
-- [Comparator](comparators.md)：`feasibility_threshold`が`eps_cv`として同期される先
+- [制約付き最適化](../../tutorials/constraints.md)：制約の定義と修復・違反集約の設定
+- [Problem](problem.md)：生の評価、実行可能性、Optimizerが持つ設定
+- [Comparator](comparators.md)：`eps_cv`を探索側の緩和として持つ`constraint_rule`
 
 ## 参照
 
-- {py:class}`saealib.ConstraintHandler`
-- {py:class}`saealib.StaticToleranceHandler`
-- {py:class}`saealib.EpsilonConstraintHandler`
-- {py:class}`saealib.GradientRepairHandler`
+- {py:class}`saealib.ViolationAggregator`
+- {py:class}`saealib.Repair`
+- {py:class}`saealib.BoundReflect`
+- {py:class}`saealib.BoundReinit`
+- {py:class}`saealib.GradientRepair`
 - {py:class}`saealib.InequalityConstraint`
 - {py:class}`saealib.EqualityConstraint`
-- {py:func}`saealib.problem.constraint.sum_violation`
 - {py:func}`saealib.linear_epsilon_schedule`
 - {py:func}`saealib.exponential_epsilon_schedule`

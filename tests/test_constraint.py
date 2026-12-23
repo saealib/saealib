@@ -125,28 +125,27 @@ class TestEvaluateConstraints:
             constraints=constraints,
         )
 
-    def test_no_constraints_returns_empty_and_zero(self):
+    def test_no_constraints_returns_empty(self):
         p = self._make_problem()
-        g, cv = p.evaluate_constraints(np.array([0.5, 0.5]))
+        g = p.evaluate_constraints(np.array([0.5, 0.5]))
         assert g.shape == (0,)
-        assert cv == pytest.approx(0.0)
 
     def test_single_constraint_satisfied(self):
         """g(x) = x[0] - 0.3 <= 0; x[0]=0.2 → satisfied."""
         c = InequalityConstraint(lambda x: x[0] - 0.3)
         p = self._make_problem(constraints=[c])
-        g, cv = p.evaluate_constraints(np.array([0.2, 0.5]))
+        g = p.evaluate_constraints(np.array([0.2, 0.5]))
         assert g.shape == (1,)
         assert g[0] == pytest.approx(-0.1)
-        assert cv == pytest.approx(0.0)
+        assert c.violation(np.array([0.2, 0.5])) == pytest.approx(0.0)
 
     def test_single_constraint_violated(self):
         """g(x) = x[0] - 0.3 <= 0; x[0]=0.5 → violated by 0.2."""
         c = InequalityConstraint(lambda x: x[0] - 0.3)
         p = self._make_problem(constraints=[c])
-        g, cv = p.evaluate_constraints(np.array([0.5, 0.5]))
+        g = p.evaluate_constraints(np.array([0.5, 0.5]))
         assert g[0] == pytest.approx(0.2)
-        assert cv == pytest.approx(0.2)
+        assert c.violation(np.array([0.5, 0.5])) == pytest.approx(0.2)
 
     def test_multiple_constraints_cv_is_sum(self):
         """cv = sum of individual violations."""
@@ -155,9 +154,11 @@ class TestEvaluateConstraints:
             InequalityConstraint(lambda x: x[1] - 0.4),  # violated by 0.1 at x[1]=0.5
         ]
         p = self._make_problem(constraints=constraints)
-        g, cv = p.evaluate_constraints(np.array([0.5, 0.5]))
+        g = p.evaluate_constraints(np.array([0.5, 0.5]))
         assert g.shape == (2,)
-        assert cv == pytest.approx(0.3)
+        assert sum(
+            c.violation_from_value(v) for c, v in zip(constraints, g)
+        ) == pytest.approx(0.3)
 
     def test_multiple_constraints_some_satisfied(self):
         """Only violated constraints contribute to cv."""
@@ -166,22 +167,24 @@ class TestEvaluateConstraints:
             InequalityConstraint(lambda x: x[1] - 0.4),  # violated by 0.1 at x[1]=0.5
         ]
         p = self._make_problem(constraints=constraints)
-        _g, cv = p.evaluate_constraints(np.array([0.5, 0.5]))
-        assert cv == pytest.approx(0.1)
+        g = p.evaluate_constraints(np.array([0.5, 0.5]))
+        assert sum(
+            c.violation_from_value(v) for c, v in zip(constraints, g)
+        ) == pytest.approx(0.1)
 
     def test_threshold_nonzero(self):
         """InequalityConstraint(func, threshold=t) means g(x) <= t."""
         c = InequalityConstraint(lambda x: float(x[0]), threshold=0.8)
         p = self._make_problem(constraints=[c])
-        _g, cv = p.evaluate_constraints(np.array([0.5, 0.0]))
-        assert cv == pytest.approx(0.0)  # 0.5 <= 0.8
-        _g2, cv2 = p.evaluate_constraints(np.array([0.9, 0.0]))
-        assert cv2 == pytest.approx(0.1)  # 0.9 - 0.8 = 0.1
+        g = p.evaluate_constraints(np.array([0.5, 0.0]))
+        assert c.violation_from_value(float(g[0])) == pytest.approx(0.0)
+        g2 = p.evaluate_constraints(np.array([0.9, 0.0]))
+        assert c.violation_from_value(float(g2[0])) == pytest.approx(0.1)
 
     def test_g_dtype_float(self):
         c = InequalityConstraint(lambda x: float(x[0]))
         p = self._make_problem(constraints=[c])
-        g, _ = p.evaluate_constraints(np.array([0.5, 0.5]))
+        g = p.evaluate_constraints(np.array([0.5, 0.5]))
         assert g.dtype == float
 
     def test_evaluates_each_constraint_once(self):
@@ -301,11 +304,13 @@ class TestMixedConstraints:
             EqualityConstraint(lambda x: x[1] - 1.0, tolerance=0.0),  # |0.5-1|=0.5
         ]
         p = self._make_problem(constraints=constraints)
-        g, cv = p.evaluate_constraints(np.array([0.5, 0.5]))
+        g = p.evaluate_constraints(np.array([0.5, 0.5]))
         assert g.shape == (2,)
         assert g[0] == pytest.approx(0.2)
         assert g[1] == pytest.approx(-0.5)  # raw equality value, signed
-        assert cv == pytest.approx(0.7)  # 0.2 + 0.5
+        assert sum(
+            c.violation_from_value(v) for c, v in zip(constraints, g)
+        ) == pytest.approx(0.7)
 
     def test_mixed_all_feasible(self):
         """Feasible inequality and within-tolerance equality → cv == 0."""
@@ -314,5 +319,16 @@ class TestMixedConstraints:
             EqualityConstraint(lambda x: x[1] - 0.5, tolerance=1e-6),  # exact
         ]
         p = self._make_problem(constraints=constraints)
-        _g, cv = p.evaluate_constraints(np.array([0.5, 0.5]))
-        assert cv == pytest.approx(0.0)
+        g = p.evaluate_constraints(np.array([0.5, 0.5]))
+        assert sum(
+            c.violation_from_value(v) for c, v in zip(constraints, g)
+        ) == pytest.approx(0.0)
+
+
+def test_exponential_epsilon_schedule_decays() -> None:
+    from saealib.problem.constraint import exponential_epsilon_schedule
+
+    schedule = exponential_epsilon_schedule(eps0=2.0, decay=0.5)
+    assert schedule(0) == pytest.approx(2.0)
+    assert schedule(1) == pytest.approx(1.0)
+    assert schedule(2) == pytest.approx(0.5)

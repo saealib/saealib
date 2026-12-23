@@ -413,7 +413,9 @@ def _constructor_spec(
             if other is parameter or other.kind is other.VAR_KEYWORD:
                 continue
             other_value, _ = parameter_value(other)
-            if policy is not None and policy.skip_parameter(other.name, other_value):
+            if policy is not None and policy.skip_parameter(
+                other.name, other_value, obj
+            ):
                 continue
             if other_value is _MISSING and other.default is not other.empty:
                 continue
@@ -459,7 +461,7 @@ def _constructor_spec(
         for parameter in parameters:
             name = parameter.name
             value, reserved = parameter_value(parameter)
-            if policy is not None and policy.skip_parameter(name, value):
+            if policy is not None and policy.skip_parameter(name, value, obj):
                 continue
             if parameter.kind is parameter.VAR_KEYWORD:
                 if value is _MISSING:
@@ -471,7 +473,9 @@ def _constructor_spec(
                         "parameter is not a mapping."
                     )
                 for key, item in value.items():
-                    if policy is not None and policy.skip_parameter(str(key), item):
+                    if policy is not None and policy.skip_parameter(
+                        str(key), item, obj
+                    ):
                         continue
                     if key in params:
                         raise ValidationError(

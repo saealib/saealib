@@ -18,7 +18,7 @@ class _EvalCache:
     """One-slot memo so F/G/H for a given x cost exactly one pymoo evaluation.
 
     saealib's ``SerialEvaluator`` calls ``evaluate_constraints(x)`` and then
-    ``evaluate(x, g)`` back-to-back for the same ``x``. Without this cache, an
+    ``evaluate(x)`` back-to-back for the same ``x``. Without this cache, an
     n-constraint problem would trigger ``n + 1`` pymoo evaluations per
     candidate instead of one.
     """
@@ -70,8 +70,8 @@ class PymooProblem(Problem):
         built from the pymoo problem's ``H`` (equality constraint) output.
         Default: 1e-4, the equality tolerance pymoo uses.
     **problem_kwargs
-        Forwarded to :class:`~saealib.problem.problem.Problem` (e.g.
-        ``comparator``, ``handler``, ``eps_cv``, ``eps_obj``).
+        Forwarded to :class:`~saealib.problem.problem.Problem` (for example
+        ``source`` or ``hard_max_fe``).
 
     Raises
     ------

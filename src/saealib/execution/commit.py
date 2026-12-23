@@ -72,7 +72,6 @@ from saealib.component.config import (
     _construction_argument_names,
     _live_public_argument,
     _rebuild_construction,
-    capture_configuration,
 )
 from saealib.component.parameters import (
     _RESERVED_PARAMETER_NAMES,
@@ -103,6 +102,7 @@ from saealib.execution._driven_history import record_commit_point
 from saealib.execution._optimization_parts import (
     _optimization_parts,
     _OptimizationPart,
+    _owner_of,
     _prepare_child_comparators,
     _problem_decided,
     position_problems,
@@ -410,6 +410,17 @@ class _Record:
         return _place_key(self.position)
 
 
+def _waits_for_evaluations(record: _Record) -> bool:
+    """Return whether a change is held back until no evaluation is in flight.
+
+    Arrived rows hold ``cv`` of the aggregator they were received under.
+    """
+    return record.kind is _PLACE or any(
+        type(segment) is Attribute and segment.name == "violation_aggregator"
+        for segment in record.position.parts
+    )
+
+
 def _apply_operation(records: dict[tuple[Any, ...], _Record], operation: Any) -> None:
     """Apply one write or key cancellation to ``records``."""
     if isinstance(operation, _Record):
@@ -467,9 +478,9 @@ class _RecordStore:
             if record.kind is _PLACE
         )
 
-    def holds_places(self) -> bool:
-        """Return whether the store holds a place record."""
-        return any(record.kind is _PLACE for record in self._records.values())
+    def holds_waiting(self) -> bool:
+        """Return whether the store holds a record that waits for evaluations."""
+        return any(_waits_for_evaluations(record) for record in self._records.values())
 
     def clear(self) -> None:
         """Drop every record."""
@@ -566,7 +577,12 @@ class _PreparedOptimization:
         copies = bool(self.values)
         replaced: dict[str, Any] = {}
         for slot in ("population", "archive", "pareto_archive"):
-            base = self.values[slot] if copies else getattr(self.owner.published, slot)
+            if copies:
+                base = self.values[slot]
+            elif slot in self.collections:
+                base = self.collections[slot]
+            else:
+                base = getattr(self.owner.published, slot)
             staged = self.staged.get(slot)
             operations = () if staged is None else staged._operations
             copy = None
@@ -604,6 +620,8 @@ class _PreparedOptimization:
                     copy = None
             if copy is not None:
                 replaced[slot] = copy
+            elif not copies and slot in self.collections:
+                replaced[slot] = base
         if copies:
             for slot in ("population", "archive", "pareto_archive"):
                 replaced.setdefault(slot, self.values[slot])
@@ -763,7 +781,13 @@ class _PreparedOptimization:
             return iter(()) if steps is None else iter(steps)
 
         iterator = self.commit._user_call(
-            record.position, start, starts_value=not self.commit.after
+            record.position,
+            start,
+            starts_value=(
+                not self.commit.after
+                and not self.commit.values_applied
+                and not self.commit._changed_aggregators
+            ),
         )
         self.generator = iterator
         self.generator_position = record.position
@@ -786,6 +810,18 @@ class _PreparedOptimization:
                     "transition may yield only an EvaluateRequest"
                 )
                 raise _RejectionError(record.position, error) from error
+            if self.commit._changed_aggregators:
+                error = _config_error(
+                    record.position,
+                    "a violation aggregator change and a transition requesting "
+                    "evaluations cannot be in the same commit point; make the two "
+                    "changes in different steps",
+                    "aggregator_change_with_evaluation",
+                )
+                raise _RejectionError(
+                    record.position, error, diagnostic=error.diagnostics[0]
+                ) from error
+            self.commit.after = True
             try:
                 outcome = _evaluate_request(
                     self.owner,
@@ -881,6 +917,7 @@ class _CommitPoint:
         self.runtime = optimization._run
         self.tables = optimization.tables
         self.after = False
+        self.values_applied = False
         self.user_called = False
         self.taken: list[_Record] = []
         self.places: list[_Record] = []
@@ -903,6 +940,8 @@ class _CommitPoint:
         self.hold: Any = None
         self.position_problems: dict[Position, Any] = {}
         self._applied_owners: dict[Position, Position] = {}
+        self._temporary_bindings: list[Any] = []
+        self._changed_aggregators: dict[Position, Position] = {}
         root_prepared = _PreparedOptimization(
             self,
             optimization,
@@ -937,6 +976,9 @@ class _CommitPoint:
                         self.tables.streams._prepare_entering(self.entering, self.seeds)
                     )
                     self._apply_values()
+                    self.after = False
+                    self._prepare_aggregator_changes()
+                    self.after = self.values_applied
                     self._run_transitions()
                 else:
                     if not self._row_work():
@@ -1131,7 +1173,7 @@ class _CommitPoint:
         self.taken = [
             record
             for record in snapshot
-            if not (self.in_flight and record.kind is _PLACE)
+            if not (self.in_flight and _waits_for_evaluations(record))
         ]
         for record in self.taken:
             if record.kind is _VALUE:
@@ -1143,8 +1185,13 @@ class _CommitPoint:
                     group = [record.component, [], []]
                     self.value_groups[id(record.component)] = group
                 group[1].append(record)
-                if not _unchanged(record.value, prior) or (
-                    getattr(record.component, "_framework_default_comparator", False)
+                if (
+                    not _unchanged(record.value, prior)
+                    or getattr(
+                        record.component, "_always_apply_parameter_writes", False
+                    )
+                    is True
+                    or getattr(record.component, "_framework_default_comparator", False)
                     is True
                 ):
                     group[2].append(record)
@@ -1252,6 +1299,7 @@ class _CommitPoint:
             new = build_tree(self.tables.tree.root)
             self.applied_tree = new
             self._compare_with_published(new)
+        self._check_pymoo_rule_changes()
         self._resolve_value_targets(self.applied_tree)
 
     def _resolve_value_targets(self, tree: Any) -> None:
@@ -1312,8 +1360,12 @@ class _CommitPoint:
                 target[1].append(record)
                 prior = _raw_value(component, _record_name(record))
                 priors[record.key()] = prior
-                if not _unchanged(record.value, prior) or (
-                    getattr(component, "_framework_default_comparator", False) is True
+                if (
+                    not _unchanged(record.value, prior)
+                    or getattr(component, "_always_apply_parameter_writes", False)
+                    is True
+                    or getattr(component, "_framework_default_comparator", False)
+                    is True
                 ):
                     target[2].append(record)
         self.value_groups = resolved
@@ -1399,6 +1451,146 @@ class _CommitPoint:
             parts = parts[:-1]
         return self._applied_owners[holder]
 
+    def _check_pymoo_rule_changes(self) -> None:
+        """Refuse ranking changes owned by an external engine optimization."""
+        from saealib.algorithms.deap_algorithm import DeapGenerateUpdateAlgorithm
+        from saealib.algorithms.pymoo_algorithm import (
+            PymooAlgorithm,
+            _pymoo_rule_supported,
+        )
+        from saealib.comparators.rules import ConstraintRule
+        from saealib.component.base import Component
+
+        parts = _optimization_parts(self.applied_tree)
+        aggregator_resolution = "Leave the violation aggregator fixed for this run."
+        rule_resolution = (
+            "Leave the constraint rule and its parameters fixed for this run."
+        )
+        fixed_rule_resolution = "Leave the constraint rule fixed for this run."
+
+        def engine_of(owner: Position) -> str | None:
+            part = parts.get(owner)
+            if part is None:
+                return None
+            for name, algorithm in (
+                ("pymoo", PymooAlgorithm),
+                ("deap", DeapGenerateUpdateAlgorithm),
+            ):
+                if any(
+                    isinstance(part.tree[position], algorithm)
+                    for position in part.positions
+                ):
+                    return name
+            return None
+
+        def under_rule(position: Position, owner: Position) -> bool:
+            return any(
+                type(segment) is Attribute and segment.name == "constraint_rule"
+                for segment in position.parts[len(owner.parts) :]
+            )
+
+        def same_change(old: Any, new: Any) -> bool:
+            if old is new:
+                return True
+            if type(old) is type(new) and isinstance(old, Component):
+                old_key = getattr(old, "_criterion_key", None)
+                new_key = getattr(new, "_criterion_key", None)
+                if callable(old_key) and callable(new_key):
+                    try:
+                        return old_key() == new_key()
+                    except Exception:
+                        return False
+            return _unchanged(new, old)
+
+        def refuse(
+            position: Position,
+            message: str,
+            code: str,
+            resolution: str,
+            source: Any = None,
+        ) -> NoReturn:
+            error = _config_error(position, message, code, (resolution,))
+            raise _RejectionError(
+                position, error, diagnostic=error.diagnostics[0], source=source
+            )
+
+        def refuse_aggregator(position: Position, detail: str, source: Any) -> None:
+            refuse(
+                position,
+                "a run using an external engine keeps its violation aggregation "
+                f"and cannot change {detail} during a run",
+                "external_engine_ranking_fixed",
+                aggregator_resolution,
+                source,
+            )
+
+        for component, _records, effective in self.value_groups.values():
+            for record in effective:
+                position = record.position
+                owner = _owner_of(parts, position)
+                engine = None if owner is None else engine_of(owner)
+                if owner is None or engine is None:
+                    continue
+                if _unchanged(record.value, self.priors.get(record.key(), MISSING)):
+                    continue
+                if _aggregator_position(owner, position) is not None:
+                    refuse_aggregator(
+                        position,
+                        f"{type(component).__name__}.{_record_name(record)}",
+                        record.source,
+                    )
+                if under_rule(position, owner) or isinstance(component, ConstraintRule):
+                    refuse(
+                        position,
+                        f"cannot change {type(component).__name__}."
+                        f"{_record_name(record)} while a {engine} run is active",
+                        "pymoo_constraint_rule_locked",
+                        rule_resolution,
+                        record.source,
+                    )
+        for record, old_value, new_value in self.events:
+            position = record.position
+            owner = _owner_of(parts, position)
+            engine = None if owner is None else engine_of(owner)
+            if owner is None or engine is None:
+                continue
+            if _aggregator_position(owner, position) is not None:
+                if not same_change(old_value, new_value):
+                    refuse_aggregator(position, str(position), record.source)
+                continue
+
+            def rule_of(value: Any) -> Any:
+                if isinstance(value, ConstraintRule):
+                    return value
+                return getattr(value, "constraint_rule", None)
+
+            old_rule, new_rule = rule_of(old_value), rule_of(new_value)
+            if old_rule is None and new_rule is None:
+                if not under_rule(position, owner):
+                    continue
+            elif same_change(old_rule, new_rule):
+                continue
+            if (
+                engine == "pymoo"
+                and new_rule is not None
+                and not _pymoo_rule_supported(new_rule)
+            ):
+                message = (
+                    "PymooAlgorithm supports only FeasibilityFirst and Penalty "
+                    f"constraint rules, not {type(new_rule).__name__}"
+                )
+            else:
+                message = (
+                    "cannot change the constraint rule while an engine run is active"
+                )
+            refuse(
+                position,
+                message,
+                "pymoo_constraint_rule_locked",
+                fixed_rule_resolution,
+                record.source,
+            )
+
     def _check_entering(self) -> None:
         """Check the commit point's restrictions and restore every entry."""
         runtime = self.runtime
@@ -1457,10 +1649,18 @@ class _CommitPoint:
                     diagnostic=error.diagnostics[0],
                     source=self._source_for(error.diagnostics[0]),
                 )
-        # The check runs for every entering component and every component that
-        # contains it, each with the problem and size of its own optimization.
+        # The check runs for every entering or changed component and every
+        # component that contains it, each with the problem and size of its
+        # own optimization.
+        affected: set[Position] = set(self.entering)
+        for record, _before, _written in self.events:
+            if record.position in self.applied_tree:
+                affected.add(record.position)
+        for _component, _records, effective in self.value_groups.values():
+            if effective and effective[0].position in self.applied_tree:
+                affected.add(effective[0].position)
         by_part: dict[Position, set[Position]] = {}
-        for position in sorted(self.entering):
+        for position in sorted(affected):
             node: Position | None = position
             while node is not None:
                 owner = owners.get(node)
@@ -1480,12 +1680,22 @@ class _CommitPoint:
                     break
                 parts_prefix = parts_prefix[:-1]
         from saealib.execution.preparation._components import (
-            _required_component_diagnostics,
+            _component_checks,
+            _problem_component_checks,
+        )
+        from saealib.execution.preparation._representation import (
+            _check_representation,
         )
 
         for root_position in sorted(changed_parts):
             part = parts[root_position]
-            for diagnostic in _required_component_diagnostics(part):
+            problem = self.position_problems[root_position]
+            diagnostics = (
+                *_component_checks(part),
+                *_problem_component_checks(part, problem),
+                *_check_representation(part, problem),
+            )
+            for diagnostic in diagnostics:
                 if diagnostic.severity is not Severity.ERROR:
                     continue
                 error = ConfigurationError(
@@ -1651,6 +1861,9 @@ class _CommitPoint:
                 self._record_value_undo(snapshots)
                 self.after = False
                 raise
+        if ordered:
+            self._record_value_undo(snapshots)
+            self.values_applied = True
 
     def _record_value_undo(self, snapshots: Sequence[_ValueSnapshot]) -> None:
         """Append the attribute changes of value application to the raw undo."""
@@ -1727,6 +1940,105 @@ class _CommitPoint:
         for prepared in self.prepared.values():
             prepared.prepare_facts()
 
+    def _prepare_aggregator_changes(self) -> None:
+        """Re-derive stored cv before any evaluation of an aggregator change."""
+        from saealib.execution._derivation import (
+            derived_cv_columns,
+            rebuild_pareto_archive,
+            rederive_collection_cv,
+        )
+
+        parts = _optimization_parts(self.applied_tree)
+        changed: dict[Position, Position] = {}
+        positions = [
+            *(record.position for record, _old, _new in self.events),
+            *(group[2][0].position for group in self.value_groups.values() if group[2]),
+        ]
+        for position in positions:
+            owner = _owner_of(parts, position)
+            if owner is not None and _aggregator_position(owner, position) is not None:
+                changed.setdefault(owner, position)
+        self._changed_aggregators = changed
+        if not changed:
+            return
+        roots = cast(
+            set[Position],
+            {_aggregator_position(owner, pos) for owner, pos in changed.items()},
+        )
+        for position in sorted(self.entering):
+            if not any(_in_subtree(position, root) for root in roots):
+                continue
+            component = self.applied_tree[position]
+            self.tables._bind(
+                component,
+                position,
+                self.generators[position],
+                self.position_problems[position],
+            )
+            self._temporary_bindings.append(component)
+        from saealib.execution._driver import _copy_collection
+
+        pending: dict[Position, dict[str, Any]] = {}
+        for owner_position, source_position in changed.items():
+            prepared = self.prepared.get(owner_position)
+            if prepared is None:
+                continue
+            owner = prepared.owner
+            root = self.applied_tree.get(owner_position)
+            if root is None:
+                continue
+            aggregator = getattr(root, "violation_aggregator", None)
+            constraints = owner.problem.constraints
+            derived = derived_cv_columns(
+                parts[owner_position].tree[position]
+                for position in parts[owner_position].positions
+            )
+
+            def base(slot: str) -> Any:
+                value = prepared.collections.get(slot)
+                if value is None:
+                    value = prepared.values.get(slot)
+                return getattr(owner.published, slot) if value is None else value
+
+            try:
+                population_copy = _copy_collection(base("population"))
+                archive_copy = _copy_collection(base("archive"))
+                rederive_collection_cv(
+                    population_copy,
+                    constraints=constraints,
+                    aggregator=aggregator,
+                    derived_columns=derived,
+                )
+                rederive_collection_cv(
+                    archive_copy,
+                    constraints=constraints,
+                    aggregator=aggregator,
+                )
+                pending[owner_position] = {
+                    "population": population_copy,
+                    "archive": archive_copy,
+                    "pareto_archive": rebuild_pareto_archive(
+                        archive_copy, base("pareto_archive")
+                    ),
+                }
+            except Exception as error:
+                wrapped = _config_error(
+                    source_position,
+                    str(error),
+                    "violation_aggregation_failed",
+                    (f"Fix the violation aggregator: {error}",),
+                )
+                raise _RejectionError(source_position, wrapped) from error
+        for owner_position, replacements in pending.items():
+            self.prepared[owner_position].collections.update(replacements)
+
+    def _release_temporary_bindings(self) -> None:
+        """Unbind components bound only for this commit point."""
+        bindings, self._temporary_bindings = self._temporary_bindings, []
+        for component in reversed(bindings):
+            if _binding_of(component) is not None:
+                self.tables.store.unbind(component)
+
     # ------------------------------------------------------- final placement
 
     def _final_placement(self) -> None:
@@ -1793,6 +2105,7 @@ class _CommitPoint:
             prepared.publish_normal()
         if version:
             self._refresh_ancestor_observations()
+        self._temporary_bindings = []
         self._consume()
         for prepared in self.prepared.values():
             prepared.record_history()
@@ -1892,6 +2205,7 @@ class _CommitPoint:
         """Classify the failure, undo the raw writes, and handle the records."""
         runtime = self.runtime
         self._exit_check()
+        self._release_temporary_bindings()
         rejected = error if isinstance(error, _RejectionError) else None
         if self.after:
             secondary = self._cleanup(error)
@@ -1905,8 +2219,9 @@ class _CommitPoint:
             rejection = self._rejection(rejected)
             runtime._fatal = rejection
             _raise(rejection, secondary or rejected.cause)
+        secondary = self._close_generators()
         self._undo(error)
-        secondary = self._release_hold()
+        secondary = secondary or self._release_hold()
         if rejected is None:
             _raise(error, secondary)
         if runtime.on_rejection != "stop":
@@ -1920,6 +2235,20 @@ class _CommitPoint:
             self._consume()
             return
         _raise(self._rejection(rejected), secondary or rejected.cause)
+
+    def _close_generators(self) -> BaseException | None:
+        secondary: BaseException | None = None
+        for prepared in self.prepared.values():
+            generator, prepared.generator = prepared.generator, None
+            if generator is not None:
+                position = prepared.generator_position or prepared.position
+                try:
+                    self._user_call(position, generator.close)
+                except BaseException as error:
+                    secondary = secondary or (
+                        error.cause if isinstance(error, _RejectionError) else error
+                    )
+        return secondary
 
     def _release_hold(self) -> BaseException | None:
         """Release the hold of a commit point that failed before the change.
@@ -1982,16 +2311,9 @@ class _CommitPoint:
                                 _rebuild_values(prepared.owner, prepared.tickets)
                             )
                         )
-            for prepared in prepared_states:
-                generator = prepared.generator
-                prepared.generator = None
-                if generator is not None:
-                    position = prepared.generator_position or prepared.position
-                    attempt(
-                        lambda position=position, generator=generator: self._user_call(
-                            position, generator.close
-                        )
-                    )
+            closed = self._close_generators()
+            if closed is not None and closed is not error and secondary is None:
+                secondary = closed
             if any(
                 prepared.values
                 or ledger.charged_for(prepared.problem) > prepared.charged_before
@@ -2130,13 +2452,11 @@ class _CommitPoint:
                 and path.parts[: len(position.parts)] == position.parts
             ):
                 return (diagnostic,)
-        return (
-            _diagnostic(
-                position,
-                f"{type(cause).__name__} refused the change",
-                _REFUSED,
-            ),
-        )
+        detail = str(cause)
+        message = f"{type(cause).__name__} refused the change"
+        if detail:
+            message += f": {detail}"
+        return (_diagnostic(position, message, _REFUSED),)
 
     # ------------------------------------------------------------- user calls
 
@@ -2196,10 +2516,22 @@ def _accept_command(
         assert record is not None
         return record
     position = command.parsed
+    value = command.component
+    last = position.parts[-1] if position.parts else None
+    if (
+        type(last) is Attribute
+        and last.name == "violation_aggregator"
+        and value is not None
+        and not _is_component(value)
+        and callable(value)
+    ):
+        from saealib.problem.constraint import _FunctionViolationAggregator
+
+        value = _FunctionViolationAggregator(value)
     return _place_record(
         runtime,
         position,
-        command.component,
+        value,
         source,
         earlier,
         command.transition,
@@ -2242,6 +2574,17 @@ def _rebuild_component_or_error(
             f"failed: {type(error).__name__}: {error}",
             _REFUSED,
         ) from error
+
+
+def _aggregator_position(owner: Position, position: Position) -> Position | None:
+    remainder = position.parts[len(owner.parts) :]
+    if (
+        remainder
+        and type(remainder[0]) is Attribute
+        and remainder[0].name == "violation_aggregator"
+    ):
+        return Position(*owner.parts, remainder[0])
+    return None
 
 
 def _in_subtree(position: Position, owner: Position) -> bool:
@@ -3050,48 +3393,16 @@ def _fully_verified(config: Any) -> bool:
     )
 
 
-def _same_handler(left: Any, right: Any) -> bool:
-    """Return whether two handlers have the same fully verified declared configuration.
-
-    The same object counts. Otherwise both must be components of the same type
-    whose captured declared configuration is fully verifiable and equal;
-    opaque values, unrecorded values, or a comparison that cannot build the
-    configuration count as different.
-    """
-    if left is right:
-        return True
-    if type(left) is not type(right):
-        return False
-    if not (_is_component(left) and _is_component(right)):
-        return False
-    try:
-        left_config = capture_configuration(build_tree(left))
-        right_config = capture_configuration(build_tree(right))
-    except ValidationError:
-        return False
-    if not (_fully_verified(left_config) and _fully_verified(right_config)):
-        return False
-    return left_config.fingerprint() == right_config.fingerprint()
-
-
 def same_evaluated_problem(left: Any, right: Any) -> bool:
-    """Return whether two problems produce the same evaluated row values.
+    """Return whether two problems produce the same raw evaluated row values.
 
-    Checks the objective function, evaluation adapter, constraints, constraint
-    aggregation and handler, direction, kind of space, number of variables, and
-    number of objectives.
+    Checks the objective function, evaluation adapter, constraints, direction,
+    kind of space, number of variables, and number of objectives.
     """
     left_space = getattr(left, "space", None)
     right_space = getattr(right, "space", None)
     return (
         _same_evaluation_problem(left, right)
-        and _same_callable_identity(
-            getattr(left, "cv_aggregator", None),
-            getattr(right, "cv_aggregator", None),
-        )
-        and _same_handler(
-            getattr(left, "handler", None), getattr(right, "handler", None)
-        )
         and getattr(left, "dim", None) == getattr(right, "dim", None)
         and getattr(left, "n_obj", None) == getattr(right, "n_obj", None)
         and np.array_equal(

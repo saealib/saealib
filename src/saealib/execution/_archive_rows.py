@@ -24,25 +24,69 @@ _STANDARD_COLUMNS = frozenset(
 
 def rows_for(owner: Any, candidate_ids: Any) -> np.ndarray:
     """Return owner row indices for candidate IDs in the given order."""
-    if "id" not in owner.schema:
+    try:
+        source = owner.get_array("id")
+    except (AttributeError, KeyError, ValueError):
+        source = getattr(owner, "ids", None)
+        if source is None:
+            source = getattr(owner, "candidate_ids", None)
+    if source is None:
         raise EvaluationProtocolError("evaluation owner requires candidate IDs")
-    source = np.asarray(owner.get_array("id"), dtype=np.int64)
-    rows = [np.flatnonzero(source == value) for value in candidate_ids]
-    if any(len(row) != 1 for row in rows):
+    index: dict[int, int] = {}
+    duplicate: set[int] = set()
+    for row, value in enumerate(np.asarray(source, dtype=np.int64).tolist()):
+        if value in index:
+            duplicate.add(value)
+        else:
+            index[value] = row
+    rows = [index.get(int(value), -1) for value in candidate_ids]
+    bad = any(
+        row < 0 or int(value) in duplicate
+        for row, value in zip(rows, candidate_ids, strict=True)
+    )
+    if bad:
         raise EvaluationProtocolError("evaluated candidate is not in the owner")
-    return np.asarray([int(row[0]) for row in rows], dtype=np.intp)
+    return np.asarray(rows, dtype=np.intp)
 
 
-def apply_true_rows(owner: Any, candidate_ids: Any, result: Any) -> None:
-    """Write evaluated objective values to the matching owner rows."""
+def apply_true_rows(
+    owner: Any,
+    candidate_ids: Any,
+    f: Any,
+    g: Any,
+    cv: Any,
+) -> None:
+    """Write evaluated objective, constraint, and violation values to rows."""
     rows = rows_for(owner, candidate_ids)
     values = {
         name: value
-        for name, value in {"f": result.f, "g": result.g, "cv": result.cv}.items()
+        for name, value in {"f": f, "g": g, "cv": cv}.items()
         if name in owner.schema
     }
     _set_objectives_true(owner, values, len(rows))
     owner.update_rows(rows, values)
+
+
+def add_owner_rows(target: Any, owner: Any, rows: Iterable[int]) -> None:
+    """Add the given rows of ``owner`` to one Pareto archive."""
+    has_id = "id" in owner.schema
+    extras = _extra_columns(target, owner, None)
+    copies_constraints = _copies_constraints(target, owner)
+    has_source = OBJECTIVE_SOURCE_COLUMN in target.schema
+    for row in rows:
+        row = int(row)
+        individual = owner[row]
+        target.add(
+            _row_entry(
+                extras,
+                has_source,
+                owner,
+                row,
+                individual,
+                has_id,
+                copies_constraints,
+            )
+        )
 
 
 def append_archive_rows(

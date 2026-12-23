@@ -130,7 +130,7 @@ def _perm(space):
         space,
         [[0, 1, 2, 3], [1, 0, 2, 3], [2, 1, 0, 3], [3, 1, 2, 0], [0, 3, 2, 1]],
         f=[[0.0], [3.0], [1.0], [4.0], [2.0]],
-        g=[[0.0], [1.0], [0.0], [2.0], [0.0]],
+        g=[[0.0, 0.0], [1.0, 0.0], [0.0, 0.0], [2.0, 0.0], [0.0, 0.0]],
     )
     genomes = PermutationBatch(
         [[3, 2, 1, 0], [0, 2, 3, 1], [1, 2, 0, 3], [2, 0, 1, 3], [1, 3, 0, 2]],
@@ -140,7 +140,7 @@ def _perm(space):
         PopulationAttribute(n, np.float64, s, **kw)
         for n, s, kw in (
             ("f", (1,), {}),
-            ("g", (1,), {}),
+            ("g", (2,), {}),
             ("cv", (), {"default": 0.0}),
         )
     ]
@@ -151,7 +151,7 @@ def _perm(space):
         np.arange(len(genomes)),
         {
             "f": np.array([[5.0], [2.0], [4.0], [1.0], [3.0]]),
-            "g": np.array([[1.0], [0.0], [2.0], [0.0], [0.0]]),
+            "g": np.array([[1.0, 0.0], [0.0, 0.0], [2.0, 0.0], [0.0, 0.0], [0.0, 0.0]]),
             "cv": np.zeros(len(genomes)),
         },
     )
@@ -736,8 +736,14 @@ def test_pairwise_streams_draw_own_streams_and_roll_back_on_retry() -> None:
         rng = np.random.default_rng()
         rng.bit_generator.state = pre_training
         pairs = _pairs(rng, len(archive), 3)
-        exp_x, exp_y = _pair_rows(
-            archive.x, archive.f, archive.get_array("cv"), comparator, pairs
+        exp_x = np.stack(
+            [np.concatenate([archive.x[i], archive.x[j]]) for i, j in pairs]
+        )
+        exp_y = np.array(
+            [
+                1.0 if comparator.compare_population(archive, i, j) <= 0 else 0.0
+                for i, j in pairs
+            ]
         )
         _arr(events[0][1], exp_x)
         _arr(events[0][2], exp_y)
@@ -884,34 +890,27 @@ def _make_ts(name: str):
     return _TRAINING_SET_FACTORIES[name]()
 
 
-def _pair_rows(x, f, cv, comparator, pairs):
-    cv_values = np.broadcast_to(np.asarray(cv, dtype=float), (len(x),))
-    train_x = np.stack([np.concatenate([x[i], x[j]]) for i, j in pairs])
-    train_y = np.array(
-        [
-            1.0
-            if comparator.compare(f[i], cv_values[i], f[j], cv_values[j]) <= 0
-            else 0.0
-            for i, j in pairs
-        ]
-    )
-    return train_x, train_y
-
-
-def _exp_pair(x, f, comparator, cv=0.0):
-    pairs = [(i, j) for i in range(len(x)) for j in range(i + 1, len(x))]
-    return _pair_rows(x, f, cv, comparator, pairs)
+def _exp_pair(px, population, comparator):
+    pairs = [
+        (i, j) for i in range(len(population)) for j in range(i + 1, len(population))
+    ]
+    labels = [
+        1.0 if comparator.compare_population(population, i, j) <= 0 else 0.0
+        for i, j in pairs
+    ]
+    train_x = np.stack([np.concatenate([px[i], px[j]]) for i, j in pairs])
+    return train_x, np.asarray(labels)
 
 
 def _exp_ref(train_x, archive, population, comparator):
-    best = int(np.argmin(population.f[:, 0]))
-    f_ref, cv_ref = population.f[best], population.get_array("cv")[best]
-    cv_arc = archive.get_array("cv")
+    from saealib.surrogate.training_set import _combined_population
+
+    combined = _combined_population(archive, population)
+    order = comparator.sort_population(combined)
+    reference = next(int(row) for row in order if int(row) >= len(archive))
     labels = np.array(
         [
-            1.0
-            if comparator.compare(archive.f[i], cv_arc[i], f_ref, cv_ref) <= 0
-            else 0.0
+            1.0 if comparator.compare_population(combined, i, reference) <= 0 else 0.0
             for i in range(len(archive))
         ]
     )
@@ -941,7 +940,7 @@ def _check_data(name, data, archive, population, comparator, cx, ax, px, encoded
         labels = np.repeat(np.arange(2, -1, -1), n // 3)
         exp = (px[order], np.concatenate([labels, np.zeros(n - len(labels))]))
     elif name == "pairwise":
-        exp = _exp_pair(px, population.f, comparator, cv=population.get_array("cv"))
+        exp = _exp_pair(px, population, comparator)
     else:
         exp = _exp_ref(ax, archive, population, comparator)
     _arr(data.train_x, exp[0])

@@ -35,6 +35,13 @@ class _Archive:
         }
         if g is not None:
             self._arrays["g"] = np.asarray(g, dtype=float)
+        self._cache = {}
+
+    def get_cache(self, key):
+        return self._cache.get(key)
+
+    def set_cache(self, key, value):
+        self._cache[key] = value
 
     @property
     def schema(self):
@@ -189,13 +196,59 @@ def test_front_accepts_a_custom_criterion():
     )
     result = _result_from_observation(state)
 
+    from saealib.comparators import FeasibilityFirst
+
     _, relaxed = result.front(
-        ParetoComparator(direction=np.array([-1.0, -1.0]), eps_cv=0.5)
+        ParetoComparator(
+            direction=np.array([-1.0, -1.0]),
+            constraint_rule=FeasibilityFirst(eps_cv=0.5),
+        )
     )
     np.testing.assert_array_equal(relaxed, [[1, 9], [9, 1], [2, 2]])
 
     _, scalar = result.best(WeightedSumComparator(direction=np.array([-1.0, -1.0])))
     np.testing.assert_array_equal(scalar, [1, 9])
+
+
+def test_explicit_criterion_narrows_to_the_minimum_rule_tier():
+    from saealib.comparators import (
+        ConstraintRule,
+        FeasibilityFirst,
+        ParetoComparator,
+        SingleObjectiveComparator,
+    )
+
+    class IgnoreViolation(ConstraintRule):
+        def apply(self, population):
+            return np.zeros(len(population)), population.get_array("f")
+
+    state = _state([[1.0], [2.0]], [10.0, 0.0], [-1.0])
+    result = _result_from_observation(state)
+    # Default criterion still prefers the feasible row by constraints.
+    np.testing.assert_array_equal(result.best()[1], [2.0])
+    relaxed = SingleObjectiveComparator(
+        direction=-1.0, constraint_rule=IgnoreViolation()
+    )
+    np.testing.assert_array_equal(result.best(relaxed)[1], [1.0])
+    # FeasibilityFirst with a wide tolerance puts both rows in tier zero.
+    tolerant = SingleObjectiveComparator(
+        direction=-1.0, constraint_rule=FeasibilityFirst(eps_cv=20.0)
+    )
+    np.testing.assert_array_equal(result.best(tolerant)[1], [1.0])
+    strict = SingleObjectiveComparator(
+        direction=-1.0, constraint_rule=FeasibilityFirst(eps_cv=0.0)
+    )
+    np.testing.assert_array_equal(result.best(strict)[1], [2.0])
+
+    multi = _result_from_observation(
+        _state([[0.0, 0.0], [5.0, 5.0]], [1.0, 0.0], [-1.0, -1.0])
+    )
+    strict_front = ParetoComparator(
+        direction=np.array([-1.0, -1.0]),
+        constraint_rule=FeasibilityFirst(eps_cv=0.0),
+    )
+    _, front_f = multi.front(strict_front)
+    np.testing.assert_array_equal(front_f, [[5.0, 5.0]])
 
 
 def test_invalid_criterion_is_rejected():
@@ -255,6 +308,43 @@ def test_equality_tolerance_decides_feasibility_for_the_default_criterion():
         constraints=[constraint],
     )
     assert _result_from_observation(state).f[0] == 1
+
+
+@pytest.mark.parametrize("direction", [[-1], [-1, -1]])
+@pytest.mark.parametrize(
+    ("g", "feasible"),
+    [([1e-3, 2e-3], False), ([5e-5, 1e-3], True), ([1e-3, 5e-5], True)],
+)
+def test_feasible_tells_whether_the_returned_solutions_satisfy_the_constraints(
+    direction, g, feasible
+):
+    from saealib import EqualityConstraint
+
+    f = np.array([[1, 4], [2, 3]])[:, : len(direction)]
+    state = _state(
+        f,
+        [0.0, 0.0],
+        direction,
+        g=np.array(g)[:, None],
+        constraints=[EqualityConstraint(lambda x: 0.0, tolerance=1e-4)],
+    )
+    result = _result_from_observation(state)
+    assert result.feasible is feasible
+    assert result.x is not None
+
+
+def test_result_of_an_unconstrained_problem_is_feasible():
+    result = minimize(
+        lambda x: float(x[0]), dim=1, lb=[0], ub=[1], max_fe=8, verbose=False
+    )
+    assert result.feasible is True
+
+
+def test_feasible_stays_fixed_while_the_run_finds_a_feasible_solution():
+    state = _state([[1]], [0.5], [-1])
+    result = _result_from_observation(state)
+    state.archive._arrays["cv"][0] = 0.0
+    assert result.feasible is False
 
 
 def test_empty_archive_raises_validation_error():
@@ -347,3 +437,39 @@ def test_public_runtime_result_stays_stable_after_continuing(
 
     np.testing.assert_array_equal(held.x, x_before)
     np.testing.assert_array_equal(held.f, f_before)
+
+
+def test_best_honours_an_overridden_sort_population() -> None:
+    from saealib import (
+        DirectStrategy,
+        LHSInitializer,
+        Optimizer,
+        Problem,
+        SingleObjectiveComparator,
+        max_fe,
+    )
+
+    class Reversed(SingleObjectiveComparator):
+        def sort_population(self, population):
+            return super().sort_population(population)[::-1]
+
+    problem = Problem(
+        func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    with Optimizer(
+        problem,
+        strategy=DirectStrategy(),
+        initializer=LHSInitializer(10, 10),
+        termination=max_fe(20),
+    ).create_runtime(seed=0) as runtime:
+        runtime.run()
+        result = runtime.result()
+        archive_f = result.archive.get_array("f")
+        assert result.best(Reversed(-1.0))[1][0] == pytest.approx(
+            float(archive_f.max())
+        )

@@ -537,15 +537,23 @@ def _split_request(
     return _split_plan(plan, chunks)
 
 
-def _copy_values(optimization: Any, values: dict[str, Any]) -> None:
-    """Fill *values* with copies of the optimization's published collections."""
+def _copy_values(
+    optimization: Any,
+    values: dict[str, Any],
+    *,
+    overrides: dict[str, Any] | None = None,
+) -> None:
+    """Fill *values* with copies of the optimization's current collections."""
     from saealib.execution._driver import _copy_collection
 
     for slot in _SLOTS:
-        values[slot] = _copy_collection(getattr(optimization.published, slot))
+        base = None if overrides is None else overrides.get(slot)
+        if base is None:
+            base = getattr(optimization.published, slot)
+        values[slot] = _copy_collection(base)
 
 
-def _apply_arrival(values: dict[str, Any], arrival: Any) -> None:
+def _apply_arrival(values: dict[str, Any], arrival: Any, optimization: Any) -> None:
     """Write the confirmed rows of one arrival into the values copies.
 
     The next copies are built before any of the three references is rebound, so
@@ -553,12 +561,12 @@ def _apply_arrival(values: dict[str, Any], arrival: Any) -> None:
     """
     from saealib.execution._driver import (
         _apply_true_rows,
-        _arrival_rows,
+        _arrival_true_rows,
         _copy_collection,
     )
     from saealib.execution.driving import _intake
 
-    rows = _arrival_rows(arrival)
+    rows = _arrival_true_rows(arrival)
     if not len(rows[0]):
         return
     population = _copy_collection(values["population"])
@@ -668,6 +676,7 @@ def _issue_and_wait(
             problem=optimization.problem,
             hold=hold,
             adopt=adopt,
+            aggregate=getattr(optimization.root, "violation_aggregator", None),
         )
     except BaseException as error:
         ticket = getattr(error, "ticket", None)
@@ -786,10 +795,18 @@ def _evaluate_request(
         return _empty_outcome(optimization.problem, refused=True)
     runtime._commit.hold = hold
     if not values:
-        _copy_values(optimization, values)
+        commit = runtime._commit
+        prepared = (
+            None if commit is None else commit.prepared.get(optimization.position)
+        )
+        _copy_values(
+            optimization,
+            values,
+            overrides=None if prepared is None else prepared.collections,
+        )
 
     def apply(arrival: Any) -> None:
-        _apply_arrival(values, arrival)
+        _apply_arrival(values, arrival, optimization)
 
     metadata = {
         **request.metadata,
@@ -834,5 +851,5 @@ def _rebuild_values(optimization: Any, tickets: Iterable[Any]) -> dict[str, Any]
         for arrival in ticket.arrivals:
             if request_origin_kind(arrival) == ORIGIN_KIND_APPENDED_ROWS:
                 continue
-            _apply_arrival(values, arrival)
+            _apply_arrival(values, arrival, optimization)
     return values

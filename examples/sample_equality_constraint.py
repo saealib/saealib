@@ -21,7 +21,7 @@ def main():
     The constrained optimum lies at x1 = x2 = 0.5 with f = 0.5, the point on
     the line x1 + x2 = 1 closest to the origin. The equality constraint is
     expressed with EqualityConstraint, whose violation max(0, |h(x)| - tol)
-    is aggregated through the default StaticToleranceHandler.
+    is aggregated by the optimizer's default violation aggregator (the sum).
 
     The tolerance softens the equality into a feasible band
     |x1 + x2 - 1| <= tolerance; a non-trivial band is what makes the surface

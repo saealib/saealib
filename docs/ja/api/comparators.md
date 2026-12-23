@@ -13,6 +13,10 @@ related_layers: [layer3]
    :nosignatures:
 
    saealib.Comparator
+   saealib.ConstraintRule
+   saealib.FeasibilityFirst
+   saealib.Penalty
+   saealib.StochasticRanking
 ```
 
 ## 実装

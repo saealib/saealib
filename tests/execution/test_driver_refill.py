@@ -2466,11 +2466,29 @@ def test_a_promotion_plan_writes_its_combined_values_once() -> None:
             identifiers = np.asarray(collection.get_array("id")[: len(collection)])
             values = np.asarray(collection.get_array("f")[: len(collection)])
             cvs = np.asarray(collection.get_array("cv")[: len(collection)])
+            from saealib.execution._derivation import aggregate_violations
+
+            source_population = runtime.optimization.published.population
+            source_ids = list(source_population.get_array("id"))
+            source_x = np.asarray(source_population.get_array("x"), dtype=float)
+            combined_x = np.asarray(
+                [
+                    source_x[source_ids.index(int(cid))]
+                    for cid in combined.candidate_ids
+                ],
+                dtype=float,
+            )
+            expected_cv = aggregate_violations(
+                None,
+                runtime.optimization.problem.constraints,
+                combined.result.g,
+                combined_x,
+            )
             for candidate, row in positions.items():
                 found = np.flatnonzero(identifiers == candidate)
                 assert len(found) == 1
                 np.testing.assert_allclose(values[found[0]], combined.result.f[row])
-                np.testing.assert_allclose(cvs[found[0]], combined.result.cv[row])
+                np.testing.assert_allclose(cvs[found[0]], expected_cv[row])
         pareto = runtime.optimization.published.pareto_archive
         identifiers = np.asarray(pareto.get_array("id")[: len(pareto)])
         values = np.asarray(pareto.get_array("f")[: len(pareto)])

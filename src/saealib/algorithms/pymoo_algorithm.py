@@ -177,6 +177,7 @@ class PymooAlgorithm(Algorithm):
         infills = _ask_engine_infills(engine)
         self._infills = infills
         x = self.repair_candidate(np.asarray(infills.get("X"), dtype=float))
+        infills.set("X", x)
         candidates = population.empty_like(capacity=len(x))
         candidates.extend({"x": x, "pymoo_idx": np.arange(len(x), dtype=np.int64)})
         return candidates

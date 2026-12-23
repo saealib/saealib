@@ -770,3 +770,30 @@ class TestPymooConstraintRulesAndChannels:
         np.testing.assert_allclose(population.get_array("f"), [[1.0], [2.0]])
         np.testing.assert_allclose(population.get_array("g"), [[3.0], [4.0]])
         np.testing.assert_allclose(population.get_array("cv"), [5.0, 6.0])
+
+
+def test_repaired_candidates_survive_in_the_population_with_their_values() -> None:
+    from saealib import Repair
+
+    class HalfGrid(Repair):
+        def repair(self, x, *, constraints, lb, ub):
+            del constraints, lb, ub
+            return np.round(x * 2) / 2
+
+    def func(x: np.ndarray) -> float:
+        return float(np.sum((x - 2.3) ** 2))
+
+    result = minimize(
+        Problem(func, dim=2, n_obj=1, direction=np.array([-1.0]), lb=[0, 0], ub=[9, 9]),
+        algorithm=PymooAlgorithm(PymooGA(pop_size=N_POP)),
+        strategy=DirectStrategy(),
+        repair=HalfGrid(),
+        pop_size=N_POP,
+        max_fe=60,
+        seed=0,
+        verbose=False,
+    )
+    x = result.population.get_array("x")
+    f = result.population.get_array("f")[:, 0]
+    assert (x == np.round(x * 2) / 2).any(axis=1).all()
+    np.testing.assert_allclose([func(row) for row in x], f)

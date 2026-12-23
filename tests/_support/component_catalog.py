@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import inspect
+import random
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -289,7 +290,19 @@ def _weights(problem: Problem) -> np.ndarray:
 def _deap_strategy(dim: int) -> Any:
     from deap import cma
 
-    return cma.Strategy(np.zeros(dim, dtype=float), 0.5, mu=1, lambda_=2)
+    class DrawingStrategy(cma.Strategy):
+        """Draw from both global generators while generating and updating."""
+
+        def generate(self, ind_init: Any) -> Any:
+            self.sigma *= random.uniform(0.9, 1.1)
+            return super().generate(ind_init)
+
+        def update(self, population: Any) -> None:
+            super().update(population)
+            self.sigma *= random.uniform(0.9, 1.1)
+            self.sigma *= np.random.uniform(0.9, 1.1)  # noqa: NPY002
+
+    return DrawingStrategy(np.zeros(dim, dtype=float), 0.5, mu=1, lambda_=2)
 
 
 def _pymoo_engine(problem: Problem) -> Any:

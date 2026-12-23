@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import threading
 from collections import defaultdict
 from collections.abc import Callable
@@ -77,9 +78,10 @@ class Source(Algorithm):
 
     @scale.setter
     def scale(self, value: float) -> None:
+        # Write before checking, so that a refusal has something to undo.
+        self._scale = value
         if not value > 0:
             raise ValidationError("scale must be positive")
-        self._scale = value
 
     def ask(self, population, archive, *, n_offspring, comparator):
         del archive, comparator
@@ -111,8 +113,17 @@ class AppendingStrategy(OptimizationStrategy):
         self.script, self.guesses = script, guesses
         self.source = Source() if source is None else source
 
+    def _misuse_the_problem(self) -> None:
+        """Try an uncounted evaluation and a changed limit; neither may work."""
+        with contextlib.suppress(AttributeError):
+            self.problem.evaluate(np.zeros(2))
+        for limit in self.problem.constraints:
+            with contextlib.suppress(AttributeError):
+                limit.threshold = 2.0
+
     def propose(self, population, archive, *, progress, limit, comparator=None):
         del progress
+        self._misuse_the_problem()
         count = 2 if limit is None else min(2, limit)
         rows = self.source.ask(
             population,

@@ -763,6 +763,25 @@ class TestCORSDistance:
 # ===========================================================================
 # ProbabilityOfFeasibility Tests
 # ===========================================================================
+@pytest.mark.parametrize(
+    "acquisition",
+    (ProbabilityOfFeasibility(), ProductOfFeasibility()),
+    ids=("one", "all"),
+)
+def test_feasibility_probability_is_the_share_of_feasible_samples(acquisition) -> None:
+    constraints = [
+        InequalityConstraint(lambda x: float(x[0]), threshold=0.75),
+        EqualityConstraint(lambda x: float(x[1]), tolerance=0.5),
+    ]
+    mean, std = np.array([[0.5, 0.25], [1.0, -0.5]]), np.array([[0.5, 1.0], [2.0, 0.3]])
+    with _standalone(acquisition, _problem_with_constraints(constraints), seed=0):
+        found = acquisition.score(objective_prediction(value=mean, std=std), None)
+    samples = np.random.default_rng(0).normal(mean, std, (100_000, 2, 2))
+    used = 1 if isinstance(acquisition, ProbabilityOfFeasibility) else 2
+    held = [abs(samples[..., 1]) <= 0.5, samples[..., 0] <= 0.75][::-1][:used]
+    np.testing.assert_allclose(found, np.all(held, axis=0).mean(axis=0), atol=0.01)
+
+
 class TestProbabilityOfFeasibility:
     """Tests for ProbabilityOfFeasibility acquisition function."""
 

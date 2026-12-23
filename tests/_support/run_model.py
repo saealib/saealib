@@ -117,7 +117,7 @@ class RunModel:
         self.stop_error: type[Exception] = Exception
         self.failures: dict[str, list[BaseException | None]] = {
             "propose": [], "apply": [], "evaluate": [], "controller": [],
-            "generation": [], "commit": [], "end": [],
+            "request": [], "generation": [], "commit": [], "end": [],
         }  # fmt: skip
         self.follow_ups: dict[str, list[Any]] = {name: [] for name in self.failures}
         self.taken = 0
@@ -139,6 +139,17 @@ class RunModel:
             if failure is not None:
                 self.failed = True
                 raise failure
+
+    def _deliver(self, *places: str) -> None:
+        """Reach every place, then raise the first failure."""
+        failures: list[BaseException] = []
+        for place in places:
+            try:
+                self._reach(place)
+            except (Exception, KeyboardInterrupt) as error:
+                failures.append(error)
+        if failures:
+            raise failures[0]
 
     @property
     def refusal_waits(self) -> bool:
@@ -172,7 +183,7 @@ class RunModel:
         self.published_fe = self.fe
         if self.step:
             self.events.append(("generation", self.step))
-            self._reach("generation")
+            self._deliver("request", "generation")
         return "runtime_closed" if self.closed else StepStatus.ADVANCED
 
     def _retry_exceeds_budget(self) -> bool:

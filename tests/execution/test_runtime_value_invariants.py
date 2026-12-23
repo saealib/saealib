@@ -36,13 +36,17 @@ from saealib import (
     RepeatedEvaluation,
     SequentialSelection,
     SerialEvaluator,
+    SetParameter,
     SteadyStateStrategy,
     TrueOnlyFeedback,
     TruncationSelection,
+    ViolationAggregator,
     max_gen,
+    runtime_parameters,
 )
 from saealib.evaluators import EvaluationResult, JoblibEvaluator
 from saealib.feedback import IMPUTED, OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
+from saealib.space import VectorSpace
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
 
@@ -254,6 +258,58 @@ def test_warm_start_with_complete_stored_rows_matches_truth(
         termination=max_gen(generations),
     )
     assert verification.restricted == []
+
+
+@runtime_parameters("weight")
+class _WeightedSum(ViolationAggregator):
+    def __init__(self, weight: float) -> None:
+        self.weight = weight
+
+    def aggregate(self, violations, x, g):
+        return self.weight * np.sum(violations, axis=1)
+
+
+def test_a_changed_aggregator_derives_every_stored_violation_again(
+    checked_runtime,
+) -> None:
+    problem, recorder = recorded_problem(_problem(constrained=True))
+    optimizer = Optimizer(
+        problem,
+        initializer=LHSInitializer(6, 3),
+        strategy=DirectStrategy(algorithm=PSO()),
+        termination=max_gen(3),
+        violation_aggregator=_WeightedSum(1.0),
+    )
+    weight = [1.0]
+    with checked_runtime(
+        optimizer,
+        seed=0,
+        history_channels=("summary", "front"),
+        recorder=recorder,
+        aggregate=lambda violations, x, g: weight[0] * np.sum(violations, axis=1),
+    ) as runtime:
+        runtime.step()
+        runtime.step()
+        weight[0] = 3.0
+        runtime.request(SetParameter("violation_aggregator", "weight", 3.0))
+        runtime.run()
+        assert np.any(runtime.optimizer.observation.archive.get_array("cv") > 0)
+
+
+def test_a_problem_given_only_a_space_is_evaluated_inside_its_bounds(
+    checked_runtime,
+) -> None:
+    problem = Problem(
+        _sphere,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=VectorSpace(2, lb=[1.0, 1.0], ub=[2.0, 2.0]),
+    )
+    strategy = DirectStrategy(algorithm=PSO())
+    _, runtime = _run(checked_runtime, problem, strategy, termination=max_gen(5))
+    x = runtime.result().ctx.archive.get_array("x")
+    assert np.all((x >= 1.0) & (x <= 2.0))
 
 
 class _NoiseEvaluator(SerialEvaluator):

@@ -58,12 +58,26 @@ def check_lost_rows(checker, observation, pending_requests=0):
         )
 
 
+def _check_read_only(checker, history):
+    """Require that no array read from the history can be made writable."""
+    for channel in sorted(history.enabled):
+        for record in history.records(channel):
+            arrays = [v for v in record.values() if isinstance(v, np.ndarray)]
+            for array in [*arrays, *history.channel(channel).values()]:
+                try:
+                    array.setflags(write=True)
+                except ValueError:
+                    continue
+                checker.fail(f"history {channel}", -1, "array", "writable", "read-only")
+
+
 def check_history(checker, result, histories, snapshots):
     """Check best-so-far; before a feasible row, minimum cv then direction wins."""
     fail = checker.fail
     history = result.history or (histories[0].history if histories else None)
     if history is None:
         raise AssertionError("history summary is required to verify best-so-far")
+    _check_read_only(checker, history)
     if result.problem.n_obj != 1:
         checker.v.skip("history best: multiple objectives")
         return

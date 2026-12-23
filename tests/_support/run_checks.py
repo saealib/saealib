@@ -22,6 +22,7 @@ from saealib import (
     ConfigurationCommittedEvent,
     ConfigurationError,
     GenerationEndEvent,
+    PostEvaluationRequestEvent,
     RunEndEvent,
     RunStartEvent,
     ValidationError,
@@ -70,6 +71,7 @@ class CheckedRun(RunModel):
         self.snapshots: list[Published] = []
         self.recorder.watch(self.runtime)
         self.starts, self.sound = 0, True
+        self.heard: list[tuple[str, int]] = []
         callbacks = self.runtime.callbacks
         for kind, name in (
             (RunStartEvent, "start"),
@@ -78,6 +80,10 @@ class CheckedRun(RunModel):
             (RunEndEvent, "end"),
         ):
             callbacks.register(kind, lambda event, name=name: self._saw(name, event))
+            callbacks.register(kind, lambda event, name=name: self._heard(name, event))
+        callbacks.register(
+            PostEvaluationRequestEvent, lambda event: self.script.reach("request")
+        )
 
     def _saw(self, name: str, event: Any) -> None:
         number = event.version if name == "commit" else event.ctx.step
@@ -89,6 +95,12 @@ class CheckedRun(RunModel):
             calls = len(self.recorder.objective_calls)
             self.snapshots.append(Published(event.ctx, calls))
         self.script.reach(name)
+
+    def _heard(self, name: str, event: Any) -> None:
+        """Record what arrives after the handler that may have failed."""
+        number = event.version if name == "commit" else event.ctx.step
+        if name != "start":
+            self.heard.append((name, int(number)))
 
     def fail(self, place: str, *failures: BaseException | None) -> None:
         """Make the next calls of ``place`` fail, both in the run and the model."""
@@ -218,6 +230,8 @@ class CheckedRun(RunModel):
             return
         assert self.starts == (self.step >= 0 or self.finished)
         same("events", self.script.events, self.events)
+        if not self.closed:
+            same("events after a failed handler", self.heard, self.events)
         same("consultations", self.script.consulted, self.consulted)
         same("finished", state.finish_reason is not None, self.finished)
         same("step and gen", (state.step, state.gen), (done, done))
@@ -263,7 +277,12 @@ class CheckedRun(RunModel):
     def _check_empty_result(self) -> None:
         try:
             self.runtime.result()
-        except ValidationError:
+        except ValidationError as error:
+            lost = [e for e in self.recorder.failures if isinstance(e, Exception)]
+            if self.on_failure == "skip" and self.step >= 0:
+                cause = error.__cause__
+                missing = type(cause) is type(lost[0]) is ValueError
+                assert cause is lost[0] or missing, (cause, lost[0])
             return
         raise AssertionError("an empty archive produced a result")
 

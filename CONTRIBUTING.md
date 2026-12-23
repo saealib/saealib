@@ -84,6 +84,14 @@ To run it in parallel, pass `-n 4`:
 uv run pytest -n 4
 ```
 
+While making small edits, you can run only the tests affected by them (Python 3.11 or later):
+
+```bash
+uv run pytest -n 4 --testmon --testmon-forceselect
+```
+
+The first run executes every test to build `.testmondata`; later runs update it. `--testmon-forceselect` is required because the default options contain `-m`. Changes to widely used code can take longer than the full suite, and tests that check code in a subprocess or by its signature can be missed, so always finish with a full run.
+
 Mark expensive cases with `slow`, sequences of interacting operations with `stateful`, and opt-in extended searches with `deep`. The default run excludes `deep`; run those searches explicitly with:
 
 ```bash

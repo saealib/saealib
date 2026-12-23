@@ -21,7 +21,13 @@ from saealib.execution.preparation._common import (
 __all__ = ["_component_checks"]
 
 # A root termination may be any callable, so it is not required to carry a role.
-_ROOT_SLOTS = ("strategy", "initializer", "comparator", "repair")
+_ROOT_SLOTS = (
+    "strategy",
+    "initializer",
+    "comparator",
+    "repair",
+    "violation_aggregator",
+)
 _STRATEGY_SLOTS = (
     "algorithm",
     "evaluation_planner",
@@ -34,6 +40,7 @@ _SLOT_ROLES = {
     "initializer": "initialization",
     "comparator": "comparator",
     "repair": "repair",
+    "violation_aggregator": "violation_aggregator",
     "algorithm": "algorithm",
     "evaluation_planner": "evaluation_planner",
     "feedback_builder": "feedback",
@@ -337,42 +344,6 @@ def _evaluator_diagnostics(evaluator: object | None) -> tuple[Diagnostic, ...]:
     return ()
 
 
-def _overrides_generation_end(handler: object) -> bool:
-    declaring = [
-        base for base in type(handler).__mro__ if "on_generation_end" in vars(base)
-    ]
-    return len(declaring) > 1
-
-
-def _constraint_handler_diagnostics(problem: object) -> tuple[Diagnostic, ...]:
-    handler, error = _read_declaration(problem, "handler")
-    if (
-        error is not None
-        or handler is _MISSING
-        or handler is None
-        or not _overrides_generation_end(handler)
-    ):
-        return ()
-    return (
-        Diagnostic(
-            severity=Severity.WARNING,
-            code="constraint_handler_threshold_moves",
-            message=(
-                f"{type(handler).__name__} overrides on_generation_end, so its "
-                "feasibility threshold moves during a run; the search-side "
-                "relaxation is the comparator rule's eps_cv, written by "
-                "EpsilonSchedule at the commit point, and does not follow it."
-            ),
-            path=ContractPath(components=("optimizer", "problem")),
-            resolutions=(
-                "Register EpsilonSchedule with Runtime.add_controller() to "
-                "schedule the relaxation.",
-                "Move the violation aggregation to Problem(cv_aggregator=...).",
-            ),
-        ),
-    )
-
-
 def _pymoo_constraint_rule_diagnostics(
     part: _OptimizationPart,
 ) -> tuple[Diagnostic, ...]:
@@ -464,5 +435,4 @@ def _problem_component_checks(
         *_pymoo_constraint_rule_diagnostics(part),
         *_acquisition_diagnostics(part, problem),
         *_repair_diagnostics(part, problem),
-        *_constraint_handler_diagnostics(problem),
     )

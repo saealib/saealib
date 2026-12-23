@@ -524,13 +524,15 @@ def test_engine_seed_comes_from_position_stream_and_global_state_restores() -> N
         assert random.getstate() == python_before
 
 
-def test_driven_ask_repairs_candidates_and_told_individuals(
-    monkeypatch: Any,
-) -> None:
+def test_driven_ask_repairs_candidates_and_told_individuals() -> None:
+    from saealib.repair import Repair
+
+    class AddOne(Repair):
+        def repair(self, x, *, constraints, lb, ub):
+            del constraints, lb, ub
+            return np.asarray(x, dtype=float) + 1.0
+
     problem = _problem()
-    monkeypatch.setattr(
-        problem, "repair", lambda values: np.asarray(values, dtype=float) + 1.0
-    )
     strategy = _RecordingCma([10.0, 10.0], 1.0, lambda_=4)
     algorithm = DeapGenerateUpdateAlgorithm(strategy)
     with _runtime(
@@ -540,6 +542,7 @@ def test_driven_ask_repairs_candidates_and_told_individuals(
         initializer=FixedRows(_X[:4].tolist()),
         termination=max_gen(1),
         seed=5,
+        repair=AddOne(),
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
@@ -548,7 +551,7 @@ def test_driven_ask_repairs_candidates_and_told_individuals(
         assert isinstance(working, _RecordingCma)
         raw = np.asarray(working.generated[-1], dtype=float)
         assert np.any((raw < -5.0) | (raw > 5.0))
-        repaired = np.clip(raw, -5.0, 5.0) + 1.0
+        repaired = np.clip(raw + 1.0, -5.0, 5.0)
         np.testing.assert_array_equal(observation.population.get_array("x"), repaired)
         _assert_told_matches(observation.population, working, problem)
 

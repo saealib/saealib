@@ -70,8 +70,8 @@ class PymooProblem(Problem):
         built from the pymoo problem's ``H`` (equality constraint) output.
         Default: 1e-4, the equality tolerance pymoo uses.
     **problem_kwargs
-        Forwarded to :class:`~saealib.problem.problem.Problem` (e.g.
-        ``comparator``, ``handler``, ``eps_cv``, ``eps_obj``).
+        Forwarded to :class:`~saealib.problem.problem.Problem` (for example
+        ``source`` or ``hard_max_fe``).
 
     Raises
     ------

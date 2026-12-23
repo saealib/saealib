@@ -151,28 +151,6 @@ def test_branch_explicit_comparator_copy_keeps_written_values() -> None:
         runtime.close()
 
 
-def test_branch_copy_keeps_eps_cv_written_back_to_its_construction_value() -> None:
-    outer = _problem(2)
-    outer.eps_cv = 0.1
-    branch_problem = _problem(2, direction=1.0)
-    branch_problem.eps_cv = 0.8
-    runtime, caller = _branching_runtime(_template(1, 1), outer, branch_problem)
-    try:
-        assert runtime.step() is StepStatus.ADVANCED
-        template = caller.inner
-        assert template.comparator.constraint_rule.eps_cv == 0.1
-        position = runtime.tree.position_of(template.comparator.constraint_rule)
-        runtime.request(SetParameter(position, "eps_cv", 0.3))
-        runtime.request(SetParameter(position, "eps_cv", 0.1))
-        assert runtime.step() is StepStatus.ADVANCED
-        assert template.comparator.constraint_rule.eps_cv == 0.1
-        child = caller.children[0]
-        assert child.comparator.direction.tolist() == [1.0]
-        assert child.comparator.constraint_rule.eps_cv == 0.1
-    finally:
-        runtime.close()
-
-
 def test_a_nested_template_branch_rechooses_each_default_comparator() -> None:
     inner = _template(1, 1)
 

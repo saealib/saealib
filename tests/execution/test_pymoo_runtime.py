@@ -508,13 +508,12 @@ def test_constrained_pymoo_engine_receives_receiver_cv_for_threshold_and_toleran
         for collection in (obs.population, obs.archive):
             x = np.asarray(collection.get_array("x"), dtype=float)
             expected_g = np.asarray(
-                [problem.evaluate_constraints(row)[0] for row in x], dtype=float
+                [problem.evaluate_constraints(row) for row in x], dtype=float
             )
+            from saealib.execution._derivation import aggregate_violations
+
             expected_cv = np.asarray(
-                [
-                    sum_violation(problem.constraints, row, row_g)
-                    for row, row_g in zip(x, expected_g, strict=True)
-                ],
+                aggregate_violations(None, problem.constraints, expected_g, x),
                 dtype=float,
             )
             np.testing.assert_allclose(
@@ -568,13 +567,12 @@ def test_builtin_pymoo_constrained_run_round_trips_g_and_cv() -> None:
             g = np.asarray(collection.get_array("g"), dtype=float)
             cv = np.asarray(collection.get_array("cv"), dtype=float)
             expected_g = np.asarray(
-                [problem.evaluate_constraints(row)[0] for row in x], dtype=float
+                [problem.evaluate_constraints(row) for row in x], dtype=float
             )
+            from saealib.execution._derivation import aggregate_violations
+
             expected_cv = np.asarray(
-                [
-                    sum_violation(problem.constraints, row, row_g)
-                    for row, row_g in zip(x, expected_g, strict=True)
-                ],
+                aggregate_violations(None, problem.constraints, expected_g, x),
                 dtype=float,
             )
             np.testing.assert_allclose(g, expected_g, rtol=1e-12, atol=1e-12)
@@ -1707,13 +1705,12 @@ def test_penalty_run_mirrors_raw_values_not_penalized_channels() -> None:
             cv = np.asarray(collection.get_array("cv"), dtype=float)
             expected_f = np.asarray([problem.func(row) for row in x]).reshape(-1, 1)
             expected_g = np.asarray(
-                [problem.evaluate_constraints(row)[0] for row in x], dtype=float
+                [problem.evaluate_constraints(row) for row in x], dtype=float
             )
+            from saealib.execution._derivation import aggregate_violations
+
             expected_cv = np.asarray(
-                [
-                    sum_violation(problem.constraints, row, row_g)
-                    for row, row_g in zip(x, expected_g, strict=True)
-                ],
+                aggregate_violations(None, problem.constraints, expected_g, x),
                 dtype=float,
             )
             np.testing.assert_allclose(f, expected_f, rtol=1e-12, atol=1e-12)

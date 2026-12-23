@@ -46,7 +46,6 @@ def _problem(dim: int = 3) -> Problem:
         direction=np.array([-1.0]),
         lb=np.full(dim, -5.0).tolist(),
         ub=np.full(dim, 5.0).tolist(),
-        comparator=SingleObjectiveComparator(direction=-1.0),
     )
 
 

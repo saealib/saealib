@@ -334,6 +334,19 @@ def _create_branch(
         if rows is not None:
             target = branch_tables.optimization.published.population
             _check_start_rows(rows, target.schema, template_position)
+            if (
+                "g" in rows.schema
+                and "cv" in rows.schema
+                and rows.get_array("g").shape[1]
+            ):
+                from saealib.execution._derivation import collection_x
+
+                rows.update_array(
+                    "cv",
+                    branch_tables.optimization.aggregate_cv(
+                        rows.get_array("g"), collection_x(rows)
+                    ),
+                )
             target._extend_internal(rows, preserve_ids=True)
         for part in _driver._optimization_parts(tree).values():
             branch_tables._register_problem(part.root, problems[part.root])

@@ -30,7 +30,6 @@ from saealib.execution.preparation import (
     validate_preparation,
 )
 from saealib.initializers import RandomInitializer as DrivenRandom
-from saealib.problem.constraint import ConstraintHandler, StaticToleranceHandler
 from saealib.strategies import OptimizationStrategy
 from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate.manager import product_combine
@@ -94,14 +93,6 @@ class _BadWeightsComparator(SingleObjectiveComparator):
         self.weights = np.array([-1.0, -1.0])
 
 
-class _MovingHandler(ConstraintHandler):
-    def compute_cv(self, constraints, x, g):
-        return 0.0
-
-    def on_generation_end(self, gen, population) -> None:
-        return None
-
-
 def _strategy(kind: str, problem: Problem) -> Any:
     if kind == "direct":
         return DirectStrategy(n_offspring=3, algorithm=_ga(problem))
@@ -141,18 +132,6 @@ def _two_objective_problem() -> Problem:
         direction=np.array([-1.0, -1.0]),
         lb=[-5.0, -5.0],
         ub=[5.0, 5.0],
-    )
-
-
-def _handler_problem(handler: ConstraintHandler) -> Problem:
-    return Problem(
-        func=lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[-5.0, -5.0],
-        ub=[5.0, 5.0],
-        handler=handler,
     )
 
 
@@ -486,26 +465,3 @@ def test_reference_points_dimension_mismatch_is_reported() -> None:
         NSGA3Comparator(reference_points=np.full((4, 2), 0.5)),
     )
     _assert_valid(valid_root, problem, "reference_points_dimension_mismatch")
-
-
-def test_constraint_handler_threshold_moves_is_a_warning() -> None:
-    problem = _handler_problem(_MovingHandler())
-    root = _root(_strategy("direct", problem))
-
-    diagnostics = _diagnostics_for(root, problem, "constraint_handler_threshold_moves")
-    assert len(diagnostics) == 1
-    diagnostic = diagnostics[0]
-    assert diagnostic.severity is Severity.WARNING
-    assert diagnostic.path == ContractPath(components=("optimizer", "problem"))
-    assert "_MovingHandler overrides on_generation_end" in diagnostic.message
-    assert "eps_cv" in diagnostic.message
-    assert "EpsilonSchedule" in diagnostic.message
-    assert any("Runtime.add_controller()" in text for text in diagnostic.resolutions)
-    assert any("cv_aggregator" in text for text in diagnostic.resolutions)
-    assert all(
-        "Optimizer.add_controller" not in text for text in diagnostic.resolutions
-    )
-    assert validate_preparation(root, problem) == []
-    valid_problem = _handler_problem(StaticToleranceHandler())
-    valid_root = _root(_strategy("direct", valid_problem))
-    _assert_valid(valid_root, valid_problem, "constraint_handler_threshold_moves")

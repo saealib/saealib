@@ -189,7 +189,6 @@ class DirectStrategy(OptimizationStrategy):
             evaluation = EvaluationResult(
                 candidates.get_array("f")[rows],
                 candidates.get_array("g")[rows],
-                candidates.get_array("cv")[rows],
                 candidate_ids=ids[rows],
             )
         feedback = self.feedback_builder.build(
@@ -200,6 +199,7 @@ class DirectStrategy(OptimizationStrategy):
             population=population,
             comparator=comparator,
         )
+        feedback = _with_candidate_cv(feedback, candidates)
         if not len(feedback.candidate_ids):
             return
         offspring = _offspring_for_feedback(candidates, ids, rows, feedback)
@@ -301,6 +301,30 @@ def _allows_refill(algorithm: Any) -> bool:
     """Return whether ``algorithm`` can run while an earlier ask is in flight."""
     return not _requires_full_population(algorithm) and bool(
         getattr(algorithm, "_allows_concurrent_asks", True)
+    )
+
+
+def _with_candidate_cv(feedback: Any, candidates: Any) -> Any:
+    """Fill missing feedback cv from the delivered candidates' derived cv."""
+    if feedback.cv is not None or "cv" not in candidates.schema:
+        return feedback
+    ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
+    values = np.asarray(candidates.get_array("cv"), dtype=np.float64)
+    lookup = {int(value): float(values[row]) for row, value in enumerate(ids)}
+    cv = np.asarray(
+        [lookup.get(int(value), 0.0) for value in feedback.candidate_ids],
+        dtype=np.float64,
+    )
+    from saealib.feedback import FeedbackResult
+
+    return FeedbackResult(
+        feedback.candidate_ids,
+        feedback.f,
+        feedback.g,
+        cv,
+        feedback.evaluated_mask,
+        feedback.source,
+        feedback.artifacts,
     )
 
 

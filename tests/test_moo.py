@@ -973,7 +973,18 @@ class TestComparatorRuleBase:
 # Problem Comparator Auto-selection Tests
 # ===========================================================================
 class TestProblemComparatorAutoSelection:
-    """Tests for Problem's automatic comparator selection."""
+    """Tests for the default comparator selected from the problem's objectives."""
+
+    def _runtime(self, problem, comparator=None):
+        from saealib import Optimizer, RandomInitializer, max_gen
+
+        root = Optimizer(
+            problem,
+            initializer=RandomInitializer(1, 1),
+            termination=max_gen(1),
+            comparator=comparator,
+        )
+        return root.create_runtime(seed=1)
 
     def test_single_objective_uses_single_objective_comparator(self) -> None:
         p = Problem(
@@ -984,7 +995,8 @@ class TestProblemComparatorAutoSelection:
             lb=[-5.0, -5.0],
             ub=[5.0, 5.0],
         )
-        assert isinstance(p.comparator, SingleObjectiveComparator)
+        with self._runtime(p) as runtime:
+            assert isinstance(runtime.optimizer.comparator, SingleObjectiveComparator)
 
     def test_multi_objective_uses_pareto_comparator(self) -> None:
         p = Problem(
@@ -995,7 +1007,8 @@ class TestProblemComparatorAutoSelection:
             lb=[-5.0, -5.0],
             ub=[5.0, 5.0],
         )
-        assert isinstance(p.comparator, NSGA2Comparator)
+        with self._runtime(p) as runtime:
+            assert isinstance(runtime.optimizer.comparator, NSGA2Comparator)
 
     def test_custom_comparator_overrides_auto_selection(self) -> None:
         custom = WeightedSumComparator(direction=np.array([-1.0, -1.0]))
@@ -1006,9 +1019,10 @@ class TestProblemComparatorAutoSelection:
             direction=np.array([-1.0, -1.0]),
             lb=[-5.0, -5.0],
             ub=[5.0, 5.0],
-            comparator=custom,
         )
-        assert p.comparator is custom
+        with self._runtime(p, custom) as runtime:
+            assert isinstance(runtime.optimizer.comparator, WeightedSumComparator)
+            assert runtime.optimizer.comparator is not custom
 
     def test_custom_comparator_with_none_direction_gets_injected(self) -> None:
         """A comparator constructed with direction=None inherits Problem's direction."""
@@ -1021,12 +1035,11 @@ class TestProblemComparatorAutoSelection:
             direction=np.array([-1.0]),
             lb=[-5.0, -5.0],
             ub=[5.0, 5.0],
-            comparator=comp,
         )
-        assert p.comparator is comp
-        direction = p.comparator.direction
-        assert direction is not None
-        assert direction[0] == -1.0
+        with self._runtime(p, comp) as runtime:
+            direction = runtime.optimizer.comparator.direction
+            assert direction is not None
+            assert direction[0] == -1.0
 
     def test_problem_evaluate_returns_n_obj_values(self) -> None:
         p = Problem(

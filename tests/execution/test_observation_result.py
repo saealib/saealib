@@ -43,7 +43,6 @@ def _raw_violation_sum(constraints, x, g) -> float:
 def _problem(
     n_obj: int = 1,
     constraints: list | None = None,
-    cv_aggregator=None,
 ) -> Problem:
     return Problem(
         func=lambda x: np.sum(np.asarray(x, dtype=float) ** 2) * np.ones(n_obj),
@@ -53,7 +52,6 @@ def _problem(
         lb=[-1.0, -1.0],
         ub=[1.0, 1.0],
         constraints=[] if constraints is None else list(constraints),
-        cv_aggregator=cv_aggregator,
     )
 
 
@@ -145,7 +143,6 @@ def _single_objective_equality_tolerance():
     problem = _problem(
         1,
         constraints=[EqualityConstraint(lambda x: 0.0)],
-        cv_aggregator=_raw_violation_sum,
     )
     rows = {
         "x": np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
@@ -160,7 +157,6 @@ def _multi_objective_equality_tolerance():
     problem = _problem(
         2,
         constraints=[EqualityConstraint(lambda x: 0.0)],
-        cv_aggregator=_raw_violation_sum,
     )
     rows = {
         "x": np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),

@@ -10,7 +10,6 @@ import pytest
 from saealib import (
     AsyncEvaluator,
     DirectStrategy,
-    EpsilonConstraintHandler,
     EpsilonSchedule,
     GenerationBasedStrategy,
     InequalityConstraint,
@@ -67,7 +66,6 @@ def _problem(*, constrained: bool = True, schedule: Any = _SCHEDULE) -> Problem:
         lb=[-5.0, -5.0],
         ub=[5.0, 5.0],
         constraints=constraints,
-        handler=EpsilonConstraintHandler(schedule) if constrained else None,
     )
 
 

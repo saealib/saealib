@@ -52,7 +52,6 @@ __all__ = [
     "ConfigurationChange",
     "ConfigurationCommittedEvent",
     "ConfigurationError",
-    "ConstraintHandler",
     "ConstraintObjectiveSet",
     "ConstraintRule",
     "ContinuousVariable",
@@ -73,7 +72,6 @@ __all__ = [
     "Dominator",
     "DuplicateElimination",
     "EHVIAcquisition",
-    "EpsilonConstraintHandler",
     "EpsilonDominanceComparator",
     "EpsilonDominator",
     "EpsilonSchedule",
@@ -115,7 +113,6 @@ __all__ = [
     "GenomeInitializer",
     "GlobalSurrogateManager",
     "GradientRepair",
-    "GradientRepairHandler",
     "HeldOutAccuracyEvaluator",
     "HypervolumeComparator",
     "Individual",
@@ -240,7 +237,6 @@ __all__ = [
     "SpearmanCorrelation",
     "StagedColumns",
     "StagnationController",
-    "StaticToleranceHandler",
     "SteadyStateStrategy",
     "StochasticRanking",
     "StrategySwitcher",
@@ -270,6 +266,7 @@ __all__ = [
     "TruncationSelection",
     "ValidationError",
     "Variable",
+    "ViolationAggregator",
     "WeightedSumComparator",
     "WeightedSumDecomposition",
     "WinRateAcquisition",
@@ -1011,16 +1008,7 @@ from saealib.population import (
     PopulationAttribute as PopulationAttribute,
 )
 from saealib.problem import (
-    ConstraintHandler as ConstraintHandler,
-)
-from saealib.problem import (
-    EpsilonConstraintHandler as EpsilonConstraintHandler,
-)
-from saealib.problem import (
     EqualityConstraint as EqualityConstraint,
-)
-from saealib.problem import (
-    GradientRepairHandler as GradientRepairHandler,
 )
 from saealib.problem import (
     InequalityConstraint as InequalityConstraint,
@@ -1032,10 +1020,10 @@ from saealib.problem import (
     ProblemView as ProblemView,
 )
 from saealib.problem import (
-    PymooProblem as PymooProblem,
+    ViolationAggregator as ViolationAggregator,
 )
 from saealib.problem import (
-    StaticToleranceHandler as StaticToleranceHandler,
+    PymooProblem as PymooProblem,
 )
 from saealib.problem import (
     exponential_epsilon_schedule as exponential_epsilon_schedule,

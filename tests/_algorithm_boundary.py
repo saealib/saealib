@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from saealib.comparators import FeasibilityFirst, default_comparator
+from saealib.comparators import default_comparator
 from saealib.execution._component_streams import _standalone
 
 
@@ -44,10 +44,6 @@ class StandaloneState:
             else default_comparator(
                 problem.n_obj,
                 getattr(problem, "direction", None),
-                eps_obj=float(getattr(problem, "eps_obj", 1e-6)),
-                constraint_rule=FeasibilityFirst(
-                    eps_cv=float(getattr(problem, "eps_cv", 0.0))
-                ),
             )
         )
         self.offspring = offspring

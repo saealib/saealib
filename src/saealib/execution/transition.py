@@ -545,7 +545,9 @@ def _copy_values(optimization: Any, values: dict[str, Any]) -> None:
         values[slot] = _copy_collection(getattr(optimization.published, slot))
 
 
-def _apply_arrival(values: dict[str, Any], arrival: Any) -> None:
+def _apply_arrival(
+    values: dict[str, Any], arrival: Any, optimization: Any
+) -> None:
     """Write the confirmed rows of one arrival into the values copies.
 
     The next copies are built before any of the three references is rebound, so
@@ -564,6 +566,12 @@ def _apply_arrival(values: dict[str, Any], arrival: Any) -> None:
     population = _copy_collection(values["population"])
     archive = _copy_collection(values["archive"])
     pareto_archive = _copy_collection(values["pareto_archive"])
+    from saealib.execution._derivation import collection_x
+
+    row_indices = rows_for(population, rows[0])
+    x = collection_x(population, row_indices)
+    cv = np.asarray(optimization.aggregate_cv(rows[2], x), dtype=np.float64)
+    rows = (rows[0], rows[1], rows[2], cv)
     _apply_true_rows(population, rows)
     _intake(
         population,
@@ -668,6 +676,7 @@ def _issue_and_wait(
             problem=optimization.problem,
             hold=hold,
             adopt=adopt,
+            aggregate=getattr(optimization.root, "violation_aggregator", None),
         )
     except BaseException as error:
         ticket = getattr(error, "ticket", None)
@@ -789,7 +798,7 @@ def _evaluate_request(
         _copy_values(optimization, values)
 
     def apply(arrival: Any) -> None:
-        _apply_arrival(values, arrival)
+        _apply_arrival(values, arrival, optimization)
 
     metadata = {
         **request.metadata,
@@ -834,5 +843,5 @@ def _rebuild_values(optimization: Any, tickets: Iterable[Any]) -> dict[str, Any]
         for arrival in ticket.arrivals:
             if request_origin_kind(arrival) == ORIGIN_KIND_APPENDED_ROWS:
                 continue
-            _apply_arrival(values, arrival)
+            _apply_arrival(values, arrival, optimization)
     return values

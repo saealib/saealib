@@ -11,7 +11,8 @@ import numpy as np
 from test_driver import Strategy, _make
 
 from saealib.execution.driving import StepStatus
-from saealib.problem.constraint import GradientRepairHandler, InequalityConstraint
+from saealib.problem.constraint import InequalityConstraint
+from saealib.repair import GradientRepair
 from saealib.surrogate.per_objective import PerObjectiveSurrogate
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
@@ -36,18 +37,23 @@ BOUNDS = (np.full(2, -2.0), np.full(2, 2.0))
 CONSTRAINTS = [InequalityConstraint(lambda x: float(np.sum(x) - 0.5))]
 
 
-class SurrogateAndHandler(Strategy):
-    """A strategy that holds one surrogate and one handler as direct children."""
+class SurrogateAndRepair(Strategy):
+    """A strategy that holds one surrogate and one repair as direct children."""
 
     def __init__(self) -> None:
         super().__init__()
         self.model = RBFSurrogate(GaussianKernel())
-        self.handler = GradientRepairHandler()
+        self.repair_part = GradientRepair()
 
     def _propose(self, population, progress, limit):
         self.model.fit(X, Y)
         self.model.predict(TEST)
-        self.handler.repair(np.array([1.0, 1.0]), CONSTRAINTS, *BOUNDS)
+        self.repair_part.repair(
+            np.array([1.0, 1.0]),
+            constraints=CONSTRAINTS,
+            lb=BOUNDS[0],
+            ub=BOUNDS[1],
+        )
         return super()._propose(population, progress, limit)
 
 
@@ -88,8 +94,8 @@ def _records(runtime, role: str) -> list[tuple[str, str, str]]:
     ]
 
 
-def test_a_surrogate_and_a_handler_record_at_their_positions() -> None:
-    root = SurrogateAndHandler()
+def test_a_surrogate_and_a_repair_record_at_their_positions() -> None:
+    root = SurrogateAndRepair()
     runtime = _make(root, trace=True)
     events: list[tuple[str, str, str]] = []
     runtime.hooks.subscribe(
@@ -99,13 +105,13 @@ def test_a_surrogate_and_a_handler_record_at_their_positions() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         model_position = runtime.tree.position_of(root.model)
-        handler_position = runtime.tree.position_of(root.handler)
+        repair_position = runtime.tree.position_of(root.repair_part)
         assert _records(runtime, "surrogate") == [
             (str(model_position), "fit", "ok"),
             (str(model_position), "predict", "ok"),
         ]
-        assert _records(runtime, "constraint_handler") == [
-            (str(handler_position), "repair", "ok"),
+        assert _records(runtime, "repair") == [
+            (str(repair_position), "repair", "ok"),
         ]
         assert [item for item in events if item[2] == "before"] == [
             (str(model_position), "fit", "before"),

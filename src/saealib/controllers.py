@@ -148,7 +148,7 @@ class EpsilonSchedule(Controller):
 
     This controller moves the search-side relaxation of the comparator's
     constraint rule only; the rule must declare ``eps_cv``.  The problem's
-    constraint handler and the Pareto archive keep their own thresholds.
+    constraint definitions and the Pareto archive keep their own thresholds.
     """
 
     def __init__(self, schedule: Callable[[int], float]) -> None:

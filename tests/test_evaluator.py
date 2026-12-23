@@ -96,7 +96,7 @@ class TestSerialEvaluator:
         assert isinstance(result, EvaluationResult)
         assert result.f.shape == (2, 1)
         assert result.g.shape == (2, 1)
-        assert result.cv.shape == (2,)
+        assert not hasattr(result, "cv")
 
     def test_values_match_per_candidate(self):
         p = _sphere_problem(constraints=[InequalityConstraint(lambda x: x[0] - 1.0)])
@@ -104,22 +104,20 @@ class TestSerialEvaluator:
         result = SerialEvaluator().evaluate_batch(x, p)
         for i, xi in enumerate(x):
             assert result.f[i] == pytest.approx(p.evaluate(xi))
-            g_i, cv_i = p.evaluate_constraints(xi)
+            g_i = p.evaluate_constraints(xi)
             assert result.g[i] == pytest.approx(g_i)
-            assert result.cv[i] == pytest.approx(cv_i)
 
-    def test_cv_aggregation(self):
+    def test_raw_constraint_values(self):
         p = _sphere_problem(constraints=[InequalityConstraint(lambda x: x[0] - 1.0)])
         x = np.array([[0.0, 0.0], [2.0, 0.0]])
         result = SerialEvaluator().evaluate_batch(x, p)
-        assert result.cv == pytest.approx([0.0, 1.0])
+        np.testing.assert_allclose(result.g, [[-1.0], [1.0]])
 
     def test_no_constraints(self):
         p = _sphere_problem()
         x = np.array([[0.0, 0.0], [2.0, 0.0]])
         result = SerialEvaluator().evaluate_batch(x, p)
         assert result.g.shape == (2, 0)
-        assert np.all(result.cv == 0.0)
 
     def test_single_row_input(self):
         p = _sphere_problem()
@@ -131,40 +129,35 @@ class TestSerialEvaluator:
 class TestEvaluatorBoundaryValidation:
     def test_evaluation_result_rejects_misaligned_optional_channels(self):
         with pytest.raises(ValidationError, match="channel lengths"):
-            EvaluationResult(np.ones((2, 1)), np.ones((1, 0)), np.zeros(2))
+            EvaluationResult(np.ones((2, 1)), np.ones((1, 0)))
         with pytest.raises(ValidationError, match="candidate_ids length"):
             EvaluationResult(
                 np.ones((2, 1)),
                 np.ones((2, 0)),
-                np.zeros(2),
                 candidate_ids=np.array([1], dtype=np.int64),
             )
         with pytest.raises(ValidationError, match="candidate_ids must be unique"):
             EvaluationResult(
                 np.ones((2, 1)),
                 np.ones((2, 0)),
-                np.zeros(2),
                 candidate_ids=np.array([1, 1], dtype=np.int64),
             )
         with pytest.raises(ValidationError, match="cost length"):
             EvaluationResult(
                 np.ones((2, 1)),
                 np.ones((2, 0)),
-                np.zeros(2),
                 cost=np.ones(1),
             )
         with pytest.raises(ValidationError, match="noise must have"):
             EvaluationResult(
                 np.ones((2, 1)),
                 np.ones((2, 0)),
-                np.zeros(2),
                 noise=np.ones((2, 2)),
             )
         with pytest.raises(ValidationError, match="outputs"):
             EvaluationResult(
                 np.ones((2, 1)),
                 np.ones((2, 0)),
-                np.zeros(2),
                 outputs={"bad": np.ones((1, 1), dtype=np.float64)},
             )
 
@@ -200,7 +193,7 @@ class TestEvaluatorBoundaryValidation:
                 request.request_id,
                 EvaluationStatus.COMPLETED,
                 np.array([1], dtype=np.int64),
-                EvaluationResult(np.ones((1, 1)), np.ones((1, 0)), np.zeros(1)),
+                EvaluationResult(np.ones((1, 1)), np.ones((1, 0))),
             )
         with pytest.raises(ValidationError, match="original_candidate_ids"):
             PendingEvaluation(
@@ -244,7 +237,6 @@ class TestSerialEvaluatorBatchHook:
         fallback = SerialEvaluator().evaluate_batch(x, _sphere_problem())
         np.testing.assert_allclose(hooked.f, fallback.f)
         np.testing.assert_allclose(hooked.g, fallback.g)
-        np.testing.assert_allclose(hooked.cv, fallback.cv)
 
     def test_values_match_row_loop_fallback_with_constraints(self):
         x = np.array([[0.0, 0.0], [2.0, 0.0], [-3.0, 1.0]])
@@ -259,14 +251,12 @@ class TestSerialEvaluatorBatchHook:
         )
         np.testing.assert_allclose(hooked.f, fallback.f)
         np.testing.assert_allclose(hooked.g, fallback.g)
-        np.testing.assert_allclose(hooked.cv, fallback.cv)
 
     def test_empty_batch_no_constraints(self):
         p = _CountedBatchSphereProblem()
         result = SerialEvaluator().evaluate_batch(np.empty((0, 2)), p)
         assert result.f.shape == (0, 1)
         assert result.g.shape == (0, 0)
-        assert result.cv.shape == (0,)
 
     def test_empty_batch_with_constraints(self):
         p = _CountedBatchSphereProblem(
@@ -275,7 +265,6 @@ class TestSerialEvaluatorBatchHook:
         result = SerialEvaluator().evaluate_batch(np.empty((0, 2)), p)
         assert result.f.shape == (0, 1)
         assert result.g.shape == (0, 1)
-        assert result.cv.shape == (0,)
 
 
 joblib = pytest.importorskip("joblib", reason="joblib not installed")
@@ -316,7 +305,6 @@ class TestJoblibEvaluator:
         parallel = JoblibEvaluator(n_jobs=2, backend="loky").evaluate_batch(x, p)
         assert parallel.f == pytest.approx(serial.f)
         assert parallel.g == pytest.approx(serial.g)
-        assert parallel.cv == pytest.approx(serial.cv)
 
     def test_no_constraints_shape(self):
         p = _sphere_problem()
@@ -324,8 +312,6 @@ class TestJoblibEvaluator:
         result = JoblibEvaluator(n_jobs=2, backend="loky").evaluate_batch(x, p)
         assert result.f.shape == (2, 1)
         assert result.g.shape == (2, 0)
-        assert result.cv.shape == (2,)
-        assert np.all(result.cv == 0.0)
 
     def test_threading_backend(self):
         p = _sphere_problem()

@@ -377,7 +377,7 @@ class DifferentialEvaluator(PollEvaluator):
                 valid_ids=tuple(int(v) for v in valid) if result is not None else (),
                 f=() if result is None else tuple(tuple(row) for row in result.f),
                 g=() if result is None else tuple(tuple(row) for row in result.g),
-                cv=() if result is None else tuple(float(v) for v in result.cv),
+                cv=(),
                 status=status,
             )
         )
@@ -625,7 +625,6 @@ def _as_update(arrival: Produced) -> EvaluationUpdate:
         result = EvaluationResult(
             np.asarray(arrival.f, dtype=np.float64),
             np.asarray(arrival.g, dtype=np.float64),
-            np.asarray(arrival.cv, dtype=np.float64),
             candidate_ids=ids,
         )
     return EvaluationUpdate(

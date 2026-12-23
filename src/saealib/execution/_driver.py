@@ -545,6 +545,11 @@ def _take_from_component(component: Any, result: Any) -> None:
     selected = [row for row, identifier in enumerate(ids) if identifier not in existing]
     if selected:
         rows = archive.extract(np.asarray(selected, dtype=np.intp))
+        if "g" in rows.schema and "cv" in rows.schema and rows.get_array("g").shape[1]:
+            from saealib.execution._derivation import collection_x
+
+            x = collection_x(rows)
+            rows.update_array("cv", owner.aggregate_cv(rows.get_array("g"), x))
         _intake(rows, range(len(rows)), trial.archive, trial.pareto_archive)
         owner._note_work()
 
@@ -2009,6 +2014,17 @@ class _Optimization:
             attempted=True,
         )
 
+    def aggregate_cv(self, g: Any, x: Any) -> np.ndarray:
+        """Derive aggregate constraint violations for rows of ``g`` and ``x``."""
+        from saealib.execution._derivation import aggregate_violations
+
+        return aggregate_violations(
+            getattr(self.root, "violation_aggregator", None),
+            self.problem.constraints,
+            g,
+            x,
+        )
+
     @property
     def _owns_run(self) -> bool:
         """Return whether this optimization owns the run's lifecycle."""
@@ -2756,6 +2772,7 @@ class _Optimization:
                 step=ledger_step,
                 problem=self.problem,
                 adopt=adopt or None,
+                aggregate=getattr(self.root, "violation_aggregator", None),
             )
         except BaseException as exc:
             ticket = getattr(exc, "ticket", None)
@@ -3072,7 +3089,7 @@ class _Optimization:
                 owner=self.position,
                 hold=hold,
                 tickets=tickets,
-                apply=lambda arrival: _apply_row_arrival(rows_owner, arrival),
+                apply=lambda arrival: _apply_row_arrival(self, rows_owner, arrival),
                 adopt=adopt or None,
             )
             outcome = _outcome(rows_owner, ids)
@@ -3545,14 +3562,14 @@ class _Optimization:
         working = self._working(trial, entry)
         written: set[int] = set()
         if entry.promotion or entry.replicate:
-            for rows in _plan_rows(entry, self._plan_prefix(entry)):
+            for rows in _plan_rows(entry, self._plan_prefix(entry), self):
                 written |= self._write_row_set(trial, working, rows)
             return written
         ordered: list[_Arrival] = []
         for records in entry.request_groups().values():
             record = records[0]
             ordered.extend(arrival for arrival in new if arrival.record is record)
-        for rows in _plan_rows(entry, ordered):
+        for rows in _plan_rows(entry, ordered, self):
             written |= self._write_row_set(trial, working, rows)
         return written
 
@@ -3584,7 +3601,7 @@ class _Optimization:
         carried.
         """
         offspring = _copy_collection(entry.candidates)
-        for rows in _plan_rows(entry, self._plan_prefix(entry)):
+        for rows in _plan_rows(entry, self._plan_prefix(entry), self):
             _apply_true_rows(offspring, rows)
         return offspring
 
@@ -3659,6 +3676,7 @@ class _Optimization:
             problem=self.problem,
             adopt=adopt or None,
             terminal_on_failure=True,
+            aggregate=getattr(self.root, "violation_aggregator", None),
         )
         self._attach_continuation(entry, high)
         self._run._check_close()
@@ -3781,10 +3799,10 @@ class _Optimization:
                 final_status = (
                     self._projected_final_status(entry) if entry.replicate else None
                 )
-                for rows in _plan_rows(entry, prefix, final_status=final_status):
+                for rows in _plan_rows(entry, prefix, self, final_status=final_status):
                     self._keep_rows(trial, entry, rows)
                 continue
-            for rows in _plan_rows(entry, [arrival]):
+            for rows in _plan_rows(entry, [arrival], self):
                 self._keep_rows(trial, entry, rows)
 
     def _projected_final_status(self, entry: _Plan) -> EvaluationStatus | None:
@@ -3825,10 +3843,7 @@ class _Optimization:
                 values["genome"] = owner.candidates.genomes.take([int(row)])
             kept._append_internal(values, preserve_ids=True)
         kept_rows = np.arange(len(kept), dtype=np.intp)
-        raw = EvaluationResult(
-            f, g, cv, candidate_ids=np.array(archived, dtype=np.int64)
-        )
-        apply_true_rows(kept, archived, raw)
+        apply_true_rows(kept, archived, f, g, cv)
         _intake(
             kept,
             kept_rows,
@@ -3875,6 +3890,14 @@ class _Optimization:
         source = command.rows
         values = _replace_row_values(source, population, len(indices))
         genome = source.genomes.take(np.arange(len(indices), dtype=np.intp))
+        if "g" in values and "cv" in population.schema:
+            from saealib.execution._derivation import collection_x
+
+            x = collection_x(source, np.arange(len(indices), dtype=np.intp))
+            values["cv"] = np.asarray(
+                self.aggregate_cv(values["g"], x),
+                dtype=population.schema["cv"].dtype,
+            )
         population.update_rows(indices, values, genome=genome)
         self._published = _PublishedCollections(
             population=population,
@@ -4856,7 +4879,6 @@ def _arrival_update(arrival: _Arrival) -> EvaluationUpdate:
         result = EvaluationResult(
             np.asarray(arrival.f, dtype=np.float64)[valid],
             np.asarray(arrival.g, dtype=np.float64)[valid],
-            np.asarray(arrival.cv, dtype=np.float64)[valid],
             candidate_ids=np.array(ids, dtype=np.int64),
         )
     status = arrival.status[0] if arrival.status else EvaluationStatus.COMPLETED
@@ -4872,14 +4894,13 @@ def _arrival_update(arrival: _Arrival) -> EvaluationUpdate:
 
 def _arrival_rows(
     arrival: _Arrival,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Return the valid rows one arrival establishes, in its own order."""
     valid = np.flatnonzero(np.asarray(arrival.valid, dtype=bool))
     return (
         np.asarray(arrival.candidate_ids[valid], dtype=np.int64),
         np.asarray(arrival.f, dtype=np.float64)[valid],
         np.asarray(arrival.g, dtype=np.float64)[valid],
-        np.asarray(arrival.cv, dtype=np.float64)[valid],
     )
 
 
@@ -4895,7 +4916,7 @@ class _ReleasedRows(NamedTuple):
 
 def _promotion_rows(
     entry: _Plan, prefix: list[_Arrival]
-) -> tuple[np.ndarray, Any, Any, Any] | None:
+) -> tuple[np.ndarray, Any, Any] | None:
     """Return a promotion plan's combined rows once both parts arrived."""
     if not prefix or not any(len(record.candidate_ids) for record in entry.records):
         return None
@@ -4913,7 +4934,6 @@ def _promotion_rows(
         np.asarray(combined.candidate_ids, dtype=np.int64),
         combined.result.f,
         combined.result.g,
-        combined.result.cv,
     )
 
 
@@ -4925,18 +4945,38 @@ def _first_request_id(entry: _Plan, arrivals: list[_Arrival]) -> int:
     return int(ticket.requests[0].request_id)
 
 
+def _cv_for_rows(
+    optimization: Any, g: np.ndarray, x: Any = None
+) -> np.ndarray:
+    if optimization is None:
+        return np.zeros(len(g), dtype=np.float64)
+    if x is None:
+        x = np.empty((len(g), 0), dtype=float)
+    return np.asarray(optimization.aggregate_cv(g, x), dtype=np.float64)
+
+
 def _plan_rows(
     entry: _Plan,
     arrivals: list[_Arrival],
+    optimization: Any = None,
     *,
     final_status: EvaluationStatus | None = None,
 ) -> list[_ReleasedRows]:
     """Return the row sets one plan's arrivals establish."""
+    from saealib.execution._derivation import collection_x
+
+    def rows_x(ids: np.ndarray) -> Any:
+        if optimization is None:
+            return None
+        x = collection_x(entry.candidates, rows_for(entry.candidates, ids))
+        return x
+
     if entry.promotion:
         rows = _promotion_rows(entry, arrivals)
         if rows is None:
             return []
-        return [_ReleasedRows(*rows, _first_request_id(entry, arrivals))]
+        cv = _cv_for_rows(optimization, rows[2], rows_x(rows[0]))
+        return [_ReleasedRows(*rows, cv, _first_request_id(entry, arrivals))]
     if entry.replicate:
         rows = (
             _replicate_rows(entry, arrivals)
@@ -4945,12 +4985,16 @@ def _plan_rows(
         )
         if rows is None:
             return []
-        return [_ReleasedRows(*rows, _first_request_id(entry, arrivals))]
+        cv = _cv_for_rows(optimization, rows[2], rows_x(rows[0]))
+        return [_ReleasedRows(*rows, cv, _first_request_id(entry, arrivals))]
     result: list[_ReleasedRows] = []
     for arrival in arrivals:
         rows = _arrival_rows(arrival)
         if len(rows[0]):
-            result.append(_ReleasedRows(*rows, int(arrival.request_id)))
+            cv = _cv_for_rows(optimization, rows[2], rows_x(rows[0]))
+            result.append(
+                _ReleasedRows(rows[0], rows[1], rows[2], cv, int(arrival.request_id))
+            )
     return result
 
 
@@ -4959,7 +5003,7 @@ def _replicate_rows(
     arrivals: list[_Arrival],
     *,
     final_status: EvaluationStatus | None = None,
-) -> tuple[np.ndarray, Any, Any, Any] | None:
+) -> tuple[np.ndarray, Any, Any] | None:
     """Return the folded rows of a replicate record, or ``None`` when absent.
 
     ``final_status`` replaces the status the fold gives its last update, with
@@ -4991,20 +5035,19 @@ def _replicate_rows(
         np.asarray(folded.candidate_ids, dtype=np.int64),
         np.asarray(folded.result.f, dtype=np.float64),
         np.asarray(folded.result.g, dtype=np.float64),
-        np.asarray(folded.result.cv, dtype=np.float64),
     )
 
 
 def _apply_true_rows(owner: Any, rows: tuple[Any, ...]) -> None:
     """Write one established row set into the matching rows of *owner*."""
     ids = np.asarray(rows[0], dtype=np.int64)
-    result = EvaluationResult(
+    apply_true_rows(
+        owner,
+        ids,
         np.asarray(rows[1], dtype=np.float64),
         np.asarray(rows[2], dtype=np.float64),
         np.asarray(rows[3], dtype=np.float64),
-        candidate_ids=np.array(ids, dtype=np.int64),
     )
-    apply_true_rows(owner, ids, result)
 
 
 def _split_plan(plan: EvaluationPlan, chunks: int) -> EvaluationPlan:
@@ -5176,11 +5219,18 @@ def _arrival_ticket(arrival: _Arrival) -> _PlanTicket | None:
     return arrival.ticket if record is None else record.ticket
 
 
-def _apply_row_arrival(rows_owner: Any, arrival: _Arrival) -> None:
+def _apply_row_arrival(
+    optimization: Any, rows_owner: Any, arrival: _Arrival
+) -> None:
     """Apply the confirmed rows of one arrival to a row request owner."""
+    from saealib.execution._derivation import collection_x
+
     rows = _arrival_rows(arrival)
     if len(rows[0]):
-        _apply_true_rows(rows_owner, rows)
+        indices = rows_for(rows_owner, rows[0])
+        x = collection_x(rows_owner, indices)
+        cv = _cv_for_rows(optimization, rows[2], x)
+        _apply_true_rows(rows_owner, (rows[0], rows[1], rows[2], cv))
 
 
 def _receive_genomes(optimization: Any, x: Any) -> Any:
@@ -5342,11 +5392,13 @@ def _append_evaluated_rows(optimization: Any, trial: Any, requests: list[Any]) -
         owner._extend_internal(
             {"id": ids, "genomes": request.genomes}, preserve_ids=True
         )
-        apply_true_rows(
-            owner,
-            ids,
-            EvaluationResult(request.f, request.g, request.cv, candidate_ids=ids),
+        from saealib.execution._derivation import collection_x
+
+        x = collection_x(owner)
+        cv = np.asarray(
+            optimization.aggregate_cv(request.g, x), dtype=np.float64
         )
+        apply_true_rows(owner, ids, request.f, request.g, cv)
         _intake(
             owner,
             np.arange(rows, dtype=np.intp),

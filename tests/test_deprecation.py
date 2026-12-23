@@ -14,6 +14,7 @@ from saealib._deprecation import (
 )
 from saealib.comparators import SingleObjectiveComparator
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
+from saealib.exceptions import ValidationError
 from saealib.problem import Problem
 
 
@@ -144,33 +145,20 @@ def test_stack_level_falls_back_to_the_default_when_frame_introspection_fails(
     assert _stacklevel_outside_package(default=7) == 7
 
 
-def test_the_epsilon_constraint_handler_names_its_replacements() -> None:
-    from saealib import EpsilonConstraintHandler, linear_epsilon_schedule
-
-    with pytest.warns(DeprecationWarning) as captured:
-        EpsilonConstraintHandler(linear_epsilon_schedule(eps0=0.4, n_gen=3))
-
-    message = str(captured[0].message)
-    assert "cv_aggregator" in message
-    assert "EpsilonSchedule" in message
-    assert captured[0].filename == __file__
-
-
 @pytest.mark.parametrize(
-    ("argument", "name", "kwargs"),
+    ("argument", "replacement"),
     (
-        ("eps_obj", "Problem(eps_obj=...)", {"eps_obj": 1e-3}),
-        (
-            "comparator",
-            "Problem(comparator=...)",
-            {"comparator": SingleObjectiveComparator(direction=-1.0)},
-        ),
+        ("handler", "Optimizer("),
+        ("cv_aggregator", "Optimizer(problem, violation_aggregator=...)"),
+        ("comparator", "Optimizer(problem, comparator=...)"),
+        ("eps_cv", "Optimizer(problem, comparator=...)"),
+        ("eps_obj", "Optimizer(problem, comparator=...)"),
     ),
 )
-def test_problem_comparator_settings_name_the_optimizer_argument(
-    argument: str, name: str, kwargs: dict
+def test_removed_problem_arguments_name_their_replacements(
+    argument: str, replacement: str
 ) -> None:
-    with pytest.warns(DeprecationWarning) as captured:
+    with pytest.raises(ValidationError) as raised:
         Problem(
             lambda x: float(np.sum(np.asarray(x) ** 2)),
             dim=1,
@@ -178,29 +166,9 @@ def test_problem_comparator_settings_name_the_optimizer_argument(
             direction=np.array([-1.0]),
             lb=[-1.0],
             ub=[1.0],
-            **kwargs,
+            **{argument: object()},
         )
-
-    assert len(captured) == 1
-    assert str(captured[0].message) == (
-        f"{name} is deprecated since 0.2.0; use Optimizer(comparator=...) instead."
-    )
-    assert argument in str(captured[0].message)
-
-
-def test_problem_eps_cv_names_the_schedule_and_the_aggregator() -> None:
-    with pytest.warns(DeprecationWarning) as captured:
-        Problem(
-            lambda x: float(np.sum(np.asarray(x) ** 2)),
-            dim=1,
-            n_obj=1,
-            direction=np.array([-1.0]),
-            lb=[-1.0],
-            ub=[1.0],
-            eps_cv=1e-3,
-        )
-
-    message = str(captured[0].message)
-    assert "EpsilonSchedule" in message
-    assert "cv_aggregator" in message
-    assert "EpsilonConstraintHandler" not in message
+    message = str(raised.value)
+    assert f"Problem({argument}=...)" in message
+    assert replacement in message
+    assert "Optimizer(problem" in message

@@ -83,21 +83,18 @@ def _build_components_from_spec_static(
 
 def _default_comparator(problem: object) -> object:
     """Build the comparator chosen by the problem's objective count."""
-    from saealib.comparators import FeasibilityFirst, default_comparator
+    from saealib.comparators import default_comparator
 
     return default_comparator(
         int(getattr(problem, "n_obj")),
         getattr(problem, "direction", None),
-        eps_obj=float(getattr(problem, "eps_obj", 1e-6)),
-        constraint_rule=FeasibilityFirst(eps_cv=float(getattr(problem, "eps_cv", 0.0))),
     )
 
 
 def _problem_comparator(problem: object) -> object | None:
-    """Return the comparator a problem adopts as an explicit setting, if any."""
-    if not getattr(problem, "_comparator_explicit", False):
-        return None
-    return getattr(problem, "comparator", None)
+    """Return the comparator a problem adopts, which is none."""
+    del problem
+    return None
 
 
 def _clone_default(value: object) -> object:
@@ -515,6 +512,12 @@ def _fill_optimization_defaults(
     pending: dict[str, Any] = (
         dict(pending_children) if isinstance(pending_children, Mapping) else {}
     )
+    if hasattr(component, "violation_aggregator") and (
+        getattr(component, "violation_aggregator", None) is None
+    ):
+        from saealib.problem.constraint import ViolationAggregator
+
+        component.violation_aggregator = ViolationAggregator()
     strategy = getattr(component, "strategy", None)
     strategy_omitted = strategy is None and "strategy" in omitted
     build_spec = _spec_builder(problem)

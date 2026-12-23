@@ -19,14 +19,14 @@ def _problem(n_obj: int = 3, dim: int = 3, n_ref: int = 13) -> Problem:
         direction=np.array([-1.0] * n_obj),
         lb=[-5.0] * dim,
         ub=[5.0] * dim,
-        comparator=NSGA3Comparator(reference_points=reference_points),
     )
 
 
 def test_comparator_exposes_reference_points_without_resolving_population_size() -> (
     None
 ):
-    comparator = _problem().comparator
+    reference_points = np.full((13, 3), 1.0 / 3.0)
+    comparator = NSGA3Comparator(reference_points=reference_points)
     assert hasattr(comparator, "reference_points")
     assert not hasattr(comparator, "default_hints")
 

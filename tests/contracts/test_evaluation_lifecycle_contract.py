@@ -24,7 +24,6 @@ def test_result_rejects_wrong_dtype_and_shape():
         EvaluationResult(
             f=np.ones((2, 1), dtype=np.float32),
             g=np.empty((2, 0), dtype=np.float64),
-            cv=np.zeros(2),
         )
 
 
@@ -32,7 +31,6 @@ def test_result_channels_have_exact_shapes_and_owned_arrays():
     result = EvaluationResult(
         np.ones((2, 2)),
         np.empty((2, 0)),
-        np.zeros(2),
         np.array([1, 2], dtype=np.int64),
         np.ones(2),
         np.ones((2, 2)),
@@ -43,5 +41,5 @@ def test_result_channels_have_exact_shapes_and_owned_arrays():
     assert not result.noise.flags.writeable
     with pytest.raises(ValidationError):
         EvaluationResult(
-            np.ones((2, 2)), np.empty((2, 0)), np.zeros(2), noise=np.ones(2)
+            np.ones((2, 2)), np.empty((2, 0)), noise=np.ones(2)
         )

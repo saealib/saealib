@@ -255,7 +255,6 @@ def test_driven_columns_own_g_without_cost_or_noise_and_keep_defaults() -> None:
     evaluation = EvaluationResult(
         np.array([[1.0]]),
         np.zeros((1, 1)),
-        np.zeros(1),
         candidate_ids=np.array([1], dtype=np.int64),
         cost=np.array([2.5]),
         noise=np.array([[0.25]]),

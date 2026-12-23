@@ -247,7 +247,6 @@ def test_async_example_contract_has_independent_candidate_futures():
             return EvaluationResult(
                 f=np.array([[x[0, 0]]], dtype=np.float64),
                 g=np.empty((1, 0), dtype=np.float64),
-                cv=np.zeros(1, dtype=np.float64),
             )
 
     problem = Problem(

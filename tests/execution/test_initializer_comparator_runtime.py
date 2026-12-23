@@ -12,6 +12,7 @@ from test_driver import ScriptedEvaluator
 
 import saealib.initializers.initializer as initializer_module
 from saealib.comparators import (
+    FeasibilityFirst,
     NSGA3Comparator,
     SingleObjectiveComparator,
     SPEA2Comparator,
@@ -241,7 +242,6 @@ class NanViolationEvaluator(ScriptedEvaluator):
         replacement = EvaluationResult(
             result.f,
             result.g,
-            np.full(len(result.cv), np.nan),
             candidate_ids=result.candidate_ids,
         )
         return replacement
@@ -255,7 +255,6 @@ class NanObjectiveEvaluator(ScriptedEvaluator):
         replacement = EvaluationResult(
             np.full_like(result.f, np.nan),
             result.g,
-            result.cv,
             candidate_ids=result.candidate_ids,
         )
         return replacement
@@ -624,11 +623,9 @@ def _assert_step_zero_refused(
 @pytest.mark.parametrize(
     ("n_obj", "evaluator_class"),
     [
-        (1, NanViolationEvaluator),
-        (2, NanViolationEvaluator),
         (1, NanObjectiveEvaluator),
     ],
-    ids=["violation-single", "violation-multi", "objective-single"],
+    ids=["objective-single"],
 )
 def test_a_nan_evaluation_delivery_is_refused_at_step_zero(
     n_obj: int, evaluator_class: type
@@ -642,7 +639,7 @@ def test_a_nan_evaluation_delivery_is_refused_at_step_zero(
     try:
         _assert_step_zero_refused(
             runtime,
-            r"NaN in (objective|constraint violation)",
+            r"NaN in objective",
             2,
             error_type=ValueError,
         )
@@ -895,15 +892,18 @@ def test_a_ranking_uses_the_comparators_own_rank_population() -> None:
 
 
 @pytest.mark.parametrize("maximization", [False, True], ids=["minimize", "maximize"])
-def test_the_default_comparator_uses_the_problem_tolerances(maximization: bool) -> None:
+def test_the_comparator_uses_its_configured_tolerances(maximization: bool) -> None:
     problem = _maximize() if maximization else _minimize()
-    problem.eps_cv = 0.5
-    problem.eps_obj = 0.25
+    comparator = SingleObjectiveComparator(
+        direction=1.0 if maximization else -1.0,
+        eps_obj=0.25,
+        constraint_rule=FeasibilityFirst(eps_cv=0.5),
+    )
     rows = [
         {"x": [0.0, 0.0], "f": [1.0], "cv": 0.25},
         {"x": [1.0, 1.0], "f": [2.0], "cv": 0.0},
     ]
-    _, runtime = _run(PreparedRows(rows), problem)
+    _, runtime = _run(PreparedRows(rows), problem, comparator=comparator)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         component = runtime.optimization.root.comparator
@@ -980,7 +980,6 @@ class TradeoffEvaluator(ScriptedEvaluator):
         return EvaluationResult(
             np.column_stack((rows, 5.0 - rows)),
             result.g,
-            np.zeros(len(ids)),
             candidate_ids=result.candidate_ids,
         )
 

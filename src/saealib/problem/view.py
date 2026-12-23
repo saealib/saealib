@@ -163,8 +163,8 @@ class ProblemView:
 
     Not protected: the ``Problem`` the user holds, ``source`` and derived
     problems (returned as real ``Problem`` values), indirect evaluation
-    inside user methods, and other attributes such as ``handler``, comparator,
-    and space, which remain live objects read through the view.
+    inside user methods, and other attributes such as the search space, which
+    remain live objects read through the view.
 
     Parameters
     ----------

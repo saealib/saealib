@@ -597,7 +597,7 @@ class _NanRowEvaluator(ScriptedEvaluator):
         values = np.array(result.f, copy=True)
         values[0] = np.nan
         return EvaluationResult(
-            values, result.g, result.cv, candidate_ids=result.candidate_ids
+            values, result.g, candidate_ids=result.candidate_ids
         )
 
 
@@ -1733,7 +1733,7 @@ def test_the_swarm_tell_refuses_a_short_or_a_repeated_offspring() -> None:
         "pbest_x": x,
         "pbest_f": np.asarray([_sphere(row) for row in x]),
         "pbest_cv": np.zeros(len(x)),
-        "pbest_g": np.asarray([problem.evaluate_constraints(row)[0] for row in x]),
+        "pbest_g": np.asarray([problem.evaluate_constraints(row) for row in x]),
     }
     population._extend_internal({**values, "id": np.arange(len(x))}, preserve_ids=True)
     for cells, ids in (

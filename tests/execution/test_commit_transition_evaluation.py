@@ -213,9 +213,9 @@ def test_an_asynchronous_request_is_split_by_the_free_capacity(
     copied: list[int] = []
     apply_arrival = transition_module._apply_arrival
 
-    def recording(values: Any, arrival: Any) -> None:
+    def recording(values: Any, arrival: Any, optimization: Any) -> None:
         copied.append(id(values["population"]))
-        apply_arrival(values, arrival)
+        apply_arrival(values, arrival, optimization)
 
     monkeypatch.setattr(transition_module, "_apply_arrival", recording)
     runtime = _make(Strategy(n=6), max_pending=3)

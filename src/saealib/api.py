@@ -232,6 +232,7 @@ def _run(
     evaluator: Any,
     termination: Termination | TerminationCondition | Callable | None,
     repair: Any = None,
+    violation_aggregator: Any = None,
 ) -> Result:
     dim = problem.dim
 
@@ -339,11 +340,14 @@ def _run(
             "termination",
             "comparator",
             "repair",
+            "violation_aggregator",
         ):
             if key in loaded:
                 optimizer_kwargs[key] = loaded[key]
         if repair is not None:
             optimizer_kwargs["repair"] = repair
+        if violation_aggregator is not None:
+            optimizer_kwargs["violation_aggregator"] = violation_aggregator
         if strategy_given or placement:
             optimizer_kwargs["strategy"] = strategy_value
         optimizer_kwargs.update(placement)
@@ -397,6 +401,7 @@ def minimize(
     evaluator: Any = None,
     termination: Termination | TerminationCondition | Callable | None = _UNSET,  # type: ignore
     repair: Any = None,
+    violation_aggregator: Any = None,
     verbose: bool = True,
 ) -> Result:
     """Run surrogate-assisted minimization.
@@ -464,6 +469,9 @@ def minimize(
     repair : Repair, sequence of Repair, or None
         Repair parts applied in order to each candidate before clipping and
         rounding; ``None`` applies the projection alone.
+    violation_aggregator : ViolationAggregator, callable, or None
+        Aggregation of per-constraint violations into one value per row;
+        ``None`` uses the default sum.
     verbose : bool
         If ``False``, suppress per-generation log output. Default: ``True``.
 
@@ -496,6 +504,7 @@ def minimize(
         evaluator,
         termination,
         repair,
+        violation_aggregator,
     )
 
 
@@ -520,6 +529,7 @@ def maximize(
     evaluator: Any = None,
     termination: Termination | TerminationCondition | Callable | None = _UNSET,  # type: ignore
     repair: Any = None,
+    violation_aggregator: Any = None,
     verbose: bool = True,
 ) -> Result:
     """Run surrogate-assisted maximization.
@@ -591,6 +601,9 @@ def maximize(
     repair : Repair, sequence of Repair, or None
         Repair parts applied in order to each candidate before clipping and
         rounding; ``None`` applies the projection alone.
+    violation_aggregator : ViolationAggregator, callable, or None
+        Aggregation of per-constraint violations into one value per row;
+        ``None`` uses the default sum.
     verbose : bool
         If ``False``, suppress per-generation log output. Default: ``True``.
 
@@ -623,4 +636,5 @@ def maximize(
         evaluator,
         termination,
         repair,
+        violation_aggregator,
     )

@@ -1445,7 +1445,7 @@ def test_a_constrained_row_request_records_the_constraint_values() -> None:
         rows = [index for index, row in enumerate(values) if row == [-999.0]]
         assert len(rows) == 1
         assert _values(archived, "g")[rows[0]] == [7.0]
-        assert _values(archived, "cv")[rows[0]] == 1.5
+        assert _values(archived, "cv")[rows[0]] == 7.0
     finally:
         runtime.close()
 

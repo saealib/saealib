@@ -331,11 +331,32 @@ def _rows_for(candidates: Any, candidate_ids: np.ndarray) -> np.ndarray:
     return np.asarray([int(row[0]) for row in rows], dtype=np.intp)
 
 
+def _request_x_rows(request: _Request, candidate_ids: list[int]) -> Any:
+    """Return the request solutions for ``candidate_ids`` as stored."""
+    from saealib.population.genome import DenseVectorBatch, GenomeBatch
+
+    source_ids = [int(value) for value in request.candidate_ids]
+    positions = [source_ids.index(int(value)) for value in candidate_ids]
+    payload = request.payload
+    if payload is None:
+        payload = request.payload_rows
+    if payload is None:
+        return np.empty((len(candidate_ids), 0), dtype=float)
+    if isinstance(payload, DenseVectorBatch):
+        return payload.array[positions]
+    if isinstance(payload, GenomeBatch):
+        return payload.take(positions)
+    try:
+        return np.asarray(payload, dtype=float)[positions]
+    except (TypeError, ValueError):
+        return payload
+
+
 def _valid_rows(
     update: EvaluationUpdate,
 ) -> tuple[
     list[int],
-    list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]],
+    list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]],
     EvaluationErrorInfo | None,
 ]:
     """Return result rows without NaN channels and the first row failure."""
@@ -345,7 +366,6 @@ def _valid_rows(
     ids = [int(candidate_id) for candidate_id in update.candidate_ids]
     f = np.asarray(result.f, dtype=np.float64)
     g = np.asarray(result.g, dtype=np.float64)
-    cv = np.asarray(result.cv, dtype=np.float64)
     cost = (
         np.full(len(ids), np.nan, dtype=np.float64)
         if result.cost is None
@@ -357,10 +377,10 @@ def _valid_rows(
         else np.asarray(result.noise, dtype=np.float64)
     )
     valid_ids: list[int] = []
-    values: list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = []
+    values: list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = []
     first_error: EvaluationErrorInfo | None = None
     for index, candidate_id in enumerate(ids):
-        error = _row_nan_error(candidate_id, f[index], g[index], cv[index])
+        error = _row_nan_error(candidate_id, f[index], g[index])
         if error is not None:
             if first_error is None:
                 first_error = EvaluationErrorInfo(
@@ -370,7 +390,7 @@ def _valid_rows(
                 )
             continue
         valid_ids.append(candidate_id)
-        values.append((f[index], g[index], cv[index], cost[index], noise[index]))
+        values.append((f[index], g[index], cost[index], noise[index]))
     return valid_ids, values, first_error
 
 
@@ -401,7 +421,7 @@ def _update_digest(update: EvaluationUpdate) -> str:
     if result is None:
         parts.append(_wrap(b"N", b""))
     else:
-        for channel in (result.f, result.g, result.cv):
+        for channel in (result.f, result.g):
             array = np.ascontiguousarray(np.asarray(channel, dtype=np.float64))
             parts.append(_wrap(b"A", array.tobytes()))
         ids = result.candidate_ids
@@ -826,6 +846,7 @@ class _Request:
     closing_reason: _ClosingReason | None = None
     retry_failure: _RetryFailure | None = None
     handle_pending: bool = False
+    aggregate: Any = None
 
 
 class _PlanTicket:
@@ -1433,6 +1454,7 @@ class _EvaluationLedger:
         hold: _BudgetHold | None = None,
         adopt: _Request | Iterable[_Request] | None = None,
         terminal_on_failure: bool = False,
+        aggregate: Any = None,
     ) -> _PlanTicket:
         """Issue *plan* and return its ticket.
 
@@ -1535,6 +1557,7 @@ class _EvaluationLedger:
             record,
         ) in entries:
             if record is not None:
+                record.aggregate = aggregate
                 self._adopt(record, ticket)
                 continue
             record = self._new_record(
@@ -1548,6 +1571,7 @@ class _EvaluationLedger:
                 input_digest=input_digest,
                 hold=hold,
                 problem_record=problem_record,
+                aggregate=aggregate,
             )
             ticket.requests.append(record)
         if hold is not None and hold.limits:
@@ -2440,6 +2464,7 @@ class _EvaluationLedger:
         input_digest: str,
         hold: _BudgetHold | None,
         problem_record: _ProblemRecord,
+        aggregate: Any = None,
     ) -> _Request:
         """Create one waiting request record."""
         request_id = np.int64(self._next_request_id)
@@ -2474,6 +2499,7 @@ class _EvaluationLedger:
             charged_after=0,
             hold=hold,
             drawn_rows=len(candidate_ids) if hold is not None else 0,
+            aggregate=aggregate,
         )
         self._records.append(request_record)
         if identity is not None:
@@ -3026,7 +3052,6 @@ class _EvaluationLedger:
             if (
                 update.result.f.shape != (n_rows, n_obj)
                 or update.result.g.shape != (n_rows, n_constraints)
-                or update.result.cv.shape != (n_rows,)
             ):
                 self._malformed("result channels do not match the problem dimensions")
         if update.status in {
@@ -3327,10 +3352,19 @@ class _EvaluationLedger:
         cost = np.full(count, np.nan, dtype=np.float64)
         noise = np.full(f.shape, np.nan, dtype=np.float64)
         valid = [False] * count
-        for row, (f_row, g_row, cv_row, cost_row, noise_row) in enumerate(valid_values):
+        if valid_values:
+            from saealib.execution._derivation import aggregate_violations
+
+            g_rows = np.stack([item[1] for item in valid_values])
+            cv[0 : len(valid_values)] = aggregate_violations(
+                request.aggregate,
+                problem.constraints,
+                g_rows,
+                _request_x_rows(request, valid_ids),
+            )
+        for row, (f_row, g_row, cost_row, noise_row) in enumerate(valid_values):
             f[row] = f_row
             g[row] = g_row
-            cv[row] = cv_row
             cost[row] = cost_row
             noise[row] = noise_row
             valid[row] = True

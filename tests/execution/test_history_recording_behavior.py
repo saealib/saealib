@@ -47,7 +47,6 @@ class _MetadataEvaluator(Evaluator):
         return EvaluationResult(
             f=np.zeros((count, problem.n_obj)),
             g=np.zeros((count, problem.n_constraints)),
-            cv=np.zeros(count),
             cost=cost,
             noise=noise,
         )

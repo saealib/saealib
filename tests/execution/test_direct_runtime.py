@@ -968,7 +968,6 @@ def test_only_rows_of_both_delivery_masks_reach_the_builder() -> None:
         assert call["evaluation"].candidate_ids.tolist() == [12]
         assert np.allclose(np.asarray(call["evaluation"].f), [[0.25]])
         assert np.array_equal(call["evaluation"].g, np.zeros((1, 0)))
-        assert np.array_equal(call["evaluation"].cv, np.zeros(1))
     finally:
         runtime.close()
 
@@ -998,7 +997,6 @@ def test_an_explicit_builder_receives_the_successful_rows_of_the_delivery() -> N
         assert np.array_equal(
             call["evaluation"].g, np.zeros((3, problem.n_constraints))
         )
-        assert np.array_equal(call["evaluation"].cv, np.zeros(3))
         rows = algorithm.rows[0]
         assert rows["ids"] == [5, 6, 7]
         assert np.allclose(np.asarray(rows["f"]), true_values)

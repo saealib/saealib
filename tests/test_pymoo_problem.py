@@ -64,7 +64,7 @@ class TestPymooProblem:
         rng = np.random.default_rng(1)
         x = rng.uniform(bnh.xl, bnh.xu)
         g_expected = bnh.evaluate(x[np.newaxis, :], return_as_dictionary=True)["G"][0]
-        g_actual, _ = problem.evaluate_constraints(x)
+        g_actual = problem.evaluate_constraints(x)
         np.testing.assert_allclose(g_actual, g_expected)
 
     def test_equality_constraint_is_mapped(self):
@@ -75,7 +75,7 @@ class TestPymooProblem:
         assert isinstance(problem.constraints[1], EqualityConstraint)
 
         x = np.array([0.3, 0.1])
-        g, _ = problem.evaluate_constraints(x)
+        g = problem.evaluate_constraints(x)
         np.testing.assert_allclose(g, [x[0] - 0.5, x[1] - 0.2])
 
     def test_eval_cache_avoids_redundant_pymoo_calls_row_by_row(self):
@@ -87,7 +87,7 @@ class TestPymooProblem:
         # as SerialEvaluator's row-loop fallback does when evaluate_batch is
         # unavailable).
         for xi in x:
-            g_i, _ = problem.evaluate_constraints(xi)
+            g_i = problem.evaluate_constraints(xi)
             problem.evaluate(xi, g_i)
         # one evaluate_constraints() (2 constraints) + one evaluate() per row;
         # the cache must collapse this to exactly one real pymoo call per row.
@@ -150,7 +150,7 @@ class TestPymooProblem:
         assert g_batch.shape == (5, 0)
 
         for i, xi in enumerate(x):
-            g_i, _ = problem.evaluate_constraints(xi)
+            g_i = problem.evaluate_constraints(xi)
             f_i = problem.evaluate(xi, g_i)
             np.testing.assert_allclose(f_batch[i], f_i)
             np.testing.assert_allclose(g_batch[i], g_i)
@@ -170,7 +170,7 @@ class TestPymooProblem:
         np.testing.assert_allclose(g_batch, out["G"])
 
         for i, xi in enumerate(x):
-            g_i, _ = problem.evaluate_constraints(xi)
+            g_i = problem.evaluate_constraints(xi)
             f_i = problem.evaluate(xi, g_i)
             np.testing.assert_allclose(f_batch[i], f_i)
             np.testing.assert_allclose(g_batch[i], g_i)

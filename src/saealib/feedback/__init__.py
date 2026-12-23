@@ -240,14 +240,12 @@ def _legacy_batch(evaluation: EvaluationResult) -> ObservationBatch:
     schema = ObservationSchema(
         objective_count=evaluation.f.shape[1],
         constraint_count=evaluation.g.shape[1],
-        quantities={CV: (0,)},
     )
     return ObservationBatch.from_dense(
         schema,
         evaluation.candidate_ids,
         evaluation.f,
         evaluation.g,
-        evaluation.cv,
         source=TRUE,
         status=OK,
     )
@@ -793,17 +791,31 @@ class TrueOnlyFeedback(FeedbackBuilder):
             self.selection_policy,
             self.fallback_policy,
             n_obj,
-            constraint_count=evaluation.g.shape[1]
-            if isinstance(evaluation, EvaluationResult)
-            else len(evaluation.schema.indices(CONSTRAINT)),
+            constraint_count=(
+                evaluation.g.shape[1]
+                if isinstance(evaluation, EvaluationResult)
+                else len(evaluation.schema.indices(CONSTRAINT))
+            ),
             include_constraints=True,
         )
+        cv = result.cv
+        if cv is None and "cv" in candidates.schema:
+            candidate_ids = _ids(candidates)
+            candidate_cv = np.asarray(candidates.get_array("cv"), dtype=np.float64)
+            lookup = {
+                int(candidate_id): float(candidate_cv[row])
+                for row, candidate_id in enumerate(candidate_ids)
+            }
+            cv = np.asarray(
+                [lookup.get(int(value), 0.0) for value in result.candidate_ids],
+                dtype=np.float64,
+            )
         rows = result.evaluated_mask
         return FeedbackResult(
             result.candidate_ids[rows],
             result.f[rows],
             None if result.g is None else result.g[rows],
-            None if result.cv is None else result.cv[rows],
+            None if cv is None else cv[rows],
             result.evaluated_mask[rows],
             result.source[rows],
         )
@@ -1017,12 +1029,11 @@ class ComparatorWorstFallback(FeedbackBuilder):
 
 def _result_from_evaluation(evaluation, positions, mask, source):
     g = None if evaluation.g is None else evaluation.g[positions]
-    cv = None if evaluation.cv is None else evaluation.cv[positions]
     return FeedbackResult(
         evaluation.candidate_ids[positions],
         evaluation.f[positions],
         g,
-        cv,
+        None,
         np.array(mask, dtype=bool, copy=True),
         np.full(len(positions), source, dtype=np.uint8),
     )

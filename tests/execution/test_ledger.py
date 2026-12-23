@@ -2342,7 +2342,7 @@ def test_a_restored_run_keeps_an_external_codec_payload_unchanged() -> None:
             -1, 1
         )
         return EvaluationResult(
-            value, value, value[:, 0], candidate_ids=request.candidate_ids
+            value, value, candidate_ids=request.candidate_ids
         )
 
     space = ObjectSpace(RepresentationSpec(kind="vector"))
@@ -3491,14 +3491,13 @@ def _result_for(
 def _with_nan(result: EvaluationResult, *, row: int, channel: str) -> EvaluationResult:
     f = np.array(result.f, copy=True)
     g = np.array(result.g, copy=True)
-    cv = np.array(result.cv, copy=True)
     if channel == "f":
         f[row, 0] = np.nan
-    elif channel == "g":
-        g[row, 0] = np.nan
     else:
-        cv[row] = np.nan
-    return EvaluationResult(f, g, cv, candidate_ids=result.candidate_ids)
+        if g.shape[1] == 0:
+            g = np.zeros((len(g), 1))
+        g[row, 0] = np.nan
+    return EvaluationResult(f, g, candidate_ids=result.candidate_ids)
 
 
 def test_a_nan_partial_row_stays_unresolved_while_another_row_completes() -> None:
@@ -3648,7 +3647,7 @@ def test_terminal_live_timeout_error_wins_over_nan_values_whatever_its_type() ->
 def test_terminal_live_timeout_error_survives_an_unresolved_partial_nan_error() -> None:
     def build(request: EvaluationRequest, problem: Problem) -> list[EvaluationUpdate]:
         ids = np.asarray(request.candidate_ids, dtype=np.int64)
-        partial = _with_nan(_result_for(request, ids, problem), row=1, channel="cv")
+        partial = _with_nan(_result_for(request, ids, problem), row=1, channel="f")
         error = TimeoutError("backend timed out")
         return [
             EvaluationUpdate(
@@ -3768,7 +3767,7 @@ def test_a_completed_terminal_update_still_retries_the_unresolved_nan_row() -> N
 def test_terminal_failure_recovers_an_unresolved_partial_nan_error() -> None:
     def build(request: EvaluationRequest, problem: Problem) -> list[EvaluationUpdate]:
         ids = np.asarray(request.candidate_ids, dtype=np.int64)
-        partial = _with_nan(_result_for(request, ids, problem), row=1, channel="cv")
+        partial = _with_nan(_result_for(request, ids, problem), row=1, channel="f")
         return [
             EvaluationUpdate(
                 request.request_id,
@@ -3795,13 +3794,13 @@ def test_terminal_failure_recovers_an_unresolved_partial_nan_error() -> None:
     partial, terminal = ledger.poll()
 
     assert partial.error is not None
-    assert "NaN in constraint violation of candidate 2" in partial.error.message
+    assert "NaN in objective 0 of candidate 2" in partial.error.message
     assert terminal.block_status is EvaluationStatus.FAILED
     assert terminal.final
     assert terminal.candidate_ids.tolist() == [2]
     assert terminal.valid == (False,)
     assert terminal.error is not None
-    assert "NaN in constraint violation of candidate 2" in terminal.error.message
+    assert "NaN in objective 0 of candidate 2" in terminal.error.message
 
 
 def test_redelivered_nan_updates_use_the_raw_payload_digest() -> None:

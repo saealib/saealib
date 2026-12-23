@@ -33,12 +33,18 @@ def rows_for(owner: Any, candidate_ids: Any) -> np.ndarray:
     return np.asarray([int(row[0]) for row in rows], dtype=np.intp)
 
 
-def apply_true_rows(owner: Any, candidate_ids: Any, result: Any) -> None:
-    """Write evaluated objective values to the matching owner rows."""
+def apply_true_rows(
+    owner: Any,
+    candidate_ids: Any,
+    f: Any,
+    g: Any,
+    cv: Any,
+) -> None:
+    """Write evaluated objective, constraint, and violation values to rows."""
     rows = rows_for(owner, candidate_ids)
     values = {
         name: value
-        for name, value in {"f": result.f, "g": result.g, "cv": result.cv}.items()
+        for name, value in {"f": f, "g": g, "cv": cv}.items()
         if name in owner.schema
     }
     _set_objectives_true(owner, values, len(rows))

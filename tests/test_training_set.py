@@ -63,7 +63,7 @@ def _acquisition_arguments():
     }
 
 
-def _make_problem(eps_cv: float | None = None, constraints=None) -> Problem:
+def _make_problem(constraints=None) -> Problem:
     return Problem(
         func=lambda x: np.array([np.sum(x**2)]),
         dim=DIM,
@@ -71,7 +71,6 @@ def _make_problem(eps_cv: float | None = None, constraints=None) -> Problem:
         direction=np.array([-1.0]),
         lb=[-5.0] * DIM,
         ub=[5.0] * DIM,
-        eps_cv=eps_cv,
         constraints=constraints,
     )
 

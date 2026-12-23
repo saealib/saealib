@@ -67,12 +67,10 @@ def _make_problem(
     n_obj: int = 1, direction: float = -1.0, constrained: bool = False
 ) -> Problem:
     if n_obj == 1:
-        comparator = SingleObjectiveComparator(direction=direction)
 
         def func(x: np.ndarray) -> np.ndarray:
             return np.array([np.sum(x**2)])
     else:
-        comparator = NSGA2Comparator(direction=np.full(n_obj, direction))
 
         def func(x: np.ndarray) -> np.ndarray:
             f1 = x[0]
@@ -93,7 +91,6 @@ def _make_problem(
         direction=np.full(n_obj, direction),
         lb=[0.0] * DIM if n_obj > 1 else [-5.0] * DIM,
         ub=[1.0] * DIM if n_obj > 1 else [5.0] * DIM,
-        comparator=comparator,
         constraints=constraints,
     )
 
@@ -127,8 +124,10 @@ def _rows_with_true_values(
         PopulationAttribute("id", np.int64, (), default=-1),
     ]
     rows = Population(attrs, init_capacity=len(x_values))
-    g = np.asarray([problem.evaluate_constraints(x)[0] for x in x_values])
-    cv = np.asarray([problem.evaluate_constraints(x)[1] for x in x_values], dtype=float)
+    from saealib.execution._derivation import aggregate_violations
+
+    g = np.asarray([problem.evaluate_constraints(x) for x in x_values])
+    cv = aggregate_violations(None, problem.constraints, g, x_values)
     f = np.asarray([problem.func(x) for x in x_values])
     rows._extend_internal(
         {"x": x_values, "f": f, "g": g, "cv": cv, "id": ids},
@@ -320,7 +319,7 @@ class TestPymooAlgorithmAskTell:
         algo = PymooAlgorithm(PymooGA(pop_size=N_POP))
         ctx = _make_ctx(algo, problem)
         cand = algorithm_ask(algo, ctx, _DummyProvider())
-        g = np.array([problem.evaluate_constraints(x)[0] for x in cand.x])
+        g = np.array([problem.evaluate_constraints(x) for x in cand.x])
         f = np.array([problem.func(x) for x in cand.x])
         cand.update_array("f", f)
         cand.update_array("g", g)

@@ -378,6 +378,26 @@ DIAGNOSTIC_CODES.register(
     ),
 )
 DIAGNOSTIC_CODES.register(
+    "external_engine_ranking_fixed",
+    VocabularyDescriptor(
+        name="external_engine_ranking_fixed",
+        description=(
+            "A run using an external engine keeps its own ranking values and "
+            "cannot change the violation aggregation or its parameters."
+        ),
+    ),
+)
+DIAGNOSTIC_CODES.register(
+    "violation_aggregation_failed",
+    VocabularyDescriptor(
+        name="violation_aggregation_failed",
+        description=(
+            "The configured violation aggregation raised or returned an invalid "
+            "per-row value while recomputing stored rows."
+        ),
+    ),
+)
+DIAGNOSTIC_CODES.register(
     "repair_requires_vector_space",
     VocabularyDescriptor(
         name="repair_requires_vector_space",
@@ -434,17 +454,6 @@ DIAGNOSTIC_CODES.register(
         description=(
             "A component declares that its state cannot be exported to a "
             "portable checkpoint."
-        ),
-    ),
-)
-DIAGNOSTIC_CODES.register(
-    "constraint_handler_threshold_moves",
-    VocabularyDescriptor(
-        name="constraint_handler_threshold_moves",
-        description=(
-            "A constraint handler updates its own feasibility threshold during a "
-            "run; that value stays on the handler, while the search-side "
-            "relaxation is the constraint rule's eps_cv written by EpsilonSchedule."
         ),
     ),
 )

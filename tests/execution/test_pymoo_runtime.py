@@ -1828,3 +1828,29 @@ def test_pymoo_allows_unchanged_rule_and_unrelated_island_changes() -> None:
             )
         )
         run.step()
+
+
+def test_pymoo_refuses_a_constraint_rule_subclass() -> None:
+    from saealib import FeasibilityFirst
+
+    class Derived(FeasibilityFirst):
+        pass
+
+    problem = _threshold_constrained_problem()
+    component = _pymoo(problem, PymooGA(pop_size=4))
+    root = DrivenOptimizer(
+        problem,
+        strategy=DirectStrategy(n_offspring=4, algorithm=component),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(2),
+        comparator=SingleObjectiveComparator(
+            direction=problem.direction, constraint_rule=Derived()
+        ),
+    )
+    _, diagnostics = preparation_diagnostics(root, problem)
+    assert [
+        item
+        for item in diagnostics
+        if item.code == "pymoo_unsupported_constraint_rule"
+        and "Derived" in item.message
+    ]

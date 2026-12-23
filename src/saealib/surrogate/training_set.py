@@ -291,24 +291,25 @@ def _pairwise_data(
     x = train_x
     n = len(x)
     n_all = n * (n - 1) // 2
-    pairs: list[tuple[int, int]] = []
     if n_pairs is None or n_pairs >= n_all:
-        pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
+        rows, columns = np.triu_indices(n, 1)
+        pairs = np.column_stack([rows, columns]).astype(np.intp)
     else:
+        chosen: list[tuple[int, int]] = []
         seen: set[tuple[int, int]] = set()
-        while len(pairs) < n_pairs:
+        while len(chosen) < n_pairs:
             idx = rng.choice(n, size=2, replace=False)
             key = (int(min(idx[0], idx[1])), int(max(idx[0], idx[1])))
             if key not in seen:
                 seen.add(key)
-                pairs.append(key)
-    train_x_pairs = np.stack([np.concatenate([x[i], x[j]]) for i, j in pairs])
-    train_y = np.array(
-        [
-            1.0 if comparator.compare_population(src, i, j) <= 0 else 0.0
-            for i, j in pairs
-        ]
-    )
+                chosen.append(key)
+        pairs = np.asarray(chosen, dtype=np.intp).reshape(-1, 2)
+    if len(pairs):
+        train_x_pairs = np.concatenate([x[pairs[:, 0]], x[pairs[:, 1]]], axis=1)
+    else:
+        train_x_pairs = np.empty((0, 2 * x.shape[1]), dtype=x.dtype)
+    signs = comparator._pairwise_labels(src, pairs)
+    train_y = np.where(signs <= 0, 1.0, 0.0).astype(float)
     return TrainingData(train_x=train_x_pairs, train_y=train_y)
 
 
@@ -329,23 +330,29 @@ def _reference_point_data(
         ref_src = population
     else:
         ref_src = archive
-    n = len(archive)
-    combined = _combined_population(archive, ref_src)
-    sorted_idx = comparator.sort_population(combined)
-    reference = next(
-        (int(row) for row in sorted_idx if int(row) >= n),
-        None,
-    )
-    if reference is None:
+    if len(ref_src) == 0:
         raise ValidationError(
             "ReferencePointComparisonSet: the reference collection has no rows."
         )
-    labels = np.array(
-        [
-            1.0 if comparator.compare_population(combined, i, reference) <= 0 else 0.0
-            for i in range(n)
-        ]
-    )
+    n = len(archive)
+    reference_row = int(comparator.sort_population(ref_src)[0])
+    if ref_src is archive:
+        signs = np.zeros(n, dtype=int)
+        mask = np.arange(n, dtype=np.intp) != reference_row
+        if mask.any():
+            indices = np.flatnonzero(mask)
+            pairs = np.column_stack(
+                [indices, np.full(len(indices), reference_row, dtype=np.intp)]
+            )
+            signs[mask] = comparator._pairwise_labels(archive, pairs)
+    else:
+        reference = ref_src.extract(np.asarray([reference_row], dtype=np.intp))
+        combined = _combined_population(archive, reference)
+        pairs = np.column_stack(
+            [np.arange(n, dtype=np.intp), np.full(n, n, dtype=np.intp)]
+        )
+        signs = comparator._pairwise_labels(combined, pairs)
+    labels = np.where(signs <= 0, 1.0, 0.0).astype(float)
     return TrainingData(train_x=train_x, train_y=labels)
 
 

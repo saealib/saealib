@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -153,8 +154,28 @@ class Result:
             else:
                 index = int(self._first_front(criterion, f, pool)[0])
         else:
-            ranking = criterion._ranking(self._ranking_archive(), problem=self.problem)
-            order = ranking.sort()
+            archive = self._ranking_archive()
+            rule = getattr(criterion, "constraint_rule", None)
+            if rule is not None:
+                from saealib.comparators.rules import _rule_binding
+                from saealib.component._bindings import _binding_of
+
+                direction = getattr(criterion, "direction", None)
+                with (
+                    _rule_binding(
+                        rule,
+                        None
+                        if direction is None
+                        else np.asarray(direction, dtype=float),
+                        int(self.problem.n_obj),
+                        self.problem,
+                    )
+                    if _binding_of(rule) is None
+                    else contextlib.nullcontext()
+                ):
+                    order = criterion.sort_population(archive)
+            else:
+                order = criterion.sort_population(archive)
             index = int(order[0])
         return self._archive_row(index)
 
@@ -285,7 +306,7 @@ class Result:
             ranks = np.asarray(ranks)
             return pool[np.flatnonzero(ranks == np.min(ranks))]
         if ranking is not None:
-            return np.asarray([int(ranking.sort()[0])], dtype=int)
+            return np.asarray([int(ranking.sort(criterion)[0])], dtype=int)
         order = criterion.sort_population(self.ctx.archive.extract(pool))
         return pool[np.asarray(order[:1], dtype=int)]
 

@@ -65,7 +65,9 @@ build(
 `source`引数を持つクラス（`FeasibilityClassificationSet`/`TopKBipartitionSet`/`LevelBasedSet`/`PairwiseComparisonSet`）は、`source="population"`を指定したときに`population=None`であれば、いずれも`ValidationError`を送出します。
 順位付けを使う集合は、比較器が利用できない場合も`ValidationError`を送出します。
 
-`PairwiseComparisonSet`は、各ペア`(a, b)`について`train_x = [x_a, x_b]`を連結し、形状`(n_pairs, 2*dim)`の配列を構築します。2行を1つの集団に入れて`comparator.compare_population(pair, 0, 1) <= 0`（aがbに勝つか同点）なら`1`、それ以外は`0`とラベル付けします。
+`PairwiseComparisonSet`は、各ペア`(a, b)`について`train_x = [x_a, x_b]`を連結し、形状`(n_pairs, 2*dim)`の配列を構築します。元の行全体に制約規則を1回適用し、段が異なる組は段で決め、同じ段の2行はその2行だけの集団として比較します。aがbに勝つか同点なら`1`、それ以外は`0`とラベル付けします。
+集合の他の行の混雑度が組のラベルを決めることはありません。
+`ReferencePointComparisonSet`は参照行を`comparator.sort_population(ref_source)[0]`で選び、アーカイブの行をその参照行と、同じ全体への規則適用と同一段2行比較でラベル付けします。
 `n_pairs=None`の場合はすべてのペア`n*(n-1)/2`個を使い、`n_pairs`が小さい場合はコンポーネントに結び付けられた乱数ストリームでペアを抽出します。
 
 ```{warning}

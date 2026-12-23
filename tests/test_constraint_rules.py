@@ -891,7 +891,7 @@ class TestPSOAndPairwiseBatchedRules:
                     direction=-1.0, constraint_rule=ReferenceCountingRule()
                 ),
             )
-        assert reference_sizes == [8]
+        assert reference_sizes == [4]
         assert reference_data.train_y.shape == (4,)
 
     def test_spea2_sort_population_does_not_write_required_column(self) -> None:
@@ -970,3 +970,168 @@ def test_pf_parameter_write_validates_before_publication() -> None:
         with pytest.raises(ReplacementRejectedError, match="pf"):
             runtime.step()
         assert runtime.optimizer.comparator.constraint_rule.pf == pytest.approx(0.5)
+
+
+def test_penalty_uses_only_the_direction_sign() -> None:
+    pop = _population([[1.0, 1.0], [1.5, 1.5]], [1.0, 0.0])
+    for weights in ([-1.0, -1.0], [-0.5, -0.5], [-0.1, -0.1]):
+        comparator = WeightedSumComparator(
+            np.asarray(weights), constraint_rule=Penalty(1.0)
+        )
+        assert comparator.sort_population(pop).tolist() == [1, 0]
+
+
+def test_direct_rule_without_a_run_refuses_constraint_access() -> None:
+    from saealib.exceptions import ConfigurationError
+
+    class ReadsConstraints(ConstraintRule):
+        def apply(self, population):
+            thresholds = [c.threshold for c in self.problem.constraints]
+            return np.zeros(len(population)), population.get_array("f") + sum(
+                thresholds
+            )
+
+    pop = _population([1.0, 2.0], [0.0, 1.0])
+    with pytest.raises(ConfigurationError, match="not bound to a run"):
+        SingleObjectiveComparator(
+            -1.0, constraint_rule=ReadsConstraints()
+        ).sort_population(pop)
+    assert SingleObjectiveComparator(-1.0).sort_population(pop).tolist() == [0, 1]
+
+
+def test_sort_result_is_read_only_and_independent_of_another_comparator() -> None:
+    pop = _population([1.0, 2.0, 3.0], [0.0, 0.0, 0.0])
+    first = SingleObjectiveComparator(-1.0)
+    order = first.sort_population(pop)
+    with pytest.raises(ValueError, match="read-only"):
+        order[0] = 2
+    second = SingleObjectiveComparator(-1.0)
+    first.direction = np.array([1.0])
+    assert second.sort_population(pop).tolist() == [0, 1, 2]
+
+
+def test_pairwise_labels_compare_same_tier_rows_as_a_pair() -> None:
+    from saealib.population import Archive
+
+    arc = Archive(
+        [
+            PopulationAttribute("x", np.float64, (1,)),
+            PopulationAttribute("f", np.float64, (2,)),
+            PopulationAttribute("g", np.float64, (0,)),
+            PopulationAttribute("cv", np.float64, ()),
+        ],
+        4,
+    )
+    for index, f in enumerate(([0.0, 1.0], [0.5, 0.5], [1.0, 0.0])):
+        arc.add(x=np.array([float(index)]), f=np.asarray(f), g=np.zeros(0), cv=0.0)
+    problem = Problem(
+        func=lambda x: np.asarray([x[0], x[0]]),
+        dim=1,
+        n_obj=2,
+        direction=np.array([-1.0, -1.0]),
+        lb=[0.0],
+        ub=[1.0],
+    )
+    comparator = NSGA2Comparator(direction=problem.direction)
+    training_set = PairwiseComparisonSet(source="archive")
+    with _standalone(training_set, problem, seed=0):
+        data = training_set.build(arc, None, comparator=comparator)
+    # Every pair is non-dominated in its own two-row group, so every pair ties
+    # even though crowding in the three-row set would order them.
+    assert data.train_y.tolist() == [1.0, 1.0, 1.0]
+
+
+def test_reference_row_comes_from_ref_source_best() -> None:
+    from saealib.population import Archive
+
+    attrs = [
+        PopulationAttribute("x", np.float64, (1,)),
+        PopulationAttribute("f", np.float64, (2,)),
+        PopulationAttribute("g", np.float64, (0,)),
+        PopulationAttribute("cv", np.float64, ()),
+    ]
+    archive = Archive(attrs, 4)
+    population = Population(attrs, 3)
+    archive.add(x=np.zeros(1), f=np.array([0.1, 0.5]), g=np.zeros(0), cv=0.0)
+    archive.add(x=np.ones(1), f=np.array([0.35, 0.35]), g=np.zeros(0), cv=0.0)
+    population._extend_internal(
+        {
+            "x": np.array([[2.0], [3.0]]),
+            "f": np.array([[0.3, 0.3], [0.5, 0.5]]),
+            "g": np.zeros((2, 0)),
+            "cv": np.zeros(2),
+        },
+        preserve_ids=True,
+    )
+    problem = Problem(
+        func=lambda x: np.asarray([x[0], x[0]]),
+        dim=1,
+        n_obj=2,
+        direction=np.array([-1.0, -1.0]),
+        lb=[0.0],
+        ub=[1.0],
+    )
+    training_set = ReferencePointComparisonSet(ref_source="population_best")
+    with _standalone(training_set, problem, seed=0):
+        data = training_set.build(
+            archive,
+            population,
+            comparator=NSGA2Comparator(direction=problem.direction),
+        )
+    assert data.train_y.tolist() == [1.0, 0.0]
+
+
+def test_vectorized_pairwise_labels_match_the_pair_loop() -> None:
+    from saealib.comparators import (
+        EpsilonDominanceComparator,
+        HypervolumeComparator,
+        RNSGA2Comparator,
+        SPEA2Comparator,
+    )
+    from saealib.comparators.comparators import Comparator
+
+    rng = np.random.default_rng(5)
+    n = 16
+    f = rng.random((n, 2))
+    cv = np.where(rng.random(n) < 0.3, rng.random(n), 0.0)
+    population = _population(f, cv, n_obj=2)
+    pairs = np.array([(i, j) for i in range(n) for j in range(i + 1, n)])
+    comparators = [
+        WeightedSumComparator(np.array([-1.0, -1.0])),
+        ParetoComparator(np.array([-1.0, -1.0])),
+        NSGA2Comparator(np.array([-1.0, -1.0])),
+        SPEA2Comparator(np.array([-1.0, -1.0])),
+        HypervolumeComparator(np.array([-1.0, -1.0])),
+        EpsilonDominanceComparator(0.2, direction=np.array([-1.0, -1.0])),
+        NSGA3Comparator(
+            np.array([[1.0, 0.0], [0.0, 1.0], [0.5, 0.5]]),
+            direction=np.array([-1.0, -1.0]),
+            seed=1,
+        ),
+        RNSGA2Comparator(
+            np.array([[1.0, 0.0], [0.0, 1.0]]),
+            direction=np.array([-1.0, -1.0]),
+        ),
+    ]
+    for comparator in comparators:
+        assert np.array_equal(
+            comparator._pairwise_labels(population, pairs),
+            Comparator._pairwise_labels(comparator, population, pairs),
+        ), type(comparator).__name__
+    single = _population(rng.random((n, 1)), cv, n_obj=1)
+    comparator = SingleObjectiveComparator(-1.0)
+    assert np.array_equal(
+        comparator._pairwise_labels(single, pairs),
+        Comparator._pairwise_labels(comparator, single, pairs),
+    )
+
+
+def test_epsilon_dominance_refuses_extra_columns() -> None:
+    from saealib.comparators import EpsilonDominanceComparator
+
+    comparator = EpsilonDominanceComparator(
+        0.1, direction=np.array([-1.0]), constraint_rule=_ViolationColumn()
+    )
+    pop = _population([1.0, 2.0], [0.0, 1.0])
+    with pytest.raises(ValidationError, match="EpsilonDominanceComparator"):
+        comparator.sort_population(pop)

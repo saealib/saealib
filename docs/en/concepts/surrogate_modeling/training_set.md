@@ -66,7 +66,9 @@ The 9 built-in classes are organized along two orthogonal axes.
 Classes with a `source` argument (`FeasibilityClassificationSet`/`TopKBipartitionSet`/`LevelBasedSet`/`PairwiseComparisonSet`) all raise `ValidationError` if `source="population"` is specified while `population=None`.
 Ranking-based sets also raise `ValidationError` when no comparator is available.
 
-`PairwiseComparisonSet` builds an array of shape `(n_pairs, 2*dim)` by concatenating `train_x = [x_a, x_b]` for each pair `(a, b)`, placing the two rows in one population and labeling `1` if `comparator.compare_population(pair, 0, 1) <= 0` (a beats or ties b), and `0` otherwise.
+`PairwiseComparisonSet` builds an array of shape `(n_pairs, 2*dim)` by concatenating `train_x = [x_a, x_b]` for each pair `(a, b)`, applying the constraint rule once to the source rows, deciding pairs in different tiers by tier, and comparing two rows of one tier as a two-row group; it labels `1` if a beats or ties b and `0` otherwise.
+This keeps crowding elsewhere in the set from deciding a pair's label.
+`ReferencePointComparisonSet` chooses its reference row as `comparator.sort_population(ref_source)[0]` and labels archive rows against that row with the same whole-set rule application and two-row same-tier comparison.
 If `n_pairs=None`, every pair, `n*(n-1)/2` of them, is used; when `n_pairs` is smaller, pairs are sampled with the component's bound random stream.
 
 ```{warning}

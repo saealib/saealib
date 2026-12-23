@@ -400,3 +400,39 @@ def test_public_runtime_result_stays_stable_after_continuing(
 
     np.testing.assert_array_equal(held.x, x_before)
     np.testing.assert_array_equal(held.f, f_before)
+
+
+def test_best_honours_an_overridden_sort_population() -> None:
+    from saealib import (
+        DirectStrategy,
+        LHSInitializer,
+        Optimizer,
+        Problem,
+        SingleObjectiveComparator,
+        max_fe,
+    )
+
+    class Reversed(SingleObjectiveComparator):
+        def sort_population(self, population):
+            return super().sort_population(population)[::-1]
+
+    problem = Problem(
+        func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    with Optimizer(
+        problem,
+        strategy=DirectStrategy(),
+        initializer=LHSInitializer(10, 10),
+        termination=max_fe(20),
+    ).create_runtime(seed=0) as runtime:
+        runtime.run()
+        result = runtime.result()
+        archive_f = result.archive.get_array("f")
+        assert result.best(Reversed(-1.0))[1][0] == pytest.approx(
+            float(archive_f.max())
+        )

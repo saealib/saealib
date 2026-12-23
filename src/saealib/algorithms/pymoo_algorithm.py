@@ -253,7 +253,7 @@ def _pymoo_rule_supported(rule: Any) -> bool:
     """Return whether a pymoo run accepts ``rule``."""
     from saealib.comparators import FeasibilityFirst, Penalty
 
-    return isinstance(rule, (FeasibilityFirst, Penalty))
+    return type(rule) in (FeasibilityFirst, Penalty)
 
 
 def _pymoo_rule_error(rule: Any) -> ConfigurationError:

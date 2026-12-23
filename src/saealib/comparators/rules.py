@@ -67,7 +67,9 @@ def _key_part(value: Any) -> Any:
     return value
 
 
-def _value_key(value: Any, _seen: set[int] | None = None) -> Any:
+def _value_key(
+    value: Any, _seen: set[int] | None = None, _objects: bool = False
+) -> Any:
     """Return a hashable value-based key for a component attribute."""
     if _seen is None:
         _seen = set()
@@ -84,7 +86,10 @@ def _value_key(value: Any, _seen: set[int] | None = None) -> Any:
             tuple(
                 sorted(
                     (
-                        (_value_key(key, _seen), _value_key(item, _seen))
+                        (
+                            _value_key(key, _seen, _objects),
+                            _value_key(item, _seen, _objects),
+                        )
                         for key, item in value.items()
                     ),
                     key=repr,
@@ -94,12 +99,14 @@ def _value_key(value: Any, _seen: set[int] | None = None) -> Any:
     if isinstance(value, (list, tuple)):
         return (
             type(value).__name__,
-            tuple(_value_key(item, _seen) for item in value),
+            tuple(_value_key(item, _seen, _objects) for item in value),
         )
     if isinstance(value, (set, frozenset)):
         return (
             type(value).__name__,
-            tuple(sorted((_value_key(item, _seen) for item in value), key=repr)),
+            tuple(
+                sorted((_value_key(item, _seen, _objects) for item in value), key=repr)
+            ),
         )
     if isinstance(value, ConstraintRule):
         return ("constraint_rule", value._criterion_key())
@@ -110,7 +117,7 @@ def _value_key(value: Any, _seen: set[int] | None = None) -> Any:
         except Exception:
             part = None
         if isinstance(part, tuple):
-            return (type(value), _value_key(part, _seen))
+            return (type(value), _value_key(part, _seen, _objects))
     if isinstance(value, Component):
         marker = id(value)
         if marker in _seen:
@@ -125,12 +132,17 @@ def _value_key(value: Any, _seen: set[int] | None = None) -> Any:
                     "_framework_default_comparator",
                 }:
                     continue
-                attributes.append((name, _value_key(attribute, _seen)))
+                attributes.append((name, _value_key(attribute, _seen, _objects)))
             return ("component", type(value), tuple(attributes))
         finally:
             _seen.discard(marker)
     attributes = getattr(value, "__dict__", None)
-    if isinstance(attributes, dict) and attributes and not isinstance(value, type):
+    if (
+        _objects
+        and isinstance(attributes, dict)
+        and attributes
+        and not isinstance(value, type)
+    ):
         marker = id(value)
         if marker in _seen:
             return ("object_cycle", type(value), _IdentityKey(value))
@@ -140,7 +152,7 @@ def _value_key(value: Any, _seen: set[int] | None = None) -> Any:
             for name, attribute in sorted(attributes.items()):
                 if name.startswith("__"):
                     continue
-                items.append((name, _value_key(attribute, _seen)))
+                items.append((name, _value_key(attribute, _seen, _objects)))
             return ("object_attrs", type(value), tuple(items))
         finally:
             _seen.discard(marker)
@@ -218,7 +230,7 @@ class ConstraintRule(Component):
                 "_standalone_rng_state",
             }:
                 continue
-            parameters.append((name, _value_key(value)))
+            parameters.append((name, _value_key(value, _objects=True)))
         return (kind, tuple(parameters))
 
     def set_params(self, /, **changes: Any) -> None:
@@ -242,13 +254,30 @@ class ConstraintRule(Component):
         return generator
 
 
+class _UnboundRuleProblem:
+    """Problem facts a direct rule call has without a run's constraints."""
+
+    __slots__ = ("_rule_name", "direction", "n_obj")
+
+    def __init__(self, rule_name: str, direction: Any, n_obj: int) -> None:
+        self._rule_name = rule_name
+        self.direction = np.full(n_obj, -1.0) if direction is None else direction
+        self.n_obj = n_obj
+
+    @property
+    def constraints(self) -> Any:
+        raise ConfigurationError(
+            f"{self._rule_name} is not bound to a run, so the problem's "
+            "constraints are unavailable; call it through a run or a Result, "
+            "or pass the problem explicitly"
+        )
+
+
 @contextmanager
 def _rule_binding(
     rule: ConstraintRule, direction: Any, n_obj: int, problem: Any = None
 ) -> Generator[None]:
     """Bind an unbound rule to a standalone generator for one direct call."""
-    from types import SimpleNamespace
-
     from saealib.component._bindings import _binding_of, _BindingStore
 
     if _binding_of(rule) is not None:
@@ -257,11 +286,7 @@ def _rule_binding(
     store = _BindingStore()
     bound_problem = problem
     if bound_problem is None:
-        bound_problem = SimpleNamespace(
-            direction=np.full(n_obj, -1.0) if direction is None else direction,
-            n_obj=n_obj,
-            constraints=(),
-        )
+        bound_problem = _UnboundRuleProblem(type(rule).__name__, direction, n_obj)
     try:
         store.bind(
             rule,
@@ -326,7 +351,7 @@ class Penalty(ConstraintRule):
         """Return one tier with the penalized objective values."""
         cv = np.asarray(population.get_array("cv"), dtype=float)
         f = np.asarray(population.get_array("f"), dtype=float)
-        direction = _rule_direction(self, f.shape[1])
+        direction = np.sign(_rule_direction(self, f.shape[1]))
         values = f - self.weight * cv[:, None] * direction
         return np.zeros(len(cv), dtype=float), values
 

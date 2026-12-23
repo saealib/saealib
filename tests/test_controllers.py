@@ -162,6 +162,24 @@ def test_threshold_controller_reads_the_named_source() -> None:
     assert cast(Any, controller.decide(state)[0]).component is high
 
 
+def test_threshold_controller_reads_the_named_metric() -> None:
+    low, high = object(), object()
+    controller = ThresholdController(
+        position="strategy",
+        levels=[(0.0, low), (0.5, high)],
+        metric="r2",
+    )
+    state = _state(
+        accuracy={
+            "strategy.surrogate_manager": SurrogateAccuracy(
+                metrics={"spearman": 0.0, "r2": 0.9}
+            )
+        }
+    )
+
+    assert cast(Any, controller.decide(state)[0]).component is high
+
+
 def test_threshold_controller_requires_ascending_levels() -> None:
     with pytest.raises(ValidationError):
         ThresholdController(

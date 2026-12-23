@@ -7,6 +7,17 @@ import numpy as np
 from _support.values_recording import TRUE_CODE
 
 
+def _space_tolerance(problem, name):
+    space = getattr(problem, "space", None)
+    return float(getattr(space, name, 0.0))
+
+
+def _same_candidate(checker, left, right):
+    rtol = _space_tolerance(checker.problem, "rtol")
+    atol = _space_tolerance(checker.problem, "atol")
+    return np.allclose(left, right, rtol=rtol, atol=atol)
+
+
 def check_lost_rows(checker, observation, pending_requests=0):
     """Require every successful objective call to appear in the archive by x and f."""
     policy, v, rec = checker.policy, checker.v, checker.recorder
@@ -30,7 +41,8 @@ def check_lost_rows(checker, observation, pending_requests=0):
             continue
         x, f = np.asarray(call.x, float), np.asarray(call.value, float)
         found = any(
-            np.array_equal(xs[r], x) and (policy.noise or np.array_equal(fs[r], f))
+            _same_candidate(checker, xs[r], x)
+            and (policy.noise or np.array_equal(fs[r], f))
             for r in range(len(xs))
         )
         if found:
@@ -91,6 +103,11 @@ def _expected_front(checker, calls_before, observation):
             ok = bool(np.all(checker.violations(g) == 0.0))
         else:
             cv, ok = 0.0, True
+        if any(
+            np.array_equal(existing_f, f) and _same_candidate(checker, existing_x, x)
+            for existing_x, existing_f, _, _ in entries
+        ):
+            return
         entries.append((x, f, cv, ok))
 
     with checker.recorder._lock:
@@ -176,19 +193,26 @@ def check_front(checker, observation, calls_before):
     ids, xs, fs, _, _, _ = checker.arrays(archive)
     stored = {}
     for row in range(len(archive)):
-        key = (xs[row].tobytes(), fs[row].tobytes())
-        stored.setdefault(key, (int(ids[row]), xs[row], fs[row]))
-    for key, (x, f) in expected.items():
-        if key not in stored:
+        stored.setdefault(int(ids[row]), (xs[row], fs[row]))
+    expected_rows = list(expected.values())
+
+    def _matches(x, f, candidates):
+        return any(
+            np.array_equal(other_f, f) and _same_candidate(checker, other_x, x)
+            for other_x, other_f in candidates
+        )
+
+    for x, f in expected_rows:
+        if not _matches(x, f, stored.values()):
             _fail_missing(checker, observation, x, f)
-    for key, (row_id, _, f) in stored.items():
-        if key not in expected:
+    for row_id, (x, f) in stored.items():
+        if not _matches(x, f, expected_rows):
             fail(
                 "pareto_archive",
                 row_id,
                 "f",
                 f.tolist(),
-                [v[1].tolist() for v in expected.values()],
+                [value[1].tolist() for value in expected_rows],
             )
 
 

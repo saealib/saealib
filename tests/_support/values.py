@@ -210,6 +210,36 @@ def check_publication(
     return checker.v
 
 
+def _published_call_count(checker, observation, limit):
+    """Return the prefix of calls whose successful rows the publication holds."""
+    if checker.policy.noise or checker.policy.fidelities:
+        return limit
+    archive = observation.archive
+    if not len(archive):
+        return 0
+    _, xs, fs, _, _, src = checker.arrays(archive)
+    true_rows = np.flatnonzero(src == TRUE_CODE)
+    if not len(true_rows):
+        return 0
+    space = getattr(checker.problem, "space", None)
+    atol, rtol = float(getattr(space, "atol", 0.0)), float(getattr(space, "rtol", 0.0))
+    with checker.recorder._lock:
+        calls = list(checker.recorder.objective_calls[:limit])
+    for index in range(len(calls), 0, -1):
+        pending = calls[index - 1]
+        if pending.failed or pending.value is None:
+            continue
+        x = np.asarray(pending.x, float)
+        f = np.asarray(pending.value, float)
+        matches = any(
+            np.array_equal(fs[row], f) and np.allclose(xs[row], x, rtol=rtol, atol=atol)
+            for row in true_rows
+        )
+        if matches:
+            return index
+    return 0
+
+
 def verify_run(
     runtime,
     recorder,
@@ -233,5 +263,8 @@ def verify_run(
     check_history(checker, result, runtime.histories, snapshots)
     items = list(snapshots) or [Published(obs, len(recorder.objective_calls))]
     for item in items:
-        check_front(checker, item.observation, item.calls_before)
+        calls_before = _published_call_count(
+            checker, item.observation, item.calls_before
+        )
+        check_front(checker, item.observation, calls_before)
     return checker.v

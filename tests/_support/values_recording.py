@@ -63,6 +63,10 @@ class Recorder:
                 else np.atleast_1d(np.asarray(value, dtype=float)).copy()
             )
             entry.value = recorded
+            if np.isnan(recorded).any():
+                entry.failed = True
+                with self._lock:
+                    self.failures.append(ValueError("NaN evaluation value"))
             return value
 
         return call
@@ -84,10 +88,16 @@ class Recorder:
                     self._append(self.objective_calls, row, failed=True)
                 raise
             for i, row in enumerate(rows):
-                self._append(self.objective_calls, row, fs[i].copy())
+                failed = bool(np.isnan(fs[i]).any())
+                self._append(self.objective_calls, row, fs[i].copy(), failed)
                 for col in range(n_constraints):
                     val = float(gs[i, col]) if col < gs.shape[1] else 0.0
-                    self._append(self.constraint_calls[col], row, val)
+                    self._append(
+                        self.constraint_calls[col],
+                        row,
+                        val,
+                        failed or bool(np.isnan(val)),
+                    )
             return raw
 
         return evaluate_batch

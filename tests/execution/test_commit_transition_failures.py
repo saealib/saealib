@@ -7,16 +7,13 @@ from typing import Any
 
 import numpy as np
 import pytest
-from test_driver import (
-    IntegerScoreColumns,
-    ScoreColumns,
-    ScriptedEvaluator,
-    Strategy,
-    _optimizer,
-    _problem,
-    _settle,
-)
-from test_driver import _make as _make
+from _support.component_fixtures import IntegerScoreColumns, ScoreColumns
+from _support.driven_runtimes import scripted_optimizer_root, scripted_runtime
+from _support.problems import five_bounded_sphere_problem
+from _support.runtime_control import settle_runtime
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.state_checks import mark_predicted_rows as _predicted
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import SerialEvaluator, max_gen
 from saealib.callback import (
@@ -44,10 +41,6 @@ from saealib.execution.transition import (
     EvaluationOutcome,
     Transition,
     TransitionContext,
-)
-from saealib.feedback import (
-    OBJECTIVE_SOURCE_CODES,
-    SURROGATE,
 )
 from saealib.population.genome import DenseVectorBatch
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
@@ -121,18 +114,6 @@ class Asker(Transition):
             self.finished.append("closed")
 
 
-def _predicted(runtime: Any) -> np.ndarray:
-    population = runtime.optimization.published.population
-    ids = np.asarray(
-        population.get_array("id")[: len(population)], dtype=np.int64
-    ).copy()
-    population.update_array(
-        OBJECTIVE_SOURCE_COLUMN,
-        np.full(len(population), OBJECTIVE_SOURCE_CODES[SURROGATE], dtype=np.uint8),
-    )
-    return ids
-
-
 def _replace(runtime: Any, transition: Transition) -> None:
     runtime.request(ReplaceComponent("strategy.target", ScoreColumns(), transition))
 
@@ -185,19 +166,19 @@ def _count_publications(monkeypatch: pytest.MonkeyPatch) -> list[int]:
 def test_a_transition_that_raises_after_evaluating_publishes_the_values_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    runtime = _make(Strategy(n=6), on_rejection="stop")
+    runtime = scripted_runtime(ScriptedStrategy(n=6), on_rejection="stop")
     events: list[Any] = []
     runtime.callbacks.register(ConfigurationCommittedEvent, events.append)
     published_calls = _count_publications(monkeypatch)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         version = runtime.configuration_version
         published = runtime.optimization.published
         transition = AskThen(ids, lambda: _raise(RuntimeError("after")))
         _replace(runtime, transition)
         with pytest.raises(ReplacementRejectedError) as raised:
-            _settle(runtime)
+            settle_runtime(runtime)
         error = raised.value
         assert error.recoverable is False
         assert isinstance(error.__cause__, RuntimeError)
@@ -254,13 +235,13 @@ def test_the_hold_is_released_after_the_values_are_published(
     from saealib.execution import commit as commit_module
 
     evaluator = PollFails()
-    runtime = _make(Strategy(n=6), evaluator, max_pending=6)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), evaluator, max_pending=6)
     published: list[bool] = []
     closed: list[bool] = []
     release = runtime.ledger.release
     publish = commit_module._CommitPoint._publish_values
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         before = runtime.optimization.published
         _replace(runtime, Asker(ids))
@@ -277,7 +258,7 @@ def test_the_hold_is_released_after_the_values_are_published(
         monkeypatch.setattr(commit_module._CommitPoint, "_publish_values", generated)
         evaluator.arm()
         with pytest.raises(ValueError) as raised:
-            _settle(runtime)
+            settle_runtime(runtime)
         assert str(raised.value) == "original poll failure"
         assert closed == [False]
         assert published == [True]
@@ -289,12 +270,14 @@ def test_the_hold_is_released_after_the_values_are_published(
 def test_a_declaration_rejection_after_evaluating_publishes_the_values(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    runtime = _make(Strategy(n=6, target=ScoreColumns()), on_rejection="stop")
+    runtime = scripted_runtime(
+        ScriptedStrategy(n=6, target=ScoreColumns()), on_rejection="stop"
+    )
     events: list[Any] = []
     runtime.callbacks.register(ConfigurationCommittedEvent, events.append)
     published_calls = _count_publications(monkeypatch)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         version = runtime.configuration_version
         transition = Asker(ids)
@@ -302,7 +285,7 @@ def test_a_declaration_rejection_after_evaluating_publishes_the_values(
             ReplaceComponent("strategy.target", IntegerScoreColumns(), transition)
         )
         with pytest.raises(ReplacementRejectedError) as raised:
-            _settle(runtime)
+            settle_runtime(runtime)
         assert raised.value.recoverable is False
         assert raised.value.diagnostics[0].code == "column_declaration_failed"
         assert published_calls == [1]
@@ -365,11 +348,11 @@ def test_the_ticket_attached_to_an_interrupted_issue_is_cancelled_and_reported()
     None
 ):
     evaluator = InterruptingSubmit()
-    runtime = _make(Strategy(n=6), evaluator, max_pending=3)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), evaluator, max_pending=3)
     events = LiveEvents(runtime)
     runtime.callbacks.register(PostEvaluationRequestEvent, events)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         transition = Asker(_predicted(runtime))
         _replace(runtime, transition)
         evaluator.arm()
@@ -392,18 +375,18 @@ def test_the_ticket_attached_to_an_interrupted_issue_is_cancelled_and_reported()
 
 def test_a_failed_first_submit_sends_no_outcome_and_keeps_the_charge() -> None:
     evaluator = FailsSubmit()
-    runtime = _make(Strategy(n=6), evaluator)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), evaluator)
     events = LiveEvents(runtime)
     runtime.callbacks.register(PostEvaluationRequestEvent, events)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         charged = runtime.ledger.charged
         transition = Asker(ids)
         _replace(runtime, transition)
         evaluator.arm()
         with pytest.raises(ValueError, match="the backend refused"):
-            _settle(runtime)
+            settle_runtime(runtime)
         assert transition.outcomes == []
         assert runtime.ledger.charged == charged + 6
         assert len(events.events) == 1
@@ -417,18 +400,18 @@ def test_a_failed_first_submit_sends_no_outcome_and_keeps_the_charge() -> None:
 
 def test_a_failed_later_submit_sends_no_outcome_and_keeps_the_charge() -> None:
     evaluator = FailsSubmit(skip=1)
-    runtime = _make(Strategy(n=6), evaluator, max_pending=3)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), evaluator, max_pending=3)
     events = LiveEvents(runtime)
     runtime.callbacks.register(PostEvaluationRequestEvent, events)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         charged = runtime.ledger.charged
         transition = Asker(ids)
         _replace(runtime, transition)
         evaluator.arm()
         with pytest.raises(ValueError, match="the backend refused"):
-            _settle(runtime)
+            settle_runtime(runtime)
         assert transition.outcomes == []
         assert runtime.ledger.charged == charged + 6
         assert len(events.events) == 2
@@ -478,17 +461,17 @@ class FailsSecondUpdate(ScriptedEvaluator):
 
 def test_a_failed_later_update_sends_no_outcome_and_keeps_the_confirmed_rows() -> None:
     evaluator = FailsSecondUpdate()
-    runtime = _make(Strategy(n=6), evaluator, max_pending=3)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), evaluator, max_pending=3)
     events = LiveEvents(runtime)
     runtime.callbacks.register(PostEvaluationRequestEvent, events)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         transition = Asker(ids)
         _replace(runtime, transition)
         evaluator.arm()
         with pytest.raises(EvaluationError, match="the backend failed"):
-            _settle(runtime)
+            settle_runtime(runtime)
         assert transition.outcomes == []
         assert _true_ids(runtime) == set(ids[:3].tolist())
         assert len(events.events) == 2
@@ -530,15 +513,15 @@ class InterruptsOnce(ScriptedEvaluator):
 
 def test_a_keyboard_interrupt_while_polling_publishes_the_delivered_rows() -> None:
     evaluator = InterruptsOnce()
-    runtime = _make(Strategy(n=6), evaluator, max_pending=6)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), evaluator, max_pending=6)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         transition = TwoAsks(ids)
         _replace(runtime, transition)
         evaluator.arm()
         with pytest.raises(KeyboardInterrupt):
-            _settle(runtime)
+            settle_runtime(runtime)
         assert _true_ids(runtime) == set(ids[:1].tolist())
         assert transition.finished == ["closed"]
         assert len(transition.outcomes) == 1
@@ -564,10 +547,10 @@ def test_a_keyboard_interrupt_while_building_a_values_copy_keeps_the_arrivals(
         return original(source)
 
     monkeypatch.setattr(driver_module, "_copy_collection", interrupting)
-    runtime = _make(Strategy(n=6), max_pending=6)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), max_pending=6)
     try:
         monkeypatch.setattr(driver_module, "_copy_collection", original)
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         version = runtime.configuration_version
         transition = TwoAsks(ids)
@@ -575,7 +558,7 @@ def test_a_keyboard_interrupt_while_building_a_values_copy_keeps_the_arrivals(
         calls.clear()
         monkeypatch.setattr(driver_module, "_copy_collection", interrupting)
         with pytest.raises(KeyboardInterrupt):
-            _settle(runtime)
+            settle_runtime(runtime)
         assert _true_ids(runtime) == set(ids[:2].tolist())
         assert len(transition.outcomes) == 1
         assert transition.outcomes[0].candidate_ids.tolist() == ids[:1].tolist()
@@ -629,12 +612,12 @@ def test_a_close_requested_while_polling_stops_without_waiting_and_without_event
     None
 ):
     evaluator = ClosesOnCollect(returns=False)
-    runtime = _make(Strategy(n=6), evaluator)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), evaluator)
     events = LiveEvents(runtime)
     runtime.callbacks.register(PostEvaluationRequestEvent, events)
     evaluator.runtime = runtime
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         _replace(runtime, Asker(ids))
         evaluator.arm()
@@ -648,12 +631,12 @@ def test_a_close_requested_while_polling_stops_without_waiting_and_without_event
 
 def test_values_returned_by_the_poll_that_closed_are_published() -> None:
     evaluator = ClosesOnCollect(returns=True)
-    runtime = _make(Strategy(n=6), evaluator)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), evaluator)
     events = LiveEvents(runtime)
     runtime.callbacks.register(PostEvaluationRequestEvent, events)
     evaluator.runtime = runtime
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         _replace(runtime, Asker(ids))
         evaluator.arm()
@@ -703,17 +686,17 @@ def test_a_protocol_failure_after_a_delivered_arrival_publishes_only_that_arriva
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     evaluator = MalformedSecond()
-    runtime = _make(Strategy(n=6), evaluator, max_pending=6)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), evaluator, max_pending=6)
     published_calls = _count_publications(monkeypatch)
     fatal_calls = _spy_ledger_after_fatal(monkeypatch, runtime)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         transition = TwoAsks(ids)
         _replace(runtime, transition)
         evaluator.arm()
         with pytest.raises(EvaluationProtocolError):
-            _settle(runtime)
+            settle_runtime(runtime)
         assert published_calls == [1]
         assert _true_ids(runtime) == set(ids[:1].tolist())
         assert transition.finished == ["closed"]
@@ -760,17 +743,17 @@ class Stubborn(ScriptedEvaluator):
 
 def test_the_first_events_are_reported_when_a_later_request_breaks_the_ledger() -> None:
     evaluator = MalformedSecond()
-    runtime = _make(Strategy(n=6), evaluator, max_pending=6)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), evaluator, max_pending=6)
     events = LiveEvents(runtime)
     runtime.callbacks.register(PostEvaluationRequestEvent, events)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         transition = TwoAsks(ids)
         _replace(runtime, transition)
         evaluator.arm()
         with pytest.raises(EvaluationProtocolError):
-            _settle(runtime)
+            settle_runtime(runtime)
         assert len(transition.outcomes) == 1
         assert len(events.events) == 1
         assert events.events[0].candidate_ids.tolist() == ids[:1].tolist()
@@ -785,16 +768,18 @@ def test_a_timeout_that_cannot_return_its_handle_keeps_the_delivered_values(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     evaluator = Stubborn()
-    runtime = _make(Strategy(n=6), evaluator, max_pending=6, timeout=0.002)
+    runtime = scripted_runtime(
+        ScriptedStrategy(n=6), evaluator, max_pending=6, timeout=0.002
+    )
     fatal_calls = _spy_ledger_after_fatal(monkeypatch, runtime)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         transition = TwoAsks(ids)
         _replace(runtime, transition)
         evaluator.arm()
         with pytest.raises((EvaluationFatalError, EvaluationProtocolError)):
-            _settle(runtime)
+            settle_runtime(runtime)
         assert _true_ids(runtime) == set(ids[:1].tolist())
         assert transition.finished == ["closed"]
         assert runtime.fatal
@@ -843,15 +828,15 @@ def test_a_cancel_interrupt_keeps_the_original_failure_and_publishes_the_values(
     None
 ):
     evaluator = InterruptingCancel()
-    runtime = _make(Strategy(n=6), evaluator, max_pending=6)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), evaluator, max_pending=6)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         transition = TwoAsks(ids)
         _replace(runtime, transition)
         evaluator.arm()
         with pytest.raises(ValueError) as raised:
-            _settle(runtime)
+            settle_runtime(runtime)
         assert isinstance(raised.value.__cause__, KeyboardInterrupt)
         assert raised.value.__cause__ is not raised.value
         assert _true_ids(runtime) == set(ids[:1].tolist())
@@ -892,10 +877,10 @@ class RefusesCancel(ScriptedEvaluator):
 
 def test_a_refused_cancel_leaves_the_record_live_and_charged() -> None:
     evaluator = RefusesCancel()
-    runtime = _make(Strategy(n=6), evaluator)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), evaluator)
     evaluator.runtime = runtime
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         _predicted(runtime)
         transition = Asker(np.asarray([0], dtype=np.int64))
         _replace(runtime, transition)
@@ -913,14 +898,16 @@ def test_a_refused_cancel_leaves_the_record_live_and_charged() -> None:
 
 
 def test_stopping_after_a_refused_outcome_closes_the_generator_once() -> None:
-    runtime = _make(Strategy(n=6), hard_max_fe=8, on_rejection="stop")
+    runtime = scripted_runtime(
+        ScriptedStrategy(n=6), hard_max_fe=8, on_rejection="stop"
+    )
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         transition = AskThen(ids, lambda: _raise(RuntimeError("after the refusal")))
         _replace(runtime, transition)
         with pytest.raises(ReplacementRejectedError) as raised:
-            _settle(runtime)
+            settle_runtime(runtime)
         assert raised.value.recoverable is False
         assert transition.outcomes[0].refused is True
         assert transition.finished == ["closed"]
@@ -932,9 +919,9 @@ def test_stopping_after_a_refused_outcome_closes_the_generator_once() -> None:
 
 
 def test_a_raising_request_event_handler_keeps_the_published_state() -> None:
-    runtime = _make(Strategy(n=6))
+    runtime = scripted_runtime(ScriptedStrategy(n=6))
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         version = runtime.configuration_version
         committed: list[Any] = []
@@ -948,7 +935,7 @@ def test_a_raising_request_event_handler_keeps_the_published_state() -> None:
         transition = Asker(ids)
         _replace(runtime, transition)
         with pytest.raises(RuntimeError) as info:
-            _settle(runtime)
+            settle_runtime(runtime)
         assert info.value is error
         assert runtime.configuration_version == version + 1
         assert len(committed) == 1
@@ -960,9 +947,9 @@ def test_a_raising_request_event_handler_keeps_the_published_state() -> None:
 
 
 def test_a_transition_request_failure_delivers_later_requests_and_commit() -> None:
-    runtime = _make(Strategy(n=6))
+    runtime = scripted_runtime(ScriptedStrategy(n=6))
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         seen: list[tuple[str, int]] = []
         error = RuntimeError("the first request handler refused")
@@ -983,7 +970,7 @@ def test_a_transition_request_failure_delivers_later_requests_and_commit() -> No
         runtime.callbacks.register(ConfigurationCommittedEvent, record)
         _replace(runtime, TwoAsks(ids[:2]))
         with pytest.raises(RuntimeError) as info:
-            _settle(runtime)
+            settle_runtime(runtime)
         assert info.value is error
         assert seen == [
             ("PostEvaluationRequestEvent", 1),
@@ -996,9 +983,9 @@ def test_a_transition_request_failure_delivers_later_requests_and_commit() -> No
 
 
 def test_a_request_handler_interrupt_keeps_the_published_state() -> None:
-    runtime = _make(Strategy(n=6))
+    runtime = scripted_runtime(ScriptedStrategy(n=6))
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         version = runtime.configuration_version
         committed: list[Any] = []
@@ -1011,7 +998,7 @@ def test_a_request_handler_interrupt_keeps_the_published_state() -> None:
         runtime.callbacks.register(ConfigurationCommittedEvent, committed.append)
         _replace(runtime, Asker(ids))
         with pytest.raises(KeyboardInterrupt) as info:
-            _settle(runtime)
+            settle_runtime(runtime)
         assert info.value is interrupt
         assert runtime.configuration_version == version + 1
         assert len(committed) == 1
@@ -1022,9 +1009,9 @@ def test_a_request_handler_interrupt_keeps_the_published_state() -> None:
 
 
 def test_a_raising_configuration_event_handler_keeps_the_published_state() -> None:
-    runtime = _make(Strategy(n=6))
+    runtime = scripted_runtime(ScriptedStrategy(n=6))
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
 
         def raise_from_handler(event: Any) -> None:
@@ -1034,7 +1021,7 @@ def test_a_raising_configuration_event_handler_keeps_the_published_state() -> No
         transition = Asker(ids)
         _replace(runtime, transition)
         with pytest.raises(RuntimeError):
-            _settle(runtime)
+            settle_runtime(runtime)
         assert runtime.configuration_version == 1
         assert set(ids.tolist()) <= _archive(runtime)
         assert not runtime.fatal
@@ -1043,7 +1030,9 @@ def test_a_raising_configuration_event_handler_keeps_the_published_state() -> No
 
 
 def test_a_handler_that_closes_while_stopping_receives_no_later_event() -> None:
-    runtime = _make(Strategy(n=6), max_pending=3, on_rejection="stop")
+    runtime = scripted_runtime(
+        ScriptedStrategy(n=6), max_pending=3, on_rejection="stop"
+    )
     calls: list[tuple[int, bool]] = []
 
     def handler(event: Any) -> None:
@@ -1054,12 +1043,12 @@ def test_a_handler_that_closes_while_stopping_receives_no_later_event() -> None:
 
     runtime.callbacks.register(PostEvaluationRequestEvent, handler)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         transition = AskThen(ids, lambda: _raise(RuntimeError("the transition")))
         _replace(runtime, transition)
         with pytest.raises(Exception):
-            _settle(runtime)
+            settle_runtime(runtime)
         assert len(calls) == 1
         assert calls[0][1] is False
         assert runtime.closed
@@ -1068,9 +1057,9 @@ def test_a_handler_that_closes_while_stopping_receives_no_later_event() -> None:
 
 
 def test_a_raising_request_handler_while_stopping_is_a_warning() -> None:
-    runtime = _make(Strategy(n=6), on_rejection="stop")
+    runtime = scripted_runtime(ScriptedStrategy(n=6), on_rejection="stop")
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
 
         def raise_from_handler(event: Any) -> None:
@@ -1083,7 +1072,7 @@ def test_a_raising_request_handler_while_stopping_is_a_warning() -> None:
             pytest.warns(RuntimeWarning),
             pytest.raises(ReplacementRejectedError) as raised,
         ):
-            _settle(runtime)
+            settle_runtime(runtime)
         assert isinstance(raised.value.__cause__, RuntimeError)
         assert raised.value.__cause__.args == ("the transition",)
     finally:
@@ -1119,7 +1108,7 @@ def test_a_commit_point_evaluation_failure_raises_the_original_error_and_is_fata
             raise error
         return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
 
-    base = _problem()
+    base = five_bounded_sphere_problem()
     problem = Problem(
         func=objective,
         dim=base.dim,
@@ -1129,13 +1118,13 @@ def test_a_commit_point_evaluation_failure_raises_the_original_error_and_is_fata
         ub=base.ub,
     )
     runtime = _Runtime(
-        _optimizer(Strategy(n=4), max_gen(5)),
+        scripted_optimizer_root(ScriptedStrategy(n=4), max_gen(5)),
         problem,
         SerialEvaluator(),
         seed=7,
     )
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         version = runtime.configuration_version
         before = _published_snapshot(runtime)

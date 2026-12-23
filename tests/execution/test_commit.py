@@ -14,16 +14,27 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.component_fixtures import (
+    DerivedParameterComponent,
+    Drawer,
+    FailingHandlerComponent,
+    PairedRangeComponent,
+    Scripted,
+)
+from _support.driven_runtimes import ScriptedOptimizer, commit_runtime
 from _support.narrowing import root_strategy
+from _support.polling_evaluators import HeldSerialEvaluator, MalformedEvaluator
+from _support.problems import five_bounded_sphere_problem
+from _support.runtime_control import settle_runtime as _settle
+from _support.strategy_nodes import ScaledStrategy
 
 from saealib.callback import ConfigurationCommittedEvent, GenerationStartEvent
-from saealib.component import Component, ParameterSpec, Role, RoleMethod, register_role
+from saealib.component import Component
 from saealib.component.config import capture_configuration
 from saealib.component.parameters import runtime_parameters, updates
 from saealib.component.position import Position
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.evaluators import (
-    EvaluationUpdate,
     SerialEvaluator,
 )
 from saealib.exceptions import (
@@ -36,7 +47,6 @@ from saealib.exceptions import (
 )
 from saealib.execution import commit as commit_module
 from saealib.execution._driver import _Runtime
-from saealib.execution._ledger import EvaluationPlan
 from saealib.execution.commit import (
     MISSING,
     RejectedParameterChange,
@@ -45,56 +55,11 @@ from saealib.execution.commit import (
     _CommitPoint,
 )
 from saealib.execution.driving import (
-    Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.population import Population
-from saealib.problem import Problem
-from saealib.strategies import OptimizationStrategy
-
-_UNKNOWN_CANDIDATE = 10_000
 
 # ----------------------------------------------------------------- components
-
-
-class CandidateSource(Component):
-    """A component whose role method fills a population of candidate rows."""
-
-    def fill(self, candidates: Population) -> None:
-        raise NotImplementedError
-
-
-register_role(
-    CandidateSource,
-    Role(
-        name="candidate_source",
-        methods=(
-            RoleMethod(
-                name="fill",
-                parameters=(ParameterSpec("candidates"),),
-                returns="nothing; the argument holds the new rows",
-            ),
-        ),
-    ),
-)
-
-
-class Drawer(CandidateSource):
-    """Fill the rows of a candidate population from the bound stream."""
-
-    def fill(self, candidates: Population) -> None:
-        genomes = self.problem.space.sample(len(candidates), self.rng)
-        candidates.update_array("x", np.asarray(genomes.array, dtype=float))
-
-
-@runtime_parameters("scale")
-class Tuned(Component):
-    """Hold a plain runtime parameter and a value derived from it."""
-
-    def __init__(self, scale: float = 1.0) -> None:
-        self.scale = scale
-        self.derived = scale * 2.0
 
 
 @runtime_parameters("gain")
@@ -130,20 +95,6 @@ class Counter(Component):
     def value(self, value: int) -> None:
         self._value = int(value)
         self.log.append(int(value))
-
-
-class Breaks(Component):
-    """Raise a prepared error from the handler of its runtime parameter."""
-
-    def __init__(self, error: BaseException | None = None) -> None:
-        self.level = 1
-        self.error = error
-
-    @updates("level")
-    def _level(self, level: int) -> None:
-        self.level = level
-        if self.error is not None:
-            raise self.error
 
 
 @runtime_parameters("amount")
@@ -265,22 +216,6 @@ class DrawsOnHandler(Component):
             raise self.error
 
 
-class Range(Component):
-    """Change two names through one handler."""
-
-    def __init__(self) -> None:
-        self.lo = 1
-        self.hi = 2
-        self.applied: list[tuple[int, int]] = []
-
-    @updates("lo", "hi")
-    def _range(self, lo: int, hi: int) -> None:
-        if lo >= hi:
-            raise ConfigurationError("inverted range")
-        self.applied.append((lo, hi))
-        self.lo, self.hi = lo, hi
-
-
 @runtime_parameters("value", "other", "weight", "count")
 class Traced(Component):
     """Record every ``set_params`` call it receives."""
@@ -312,95 +247,6 @@ class Custom(Component):
 # ---------------------------------------------------------------------- setup
 
 
-class Node(OptimizationStrategy):
-    """Propose a small random population and record what the run did."""
-
-    def __init__(
-        self,
-        first: Component | None = None,
-        second: Component | None = None,
-        *,
-        size: int = 2,
-        fail_on: list[int] | None = None,
-    ) -> None:
-        self.size = size
-        self.generator = Drawer()
-        self.first: Any = Tuned() if first is None else first
-        self.second: Any = Tuned() if second is None else second
-        self.fail_on = list(fail_on or ())
-        self.calls = 0
-        self.applied = 0
-        self.samples: list[np.ndarray] = []
-
-    def _propose(self, population: Population) -> Proposal:
-        self.calls += 1
-        if self.fail_on and self.calls == self.fail_on[0]:
-            self.fail_on.pop(0)
-            raise RuntimeError("the node refused")
-        offspring = population.empty_like(capacity=self.size)
-        for _ in range(self.size):
-            offspring.append({})
-        self.generator.fill(offspring)
-        drawn = np.asarray(offspring.get_array("x")[: self.size], dtype=float)
-        scaled = drawn * float(np.asarray(getattr(self.first, "scale", 1.0)))
-        offspring.update_array("x", scaled)
-        self.samples.append(scaled.copy())
-        ids = np.asarray(offspring.get_array("id")[: self.size], dtype=np.int64)
-        return Proposal(candidates=offspring, plan=EvaluationPlan.of(ids))
-
-    def initial_proposal(self, population, archive, *, progress, limit):
-        return self._propose(population)
-
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        if not progress.step:
-            return self.initial_proposal(
-                population, archive, progress=progress, limit=limit
-            )
-        return self._propose(population)
-
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
-        self.applied += 1
-
-
-class Held(SerialEvaluator):
-    """Deliver the synchronous result only after one empty poll."""
-
-    def __init__(self) -> None:
-        self.held: set[int] = set()
-
-    def submit(self, request: Any, problem: Problem) -> Any:
-        handle = super().submit(request, problem)
-        self.held.add(int(handle.request_id))
-        return handle
-
-    def collect(self, handle: Any, *, wait: bool = True) -> Any:
-        request_id = int(handle.request_id)
-        if request_id in self.held:
-            self.held.discard(request_id)
-            return []
-        return super().collect(handle, wait=wait)
-
-
-class Malformed(Held):
-    """Hold one poll, then name a candidate the request does not carry."""
-
-    def collect(self, handle: Any, *, wait: bool = True) -> Any:
-        updates = super().collect(handle, wait=wait)
-        if not updates:
-            return updates
-        return [
-            EvaluationUpdate(
-                update.request_id,
-                update.status,
-                np.array([_UNKNOWN_CANDIDATE], dtype=np.int64),
-                update.result,
-                update.error,
-                update.sequence,
-            )
-            for update in updates
-        ]
-
-
 def _make_fatal(runtime: _Runtime) -> None:
     """Make the ledger fatal through the public poll of an open trial."""
     runtime.step()
@@ -408,33 +254,6 @@ def _make_fatal(runtime: _Runtime) -> None:
     with pytest.raises(EvaluationProtocolError):
         runtime.ledger.poll(wait=False)
     assert runtime.ledger.fatal
-
-
-class Scripted:
-    """A controller that records its decisions and returns prepared commands."""
-
-    def __init__(
-        self,
-        *commands: Any,
-        name: str = "controller",
-        order: list[str] | None = None,
-        error: BaseException | None = None,
-    ) -> None:
-        self.commands = list(commands)
-        self.name = name
-        self.order = order
-        self.error = error
-        self.observations: list[Any] = []
-        self.marks = 0
-
-    def decide(self, observation: Any) -> list[Any]:
-        self.marks += 1
-        self.observations.append(observation)
-        if self.order is not None:
-            self.order.append(self.name)
-        if self.error is not None:
-            raise self.error
-        return list(self.commands)
 
 
 class Writing(Scripted):
@@ -467,65 +286,6 @@ class Reading(Scripted):
         return []
 
 
-def _problem() -> Problem:
-    return Problem(
-        func=lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[-5.0, -5.0],
-        ub=[5.0, 5.0],
-    )
-
-
-class ScriptedOptimizer(Optimizer):
-    """Run a test node, whose own proposal shapes step 0 as well.
-
-    The runtime asks the optimizer for step 0; the built-in optimizer would ask
-    an initializer for the candidates and evaluate all of them in one request,
-    while these tests script the rows through the node.
-    """
-
-    def initialize(self, population, archive, pareto_archive, *, progress, limit):
-        assert self.strategy is not None
-        return self.strategy.propose(
-            population, archive, progress=progress, limit=limit
-        )
-
-    def apply_results(self, results, population, archive, pareto_archive, *, progress):
-        assert self.strategy is not None
-        self.strategy.apply_results(results, population, archive, progress=progress)
-
-
-def _make(
-    first: Component | None = None,
-    second: Component | None = None,
-    *,
-    evaluator: Any = None,
-    fail_on: tuple[int, ...] = (),
-    seed: int = 11,
-    termination: Any = None,
-    **options: Any,
-) -> _Runtime:
-    node = Node(first, second, fail_on=list(fail_on))
-    root = (
-        node
-        if isinstance(node, Optimizer)
-        else ScriptedOptimizer(strategy=node, termination=termination)
-    )
-    problem = _problem()
-    hard_max_fe = options.pop("hard_max_fe", None)
-    if hard_max_fe is not None:
-        problem = problem.derive(hard_max_fe=hard_max_fe)
-    return _runtime_configured(
-        root,
-        problem,
-        SerialEvaluator() if evaluator is None else evaluator,
-        seed=seed,
-        **options,
-    )
-
-
 def _position(runtime: _Runtime, component: Component) -> Any:
     return runtime.tree.position_of(component)
 
@@ -533,15 +293,6 @@ def _position(runtime: _Runtime, component: Component) -> Any:
 def _described(runtime: _Runtime, component: Component) -> dict[str, Any]:
     configuration = capture_configuration(runtime.tree)
     return dict(configuration[_position(runtime, component)].parameters)
-
-
-def _settle(runtime: _Runtime) -> StepStatus:
-    """Drive the run until it publishes the next step."""
-    for _ in range(20):
-        status = runtime.step()
-        if status is not StepStatus.WAITING:
-            return status
-    raise AssertionError("the trial stayed open")
 
 
 def _codes(error: ReplacementRejectedError) -> list[str]:
@@ -552,9 +303,9 @@ def _fingerprint(runtime: _Runtime) -> str:
     return capture_configuration(runtime.tree).fingerprint()
 
 
-def _node(runtime: _Runtime) -> Node:
-    strategy = root_strategy(runtime, Node)
-    assert isinstance(strategy, Node)
+def _node(runtime: _Runtime) -> ScaledStrategy:
+    strategy = root_strategy(runtime, ScaledStrategy)
+    assert isinstance(strategy, ScaledStrategy)
     return strategy
 
 
@@ -562,7 +313,7 @@ def _node(runtime: _Runtime) -> Node:
 
 
 def test_a_commit_point_with_nothing_pending_changes_nothing() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     node = _node(runtime)
     fingerprint = _fingerprint(runtime)
     try:
@@ -575,7 +326,7 @@ def test_a_commit_point_with_nothing_pending_changes_nothing() -> None:
 
 
 def test_a_requested_change_lands_before_the_trial_begins() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     node = _node(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "scale", 3.0))
@@ -589,7 +340,7 @@ def test_a_requested_change_lands_before_the_trial_begins() -> None:
 
 
 def test_a_request_may_name_the_position_as_a_path_string() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     node = _node(runtime)
     try:
         position = str(_position(runtime, node.second))
@@ -601,7 +352,7 @@ def test_a_request_may_name_the_position_as_a_path_string() -> None:
 
 
 def test_a_request_refuses_a_value_that_is_not_a_command() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     try:
         with pytest.raises(ValidationError, match="int"):
             runtime.request(4)
@@ -611,7 +362,7 @@ def test_a_request_refuses_a_value_that_is_not_a_command() -> None:
 
 
 def test_a_pending_write_that_names_the_value_in_effect_is_a_no_op() -> None:
-    runtime = _make(first=Handled())
+    runtime = commit_runtime(first=Handled())
     handled = _node(runtime).first
     try:
         handled.pending.level = 1
@@ -623,7 +374,7 @@ def test_a_pending_write_that_names_the_value_in_effect_is_a_no_op() -> None:
 
 
 def test_a_write_from_a_role_event_is_held_until_the_next_commit_point() -> None:
-    runtime = _make(first=Handled())
+    runtime = commit_runtime(first=Handled())
     handled = _node(runtime).first
     written: list[int] = []
 
@@ -646,7 +397,7 @@ def test_a_write_from_a_role_event_is_held_until_the_next_commit_point() -> None
 
 
 def test_the_last_of_several_writes_to_one_name_wins_at_the_commit() -> None:
-    runtime = _make(first=Handled(), evaluator=Held())
+    runtime = commit_runtime(first=Handled(), evaluator=HeldSerialEvaluator())
     handled = _node(runtime).first
     writes: list[int] = []
 
@@ -674,7 +425,7 @@ def test_the_last_of_several_writes_to_one_name_wins_at_the_commit() -> None:
 
 
 def test_a_change_to_a_component_no_run_binds_is_rejected() -> None:
-    runtime = _make(on_rejection="stop")
+    runtime = commit_runtime(on_rejection="stop")
     tuned = _node(runtime).first
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -689,7 +440,7 @@ def test_a_change_to_a_component_no_run_binds_is_rejected() -> None:
 
 
 def test_an_unplaced_request_is_refused_at_the_request() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     try:
         with pytest.raises(ConfigurationError) as raised:
             runtime.request(SetParameter("nowhere", "scale", 2.0))
@@ -704,7 +455,7 @@ def test_an_unplaced_request_is_refused_at_the_request() -> None:
 def test_a_structural_change_is_refused_and_names_the_replacement(case: str) -> None:
     if case == "stale-tree":
         holds = Holds(Counter())
-        runtime = _make(first=holds)
+        runtime = commit_runtime(first=holds)
         try:
             held = holds.slot
             with pytest.raises(ConfigurationError) as raised:
@@ -715,7 +466,7 @@ def test_a_structural_change_is_refused_and_names_the_replacement(case: str) -> 
             runtime.close()
         return
     value = Counter() if case == "candidate" else {"nested": [Counter()]}
-    runtime = _make(first=Holds(1))
+    runtime = commit_runtime(first=Holds(1))
     try:
         with pytest.raises(ConfigurationError) as raised:
             runtime.request(SetParameter("strategy.first", "slot", value))
@@ -731,7 +482,7 @@ def test_a_structural_change_is_refused_and_names_the_replacement(case: str) -> 
 
 
 def test_a_change_to_a_reserved_name_is_rejected() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     tuned = _node(runtime).first
     try:
         with pytest.raises(ConfigurationError) as raised:
@@ -748,7 +499,9 @@ def test_a_change_to_a_reserved_name_is_rejected() -> None:
 
 def test_a_configuration_error_from_a_handler_rejects_the_commit_point() -> None:
     error = ConfigurationError("the handler refused")
-    runtime = _make(first=Tuned(), second=Breaks(error))
+    runtime = commit_runtime(
+        first=DerivedParameterComponent(), second=FailingHandlerComponent(error)
+    )
     node = _node(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "scale", 4.0))
@@ -768,7 +521,9 @@ def test_a_configuration_error_from_a_handler_rejects_the_commit_point() -> None
 
 def test_an_ordinary_failure_from_a_handler_is_a_rejection_after_the_change() -> None:
     error = RuntimeError("the handler refused")
-    runtime = _make(first=Tuned(), second=Breaks(error))
+    runtime = commit_runtime(
+        first=DerivedParameterComponent(), second=FailingHandlerComponent(error)
+    )
     node = _node(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "scale", 4.0))
@@ -787,7 +542,7 @@ def test_an_ordinary_failure_from_a_handler_is_a_rejection_after_the_change() ->
 
 def test_closing_from_the_commit_point_stops_the_run() -> None:
     holder: list[Any] = []
-    runtime = _make(first=Closer(holder))
+    runtime = commit_runtime(first=Closer(holder))
     holder.append(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "value", 5))
@@ -802,7 +557,9 @@ def test_closing_from_the_commit_point_stops_the_run() -> None:
 
 
 def test_a_fatal_ledger_is_checked_before_the_pending_change() -> None:
-    runtime = _make(first=Tuned(), evaluator=Malformed())
+    runtime = commit_runtime(
+        first=DerivedParameterComponent(), evaluator=MalformedEvaluator()
+    )
     tuned = _node(runtime).first
     try:
         assert runtime.step() is StepStatus.WAITING
@@ -824,7 +581,7 @@ def test_a_fatal_ledger_is_checked_before_the_pending_change() -> None:
 
 
 def test_a_continue_rejection_leaves_every_change_unapplied() -> None:
-    runtime = _make(first=Handled(), second=Tuned())
+    runtime = commit_runtime(first=Handled(), second=DerivedParameterComponent())
     node = _node(runtime)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -845,7 +602,7 @@ def test_a_continue_rejection_leaves_every_change_unapplied() -> None:
 
 
 def test_a_commit_point_applies_every_valid_change_of_two_components() -> None:
-    runtime = _make(first=Handled(), second=Tuned())
+    runtime = commit_runtime(first=Handled(), second=DerivedParameterComponent())
     node = _node(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "gain", 4.0))
@@ -869,7 +626,7 @@ def test_a_commit_point_applies_every_valid_change_of_two_components() -> None:
 
 def test_a_controller_decides_once_per_step_with_the_published_state() -> None:
     controller = Scripted()
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(controller)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -897,7 +654,7 @@ def test_a_controller_decides_once_per_step_with_the_published_state() -> None:
 
 
 def test_a_write_a_controller_makes_joins_the_same_commit_point() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     tuned = _node(runtime).first
     reader = Reading(tuned, "scale")
     runtime.add_controller(Writing(tuned, "scale", 4.0))
@@ -913,7 +670,7 @@ def test_a_write_a_controller_makes_joins_the_same_commit_point() -> None:
 
 
 def test_close_releases_the_controllers() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     controller = Scripted()
     reference = weakref.ref(controller)
     runtime.add_controller(controller)
@@ -925,7 +682,7 @@ def test_close_releases_the_controllers() -> None:
 
 def test_a_controller_is_not_asked_again_when_the_step_is_retried() -> None:
     controller = Scripted()
-    runtime = _make(fail_on=(2,))
+    runtime = commit_runtime(fail_on=(2,))
     runtime.add_controller(controller)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -940,7 +697,7 @@ def test_a_controller_is_not_asked_again_when_the_step_is_retried() -> None:
 
 def test_a_controller_does_not_decide_before_step_zero() -> None:
     controller = Scripted()
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(controller)
     try:
         runtime.request(SetParameter("strategy.first", "scale", 2.0))
@@ -953,7 +710,7 @@ def test_a_controller_does_not_decide_before_step_zero() -> None:
 
 def test_a_controller_command_that_fails_acceptance_is_dropped() -> None:
     controller = Scripted(SetParameter("strategy.first", "derived", 3.0))
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(controller)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -977,7 +734,7 @@ def test_controllers_run_in_registration_order_and_the_last_change_wins() -> Non
     second = Scripted(
         SetParameter("strategy.first", "scale", 5.0), name="second", order=order
     )
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(first)
     runtime.add_controller(second)
     try:
@@ -991,7 +748,9 @@ def test_controllers_run_in_registration_order_and_the_last_change_wins() -> Non
 
 def test_a_rejection_names_the_controller_that_asked_for_the_change() -> None:
     controller = Scripted(SetParameter("strategy.second", "level", 3))
-    runtime = _make(first=Handled(), second=Breaks(RuntimeError("refused")))
+    runtime = commit_runtime(
+        first=Handled(), second=FailingHandlerComponent(RuntimeError("refused"))
+    )
     runtime.add_controller(controller)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1004,7 +763,7 @@ def test_a_rejection_names_the_controller_that_asked_for_the_change() -> None:
 
 
 def test_a_controller_command_that_is_not_a_command_is_refused() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(Scripted("nonsense"))
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1016,7 +775,7 @@ def test_a_controller_command_that_is_not_a_command_is_refused() -> None:
 
 
 def test_a_controller_needs_a_callable_decide() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     try:
         with pytest.raises(ValidationError, match="decide"):
             runtime.add_controller(object())
@@ -1025,7 +784,7 @@ def test_a_controller_needs_a_callable_decide() -> None:
 
 
 def test_a_controller_can_be_added_only_while_no_trial_is_open() -> None:
-    runtime = _make(evaluator=Held())
+    runtime = commit_runtime(evaluator=HeldSerialEvaluator())
     try:
         assert runtime.step() is StepStatus.WAITING
         with pytest.raises(ValidationError, match="no trial is open"):
@@ -1044,9 +803,9 @@ def test_a_controller_can_be_added_only_while_no_trial_is_open() -> None:
 
 
 def test_a_parameter_change_draws_no_random_value() -> None:
-    plain = _make()
-    unused = _make()
-    used = _make()
+    plain = commit_runtime()
+    unused = commit_runtime()
+    used = commit_runtime()
     try:
         unused.request(SetParameter("strategy.second", "scale", 4.0))
         used.request(SetParameter("strategy.first", "scale", 2.0))
@@ -1075,7 +834,7 @@ def test_a_parameter_change_draws_no_random_value() -> None:
 
 
 def test_a_later_controllers_assignment_overrides_an_earlier_command() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     target = _node(runtime).first
     runtime.add_controller(Scripted(SetParameter("strategy.first", "scale", 2.0)))
     runtime.add_controller(Writing(target, "scale", 3.0))
@@ -1093,7 +852,7 @@ def test_a_later_controllers_assignment_overrides_an_earlier_command() -> None:
 def test_a_controller_failure_keeps_the_records_for_the_next_commit_point() -> None:
     error = RuntimeError("controller refused")
     controller = Scripted(error=error)
-    runtime = _make(first=Handled())
+    runtime = commit_runtime(first=Handled())
     runtime.add_controller(controller)
     target = _node(runtime).first
     try:
@@ -1116,7 +875,7 @@ def test_a_controller_failure_keeps_the_records_for_the_next_commit_point() -> N
 def test_a_close_inside_a_change_keeps_the_written_values() -> None:
     holder: list[Any] = []
     closer = Closer(holder)
-    runtime = _make(first=closer, second=Tuned())
+    runtime = commit_runtime(first=closer, second=DerivedParameterComponent())
     holder.append(runtime)
     target = _node(runtime).second
     try:
@@ -1140,7 +899,7 @@ def test_a_close_inside_a_change_keeps_the_written_values() -> None:
 
 
 def test_closing_from_a_controller_stops_before_reading_its_commands() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     seen: list[str] = []
 
     class Commands:
@@ -1166,7 +925,7 @@ def test_closing_from_a_controller_stops_before_reading_its_commands() -> None:
 
 
 def test_closing_while_reading_commands_stops_before_the_next_pull() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     seen: list[str] = []
 
     def commands() -> Any:
@@ -1204,7 +963,7 @@ def test_closing_from_one_controller_does_not_call_the_next() -> None:
             called.append(True)
             return []
 
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(Closing())
     runtime.add_controller(Other())
     try:
@@ -1218,7 +977,7 @@ def test_closing_from_one_controller_does_not_call_the_next() -> None:
 
 
 def test_a_controller_cannot_be_added_after_close() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.close()
     with pytest.raises(ConfigurationError) as raised:
         runtime.add_controller(Scripted())
@@ -1239,7 +998,7 @@ def test_a_step_called_while_a_step_runs_is_refused() -> None:
                 seen.append(error.code)
             return [SetParameter("strategy.first", "scale", 4.0)]
 
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(Reenter())
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1257,7 +1016,7 @@ def test_a_refused_reentrant_step_publishes_nothing() -> None:
             runtime.step()
             return [SetParameter("strategy.first", "scale", 55.0)]
 
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(Reenter())
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1275,7 +1034,7 @@ def test_a_refused_reentrant_step_publishes_nothing() -> None:
 
 
 def test_a_grouped_failure_of_mixed_sources_names_no_controller() -> None:
-    runtime = _make(first=Custom())
+    runtime = commit_runtime(first=Custom())
     runtime.add_controller(Scripted(SetParameter("strategy.first", "value", 2)))
     runtime.add_controller(Scripted(SetParameter("strategy.first", "other", 3)))
     try:
@@ -1305,7 +1064,7 @@ def test_a_plain_setter_failure_of_one_controller_names_it() -> None:
                 raise ConfigurationError("the setter refused")
             self._value = int(value)
 
-    runtime = _make(first=RefusingSetter())
+    runtime = commit_runtime(first=RefusingSetter())
     runtime.add_controller(Scripted(SetParameter("strategy.first", "value", 9)))
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1320,7 +1079,7 @@ def test_a_plain_setter_failure_of_one_controller_names_it() -> None:
 
 
 def test_a_value_of_another_dtype_is_a_change() -> None:
-    runtime = _make(first=_vector(np.array([1], dtype=np.int64)))
+    runtime = commit_runtime(first=_vector(np.array([1], dtype=np.int64)))
     target = _node(runtime).first
     try:
         runtime.request(
@@ -1347,7 +1106,7 @@ def _vector(value: Any) -> Component:
 def test_a_value_the_encoding_cannot_encode_is_a_change() -> None:
     first = [object()]
     second = [object()]
-    runtime = _make(first=_vector(first))
+    runtime = commit_runtime(first=_vector(first))
     try:
         runtime.request(SetParameter("strategy.first", "value", second))
         assert runtime.step() is StepStatus.ADVANCED
@@ -1373,7 +1132,7 @@ def test_a_controller_may_return_any_iterable_of_commands() -> None:
                 dtype=object,
             )
 
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(Iterable())
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1391,7 +1150,7 @@ def test_a_controller_returning_none_has_no_commands() -> None:
         def decide(self, observation: Any) -> None:
             return None
 
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(Quiet())
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1406,7 +1165,7 @@ def test_a_controller_returning_a_non_iterable_is_refused() -> None:
         def decide(self, observation: Any) -> Any:
             return 4
 
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(Broken())
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1422,7 +1181,7 @@ def test_a_controller_returning_a_non_iterable_is_refused() -> None:
 
 def test_one_set_params_call_per_component_carries_every_changed_name() -> None:
     traced = Traced()
-    runtime = _make(first=traced)
+    runtime = commit_runtime(first=traced)
     try:
         runtime.request(SetParameter("strategy.first", "value", 2))
         runtime.request(SetParameter("strategy.first", "other", 3))
@@ -1436,8 +1195,8 @@ def test_one_set_params_call_per_component_carries_every_changed_name() -> None:
 
 
 def test_one_handler_receives_two_changed_names_in_one_call() -> None:
-    range_node = Range()
-    runtime = _make(first=range_node)
+    range_node = PairedRangeComponent()
+    runtime = commit_runtime(first=range_node)
     try:
         runtime.request(SetParameter("strategy.first", "lo", 4))
         runtime.request(SetParameter("strategy.first", "hi", 6))
@@ -1450,7 +1209,7 @@ def test_one_handler_receives_two_changed_names_in_one_call() -> None:
 
 def test_an_invalid_request_leaves_the_earlier_records() -> None:
     traced = Traced()
-    runtime = _make(first=traced)
+    runtime = commit_runtime(first=traced)
     try:
         runtime.request(SetParameter("strategy.first", "value", 2))
         with pytest.raises(ConfigurationError) as raised:
@@ -1483,7 +1242,7 @@ def test_a_failing_handler_keeps_its_own_new_and_rebound_attributes() -> None:
             self.added = value
             raise error
 
-    runtime = _make(first=Writer())
+    runtime = commit_runtime(first=Writer())
     target = _node(runtime).first
     try:
         target.pending.value = 5
@@ -1512,7 +1271,7 @@ def test_the_request_and_the_rejected_change_are_frozen() -> None:
 
 def test_a_fatal_ledger_stops_a_pending_write_and_the_commit_point() -> None:
     controller = Scripted(SetParameter("strategy.first", "scale", 2.0))
-    runtime = _make(first=Handled(), evaluator=Malformed())
+    runtime = commit_runtime(first=Handled(), evaluator=MalformedEvaluator())
     runtime.add_controller(controller)
     target = _node(runtime).first
     try:
@@ -1534,7 +1293,7 @@ def test_a_fatal_ledger_stops_a_pending_write_and_the_commit_point() -> None:
 
 def test_the_observation_collections_are_read_only() -> None:
     controller = Scripted()
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(controller)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1630,7 +1389,7 @@ class Grouped(Component):
 
 
 def test_a_grouped_handler_receives_both_names_in_one_call() -> None:
-    runtime = _make(first=Grouped())
+    runtime = commit_runtime(first=Grouped())
     target = _node(runtime).first
     try:
         runtime.request(SetParameter("strategy.first", "lo", 10))
@@ -1643,7 +1402,7 @@ def test_a_grouped_handler_receives_both_names_in_one_call() -> None:
 
 
 def test_a_closed_run_refuses_a_pending_write_and_keeps_direct_assignment() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     tuned = _node(runtime).first
     runtime.close()
     with pytest.raises(ConfigurationError) as refused:
@@ -1656,7 +1415,7 @@ def test_a_closed_run_refuses_a_pending_write_and_keeps_direct_assignment() -> N
 
 def test_an_equal_float_is_a_no_op() -> None:
     traced = Traced()
-    runtime = _make(first=traced)
+    runtime = commit_runtime(first=traced)
     try:
         traced.pending.weight = float(len([0]))
         assert traced.received == []
@@ -1696,7 +1455,7 @@ def test_a_close_in_one_setter_skips_the_following_handler() -> None:
             self.second = second
 
     target = Closes()
-    runtime = _make(first=target)
+    runtime = commit_runtime(first=target)
     holder.append(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "first", 1))
@@ -1711,7 +1470,7 @@ def test_a_close_in_one_setter_skips_the_following_handler() -> None:
 
 
 def test_a_close_from_iter_stops_before_the_first_pull() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     pulled: list[bool] = []
 
     class Commands:
@@ -1739,7 +1498,7 @@ def test_a_close_from_iter_stops_before_the_first_pull() -> None:
 
 
 def test_a_close_during_iterable_exhaustion_stops_before_the_trial() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
 
     class Controller:
         def decide(self, observation: Any) -> Any:
@@ -1763,7 +1522,7 @@ def test_a_close_during_iterable_exhaustion_stops_before_the_trial() -> None:
 
 
 def test_a_close_from_a_second_iter_never_reaches_it() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     pulled: list[bool] = []
 
     class Commands:
@@ -1796,7 +1555,7 @@ def test_a_close_from_a_second_iter_never_reaches_it() -> None:
 
 def test_a_typeerror_from_a_user_iter_is_the_original_exception() -> None:
     error = TypeError("iterator implementation refused")
-    runtime = _make()
+    runtime = commit_runtime()
 
     class BrokenIterable:
         def __iter__(self) -> Any:
@@ -1838,7 +1597,7 @@ def test_a_commit_point_reads_no_getter_for_its_own_decisions() -> None:
         def value(self, value: int) -> None:
             self._value = int(value)
 
-    runtime = _make(first=Property(), second=Tuned())
+    runtime = commit_runtime(first=Property(), second=DerivedParameterComponent())
     target = _node(runtime).first
     try:
         target.pending.value = 2
@@ -1866,7 +1625,9 @@ def test_a_rejected_property_change_reports_no_previous_value() -> None:
         def value(self, value: int) -> None:
             self._value = int(value)
 
-    runtime = _make(first=Property(), second=Breaks(RuntimeError("refused")))
+    runtime = commit_runtime(
+        first=Property(), second=FailingHandlerComponent(RuntimeError("refused"))
+    )
     try:
         runtime.request(SetParameter("strategy.first", "value", 9))
         runtime.request(SetParameter("strategy.second", "level", 8))
@@ -1883,7 +1644,7 @@ def test_a_rejected_property_change_reports_no_previous_value() -> None:
 
 def test_the_observation_arrays_are_backed_by_immutable_bytes() -> None:
     controller = Scripted()
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(controller)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1913,10 +1674,10 @@ def test_the_observation_arrays_are_backed_by_immutable_bytes() -> None:
 
 
 def test_a_cyclic_candidate_holding_a_component_is_structural() -> None:
-    runtime = _make(first=Handled())
+    runtime = commit_runtime(first=Handled())
     try:
         cyclic: list[Any] = []
-        cyclic.extend((cyclic, Tuned()))
+        cyclic.extend((cyclic, DerivedParameterComponent()))
         with pytest.raises(ConfigurationError) as raised:
             runtime.request(SetParameter("strategy.first", "level", cyclic))
         assert raised.value.code == "parameter_change_structural"
@@ -1925,10 +1686,10 @@ def test_a_cyclic_candidate_holding_a_component_is_structural() -> None:
 
 
 def test_a_structured_object_array_cannot_hide_a_component() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     try:
         value = np.empty(1, dtype=[("hidden", object)])
-        value["hidden"][0] = Tuned()
+        value["hidden"][0] = DerivedParameterComponent()
         with pytest.raises(ConfigurationError) as raised:
             runtime.request(SetParameter("strategy.second", "scale", value))
         assert raised.value.code == "parameter_change_structural"
@@ -1937,7 +1698,7 @@ def test_a_structured_object_array_cannot_hide_a_component() -> None:
 
 
 def test_a_new_registration_does_not_make_controllers_decide_twice() -> None:
-    runtime = _make(fail_on=(2,))
+    runtime = commit_runtime(fail_on=(2,))
     first = Scripted()
     runtime.add_controller(first)
     try:
@@ -1958,7 +1719,7 @@ def test_a_pending_write_from_a_controller_joins_its_commit_point() -> None:
             _node(runtime).first.pending.level = 4
             return []
 
-    runtime = _make(first=Handled())
+    runtime = commit_runtime(first=Handled())
     runtime.add_controller(Controller())
     target = _node(runtime).first
     try:
@@ -1976,7 +1737,7 @@ def test_a_controller_pending_write_that_names_the_value_in_effect_is_a_no_op() 
             _node(runtime).first.pending.level = 1
             return []
 
-    runtime = _make(first=Handled())
+    runtime = commit_runtime(first=Handled())
     runtime.add_controller(Controller())
     target = _node(runtime).first
     try:
@@ -1988,7 +1749,7 @@ def test_a_controller_pending_write_that_names_the_value_in_effect_is_a_no_op() 
 
 
 def test_group_provenance_excludes_an_elided_change() -> None:
-    runtime = _make(first=Custom())
+    runtime = commit_runtime(first=Custom())
     runtime.add_controller(Scripted(SetParameter("strategy.first", "value", 1)))
     runtime.add_controller(Scripted(SetParameter("strategy.first", "other", 3)))
     try:
@@ -2031,7 +1792,7 @@ def test_a_close_in_the_first_of_two_setters_skips_the_second() -> None:
 
     calls: list[str] = []
     target = Closes()
-    runtime = _make(first=target)
+    runtime = commit_runtime(first=target)
     holder.append(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "first", 1))
@@ -2070,10 +1831,13 @@ def test_a_close_and_a_failing_trial_rollback_keeps_the_rollback_error() -> None
             raise RuntimeError("the child refused")
 
     writer = Writer()
-    node = Node()
+    node = ScaledStrategy()
     node.generator = writer
     runtime = _runtime_configured(
-        ScriptedOptimizer(strategy=node), _problem(), SerialEvaluator(), seed=11
+        ScriptedOptimizer(strategy=node),
+        five_bounded_sphere_problem(),
+        SerialEvaluator(),
+        seed=11,
     )
     writer.holder.append(runtime)
     try:
@@ -2086,7 +1850,7 @@ def test_a_close_and_a_failing_trial_rollback_keeps_the_rollback_error() -> None
 
 
 def test_a_value_of_another_simple_type_is_a_change() -> None:
-    runtime = _make(first=Tuned(scale=1))
+    runtime = commit_runtime(first=DerivedParameterComponent(scale=1))
     tuned = _node(runtime).first
     try:
         tuned.pending.scale = True
@@ -2098,7 +1862,7 @@ def test_a_value_of_another_simple_type_is_a_change() -> None:
 
 
 def test_a_grouped_handler_failure_with_every_name_gets_no_group_hint() -> None:
-    runtime = _make(first=Grouped())
+    runtime = commit_runtime(first=Grouped())
     target = _node(runtime).first
     try:
         runtime.request(SetParameter("strategy.first", "lo", 10))
@@ -2122,7 +1886,7 @@ def test_a_request_from_a_controller_joins_the_running_commit_point() -> None:
             runtime.request(SetParameter("strategy.first", "scale", 5.0))
             return []
 
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(Controller())
     target = _node(runtime).first
     try:
@@ -2142,7 +1906,7 @@ def test_a_configuration_error_from_a_decide_propagates() -> None:
             runtime.request(SetParameter("strategy.first", "scale", 5.0))
             raise error
 
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(Controller())
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -2156,7 +1920,7 @@ def test_a_configuration_error_from_a_decide_propagates() -> None:
 
 
 def test_a_request_after_close_and_on_a_fatal_run_is_refused() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     try:
         runtime.close()
         with pytest.raises(ConfigurationError) as raised:
@@ -2165,7 +1929,9 @@ def test_a_request_after_close_and_on_a_fatal_run_is_refused() -> None:
         assert not runtime._records
     finally:
         runtime.close()
-    fatal = _make(first=Tuned(), evaluator=Malformed())
+    fatal = commit_runtime(
+        first=DerivedParameterComponent(), evaluator=MalformedEvaluator()
+    )
     try:
         assert fatal.step() is StepStatus.WAITING
         with pytest.raises(EvaluationFatalError):
@@ -2178,7 +1944,7 @@ def test_a_request_after_close_and_on_a_fatal_run_is_refused() -> None:
 
 
 def test_a_request_on_a_finished_run_is_kept_and_never_applied() -> None:
-    runtime = _make(hard_max_fe=0)
+    runtime = commit_runtime(hard_max_fe=0)
     tuned = _node(runtime).first
     try:
         assert runtime.step() is StepStatus.FINISHED
@@ -2195,7 +1961,7 @@ def test_a_request_on_a_finished_run_is_kept_and_never_applied() -> None:
 
 def test_a_numpy_scalar_of_the_same_dtype_is_a_no_op() -> None:
     traced = Traced()
-    runtime = _make(first=traced)
+    runtime = commit_runtime(first=traced)
     try:
         traced.pending.count = np.float64(1.0)
         assert runtime.step() is StepStatus.ADVANCED
@@ -2208,9 +1974,9 @@ def test_a_numpy_scalar_of_the_same_dtype_is_a_no_op() -> None:
 
 
 def test_a_dict_key_holding_a_component_is_structural() -> None:
-    runtime = _make(first=Tuned())
+    runtime = commit_runtime(first=DerivedParameterComponent())
     try:
-        value = {Tuned(): 1}
+        value = {DerivedParameterComponent(): 1}
         with pytest.raises(ConfigurationError) as raised:
             runtime.request(SetParameter("strategy.first", "scale", value))
         assert raised.value.code == "parameter_change_structural"
@@ -2220,7 +1986,7 @@ def test_a_dict_key_holding_a_component_is_structural() -> None:
 
 def test_the_observation_get_and_columns_are_read_only() -> None:
     controller = Scripted()
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(controller)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -2263,10 +2029,13 @@ def test_an_own_role_set_params_is_not_held() -> None:
             super().fill(candidates)
 
     writer = Writer()
-    node = Node()
+    node = ScaledStrategy()
     node.generator = writer
     runtime = _runtime_configured(
-        ScriptedOptimizer(strategy=node), _problem(), SerialEvaluator(), seed=11
+        ScriptedOptimizer(strategy=node),
+        five_bounded_sphere_problem(),
+        SerialEvaluator(),
+        seed=11,
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -2298,7 +2067,7 @@ def test_a_pending_write_from_a_decide_is_refused_at_the_statement() -> None:
             _node(runtime).first.pending.derived = 2.0
             return []
 
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(Controller())
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -2311,7 +2080,7 @@ def test_a_pending_write_from_a_decide_is_refused_at_the_statement() -> None:
 
 
 def test_a_handler_failure_keeps_its_own_diagnostic() -> None:
-    runtime = _make(first=Grouped())
+    runtime = commit_runtime(first=Grouped())
     target = _node(runtime).first
     try:
         target.pending.lo = 10
@@ -2333,7 +2102,9 @@ def test_a_slot_backed_name_reports_its_stored_value() -> None:
         def __init__(self) -> None:
             self.value = 3
 
-    runtime = _make(first=Slotted(), second=Breaks(RuntimeError("refused")))
+    runtime = commit_runtime(
+        first=Slotted(), second=FailingHandlerComponent(RuntimeError("refused"))
+    )
     try:
         runtime.request(SetParameter("strategy.first", "value", 8))
         runtime.request(SetParameter("strategy.second", "level", 8))
@@ -2375,9 +2146,9 @@ def test_a_handler_set_params_of_another_component_is_refused() -> None:
         @updates("level")
         def _level(self, level: int) -> None:
             self.level = level
-            self.target.set_params(slot=Tuned())
+            self.target.set_params(slot=DerivedParameterComponent())
 
-    runtime = _make(first=Relay(Holds(1)))
+    runtime = commit_runtime(first=Relay(Holds(1)))
     holds = _node(runtime).first.target
     try:
         runtime.request(SetParameter("strategy.first", "level", 4))
@@ -2427,7 +2198,7 @@ def test_a_close_in_a_setter_stops_before_an_omitted_handler_getter() -> None:
             self.b = b
 
     holder: list[Any] = []
-    runtime = _make(first=Comp(holder))
+    runtime = commit_runtime(first=Comp(holder))
     holder.append(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "a", 1))
@@ -2470,7 +2241,7 @@ def test_a_close_in_the_first_omitted_name_stops_before_the_second_getter() -> N
             self.a = a
 
     holder: list[Any] = []
-    runtime = _make(first=Comp(holder))
+    runtime = commit_runtime(first=Comp(holder))
     holder.append(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "a", 5))
@@ -2503,7 +2274,7 @@ def test_a_close_in_a_setter_is_reported_from_the_commit_point() -> None:
                 self.holder[0].close()
 
     holder: list[Any] = []
-    runtime = _make(first=Comp(holder))
+    runtime = commit_runtime(first=Comp(holder))
     holder.append(runtime)
     try:
         _node(runtime).first.pending.a = 1
@@ -2536,7 +2307,7 @@ def test_a_data_descriptor_that_shadows_a_stored_value_is_missing() -> None:
         def x(self, value: int) -> None:
             self._x = value
 
-    runtime = _make(first=Shadowed())
+    runtime = commit_runtime(first=Shadowed())
     try:
         _node(runtime).first.pending.x = 5
         assert runtime.step() is StepStatus.ADVANCED
@@ -2554,7 +2325,7 @@ def test_a_structured_object_scalar_is_a_change_and_does_not_crash() -> None:
     second = np.empty(1, dtype=dtype)
     second[0] = (np.array([1, 2]),)
     value = second[0]
-    runtime = _make(first=Holds(first[0]))
+    runtime = commit_runtime(first=Holds(first[0]))
     try:
         _node(runtime).first.pending.slot = value
         assert runtime.step() is StepStatus.ADVANCED
@@ -2566,8 +2337,8 @@ def test_a_structured_object_scalar_is_a_change_and_does_not_crash() -> None:
 def test_a_structured_object_scalar_holding_a_component_is_structural() -> None:
     dtype = np.dtype([("c", object)])
     array = np.empty(1, dtype=dtype)
-    array[0] = (Tuned(),)
-    runtime = _make(first=Holds(1))
+    array[0] = (DerivedParameterComponent(),)
+    runtime = commit_runtime(first=Holds(1))
     try:
         with pytest.raises(ConfigurationError) as raised:
             runtime.request(SetParameter("strategy.first", "slot", array[0]))
@@ -2588,7 +2359,7 @@ def test_a_controller_returning_a_disabled_iterable_is_a_validation_error() -> N
         def decide(self, observation: Any) -> Any:
             return Blocked()
 
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(Controller())
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -2608,7 +2379,7 @@ def test_a_controller_returning_a_list_without_iteration_is_refused() -> None:
         def decide(self, observation: Any) -> Any:
             return BlockedList()
 
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(Controller())
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -2624,13 +2395,13 @@ def test_a_container_of_another_type_holding_a_component_is_structural() -> None
     class Row(tuple):
         """A named tuple that holds a component."""
 
-    runtime = _make(first=Holds(1))
+    runtime = commit_runtime(first=Holds(1))
     try:
         for value in (
-            collections.deque([Tuned()]),
-            collections.OrderedDict([("k", Tuned())]),
-            collections.defaultdict(list, k=Tuned()),
-            Row((Tuned(),)),
+            collections.deque([DerivedParameterComponent()]),
+            collections.OrderedDict([("k", DerivedParameterComponent())]),
+            collections.defaultdict(list, k=DerivedParameterComponent()),
+            Row((DerivedParameterComponent(),)),
         ):
             with pytest.raises(ConfigurationError) as raised:
                 runtime.request(SetParameter("strategy.first", "slot", value))
@@ -2664,7 +2435,7 @@ def test_a_close_from_an_override_before_super_stops_the_first_setter() -> None:
             self.holder[0].close()
             super().set_params(**changes)
 
-    runtime = _make(first=Closes(holder))
+    runtime = commit_runtime(first=Closes(holder))
     holder.append(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "a", 1))
@@ -2696,7 +2467,7 @@ def test_a_close_from_an_override_before_super_stops_the_first_handler() -> None
             self.holder[0].close()
             super().set_params(**changes)
 
-    runtime = _make(first=Closes(holder))
+    runtime = commit_runtime(first=Closes(holder))
     holder.append(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "level", 4))
@@ -2728,7 +2499,7 @@ def test_a_close_in_a_handler_stops_the_override_after_super() -> None:
             super().set_params(**changes)
             after.append("after_super")
 
-    runtime = _make(first=Closes(holder))
+    runtime = commit_runtime(first=Closes(holder))
     holder.append(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "level", 4))
@@ -2755,7 +2526,7 @@ def test_a_close_in_the_post_super_code_of_an_override_stops_before_the_trial() 
             super().set_params(**changes)
             self.holder[0].close()
 
-    runtime = _make(first=Closes(holder))
+    runtime = commit_runtime(first=Closes(holder))
     holder.append(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "value", 1))
@@ -2787,7 +2558,7 @@ def test_a_structured_scalar_without_objects_is_a_change() -> None:
             super().set_params(**changes)
 
     value = second[0]
-    runtime = _make(first=Holder(first[0]))
+    runtime = commit_runtime(first=Holder(first[0]))
     try:
         _node(runtime).first.pending.value = value
         assert runtime.step() is StepStatus.ADVANCED
@@ -2813,7 +2584,7 @@ def test_a_request_from_a_handler_is_refused_by_the_commit_point() -> None:
             requested.append(1)
             holder[0].request(SetParameter("strategy.second", "scale", 4.0))
 
-    runtime = _make(first=Relay())
+    runtime = commit_runtime(first=Relay())
     holder.append(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "level", 4))
@@ -2829,7 +2600,7 @@ def test_a_request_from_a_handler_is_refused_by_the_commit_point() -> None:
 
 
 def test_the_first_controller_registered_after_step_zero_decides_step_one() -> None:
-    runtime = _make()
+    runtime = commit_runtime()
     controller = Scripted()
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -2842,7 +2613,7 @@ def test_the_first_controller_registered_after_step_zero_decides_step_one() -> N
 
 
 def test_a_controller_registered_after_a_rejection_decides_the_step() -> None:
-    runtime = _make(on_rejection="stop")
+    runtime = commit_runtime(on_rejection="stop")
     node = _node(runtime)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -2884,10 +2655,13 @@ def test_a_close_that_returns_normally_and_a_failing_rollback_reports_none() -> 
             super().fill(candidates)
 
     writer = Writer()
-    node = Node()
+    node = ScaledStrategy()
     node.generator = writer
     runtime = _runtime_configured(
-        ScriptedOptimizer(strategy=node), _problem(), SerialEvaluator(), seed=11
+        ScriptedOptimizer(strategy=node),
+        five_bounded_sphere_problem(),
+        SerialEvaluator(),
+        seed=11,
     )
     writer.holder.append(runtime)
     try:
@@ -2922,10 +2696,13 @@ def test_a_request_on_a_fatal_waiting_run_rolls_nothing_back() -> None:
             super().fill(candidates)
 
     writer = Writer()
-    node = Node()
+    node = ScaledStrategy()
     node.generator = writer
     runtime = _runtime_configured(
-        ScriptedOptimizer(strategy=node), _problem(), Malformed(), seed=11
+        ScriptedOptimizer(strategy=node),
+        five_bounded_sphere_problem(),
+        MalformedEvaluator(),
+        seed=11,
     )
     try:
         assert runtime.step() is StepStatus.WAITING
@@ -2955,7 +2732,7 @@ def test_a_controller_returning_a_non_callable_protocol_is_refused(name: str) ->
         def decide(self, observation: Any) -> Any:
             return Blocked()
 
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(Controller())
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -2970,7 +2747,7 @@ def test_a_controller_command_reports_previous_and_deduplicates() -> None:
         SetParameter("strategy.second", "level", 3),
         SetParameter("strategy.second", "level", 4),
     )
-    runtime = _make(second=Breaks(RuntimeError("refused")))
+    runtime = commit_runtime(second=FailingHandlerComponent(RuntimeError("refused")))
     runtime.add_controller(controller)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -3011,7 +2788,7 @@ def test_an_override_that_closes_before_super_runs_no_omitted_getter() -> None:
             self.holder[0].close()
             super().set_params(**changes)
 
-    runtime = _make(first=Closes(holder))
+    runtime = commit_runtime(first=Closes(holder))
     holder.append(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "a", 5))
@@ -3046,7 +2823,7 @@ def test_a_non_numeric_numpy_scalar_is_a_change(stored: Any) -> None:
             super().set_params(**changes)
 
     same = type(stored)(stored)
-    runtime = _make(first=Holder(stored))
+    runtime = commit_runtime(first=Holder(stored))
     try:
         _node(runtime).first.pending.value = same
         assert runtime.step() is StepStatus.ADVANCED
@@ -3074,7 +2851,9 @@ def test_a_data_descriptor_with_only_delete_makes_the_name_missing() -> None:
         def __init__(self) -> None:
             self.__dict__["x"] = 1
 
-    runtime = _make(first=Shadowed(), second=Breaks(RuntimeError("refused")))
+    runtime = commit_runtime(
+        first=Shadowed(), second=FailingHandlerComponent(RuntimeError("refused"))
+    )
     try:
         runtime.request(SetParameter("strategy.first", "x", 9))
         runtime.request(SetParameter("strategy.second", "level", 8))
@@ -3094,7 +2873,7 @@ def test_a_rejection_the_controllers_did_not_cause_does_not_call_them_again() ->
             steps.append(observation.step)
             return []
 
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(Counting())
     starts: list[int] = []
 
@@ -3124,7 +2903,7 @@ def test_a_close_with_a_controller_failure_keeps_the_failure_as_the_cause() -> N
             self.runtime.close()
             raise failure
 
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(CloseAndFail(runtime))
     assert runtime.step() is StepStatus.ADVANCED
 
@@ -3146,7 +2925,7 @@ def test_a_rollback_error_a_controller_raises_during_close_reports_the_close() -
             self.runtime.close()
             raise failure
 
-    runtime = _make()
+    runtime = commit_runtime()
     runtime.add_controller(CloseAndRaise(runtime))
     assert runtime.step() is StepStatus.ADVANCED
 
@@ -3167,11 +2946,13 @@ def test_an_interrupt_before_the_value_setup_is_undone(
         raise KeyboardInterrupt
         yield
 
-    runtime = _make(first=Tuned(), second=Tuned())
+    runtime = commit_runtime(
+        first=DerivedParameterComponent(), second=DerivedParameterComponent()
+    )
     original = _node(runtime).first
     monkeypatch.setattr(commit_module, "_runtime_set_params", interrupt)
     try:
-        runtime.request(ReplaceComponent("strategy.first", Tuned()))
+        runtime.request(ReplaceComponent("strategy.first", DerivedParameterComponent()))
         runtime.request(SetParameter("strategy.second", "scale", 5.0))
         with pytest.raises(KeyboardInterrupt):
             runtime.step()
@@ -3186,8 +2967,8 @@ def test_an_interrupt_before_the_value_setup_is_undone(
 def test_the_commit_reference_is_cleared_when_the_first_step_is_interrupted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    runtime = _make(first=Tuned())
-    runtime.request(ReplaceComponent("strategy.first", Tuned()))
+    runtime = commit_runtime(first=DerivedParameterComponent())
+    runtime.request(ReplaceComponent("strategy.first", DerivedParameterComponent()))
 
     def interrupt(commit: Any) -> None:
         del commit
@@ -3206,9 +2987,9 @@ def test_the_commit_reference_is_cleared_when_the_first_step_is_interrupted(
 
 
 def test_the_commit_point_restores_the_collector_state() -> None:
-    runtime = _make(first=Tuned())
+    runtime = commit_runtime(first=DerivedParameterComponent())
     try:
-        runtime.request(ReplaceComponent("strategy.first", Tuned()))
+        runtime.request(ReplaceComponent("strategy.first", DerivedParameterComponent()))
         gc.disable()
         try:
             assert runtime.step() is StepStatus.ADVANCED
@@ -3220,8 +3001,8 @@ def test_the_commit_point_restores_the_collector_state() -> None:
 
 
 def test_a_configuration_handler_can_change_the_collector_state() -> None:
-    runtime = _make(first=Tuned())
-    _node(runtime).pending.first = Tuned()
+    runtime = commit_runtime(first=DerivedParameterComponent())
+    _node(runtime).pending.first = DerivedParameterComponent()
     runtime.callbacks.register(ConfigurationCommittedEvent, lambda event: gc.disable())
     gc.enable()
     try:
@@ -3235,8 +3016,8 @@ def test_a_configuration_handler_can_change_the_collector_state() -> None:
 def test_a_final_placement_failure_restores_the_collector_state(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    runtime = _make(first=Tuned())
-    runtime.request(ReplaceComponent("strategy.first", Tuned()))
+    runtime = commit_runtime(first=DerivedParameterComponent())
+    runtime.request(ReplaceComponent("strategy.first", DerivedParameterComponent()))
 
     def interrupt(*args: Any, **kwargs: Any) -> Any:
         del args, kwargs
@@ -3255,8 +3036,8 @@ def test_a_final_placement_failure_restores_the_collector_state(
 def test_a_publication_failure_restores_the_collector_state(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    runtime = _make(first=Tuned())
-    runtime.request(ReplaceComponent("strategy.first", Tuned()))
+    runtime = commit_runtime(first=DerivedParameterComponent())
+    runtime.request(ReplaceComponent("strategy.first", DerivedParameterComponent()))
 
     def interrupt(*args: Any, **kwargs: Any) -> Any:
         del args, kwargs
@@ -3274,10 +3055,12 @@ def test_a_publication_failure_restores_the_collector_state(
 
 
 def test_an_interrupt_at_the_value_call_boundary_is_undone() -> None:
-    runtime = _make(first=Tuned(), second=Tuned())
+    runtime = commit_runtime(
+        first=DerivedParameterComponent(), second=DerivedParameterComponent()
+    )
     original = _node(runtime).first
     target = _node(runtime).second
-    runtime.request(ReplaceComponent("strategy.first", Tuned()))
+    runtime.request(ReplaceComponent("strategy.first", DerivedParameterComponent()))
     target.pending.scale = 21.0
     saved_trace = sys.gettrace()
 
@@ -3310,9 +3093,9 @@ def test_an_interrupt_at_the_value_call_boundary_is_undone() -> None:
 def test_an_interrupt_while_stopping_the_collector_is_undone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    runtime = _make(first=Tuned())
+    runtime = commit_runtime(first=DerivedParameterComponent())
     original = _node(runtime).first
-    runtime.request(ReplaceComponent("strategy.first", Tuned()))
+    runtime.request(ReplaceComponent("strategy.first", DerivedParameterComponent()))
     real_disable = gc.disable
 
     def interrupted() -> None:
@@ -3335,9 +3118,11 @@ def test_an_interrupt_while_stopping_the_collector_is_undone(
 def test_an_interrupt_while_stopping_the_collector_after_a_value_change_is_fatal(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    runtime = _make(first=Tuned(), second=Tuned())
+    runtime = commit_runtime(
+        first=DerivedParameterComponent(), second=DerivedParameterComponent()
+    )
     target = _node(runtime).second
-    runtime.request(ReplaceComponent("strategy.first", Tuned()))
+    runtime.request(ReplaceComponent("strategy.first", DerivedParameterComponent()))
     target.pending.scale = 11.0
     real_disable = gc.disable
 
@@ -3360,11 +3145,11 @@ def test_an_interrupt_while_stopping_the_collector_after_a_value_change_is_fatal
 def test_on_rejection_validation_follows_every_existing_check() -> None:
     from saealib.component._bindings import _binding_of
 
-    root = ScriptedOptimizer(strategy=Node())
+    root = ScriptedOptimizer(strategy=ScaledStrategy())
     with pytest.raises(ConfigurationError) as existing:
         _runtime_configured(
             root,
-            _problem(),
+            five_bounded_sphere_problem(),
             SerialEvaluator(),
             seed=-1,
             on_rejection="bad",
@@ -3372,10 +3157,14 @@ def test_on_rejection_validation_follows_every_existing_check() -> None:
     assert existing.value.code == "invalid_seed"
     assert _binding_of(root) is None
 
-    root = ScriptedOptimizer(strategy=Node())
+    root = ScriptedOptimizer(strategy=ScaledStrategy())
     with pytest.raises(ValidationError, match="on_rejection"):
         _runtime_configured(
-            root, _problem(), SerialEvaluator(), seed=11, on_rejection=[]
+            root,
+            five_bounded_sphere_problem(),
+            SerialEvaluator(),
+            seed=11,
+            on_rejection=[],
         )
     assert _binding_of(root) is None
 
@@ -3383,8 +3172,8 @@ def test_on_rejection_validation_follows_every_existing_check() -> None:
 def test_the_collector_stays_disabled_through_the_publication(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    runtime = _make(first=Tuned())
-    _node(runtime).pending.first = Tuned()
+    runtime = commit_runtime(first=DerivedParameterComponent())
+    _node(runtime).pending.first = DerivedParameterComponent()
     seen: list[tuple[str, bool]] = []
     final = _CommitPoint._final_placement
     publish = _CommitPoint._publish
@@ -3409,10 +3198,12 @@ def test_the_collector_stays_disabled_through_the_publication(
 
 
 def test_an_interrupt_after_the_value_marker_is_after_the_change() -> None:
-    runtime = _make(first=Tuned(), second=Tuned())
+    runtime = commit_runtime(
+        first=DerivedParameterComponent(), second=DerivedParameterComponent()
+    )
     original = _node(runtime).first
     target = _node(runtime).second
-    runtime.request(ReplaceComponent("strategy.first", Tuned()))
+    runtime.request(ReplaceComponent("strategy.first", DerivedParameterComponent()))
     target.pending.scale = 21.0
     saved_trace = sys.gettrace()
 

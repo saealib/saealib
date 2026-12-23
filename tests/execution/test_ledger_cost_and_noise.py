@@ -7,22 +7,19 @@ from typing import Any
 
 import numpy as np
 import pytest
-from test_individual_based_runtime import _drive
-from test_individual_based_runtime import _problem as driven_problem
-from test_ledger import (
-    _AttemptScript,
-    _Candidates,
-    _ids,
-    _ledger,
-    _MultiUpdateEvaluator,
-    _owner,
-    _problem,
-    _SilentEvaluator,
+from _support.driven_runtimes import direct_promotion_runtime
+from _support.evaluation_plans import grouped_plan
+from _support.ledger_evaluators import MultiUpdateEvaluator, SilentEvaluator
+from _support.ledger_helpers import (
+    CandidateRows,
+    RetryingAttemptEvaluator,
+    checked_ledger,
+    ledger_owner,
 )
-from test_repeated_fidelity_runtime import (
-    _direct_promotion_runtime,
-    _FidelityOffsetEvaluator,
-)
+from _support.problems import constrained_sphere_problem
+from _support.problems import optional_constraint_sphere_problem as driven_problem
+from _support.runtime_control import drive_limited
+from _support.scripted_evaluators import FidelityOffsetEvaluator
 
 from saealib.evaluators import (
     EvaluationErrorInfo,
@@ -85,7 +82,7 @@ def _no_values_block(
 
 
 def test_an_arrival_carries_the_cost_and_noise_of_each_row() -> None:
-    evaluator = _MultiUpdateEvaluator(
+    evaluator = MultiUpdateEvaluator(
         lambda request, problem: [
             _values_block(
                 request,
@@ -97,8 +94,10 @@ def test_an_arrival_carries_the_cost_and_noise_of_each_row() -> None:
             )
         ]
     )
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
 
     arrival = ledger.poll()[0]
 
@@ -115,13 +114,15 @@ def test_an_arrival_carries_the_cost_and_noise_of_each_row() -> None:
 
 
 def test_an_evaluator_that_returns_no_measurement_fills_the_columns_with_nan() -> None:
-    evaluator = _MultiUpdateEvaluator(
+    evaluator = MultiUpdateEvaluator(
         lambda request, problem: [
             _values_block(request, problem, [1, 2], EvaluationStatus.COMPLETED)
         ]
     )
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
 
     arrival = ledger.poll()[0]
 
@@ -154,8 +155,10 @@ def test_each_block_of_a_partial_request_carries_the_measurement_of_its_rows() -
             ),
         ]
 
-    ledger = _ledger(_MultiUpdateEvaluator(build))
-    ledger.issue(_ids([1, 2, 3]), _Candidates([1, 2, 3]), owner=_owner(), step=0)
+    ledger = checked_ledger(MultiUpdateEvaluator(build))
+    ledger.issue(
+        grouped_plan([1, 2, 3]), CandidateRows([1, 2, 3]), owner=ledger_owner(), step=0
+    )
 
     partial, completed = ledger.poll()
 
@@ -170,13 +173,15 @@ def test_each_block_of_a_partial_request_carries_the_measurement_of_its_rows() -
 
 
 def test_a_failed_block_lists_each_requested_candidate_once() -> None:
-    evaluator = _MultiUpdateEvaluator(
+    evaluator = MultiUpdateEvaluator(
         lambda request, problem: [
             _no_values_block(request, [1, 2], EvaluationStatus.FAILED)
         ]
     )
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
 
     arrival = ledger.poll()[0]
 
@@ -203,8 +208,10 @@ def test_a_failed_block_after_a_partial_block_lists_the_unfinished_rows_once() -
             _no_values_block(request, [2, 3], EvaluationStatus.FAILED, sequence=1),
         ]
 
-    ledger = _ledger(_MultiUpdateEvaluator(build))
-    ledger.issue(_ids([1, 2, 3]), _Candidates([1, 2, 3]), owner=_owner(), step=0)
+    ledger = checked_ledger(MultiUpdateEvaluator(build))
+    ledger.issue(
+        grouped_plan([1, 2, 3]), CandidateRows([1, 2, 3]), owner=ledger_owner(), step=0
+    )
 
     partial, failed = ledger.poll()
 
@@ -218,7 +225,7 @@ def test_a_failed_block_after_a_partial_block_lists_the_unfinished_rows_once() -
 
 
 def test_a_retry_carries_the_measurement_of_the_rows_it_confirms() -> None:
-    class _MeasuredAttemptScript(_AttemptScript):
+    class _MeasuredAttemptScript(RetryingAttemptEvaluator):
         def _result(
             self, request: EvaluationRequest, ids: np.ndarray, problem: Problem
         ) -> EvaluationResult:
@@ -233,8 +240,10 @@ def test_a_retry_carries_the_measurement_of_the_rows_it_confirms() -> None:
             )
 
     evaluator = _MeasuredAttemptScript()
-    ledger = _ledger(evaluator, retry_limit=1)
-    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     evaluator.available = 10
 
     attempted, confirmed = ledger.poll()
@@ -249,8 +258,10 @@ def test_a_retry_carries_the_measurement_of_the_rows_it_confirms() -> None:
 
 
 def test_a_cancelled_request_reports_nan_cost_and_noise() -> None:
-    ledger = _ledger(_SilentEvaluator())
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(SilentEvaluator())
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
 
     ledger.cancel(ticket)
     arrival = ledger.poll()[-1]
@@ -265,7 +276,7 @@ def test_a_cancelled_request_reports_nan_cost_and_noise() -> None:
 
 
 def test_a_restored_arrival_keeps_the_cost_and_noise_of_its_rows() -> None:
-    evaluator = _MultiUpdateEvaluator(
+    evaluator = MultiUpdateEvaluator(
         lambda request, problem: [
             _values_block(
                 request,
@@ -277,13 +288,15 @@ def test_a_restored_arrival_keeps_the_cost_and_noise_of_its_rows() -> None:
             )
         ]
     )
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     original = [ledger.poll()[0]]
 
     state = ledger.export_state()
     restored_ledger = _EvaluationLedger.from_state(
-        state, _SilentEvaluator(), {("", 0): _problem()}
+        state, SilentEvaluator(), {("", 0): constrained_sphere_problem()}
     )
 
     restored = restored_ledger.rewind()
@@ -298,29 +311,35 @@ def test_a_restored_arrival_keeps_the_cost_and_noise_of_its_rows() -> None:
 
 @pytest.mark.parametrize("channel", ["cost", "noise"])
 def test_a_state_without_a_measurement_channel_is_refused(channel: str) -> None:
-    evaluator = _MultiUpdateEvaluator(
+    evaluator = MultiUpdateEvaluator(
         lambda request, problem: [
             _values_block(request, problem, [1, 2], EvaluationStatus.COMPLETED)
         ]
     )
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     ledger.poll()
     state = ledger.export_state()
     state["log"][0].pop(channel)
 
     with pytest.raises(CheckpointError, match=f"missing {channel}"):
-        _EvaluationLedger.from_state(state, _SilentEvaluator(), {("", 0): _problem()})
+        _EvaluationLedger.from_state(
+            state, SilentEvaluator(), {("", 0): constrained_sphere_problem()}
+        )
 
 
 def test_an_arrival_refuses_a_noise_block_of_the_wrong_width() -> None:
-    evaluator = _MultiUpdateEvaluator(
+    evaluator = MultiUpdateEvaluator(
         lambda request, problem: [
             _values_block(request, problem, [1, 2], EvaluationStatus.COMPLETED)
         ]
     )
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     arrival = ledger.poll()[0]
 
     with pytest.raises(ValidationError, match="arrival noise must have shape"):
@@ -328,13 +347,15 @@ def test_an_arrival_refuses_a_noise_block_of_the_wrong_width() -> None:
 
 
 def test_an_arrival_refuses_a_cost_column_of_the_wrong_length() -> None:
-    evaluator = _MultiUpdateEvaluator(
+    evaluator = MultiUpdateEvaluator(
         lambda request, problem: [
             _values_block(request, problem, [1, 2], EvaluationStatus.COMPLETED)
         ]
     )
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     arrival = ledger.poll()[0]
 
     with pytest.raises(ValidationError, match="arrival channel lengths"):
@@ -355,7 +376,7 @@ def test_each_replicate_arrival_carries_the_measurement_of_its_own_request() -> 
             )
         ]
 
-    ledger = _ledger(_MultiUpdateEvaluator(build))
+    ledger = checked_ledger(MultiUpdateEvaluator(build))
     ledger.issue(
         EvaluationPlan(
             requests=(
@@ -364,8 +385,8 @@ def test_each_replicate_arrival_carries_the_measurement_of_its_own_request() -> 
                 ),
             )
         ),
-        _Candidates([1, 2]),
-        owner=_owner(),
+        CandidateRows([1, 2]),
+        owner=ledger_owner(),
         step=0,
     )
 
@@ -381,7 +402,7 @@ def test_each_replicate_arrival_carries_the_measurement_of_its_own_request() -> 
 
 
 def test_a_promoted_request_reports_cost_and_noise_for_both_fidelities() -> None:
-    class _MeasuredPromotionEvaluator(_FidelityOffsetEvaluator):
+    class _MeasuredPromotionEvaluator(FidelityOffsetEvaluator):
         def __init__(self) -> None:
             super().__init__()
             self.fidelity_by_request: dict[int, float] = {}
@@ -402,7 +423,7 @@ def test_a_promoted_request_reports_cost_and_noise_for_both_fidelities() -> None
 
     problem = driven_problem()
     evaluator = _MeasuredPromotionEvaluator()
-    with _direct_promotion_runtime(problem, evaluator, generations=2) as run:
+    with direct_promotion_runtime(problem, evaluator, generations=2) as run:
         arrivals: list[Any] = []
         publish = run.ledger.publish
 
@@ -411,7 +432,7 @@ def test_a_promoted_request_reports_cost_and_noise_for_both_fidelities() -> None
             publish(serial, step=step)
 
         run.ledger.publish = record_publish  # type: ignore[method-assign]
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         arrivals.extend(run.ledger.rewind())
 
     fidelities = {

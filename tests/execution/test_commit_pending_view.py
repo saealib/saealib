@@ -10,8 +10,14 @@ descendant.
 from __future__ import annotations
 
 import pytest
+from _support.component_fixtures import (
+    DerivedParameterComponent,
+    FailingHandlerComponent,
+)
+from _support.driven_runtimes import commit_runtime
 from _support.narrowing import root_strategy
-from test_commit import Breaks, Node, Tuned, _make, _problem
+from _support.problems import five_bounded_sphere_problem
+from _support.strategy_nodes import ScaledStrategy
 
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters
@@ -30,7 +36,7 @@ class SlotName(Component):
 
 
 def test_an_unbound_pending_write_is_refused_and_names_run_forms() -> None:
-    component = Tuned()
+    component = DerivedParameterComponent()
     with pytest.raises(ConfigurationError) as written:
         component.pending.other = 3
     message = str(written.value)
@@ -48,9 +54,9 @@ def test_an_unbound_pending_write_is_refused_and_names_run_forms() -> None:
 
 
 def test_a_view_before_binding_follows_it_and_refuses_writes_after_close() -> None:
-    component = Tuned()
+    component = DerivedParameterComponent()
     view = component.pending
-    runtime = _make(first=component)
+    runtime = commit_runtime(first=component)
     try:
         view.scale = 2.0
         assert component.scale == 1.0
@@ -69,7 +75,7 @@ def test_a_view_before_binding_follows_it_and_refuses_writes_after_close() -> No
 
 def test_a_declared_name_named_like_the_view_reference_is_forwarded() -> None:
     component = SlotName()
-    runtime = _make(first=component)
+    runtime = commit_runtime(first=component)
     try:
         assert component.pending._component == 1
         component.pending._component = 5
@@ -84,8 +90,8 @@ def test_a_declared_name_named_like_the_view_reference_is_forwarded() -> None:
 
 
 def test_a_pending_read_returns_the_held_value_before_the_current_one() -> None:
-    runtime = _make(first=Tuned())
-    component = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=DerivedParameterComponent())
+    component = root_strategy(runtime, ScaledStrategy).first
     try:
         component.pending.scale = 2.0
         assert component.pending.scale == 2.0
@@ -95,8 +101,8 @@ def test_a_pending_read_returns_the_held_value_before_the_current_one() -> None:
 
 
 def test_a_pending_cancel_removes_the_record_of_its_key() -> None:
-    runtime = _make(first=Tuned())
-    component = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=DerivedParameterComponent())
+    component = root_strategy(runtime, ScaledStrategy).first
     try:
         component.pending.scale = 2.0
         component.pending.scale = 9.0
@@ -110,8 +116,8 @@ def test_a_pending_cancel_removes_the_record_of_its_key() -> None:
 
 
 def test_a_pending_write_on_a_fatal_run_raises_the_fatal_error() -> None:
-    runtime = _make(first=Breaks(RuntimeError("refused")))
-    component = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=FailingHandlerComponent(RuntimeError("refused")))
+    component = root_strategy(runtime, ScaledStrategy).first
     try:
         runtime.request(SetParameter("strategy.first", "level", 3))
         with pytest.raises(ReplacementRejectedError):
@@ -129,8 +135,8 @@ def test_a_pending_write_on_a_fatal_run_raises_the_fatal_error() -> None:
 def test_a_standalone_binding_refuses_pending_writes_and_keeps_direct_assignment() -> (
     None
 ):
-    component = Tuned()
-    with _standalone(component, _problem()):
+    component = DerivedParameterComponent()
+    with _standalone(component, five_bounded_sphere_problem()):
         with pytest.raises(ConfigurationError) as written:
             component.pending.scale = 4.0
         assert written.value.code == "component_unbound"
@@ -145,7 +151,7 @@ def test_a_standalone_binding_refuses_pending_writes_and_keeps_direct_assignment
 
 
 def test_the_view_forwards_every_attribute_name() -> None:
-    component = Tuned()
+    component = DerivedParameterComponent()
     assert component.pending.__class__ is type(component)
     assert component.pending.__dict__ is component.__dict__
     with pytest.raises(AttributeError):

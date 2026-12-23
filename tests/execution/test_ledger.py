@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ast
 import math
-from collections.abc import Iterable
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,7 +11,26 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.collection_helpers import assert_portable_values
+from _support.evaluation_plans import grouped_plan
+from _support.ledger_evaluators import (
+    LedgerScriptedEvaluator,
+    MultiUpdateEvaluator,
+    RepeatingEvaluator,
+    SilentEvaluator,
+)
+from _support.ledger_helpers import (
+    CandidateRows,
+    RefusingSecondSubmitEvaluator,
+    RetryingAttemptEvaluator,
+    checked_ledger,
+    failed_update,
+    ledger_owner,
+    restore_ledger,
+    sequence_candidate_rows,
+)
 from _support.narrowing import require
+from _support.problems import constrained_sphere_problem, symbol_sequence_problem
 
 from saealib.component.position import Position
 from saealib.evaluators import (
@@ -35,507 +53,20 @@ from saealib.exceptions import (
 from saealib.execution._ledger import (
     EvaluationPlan,
     PlannedEvaluation,
-    _Arrival,
-    _BudgetHold,
     _EvaluationLedger,
     _PlanTicket,
-    _Request,
     _TicketState,
 )
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import InequalityConstraint, Problem
-from saealib.space import ObjectSpace, SequenceSpace
+from saealib.space import ObjectSpace
 from saealib.space.representation import RepresentationSpec
-
-
-def _problem(hard_max_fe: int | None = None) -> Problem:
-    return Problem(
-        func=lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[-5.0, -5.0],
-        ub=[5.0, 5.0],
-        constraints=[InequalityConstraint(lambda x: x[0] - 1.0)],
-        hard_max_fe=hard_max_fe,
-    )
-
-
-class _Candidates:
-    """Candidate rows whose genomes are ``[candidate_id, 0.0]``."""
-
-    def __init__(self, candidate_ids: Any) -> None:
-        self.ids = np.asarray(candidate_ids, dtype=np.int64)
-        genomes = np.column_stack([self.ids, np.zeros(len(self.ids))]).astype(float)
-        self.genomes = DenseVectorBatch(genomes)
-
-    def get_array(self, name: str) -> np.ndarray:
-        if name != "id":
-            raise KeyError(name)
-        return self.ids
-
-
-class _ScriptedEvaluator(Evaluator):
-    """Deliver prepared update blocks, one per collect call, when enabled."""
-
-    def __init__(self) -> None:
-        self.submitted: list[EvaluationRequest] = []
-        self.steps: dict[int, list[tuple[str, int]]] = {}
-        self.available = 0
-        self.rollback = True
-        self.reattachable = True
-        self.cancellation = True
-        self.detachment = False
-        self.cancelled: list[int] = []
-        self.detached: list[int] = []
-        self.applied: dict[int, set[int]] = {}
-        self.completion_times: dict[int, float] = {}
-        self.ack_failures: dict[int, int] = {}
-        self.acknowledged: list[tuple[int, int]] = []
-        self.collect_error: BaseException | None = None
-        self.collect_errors: list[BaseException] = []
-        self.reject_requests: set[int] = set()
-        self.reject_attempts: set[int] = set()
-        self.ledger: _EvaluationLedger | None = None
-        self.submit_observations: list[tuple[int, str, int]] = []
-
-    def evaluate_batch(self, x: Any, problem: Problem) -> EvaluationResult:
-        return SerialEvaluator().evaluate_batch(x, problem)
-
-    def supports_batch_rollback(self) -> bool:
-        return self.rollback
-
-    def can_reattach(self, pending: Any) -> bool:
-        return self.reattachable
-
-    def reattach(self, pending: Any, problem: Problem) -> EvaluationHandle:
-        handle = EvaluationHandle(
-            pending.request.request_id,
-            EvaluationStatus.PENDING,
-            backend_token=(pending.request, problem),
-        )
-        handle._delivered_sequence = pending.last_delivered_sequence
-        handle._acknowledged_sequence = pending.last_acknowledged_sequence
-        self.applied[int(pending.request.request_id)] = {
-            int(value) for value in pending.applied_candidate_ids
-        }
-        return handle
-
-    def submit(self, request: EvaluationRequest, problem: Problem) -> EvaluationHandle:
-        attempt = int(request.metadata.get("attempt", 0))
-        if self.ledger is not None:
-            self.submit_observations.append(
-                (
-                    self.ledger.charged,
-                    str(request.metadata["external_id"]),
-                    attempt,
-                )
-            )
-        if (
-            int(request.request_id) in self.reject_requests
-            or attempt in self.reject_attempts
-        ):
-            raise RuntimeError("rejected by script")
-        self.submitted.append(request)
-        handle = EvaluationHandle(
-            request.request_id,
-            EvaluationStatus.PENDING,
-            backend_token=(request, problem),
-        )
-        completed_at = self.completion_times.get(int(request.request_id))
-        if completed_at is not None:
-            handle._completed_at = completed_at
-        return handle
-
-    def cancel(self, handle: EvaluationHandle) -> bool:
-        if not self.cancellation:
-            return False
-        self.cancelled.append(int(handle.request_id))
-        handle.status = EvaluationStatus.CANCELLED
-        return True
-
-    def detach(self, handle: EvaluationHandle) -> bool:
-        if not self.detachment:
-            return False
-        self.detached.append(int(handle.request_id))
-        handle._detached = True
-        handle.status = EvaluationStatus.CANCELLED
-        return True
-
-    def acknowledge(self, handle: EvaluationHandle, sequence: int) -> None:
-        request_id = int(handle.request_id)
-        failures = self.ack_failures.get(request_id, 0)
-        if failures:
-            self.ack_failures[request_id] = failures - 1
-            raise RuntimeError("ack did not reach backend")
-        super().acknowledge(handle, sequence)
-        self.acknowledged.append((request_id, sequence))
-
-    def collect(
-        self, handle: EvaluationHandle, *, wait: bool = True
-    ) -> list[EvaluationUpdate]:
-        if self.collect_error is not None:
-            raise self.collect_error
-        if self.collect_errors:
-            raise self.collect_errors.pop(0)
-        if self.available <= 0:
-            return []
-        request, problem = handle.backend_token
-        request_id = int(request.request_id)
-        steps = self.steps.setdefault(request_id, [("complete", 0)])
-        kind, count = steps.pop(0) if steps else ("complete", 0)
-        if kind == "silent":
-            return []
-        sequence = max(handle._delivered_sequence, handle._acknowledged_sequence) + 1
-        handle._delivered_sequence = sequence
-        self.available -= 1
-        applied = set(self.applied.get(request_id, ()))
-        remaining = [
-            int(candidate_id)
-            for candidate_id in request.candidate_ids
-            if int(candidate_id) not in applied
-        ]
-        if kind == "fail":
-            return [
-                EvaluationUpdate(
-                    request.request_id,
-                    EvaluationStatus.FAILED,
-                    np.empty(0, dtype=np.int64),
-                    None,
-                    EvaluationErrorInfo("Boom", "scripted failure"),
-                    sequence,
-                )
-            ]
-        if kind == "cancel":
-            return [
-                EvaluationUpdate(
-                    request.request_id,
-                    EvaluationStatus.CANCELLED,
-                    np.empty(0, dtype=np.int64),
-                    None,
-                    EvaluationErrorInfo("Cancelled", "scripted cancellation"),
-                    sequence,
-                )
-            ]
-        rows = remaining
-        if kind in {"partial", "fail_rows"}:
-            rows = remaining[: max(1, count)]
-        ids = np.asarray(rows, dtype=np.int64)
-        applied.update(ids.tolist())
-        self.applied[request_id] = applied
-        if kind == "partial":
-            status = EvaluationStatus.PARTIAL
-            error = None
-        elif kind == "fail_rows":
-            status = EvaluationStatus.FAILED
-            error = EvaluationErrorInfo("Boom", "scripted failure")
-        else:
-            status = EvaluationStatus.COMPLETED
-            error = None
-        return [
-            EvaluationUpdate(
-                request.request_id,
-                status,
-                ids,
-                self._result(request, ids, problem),
-                error,
-                sequence,
-            )
-        ]
-
-    def _result(
-        self, request: EvaluationRequest, ids: np.ndarray, problem: Problem
-    ) -> EvaluationResult:
-        rows = [int(np.flatnonzero(request.candidate_ids == value)[0]) for value in ids]
-        nested = EvaluationRequest(
-            request.request_id,
-            ids,
-            request.payload.take(np.asarray(rows, dtype=np.intp)),
-            request.outputs,
-            request.metadata,
-        )
-        result = SerialEvaluator().evaluate_request(nested, problem)
-        result.candidate_ids = np.array(ids, copy=True)
-        result.__post_init__()
-        return result
-
-
-class _SilentEvaluator(Evaluator):
-    """Accept submissions and never deliver an update."""
-
-    def __init__(self) -> None:
-        self.submitted: list[EvaluationRequest] = []
-        self.cancelled: list[int] = []
-        self.detached: list[int] = []
-        self.cancellation = True
-
-    def evaluate_batch(self, x: Any, problem: Problem) -> EvaluationResult:
-        return SerialEvaluator().evaluate_batch(x, problem)
-
-    def submit(self, request: EvaluationRequest, problem: Problem) -> EvaluationHandle:
-        self.submitted.append(request)
-        return EvaluationHandle(
-            request.request_id, EvaluationStatus.PENDING, backend_token=None
-        )
-
-    def collect(
-        self, handle: EvaluationHandle, *, wait: bool = True
-    ) -> list[EvaluationUpdate]:
-        return []
-
-    def cancel(self, handle: EvaluationHandle) -> bool:
-        if not self.cancellation:
-            return False
-        self.cancelled.append(int(handle.request_id))
-        handle.status = EvaluationStatus.CANCELLED
-        return True
-
-    def detach(self, handle: EvaluationHandle) -> bool:
-        self.detached.append(int(handle.request_id))
-        handle._detached = True
-        return True
-
-
-def _owner() -> Position:
-    return Position.parse("strategy")
-
-
-def _assert_cap(ledger: _EvaluationLedger) -> None:
-    limit = getattr(ledger.problem, "hard_max_fe", None)
-    if limit is not None:
-        assert ledger.charged <= limit
 
 
 def _failure_ticket(error: BaseException) -> _PlanTicket:
     ticket = getattr(error, "ticket", None)
     assert isinstance(ticket, _PlanTicket)
     return ticket
-
-
-def _restore(state: Any, evaluator: Evaluator, problem: Problem) -> _EvaluationLedger:
-    return _EvaluationLedger.from_state(state, evaluator, {("", 0): problem})
-
-
-class _TestLedger(_EvaluationLedger):
-    """Ledger wrapper that supplies its registered problem by default."""
-
-    def issue(
-        self,
-        plan: EvaluationPlan,
-        candidates: Any,
-        *,
-        owner: Position,
-        step: int,
-        problem: Any | None = None,
-        hold: _BudgetHold | None = None,
-        adopt: _Request | Iterable[_Request] | None = None,
-        terminal_on_failure: bool = False,
-        aggregate: Any = None,
-    ) -> _PlanTicket:
-        resolved = self.problem if problem is None else problem
-        ticket = super().issue(
-            plan,
-            candidates,
-            owner=owner,
-            step=step,
-            problem=resolved,
-            hold=hold,
-            adopt=adopt,
-            terminal_on_failure=terminal_on_failure,
-            aggregate=aggregate,
-        )
-        _assert_cap(self)
-        return ticket
-
-    def poll(self, *, wait: bool = False) -> list[_Arrival]:
-        arrivals = super().poll(wait=wait)
-        _assert_cap(self)
-        return arrivals
-
-    def hold_budget(self, rows: int, *, problem: Any | None = None) -> _BudgetHold:
-        resolved = self.problem if problem is None else problem
-        return super().hold_budget(rows, problem=resolved)
-
-    def identities(
-        self,
-        plan: EvaluationPlan,
-        candidates: Any,
-        *,
-        owner: Position,
-        step: int,
-        problem: Any | None = None,
-    ) -> tuple[str | None, ...]:
-        resolved = self.problem if problem is None else problem
-        return super().identities(
-            plan, candidates, owner=owner, step=step, problem=resolved
-        )
-
-
-def _ledger(evaluator: Evaluator, **kwargs: Any) -> _TestLedger:
-    hard_max_fe = kwargs.pop("hard_max_fe", None)
-    problem = _problem(hard_max_fe=hard_max_fe)
-    kwargs.setdefault("on_failure", "skip")
-    ledger = _TestLedger(evaluator, problem, namespace="run-a", **kwargs)
-    ledger.register_problem(Position.root(), problem)
-    return ledger
-
-
-def _ids(*groups: Any) -> EvaluationPlan:
-    return EvaluationPlan(
-        requests=tuple(
-            PlannedEvaluation(candidate_ids=np.asarray(group, dtype=np.int64))
-            for group in groups
-        )
-    )
-
-
-def _walk_portable(value: Any) -> None:
-    if isinstance(value, np.ndarray):
-        assert value.dtype != object
-        return
-    if isinstance(value, dict):
-        for key, item in value.items():
-            assert isinstance(key, (str, int))
-            _walk_portable(item)
-        return
-    if isinstance(value, (list, tuple)):
-        for item in value:
-            _walk_portable(item)
-        return
-    assert value is None or isinstance(value, (bool, int, float, str))
-
-
-class _RepeatingEvaluator(Evaluator):
-    """Redeliver one prepared update on every collect call unless silent."""
-
-    def __init__(self, build: Any) -> None:
-        self._build = build
-        self.submitted: list[EvaluationRequest] = []
-        self.acknowledged: list[tuple[int, int]] = []
-        self.ack_failures: dict[int, int] = {}
-        self.cancellation = True
-        self.detachment = True
-        self.detached: list[int] = []
-        self.silent = False
-
-    def evaluate_batch(self, x: Any, problem: Problem) -> EvaluationResult:
-        return SerialEvaluator().evaluate_batch(x, problem)
-
-    def submit(self, request: EvaluationRequest, problem: Problem) -> EvaluationHandle:
-        self.submitted.append(request)
-        return EvaluationHandle(
-            request.request_id,
-            EvaluationStatus.PENDING,
-            backend_token=(request, problem),
-        )
-
-    def collect(
-        self, handle: EvaluationHandle, *, wait: bool = True
-    ) -> list[EvaluationUpdate]:
-        if self.silent:
-            return []
-        request, problem = handle.backend_token
-        update = self._build(request, problem)
-        handle._delivered_sequence = update.sequence
-        return [update]
-
-    def acknowledge(self, handle: EvaluationHandle, sequence: int) -> None:
-        request_id = int(handle.request_id)
-        failures = self.ack_failures.get(request_id, 0)
-        if failures:
-            self.ack_failures[request_id] = failures - 1
-            raise RuntimeError("ack did not reach backend")
-        super().acknowledge(handle, sequence)
-        self.acknowledged.append((request_id, sequence))
-
-    def can_reattach(self, pending: Any) -> bool:
-        return True
-
-    def reattach(self, pending: Any, problem: Problem) -> EvaluationHandle:
-        handle = EvaluationHandle(
-            pending.request.request_id,
-            EvaluationStatus.PENDING,
-            backend_token=(pending.request, problem),
-        )
-        handle._delivered_sequence = pending.last_delivered_sequence
-        handle._acknowledged_sequence = pending.last_acknowledged_sequence
-        return handle
-
-    def cancel(self, handle: EvaluationHandle) -> bool:
-        if not self.cancellation:
-            return False
-        handle.status = EvaluationStatus.CANCELLED
-        return True
-
-    def detach(self, handle: EvaluationHandle) -> bool:
-        if not self.detachment:
-            return False
-        self.detached.append(int(handle.request_id))
-        handle._detached = True
-        handle.status = EvaluationStatus.CANCELLED
-        return True
-
-
-class _MultiUpdateEvaluator(Evaluator):
-    """Return several prepared updates from one collect call."""
-
-    def __init__(self, build: Any) -> None:
-        self._build = build
-        self.submitted: list[EvaluationRequest] = []
-        self.acknowledged: list[tuple[int, int]] = []
-        self.ack_failures: dict[int, int] = {}
-        self.cancellation = True
-        self.detachment = False
-        self.delivered: set[int] = set()
-
-    def evaluate_batch(self, x: Any, problem: Problem) -> EvaluationResult:
-        return SerialEvaluator().evaluate_batch(x, problem)
-
-    def submit(self, request: EvaluationRequest, problem: Problem) -> EvaluationHandle:
-        self.submitted.append(request)
-        return EvaluationHandle(
-            request.request_id,
-            EvaluationStatus.PENDING,
-            backend_token=(request, problem),
-        )
-
-    def collect(
-        self, handle: EvaluationHandle, *, wait: bool = True
-    ) -> list[EvaluationUpdate]:
-        request, problem = handle.backend_token
-        request_id = int(request.request_id)
-        if request_id in self.delivered:
-            return []
-        updates = self._build(request, problem)
-        self.delivered.add(request_id)
-        if updates:
-            handle._delivered_sequence = updates[-1].sequence
-        return updates
-
-    def acknowledge(self, handle: EvaluationHandle, sequence: int) -> None:
-        request_id = int(handle.request_id)
-        failures = self.ack_failures.get(request_id, 0)
-        if failures:
-            self.ack_failures[request_id] = failures - 1
-            raise RuntimeError("ack did not reach backend")
-        super().acknowledge(handle, sequence)
-        self.acknowledged.append((request_id, sequence))
-
-    def can_reattach(self, pending: Any) -> bool:
-        return True
-
-    def reattach(self, pending: Any, problem: Problem) -> EvaluationHandle:
-        handle = EvaluationHandle(
-            pending.request.request_id,
-            EvaluationStatus.PENDING,
-            backend_token=(pending.request, problem),
-        )
-        handle._delivered_sequence = pending.last_delivered_sequence
-        handle._acknowledged_sequence = pending.last_acknowledged_sequence
-        return handle
-
-    def cancel(self, handle: EvaluationHandle) -> bool:
-        return True
 
 
 class _GatedEvaluator(Evaluator):
@@ -614,29 +145,17 @@ def _completed_update(request: EvaluationRequest, problem: Problem) -> Evaluatio
     )
 
 
-def _failed_update(request: EvaluationRequest, problem: Problem) -> EvaluationUpdate:
-    del problem
-    return EvaluationUpdate(
-        request.request_id,
-        EvaluationStatus.FAILED,
-        np.empty(0, dtype=np.int64),
-        None,
-        EvaluationErrorInfo("Boom", "scripted failure"),
-        0,
-    )
-
-
 def test_invalid_issues_register_nothing() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator)
-    candidates = _Candidates([1, 2])
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator)
+    candidates = CandidateRows([1, 2])
 
     with pytest.raises(ValidationError):
-        ledger.issue(_ids([1]), candidates, owner="strategy", step=0)  # ty: ignore[invalid-argument-type]
+        ledger.issue(grouped_plan([1]), candidates, owner="strategy", step=0)  # ty: ignore[invalid-argument-type]
     with pytest.raises(ValidationError):
-        ledger.issue(_ids([1]), candidates, owner=_owner(), step=True)
+        ledger.issue(grouped_plan([1]), candidates, owner=ledger_owner(), step=True)
     with pytest.raises(ValidationError):
-        ledger.issue(_ids([1]), candidates, owner=_owner(), step=-1)
+        ledger.issue(grouped_plan([1]), candidates, owner=ledger_owner(), step=-1)
     with pytest.raises(ValidationError):
         EvaluationPlan(
             requests=(
@@ -654,7 +173,7 @@ def test_invalid_issues_register_nothing() -> None:
         )
     )
     with pytest.raises(ValidationError):
-        ledger.issue(bad, candidates, owner=_owner(), step=0)
+        ledger.issue(bad, candidates, owner=ledger_owner(), step=0)
     assert ledger._records == []
     assert ledger._waiting == []
     assert ledger._tickets == []
@@ -662,27 +181,29 @@ def test_invalid_issues_register_nothing() -> None:
     assert ledger.charged == 0
 
     with pytest.raises(EvaluationProtocolError):
-        _ledger(evaluator, max_reserved_fe=1).issue(
-            _ids([1, 2]), candidates, owner=_owner(), step=0
+        checked_ledger(evaluator, max_reserved_fe=1).issue(
+            grouped_plan([1, 2]), candidates, owner=ledger_owner(), step=0
         )
     with pytest.raises(EvaluationProtocolError):
-        _ledger(evaluator, max_reserved_cost=1.0).issue(
+        checked_ledger(evaluator, max_reserved_cost=1.0).issue(
             EvaluationPlan.of([1, 2], metadata={"estimated_cost": 2.0}),
             candidates,
-            owner=_owner(),
+            owner=ledger_owner(),
             step=0,
         )
     with pytest.raises(BudgetExhaustedError):
-        _ledger(evaluator, hard_max_fe=1).hold_budget(2)
+        checked_ledger(evaluator, hard_max_fe=1).hold_budget(2)
     assert evaluator.submitted == []
 
 
 def test_submit_records_the_charge_and_attempt_before_the_backend_call() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator)
     evaluator.ledger = ledger
 
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
 
     assert evaluator.submit_observations == [
         (2, evaluator.submitted[0].metadata["external_id"], 0)
@@ -695,13 +216,16 @@ def test_submit_records_the_charge_and_attempt_before_the_backend_call() -> None
 
 
 def test_a_rejected_submit_charges_the_attempt_and_cancels_the_rest() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.reject_requests.add(2)
-    ledger = _ledger(evaluator, max_pending=3)
+    ledger = checked_ledger(evaluator, max_pending=3)
 
     with pytest.raises(RuntimeError) as failure:
         ledger.issue(
-            _ids([1], [2], [3]), _Candidates([1, 2, 3]), owner=_owner(), step=0
+            grouped_plan([1], [2], [3]),
+            CandidateRows([1, 2, 3]),
+            owner=ledger_owner(),
+            step=0,
         )
 
     ticket = _failure_ticket(failure.value)
@@ -727,13 +251,15 @@ def test_a_rejected_submit_charges_the_attempt_and_cancels_the_rest() -> None:
 
 
 def test_a_rejected_submit_without_rollback_keeps_earlier_requests_live() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.rollback = False
     evaluator.reject_requests.add(2)
-    ledger = _ledger(evaluator, max_pending=2)
+    ledger = checked_ledger(evaluator, max_pending=2)
 
     with pytest.raises(RuntimeError) as failure:
-        ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
+        ledger.issue(
+            grouped_plan([1], [2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+        )
 
     ticket = _failure_ticket(failure.value)
     assert ledger.charged == 2
@@ -750,13 +276,19 @@ def test_a_rejected_submit_without_rollback_keeps_earlier_requests_live() -> Non
 
 
 def test_a_rejected_submit_of_one_ticket_leaves_the_other_ticket_running() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.reject_requests.add(4)
-    ledger = _ledger(evaluator, max_pending=2)
-    candidates = _Candidates([1, 2, 3, 7, 9])
-    before = ledger.issue(_ids([9]), candidates, owner=Position.parse("before"), step=0)
-    first = ledger.issue(_ids([1], [2]), candidates, owner=_owner(), step=0)
-    second = ledger.issue(_ids([7]), candidates, owner=Position.parse("other"), step=0)
+    ledger = checked_ledger(evaluator, max_pending=2)
+    candidates = CandidateRows([1, 2, 3, 7, 9])
+    before = ledger.issue(
+        grouped_plan([9]), candidates, owner=Position.parse("before"), step=0
+    )
+    first = ledger.issue(
+        grouped_plan([1], [2]), candidates, owner=ledger_owner(), step=0
+    )
+    second = ledger.issue(
+        grouped_plan([7]), candidates, owner=Position.parse("other"), step=0
+    )
     assert [request.candidate_ids.tolist() for request in evaluator.submitted] == [
         [9],
         [1],
@@ -775,7 +307,7 @@ def test_a_rejected_submit_of_one_ticket_leaves_the_other_ticket_running() -> No
 
 
 def test_a_failed_cleanup_of_a_started_submission_is_fatal() -> None:
-    class NoStop(_ScriptedEvaluator):
+    class NoStop(LedgerScriptedEvaluator):
         def cancel(self, handle: EvaluationHandle) -> bool:
             return False
 
@@ -784,10 +316,12 @@ def test_a_failed_cleanup_of_a_started_submission_is_fatal() -> None:
 
     evaluator = NoStop()
     evaluator.reject_requests.add(2)
-    ledger = _ledger(evaluator, max_pending=3)
+    ledger = checked_ledger(evaluator, max_pending=3)
 
     with pytest.raises(RuntimeError):
-        ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
+        ledger.issue(
+            grouped_plan([1], [2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+        )
     assert ledger.fatal
     with pytest.raises(EvaluationFatalError):
         ledger.poll()
@@ -795,9 +329,11 @@ def test_a_failed_cleanup_of_a_started_submission_is_fatal() -> None:
 
 
 def test_collect_errors_leave_the_submission_live_and_collected_again() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, max_pending=1)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, max_pending=1)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
     evaluator.collect_errors.append(OSError("transient transport error"))
 
     with pytest.raises(OSError):
@@ -815,10 +351,12 @@ def test_collect_errors_leave_the_submission_live_and_collected_again() -> None:
 
 
 def test_a_failing_poll_returns_its_applied_arrivals_on_the_next_poll() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.ack_failures[2] = 1
-    ledger = _ledger(evaluator, max_pending=2)
-    ticket = ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, max_pending=2)
+    ticket = ledger.issue(
+        grouped_plan([1], [2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     evaluator.available = 2
 
     with pytest.raises(RuntimeError):
@@ -834,7 +372,7 @@ def test_a_failing_poll_returns_its_applied_arrivals_on_the_next_poll() -> None:
 
 
 def test_a_malformed_update_stops_the_cycle() -> None:
-    class Wide(_ScriptedEvaluator):
+    class Wide(LedgerScriptedEvaluator):
         def _result(
             self, request: EvaluationRequest, ids: np.ndarray, problem: Problem
         ) -> EvaluationResult:
@@ -845,8 +383,10 @@ def test_a_malformed_update_stops_the_cycle() -> None:
             return result
 
     evaluator = Wide()
-    ledger = _ledger(evaluator, max_pending=2)
-    ticket = ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, max_pending=2)
+    ticket = ledger.issue(
+        grouped_plan([1], [2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     evaluator.available = 2
 
     with pytest.raises(EvaluationProtocolError):
@@ -861,7 +401,7 @@ def test_a_malformed_update_stops_the_cycle() -> None:
 
 
 def test_incompatible_result_channels_are_fatal_before_state_advances() -> None:
-    class Wide(_ScriptedEvaluator):
+    class Wide(LedgerScriptedEvaluator):
         def _result(
             self, request: EvaluationRequest, ids: np.ndarray, problem: Problem
         ) -> EvaluationResult:
@@ -871,8 +411,10 @@ def test_incompatible_result_channels_are_fatal_before_state_advances() -> None:
             return result
 
     evaluator = Wide()
-    ledger = _ledger(evaluator)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
     evaluator.available = 1
 
     with pytest.raises(EvaluationProtocolError):
@@ -886,11 +428,11 @@ def test_incompatible_result_channels_are_fatal_before_state_advances() -> None:
     assert state["fatal"] is not None
     assert state["records"][0]["applied_sequence"] == -1
     with pytest.raises(EvaluationFatalError):
-        _restore(state, evaluator, _problem())
+        restore_ledger(state, evaluator, constrained_sphere_problem())
 
 
 def test_a_sequence_gap_is_fatal() -> None:
-    class Gapped(_ScriptedEvaluator):
+    class Gapped(LedgerScriptedEvaluator):
         def collect(self, handle: EvaluationHandle, *, wait: bool = True):
             request, problem = handle.backend_token
             ids = np.asarray(request.candidate_ids, dtype=np.int64)
@@ -906,8 +448,8 @@ def test_a_sequence_gap_is_fatal() -> None:
             ]
 
     evaluator = Gapped()
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0)
     evaluator.available = 1
 
     with pytest.raises(EvaluationProtocolError):
@@ -916,7 +458,7 @@ def test_a_sequence_gap_is_fatal() -> None:
 
 
 def test_a_differing_redelivery_of_an_applied_sequence_is_fatal() -> None:
-    class Diverging(_ScriptedEvaluator):
+    class Diverging(LedgerScriptedEvaluator):
         def __init__(self) -> None:
             super().__init__()
             self.rounds = 0
@@ -944,8 +486,10 @@ def test_a_differing_redelivery_of_an_applied_sequence_is_fatal() -> None:
             ]
 
     evaluator = Diverging()
-    ledger = _ledger(evaluator)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
     evaluator.available = 1
     assert [arrival.size for arrival in ledger.poll()] == [1]
     evaluator.available = 1
@@ -956,10 +500,12 @@ def test_a_differing_redelivery_of_an_applied_sequence_is_fatal() -> None:
 
 
 def test_a_partial_block_advances_the_applied_and_acknowledged_sequences() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.steps[1] = [("partial", 1)]
-    ledger = _ledger(evaluator)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     evaluator.available = 1
 
     arrivals = ledger.poll()
@@ -972,10 +518,14 @@ def test_a_partial_block_advances_the_applied_and_acknowledged_sequences() -> No
 
 
 def test_a_terminal_acknowledgment_closes_the_request_and_frees_the_slot() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, max_pending=1)
-    first = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
-    second = ledger.issue(_ids([2]), _Candidates([2]), owner=_owner(), step=1)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, max_pending=1)
+    first = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
+    second = ledger.issue(
+        grouped_plan([2]), CandidateRows([2]), owner=ledger_owner(), step=1
+    )
     assert len(evaluator.submitted) == 1
     evaluator.available = 10
 
@@ -989,11 +539,13 @@ def test_a_terminal_acknowledgment_closes_the_request_and_frees_the_slot() -> No
 
 
 def test_a_failed_terminal_acknowledgment_waits_for_a_redelivery() -> None:
-    evaluator = _RepeatingEvaluator(_completed_update)
+    evaluator = RepeatingEvaluator(_completed_update)
     evaluator.ack_failures[1] = 1
-    ledger = _ledger(evaluator, max_pending=1)
-    first = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
-    ledger.issue(_ids([2]), _Candidates([2]), owner=_owner(), step=1)
+    ledger = checked_ledger(evaluator, max_pending=1)
+    first = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
+    ledger.issue(grouped_plan([2]), CandidateRows([2]), owner=ledger_owner(), step=1)
 
     with pytest.raises(RuntimeError):
         ledger.poll()
@@ -1041,11 +593,14 @@ def test_a_multi_update_collect_stops_after_a_failed_ack() -> None:
         result.__post_init__()
         return EvaluationUpdate(request.request_id, status, ids, result, None, sequence)
 
-    evaluator = _MultiUpdateEvaluator(build)
+    evaluator = MultiUpdateEvaluator(build)
     evaluator.ack_failures[1] = 1
-    ledger = _ledger(evaluator, max_pending=2)
+    ledger = checked_ledger(evaluator, max_pending=2)
     ticket = ledger.issue(
-        _ids([1, 2], [3]), _Candidates([1, 2, 3]), owner=_owner(), step=0
+        grouped_plan([1, 2], [3]),
+        CandidateRows([1, 2, 3]),
+        owner=ledger_owner(),
+        step=0,
     )
 
     with pytest.raises(RuntimeError):
@@ -1060,69 +615,12 @@ def test_a_multi_update_collect_stops_after_a_failed_ack() -> None:
     assert (2, 0) in evaluator.acknowledged
 
 
-class _AttemptScript(_ScriptedEvaluator):
-    """Deliver the first attempt's blocks, then complete retries."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.rounds = 0
-        self.attempts: list[tuple[int, tuple[tuple[int, int], ...]]] = []
-
-    def submit(self, request: EvaluationRequest, problem: Problem) -> EvaluationHandle:
-        self.attempts.append(
-            (int(request.metadata.get("attempt", 0)), tuple(self.acknowledged))
-        )
-        return super().submit(request, problem)
-
-    def collect(self, handle: EvaluationHandle, *, wait: bool = True):
-        if self.available <= 0:
-            return []
-        self.available -= 1
-        request, problem = handle.backend_token
-        ids = np.asarray(request.candidate_ids, dtype=np.int64)
-        if int(request.metadata.get("attempt", 0)) == 0:
-            if self.rounds == 0:
-                self.rounds = 1
-                handle._delivered_sequence = 0
-                return [
-                    EvaluationUpdate(
-                        request.request_id,
-                        EvaluationStatus.FAILED,
-                        ids,
-                        None,
-                        EvaluationErrorInfo("Boom", "failed without values"),
-                        0,
-                    )
-                ]
-            handle._delivered_sequence = 1
-            return [
-                EvaluationUpdate(
-                    request.request_id,
-                    EvaluationStatus.COMPLETED,
-                    ids,
-                    self._result(request, ids, problem),
-                    None,
-                    1,
-                )
-            ]
-        result = self._result(request, ids, problem)
-        handle._delivered_sequence = 0
-        return [
-            EvaluationUpdate(
-                request.request_id,
-                EvaluationStatus.COMPLETED,
-                ids,
-                result,
-                None,
-                0,
-            )
-        ]
-
-
 def test_a_retry_is_submitted_only_after_the_failed_block_is_acknowledged() -> None:
-    evaluator = _AttemptScript()
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator = RetryingAttemptEvaluator()
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     evaluator.available = 10
 
     ledger.poll()
@@ -1134,9 +632,11 @@ def test_a_retry_is_submitted_only_after_the_failed_block_is_acknowledged() -> N
 
 
 def test_a_failed_block_with_rows_but_no_values_retries_every_row() -> None:
-    evaluator = _AttemptScript()
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator = RetryingAttemptEvaluator()
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     evaluator.available = 10
 
     ledger.poll()
@@ -1152,13 +652,13 @@ def test_a_failed_block_with_rows_but_no_values_retries_every_row() -> None:
 
 
 def test_a_full_retry_costs_the_original_estimate() -> None:
-    evaluator = _AttemptScript()
-    ledger = _ledger(evaluator, max_reserved_cost=0.1, retry_limit=1)
+    evaluator = RetryingAttemptEvaluator()
+    ledger = checked_ledger(evaluator, max_reserved_cost=0.1, retry_limit=1)
     rows = np.arange(1, 12, dtype=np.int64)
     ticket = ledger.issue(
         EvaluationPlan.of(rows, metadata={"estimated_cost": 0.1}),
-        _Candidates(rows),
-        owner=_owner(),
+        CandidateRows(rows),
+        owner=ledger_owner(),
         step=0,
     )
     evaluator.available = 10
@@ -1171,10 +671,12 @@ def test_a_full_retry_costs_the_original_estimate() -> None:
 
 
 def test_a_terminal_failure_without_a_retry_stays_charged_and_closes() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.steps[1] = [("fail", 0)]
-    ledger = _ledger(evaluator)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
     evaluator.available = 1
 
     arrivals = ledger.poll()
@@ -1191,9 +693,11 @@ def test_a_terminal_failure_without_a_retry_stays_charged_and_closes() -> None:
 
 
 def test_a_timeout_that_cancels_or_detaches_marks_the_request_unknown() -> None:
-    evaluator = _SilentEvaluator()
-    ledger = _ledger(evaluator, timeout=0.0)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator = SilentEvaluator()
+    ledger = checked_ledger(evaluator, timeout=0.0)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     evaluator.cancelled.clear()
 
     arrivals = ledger.poll()
@@ -1216,10 +720,12 @@ def test_a_result_without_a_completion_time_is_collected_before_a_timeout(
 ) -> None:
     clock = SimpleNamespace(now=0.0)
     monkeypatch.setattr("saealib.execution._ledger.time.monotonic", lambda: clock.now)
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.steps[1] = [("partial", 1)]
-    ledger = _ledger(evaluator, timeout=0.1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, timeout=0.1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     require(ticket.requests[0].handle).started_at = 0.0
     evaluator.available = 1
     clock.now = 1.0
@@ -1242,10 +748,12 @@ def test_a_completed_request_collected_after_its_timeout_is_accepted(
 ) -> None:
     clock = SimpleNamespace(now=0.0)
     monkeypatch.setattr("saealib.execution._ledger.time.monotonic", lambda: clock.now)
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.completion_times = {1: 0.05}
-    ledger = _ledger(evaluator, timeout=0.1)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, timeout=0.1)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
     require(ticket.requests[0].handle).started_at = 0.0
     evaluator.available = 1
     clock.now = 1.0
@@ -1264,11 +772,13 @@ def test_a_settled_request_times_out_by_its_recorded_completion_time(
 ) -> None:
     clock = SimpleNamespace(now=0.0)
     monkeypatch.setattr("saealib.execution._ledger.time.monotonic", lambda: clock.now)
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.completion_times = {1: 0.05}
     evaluator.ack_failures[1] = 1
-    ledger = _ledger(evaluator, timeout=0.1)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, timeout=0.1)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
     require(ticket.requests[0].handle).started_at = 0.0
     evaluator.available = 1
 
@@ -1295,10 +805,12 @@ def test_a_terminal_result_completed_at_or_after_its_timeout_is_timed_out(
         monkeypatch.setattr(
             "saealib.execution._ledger.time.monotonic", lambda: clock.now
         )
-        evaluator = _ScriptedEvaluator()
+        evaluator = LedgerScriptedEvaluator()
         evaluator.completion_times = {1: at}
-        ledger = _ledger(evaluator, timeout=0.1)
-        ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+        ledger = checked_ledger(evaluator, timeout=0.1)
+        ticket = ledger.issue(
+            grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+        )
         require(ticket.requests[0].handle).started_at = 0.0
         evaluator.available = 1
         clock.now = 1.0
@@ -1323,7 +835,7 @@ def test_a_terminal_result_completed_at_or_after_its_timeout_is_timed_out(
 
 
 def test_a_timeout_that_cannot_be_stopped_is_fatal_and_keeps_the_reservation() -> None:
-    class Refuses(_ScriptedEvaluator):
+    class Refuses(LedgerScriptedEvaluator):
         def cancel(self, handle: EvaluationHandle) -> bool:
             return False
 
@@ -1331,8 +843,8 @@ def test_a_timeout_that_cannot_be_stopped_is_fatal_and_keeps_the_reservation() -
             return False
 
     evaluator = Refuses()
-    ledger = _ledger(evaluator, timeout=0.0)
-    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, timeout=0.0)
+    ledger.issue(grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0)
 
     with pytest.raises(EvaluationFatalError):
         ledger.poll()
@@ -1342,14 +854,16 @@ def test_a_timeout_that_cannot_be_stopped_is_fatal_and_keeps_the_reservation() -
     state = ledger.export_state()
     assert state["fatal"] is not None
     with pytest.raises(EvaluationFatalError):
-        _restore(state, evaluator, _problem())
+        restore_ledger(state, evaluator, constrained_sphere_problem())
 
 
 def test_a_settled_open_final_request_closes_through_the_timeout() -> None:
-    evaluator = _RepeatingEvaluator(_completed_update)
+    evaluator = RepeatingEvaluator(_completed_update)
     evaluator.ack_failures[1] = 1
-    ledger = _ledger(evaluator, timeout=1.0)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, timeout=1.0)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
 
     with pytest.raises(RuntimeError):
         ledger.poll()
@@ -1367,10 +881,12 @@ def test_a_settled_open_final_request_closes_through_the_timeout() -> None:
 
 
 def test_a_settled_open_request_with_a_pending_retry_emits_a_final_on_timeout() -> None:
-    evaluator = _RepeatingEvaluator(_failed_update)
+    evaluator = RepeatingEvaluator(failed_update)
     evaluator.ack_failures[1] = 1
-    ledger = _ledger(evaluator, retry_limit=1, timeout=1.0)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1, timeout=1.0)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
 
     with pytest.raises(RuntimeError):
         ledger.poll()
@@ -1396,9 +912,11 @@ def test_a_settled_open_request_with_a_pending_retry_emits_a_final_on_timeout() 
 
 
 def test_cancelling_a_waiting_request_has_no_charge() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, max_pending=1)
-    ticket = ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, max_pending=1)
+    ticket = ledger.issue(
+        grouped_plan([1], [2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     assert len(evaluator.submitted) == 1
 
     ledger.cancel(ticket)
@@ -1422,11 +940,13 @@ def test_cancelling_a_waiting_request_has_no_charge() -> None:
 
 
 def test_cancelling_a_live_request_releases_when_only_detach_succeeds() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.cancellation = False
     evaluator.detachment = True
-    ledger = _ledger(evaluator, max_pending=1)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, max_pending=1)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
 
     ledger.cancel(ticket)
 
@@ -1438,10 +958,12 @@ def test_cancelling_a_live_request_releases_when_only_detach_succeeds() -> None:
 
 
 def test_cancelling_a_live_request_that_cannot_be_stopped_keeps_it_live() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.cancellation = False
-    ledger = _ledger(evaluator, max_pending=1)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, max_pending=1)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
 
     ledger.cancel(ticket)
 
@@ -1455,7 +977,7 @@ def test_cancelling_a_live_request_that_cannot_be_stopped_keeps_it_live() -> Non
 
 
 def test_cancel_and_detach_exceptions_count_as_refusal() -> None:
-    class Raising(_ScriptedEvaluator):
+    class Raising(LedgerScriptedEvaluator):
         def cancel(self, handle: EvaluationHandle) -> bool:
             raise RuntimeError("cancel refused")
 
@@ -1463,8 +985,10 @@ def test_cancel_and_detach_exceptions_count_as_refusal() -> None:
             raise RuntimeError("detach refused")
 
     evaluator = Raising()
-    ledger = _ledger(evaluator, max_pending=1)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, max_pending=1)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
 
     ledger.cancel(ticket)
 
@@ -1475,10 +999,12 @@ def test_cancel_and_detach_exceptions_count_as_refusal() -> None:
 
 
 def test_cancelling_a_settled_open_request_with_a_pending_retry_emits_a_final() -> None:
-    evaluator = _RepeatingEvaluator(_failed_update)
+    evaluator = RepeatingEvaluator(failed_update)
     evaluator.ack_failures[1] = 1
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
 
     with pytest.raises(RuntimeError):
         ledger.poll()
@@ -1498,10 +1024,12 @@ def test_cancelling_a_settled_open_request_with_a_pending_retry_emits_a_final() 
 
 
 def test_cancelling_a_settled_open_request_without_a_pending_retry_closes() -> None:
-    evaluator = _RepeatingEvaluator(_completed_update)
+    evaluator = RepeatingEvaluator(_completed_update)
     evaluator.ack_failures[1] = 1
-    ledger = _ledger(evaluator)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
 
     with pytest.raises(RuntimeError):
         ledger.poll()
@@ -1518,12 +1046,14 @@ def test_cancelling_a_settled_open_request_without_a_pending_retry_closes() -> N
 
 
 def test_cancelling_a_settled_open_request_that_cannot_be_stopped_leaves_it() -> None:
-    evaluator = _RepeatingEvaluator(_completed_update)
+    evaluator = RepeatingEvaluator(_completed_update)
     evaluator.ack_failures[1] = 1
     evaluator.cancellation = False
     evaluator.detachment = False
-    ledger = _ledger(evaluator)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
 
     with pytest.raises(RuntimeError):
         ledger.poll()
@@ -1536,10 +1066,14 @@ def test_cancelling_a_settled_open_request_that_cannot_be_stopped_leaves_it() ->
 
 
 def test_the_pending_limit_serializes_submissions() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, max_pending=1)
-    first = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
-    second = ledger.issue(_ids([2]), _Candidates([2]), owner=_owner(), step=1)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, max_pending=1)
+    first = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
+    second = ledger.issue(
+        grouped_plan([2]), CandidateRows([2]), owner=ledger_owner(), step=1
+    )
 
     assert len(evaluator.submitted) == 1
     assert not first.settled and not second.settled
@@ -1550,10 +1084,10 @@ def test_the_pending_limit_serializes_submissions() -> None:
 
 
 def test_the_reserved_row_limit_serializes_submissions() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, max_pending=2, max_reserved_fe=1)
-    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
-    ledger.issue(_ids([2]), _Candidates([2]), owner=_owner(), step=1)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, max_pending=2, max_reserved_fe=1)
+    ledger.issue(grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0)
+    ledger.issue(grouped_plan([2]), CandidateRows([2]), owner=ledger_owner(), step=1)
 
     assert len(evaluator.submitted) == 1
     assert ledger._reserved_rows() == 1
@@ -1562,18 +1096,18 @@ def test_the_reserved_row_limit_serializes_submissions() -> None:
 
 
 def test_the_reserved_cost_limit_serializes_submissions() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, max_pending=2, max_reserved_cost=1.0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, max_pending=2, max_reserved_cost=1.0)
     ledger.issue(
         EvaluationPlan.of([1], metadata={"estimated_cost": 1.0}),
-        _Candidates([1]),
-        owner=_owner(),
+        CandidateRows([1]),
+        owner=ledger_owner(),
         step=0,
     )
     ledger.issue(
         EvaluationPlan.of([2], metadata={"estimated_cost": 1.0}),
-        _Candidates([2]),
-        owner=_owner(),
+        CandidateRows([2]),
+        owner=ledger_owner(),
         step=1,
     )
 
@@ -1584,12 +1118,12 @@ def test_the_reserved_cost_limit_serializes_submissions() -> None:
 
 
 def test_a_rollback_capable_wave_never_exceeds_the_hard_budget() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, hard_max_fe=5, max_pending=2)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, hard_max_fe=5, max_pending=2)
     ticket = ledger.issue(
-        _ids([1, 2, 3], [4, 5, 6]),
-        _Candidates([1, 2, 3, 4, 5, 6]),
-        owner=_owner(),
+        grouped_plan([1, 2, 3], [4, 5, 6]),
+        CandidateRows([1, 2, 3, 4, 5, 6]),
+        owner=ledger_owner(),
         step=0,
     )
 
@@ -1608,12 +1142,12 @@ def test_a_rollback_capable_wave_never_exceeds_the_hard_budget() -> None:
 
 
 def test_a_queued_request_refused_by_the_hard_budget_is_terminal() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, hard_max_fe=1, max_pending=1)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, hard_max_fe=1, max_pending=1)
     ticket = ledger.issue(
-        _ids([1], [2]),
-        _Candidates([1, 2]),
-        owner=_owner(),
+        grouped_plan([1], [2]),
+        CandidateRows([1, 2]),
+        owner=ledger_owner(),
         step=0,
         terminal_on_failure=True,
     )
@@ -1625,12 +1159,16 @@ def test_a_queued_request_refused_by_the_hard_budget_is_terminal() -> None:
 
 
 def test_a_retry_cannot_spend_held_rows_and_release_returns_them() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.steps[1] = [("fail", 0)]
-    ledger = _ledger(evaluator, hard_max_fe=4, retry_limit=1)
+    ledger = checked_ledger(evaluator, hard_max_fe=4, retry_limit=1)
     hold = ledger.hold_budget(3)
     ticket = ledger.issue(
-        _ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0, hold=hold
+        grouped_plan([1, 2]),
+        CandidateRows([1, 2]),
+        owner=ledger_owner(),
+        step=0,
+        hold=hold,
     )
     evaluator.available = 1
 
@@ -1643,7 +1181,9 @@ def test_a_retry_cannot_spend_held_rows_and_release_returns_them() -> None:
 
     ledger.release(hold)
     assert ledger._held_rows(ledger._record_for(ledger.problem)) == 0
-    other = ledger.issue(_ids([3]), _Candidates([3]), owner=_owner(), step=1)
+    other = ledger.issue(
+        grouped_plan([3]), CandidateRows([3]), owner=ledger_owner(), step=1
+    )
     evaluator.available = 1
     ledger.poll()
     assert other.settled
@@ -1651,18 +1191,18 @@ def test_a_retry_cannot_spend_held_rows_and_release_returns_them() -> None:
 
 
 def test_the_cost_comparison_is_exact_at_the_boundary() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, max_pending=2, max_reserved_cost=0.3)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, max_pending=2, max_reserved_cost=0.3)
     ledger.issue(
         EvaluationPlan.of([1], metadata={"estimated_cost": 0.1}),
-        _Candidates([1]),
-        owner=_owner(),
+        CandidateRows([1]),
+        owner=ledger_owner(),
         step=0,
     )
     ledger.issue(
         EvaluationPlan.of([2], metadata={"estimated_cost": 0.2}),
-        _Candidates([2]),
-        owner=_owner(),
+        CandidateRows([2]),
+        owner=ledger_owner(),
         step=1,
     )
 
@@ -1676,14 +1216,14 @@ def test_the_cost_comparison_is_exact_at_the_boundary() -> None:
 
 
 def test_a_zero_row_request_skips_capacity_and_cost_checks() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, max_reserved_cost=0.5)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, max_reserved_cost=0.5)
     ticket = ledger.issue(
         EvaluationPlan.of(
             np.empty(0, dtype=np.int64), metadata={"estimated_cost": 1.0}
         ),
         None,
-        owner=_owner(),
+        owner=ledger_owner(),
         step=0,
     )
 
@@ -1700,10 +1240,14 @@ def test_a_zero_row_request_skips_capacity_and_cost_checks() -> None:
 
 
 def test_a_budget_refusal_is_closed_and_uncharged() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, hard_max_fe=1)
-    first = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
-    second = ledger.issue(_ids([2]), _Candidates([2]), owner=_owner(), step=1)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, hard_max_fe=1)
+    first = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
+    second = ledger.issue(
+        grouped_plan([2]), CandidateRows([2]), owner=ledger_owner(), step=1
+    )
 
     assert ledger.charged == 1
     assert len(evaluator.submitted) == 1
@@ -1722,11 +1266,11 @@ def test_a_budget_refusal_is_closed_and_uncharged() -> None:
 
 
 def test_identity_covers_every_input_field() -> None:
-    ledger = _ledger(SerialEvaluator())
-    candidates = _Candidates([1, 2])
+    ledger = checked_ledger(SerialEvaluator())
+    candidates = CandidateRows([1, 2])
 
     def identity(plan: EvaluationPlan, pool: Any = candidates) -> tuple[Any, ...]:
-        return ledger.identities(plan, pool, owner=_owner(), step=0)
+        return ledger.identities(plan, pool, owner=ledger_owner(), step=0)
 
     assert identity(EvaluationPlan.of([1], metadata={"config": ["ab"]})) != identity(
         EvaluationPlan.of([1], metadata={"config": ["a", "b"]})
@@ -1746,15 +1290,17 @@ def test_identity_covers_every_input_field() -> None:
     assert identity(EvaluationPlan.of([1], fidelity=1)) != identity(
         EvaluationPlan.of([1], fidelity=2)
     )
-    assert identity(_ids([1])) != identity(_ids([1, 2]))
-    assert identity(_ids([1, 2])) != identity(_ids([2, 1]))
+    assert identity(grouped_plan([1])) != identity(grouped_plan([1, 2]))
+    assert identity(grouped_plan([1, 2])) != identity(grouped_plan([2, 1]))
     same_id_other_genome = SimpleNamespace(
         ids=np.asarray([1], dtype=np.int64),
         genomes=DenseVectorBatch(np.asarray([[1.0, 5.0]])),
     )
-    assert identity(_ids([1])) != identity(_ids([1]), same_id_other_genome)
-    assert identity(_ids([1])) != identity(
-        _ids([2]),
+    assert identity(grouped_plan([1])) != identity(
+        grouped_plan([1]), same_id_other_genome
+    )
+    assert identity(grouped_plan([1])) != identity(
+        grouped_plan([2]),
         SimpleNamespace(
             ids=np.asarray([2], dtype=np.int64),
             genomes=DenseVectorBatch(np.asarray([[2.0, 0.0]])),
@@ -1764,11 +1310,11 @@ def test_identity_covers_every_input_field() -> None:
 
 
 def test_lookup_returns_every_unpublished_record_in_issue_order() -> None:
-    ledger = _ledger(SerialEvaluator())
-    candidates = _Candidates([1])
-    plan = _ids([1])
-    first = ledger.issue(plan, candidates, owner=_owner(), step=0)
-    second = ledger.issue(plan, candidates, owner=_owner(), step=0)
+    ledger = checked_ledger(SerialEvaluator())
+    candidates = CandidateRows([1])
+    plan = grouped_plan([1])
+    first = ledger.issue(plan, candidates, owner=ledger_owner(), step=0)
+    second = ledger.issue(plan, candidates, owner=ledger_owner(), step=0)
     identity = first.requests[0].identity
     assert identity is not None
     assert second.requests[0].identity == identity
@@ -1783,15 +1329,17 @@ def test_lookup_returns_every_unpublished_record_in_issue_order() -> None:
 
 
 def test_adopt_moves_the_record_to_the_new_ticket() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator)
-    candidates = _Candidates([1])
-    original = ledger.issue(_ids([1]), candidates, owner=_owner(), step=0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator)
+    candidates = CandidateRows([1])
+    original = ledger.issue(grouped_plan([1]), candidates, owner=ledger_owner(), step=0)
     record = original.requests[0]
     assert ledger.lookup(record.identity) == [record]
 
     ledger.mark_left_behind(0)
-    adopted = ledger.issue(_ids([1]), candidates, owner=_owner(), step=0, adopt=record)
+    adopted = ledger.issue(
+        grouped_plan([1]), candidates, owner=ledger_owner(), step=0, adopt=record
+    )
 
     assert original.requests == []
     assert adopted.requests == [record]
@@ -1802,7 +1350,7 @@ def test_adopt_moves_the_record_to_the_new_ticket() -> None:
 
     state = ledger.export_state()
     assert state["records"][0]["key"] == [0, "strategy", 1]
-    restored = _restore(state, evaluator, _problem())
+    restored = restore_ledger(state, evaluator, constrained_sphere_problem())
     assert adopted.key in restored._tickets_by_key
 
     ledger.cancel(original)
@@ -1814,45 +1362,55 @@ def test_adopt_moves_the_record_to_the_new_ticket() -> None:
 
 
 def test_adopting_a_terminal_record_keeps_the_flag_on_the_new_ticket() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator)
-    candidates = _Candidates([1])
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator)
+    candidates = CandidateRows([1])
     original = ledger.issue(
-        _ids([1]), candidates, owner=_owner(), step=0, terminal_on_failure=True
+        grouped_plan([1]),
+        candidates,
+        owner=ledger_owner(),
+        step=0,
+        terminal_on_failure=True,
     )
     record = original.requests[0]
 
     ledger.mark_left_behind(0)
-    adopted = ledger.issue(_ids([1]), candidates, owner=_owner(), step=0, adopt=record)
+    adopted = ledger.issue(
+        grouped_plan([1]), candidates, owner=ledger_owner(), step=0, adopt=record
+    )
 
     assert original.terminal_on_failure is True
     assert adopted.terminal_on_failure is True
 
 
 def test_adopting_a_record_with_different_inputs_raises() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator)
-    candidates = _Candidates([1, 2])
-    original = ledger.issue(_ids([1]), candidates, owner=_owner(), step=0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator)
+    candidates = CandidateRows([1, 2])
+    original = ledger.issue(grouped_plan([1]), candidates, owner=ledger_owner(), step=0)
     record = original.requests[0]
 
     ledger.mark_left_behind(0)
     with pytest.raises(ValidationError):
-        ledger.issue(_ids([2]), candidates, owner=_owner(), step=0, adopt=record)
+        ledger.issue(
+            grouped_plan([2]), candidates, owner=ledger_owner(), step=0, adopt=record
+        )
     assert ledger.charged == 1
     assert record.ticket is original
 
 
 def test_plan_serials_survive_other_steps_until_publication() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator)
-    candidates = _Candidates([1, 2])
-    empty = ledger.issue(EvaluationPlan(), None, owner=_owner(), step=0)
-    other = ledger.issue(_ids([1]), candidates, owner=Position.parse("other"), step=1)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator)
+    candidates = CandidateRows([1, 2])
+    empty = ledger.issue(EvaluationPlan(), None, owner=ledger_owner(), step=0)
+    other = ledger.issue(
+        grouped_plan([1]), candidates, owner=Position.parse("other"), step=1
+    )
     evaluator.available = 1
     ledger.poll()
 
-    again = ledger.issue(_ids([2]), candidates, owner=_owner(), step=0)
+    again = ledger.issue(grouped_plan([2]), candidates, owner=ledger_owner(), step=0)
 
     assert empty.key == (0, "strategy", 0)
     assert other.key == (1, "other", 0)
@@ -1860,18 +1418,18 @@ def test_plan_serials_survive_other_steps_until_publication() -> None:
 
     ledger.publish(ledger._delivered_serial, step=0)
     with pytest.raises(ValidationError):
-        ledger.issue(_ids([1]), candidates, owner=_owner(), step=0)
+        ledger.issue(grouped_plan([1]), candidates, owner=ledger_owner(), step=0)
 
 
 def test_ticket_keys_count_plans_per_owner_and_step() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator)
-    candidates = _Candidates([1])
-    plan = _ids([1])
-    first = ledger.issue(plan, candidates, owner=_owner(), step=0)
-    second = ledger.issue(plan, candidates, owner=_owner(), step=0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator)
+    candidates = CandidateRows([1])
+    plan = grouped_plan([1])
+    first = ledger.issue(plan, candidates, owner=ledger_owner(), step=0)
+    second = ledger.issue(plan, candidates, owner=ledger_owner(), step=0)
     other = ledger.issue(plan, candidates, owner=Position.parse("algorithm"), step=0)
-    later = ledger.issue(plan, candidates, owner=_owner(), step=1)
+    later = ledger.issue(plan, candidates, owner=ledger_owner(), step=1)
 
     assert first.key == (0, "strategy", 0)
     assert second.key == (0, "strategy", 1)
@@ -1885,13 +1443,13 @@ def test_published_steps_do_not_grow_records_tickets_or_export(
 ) -> None:
     def run(step_count: int) -> tuple[int, int, dict[str, int]]:
         evaluator: Evaluator = (
-            SerialEvaluator() if synchronous else _ScriptedEvaluator()
+            SerialEvaluator() if synchronous else LedgerScriptedEvaluator()
         )
-        ledger = _ledger(evaluator)
-        candidates = _Candidates([1])
+        ledger = checked_ledger(evaluator)
+        candidates = CandidateRows([1])
         for step in range(step_count):
-            ledger.issue(_ids([1]), candidates, owner=_owner(), step=step)
-            if isinstance(evaluator, _ScriptedEvaluator):
+            ledger.issue(grouped_plan([1]), candidates, owner=ledger_owner(), step=step)
+            if isinstance(evaluator, LedgerScriptedEvaluator):
                 evaluator.available = 1
             arrivals = ledger.poll()
             assert len(arrivals) == 1
@@ -1907,23 +1465,29 @@ def test_published_steps_do_not_grow_records_tickets_or_export(
 
 
 def test_publishing_a_later_step_retires_every_step_below_it() -> None:
-    ledger = _ledger(SerialEvaluator())
+    ledger = checked_ledger(SerialEvaluator())
 
     ledger.publish(0, step=5)
     with pytest.raises(ValidationError):
-        ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=2)
+        ledger.issue(
+            grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=2
+        )
 
     ledger.publish(0, step=2)
     ledger.publish(0, step=7)
     for step in (0, 5, 6, 7):
         with pytest.raises(ValidationError):
-            ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=step)
+            ledger.issue(
+                grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=step
+            )
 
 
 def test_a_cancelled_ticket_submits_nothing_more() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, max_pending=1, retry_limit=1)
-    ticket = ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, max_pending=1, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1], [2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     assert [request.candidate_ids.tolist() for request in evaluator.submitted] == [[1]]
 
     ledger.cancel(ticket)
@@ -1936,10 +1500,12 @@ def test_a_cancelled_ticket_submits_nothing_more() -> None:
 
 
 def test_a_cancelled_ticket_makes_no_physical_retry() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.steps[1] = [("fail", 0)]
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     ledger.cancel(ticket)
     evaluator.available = 5
     ledger.poll()
@@ -1949,11 +1515,14 @@ def test_a_cancelled_ticket_makes_no_physical_retry() -> None:
 
 
 def test_a_released_ticket_submits_nothing_more_and_keeps_delivering() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.steps[1] = [("partial", 1), ("complete", 0)]
-    ledger = _ledger(evaluator, max_pending=1)
+    ledger = checked_ledger(evaluator, max_pending=1)
     ticket = ledger.issue(
-        _ids([1, 2], [3]), _Candidates([1, 2, 3]), owner=_owner(), step=0
+        grouped_plan([1, 2], [3]),
+        CandidateRows([1, 2, 3]),
+        owner=ledger_owner(),
+        step=0,
     )
     evaluator.available = 1
     first = ledger.poll()
@@ -1971,13 +1540,15 @@ def test_a_released_ticket_submits_nothing_more_and_keeps_delivering() -> None:
 
 
 def test_cancelling_a_settled_ticket_releases_its_handle() -> None:
-    class Unacknowledged(_ScriptedEvaluator):
+    class Unacknowledged(LedgerScriptedEvaluator):
         def acknowledge(self, handle: EvaluationHandle, sequence: int) -> None:
             raise RuntimeError("acknowledgement refused")
 
     evaluator = Unacknowledged()
-    ledger = _ledger(evaluator)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
     evaluator.available = 1
     with pytest.raises(RuntimeError):
         ledger.poll()
@@ -1995,9 +1566,11 @@ def test_cancelling_a_settled_ticket_releases_its_handle() -> None:
 
 
 def test_pending_arrivals_counts_what_the_next_poll_returns() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     evaluator.available = 1
     assert ledger.pending_arrivals() == 0
     ledger._drain(stamp=1)
@@ -2009,60 +1582,60 @@ def test_pending_arrivals_counts_what_the_next_poll_returns() -> None:
 
 
 def test_the_exported_retirement_watermark_survives_the_sweep() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=5)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator)
+    ledger.issue(grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=5)
     evaluator.available = 1
     arrivals = ledger.poll()
     ledger.publish(arrivals[-1].serial, step=5)
 
     state = ledger.export_state()
-    restored = _restore(state, evaluator, ledger.problem)
+    restored = restore_ledger(state, evaluator, ledger.problem)
 
     assert state["counters"]["published_mark"] == 5
     assert restored._published_mark == 5
     with pytest.raises(ValidationError, match="already published"):
         restored.issue(
-            _ids([2]),
-            _Candidates([2]),
-            owner=_owner(),
+            grouped_plan([2]),
+            CandidateRows([2]),
+            owner=ledger_owner(),
             step=2,
             problem=restored.problem,
         )
 
 
 def test_a_restored_ledger_refuses_a_request_at_a_retired_step() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=5)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator)
+    ledger.issue(grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=5)
     ledger.publish(0, step=5)
-    restored = _restore(ledger.export_state(), evaluator, ledger.problem)
+    restored = restore_ledger(ledger.export_state(), evaluator, ledger.problem)
 
     restored.publish(0, step=6)
 
     with pytest.raises(ValidationError, match="already published"):
         restored.issue(
-            _ids([2]),
-            _Candidates([2]),
-            owner=_owner(),
+            grouped_plan([2]),
+            CandidateRows([2]),
+            owner=ledger_owner(),
             step=2,
             problem=restored.problem,
         )
 
 
 def test_publish_rejects_a_serial_beyond_the_delivered_serial() -> None:
-    ledger = _ledger(SerialEvaluator())
+    ledger = checked_ledger(SerialEvaluator())
     with pytest.raises(ValidationError):
         ledger.publish(1, step=0)
     ledger.publish(0, step=0)
 
 
 def test_publish_marks_every_step_up_to_the_given_step() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator)
-    candidates = _Candidates([1, 2])
-    first = ledger.issue(_ids([1]), candidates, owner=_owner(), step=0)
-    second = ledger.issue(_ids([2]), candidates, owner=_owner(), step=1)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator)
+    candidates = CandidateRows([1, 2])
+    first = ledger.issue(grouped_plan([1]), candidates, owner=ledger_owner(), step=0)
+    second = ledger.issue(grouped_plan([2]), candidates, owner=ledger_owner(), step=1)
     identity = second.requests[0].identity
     assert ledger.lookup(identity) == [second.requests[0]]
 
@@ -2073,10 +1646,12 @@ def test_publish_marks_every_step_up_to_the_given_step() -> None:
 
 
 def test_a_request_live_at_publication_is_retained_until_its_final_arrival() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.steps[1] = [("partial", 1), ("complete", 0)]
-    ledger = _ledger(evaluator)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     identity = ticket.requests[0].identity
 
     evaluator.available = 1
@@ -2098,12 +1673,16 @@ def test_a_request_live_at_publication_is_retained_until_its_final_arrival() -> 
 
 
 def test_rewind_returns_unpublished_arrivals_in_order_and_attribution() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.steps[1] = [("partial", 1), ("complete", 0)]
     evaluator.completion_times = {1: 2.0, 2: 1.0}
-    ledger = _ledger(evaluator)
-    first = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
-    second = ledger.issue(_ids([3]), _Candidates([3]), owner=_owner(), step=1)
+    ledger = checked_ledger(evaluator)
+    first = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
+    second = ledger.issue(
+        grouped_plan([3]), CandidateRows([3]), owner=ledger_owner(), step=1
+    )
 
     evaluator.available = 1
     ledger.poll()
@@ -2130,7 +1709,7 @@ def test_rewind_returns_unpublished_arrivals_in_order_and_attribution() -> None:
 def test_reattaching_a_restored_request_records_an_event_and_uses_the_saved_id() -> (
     None
 ):
-    class RecordsReattach(_ScriptedEvaluator):
+    class RecordsReattach(LedgerScriptedEvaluator):
         def __init__(self) -> None:
             super().__init__()
             self.reattached: list[str] = []
@@ -2140,11 +1719,15 @@ def test_reattaching_a_restored_request_records_an_event_and_uses_the_saved_id()
             return super().reattach(pending, problem)
 
     evaluator = RecordsReattach()
-    ledger = _ledger(evaluator, max_pending=1)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, max_pending=1)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
     charged = ledger.charged
 
-    restored = _restore(ledger.export_state(), evaluator, _problem())
+    restored = restore_ledger(
+        ledger.export_state(), evaluator, constrained_sphere_problem()
+    )
 
     assert restored.charged == charged
     assert evaluator.reattached == [ticket.external_ids[0]]
@@ -2157,10 +1740,10 @@ def test_reattaching_a_restored_request_records_an_event_and_uses_the_saved_id()
 
 
 def test_export_refuses_arrivals_that_poll_has_not_returned() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.ack_failures[1] = 1
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0)
     evaluator.available = 1
     with pytest.raises(RuntimeError):
         ledger.poll()
@@ -2173,20 +1756,20 @@ def test_export_refuses_arrivals_that_poll_has_not_returned() -> None:
 
 
 def test_export_refuses_a_live_request_the_evaluator_cannot_reattach() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.reattachable = False
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0)
 
     with pytest.raises(CheckpointError, match="cannot reattach"):
         ledger.export_state()
 
 
 def test_export_refuses_a_settled_open_request_the_evaluator_cannot_reattach() -> None:
-    evaluator = _RepeatingEvaluator(_completed_update)
+    evaluator = RepeatingEvaluator(_completed_update)
     evaluator.ack_failures[1] = 1
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0)
     with pytest.raises(RuntimeError):
         ledger.poll()
     assert [arrival.size for arrival in ledger.poll()] == [1]
@@ -2197,7 +1780,7 @@ def test_export_refuses_a_settled_open_request_the_evaluator_cannot_reattach() -
 
 
 def test_a_fatal_state_restores_before_reattaching() -> None:
-    class Wide(_ScriptedEvaluator):
+    class Wide(LedgerScriptedEvaluator):
         def _result(
             self, request: EvaluationRequest, ids: np.ndarray, problem: Problem
         ) -> EvaluationResult:
@@ -2207,8 +1790,8 @@ def test_a_fatal_state_restores_before_reattaching() -> None:
             return result
 
     evaluator = Wide()
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0)
     evaluator.available = 1
     with pytest.raises(EvaluationProtocolError):
         ledger.poll()
@@ -2220,23 +1803,27 @@ def test_a_fatal_state_restores_before_reattaching() -> None:
         calls.append(int(pending.request.request_id))
         raise AssertionError("reattach must not be called")
 
-    resumed = _ScriptedEvaluator()
+    resumed = LedgerScriptedEvaluator()
     resumed.reattach = fail_reattach
     with pytest.raises(EvaluationFatalError):
-        _restore(state, resumed, _problem())
+        restore_ledger(state, resumed, constrained_sphere_problem())
     assert calls == []
 
 
 def test_restore_keeps_the_sequence_counter() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.steps[1] = [("partial", 1)]
-    ledger = _ledger(evaluator)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     evaluator.available = 1
     first = ledger.poll()
     assert [arrival.sequence for arrival in first] == [0]
 
-    restored = _restore(ledger.export_state(), evaluator, _problem())
+    restored = restore_ledger(
+        ledger.export_state(), evaluator, constrained_sphere_problem()
+    )
     restored_ticket = restored._tickets[-1]
     restored.cancel(restored_ticket)
     arrivals = restored.poll()
@@ -2244,25 +1831,6 @@ def test_restore_keeps_the_sequence_counter() -> None:
     assert [arrival.sequence for arrival in arrivals] == [1]
     assert restored_ticket.settled
     assert ticket.requests[0].applied_sequence == 0
-
-
-def _sequence_problem() -> Problem:
-    return Problem(
-        func=lambda x: float(len(x)),
-        dim=None,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        space=SequenceSpace(("a", "b"), min_length=1, max_length=2),
-    )
-
-
-def _sequence_candidates() -> Any:
-    from saealib.population.genome import VariableLengthBatch
-
-    return SimpleNamespace(
-        ids=np.asarray([1, 2], dtype=np.int64),
-        genomes=VariableLengthBatch([("a",), ("b", "a")]),
-    )
 
 
 def _compare_channels(left: list[Any], right: list[Any]) -> None:
@@ -2284,24 +1852,28 @@ def test_a_restored_sequence_run_continues_with_the_same_channels_and_order() ->
                 request, problem
             )
         )
-        problem = _sequence_problem()
+        problem = symbol_sequence_problem()
         ledger = _EvaluationLedger(
             evaluator, problem, namespace="sequence", max_pending=1
         )
         ledger.register_problem(Position.root(), problem)
-        plan = _ids([1], [2])
+        plan = grouped_plan([1], [2])
         ledger.issue(
-            plan, _sequence_candidates(), owner=_owner(), step=0, problem=problem
+            plan,
+            sequence_candidate_rows(),
+            owner=ledger_owner(),
+            step=0,
+            problem=problem,
         )
         evaluator.available = 1
         first = ledger.poll()
         assert [arrival.size for arrival in first] == [1]
         if interrupt:
             state = ledger.export_state()
-            _walk_portable(state)
+            assert_portable_values(state)
             assert isinstance(state["records"][0]["payload"]["items"], list)
             assert state["records"][0]["payload"]["items"] == [["a"]]
-            ledger = _restore(state, evaluator, problem)
+            ledger = restore_ledger(state, evaluator, problem)
         evaluator.available = 2
         second = ledger.poll()
         return [*first, *second]
@@ -2360,17 +1932,17 @@ def test_a_restored_run_keeps_an_external_codec_payload_unchanged() -> None:
         evaluator = _GatedEvaluator(evaluate)
         ledger = _EvaluationLedger(evaluator, problem, namespace="codec", max_pending=1)
         ledger.register_problem(Position.root(), problem)
-        plan = _ids([1], [2])
+        plan = grouped_plan([1], [2])
         candidates = SimpleNamespace(ids=[1, 2], genomes=Batch([(2.0,), (7.0,)]))
-        ledger.issue(plan, candidates, owner=_owner(), step=0, problem=problem)
+        ledger.issue(plan, candidates, owner=ledger_owner(), step=0, problem=problem)
         evaluator.available = 1
         first = ledger.poll()
         assert [arrival.f[0, 0] for arrival in first] == [2.0]
         if interrupt:
             state = ledger.export_state()
-            _walk_portable(state)
+            assert_portable_values(state)
             assert isinstance(state["records"][0]["payload"]["items"], list)
-            ledger = _restore(state, evaluator, problem)
+            ledger = restore_ledger(state, evaluator, problem)
         evaluator.available = 2
         second = ledger.poll()
         return [*first, *second]
@@ -2382,17 +1954,19 @@ def test_a_restored_run_keeps_an_external_codec_payload_unchanged() -> None:
 
 
 def test_a_restored_log_matches_the_original_rewind() -> None:
-    def make_evaluator() -> _ScriptedEvaluator:
-        evaluator = _ScriptedEvaluator()
+    def make_evaluator() -> LedgerScriptedEvaluator:
+        evaluator = LedgerScriptedEvaluator()
         evaluator.steps[1] = [("partial", 1), ("complete", 0)]
         return evaluator
 
     def run(interrupt: bool) -> tuple[list[Any], list[Any], list[Any]]:
         evaluator = make_evaluator()
-        ledger = _ledger(evaluator, max_pending=2)
-        candidates = _Candidates([1, 2, 3])
-        ledger.issue(_ids([1, 2]), candidates, owner=_owner(), step=0)
-        ledger.issue(_ids([3]), candidates, owner=Position.parse("other"), step=1)
+        ledger = checked_ledger(evaluator, max_pending=2)
+        candidates = CandidateRows([1, 2, 3])
+        ledger.issue(grouped_plan([1, 2]), candidates, owner=ledger_owner(), step=0)
+        ledger.issue(
+            grouped_plan([3]), candidates, owner=Position.parse("other"), step=1
+        )
         evaluator.available = 2
         first = ledger.poll()
         log_before = ledger.rewind()
@@ -2400,7 +1974,7 @@ def test_a_restored_log_matches_the_original_rewind() -> None:
         if interrupt:
             state = ledger.export_state()
             assert len(state["log"]) == len(log_before)
-            restored = _restore(state, evaluator, _problem())
+            restored = restore_ledger(state, evaluator, constrained_sphere_problem())
             evaluator.available = 2
             second = restored.poll()
             return [*first, *second], restored.rewind(), log_before
@@ -2431,21 +2005,23 @@ def test_a_restored_log_matches_the_original_rewind() -> None:
 
 
 def test_a_restored_arrival_keeps_the_record_it_was_delivered_for() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator)
-    plan = _ids([1, 2])
-    candidates = _Candidates([1, 2])
-    original = ledger.issue(plan, candidates, owner=_owner(), step=0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator)
+    plan = grouped_plan([1, 2])
+    candidates = CandidateRows([1, 2])
+    original = ledger.issue(plan, candidates, owner=ledger_owner(), step=0)
     evaluator.available = 1
     (delivered,) = ledger.poll()
     assert delivered.final
     ledger.mark_left_behind(0)
     adopted = ledger.issue(
-        plan, candidates, owner=_owner(), step=0, adopt=original.requests[0]
+        plan, candidates, owner=ledger_owner(), step=0, adopt=original.requests[0]
     )
     assert delivered.record is adopted.requests[0]
 
-    restored = _restore(ledger.export_state(), evaluator, _problem())
+    restored = restore_ledger(
+        ledger.export_state(), evaluator, constrained_sphere_problem()
+    )
     (logged,) = restored.rewind()
     assert logged.record is not None
     assert int(logged.record.request_id) == int(logged.request_id)
@@ -2467,7 +2043,7 @@ def test_a_restored_arrival_keeps_the_record_it_was_delivered_for() -> None:
     restored_image = restored.export_state()
     assert log_and_records(restored_image) == log_and_records(original_image)
 
-    again = _restore(restored_image, evaluator, _problem())
+    again = restore_ledger(restored_image, evaluator, constrained_sphere_problem())
     (logged_again,) = again.rewind()
     assert int(logged_again.request_id) == int(delivered.request_id)
     assert logged_again.record is not None
@@ -2503,11 +2079,15 @@ def test_the_ledger_module_imports_no_runtime_state() -> None:
 
 
 def test_a_hold_without_a_hard_cap_limits_nothing() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator)
     hold = ledger.hold_budget(5)
     ticket = ledger.issue(
-        _ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0, hold=hold
+        grouped_plan([1, 2]),
+        CandidateRows([1, 2]),
+        owner=ledger_owner(),
+        step=0,
+        hold=hold,
     )
     assert not hold.limits
     assert ledger.charged == 2
@@ -2518,10 +2098,12 @@ def test_a_hold_without_a_hard_cap_limits_nothing() -> None:
 
 
 def test_capacity_for_rows_reflects_slots_rows_cost_and_holds() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, max_pending=2, max_reserved_fe=3, hard_max_fe=6)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, max_pending=2, max_reserved_fe=3, hard_max_fe=6)
     assert ledger.capacity_for_rows() == 3
-    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     assert len(ledger._live) == 1
     assert ledger.capacity_for_rows() == 1
     hold = ledger.hold_budget(2)
@@ -2530,40 +2112,42 @@ def test_capacity_for_rows_reflects_slots_rows_cost_and_holds() -> None:
 
 
 def test_an_empty_plan_does_not_read_the_candidate_container() -> None:
-    ledger = _ledger(SerialEvaluator())
-    ticket = ledger.issue(EvaluationPlan(), None, owner=_owner(), step=0)
+    ledger = checked_ledger(SerialEvaluator())
+    ticket = ledger.issue(EvaluationPlan(), None, owner=ledger_owner(), step=0)
     assert ticket.settled
     assert ledger.poll() == []
 
 
 def test_owner_must_be_a_position() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator)
-    candidates = _Candidates([1])
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator)
+    candidates = CandidateRows([1])
 
     with pytest.raises(ValidationError):
-        ledger.issue(_ids([1]), candidates, owner="strategy", step=0)  # ty: ignore[invalid-argument-type]
+        ledger.issue(grouped_plan([1]), candidates, owner="strategy", step=0)  # ty: ignore[invalid-argument-type]
 
     ticket = ledger.issue(
-        _ids([1]), candidates, owner=Position.parse("strategy"), step=0
+        grouped_plan([1]), candidates, owner=Position.parse("strategy"), step=0
     )
     state = ledger.export_state()
     assert state["records"][0]["key"][1] == "strategy"
-    _walk_portable(state)
+    assert_portable_values(state)
     assert ticket.requests[0].owner == Position.parse("strategy")
 
 
 def test_walk_portable_rejects_object_dtype_arrays() -> None:
     with pytest.raises(AssertionError):
-        _walk_portable({"items": np.asarray([object()], dtype=object)})
-    _walk_portable({"items": np.asarray([1.0])})
+        assert_portable_values({"items": np.asarray([object()], dtype=object)})
+    assert_portable_values({"items": np.asarray([1.0])})
 
 
 def test_a_retry_waits_for_the_failed_blocks_acknowledgment() -> None:
-    evaluator = _RepeatingEvaluator(_failed_update)
+    evaluator = RepeatingEvaluator(failed_update)
     evaluator.ack_failures[1] = 1
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
 
     with pytest.raises(RuntimeError):
         ledger.poll()
@@ -2580,12 +2164,14 @@ def test_a_retry_waits_for_the_failed_blocks_acknowledgment() -> None:
 
 
 def test_a_settled_open_timeout_that_cannot_be_stopped_is_fatal() -> None:
-    evaluator = _RepeatingEvaluator(_failed_update)
+    evaluator = RepeatingEvaluator(failed_update)
     evaluator.ack_failures[1] = 1
     evaluator.cancellation = False
     evaluator.detachment = False
-    ledger = _ledger(evaluator, retry_limit=1, timeout=1.0)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1, timeout=1.0)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
     with pytest.raises(RuntimeError):
         ledger.poll()
     assert [arrival.final for arrival in ledger.poll()] == [False]
@@ -2602,10 +2188,12 @@ def test_a_settled_open_timeout_that_cannot_be_stopped_is_fatal() -> None:
 
 
 def test_a_timeout_falls_back_to_detach() -> None:
-    evaluator = _SilentEvaluator()
+    evaluator = SilentEvaluator()
     evaluator.cancellation = False
-    ledger = _ledger(evaluator, timeout=0.0)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, timeout=0.0)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
 
     arrivals = ledger.poll()
 
@@ -2615,7 +2203,7 @@ def test_a_timeout_falls_back_to_detach() -> None:
 
 
 def test_a_submit_failure_cleanup_falls_back_to_detach() -> None:
-    class DetachOnly(_ScriptedEvaluator):
+    class DetachOnly(LedgerScriptedEvaluator):
         def __init__(self) -> None:
             super().__init__()
             self.detachment = True
@@ -2625,10 +2213,12 @@ def test_a_submit_failure_cleanup_falls_back_to_detach() -> None:
 
     evaluator = DetachOnly()
     evaluator.reject_requests.add(2)
-    ledger = _ledger(evaluator, max_pending=2)
+    ledger = checked_ledger(evaluator, max_pending=2)
 
     with pytest.raises(RuntimeError):
-        ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
+        ledger.issue(
+            grouped_plan([1], [2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+        )
 
     assert evaluator.detached == [1]
     assert not ledger.fatal
@@ -2636,12 +2226,14 @@ def test_a_submit_failure_cleanup_falls_back_to_detach() -> None:
 
 
 def test_issue_does_not_collect_or_raise_other_requests_errors() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, max_pending=2)
-    ledger.issue(_ids([1]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, max_pending=2)
+    ledger.issue(grouped_plan([1]), CandidateRows([1, 2]), owner=ledger_owner(), step=0)
     evaluator.collect_errors.append(RuntimeError("transient"))
 
-    second = ledger.issue(_ids([2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    second = ledger.issue(
+        grouped_plan([2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
 
     assert second.requests[0].state.value == "live"
     assert ledger.charged == 2
@@ -2650,11 +2242,15 @@ def test_issue_does_not_collect_or_raise_other_requests_errors() -> None:
 
 
 def test_an_ack_failure_does_not_starve_other_requests() -> None:
-    evaluator = _RepeatingEvaluator(_completed_update)
+    evaluator = RepeatingEvaluator(_completed_update)
     evaluator.ack_failures[1] = 2
-    ledger = _ledger(evaluator, max_pending=2)
-    first = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
-    second = ledger.issue(_ids([2]), _Candidates([2]), owner=_owner(), step=1)
+    ledger = checked_ledger(evaluator, max_pending=2)
+    first = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
+    second = ledger.issue(
+        grouped_plan([2]), CandidateRows([2]), owner=ledger_owner(), step=1
+    )
 
     with pytest.raises(RuntimeError):
         ledger.poll()
@@ -2672,8 +2268,10 @@ def test_an_ack_failure_does_not_starve_other_requests() -> None:
 
 
 def test_a_synchronous_result_is_delivered_by_the_next_poll() -> None:
-    ledger = _ledger(SerialEvaluator())
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(SerialEvaluator())
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
     assert not ticket.settled
     arrivals = ledger.poll()
     assert [arrival.size for arrival in arrivals] == [1]
@@ -2681,7 +2279,7 @@ def test_a_synchronous_result_is_delivered_by_the_next_poll() -> None:
 
 
 def test_a_fatal_ledger_keeps_read_only_operations_working() -> None:
-    class Wide(_ScriptedEvaluator):
+    class Wide(LedgerScriptedEvaluator):
         def _result(
             self, request: EvaluationRequest, ids: np.ndarray, problem: Problem
         ) -> EvaluationResult:
@@ -2691,8 +2289,10 @@ def test_a_fatal_ledger_keeps_read_only_operations_working() -> None:
             return result
 
     evaluator = Wide()
-    ledger = _ledger(evaluator)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
     identity = ticket.requests[0].identity
     evaluator.available = 1
     with pytest.raises(EvaluationProtocolError):
@@ -2705,12 +2305,16 @@ def test_a_fatal_ledger_keeps_read_only_operations_working() -> None:
     assert ledger.outstanding() == 1
     assert ledger.rewind() == []
     assert ledger.lookup(identity) == [ticket.requests[0]]
-    assert ledger.identities(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    assert ledger.identities(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
     assert ledger.export_state()["fatal"] is not None
     assert ledger.capacity_for_rows() is None
 
     for call in (
-        lambda: ledger.issue(_ids([2]), _Candidates([2]), owner=_owner(), step=1),
+        lambda: ledger.issue(
+            grouped_plan([2]), CandidateRows([2]), owner=ledger_owner(), step=1
+        ),
         lambda: ledger.poll(),
         lambda: ledger.cancel(ticket),
         lambda: ledger.hold_budget(1),
@@ -2722,10 +2326,10 @@ def test_a_fatal_ledger_keeps_read_only_operations_working() -> None:
 
 
 def test_an_unavailable_hold_does_not_move_an_adopted_record() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, hard_max_fe=2)
-    candidates = _Candidates([1, 2])
-    original = ledger.issue(_ids([1]), candidates, owner=_owner(), step=0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, hard_max_fe=2)
+    candidates = CandidateRows([1, 2])
+    original = ledger.issue(grouped_plan([1]), candidates, owner=ledger_owner(), step=0)
     record = original.requests[0]
     hold = ledger.hold_budget(0)
     plan = EvaluationPlan(
@@ -2737,7 +2341,9 @@ def test_an_unavailable_hold_does_not_move_an_adopted_record() -> None:
 
     ledger.mark_left_behind(0)
     with pytest.raises(BudgetExhaustedError):
-        ledger.issue(plan, candidates, owner=_owner(), step=0, hold=hold, adopt=record)
+        ledger.issue(
+            plan, candidates, owner=ledger_owner(), step=0, hold=hold, adopt=record
+        )
 
     assert record.ticket is original
     assert original.requests == [record]
@@ -2745,7 +2351,7 @@ def test_an_unavailable_hold_does_not_move_an_adopted_record() -> None:
     assert len(ledger._tickets) == 1
 
 
-class _RefusingEvaluator(_ScriptedEvaluator):
+class _RefusingEvaluator(LedgerScriptedEvaluator):
     """Refuse to cancel or detach a submitted request."""
 
     def cancel(self, handle: EvaluationHandle) -> bool:
@@ -2757,8 +2363,10 @@ class _RefusingEvaluator(_ScriptedEvaluator):
 
 def test_a_released_ticket_ends_when_its_retry_is_refused() -> None:
     evaluator = _RefusingEvaluator()
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     ledger.release_ticket(ticket)
     evaluator.steps[1] = [("fail", 0)]
     evaluator.available = 1
@@ -2774,8 +2382,10 @@ def test_a_released_ticket_ends_when_its_retry_is_refused() -> None:
 
 def test_a_cancelled_ticket_ends_when_its_retry_is_refused() -> None:
     evaluator = _RefusingEvaluator()
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     ledger.cancel(ticket)
     evaluator.steps[1] = [("fail", 0)]
     evaluator.available = 1
@@ -2788,12 +2398,14 @@ def test_a_cancelled_ticket_ends_when_its_retry_is_refused() -> None:
 
 
 def test_a_released_ticket_state_survives_export_and_restore() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.steps[1] = [("partial", 1), ("silent", 0)]
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     ledger.release_ticket(ticket)
-    restored = _restore(ledger.export_state(), evaluator, ledger.problem)
+    restored = restore_ledger(ledger.export_state(), evaluator, ledger.problem)
 
     released = [entry for entry in restored._tickets if entry.closed]
     assert len(released) == 1
@@ -2804,7 +2416,7 @@ def test_a_released_ticket_state_survives_export_and_restore() -> None:
     assert released[0].closed
 
 
-class _RefusingSubmitEvaluator(_SilentEvaluator):
+class _RefusingSubmitEvaluator(SilentEvaluator):
     """Refuse the first submission it receives."""
 
     def __init__(self) -> None:
@@ -2821,12 +2433,12 @@ class _RefusingSubmitEvaluator(_SilentEvaluator):
 
 def test_a_ticket_that_ends_on_failure_records_its_submit_exception() -> None:
     evaluator = _RefusingSubmitEvaluator()
-    ledger = _ledger(evaluator)
-    candidates = _Candidates([1, 2])
+    ledger = checked_ledger(evaluator)
+    candidates = CandidateRows([1, 2])
     ticket = ledger.issue(
         EvaluationPlan.of(candidates.ids),
         candidates,
-        owner=_owner(),
+        owner=ledger_owner(),
         step=0,
         terminal_on_failure=True,
     )
@@ -2839,30 +2451,30 @@ def test_a_ticket_that_ends_on_failure_records_its_submit_exception() -> None:
 
 
 def test_a_fatal_submit_exception_is_not_a_terminal_arrival() -> None:
-    evaluator = _RefusingSecondSubmit({1, 2})
-    ledger = _ledger(evaluator)
+    evaluator = RefusingSecondSubmitEvaluator({1, 2})
+    ledger = checked_ledger(evaluator)
     evaluator.failure = EvaluationFatalError("the backend died", ledger)
-    candidates = _Candidates([1, 2])
+    candidates = CandidateRows([1, 2])
     with pytest.raises(EvaluationFatalError):
         ledger.issue(
             EvaluationPlan.of(candidates.ids),
             candidates,
-            owner=_owner(),
+            owner=ledger_owner(),
             step=0,
             terminal_on_failure=True,
         )
 
 
 def test_a_base_exception_from_submit_is_not_a_terminal_arrival() -> None:
-    evaluator = _RefusingSecondSubmit({1, 2})
-    ledger = _ledger(evaluator)
+    evaluator = RefusingSecondSubmitEvaluator({1, 2})
+    ledger = checked_ledger(evaluator)
     evaluator.failure = KeyboardInterrupt("interrupted")
-    candidates = _Candidates([1, 2])
+    candidates = CandidateRows([1, 2])
     with pytest.raises(KeyboardInterrupt):
         ledger.issue(
             EvaluationPlan.of(candidates.ids),
             candidates,
-            owner=_owner(),
+            owner=ledger_owner(),
             step=0,
             terminal_on_failure=True,
         )
@@ -2870,31 +2482,17 @@ def test_a_base_exception_from_submit_is_not_a_terminal_arrival() -> None:
 
 def test_a_ticket_without_the_flag_raises_its_submit_exception() -> None:
     evaluator = _RefusingSubmitEvaluator()
-    ledger = _ledger(evaluator)
-    candidates = _Candidates([1, 2])
+    ledger = checked_ledger(evaluator)
+    candidates = CandidateRows([1, 2])
     with pytest.raises(RuntimeError):
         ledger.issue(
-            EvaluationPlan.of(candidates.ids), candidates, owner=_owner(), step=0
+            EvaluationPlan.of(candidates.ids), candidates, owner=ledger_owner(), step=0
         )
 
 
-class _RefusingSecondSubmit(_ScriptedEvaluator):
-    """Refuse the submission whose candidate IDs are the chosen ones."""
-
-    def __init__(self, refused: set[int]) -> None:
-        super().__init__()
-        self.refused = refused
-        self.failure: BaseException = RuntimeError("the request cannot run")
-
-    def submit(self, request: EvaluationRequest, problem: Problem) -> EvaluationHandle:
-        if set(int(value) for value in request.candidate_ids) == self.refused:
-            raise self.failure
-        return super().submit(request, problem)
-
-
 def test_a_queued_request_that_ends_on_failure_is_recorded_by_poll() -> None:
-    evaluator = _RefusingSecondSubmit({2})
-    ledger = _ledger(evaluator, max_pending=1)
+    evaluator = RefusingSecondSubmitEvaluator({2})
+    ledger = checked_ledger(evaluator, max_pending=1)
     plan = EvaluationPlan(
         requests=(
             PlannedEvaluation(candidate_ids=np.array([1], dtype=np.int64)),
@@ -2903,8 +2501,8 @@ def test_a_queued_request_that_ends_on_failure_is_recorded_by_poll() -> None:
     )
     ticket = ledger.issue(
         plan,
-        _Candidates([1, 2]),
-        owner=_owner(),
+        CandidateRows([1, 2]),
+        owner=ledger_owner(),
         step=0,
         terminal_on_failure=True,
     )
@@ -2927,12 +2525,12 @@ def test_a_budget_exhaustion_from_submit_ends_the_request() -> None:
             self.failure = BudgetExhaustedError("the backend budget is empty")
 
     evaluator = Refusing()
-    ledger = _ledger(evaluator)
-    candidates = _Candidates([1, 2])
+    ledger = checked_ledger(evaluator)
+    candidates = CandidateRows([1, 2])
     ticket = ledger.issue(
         EvaluationPlan.of(candidates.ids),
         candidates,
-        owner=_owner(),
+        owner=ledger_owner(),
         step=0,
         terminal_on_failure=True,
     )
@@ -2945,17 +2543,19 @@ def test_a_budget_exhaustion_from_submit_ends_the_request() -> None:
 
 
 def test_the_ending_on_failure_flag_survives_export_and_restore() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator)
     ticket = ledger.issue(
         EvaluationPlan.of([1, 2]),
-        _Candidates([1, 2]),
-        owner=_owner(),
+        CandidateRows([1, 2]),
+        owner=ledger_owner(),
         step=0,
         terminal_on_failure=True,
     )
     assert ticket.terminal_on_failure
-    restored = _restore(ledger.export_state(), evaluator, _problem())
+    restored = restore_ledger(
+        ledger.export_state(), evaluator, constrained_sphere_problem()
+    )
     assert restored._records
     assert all(record.ticket.terminal_on_failure for record in restored._records)
 
@@ -2963,10 +2563,10 @@ def test_the_ending_on_failure_flag_survives_export_and_restore() -> None:
 def test_a_suspended_waiting_record_is_skipped_and_the_queue_behind_it_still_runs() -> (
     None
 ):
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, max_pending=1, hard_max_fe=10)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, max_pending=1, hard_max_fe=10)
     suspended = ledger.issue(
-        _ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0
+        grouped_plan([1], [2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
     )
     ledger.suspend_ticket(suspended)
     evaluator.steps[int(suspended.requests[0].request_id)] = [("complete", 0)]
@@ -2974,13 +2574,17 @@ def test_a_suspended_waiting_record_is_skipped_and_the_queue_behind_it_still_run
     ledger.poll()
     assert [request.candidate_ids.tolist() for request in evaluator.submitted] == [[1]]
 
-    first_behind = ledger.issue(_ids([3]), _Candidates([3]), owner=_owner(), step=1)
+    first_behind = ledger.issue(
+        grouped_plan([3]), CandidateRows([3]), owner=ledger_owner(), step=1
+    )
 
     assert [request.candidate_ids.tolist() for request in evaluator.submitted] == [
         [1],
         [3],
     ]
-    second_behind = ledger.issue(_ids([4]), _Candidates([4]), owner=_owner(), step=2)
+    second_behind = ledger.issue(
+        grouped_plan([4]), CandidateRows([4]), owner=ledger_owner(), step=2
+    )
     evaluator.steps[int(first_behind.requests[0].request_id)] = [("complete", 0)]
     evaluator.available = 1
     ledger.poll()
@@ -2997,17 +2601,19 @@ def test_a_suspended_waiting_record_is_skipped_and_the_queue_behind_it_still_run
 def test_a_suspended_record_is_not_refused_and_the_budget_refuses_the_next_ticket() -> (
     None
 ):
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, max_pending=1, hard_max_fe=2)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, max_pending=1, hard_max_fe=2)
     suspended = ledger.issue(
-        _ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0
+        grouped_plan([1], [2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
     )
     ledger.suspend_ticket(suspended)
     evaluator.steps[int(suspended.requests[0].request_id)] = [("complete", 0)]
     evaluator.available = 1
     ledger.poll()
 
-    behind = ledger.issue(_ids([3, 4]), _Candidates([3, 4]), owner=_owner(), step=1)
+    behind = ledger.issue(
+        grouped_plan([3, 4]), CandidateRows([3, 4]), owner=ledger_owner(), step=1
+    )
 
     assert [request.candidate_ids.tolist() for request in evaluator.submitted] == [[1]]
     assert suspended.requests[1].state.value == "waiting"
@@ -3018,9 +2624,11 @@ def test_a_suspended_record_is_not_refused_and_the_budget_refuses_the_next_ticke
 
 
 def test_adopting_a_suspended_record_submits_only_the_remaining_retry_rows() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, retry_limit=1)
-    original = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    original = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     record = original.requests[0]
     ledger.suspend_ticket(original)
     evaluator.steps[int(record.request_id)] = [("fail_rows", 1)]
@@ -3031,9 +2639,9 @@ def test_adopting_a_suspended_record_submits_only_the_remaining_retry_rows() -> 
 
     ledger.mark_left_behind(0)
     adopted = ledger.issue(
-        _ids([1, 2]),
-        _Candidates([1, 2]),
-        owner=_owner(),
+        grouped_plan([1, 2]),
+        CandidateRows([1, 2]),
+        owner=ledger_owner(),
         step=0,
         adopt=record,
     )
@@ -3050,9 +2658,11 @@ def test_adopting_a_suspended_record_submits_only_the_remaining_retry_rows() -> 
 def _failure_on_a_released_ticket(
     ack_fails: bool, script: tuple[str, int] = ("fail", 0)
 ) -> Any:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     record = ticket.requests[0]
     ledger.release_ticket(ticket)
     evaluator.steps[int(record.request_id)] = [script]
@@ -3093,9 +2703,11 @@ def test_closing_a_suspended_failure_matches_a_released_ticket(
     ack_fails: bool, closer: str
 ) -> None:
     released = _failure_on_a_released_ticket(ack_fails)
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     record = ticket.requests[0]
     ledger.suspend_ticket(ticket)
     evaluator.steps[int(record.request_id)] = [("fail", 0)]
@@ -3136,9 +2748,11 @@ def test_closing_a_suspended_result_bearing_failure_keeps_the_failed_rows(
     ack_fails: bool, closer: str
 ) -> None:
     released = _failure_on_a_released_ticket(ack_fails, ("fail_rows", 1))
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     record = ticket.requests[0]
     ledger.suspend_ticket(ticket)
     evaluator.steps[int(record.request_id)] = [("fail_rows", 1)]
@@ -3186,10 +2800,12 @@ def test_closing_a_suspended_result_bearing_failure_keeps_the_failed_rows(
 
 
 def test_a_suspended_failed_acknowledgement_closes_as_failed_on_timeout() -> None:
-    evaluator = _RepeatingEvaluator(_failed_update)
+    evaluator = RepeatingEvaluator(failed_update)
     evaluator.ack_failures[1] = 1
-    ledger = _ledger(evaluator, retry_limit=1, timeout=1.0)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1, timeout=1.0)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     ledger.suspend_ticket(ticket)
     with pytest.raises(RuntimeError):
         ledger.poll()
@@ -3217,12 +2833,14 @@ def test_a_suspended_failed_acknowledgement_closes_as_failed_on_timeout() -> Non
 
 
 def test_cancelling_a_refused_retry_wait_closes_it_and_never_resubmits() -> None:
-    evaluator = _RepeatingEvaluator(_failed_update)
+    evaluator = RepeatingEvaluator(failed_update)
     evaluator.ack_failures[1] = 1
     evaluator.cancellation = False
     evaluator.detachment = False
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     with pytest.raises(RuntimeError):
         ledger.poll()
     assert [arrival.final for arrival in ledger.poll()] == [False]
@@ -3244,9 +2862,11 @@ def test_cancelling_a_refused_retry_wait_closes_it_and_never_resubmits() -> None
 
 
 def test_lookup_skips_a_record_abandoned_after_a_released_failure() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     record = ticket.requests[0]
     ledger.release_ticket(ticket)
     evaluator.steps[int(record.request_id)] = [("fail", 0)]
@@ -3258,11 +2878,11 @@ def test_lookup_skips_a_record_abandoned_after_a_released_failure() -> None:
     assert ledger.lookup(record.identity) == []
 
 
-def _ledger_with_a_pending_arrival() -> tuple[_EvaluationLedger, _RepeatingEvaluator]:
-    evaluator = _RepeatingEvaluator(_completed_update)
+def _ledger_with_a_pending_arrival() -> tuple[_EvaluationLedger, RepeatingEvaluator]:
+    evaluator = RepeatingEvaluator(_completed_update)
     evaluator.ack_failures[1] = 1
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0)
     with pytest.raises(RuntimeError):
         ledger.poll()
     return ledger, evaluator
@@ -3289,19 +2909,21 @@ def test_deliver_pending_returns_the_queue_without_calling_the_evaluator() -> No
 
 
 def _ledger_with_suspended_failure_state() -> tuple[
-    _EvaluationLedger, _ScriptedEvaluator, Any, Any
+    _EvaluationLedger, LedgerScriptedEvaluator, Any, Any
 ]:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, max_pending=1, retry_limit=1, hard_max_fe=10)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, max_pending=1, retry_limit=1, hard_max_fe=10)
     suspended = ledger.issue(
-        _ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0
+        grouped_plan([1], [2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
     )
     ledger.suspend_ticket(suspended)
     evaluator.steps[int(suspended.requests[0].request_id)] = [("fail", 0)]
     evaluator.available = 1
     ledger.poll()
 
-    abandoned = ledger.issue(_ids([3]), _Candidates([3]), owner=_owner(), step=1)
+    abandoned = ledger.issue(
+        grouped_plan([3]), CandidateRows([3]), owner=ledger_owner(), step=1
+    )
     ledger.release_ticket(abandoned)
     evaluator.steps[int(abandoned.requests[0].request_id)] = [("fail", 0)]
     evaluator.available = 1
@@ -3325,7 +2947,7 @@ def test_a_suspended_failure_checkpoint_restores_order_lookup_and_closings() -> 
     assert abandoned.closed
 
     state = ledger.export_state()
-    restored = _restore(state, evaluator, ledger.problem)
+    restored = restore_ledger(state, evaluator, ledger.problem)
     restored_suspended = next(
         ticket for ticket in restored._tickets if ticket.key == suspended.key
     )
@@ -3365,9 +2987,11 @@ def test_a_suspended_failure_checkpoint_restores_order_lookup_and_closings() -> 
 
 
 def test_a_record_that_delivered_a_final_arrival_also_produced_it() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, retry_limit=0)
-    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, retry_limit=0)
+    ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     evaluator.available = 1
     evaluator.ack_failures[1] = 1
     evaluator.steps[1] = [("fail_rows", 1)]
@@ -3381,20 +3005,22 @@ def test_a_record_that_delivered_a_final_arrival_also_produced_it() -> None:
     record["final_produced"] = False
 
     with pytest.raises(CheckpointError, match="final arrival does not match"):
-        _restore(state, _ScriptedEvaluator(), ledger.problem)
+        restore_ledger(state, LedgerScriptedEvaluator(), ledger.problem)
 
     record["final_delivered"] = False
 
     with pytest.raises(CheckpointError, match="logged final arrival"):
-        _restore(state, _ScriptedEvaluator(), ledger.problem)
+        restore_ledger(state, LedgerScriptedEvaluator(), ledger.problem)
 
 
 def test_a_published_record_without_a_log_still_cancels_without_a_new_arrival() -> None:
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     evaluator.cancellation = False
     evaluator.detachment = False
-    ledger = _ledger(evaluator, max_pending=1)
-    ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, max_pending=1)
+    ledger.issue(
+        grouped_plan([1], [2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     evaluator.ack_failures[1] = 1
     evaluator.available = 2
     with pytest.raises(RuntimeError):
@@ -3407,7 +3033,7 @@ def test_a_published_record_without_a_log_still_cancels_without_a_new_arrival() 
     finished = next(item for item in state["records"] if item["has_handle"])
     assert finished["final_produced"] and finished["final_delivered"]
 
-    restored = _restore(state, evaluator, ledger.problem)
+    restored = restore_ledger(state, evaluator, ledger.problem)
     restored_ticket = restored._tickets[0]
     restored.cancel(restored_ticket)
 
@@ -3419,7 +3045,7 @@ def test_a_published_record_without_a_log_still_cancels_without_a_new_arrival() 
 
 
 def test_an_image_that_the_reattach_record_refuses_is_a_checkpoint_error() -> None:
-    class Counting(_ScriptedEvaluator):
+    class Counting(LedgerScriptedEvaluator):
         def __init__(self) -> None:
             super().__init__()
             self.calls: list[tuple[str, int]] = []
@@ -3428,8 +3054,10 @@ def test_an_image_that_the_reattach_record_refuses_is_a_checkpoint_error() -> No
             self.calls.append(("can", int(pending.request.request_id)))
             return super().can_reattach(pending)
 
-    ledger = _ledger(_ScriptedEvaluator())
-    ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(LedgerScriptedEvaluator())
+    ledger.issue(
+        grouped_plan([1], [2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     image = ledger.export_state()
 
     for change in (
@@ -3440,17 +3068,17 @@ def test_an_image_that_the_reattach_record_refuses_is_a_checkpoint_error() -> No
         change(state["records"][-1])
         evaluator = Counting()
         with pytest.raises(CheckpointError) as raised:
-            _restore(state, evaluator, ledger.problem)
+            restore_ledger(state, evaluator, ledger.problem)
         assert raised.value.__cause__ is not None
         assert evaluator.calls == []
 
 
 def test_a_budget_refusal_after_adopting_a_suspended_retry_keeps_its_reason() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, retry_limit=1, hard_max_fe=2)
-    candidates = _Candidates([1, 2])
-    plan = _ids([1, 2])
-    suspended = ledger.issue(plan, candidates, owner=_owner(), step=0)
+    evaluator = LedgerScriptedEvaluator()
+    ledger = checked_ledger(evaluator, retry_limit=1, hard_max_fe=2)
+    candidates = CandidateRows([1, 2])
+    plan = grouped_plan([1, 2])
+    suspended = ledger.issue(plan, candidates, owner=ledger_owner(), step=0)
     ledger.suspend_ticket(suspended)
     record = suspended.requests[0]
     evaluator.steps[1] = [("fail_rows", 1)]
@@ -3460,7 +3088,7 @@ def test_a_budget_refusal_after_adopting_a_suspended_retry_keeps_its_reason() ->
     assert record.state.value == "waiting"
 
     ledger.mark_left_behind(0)
-    ledger.issue(plan, candidates, owner=_owner(), step=0, adopt=record)
+    ledger.issue(plan, candidates, owner=ledger_owner(), step=0, adopt=record)
 
     assert record.retry_failure is None
     closing = ledger.poll()[0]
@@ -3524,10 +3152,10 @@ def test_a_nan_partial_row_stays_unresolved_while_another_row_completes() -> Non
             ),
         ]
 
-    evaluator = _MultiUpdateEvaluator(build)
-    ledger = _ledger(evaluator)
+    evaluator = MultiUpdateEvaluator(build)
+    ledger = checked_ledger(evaluator)
     ticket = ledger.issue(
-        _ids([1, 2, 3]), _Candidates([1, 2, 3]), owner=_owner(), step=0
+        grouped_plan([1, 2, 3]), CandidateRows([1, 2, 3]), owner=ledger_owner(), step=0
     )
 
     arrivals = ledger.poll()
@@ -3576,9 +3204,9 @@ def test_repeating_a_partial_nan_row_in_the_same_attempt_is_malformed() -> None:
             ),
         ]
 
-    evaluator = _MultiUpdateEvaluator(build)
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    evaluator = MultiUpdateEvaluator(build)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0)
 
     with pytest.raises(EvaluationProtocolError):
         ledger.poll()
@@ -3608,9 +3236,9 @@ def test_terminal_failure_preserves_interrupt_and_timeout_over_nan_values(
             0,
         )
 
-    evaluator = _RepeatingEvaluator(build)
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    evaluator = RepeatingEvaluator(build)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0)
 
     arrival = ledger.poll()[0]
 
@@ -3633,9 +3261,9 @@ def test_terminal_live_timeout_error_wins_over_nan_values_whatever_its_type() ->
             0,
         )
 
-    evaluator = _RepeatingEvaluator(build)
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    evaluator = RepeatingEvaluator(build)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0)
 
     arrival = ledger.poll()[0]
 
@@ -3670,9 +3298,11 @@ def test_terminal_live_timeout_error_survives_an_unresolved_partial_nan_error() 
             ),
         ]
 
-    evaluator = _MultiUpdateEvaluator(build)
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator = MultiUpdateEvaluator(build)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
 
     _, terminal = ledger.poll()
 
@@ -3682,7 +3312,7 @@ def test_terminal_live_timeout_error_survives_an_unresolved_partial_nan_error() 
 
 
 def test_a_completed_terminal_update_still_retries_the_unresolved_nan_row() -> None:
-    class AttemptMultiUpdate(_MultiUpdateEvaluator):
+    class AttemptMultiUpdate(MultiUpdateEvaluator):
         def __init__(self, build: Any) -> None:
             super().__init__(build)
             self.attempts: set[tuple[int, int]] = set()
@@ -3740,8 +3370,10 @@ def test_a_completed_terminal_update_still_retries_the_unresolved_nan_row() -> N
         ]
 
     evaluator = AttemptMultiUpdate(build)
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
 
     arrivals = ledger.poll()
 
@@ -3787,9 +3419,11 @@ def test_terminal_failure_recovers_an_unresolved_partial_nan_error() -> None:
             ),
         ]
 
-    evaluator = _MultiUpdateEvaluator(build)
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator = MultiUpdateEvaluator(build)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
 
     partial, terminal = ledger.poll()
 
@@ -3804,7 +3438,7 @@ def test_terminal_failure_recovers_an_unresolved_partial_nan_error() -> None:
 
 
 def test_redelivered_nan_updates_use_the_raw_payload_digest() -> None:
-    class RedeliveredNaN(_ScriptedEvaluator):
+    class RedeliveredNaN(LedgerScriptedEvaluator):
         def __init__(self) -> None:
             super().__init__()
             self.version = 1
@@ -3833,8 +3467,10 @@ def test_redelivered_nan_updates_use_the_raw_payload_digest() -> None:
             ]
 
     evaluator = RedeliveredNaN()
-    ledger = _ledger(evaluator)
-    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     assert len(ledger.poll()) == 1
     assert not ledger.fatal
 

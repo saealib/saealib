@@ -2,18 +2,26 @@
 
 from __future__ import annotations
 
-from typing import Any, ClassVar
+from typing import Any
 
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.component_fixtures import (
+    FixedDrawer,
+    FixedInitializer,
+    NoInjectedRowsAlgorithm,
+)
+from _support.component_fixtures import SlotComponent as _Neutral
+from _support.composite_optimizers import island_optimizer
 from _support.invariants import assert_published
 from _support.narrowing import require
+from _support.problems import islands_sphere_problem
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_nodes import FixedStrategy
 from pymoo.algorithms.soo.nonconvex.ga import GA
-from test_driver import CandidateSource, ScriptedEvaluator, Strategy
 
 from saealib import (
-    Algorithm,
     GenomeGA,
     InequalityConstraint,
     OrderCrossover,
@@ -23,7 +31,6 @@ from saealib import (
     SequentialSelection,
     SwapMutation,
     TruncationSelection,
-    max_fe,
     max_gen,
 )
 from saealib.algorithms.pso import PSO
@@ -51,7 +58,6 @@ from saealib.execution.islands import Islands
 from saealib.execution.preparation import validate_preparation
 from saealib.initializers import (
     GenomeInitializer,
-    Initializer,
     RandomInitializer,
 )
 from saealib.population import Population, PopulationAttribute
@@ -68,47 +74,6 @@ from saealib.variables import (
     IntegerVariable,
     Variable,
 )
-
-
-class FixedInitializer(Initializer):
-    """Return fixed design rows as the initial population."""
-
-    def __init__(self, rows: Any) -> None:
-        self.rows = np.asarray(rows, dtype=float)
-
-    def initial_candidates(self, population, archive, *, progress, limit):
-        del archive, progress, limit
-        candidates = population.empty_like(capacity=len(self.rows))
-        for _ in range(len(self.rows)):
-            candidates.append({})
-        candidates.update_array("x", self.rows)
-        return candidates
-
-
-class FixedDrawer(CandidateSource):
-    """Return a fixed row for each proposed candidate, advancing on each call."""
-
-    def __init__(self, row: Any) -> None:
-        self.row = np.asarray(row, dtype=float)
-        self.index = 0
-
-    def fill(self, candidates) -> None:
-        values = np.asarray(
-            [
-                self.row + 100.0 * (self.index + offset)
-                for offset in range(len(candidates))
-            ],
-            dtype=float,
-        )
-        self.index += len(candidates)
-        candidates.update_array("x", values)
-
-
-class FixedStrategy(Strategy):
-    """Advance the generation without changing the population."""
-
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
-        del results, population, archive, progress, comparator
 
 
 class RecordingInitializer(FixedInitializer):
@@ -146,70 +111,6 @@ class RecordingStrategy(FixedStrategy):
         )
 
 
-class _CannotTakeRows(Algorithm):
-    _assumptions: ClassVar[dict[str, bool]] = {
-        "population.accepts_injected_rows": False
-    }
-
-
-class _Neutral(Component):
-    pass
-
-
-def _problem(
-    dim: int = 2,
-    *,
-    n_obj: int = 1,
-    func: Any | None = None,
-    constraints: list[Any] | None = None,
-    lb: float = -5.0,
-    ub: float = 5.0,
-) -> Problem:
-    if func is None:
-
-        def func(x: Any) -> np.ndarray:
-            values = np.asarray(x, dtype=float)
-            return np.asarray(
-                [float(np.sum(values**2)) + index for index in range(n_obj)],
-                dtype=float,
-            )
-
-    return Problem(
-        func=func,
-        dim=dim,
-        n_obj=n_obj,
-        direction=np.array([-1.0] * n_obj),
-        lb=[lb] * dim,
-        ub=[ub] * dim,
-        constraints=[] if constraints is None else constraints,
-    )
-
-
-def _island(
-    problem: Problem,
-    rows: Any,
-    *,
-    generations: int = 2,
-    max_evaluations: int | None = None,
-    comparator: Any | None = None,
-    strategy: Strategy | None = None,
-    draw: Any | None = None,
-) -> Optimizer:
-    selected = FixedStrategy(n=1) if strategy is None else strategy
-    if draw is not None:
-        selected.generator = FixedDrawer(draw)
-    termination = (
-        max_fe(max_evaluations) if max_evaluations is not None else max_gen(generations)
-    )
-    return Optimizer(
-        strategy=selected,
-        initializer=FixedInitializer(rows),
-        termination=termination,
-        problem=problem,
-        comparator=comparator,
-    )
-
-
 def _snapshot(island: Optimizer) -> tuple[Any, ...]:
     observation = island.observation
     assert_published(observation)
@@ -244,7 +145,7 @@ def _run(root: Islands, problem: Problem, evaluator: Any = None, seed: int = 3):
 
 
 def test_initial_populations_precede_generations_in_island_order() -> None:
-    base = _problem()
+    base = islands_sphere_problem()
     events: list[str] = []
     islands = [
         Optimizer(
@@ -349,9 +250,9 @@ def test_migration_rows_and_events_match_hand_derived_expectations(
     expected_events: list[tuple[int, int]],
     expected_x: list[Any],
 ) -> None:
-    base = _problem(func=lambda x: np.asarray([float(x[0])]))
+    base = islands_sphere_problem(func=lambda x: np.asarray([float(x[0])]))
     islands = [
-        _island(base.derive(), island_rows, generations=generations)
+        island_optimizer(base.derive(), island_rows, generations=generations)
         for island_rows in rows
     ]
     root = Islands(
@@ -368,10 +269,10 @@ def test_migration_with_constraints_and_two_objectives_has_expected_rows(
     n_obj: int,
 ) -> None:
     constraints = [InequalityConstraint(lambda x: float(np.sum(x)) - 1.0)]
-    base = _problem(n_obj=n_obj, constraints=constraints)
+    base = islands_sphere_problem(n_obj=n_obj, constraints=constraints)
     islands = [
-        _island(base.derive(), [[0.0, 0.0], [1.0, 1.0]], generations=1),
-        _island(base.derive(), [[-1.0, -1.0], [-0.5, -0.5]], generations=1),
+        island_optimizer(base.derive(), [[0.0, 0.0], [1.0, 1.0]], generations=1),
+        island_optimizer(base.derive(), [[-1.0, -1.0], [-0.5, -0.5]], generations=1),
     ]
     root = Islands(
         islands,
@@ -385,10 +286,10 @@ def test_migration_with_constraints_and_two_objectives_has_expected_rows(
 
 
 def test_migration_size_larger_than_population_clamps_to_available_rows() -> None:
-    base = _problem(func=lambda x: np.asarray([float(x[0])]))
+    base = islands_sphere_problem(func=lambda x: np.asarray([float(x[0])]))
     islands = [
-        _island(base.derive(), [[0.0, 0.0]], generations=1),
-        _island(base.derive(), [[3.0, 0.0], [4.0, 0.0]], generations=1),
+        island_optimizer(base.derive(), [[0.0, 0.0]], generations=1),
+        island_optimizer(base.derive(), [[3.0, 0.0], [4.0, 0.0]], generations=1),
     ]
     root = Islands(
         islands,
@@ -406,7 +307,7 @@ def test_migration_size_larger_than_population_clamps_to_available_rows() -> Non
 def test_islands_same_seed_repeats_rows_and_migration_events(
     checked_runtime,
 ) -> None:
-    base = _problem()
+    base = islands_sphere_problem()
 
     def make_root() -> Islands:
         islands = [
@@ -457,7 +358,9 @@ def test_islands_same_seed_repeats_rows_and_migration_events(
 def test_pso_migration_transfers_shared_algorithm_columns(monkeypatch) -> None:
     from saealib.execution import islands
 
-    base = _problem(constraints=[InequalityConstraint(lambda x: float(x[0]) + 1)])
+    base = islands_sphere_problem(
+        constraints=[InequalityConstraint(lambda x: float(x[0]) + 1)]
+    )
     make_command = islands.ReplaceInPopulation
     sent = []
 
@@ -513,11 +416,11 @@ def test_pso_migration_transfers_shared_algorithm_columns(monkeypatch) -> None:
 
 
 def test_islands_end_at_different_times_and_finished_island_skips_later_edges() -> None:
-    base = _problem()
+    base = islands_sphere_problem()
     islands = [
-        _island(base.derive(), [[0.0, 0.0], [1.0, 0.0]], generations=1),
-        _island(base.derive(), [[2.0, 0.0], [3.0, 0.0]], generations=2),
-        _island(base.derive(), [[4.0, 0.0], [5.0, 0.0]], generations=3),
+        island_optimizer(base.derive(), [[0.0, 0.0], [1.0, 0.0]], generations=1),
+        island_optimizer(base.derive(), [[2.0, 0.0], [3.0, 0.0]], generations=2),
+        island_optimizer(base.derive(), [[4.0, 0.0], [5.0, 0.0]], generations=3),
     ]
     root = Islands(islands, topology="ring", migration_interval=1, migration_size=1)
     runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=7)
@@ -535,14 +438,14 @@ def test_islands_end_at_different_times_and_finished_island_skips_later_edges() 
 
 
 def test_migration_reads_all_edges_before_writing_any() -> None:
-    base = _problem()
+    base = islands_sphere_problem()
     islands = [
-        _island(
+        island_optimizer(
             base.derive(),
             [[0.0, 0.0], [1.0, 0.0]],
             generations=1,
         ),
-        _island(
+        island_optimizer(
             base.derive(),
             [[3.0, 0.0], [10.0, 0.0]],
             generations=1,
@@ -573,14 +476,14 @@ def test_migration_reads_all_edges_before_writing_any() -> None:
 
 
 def test_migration_uses_each_islands_own_comparator() -> None:
-    base = _problem(func=lambda x: np.asarray([float(x[0])]))
+    base = islands_sphere_problem(func=lambda x: np.asarray([float(x[0])]))
     maximizing = SingleObjectiveComparator(direction=1.0)
-    source = _island(
+    source = island_optimizer(
         base.derive(),
         [[0.0, 0.0], [1.0, 0.0]],
         generations=1,
     )
-    target = _island(
+    target = island_optimizer(
         base.derive(),
         [[10.0, 0.0], [20.0, 0.0]],
         generations=1,
@@ -603,10 +506,10 @@ def test_migration_uses_each_islands_own_comparator() -> None:
 
 
 def test_target_observation_shows_migrated_population_and_ids_stay() -> None:
-    base = _problem()
+    base = islands_sphere_problem()
     islands = [
-        _island(base.derive(), [[0.0, 0.0], [1.0, 0.0]], generations=1),
-        _island(base.derive(), [[3.0, 0.0], [10.0, 0.0]], generations=1),
+        island_optimizer(base.derive(), [[0.0, 0.0], [1.0, 0.0]], generations=1),
+        island_optimizer(base.derive(), [[3.0, 0.0], [10.0, 0.0]], generations=1),
     ]
     root = Islands(
         islands,
@@ -691,7 +594,7 @@ def test_migration_values_columns_follow_source_and_target_schemas() -> None:
 
 def test_failed_step_after_migration_retries_to_the_uninterrupted_run() -> None:
     def run(fail: bool) -> tuple[Any, ...]:
-        base = _problem()
+        base = islands_sphere_problem()
         strategies = [FixedStrategy(n=1) for _ in range(3)]
         for strategy in strategies:
             strategy.generator = FixedDrawer([1.0, 1.0])
@@ -742,7 +645,7 @@ def test_failed_step_after_migration_retries_to_the_uninterrupted_run() -> None:
 
 
 def test_migration_events_and_rows_are_undone_when_a_later_island_fails() -> None:
-    base = _problem()
+    base = islands_sphere_problem()
     strategies = [FixedStrategy(n=1) for _ in range(3)]
     strategies[2].fail_on_call = {1: RuntimeError("third island failed")}
     islands = [
@@ -772,8 +675,8 @@ def test_migration_events_and_rows_are_undone_when_a_later_island_fails() -> Non
 
 
 def test_islands_reject_bool_and_invalid_numbers_and_topology() -> None:
-    base = _problem()
-    island = _island(base.derive(), [[0.0, 0.0]])
+    base = islands_sphere_problem()
+    island = island_optimizer(base.derive(), [[0.0, 0.0]])
     for interval in (True, False, 1.5, "1"):
         with pytest.raises(ValidationError, match="migration_interval"):
             Islands([island], migration_interval=interval)
@@ -792,7 +695,7 @@ def test_islands_reject_bool_and_invalid_numbers_and_topology() -> None:
 
 
 def test_empty_islands_is_accepted_and_finishes_without_children() -> None:
-    base = _problem()
+    base = islands_sphere_problem()
     root = Islands([])
     runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
     try:
@@ -806,12 +709,12 @@ def test_empty_islands_is_accepted_and_finishes_without_children() -> None:
 
 
 def test_migration_allows_different_problems_when_nothing_migrates() -> None:
-    base = _problem(dim=2)
-    other = _problem(dim=3, n_obj=2)
+    base = islands_sphere_problem(dim=2)
+    other = islands_sphere_problem(dim=3, n_obj=2)
     root = Islands(
         [
-            _island(base.derive(), [[0.0, 0.0]], generations=1),
-            _island(other, [[0.0, 0.0, 0.0]], generations=1),
+            island_optimizer(base.derive(), [[0.0, 0.0]], generations=1),
+            island_optimizer(other, [[0.0, 0.0, 0.0]], generations=1),
         ],
         migration_interval=0,
     )
@@ -823,14 +726,14 @@ def test_migration_allows_different_problems_when_nothing_migrates() -> None:
 
 
 def test_islands_refuse_problem_mismatch_on_enabled_edge_with_position() -> None:
-    base = _problem(dim=2)
-    other = _problem(
+    base = islands_sphere_problem(dim=2)
+    other = islands_sphere_problem(
         dim=2,
         func=lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float)))]),
     )
     islands = [
-        _island(base.derive(), [[0.0, 0.0]], generations=1),
-        _island(other.derive(), [[1.0, 0.0]], generations=1),
+        island_optimizer(base.derive(), [[0.0, 0.0]], generations=1),
+        island_optimizer(other.derive(), [[1.0, 0.0]], generations=1),
     ]
     evaluator = ScriptedEvaluator()
     root = Islands(islands, migration_interval=1)
@@ -841,11 +744,11 @@ def test_islands_refuse_problem_mismatch_on_enabled_edge_with_position() -> None
 
 
 def test_derived_bounds_may_differ_for_connected_islands() -> None:
-    base = _problem()
+    base = islands_sphere_problem()
     narrow = base.derive(lb=[-1.0, -1.0], ub=[1.0, 1.0])
     islands = [
-        _island(base.derive(), [[0.0, 0.0], [2.0, 0.0]], generations=1),
-        _island(narrow, [[3.0, 0.0], [4.0, 0.0]], generations=1),
+        island_optimizer(base.derive(), [[0.0, 0.0], [2.0, 0.0]], generations=1),
+        island_optimizer(narrow, [[3.0, 0.0], [4.0, 0.0]], generations=1),
     ]
     root = Islands(
         islands, topology=[[0, 1], [0, 0]], migration_interval=1, migration_size=1
@@ -863,10 +766,10 @@ def test_derived_bounds_may_differ_for_connected_islands() -> None:
 def test_islands_refuse_migration_when_own_component_declares_no_injected_rows() -> (
     None
 ):
-    base = _problem()
-    first = _island(base.derive(), [[0.0, 0.0]], generations=1)
-    second = _island(base.derive(), [[1.0, 0.0]], generations=1)
-    require(second.strategy).extra = _CannotTakeRows()
+    base = islands_sphere_problem()
+    first = island_optimizer(base.derive(), [[0.0, 0.0]], generations=1)
+    second = island_optimizer(base.derive(), [[1.0, 0.0]], generations=1)
+    require(second.strategy).extra = NoInjectedRowsAlgorithm()
     root = Islands([first, second], migration_interval=1)
     with pytest.raises(ConfigurationError) as raised:
         _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
@@ -875,7 +778,7 @@ def test_islands_refuse_migration_when_own_component_declares_no_injected_rows()
 
 
 def test_pymoo_engine_island_is_refused_when_migration_reaches_it() -> None:
-    base = _problem()
+    base = islands_sphere_problem()
     algorithm = PymooAlgorithm(GA(pop_size=2))
     pymoo_island = Optimizer(
         strategy=DirectStrategy(n_offspring=2, algorithm=algorithm),
@@ -883,7 +786,7 @@ def test_pymoo_engine_island_is_refused_when_migration_reaches_it() -> None:
         termination=max_gen(1),
         problem=base.derive(),
     )
-    other = _island(base.derive(), [[1.0, 0.0]], generations=1)
+    other = island_optimizer(base.derive(), [[1.0, 0.0]], generations=1)
     root = Islands([pymoo_island, other], migration_interval=1)
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError) as raised:
@@ -894,10 +797,10 @@ def test_pymoo_engine_island_is_refused_when_migration_reaches_it() -> None:
 
 
 def test_an_island_that_only_gives_rows_may_decline_to_take_them() -> None:
-    base = _problem()
-    giver = _island(base.derive(), [[0.0, 0.0]], generations=2)
-    require(giver.strategy).extra = _CannotTakeRows()
-    taker = _island(base.derive(), [[2.0, 0.0]], generations=2)
+    base = islands_sphere_problem()
+    giver = island_optimizer(base.derive(), [[0.0, 0.0]], generations=2)
+    require(giver.strategy).extra = NoInjectedRowsAlgorithm()
+    taker = island_optimizer(base.derive(), [[2.0, 0.0]], generations=2)
     root = Islands([giver, taker], topology=[[0, 1], [0, 0]])
     runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
     try:
@@ -911,7 +814,12 @@ def test_islands_refuse_anything_but_optimizers() -> None:
     with pytest.raises(
         ValidationError, match="island 1 must carry the optimization role"
     ):
-        Islands([_island(_problem(), [[0.0, 0.0]], generations=1), _Neutral()])
+        Islands(
+            [
+                island_optimizer(islands_sphere_problem(), [[0.0, 0.0]], generations=1),
+                _Neutral(),
+            ]
+        )
 
 
 def test_islands_accept_a_component_carrying_the_optimization_role() -> None:
@@ -963,17 +871,17 @@ def test_an_optimizer_without_a_strategy_is_refused_before_any_evaluation(
     root = Islands([bare]) if nested else bare
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError, match="strategy is not set") as raised:
-        _runtime_configured(root, _problem(), evaluator, seed=1)
+        _runtime_configured(root, islands_sphere_problem(), evaluator, seed=1)
     path = "islands[0].strategy" if nested else "strategy"
     assert str(raised.value.diagnostics[0].path) == path
     assert evaluator.submitted == []
 
 
 def test_declaration_false_is_allowed_when_migration_is_disabled() -> None:
-    base = _problem()
-    first = _island(base.derive(), [[0.0, 0.0]], generations=1)
-    require(first.strategy).extra = _CannotTakeRows()
-    second = _island(base.derive(), [[1.0, 0.0]], generations=1)
+    base = islands_sphere_problem()
+    first = island_optimizer(base.derive(), [[0.0, 0.0]], generations=1)
+    require(first.strategy).extra = NoInjectedRowsAlgorithm()
+    second = island_optimizer(base.derive(), [[1.0, 0.0]], generations=1)
     root = Islands([first, second], migration_interval=0)
     runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
     try:
@@ -984,9 +892,9 @@ def test_declaration_false_is_allowed_when_migration_is_disabled() -> None:
 
 
 def test_an_island_without_edges_may_declare_that_it_takes_no_rows() -> None:
-    base = _problem()
-    alone = _island(base.derive(), [[0.0, 0.0]], generations=1)
-    require(alone.strategy).extra = _CannotTakeRows()
+    base = islands_sphere_problem()
+    alone = island_optimizer(base.derive(), [[0.0, 0.0]], generations=1)
+    require(alone.strategy).extra = NoInjectedRowsAlgorithm()
     runtime = _runtime_configured(Islands([alone]), base, ScriptedEvaluator(), seed=1)
     try:
         runtime.run()
@@ -996,13 +904,13 @@ def test_an_island_without_edges_may_declare_that_it_takes_no_rows() -> None:
 
 
 def test_inner_template_declaring_no_injected_rows_does_not_refuse_island() -> None:
-    base = _problem()
+    base = islands_sphere_problem()
     first_problem = base.derive()
-    template = _island(first_problem.derive(), [[9.0, 9.0]], generations=1)
-    require(template.strategy).extra = _CannotTakeRows()
-    first = _island(first_problem, [[0.0, 0.0]], generations=2)
+    template = island_optimizer(first_problem.derive(), [[9.0, 9.0]], generations=1)
+    require(template.strategy).extra = NoInjectedRowsAlgorithm()
+    first = island_optimizer(first_problem, [[0.0, 0.0]], generations=2)
     require(first.strategy).inner_template = template
-    second = _island(base.derive(), [[2.0, 0.0]], generations=2)
+    second = island_optimizer(base.derive(), [[2.0, 0.0]], generations=2)
     root = Islands(
         [first, second],
         topology=[[0, 1], [0, 0]],
@@ -1020,9 +928,9 @@ def test_inner_template_declaring_no_injected_rows_does_not_refuse_island() -> N
 def test_operation_refuses_target_after_component_replacement_declares_no_rows() -> (
     None
 ):
-    base = _problem()
-    first = _island(base.derive(), [[0.0, 0.0], [1.0, 0.0]], generations=2)
-    second = _island(base.derive(), [[2.0, 0.0], [3.0, 0.0]], generations=2)
+    base = islands_sphere_problem()
+    first = island_optimizer(base.derive(), [[0.0, 0.0], [1.0, 0.0]], generations=2)
+    second = island_optimizer(base.derive(), [[2.0, 0.0], [3.0, 0.0]], generations=2)
     require(second.strategy).extra = _Neutral()
     root = Islands(
         [first, second],
@@ -1038,7 +946,7 @@ def test_operation_refuses_target_after_component_replacement_declares_no_rows()
         version = runtime.configuration_version
         published = runtime.optimization.published
         position = runtime.tree.position_of(require(second.strategy).extra)
-        runtime.request(ReplaceComponent(position, _CannotTakeRows()))
+        runtime.request(ReplaceComponent(position, NoInjectedRowsAlgorithm()))
         with pytest.raises(
             ReplacementRejectedError,
             match=r"population\.accepts_injected_rows=False",
@@ -1052,9 +960,9 @@ def test_operation_refuses_target_after_component_replacement_declares_no_rows()
 
 
 def test_subclass_overriding_only_propose_works() -> None:
-    base = _problem()
-    source = _island(base.derive(), [[0.0, 0.0]], generations=1)
-    target = _island(base.derive(), [[1.0, 0.0]], generations=1)
+    base = islands_sphere_problem()
+    source = island_optimizer(base.derive(), [[0.0, 0.0]], generations=1)
+    target = island_optimizer(base.derive(), [[1.0, 0.0]], generations=1)
     calls: list[str] = []
 
     class Transfer(Islands):
@@ -1081,8 +989,8 @@ def test_subclass_overriding_only_propose_works() -> None:
 
 
 def test_islands_preparation_passes_and_root_collections_are_empty() -> None:
-    base = _problem()
-    root = Islands([_island(base.derive(), [[0.0, 0.0]], generations=1)])
+    base = islands_sphere_problem()
+    root = Islands([island_optimizer(base.derive(), [[0.0, 0.0]], generations=1)])
     assert validate_preparation(root, base) == []
     observations = _run(root, base)
     assert observations
@@ -1270,9 +1178,9 @@ def test_islands_refuse_same_function_with_different_space_kinds() -> None:
 def test_a_replacement_that_makes_migration_impossible_is_refused_at_commit_point(
     target: str, expected_path: str
 ) -> None:
-    base = _problem()
-    first = _island(base.derive(), [[0.0, 0.0], [1.0, 0.0]], generations=2)
-    second = _island(base.derive(), [[2.0, 0.0], [3.0, 0.0]], generations=2)
+    base = islands_sphere_problem()
+    first = island_optimizer(base.derive(), [[0.0, 0.0], [1.0, 0.0]], generations=2)
+    second = island_optimizer(base.derive(), [[2.0, 0.0], [3.0, 0.0]], generations=2)
     if target == "algorithm":
         require(second.strategy).algorithm = _Neutral()
     root = Islands(
@@ -1291,16 +1199,16 @@ def test_a_replacement_that_makes_migration_impossible_is_refused_at_commit_poin
         published = runtime.optimization.published
         if target == "strategy":
             replacement = FixedStrategy(n=1)
-            replacement.extra = _CannotTakeRows()
+            replacement.extra = NoInjectedRowsAlgorithm()
             position = runtime.tree.position_of(second.strategy)
         elif target == "algorithm":
-            replacement = _CannotTakeRows()
+            replacement = NoInjectedRowsAlgorithm()
             position = runtime.tree.position_of(require(second.strategy).algorithm)
         else:
-            replacement = _island(
+            replacement = island_optimizer(
                 base.derive(), [[4.0, 0.0], [5.0, 0.0]], generations=2
             )
-            require(replacement.strategy).extra = _CannotTakeRows()
+            require(replacement.strategy).extra = NoInjectedRowsAlgorithm()
             position = runtime.tree.position_of(second)
         runtime.request(ReplaceComponent(position, replacement))
         with pytest.raises(

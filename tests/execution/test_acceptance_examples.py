@@ -8,27 +8,21 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.collection_helpers import collection_ids, role_call_methods
+from _support.component_fixtures import FixedRows
+from _support.driven_runtimes import algorithm_runtime as _genome_runtime
+from _support.driven_runtimes import strategy_runtime_context as _bo_runtime
 from _support.narrowing import root_strategy
-from test_direct_runtime import (
-    FixedRows,
+from _support.operator_fixtures import (
     WatchingParentSelection,
     WatchingSurvivorSelection,
-    _ids,
-    _problem,
-    _role_calls,
 )
-from test_driver import ScriptedEvaluator
-from test_genome_ga_pso_runtime import (
-    _runtime as _genome_runtime,
-)
-from test_genome_ga_pso_runtime import (
-    _sequence_algorithm,
-    _sequence_value,
-    _strategy,
-)
-from test_individual_based_runtime import _ib
-from test_individual_based_runtime import (
-    _runtime as _bo_runtime,
+from _support.problems import five_bounded_sphere_problem, sequence_sum_value
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_builders import (
+    direct_strategy_for_algorithm,
+    individual_strategy,
+    sequence_genome_algorithm,
 )
 
 from saealib import GA, CrossoverBLXAlpha, MutationUniform, max_gen
@@ -309,7 +303,7 @@ class _RecordingEvaluator(ScriptedEvaluator):
 
 
 def test_a_plain_de_run_reaches_the_roles_without_numbering_or_polling() -> None:
-    problem = _problem()
+    problem = five_bounded_sphere_problem()
     bounds = problem.space.services.require("BoundsService")
     assert isinstance(bounds, BoundsService)
     algorithm = _PlainDE(bounds=bounds)
@@ -320,13 +314,13 @@ def test_a_plain_de_run_reaches_the_roles_without_numbering_or_polling() -> None
     runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=4, trace=True)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert _role_calls(runtime, "algorithm") == []
+        assert role_call_methods(runtime, "algorithm") == []
 
         def check_published() -> None:
             population = runtime.optimization.published.population
             archive = runtime.optimization.published.archive
-            population_ids = _ids(population)
-            archive_ids = _ids(archive)
+            population_ids = collection_ids(population)
+            archive_ids = collection_ids(archive)
             assert len(set(population_ids)) == len(population_ids)
             assert len(set(archive_ids)) == len(archive_ids)
             assert set(population_ids) <= set(archive_ids)
@@ -354,8 +348,10 @@ def test_a_plain_de_run_reaches_the_roles_without_numbering_or_polling() -> None
                 runtime.ledger.charged,
             )
         )
-        seen_archive_ids = set(_ids(runtime.optimization.published.archive))
-        seen_population_ids = set(_ids(runtime.optimization.published.population))
+        seen_archive_ids = set(collection_ids(runtime.optimization.published.archive))
+        seen_population_ids = set(
+            collection_ids(runtime.optimization.published.population)
+        )
 
         assert runtime.step() is StepStatus.ADVANCED
         check_published()
@@ -366,18 +362,24 @@ def test_a_plain_de_run_reaches_the_roles_without_numbering_or_polling() -> None
                 runtime.ledger.charged,
             )
         )
-        assert _role_calls(runtime, "algorithm") == ["ask", "tell"]
+        assert role_call_methods(runtime, "algorithm") == ["ask", "tell"]
         new_archive_ids = (
-            set(_ids(runtime.optimization.published.archive)) - seen_archive_ids
+            set(collection_ids(runtime.optimization.published.archive))
+            - seen_archive_ids
         )
         new_population_ids = (
-            set(_ids(runtime.optimization.published.population)) - seen_population_ids
+            set(collection_ids(runtime.optimization.published.population))
+            - seen_population_ids
         )
-        assert seen_archive_ids <= set(_ids(runtime.optimization.published.archive))
+        assert seen_archive_ids <= set(
+            collection_ids(runtime.optimization.published.archive)
+        )
         assert new_population_ids and new_population_ids <= new_archive_ids
 
-        seen_archive_ids = set(_ids(runtime.optimization.published.archive))
-        seen_population_ids = set(_ids(runtime.optimization.published.population))
+        seen_archive_ids = set(collection_ids(runtime.optimization.published.archive))
+        seen_population_ids = set(
+            collection_ids(runtime.optimization.published.population)
+        )
         assert algorithm.F == 0.5
         runtime.request(SetParameter("strategy.algorithm", "F", 0.2))
         assert runtime.step() is StepStatus.ADVANCED
@@ -391,16 +393,20 @@ def test_a_plain_de_run_reaches_the_roles_without_numbering_or_polling() -> None
         )
         assert algorithm.F == 0.2
         assert algorithm.used_F == [0.5, 0.2]
-        assert _role_calls(runtime, "algorithm") == ["ask", "tell", "ask", "tell"]
+        assert role_call_methods(runtime, "algorithm") == ["ask", "tell", "ask", "tell"]
         assert len(algorithm.asked_ids) == 2
         assert all(set(ids) == {-1} for ids in algorithm.asked_ids)
         new_archive_ids = (
-            set(_ids(runtime.optimization.published.archive)) - seen_archive_ids
+            set(collection_ids(runtime.optimization.published.archive))
+            - seen_archive_ids
         )
         new_population_ids = (
-            set(_ids(runtime.optimization.published.population)) - seen_population_ids
+            set(collection_ids(runtime.optimization.published.population))
+            - seen_population_ids
         )
-        assert seen_archive_ids <= set(_ids(runtime.optimization.published.archive))
+        assert seen_archive_ids <= set(
+            collection_ids(runtime.optimization.published.archive)
+        )
         assert new_population_ids and new_population_ids <= new_archive_ids
         assert counters == [(0, 0, 6), (1, 1, 11), (2, 2, 16)]
 
@@ -418,7 +424,7 @@ def test_a_plain_de_run_reaches_the_roles_without_numbering_or_polling() -> None
 def test_a_bo_run_lends_the_root_comparator_to_selection_prediction_and_feedback() -> (
     None
 ):
-    problem = _problem()
+    problem = five_bounded_sphere_problem()
     parent_selection = WatchingParentSelection()
     survivor_selection = WatchingSurvivorSelection()
     training_set = _RecordingTrainingSet()
@@ -433,7 +439,7 @@ def test_a_bo_run_lends_the_root_comparator_to_selection_prediction_and_feedback
     manager = GlobalSurrogateManager(
         RBFSurrogate(GaussianKernel()), training_set=training_set
     )
-    strategy = _ib(
+    strategy = individual_strategy(
         problem,
         algorithm=algorithm,
         manager=manager,
@@ -495,7 +501,7 @@ def test_a_bo_run_lends_the_root_comparator_to_selection_prediction_and_feedback
         assert prepared == before[1:]
         assert all(rng is acquisition.rng for _, rng in acquisition.preparations)
         population = run.optimization.observation.population
-        population_ids = _ids(population)
+        population_ids = collection_ids(population)
         assert len(set(population_ids)) == len(population_ids)
         assert all(value >= 0 for value in population_ids)
         assert _SURROGATE in population_sources
@@ -503,7 +509,7 @@ def test_a_bo_run_lends_the_root_comparator_to_selection_prediction_and_feedback
             run.optimization.observation.archive,
             run.optimization.observation.pareto_archive,
         ):
-            archive_ids = _ids(collection)
+            archive_ids = collection_ids(collection)
             assert len(set(archive_ids)) == len(archive_ids)
             assert all(value >= 0 for value in archive_ids)
             sources = np.asarray(
@@ -517,13 +523,13 @@ def test_a_sequence_run_relates_the_space_sampling_to_what_the_component_reads()
 ):
     space = _RecordingSequenceSpace(tuple(range(8)), 2, 6)
     problem = Problem(
-        func=_sequence_value,
+        func=sequence_sum_value,
         dim=space.dim,
         n_obj=1,
         direction=np.array([-1.0]),
         space=space,
     )
-    base = _sequence_algorithm(problem)
+    base = sequence_genome_algorithm(problem)
     algorithm = _ReadingGenomeGA(
         crossover=base.crossover,
         mutation=base.mutation,
@@ -534,7 +540,7 @@ def test_a_sequence_run_relates_the_space_sampling_to_what_the_component_reads()
     runtime = _genome_runtime(
         problem,
         evaluator,
-        _strategy(algorithm),
+        direct_strategy_for_algorithm(algorithm),
         initializer=GenomeInitializer(8, 5),
     )
 
@@ -594,18 +600,18 @@ def test_a_sequence_run_relates_the_space_sampling_to_what_the_component_reads()
 
         bad_space = _InvalidSamplingSequenceSpace(tuple(range(8)), 2, 6)
         bad_problem = Problem(
-            func=_sequence_value,
+            func=sequence_sum_value,
             dim=bad_space.dim,
             n_obj=1,
             direction=np.array([-1.0]),
             space=bad_space,
         )
-        bad_algorithm = _sequence_algorithm(bad_problem)
+        bad_algorithm = sequence_genome_algorithm(bad_problem)
         bad_evaluator = ScriptedEvaluator()
         bad_runtime = _genome_runtime(
             bad_problem,
             bad_evaluator,
-            _strategy(bad_algorithm),
+            direct_strategy_for_algorithm(bad_algorithm),
             initializer=GenomeInitializer(8, 5),
         )
         try:
@@ -623,7 +629,7 @@ def test_a_sequence_run_relates_the_space_sampling_to_what_the_component_reads()
 
 
 def test_a_plain_cmaes_run_completes_and_improves_on_a_sphere() -> None:
-    problem = _problem()
+    problem = five_bounded_sphere_problem()
     bounds = problem.space.services.require("BoundsService")
     assert isinstance(bounds, BoundsService)
     algorithm = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.5)
@@ -649,7 +655,7 @@ def test_a_plain_cmaes_run_completes_and_improves_on_a_sphere() -> None:
 
 
 def test_a_changed_step_size_changes_the_next_candidate_spread() -> None:
-    problem = _problem()
+    problem = five_bounded_sphere_problem()
     bounds = problem.space.services.require("BoundsService")
     assert isinstance(bounds, BoundsService)
     rows = [
@@ -714,7 +720,7 @@ def test_a_changed_step_size_changes_the_next_candidate_spread() -> None:
 def test_a_population_size_change_rebuilds_the_algorithm_and_recomputes_weights() -> (
     None
 ):
-    problem = _problem()
+    problem = five_bounded_sphere_problem()
     bounds = problem.space.services.require("BoundsService")
     assert isinstance(bounds, BoundsService)
     algorithm = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.5)

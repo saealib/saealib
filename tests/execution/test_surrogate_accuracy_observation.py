@@ -7,9 +7,10 @@ from typing import Any, cast
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
-from test_branch_solve import _drive as _branch_drive
-from test_branch_solve import _run as _branch_run
-from test_driver import ScriptedEvaluator, Strategy
+from _support.branch_templates import run_branch_template as _branch_run
+from _support.runtime_control import drive_to_finish as _branch_drive
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
     GA,
@@ -143,7 +144,7 @@ def test_reported_accuracies_are_keyed_by_position_and_detached_from_later_fits(
 
 
 def test_only_declared_components_report_an_accuracy() -> None:
-    strategy = Strategy(n=2)
+    strategy = ScriptedStrategy(n=2)
     strategy.reported = _Reported()
     strategy.unreported = _Unreported()
     optimizer = Optimizer(
@@ -167,7 +168,7 @@ def test_only_declared_components_report_an_accuracy() -> None:
 def test_an_island_observation_reports_its_own_subtree_accuracy() -> None:
     def island() -> Optimizer:
         return DrivingOptimizer(
-            strategy=Strategy(n=2),
+            strategy=ScriptedStrategy(n=2),
             initializer=None,
             termination=max_gen(1),
         )

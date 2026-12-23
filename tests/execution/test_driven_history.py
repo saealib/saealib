@@ -7,10 +7,11 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.driven_runtimes import strategy_runtime_context as _driven_runtime
 from _support.narrowing import root_strategy
-from test_individual_based_runtime import _ib, _problem
-from test_individual_based_runtime import _runtime as _driven_runtime
-from test_observation_result import _observation
+from _support.problems import optional_constraint_sphere_problem
+from _support.state_checks import observation_state
+from _support.strategy_builders import individual_strategy
 
 from saealib import IndividualBasedStrategy, Problem
 from saealib.evaluators import EvaluationStatus
@@ -219,7 +220,7 @@ def _entry(
 
 
 def test_publication_fills_generation_channels_from_read_only_views() -> None:
-    problem = _problem(constrained=True)
+    problem = optional_constraint_sphere_problem(constrained=True)
     rows = _rows(
         [[0.35, 0.0], [0.2, 0.0], [0.9, 0.0]],
         [[2.0], [1.0], [5.0]],
@@ -252,7 +253,7 @@ def test_publication_fills_generation_channels_from_read_only_views() -> None:
         },
         preserve_ids=True,
     )
-    observation = _observation(
+    observation = observation_state(
         problem,
         population=population,
         archive=archive,
@@ -300,7 +301,7 @@ def test_publication_omits_dense_blocks_without_a_dense_view() -> None:
     problem = _non_dense_problem()
     rows = _rows([[0.35, 0.2], [0.3, 0.4]], [[1.0], [2.0]])
     population = _collection(problem, rows)
-    observation = _observation(problem, population=population)
+    observation = observation_state(problem, population=population)
     history = History(["population"])
 
     record_publication(history, observation, advances=True)
@@ -311,7 +312,7 @@ def test_publication_omits_dense_blocks_without_a_dense_view() -> None:
 
 
 def test_publication_summary_reports_nan_without_truly_evaluated_rows() -> None:
-    problem = _problem(constrained=True)
+    problem = optional_constraint_sphere_problem(constrained=True)
     rows = _rows(
         [[0.35, 0.0], [0.2, 0.0]],
         [[2.0], [1.0]],
@@ -323,7 +324,7 @@ def test_publication_summary_reports_nan_without_truly_evaluated_rows() -> None:
         ],
     )
     population = _collection(problem, rows)
-    observation = _observation(problem, population=population)
+    observation = observation_state(problem, population=population)
     history = History(["summary"])
 
     record_publication(history, observation, advances=True)
@@ -365,7 +366,7 @@ def test_decision_row_carries_plan_scores_predictions_and_selection() -> None:
         decision_gen=4,
         decision_fe=7,
     )
-    observation = _observation(
+    observation = observation_state(
         problem, population=candidates, gen=4, fe=11, decision_count=2
     )
     history = History(["decision_candidates"])
@@ -414,12 +415,12 @@ def test_decision_row_carries_plan_scores_predictions_and_selection() -> None:
 
 
 def test_decision_row_uses_nan_scores_and_predictions_when_absent() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     candidates = _collection(
         problem, _rows([[0.0, 0.0], [1.0, 1.0]], [[1.0], [2.0]], ids=[4, 5])
     )
     entry = _entry(candidates, [5])
-    observation = _observation(problem, population=candidates, decision_count=1)
+    observation = observation_state(problem, population=candidates, decision_count=1)
     history = History(["decision_candidates"])
 
     record_publication(history, observation, advances=True, decision=entry)
@@ -435,7 +436,9 @@ def test_decision_row_uses_nan_scores_and_predictions_when_absent() -> None:
 def test_decision_blocks_preserve_values_for_each_representation(
     non_dense: bool,
 ) -> None:
-    problem = _non_dense_problem() if non_dense else _problem()
+    problem = (
+        _non_dense_problem() if non_dense else optional_constraint_sphere_problem()
+    )
     candidates = _collection(
         problem,
         _rows(
@@ -464,7 +467,7 @@ def test_decision_blocks_preserve_values_for_each_representation(
         decision_gen=4,
         decision_fe=7,
     )
-    observation = _observation(
+    observation = observation_state(
         problem, population=candidates, gen=4, fe=11, decision_count=2
     )
     record_publication(driven, observation, advances=True, decision=entry)
@@ -490,10 +493,10 @@ def test_decision_blocks_preserve_values_for_each_representation(
 
 
 def test_non_advancing_publication_records_only_arrival_channels() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     population = _collection(problem, _rows([[0.0, 0.0]], [[1.0]], ids=[10]))
     entry = _entry(population, [10])
-    observation = _observation(problem, population=population, gen=5, fe=8)
+    observation = observation_state(problem, population=population, gen=5, fe=8)
     history = History(
         ["summary", "front", "population", "decision_candidates", "evaluation"]
     )
@@ -516,7 +519,7 @@ def test_non_advancing_publication_records_only_arrival_channels() -> None:
 
 
 def test_evaluation_arrivals_preserve_blocks_accounting_and_origins() -> None:
-    problem = _problem(constrained=True)
+    problem = optional_constraint_sphere_problem(constrained=True)
     population = _collection(
         problem, _rows([[0.0, 0.0]], [[1.0]], g=[[0.0]], cv=[0.0], ids=[10])
     )
@@ -527,7 +530,7 @@ def test_evaluation_arrivals_preserve_blocks_accounting_and_origins() -> None:
         decision_gen=5,
         decision_fe=9,
     )
-    observation = _observation(
+    observation = observation_state(
         problem, population=population, gen=5, fe=8, decision_count=3
     )
     history = History(["evaluation"])
@@ -637,7 +640,7 @@ def test_evaluation_arrivals_preserve_blocks_accounting_and_origins() -> None:
 
 
 def test_surrogate_accuracy_pairs_valid_rows_and_records_empty_blocks() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     rows = _rows(
         [[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]],
         [[1.0], [2.0], [3.0]],
@@ -648,7 +651,7 @@ def test_surrogate_accuracy_pairs_valid_rows_and_records_empty_blocks() -> None:
         {"objective": PredictionChannel(np.array([[10.0], [20.0], [30.0]]))}
     )
     entry = _entry(candidates, [10, 11, 12], predictions=prediction, decision_count=1)
-    observation = _observation(
+    observation = observation_state(
         problem, population=candidates, gen=2, fe=4, decision_count=1
     )
     history = History(["surrogate_accuracy"])
@@ -699,9 +702,9 @@ def test_surrogate_accuracy_pairs_valid_rows_and_records_empty_blocks() -> None:
 
 
 def test_commit_point_records_only_arrivals_and_deduplicates_publication() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     population = _collection(problem, _rows([[0.0, 0.0]], [[1.0]], ids=[10]))
-    observation = _observation(problem, population=population, gen=1, fe=3)
+    observation = observation_state(problem, population=population, gen=1, fe=3)
     history = History(
         [
             "summary",
@@ -742,7 +745,7 @@ def test_commit_point_records_only_arrivals_and_deduplicates_publication() -> No
 
 
 def test_summary_on_read_only_observation_without_source_column_is_all_true() -> None:
-    problem = _problem(constrained=True)
+    problem = optional_constraint_sphere_problem(constrained=True)
     population = _collection(
         problem,
         _rows(
@@ -753,7 +756,7 @@ def test_summary_on_read_only_observation_without_source_column_is_all_true() ->
             ids=[1, 2],
         ),
     )
-    observation = _observation(problem, population=population)
+    observation = observation_state(problem, population=population)
     history = History(["summary"])
 
     record_publication(history, observation, advances=True)
@@ -764,12 +767,12 @@ def test_summary_on_read_only_observation_without_source_column_is_all_true() ->
 
 
 def test_decision_row_skips_repeated_decision_and_empty_plan() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     candidates = _collection(
         problem, _rows([[0.0, 0.0], [1.0, 1.0]], [[1.0], [2.0]], ids=[4, 5])
     )
     entry = _entry(candidates, [5], decision_count=1)
-    observation = _observation(problem, population=candidates, decision_count=1)
+    observation = observation_state(problem, population=candidates, decision_count=1)
     history = History(["decision_candidates"])
 
     record_publication(history, observation, advances=True, decision=entry)
@@ -785,7 +788,7 @@ def test_decision_row_skips_repeated_decision_and_empty_plan() -> None:
     )
     record_publication(
         history,
-        _observation(problem, population=candidates, decision_count=2),
+        observation_state(problem, population=candidates, decision_count=2),
         advances=True,
         decision=empty,
     )
@@ -798,7 +801,7 @@ def test_decision_row_omits_candidates_block_without_dense_view() -> None:
         problem, _rows([[0.35, 0.2], [0.3, 0.4]], [[1.0], [2.0]], ids=[4, 5])
     )
     entry = _entry(candidates, [5])
-    observation = _observation(problem, population=candidates)
+    observation = observation_state(problem, population=candidates)
     history = History(["decision_candidates"])
 
     record_publication(history, observation, advances=True, decision=entry)
@@ -816,8 +819,10 @@ def test_decision_row_omits_candidates_block_without_dense_view() -> None:
 
 
 def test_decision_proposal_carries_acquisition_scores() -> None:
-    problem = _problem()
-    with _driven_runtime(problem, _ib(problem), termination=None) as run:
+    problem = optional_constraint_sphere_problem()
+    with _driven_runtime(
+        problem, individual_strategy(problem), termination=None
+    ) as run:
         assert run.step() is StepStatus.ADVANCED
         proposal = root_strategy(run, IndividualBasedStrategy).propose(
             run.optimization.published.population,

@@ -6,8 +6,9 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
-from test_branch_solve import _problem
-from test_driver import ScriptedEvaluator, Strategy
+from _support.problems import branch_sphere_problem
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import RandomInitializer, max_gen
 from saealib.exceptions import ValidationError
@@ -39,12 +40,12 @@ def test_a_planner_request_with_fidelity_in_metadata_is_refused_before_booking()
         return plan
 
     root = Optimizer(
-        strategy=Strategy(n=1, plan_factory=plan_factory),
+        strategy=ScriptedStrategy(n=1, plan_factory=plan_factory),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(3),
     )
     evaluator = ScriptedEvaluator()
-    runtime = _Runtime(root, _problem(2), evaluator, seed=1)
+    runtime = _Runtime(root, branch_sphere_problem(2), evaluator, seed=1)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         charged = runtime.ledger.charged

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-import numpy as np
 from _evaluator_limits import _runtime_configured
-from test_driver import Strategy
+from _support.problems import five_bounded_sphere_problem as _problem
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import RandomInitializer, SerialEvaluator, max_gen
 from saealib.execution.driving import (
@@ -15,18 +15,6 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.execution.islands import Islands
-from saealib.problem import Problem
-
-
-def _problem() -> Problem:
-    return Problem(
-        func=lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[-5.0, -5.0],
-        ub=[5.0, 5.0],
-    )
 
 
 def _run(runtime: Any, cap: int = 50) -> StepStatus:
@@ -42,7 +30,7 @@ def test_islands_with_its_own_max_gen_stops_before_its_islands() -> None:
     base = _problem()
     islands = [
         Optimizer(
-            strategy=Strategy(n=1),
+            strategy=ScriptedStrategy(n=1),
             initializer=RandomInitializer(2, 2),
             termination=max_gen(5),
             problem=base.derive(),
@@ -64,7 +52,7 @@ def test_islands_without_its_own_condition_finishes_children_finished() -> None:
     base = _problem()
     islands = [
         Optimizer(
-            strategy=Strategy(n=1),
+            strategy=ScriptedStrategy(n=1),
             initializer=RandomInitializer(2, 2),
             termination=max_gen(1),
             problem=base.derive(),
@@ -138,7 +126,7 @@ class _StrategyHolder(Optimizer):
 
     def __init__(self, child: Optimizer) -> None:
         super().__init__(
-            strategy=Strategy(n=1),
+            strategy=ScriptedStrategy(n=1),
             initializer=RandomInitializer(1, 1),
             termination=max_gen(3),
         )
@@ -184,7 +172,7 @@ class _StrategyHolder(Optimizer):
 def test_an_optimization_with_a_strategy_keeps_running_after_children_finish() -> None:
     base = _problem()
     child = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(1),
         problem=base.derive(),
@@ -204,7 +192,7 @@ def test_an_optimization_with_a_strategy_keeps_running_after_children_finish() -
 def test_a_generic_holder_finishes_children_finished_without_islands() -> None:
     base = _problem()
     child = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(1),
         problem=base.derive(),

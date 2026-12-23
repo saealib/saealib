@@ -11,8 +11,11 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.branch_templates import Caller, branch_template, run_branch_template
 from _support.counting import CountingList, CountingSet
-from test_driver import Strategy
+from _support.problems import branch_sphere_problem, shifted_maximise_sphere_problem
+from _support.runtime_control import drive_to_finish
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import Problem, RandomInitializer, SerialEvaluator, max_fe, max_gen
 from saealib.callback import (
@@ -27,86 +30,16 @@ from saealib.component.position import Position
 from saealib.diagnostics import DIAGNOSTIC_CODES
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution import _branch as branch_module
-from saealib.execution._driver import _Runtime
 from saealib.execution.driving import (
     Optimizer,
     Proposal,
     StepStatus,
 )
 from saealib.execution.islands import Islands
-from saealib.population import Population
 from saealib.problem import ProblemView
 from saealib.space import PermutationSpace
 from saealib.space.representation import RepresentationSpec
 from saealib.strategies import OptimizationStrategy
-
-
-def _problem(
-    dim: int = 2,
-    *,
-    direction: float = -1.0,
-    func: Any | None = None,
-    lb: Any = None,
-    ub: Any = None,
-    space: Any = None,
-    source: Any = None,
-    hard_max_fe: int | None = None,
-) -> Problem:
-    def default(x: Any) -> np.ndarray:
-        return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
-
-    return Problem(
-        func=default if func is None else func,
-        dim=dim,
-        n_obj=1,
-        direction=np.array([direction]),
-        lb=[-5.0] * dim if lb is None else lb,
-        ub=[5.0] * dim if ub is None else ub,
-        space=space,
-        source=source,
-        hard_max_fe=hard_max_fe,
-    )
-
-
-def _inner_problem() -> Problem:
-    return _problem(
-        2,
-        direction=1.0,
-        func=lambda x: np.array(
-            [-float(np.sum((np.asarray(x, dtype=float) - 0.25) ** 2))]
-        ),
-    )
-
-
-class Caller(OptimizationStrategy):
-    """A parent strategy that runs one test callback in propose."""
-
-    requires_surrogate = False
-    inner: Optimizer
-    left: Optimizer
-    right: Optimizer
-    child: Optimizer
-    outer: Optimizer
-    tmpl: Optimizer
-    other: Optimizer
-    slot: Component
-    start: Population
-    template: Optimizer
-    middle: Optimizer
-
-    def __init__(self, action: Any) -> None:
-        self.action = action
-
-    def propose(
-        self, population, archive, *, progress, limit, comparator=None
-    ) -> Proposal:
-        self.action(self, progress)
-        return Proposal(candidates=population.empty_like())
-
-    def apply_results(
-        self, results, population, archive, *, progress, comparator=None
-    ) -> None:
-        pass
 
 
 class _Holder(OptimizationStrategy):
@@ -128,55 +61,15 @@ class _Holder(OptimizationStrategy):
 
 
 @runtime_parameters("shift")
-class _ParamsStrategy(Strategy):
+class _ParamsStrategy(ScriptedStrategy):
     def __init__(self, n: int = 1) -> None:
         super().__init__(n=n)
         self.shift = 0.0
 
 
-def _template(generations: int = 2, n: int = 2, *, vary: bool = True) -> Optimizer:
-    return Optimizer(
-        strategy=Strategy(n=n, vary=vary),
-        initializer=RandomInitializer(n, n),
-        termination=max_gen(generations),
-    )
-
-
-def _run(
-    action: Any,
-    outer: Problem,
-    *,
-    attrs: dict[str, Any] | None = None,
-    generations: int = 3,
-    seed: int = 1,
-    callbacks: Any = None,
-) -> tuple[_Runtime, Optimizer, Caller, list[StepStatus]]:
-    caller = Caller(action)
-    for name, value in ({} if attrs is None else attrs).items():
-        setattr(caller, name, value)
-    root = Optimizer(
-        strategy=caller,
-        initializer=RandomInitializer(1, 1),
-        termination=max_gen(generations),
-    )
-    runtime = _runtime_configured(root, outer, SerialEvaluator(), seed=seed)
-    if callbacks is not None:
-        callbacks(runtime)
-    return runtime, root, caller, []
-
-
-def _drive(runtime: _Runtime) -> list[StepStatus]:
-    statuses: list[StepStatus] = []
-    while True:
-        status = runtime.step()
-        statuses.append(status)
-        if status is StepStatus.FINISHED:
-            return statuses
-
-
 def test_solve_maximizes_acquisition_with_given_evaluator() -> None:
-    inner_problem = _inner_problem()
-    inner = _template(2, 2)
+    inner_problem = shifted_maximise_sphere_problem()
+    inner = branch_template(2, 2)
     results: list[Any] = []
     calls = {"n": 0}
 
@@ -184,7 +77,7 @@ def test_solve_maximizes_acquisition_with_given_evaluator() -> None:
         calls["n"] += 1
         return np.array([-float(np.sum((np.asarray(x, dtype=float) - 0.25) ** 2))])
 
-    scored = _problem(2, direction=1.0, func=score)
+    scored = branch_sphere_problem(2, direction=1.0, func=score)
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
@@ -197,9 +90,11 @@ def test_solve_maximizes_acquisition_with_given_evaluator() -> None:
                 )
             )
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=2)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=2
+    )
     try:
-        statuses = _drive(runtime)
+        statuses = drive_to_finish(runtime)
         assert statuses[-1] is StepStatus.FINISHED
         assert len(results) == 1
         result = results[0]
@@ -223,7 +118,7 @@ def test_solve_maximizes_acquisition_with_given_evaluator() -> None:
 def test_branch_compare_with_common_matches_streams_independently() -> None:
     def run_pair() -> tuple[Any, ...]:
         results: list[Any] = []
-        templates = {"left": _template(2, 2), "right": _template(2, 2)}
+        templates = {"left": branch_template(2, 2), "right": branch_template(2, 2)}
 
         def action(strategy: Caller, progress: Any) -> None:
             if progress.step == 1:
@@ -232,7 +127,7 @@ def test_branch_compare_with_common_matches_streams_independently() -> None:
                         strategy.left,
                         key="left",
                         common="pair",
-                        problem=_inner_problem(),
+                        problem=shifted_maximise_sphere_problem(),
                         evaluator=SerialEvaluator(),
                     )
                 )
@@ -241,19 +136,19 @@ def test_branch_compare_with_common_matches_streams_independently() -> None:
                         strategy.right,
                         key="right",
                         common="pair",
-                        problem=_inner_problem(),
+                        problem=shifted_maximise_sphere_problem(),
                         evaluator=SerialEvaluator(),
                     )
                 )
 
-        runtime, _, _, _ = _run(
+        runtime, _, _, _ = run_branch_template(
             action,
-            _problem(2),
+            branch_sphere_problem(2),
             attrs={"left": templates["left"], "right": templates["right"]},
             generations=1,
         )
         try:
-            _drive(runtime)
+            drive_to_finish(runtime)
             return tuple(
                 (
                     r.archive.get_array("x")[: len(r.archive)].tolist(),
@@ -269,7 +164,7 @@ def test_branch_compare_with_common_matches_streams_independently() -> None:
     assert left == right
 
     single: list[Any] = []
-    inner = _template(2, 2)
+    inner = branch_template(2, 2)
 
     def action_single(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
@@ -278,16 +173,16 @@ def test_branch_compare_with_common_matches_streams_independently() -> None:
                     strategy.inner,
                     key="left",
                     common="pair",
-                    problem=_inner_problem(),
+                    problem=shifted_maximise_sphere_problem(),
                     evaluator=SerialEvaluator(),
                 )
             )
 
-    runtime, _, _, _ = _run(
-        action_single, _problem(2), attrs={"inner": inner}, generations=1
+    runtime, _, _, _ = run_branch_template(
+        action_single, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         r = single[0]
         assert (
             r.archive.get_array("x")[: len(r.archive)].tolist(),
@@ -302,12 +197,12 @@ def test_trust_region_branch_uses_narrower_bounds_each_step() -> None:
     bounds = [(1.0, 1.5), (0.5, 1.0), (0.0, 0.5)]
     results: list[Any] = []
     seen_bounds: list[tuple[float, float]] = []
-    inner = _template(1, 2, vary=False)
+    inner = branch_template(1, 2, vary=False)
 
     def action(strategy: Caller, progress: Any) -> None:
         if 1 <= progress.step <= 3:
             lb, ub = bounds[progress.step - 1]
-            problem = _problem(
+            problem = branch_sphere_problem(
                 2,
                 direction=1.0,
                 func=lambda x: np.array([-float(np.sum(np.asarray(x) ** 2))]),
@@ -325,9 +220,11 @@ def test_trust_region_branch_uses_narrower_bounds_each_step() -> None:
             x = result.archive.get_array("x")[: len(result.archive)]
             assert np.all(x >= lb - 1e-12) and np.all(x <= ub + 1e-12)
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=3)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=3
+    )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert len(results) == 3
         assert seen_bounds == bounds
         widths = [
@@ -348,7 +245,7 @@ def test_evaluator_overriding_submit_is_refused_before_evaluation() -> None:
             calls["n"] += 1
             return super().submit(request, problem)
 
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
     evaluator = Overriding()
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -356,11 +253,13 @@ def test_evaluator_overriding_submit_is_refused_before_evaluation() -> None:
             strategy.solve(
                 strategy.inner,
                 key="k",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=evaluator,
             )
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     try:
         runtime.step()
         with pytest.raises(ConfigurationError, match="overriding submit") as info:
@@ -372,7 +271,7 @@ def test_evaluator_overriding_submit_is_refused_before_evaluation() -> None:
 
 
 def test_duplicate_key_in_one_step_is_refused_and_next_step_reuses_it() -> None:
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
     external: dict[str, Any] = {}
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -380,21 +279,21 @@ def test_duplicate_key_in_one_step_is_refused_and_next_step_reuses_it() -> None:
             strategy.solve(
                 strategy.inner,
                 key="same",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
         elif progress.step == 2:
             strategy.solve(
                 strategy.inner,
                 key="same",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
             try:
                 strategy.solve(
                     strategy.inner,
                     key="same",
-                    problem=_inner_problem(),
+                    problem=shifted_maximise_sphere_problem(),
                     evaluator=SerialEvaluator(),
                 )
             except ConfigurationError as error:
@@ -404,30 +303,30 @@ def test_duplicate_key_in_one_step_is_refused_and_next_step_reuses_it() -> None:
             strategy.solve(
                 strategy.inner,
                 key="shared-name",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
             strategy.solve(
                 other,
                 key="shared-name",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
             strategy.solve(
                 strategy.inner,
                 key="another",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action,
-        _problem(2),
-        attrs={"inner": inner, "other": _template(1, 1)},
+        branch_sphere_problem(2),
+        attrs={"inner": inner, "other": branch_template(1, 1)},
         generations=3,
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert "same" in external["duplicate"]
         assert "strategy.inner" in external["duplicate"]
     finally:
@@ -445,7 +344,7 @@ def test_templates_at_different_positions_and_keys_use_independent_streams() -> 
                         strategy.left,
                         key="a",
                         common=common,
-                        problem=_inner_problem(),
+                        problem=shifted_maximise_sphere_problem(),
                         evaluator=SerialEvaluator(),
                     )
                 )
@@ -454,19 +353,19 @@ def test_templates_at_different_positions_and_keys_use_independent_streams() -> 
                         strategy.right,
                         key="b",
                         common=common,
-                        problem=_inner_problem(),
+                        problem=shifted_maximise_sphere_problem(),
                         evaluator=SerialEvaluator(),
                     )
                 )
 
-        runtime, _, _, _ = _run(
+        runtime, _, _, _ = run_branch_template(
             action,
-            _problem(2),
-            attrs={"left": _template(1, 2), "right": _template(1, 2)},
+            branch_sphere_problem(2),
+            attrs={"left": branch_template(1, 2), "right": branch_template(1, 2)},
             generations=1,
         )
         try:
-            _drive(runtime)
+            drive_to_finish(runtime)
             return tuple(
                 r.archive.get_array("x")[: len(r.archive)].tolist() for r in results
             )
@@ -479,7 +378,7 @@ def test_templates_at_different_positions_and_keys_use_independent_streams() -> 
 
 def test_same_template_different_keys_without_common_differ() -> None:
     results: list[Any] = []
-    inner = _template(1, 2)
+    inner = branch_template(1, 2)
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
@@ -488,14 +387,16 @@ def test_same_template_different_keys_without_common_differ() -> None:
                     strategy.solve(
                         strategy.inner,
                         key=key,
-                        problem=_inner_problem(),
+                        problem=shifted_maximise_sphere_problem(),
                         evaluator=SerialEvaluator(),
                     )
                 )
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         left = results[0].archive.get_array("x")[: len(results[0].archive)]
         right = results[1].archive.get_array("x")[: len(results[1].archive)]
         assert left.tolist() != right.tolist()
@@ -506,7 +407,7 @@ def test_same_template_different_keys_without_common_differ() -> None:
 def test_explicit_component_seed_matches_across_branch_keys_and_derived_differs() -> (
     None
 ):
-    class DrawingStrategy(Strategy):
+    class DrawingStrategy(ScriptedStrategy):
         def __init__(self) -> None:
             super().__init__(n=1)
             self.draws: list[list[float]] = []
@@ -533,18 +434,18 @@ def test_explicit_component_seed_matches_across_branch_keys_and_derived_differs(
                 copied = caller.branch(
                     caller.tmpl,
                     key=key,
-                    problem=_inner_problem(),
+                    problem=shifted_maximise_sphere_problem(),
                     evaluator=SerialEvaluator(),
                 )
                 while copied.step_once() is not StepStatus.FINISHED:
                     pass
                 seen.append(list(copied.strategy.draws))
 
-        runtime, _, _, _ = _run(
-            action, _problem(2), attrs={"tmpl": template}, generations=1
+        runtime, _, _, _ = run_branch_template(
+            action, branch_sphere_problem(2), attrs={"tmpl": template}, generations=1
         )
         try:
-            _drive(runtime)
+            drive_to_finish(runtime)
         finally:
             runtime.close()
         return seen[0], seen[1]
@@ -562,7 +463,7 @@ def test_explicit_component_seed_matches_across_branch_keys_and_derived_differs(
 
 
 def test_released_branch_refuses_advance_and_keeps_observation_readable() -> None:
-    inner = _template(3, 2)
+    inner = branch_template(3, 2)
     saved: dict[str, Any] = {}
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -570,16 +471,18 @@ def test_released_branch_refuses_advance_and_keeps_observation_readable() -> Non
             run = strategy.branch(
                 strategy.inner,
                 key="held",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
             assert run.step_once() is StepStatus.ADVANCED
             saved["handle"] = run
             saved["observation"] = run.observation
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=2)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=2
+    )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         handle = saved["handle"]
         observation = saved["observation"]
         assert observation.step == 0
@@ -599,7 +502,7 @@ def test_released_branch_refuses_advance_and_keeps_observation_readable() -> Non
 
 
 def test_cleanup_releases_template_copy_and_leaves_run_streams_and_ledger() -> None:
-    inner = _template(1, 2)
+    inner = branch_template(1, 2)
     external: dict[str, Any] = {}
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -607,14 +510,16 @@ def test_cleanup_releases_template_copy_and_leaves_run_streams_and_ledger() -> N
             run = strategy.branch(
                 strategy.inner,
                 key="weak",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
             external["weak"] = weakref.ref(run)
             external["observation"] = run.observation
             run.step_once()
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=2)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=2
+    )
     try:
         runtime.step()
         streams_before = runtime.streams.export_state()
@@ -636,7 +541,7 @@ def test_cleanup_releases_template_copy_and_leaves_run_streams_and_ledger() -> N
 def test_solve_unbinds_copied_components_before_returning() -> None:
     captured: list[Any] = []
 
-    class Capture(Strategy):
+    class Capture(ScriptedStrategy):
         def propose(
             self, population, archive, *, progress, limit, comparator=None
         ) -> Proposal:
@@ -660,15 +565,15 @@ def test_solve_unbinds_copied_components_before_returning() -> None:
             strategy.solve(
                 strategy.inner,
                 key="unbind",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
 
     enabled = gc.isenabled()
     gc.disable()
     try:
-        runtime, _, _, _ = _run(
-            action, _problem(2), attrs={"inner": inner}, generations=1
+        runtime, _, _, _ = run_branch_template(
+            action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
         )
         try:
             runtime.step()
@@ -687,7 +592,7 @@ def test_solve_unbinds_copied_components_before_returning() -> None:
 
 def test_template_with_max_fe_and_no_problem_is_legal_and_narrow_bounds_run() -> None:
     inner = Optimizer(
-        strategy=Strategy(n=2, vary=False),
+        strategy=ScriptedStrategy(n=2, vary=False),
         initializer=RandomInitializer(2, 2),
         termination=max_fe(2),
     )
@@ -699,14 +604,16 @@ def test_template_with_max_fe_and_no_problem_is_legal_and_narrow_bounds_run() ->
                 strategy.solve(
                     strategy.inner,
                     key="budget",
-                    problem=_inner_problem(),
+                    problem=shifted_maximise_sphere_problem(),
                     evaluator=SerialEvaluator(),
                 )
             )
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert results[0].fe == 2
         assert results[0].finish_reason in {"termination", "empty_proposal"}
     finally:
@@ -715,7 +622,7 @@ def test_template_with_max_fe_and_no_problem_is_legal_and_narrow_bounds_run() ->
 
 def test_template_point_and_value_changes_are_copied_committed_not_pending() -> None:
     @runtime_parameters("shift")
-    class ShiftStrategy(Strategy):
+    class ShiftStrategy(ScriptedStrategy):
         def __init__(self, shift: float = 0.0) -> None:
             super().__init__(n=1)
             self.shift = shift
@@ -737,7 +644,7 @@ def test_template_point_and_value_changes_are_copied_committed_not_pending() -> 
             result = strategy.solve(
                 strategy.inner,
                 key="copy",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
             inner_strategy = strategy.inner.strategy
@@ -745,7 +652,9 @@ def test_template_point_and_value_changes_are_copied_committed_not_pending() -> 
             seen.append(float(inner_strategy.shift))
             external[progress.step] = result
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=2)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=2
+    )
     try:
         runtime.step()
         runtime.step()
@@ -758,10 +667,10 @@ def test_template_point_and_value_changes_are_copied_committed_not_pending() -> 
 
 
 def test_template_problem_test_and_run_ledger_refusal() -> None:
-    outer = _problem(2)
+    outer = branch_sphere_problem(2)
     derived = outer.derive()
-    unrelated = _problem(2, func=outer.func)
-    inner = _template(1, 1)
+    unrelated = branch_sphere_problem(2, func=outer.func)
+    inner = branch_template(1, 1)
     external: dict[str, Any] = {}
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -781,7 +690,9 @@ def test_template_problem_test_and_run_ledger_refusal() -> None:
                 except ConfigurationError as error:
                     external[name] = str(error)
 
-    runtime, _, _, _ = _run(action, outer, attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, outer, attrs={"inner": inner}, generations=1
+    )
     try:
         runtime.step()
         runtime.step()
@@ -793,7 +704,7 @@ def test_template_problem_test_and_run_ledger_refusal() -> None:
 
 
 def test_template_component_checked_against_branch_problem_at_creation() -> None:
-    class VectorStrategy(Strategy):
+    class VectorStrategy(ScriptedStrategy):
         _representation_requirement = RepresentationSpec(kind="vector")
 
     inner = Optimizer(
@@ -801,7 +712,7 @@ def test_template_component_checked_against_branch_problem_at_creation() -> None
         initializer=RandomInitializer(1, 1),
         termination=max_gen(1),
     )
-    permutation = _problem(2, space=PermutationSpace(2), func=lambda x: x)
+    permutation = branch_sphere_problem(2, space=PermutationSpace(2), func=lambda x: x)
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
@@ -812,7 +723,9 @@ def test_template_component_checked_against_branch_problem_at_creation() -> None
                 evaluator=SerialEvaluator(),
             )
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     try:
         runtime.step()
         with pytest.raises(ConfigurationError, match="representation") as info:
@@ -826,7 +739,7 @@ def test_template_component_checked_against_branch_problem_at_creation() -> None
 
 def test_template_advanced_as_child_is_refused() -> None:
     child = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(2),
     )
@@ -839,13 +752,15 @@ def test_template_advanced_as_child_is_refused() -> None:
                 strategy.solve(
                     strategy.child,
                     key="copy",
-                    problem=_inner_problem(),
+                    problem=shifted_maximise_sphere_problem(),
                     evaluator=SerialEvaluator(),
                 )
             except ConfigurationError as error:
                 external["error"] = str(error)
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"child": child}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"child": child}, generations=1
+    )
     try:
         runtime.step()
         runtime.step()
@@ -856,20 +771,22 @@ def test_template_advanced_as_child_is_refused() -> None:
 
 
 def test_branch_outside_role_and_in_callback_is_refused() -> None:
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
     caller = Caller(lambda strategy, progress: None)
     caller.inner = inner
     root = Optimizer(
         strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(1)
     )
-    runtime = _runtime_configured(root, _problem(2), SerialEvaluator(), seed=4)
+    runtime = _runtime_configured(
+        root, branch_sphere_problem(2), SerialEvaluator(), seed=4
+    )
     external: dict[str, Any] = {}
     try:
         with pytest.raises(ConfigurationError, match="initialize, propose") as info:
             caller.branch(
                 inner,
                 key="x",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
         assert "strategy" in str(info.value)
@@ -879,7 +796,7 @@ def test_branch_outside_role_and_in_callback_is_refused() -> None:
                 caller.branch(
                     inner,
                     key="x",
-                    problem=_inner_problem(),
+                    problem=shifted_maximise_sphere_problem(),
                     evaluator=SerialEvaluator(),
                 )
             except ConfigurationError as error:
@@ -905,9 +822,9 @@ def test_function_exception_retries_streams_and_keeps_counts() -> None:
                 raise failure
             return np.array([-float(np.sum(np.asarray(x, dtype=float) ** 2))])
 
-        given = _problem(2, direction=1.0, func=score)
+        given = branch_sphere_problem(2, direction=1.0, func=score)
         results: list[Any] = []
-        inner = _template(1, 2)
+        inner = branch_template(1, 2)
 
         def action(strategy: Caller, progress: Any) -> None:
             if progress.step == 1:
@@ -920,8 +837,8 @@ def test_function_exception_retries_streams_and_keeps_counts() -> None:
                     )
                 )
 
-        runtime, _, _, _ = _run(
-            action, _problem(2), attrs={"inner": inner}, generations=1
+        runtime, _, _, _ = run_branch_template(
+            action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
         )
         raised: Any = None
         try:
@@ -973,7 +890,7 @@ def test_exception_of_a_received_row_propagates_and_the_step_is_retried(
                 raise failure
             return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
 
-        given = _problem(2, func=score)
+        given = branch_sphere_problem(2, func=score)
         found: list[tuple[Any, ...]] = []
 
         def action(strategy: Caller, progress: Any) -> None:
@@ -995,8 +912,11 @@ def test_exception_of_a_received_row_propagates_and_the_step_is_retried(
                 )
             )
 
-        runtime, _, _, _ = _run(
-            action, _problem(2), attrs={"inner": _template(1, 3)}, generations=1
+        runtime, _, _, _ = run_branch_template(
+            action,
+            branch_sphere_problem(2),
+            attrs={"inner": branch_template(1, 3)},
+            generations=1,
         )
         try:
             runtime.step()
@@ -1023,8 +943,8 @@ def test_parent_catching_a_branch_failure_still_fails_the_step() -> None:
     def score(x: Any) -> np.ndarray:
         raise failure
 
-    given = _problem(2, direction=1.0, func=score)
-    inner = _template(1, 1)
+    given = branch_sphere_problem(2, direction=1.0, func=score)
+    inner = branch_template(1, 1)
     caught: list[Any] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -1039,7 +959,9 @@ def test_parent_catching_a_branch_failure_still_fails_the_step() -> None:
             except BaseException as error:
                 caught.append(error)
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     try:
         runtime.step()
         with pytest.raises(RuntimeError, match="branch failed") as info:
@@ -1051,9 +973,9 @@ def test_parent_catching_a_branch_failure_still_fails_the_step() -> None:
 
 
 def test_shared_problem_count_spans_steps_and_hard_budget() -> None:
-    problem = _inner_problem().derive()
+    problem = shifted_maximise_sphere_problem().derive()
     results: list[Any] = []
-    inner = _template(1, 2)
+    inner = branch_template(1, 2)
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step in (1, 2):
@@ -1066,17 +988,19 @@ def test_shared_problem_count_spans_steps_and_hard_budget() -> None:
                 )
             )
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=2)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=2
+    )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert len(results) == 2
         assert results[1].fe > results[0].fe
         assert results[1].fe == 8
     finally:
         runtime.close()
 
-    budgeted = _inner_problem().derive(hard_max_fe=6)
-    bounded = _template(1, 2)
+    budgeted = shifted_maximise_sphere_problem().derive(hard_max_fe=6)
+    bounded = branch_template(1, 2)
     results2: list[Any] = []
 
     def action2(strategy: Caller, progress: Any) -> None:
@@ -1090,11 +1014,11 @@ def test_shared_problem_count_spans_steps_and_hard_budget() -> None:
                 )
             )
 
-    runtime2, _, _, _ = _run(
-        action2, _problem(2), attrs={"inner": bounded}, generations=2
+    runtime2, _, _, _ = run_branch_template(
+        action2, branch_sphere_problem(2), attrs={"inner": bounded}, generations=2
     )
     try:
-        _drive(runtime2)
+        drive_to_finish(runtime2)
         assert results2[0].fe == 4
         assert results2[1].fe == 6
         assert results2[1].finish_reason == "hard_max_fe"
@@ -1106,7 +1030,7 @@ def test_problem_exception_counts_are_kept_before_retry_of_same_step() -> None:
     failing = RuntimeError("boom")
     state: dict[str, Any] = {"failed": False}
     results: list[Any] = []
-    inner = _template(1, 2)
+    inner = branch_template(1, 2)
 
     def score(x: Any) -> np.ndarray:
         if not state["failed"] and state.get("calls", 0) >= 1:
@@ -1115,7 +1039,7 @@ def test_problem_exception_counts_are_kept_before_retry_of_same_step() -> None:
         state["calls"] = state.get("calls", 0) + 1
         return np.array([-float(np.sum(np.asarray(x, dtype=float) ** 2))])
 
-    failing_problem = _problem(2, direction=1.0, func=score)
+    failing_problem = branch_sphere_problem(2, direction=1.0, func=score)
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
@@ -1128,7 +1052,9 @@ def test_problem_exception_counts_are_kept_before_retry_of_same_step() -> None:
                 )
             )
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     try:
         runtime.step()
         with pytest.raises(RuntimeError, match="boom"):
@@ -1141,7 +1067,7 @@ def test_problem_exception_counts_are_kept_before_retry_of_same_step() -> None:
 
 
 def test_branch_events_carry_template_position_and_wait_for_root_publication() -> None:
-    inner = _template(1, 2)
+    inner = branch_template(1, 2)
     events: list[Any] = []
     during_role: list[Any] = []
     template_position: list[Position] = []
@@ -1153,12 +1079,14 @@ def test_branch_events_carry_template_position_and_wait_for_root_publication() -
             strategy.solve(
                 strategy.inner,
                 key="events",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
             during_role.extend(events[baseline:])
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     runtime.callbacks.register(PostEvaluationEvent, events.append)
     runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
     runtime.callbacks.register(PostAskEvent, events.append)
@@ -1188,7 +1116,7 @@ def test_branch_events_carry_template_position_and_wait_for_root_publication() -
 
 def test_nested_branch_and_branch_inside_branch() -> None:
     nested_results: list[Any] = []
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
 
     class Nesting(OptimizationStrategy):
         requires_surrogate = False
@@ -1228,16 +1156,16 @@ def test_nested_branch_and_branch_inside_branch() -> None:
                 strategy.solve(
                     strategy.outer,
                     key="outer",
-                    problem=_inner_problem(),
+                    problem=shifted_maximise_sphere_problem(),
                     evaluator=SerialEvaluator(),
                 )
             )
 
-    runtime, _, _, _ = _run(
-        action, _problem(2), attrs={"outer": outer_template}, generations=1
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"outer": outer_template}, generations=1
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert len(outer_results) == 1
         assert outer_results[0].problem.n_obj == 1
         assert len(nested_results) == 1
@@ -1253,7 +1181,7 @@ def test_a_failed_step_closes_a_branch_created_inside_a_branch() -> None:
         run = strategy.branch(
             strategy.inner,
             key="nested",
-            problem=_inner_problem(),
+            problem=shifted_maximise_sphere_problem(),
             evaluator=SerialEvaluator(),
         )
         run.step_once()
@@ -1261,7 +1189,7 @@ def test_a_failed_step_closes_a_branch_created_inside_a_branch() -> None:
         raise RuntimeError("stop")
 
     nesting = Caller(nest)
-    nesting.inner = _template(3, 1)
+    nesting.inner = branch_template(3, 1)
     outer = Optimizer(
         strategy=nesting, initializer=RandomInitializer(1, 1), termination=max_gen(2)
     )
@@ -1270,14 +1198,16 @@ def test_a_failed_step_closes_a_branch_created_inside_a_branch() -> None:
         strategy.solve(
             strategy.outer,
             key="outer",
-            problem=_inner_problem(),
+            problem=shifted_maximise_sphere_problem(),
             evaluator=SerialEvaluator(),
         )
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"outer": outer})
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"outer": outer}
+    )
     try:
         with pytest.raises(RuntimeError, match="stop"):
-            _drive(runtime)
+            drive_to_finish(runtime)
         assert held
         with pytest.raises(ConfigurationError, match="step that created"):
             held[0].observation
@@ -1289,8 +1219,8 @@ def test_failed_step_after_a_branch_retries_to_the_uninterrupted_result() -> Non
     def run(fail: bool) -> tuple[Any, ...]:
         state = {"armed": fail}
         results: list[Any] = []
-        inner = _template(1, 2)
-        given = _inner_problem()
+        inner = branch_template(1, 2)
+        given = shifted_maximise_sphere_problem()
 
         def action(strategy: Caller, progress: Any) -> None:
             if progress.step == 1:
@@ -1305,9 +1235,9 @@ def test_failed_step_after_a_branch_retries_to_the_uninterrupted_result() -> Non
                     raise RuntimeError("failed after the branch")
                 results.append(result)
 
-        runtime, _, _, _ = _run(
+        runtime, _, _, _ = run_branch_template(
             action,
-            _problem(2),
+            branch_sphere_problem(2),
             attrs={"inner": inner},
             generations=1,
             seed=9,
@@ -1353,7 +1283,7 @@ def test_template_transition_and_max_fe_without_problem_is_legal() -> None:
             self.contexts.append(tctx)
 
     child = Optimizer(
-        strategy=Strategy(n=2),
+        strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=max_fe(5),
     )
@@ -1362,13 +1292,17 @@ def test_template_transition_and_max_fe_without_problem_is_legal() -> None:
     root = Optimizer(
         strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(2)
     )
-    runtime = _runtime_configured(root, _problem(2), SerialEvaluator(), seed=13)
+    runtime = _runtime_configured(
+        root, branch_sphere_problem(2), SerialEvaluator(), seed=13
+    )
     look = Look()
     try:
         runtime.step()
         child_strategy_position = runtime.tree.position_of(child.strategy)
         runtime.request(
-            ReplaceComponent(child_strategy_position, Strategy(n=1), transition=look)
+            ReplaceComponent(
+                child_strategy_position, ScriptedStrategy(n=1), transition=look
+            )
         )
         runtime.step()
         assert look.contexts
@@ -1381,7 +1315,7 @@ def test_non_optimization_template_is_refused_with_position() -> None:
     class Slot(Component):
         pass
 
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
     slot = Slot()
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -1389,12 +1323,15 @@ def test_non_optimization_template_is_refused_with_position() -> None:
             strategy.solve(
                 strategy.slot,
                 key="bad",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
 
-    runtime, _, _, _ = _run(
-        action, _problem(2), attrs={"slot": slot, "inner": inner}, generations=1
+    runtime, _, _, _ = run_branch_template(
+        action,
+        branch_sphere_problem(2),
+        attrs={"slot": slot, "inner": inner},
+        generations=1,
     )
     try:
         runtime.step()
@@ -1419,7 +1356,7 @@ class _ChildCaller(OptimizationStrategy):
             self.inner,
             key="acq",
             common="pair",
-            problem=_inner_problem(),
+            problem=shifted_maximise_sphere_problem(),
             evaluator=SerialEvaluator(),
         )
         self.results.append(
@@ -1437,12 +1374,12 @@ def test_child_step_and_caller_position_enter_the_branch_stream_seed() -> None:
     results_left: list[Any] = []
     results_right: list[Any] = []
     left = Optimizer(
-        strategy=_ChildCaller(_template(1, 2), results_left),
+        strategy=_ChildCaller(branch_template(1, 2), results_left),
         initializer=None,
         termination=max_gen(10),
     )
     right = Optimizer(
-        strategy=_ChildCaller(_template(1, 2), results_right),
+        strategy=_ChildCaller(branch_template(1, 2), results_right),
         initializer=None,
         termination=max_gen(10),
     )
@@ -1454,8 +1391,11 @@ def test_child_step_and_caller_position_enter_the_branch_stream_seed() -> None:
             for _ in range(2):
                 strategy.right.step_once()
 
-    runtime, _, _, _ = _run(
-        action, _problem(2), attrs={"left": left, "right": right}, generations=1
+    runtime, _, _, _ = run_branch_template(
+        action,
+        branch_sphere_problem(2),
+        attrs={"left": left, "right": right},
+        generations=1,
     )
     try:
         runtime.step()
@@ -1465,7 +1405,7 @@ def test_child_step_and_caller_position_enter_the_branch_stream_seed() -> None:
 
         per_step: list[Any] = []
         child = Optimizer(
-            strategy=_ChildCaller(_template(1, 2), per_step),
+            strategy=_ChildCaller(branch_template(1, 2), per_step),
             initializer=None,
             termination=max_gen(10),
         )
@@ -1475,9 +1415,9 @@ def test_child_step_and_caller_position_enter_the_branch_stream_seed() -> None:
                 for _ in range(3):
                     strategy.child.step_once()
 
-        runtime2, _, _, _ = _run(
+        runtime2, _, _, _ = run_branch_template(
             action_steps,
-            _problem(2),
+            branch_sphere_problem(2),
             attrs={"child": child},
             generations=1,
         )
@@ -1493,9 +1433,9 @@ def test_child_step_and_caller_position_enter_the_branch_stream_seed() -> None:
 
 
 def test_nested_template_optimizer_keeps_its_own_problem() -> None:
-    child_problem = _problem(3, direction=1.0, lb=[0.0] * 3, ub=[1.0] * 3)
+    child_problem = branch_sphere_problem(3, direction=1.0, lb=[0.0] * 3, ub=[1.0] * 3)
     inner = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(1),
         problem=child_problem,
@@ -1533,14 +1473,16 @@ def test_nested_template_optimizer_keeps_its_own_problem() -> None:
                 strategy.solve(
                     strategy.outer,
                     key="outer",
-                    problem=_inner_problem(),
+                    problem=shifted_maximise_sphere_problem(),
                     evaluator=SerialEvaluator(),
                 )
             )
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"outer": outer}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"outer": outer}, generations=1
+    )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert results
         assert len(seen) == 1
         assert isinstance(seen[0], ProblemView)
@@ -1551,7 +1493,9 @@ def test_nested_template_optimizer_keeps_its_own_problem() -> None:
 
 
 def test_many_short_branches_are_released_and_flat() -> None:
-    inner = Optimizer(strategy=Strategy(n=1), initializer=None, termination=max_gen(0))
+    inner = Optimizer(
+        strategy=ScriptedStrategy(n=1), initializer=None, termination=max_gen(0)
+    )
     weak_refs: list[Any] = []
     branch_visits: list[int] = []
     key_visits: list[int] = []
@@ -1570,7 +1514,7 @@ def test_many_short_branches_are_released_and_flat() -> None:
                     run = strategy.branch(
                         strategy.inner,
                         key=batch * 100 + offset,
-                        problem=_inner_problem(),
+                        problem=shifted_maximise_sphere_problem(),
                         evaluator=SerialEvaluator(),
                     )
                     weak_refs.append(weakref.ref(run))
@@ -1578,7 +1522,9 @@ def test_many_short_branches_are_released_and_flat() -> None:
                 branch_visits.append(branches.reads - before_branches)
                 key_visits.append(keys.reads - before_keys)
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     try:
         runtime.step()
         runtime.step()
@@ -1601,9 +1547,9 @@ def test_nested_optimization_with_run_problem_is_refused_before_evaluation() -> 
         calls["p"] += 1
         return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
 
-    run_problem = _problem(2, func=score, hard_max_fe=4)
+    run_problem = branch_sphere_problem(2, func=score, hard_max_fe=4)
     child = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(2),
         problem=run_problem,
@@ -1621,11 +1567,11 @@ def test_nested_optimization_with_run_problem_is_refused_before_evaluation() -> 
             strategy.solve(
                 strategy.inner,
                 key="nested",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, run_problem, attrs={"inner": template}, generations=1
     )
     try:
@@ -1649,8 +1595,8 @@ def test_solve_with_explicit_termination_none_is_refused_before_evaluation() -> 
         raise RuntimeError("first evaluation sentinel")
 
     inner = Optimizer(
-        _problem(2, func=score),
-        strategy=Strategy(n=2),
+        branch_sphere_problem(2, func=score),
+        strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=None,
     )
@@ -1663,7 +1609,9 @@ def test_solve_with_explicit_termination_none_is_refused_before_evaluation() -> 
             except ConfigurationError as error:
                 errors.append(error)
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     try:
         runtime.step()
         runtime.step()
@@ -1685,8 +1633,8 @@ def test_branch_with_explicit_termination_none_can_be_stepped_by_caller() -> Non
         return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
 
     inner = Optimizer(
-        _problem(2, func=score),
-        strategy=Strategy(n=1),
+        branch_sphere_problem(2, func=score),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(2, 2),
         termination=None,
     )
@@ -1699,7 +1647,9 @@ def test_branch_with_explicit_termination_none_can_be_stepped_by_caller() -> Non
             seen["fe"] = copy.observation.fe
             seen["finish"] = copy.observation.finish_reason
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     try:
         runtime.step()
         runtime.step()
@@ -1723,8 +1673,8 @@ def test_solve_allows_a_component_that_stops_itself_without_termination() -> Non
             return True
 
     inner = SelfStopping(
-        _problem(2, func=score),
-        strategy=Strategy(n=1),
+        branch_sphere_problem(2, func=score),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(2, 2),
         termination=None,
     )
@@ -1734,9 +1684,11 @@ def test_solve_allows_a_component_that_stops_itself_without_termination() -> Non
         if progress.step == 1:
             results.append(strategy.solve(strategy.inner, key="self-stop"))
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert len(results) == 1
         assert results[0].finish_reason == "termination"
         assert calls["n"] > 0
@@ -1774,11 +1726,11 @@ def test_solve_allows_a_strategy_less_component_without_termination() -> None:
         if progress.step == 1:
             results.append(strategy.solve(strategy.inner, key="holder"))
 
-    runtime, _, _, _ = _run(
-        action, _problem(2), attrs={"inner": Holder()}, generations=1
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": Holder()}, generations=1
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert len(results) == 1
         assert results[0].finish_reason == "empty_proposal"
     finally:
@@ -1792,14 +1744,14 @@ def test_run_child_after_branch_counting_same_problem_refused_before_eval() -> N
         calls["q"] += 1
         return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
 
-    problem = _problem(2, func=score, hard_max_fe=6)
+    problem = branch_sphere_problem(2, func=score, hard_max_fe=6)
     child = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_fe(100),
         problem=problem,
     )
-    inner = _template(2, 2)
+    inner = branch_template(2, 2)
     seen: dict[str, Any] = {}
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -1815,9 +1767,9 @@ def test_run_child_after_branch_counting_same_problem_refused_before_eval() -> N
             seen["before_child"] = calls["q"]
             strategy.child.step_once()
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action,
-        _problem(2),
+        branch_sphere_problem(2),
         attrs={"child": child, "inner": inner},
         generations=2,
     )
@@ -1841,14 +1793,14 @@ def test_branch_after_run_child_counting_same_problem_refused_before_eval() -> N
         calls["q"] += 1
         return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
 
-    problem = _problem(2, func=score, hard_max_fe=6)
+    problem = branch_sphere_problem(2, func=score, hard_max_fe=6)
     child = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_fe(100),
         problem=problem,
     )
-    inner = _template(2, 2)
+    inner = branch_template(2, 2)
     seen: dict[str, Any] = {}
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -1862,9 +1814,9 @@ def test_branch_after_run_child_counting_same_problem_refused_before_eval() -> N
                 evaluator=SerialEvaluator(),
             )
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action,
-        _problem(2),
+        branch_sphere_problem(2),
         attrs={"child": child, "inner": inner},
         generations=1,
     )
@@ -1882,9 +1834,9 @@ def test_branch_after_run_child_counting_same_problem_refused_before_eval() -> N
 def test_nested_child_sharing_branch_problem_and_max_fe_is_refused_at_creation() -> (
     None
 ):
-    problem = _inner_problem()
+    problem = shifted_maximise_sphere_problem()
     child = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_fe(5),
         problem=problem,
@@ -1904,8 +1856,8 @@ def test_nested_child_sharing_branch_problem_and_max_fe_is_refused_at_creation()
                 evaluator=SerialEvaluator(),
             )
 
-    runtime, _, _, _ = _run(
-        action, _problem(2), attrs={"inner": template}, generations=1
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": template}, generations=1
     )
     try:
         runtime.step()
@@ -1919,7 +1871,7 @@ def test_nested_child_sharing_branch_problem_and_max_fe_is_refused_at_creation()
 
 
 def test_nested_own_problem_count_is_kept_after_failed_outer_step() -> None:
-    outer_given = _inner_problem()
+    outer_given = shifted_maximise_sphere_problem()
 
     class Nested(OptimizationStrategy):
         requires_surrogate = False
@@ -1940,9 +1892,9 @@ def test_nested_own_problem_count_is_kept_after_failed_outer_step() -> None:
             pass
 
     def run(fail: bool) -> tuple[dict[str, Any], Any, Any, list[str]]:
-        nested_problem = _problem(2, hard_max_fe=4)
+        nested_problem = branch_sphere_problem(2, hard_max_fe=4)
         child = Optimizer(
-            strategy=Strategy(n=1),
+            strategy=ScriptedStrategy(n=1),
             initializer=RandomInitializer(1, 1),
             termination=max_gen(2),
             problem=nested_problem,
@@ -1981,8 +1933,12 @@ def test_nested_own_problem_count_is_kept_after_failed_outer_step() -> None:
                 second.step,
             )
 
-        runtime, _, _, _ = _run(
-            action, _problem(2), attrs={"tmpl": template}, generations=2, seed=8
+        runtime, _, _, _ = run_branch_template(
+            action,
+            branch_sphere_problem(2),
+            attrs={"tmpl": template},
+            generations=2,
+            seed=8,
         )
         failures: list[str] = []
         try:
@@ -2020,7 +1976,7 @@ def test_nested_own_problem_count_is_kept_after_failed_outer_step() -> None:
 
 
 def test_pending_write_in_branch_copy_names_copy_and_no_pending_change() -> None:
-    class PendingStrategy(Strategy):
+    class PendingStrategy(ScriptedStrategy):
         def __init__(self, n: int = 1) -> None:
             super().__init__(n=n)
             self.shift = 0.0
@@ -2049,11 +2005,13 @@ def test_pending_write_in_branch_copy_names_copy_and_no_pending_change() -> None
             strategy.solve(
                 strategy.inner,
                 key="pending",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     try:
         runtime.step()
         with pytest.raises(ConfigurationError) as info:
@@ -2079,7 +2037,7 @@ def test_set_params_on_branch_copy_outside_its_role_names_copy() -> None:
             copied = strategy.branch(
                 strategy.inner,
                 key="params",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
             try:
@@ -2087,7 +2045,9 @@ def test_set_params_on_branch_copy_outside_its_role_names_copy() -> None:
             except ConfigurationError as error:
                 errors.append(error)
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     try:
         runtime.step()
         runtime.step()
@@ -2101,7 +2061,7 @@ def test_set_params_on_branch_copy_outside_its_role_names_copy() -> None:
 
 
 def test_strategy_adapting_an_own_attribute_matches_standalone_after_retry() -> None:
-    class Adaptive(Strategy):
+    class Adaptive(ScriptedStrategy):
         def __init__(self, n: int = 1) -> None:
             super().__init__(n=n)
             self.shift = 0.0
@@ -2130,7 +2090,7 @@ def test_strategy_adapting_an_own_attribute_matches_standalone_after_retry() -> 
             termination=max_gen(3),
         )
 
-    given = _inner_problem()
+    given = shifted_maximise_sphere_problem()
     standalone_template = build()
     runtime = _runtime_configured(standalone_template, given, SerialEvaluator(), seed=1)
     try:
@@ -2183,8 +2143,12 @@ def test_strategy_adapting_an_own_attribute_matches_standalone_after_retry() -> 
                 state["fail"] = False
                 raise RuntimeError("outer failed after branch")
 
-        runtime, _, _, _ = _run(
-            action, _problem(2), attrs={"tmpl": template}, generations=1, seed=1
+        runtime, _, _, _ = run_branch_template(
+            action,
+            branch_sphere_problem(2),
+            attrs={"tmpl": template},
+            generations=1,
+            seed=1,
         )
         failures: list[str] = []
         try:
@@ -2245,7 +2209,7 @@ def test_set_params_inside_a_copy_role_matches_standalone() -> None:
             termination=max_gen(3),
         )
 
-    given = _inner_problem()
+    given = shifted_maximise_sphere_problem()
     standalone_template = build()
     runtime = _runtime_configured(standalone_template, given, SerialEvaluator(), seed=1)
     try:
@@ -2270,8 +2234,8 @@ def test_set_params_inside_a_copy_role_matches_standalone() -> None:
                 pass
             seen.append(list(copied.strategy.seen))
 
-    runtime, _, _, _ = _run(
-        action, _problem(2), attrs={"tmpl": template}, generations=1
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"tmpl": template}, generations=1
     )
     try:
         runtime.step()
@@ -2284,7 +2248,7 @@ def test_set_params_inside_a_copy_role_matches_standalone() -> None:
 def test_template_problem_dependent_checks_run_once_at_branch_creation() -> None:
     calls: list[Any] = []
 
-    class Counting(Strategy):
+    class Counting(ScriptedStrategy):
         def check_problem(self, problem: Any, population_size: Any) -> Any:
             calls.append(problem)
             return ()
@@ -2301,12 +2265,14 @@ def test_template_problem_dependent_checks_run_once_at_branch_creation() -> None
             strategy.solve(
                 strategy.inner,
                 key="once",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
             calls.append("after")
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     try:
         runtime.step()
         runtime.step()
@@ -2322,7 +2288,7 @@ def test_non_problem_argument_is_refused_with_position_before_copy(
 ) -> None:
     copied = {"value": False}
 
-    class NoCopy(Strategy):
+    class NoCopy(ScriptedStrategy):
         def __deepcopy__(self, memo: dict[int, Any]) -> Any:
             copied["value"] = True
             raise AssertionError("template copied")
@@ -2346,7 +2312,9 @@ def test_non_problem_argument_is_refused_with_position_before_copy(
             except ValidationError as error:
                 errors.append(error)
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     try:
         runtime.step()
         runtime.step()
@@ -2378,7 +2346,7 @@ def test_non_problem_argument_is_refused_with_position_before_copy(
 def test_branch_name_argument_of_wrong_type_is_refused_with_position(
     argument: str, value: Any
 ) -> None:
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
     errors: list[ValidationError] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -2388,13 +2356,15 @@ def test_branch_name_argument_of_wrong_type_is_refused_with_position(
                     strategy.inner,
                     key="k" if argument == "common" else value,
                     common=value if argument == "common" else None,
-                    problem=_inner_problem(),
+                    problem=shifted_maximise_sphere_problem(),
                     evaluator=SerialEvaluator(),
                 )
             except ValidationError as error:
                 errors.append(error)
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     try:
         runtime.step()
         runtime.step()
@@ -2408,7 +2378,7 @@ def test_branch_name_argument_of_wrong_type_is_refused_with_position(
 
 @pytest.mark.parametrize("argument", ["key", "common"])
 def test_branch_name_argument_lone_surrogate_is_refused(argument: str) -> None:
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
     errors: list[ConfigurationError] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -2418,13 +2388,15 @@ def test_branch_name_argument_lone_surrogate_is_refused(argument: str) -> None:
                     strategy.inner,
                     key="k" if argument == "common" else "\ud800",
                     common="\ud800" if argument == "common" else None,
-                    problem=_inner_problem(),
+                    problem=shifted_maximise_sphere_problem(),
                     evaluator=SerialEvaluator(),
                 )
             except ConfigurationError as error:
                 errors.append(error)
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     try:
         runtime.step()
         runtime.step()
@@ -2486,7 +2458,7 @@ def test_islands_with_migration_as_template_matches_standalone_after_retry() -> 
     def build(base: Problem) -> Islands:
         islands = []
         for index in range(2):
-            strategy = Strategy(n=2)
+            strategy = ScriptedStrategy(n=2)
             strategy.seed = 31 + index
             strategy.generator.seed = 41 + index
             islands.append(
@@ -2524,7 +2496,7 @@ def test_islands_with_migration_as_template_matches_standalone_after_retry() -> 
             )
         return tuple(observations), tuple(root.migration_events)
 
-    given = _inner_problem()
+    given = shifted_maximise_sphere_problem()
     standalone = build(given)
     runtime = _runtime_configured(standalone, given, SerialEvaluator(), seed=7)
     try:
@@ -2555,8 +2527,12 @@ def test_islands_with_migration_as_template_matches_standalone_after_retry() -> 
                 state["fail"] = False
                 raise RuntimeError("outer failed")
 
-        runtime, _, _, _ = _run(
-            action, _problem(2), attrs={"tmpl": template}, generations=1, seed=7
+        runtime, _, _, _ = run_branch_template(
+            action,
+            branch_sphere_problem(2),
+            attrs={"tmpl": template},
+            generations=1,
+            seed=7,
         )
         failures: list[str] = []
         try:
@@ -2592,14 +2568,14 @@ def test_islands_with_migration_as_template_matches_standalone_after_retry() -> 
 
 
 def test_a_branch_takes_the_candidates_its_caller_hands_over() -> None:
-    inner = _template(2, 2)
+    inner = branch_template(2, 2)
     found: list[Any] = []
 
     def action(strategy: Caller, progress: Any) -> None:
         run = strategy.branch(
             strategy.inner,
             key="seeded",
-            problem=_inner_problem(),
+            problem=shifted_maximise_sphere_problem(),
             evaluator=SerialEvaluator(),
         )
         run.step_once()
@@ -2607,9 +2583,11 @@ def test_a_branch_takes_the_candidates_its_caller_hands_over() -> None:
         run.step_once()
         found.append((run.observation.fe, run.observation.archive.get_array("x")))
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=2)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=2
+    )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
     finally:
         runtime.close()
     assert found

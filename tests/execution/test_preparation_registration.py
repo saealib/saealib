@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from test_individual_based_runtime import _ib, _problem
-from test_preparation_diagnostics import _root
+from _support.problems import optional_constraint_sphere_problem
+from _support.strategy_builders import diagnostics_root, individual_strategy
 
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.evaluators import SerialEvaluator
@@ -31,8 +31,8 @@ def test_registered_check_receives_part(monkeypatch) -> None:
         return (diagnostic,)
 
     monkeypatch.setattr(_checks, "_CHECKS", (check,))
-    problem = _problem()
-    root = _root(_ib(problem))
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(individual_strategy(problem))
 
     tree, diagnostics = preparation_diagnostics(root, problem)
 
@@ -59,8 +59,8 @@ def test_registered_problem_check_receives_part_and_problem(monkeypatch) -> None
         return (diagnostic,)
 
     monkeypatch.setattr(_checks, "_PROBLEM_CHECKS", (check,))
-    problem = _problem()
-    root = _root(_ib(problem))
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(individual_strategy(problem))
 
     tree, diagnostics = preparation_diagnostics(root, problem)
 
@@ -88,8 +88,8 @@ def test_validate_entry_passes_evaluator_to_evaluator_check(monkeypatch) -> None
         return (diagnostic,)
 
     monkeypatch.setattr(_components, "_evaluator_diagnostics", check)
-    problem = _problem()
-    root = _root(_ib(problem))
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(individual_strategy(problem))
     evaluator = SerialEvaluator()
 
     issues = validate_preparation(root, problem, evaluator=evaluator)

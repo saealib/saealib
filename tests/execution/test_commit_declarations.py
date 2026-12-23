@@ -7,11 +7,18 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.component_fixtures import (
+    ChildContainerComponent,
+    ColumnSource,
+    DeclaringActionComponent,
+    NamedChildComponent,
+    NamedScoreColumns,
+    ScoreColumns,
+)
+from _support.driven_runtimes import ScriptedOptimizer, commit_runtime
 from _support.narrowing import require
-from test_commit import Node, ScriptedOptimizer, _make, _problem
-from test_commit_rejection import Declares
-from test_commit_structure import Box, Leaf
-from test_driver import ColumnSource, ScoreColumns
+from _support.problems import five_bounded_sphere_problem
+from _support.strategy_nodes import ScaledStrategy
 
 from saealib.component.parameters import runtime_parameters
 from saealib.evaluators import SerialEvaluator
@@ -20,16 +27,6 @@ from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driving import StepStatus
 from saealib.population import PopulationAttribute
 from saealib.problem import InequalityConstraint
-
-
-class Score(ScoreColumns):
-    """Declare one float column."""
-
-    def __init__(self, name: str = "score") -> None:
-        self.name = name
-
-    def get_required_attrs(self, problem: Any) -> list[Any]:
-        return [PopulationAttribute(self.name, np.float64, (), default=0.0)]
 
 
 class TwoScores(ScoreColumns):
@@ -46,7 +43,7 @@ class ReadsName(ScoreColumns):
     """Declare a column named after its child."""
 
     def __init__(self) -> None:
-        self.child = Leaf("childcol")
+        self.child = NamedChildComponent("childcol")
 
     def get_required_attrs(self, problem: Any) -> list[Any]:
         return [PopulationAttribute(self.child.name, np.float64, (), default=0.0)]
@@ -69,10 +66,14 @@ class ReadsProblem(ScoreColumns):
 
 
 def test_a_parent_declaration_reads_its_new_child() -> None:
-    box = Box(second=ReadsName())
-    runtime = _make(first=box)
+    box = ChildContainerComponent(second=ReadsName())
+    runtime = commit_runtime(first=box)
     try:
-        runtime.request(ReplaceComponent("strategy.first.second.child", Leaf("newcol")))
+        runtime.request(
+            ReplaceComponent(
+                "strategy.first.second.child", NamedChildComponent("newcol")
+            )
+        )
         assert runtime.step() is StepStatus.ADVANCED
         assert "newcol" in runtime.optimization.published.population.schema
     finally:
@@ -80,11 +81,16 @@ def test_a_parent_declaration_reads_its_new_child() -> None:
 
 
 def test_one_of_two_declarers_leaving_keeps_the_column() -> None:
-    box = Box(second=Score("shared"), parts=(Score("shared"), Leaf("other")))
-    runtime = _make(first=box)
+    box = ChildContainerComponent(
+        second=NamedScoreColumns("shared"),
+        parts=(NamedScoreColumns("shared"), NamedChildComponent("other")),
+    )
+    runtime = commit_runtime(first=box)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        runtime.request(ReplaceComponent("strategy.first.parts[0]", Leaf("plain")))
+        runtime.request(
+            ReplaceComponent("strategy.first.parts[0]", NamedChildComponent("plain"))
+        )
         assert runtime.step() is StepStatus.ADVANCED
         assert "shared" in runtime.optimization.published.population.schema
     finally:
@@ -92,12 +98,14 @@ def test_one_of_two_declarers_leaving_keeps_the_column() -> None:
 
 
 def test_the_last_declarer_leaving_drops_the_column() -> None:
-    box = Box(second=Score("alone"))
-    runtime = _make(first=box)
+    box = ChildContainerComponent(second=NamedScoreColumns("alone"))
+    runtime = commit_runtime(first=box)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert "alone" in runtime.optimization.published.population.schema
-        runtime.request(ReplaceComponent("strategy.first.second", Leaf("plain")))
+        runtime.request(
+            ReplaceComponent("strategy.first.second", NamedChildComponent("plain"))
+        )
         assert runtime.step() is StepStatus.ADVANCED
         assert "alone" not in runtime.optimization.published.population.schema
         assert "alone" not in runtime.optimization.published.archive.schema
@@ -107,12 +115,14 @@ def test_the_last_declarer_leaving_drops_the_column() -> None:
 
 
 def test_a_drop_applies_only_to_the_collections_that_carry_the_column() -> None:
-    box = Box(second=Score("partial"))
-    runtime = _make(first=box)
+    box = ChildContainerComponent(second=NamedScoreColumns("partial"))
+    runtime = commit_runtime(first=box)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         runtime.optimization.published.archive.drop_columns(["partial"])
-        runtime.request(ReplaceComponent("strategy.first.second", Leaf("plain")))
+        runtime.request(
+            ReplaceComponent("strategy.first.second", NamedChildComponent("plain"))
+        )
         assert runtime.step() is StepStatus.ADVANCED
         assert "partial" not in runtime.optimization.published.population.schema
         assert "partial" not in runtime.optimization.published.archive.schema
@@ -123,11 +133,11 @@ def test_a_drop_applies_only_to_the_collections_that_carry_the_column() -> None:
 def test_an_incompatible_existing_column_is_a_rejection_at_its_declaring_position() -> (
     None
 ):
-    box = Box(second=Score("score"))
-    runtime = _make(first=box, on_rejection="stop")
+    box = ChildContainerComponent(second=NamedScoreColumns("score"))
+    runtime = commit_runtime(first=box, on_rejection="stop")
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        replacement = Score("score")
+        replacement = NamedScoreColumns("score")
         replacement.get_required_attrs = lambda problem: [
             PopulationAttribute("score", np.int64, (), default=0)
         ]
@@ -157,8 +167,8 @@ class BadNew(ScoreColumns):
 
 
 def test_an_invalid_default_in_the_second_new_column_reports_its_position() -> None:
-    box = Box()
-    runtime = _make(first=box, on_rejection="stop")
+    box = ChildContainerComponent()
+    runtime = commit_runtime(first=box, on_rejection="stop")
     bad = BadNew()
     try:
         runtime.request(ReplaceComponent("strategy.first.second", FirstNew()))
@@ -182,9 +192,11 @@ def test_a_lazy_declaration_reports_the_earlier_conflict_first_at_run_start() ->
             yield PopulationAttribute("score", np.int64, (), 0)
             raise RuntimeError("later element")
 
-    box = Box(first=Score("score"), second=Conflicting())
+    box = ChildContainerComponent(
+        first=NamedScoreColumns("score"), second=Conflicting()
+    )
     with pytest.raises(ConfigurationError, match="conflicting column"):
-        _make(first=box)
+        commit_runtime(first=box)
 
 
 def test_the_declaration_guard_refuses_problem_at_run_start_and_lifts_afterwards() -> (
@@ -192,20 +204,22 @@ def test_the_declaration_guard_refuses_problem_at_run_start_and_lifts_afterwards
 ):
     reader = ReadsProblem()
     reader.armed = True
-    box = Box(second=reader)
+    box = ChildContainerComponent(second=reader)
     with pytest.raises(ConfigurationError) as raised:
-        _make(first=box)
+        commit_runtime(first=box)
     assert raised.value.code == "declaration_reads_bound_name"
 
 
 def test_the_declaration_guard_refuses_problem_at_a_commit_point() -> None:
     reader = ReadsProblem()
-    box = Box(second=reader)
-    runtime = _make(first=box, on_rejection="stop")
+    box = ChildContainerComponent(second=reader)
+    runtime = commit_runtime(first=box, on_rejection="stop")
     try:
         assert runtime.step() is StepStatus.ADVANCED
         vars(reader)["armed"] = True
-        runtime.request(ReplaceComponent("strategy.generator", Leaf("generator")))
+        runtime.request(
+            ReplaceComponent("strategy.generator", NamedChildComponent("generator"))
+        )
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is True
@@ -218,7 +232,7 @@ def test_the_declaration_guard_refuses_problem_at_a_commit_point() -> None:
 
 
 @runtime_parameters("completion")
-class FactNode(Node):
+class FactNode(ScaledStrategy):
     """Declare the completion fact of the run."""
 
     def __init__(self, completion: str = "complete_batch") -> None:
@@ -230,13 +244,16 @@ def test_an_invalid_completion_is_refused_at_run_start_and_at_a_commit_point() -
     with pytest.raises(Exception):
         _runtime_configured(
             ScriptedOptimizer(strategy=FactNode(completion="bad")),
-            _problem(),
+            five_bounded_sphere_problem(),
             SerialEvaluator(),
             seed=11,
         )
     node = FactNode()
     runtime = _runtime_configured(
-        ScriptedOptimizer(strategy=node), _problem(), SerialEvaluator(), seed=11
+        ScriptedOptimizer(strategy=node),
+        five_bounded_sphere_problem(),
+        SerialEvaluator(),
+        seed=11,
     )
     old = runtime.optimization.completion
     try:
@@ -250,12 +267,12 @@ def test_an_invalid_completion_is_refused_at_run_start_and_at_a_commit_point() -
         runtime.close()
 
 
-class PartNode(Node):
+class PartNode(ScaledStrategy):
     """Keep a container whose length a root fact reads."""
 
     def __init__(self) -> None:
         super().__init__()
-        self.parts = (Leaf("p0"),)
+        self.parts = (NamedChildComponent("p0"),)
 
 
 def test_a_new_container_with_the_same_components_publishes_a_taller_fact() -> None:
@@ -268,7 +285,11 @@ def test_a_new_container_with_the_same_components_publishes_a_taller_fact() -> N
 
     node = PartNode()
     runtime = _runtime_configured(
-        LengthRoot(strategy=node), _problem(), SerialEvaluator(), seed=11, max_pending=4
+        LengthRoot(strategy=node),
+        five_bounded_sphere_problem(),
+        SerialEvaluator(),
+        seed=11,
+        max_pending=4,
     )
     seen: list[Any] = []
     runtime.callbacks.register(ConfigurationCommittedEvent, seen.append)
@@ -294,7 +315,7 @@ def test_a_stopiteration_from_a_declaration_propagates_unchanged() -> None:
         raise original
 
     with pytest.raises(StopIteration) as raised:
-        _make(first=Declares(fail))
+        commit_runtime(first=DeclaringActionComponent(fail))
     assert raised.value is original
 
 
@@ -308,15 +329,17 @@ def test_the_root_facts_are_stored_as_the_getters_return_them() -> None:
 
     for max_pending in (None, 2):
         runtime = _runtime_configured(
-            Root(strategy=Node(first=Box())),
-            _problem(),
+            Root(strategy=ScaledStrategy(first=ChildContainerComponent())),
+            five_bounded_sphere_problem(),
             SerialEvaluator(),
             seed=11,
             max_pending=max_pending,
         )
         try:
             assert runtime.optimization.refill is refill
-            runtime.request(ReplaceComponent("strategy.first.first", Leaf("new")))
+            runtime.request(
+                ReplaceComponent("strategy.first.first", NamedChildComponent("new"))
+            )
             assert runtime.step() is StepStatus.ADVANCED
             assert runtime.optimization.refill is refill
         finally:
@@ -330,7 +353,7 @@ class BadDefault:
         raise LookupError("column default conversion")
 
 
-class InvalidDeclarer(Declares):
+class InvalidDeclarer(DeclaringActionComponent):
     """Declare one column whose default cannot be converted."""
 
     def get_required_attrs(self, problem: Any) -> list[Any]:
@@ -342,11 +365,11 @@ def test_an_invalid_column_default_precedes_an_invalid_rejection_mode() -> None:
 
     for mode in ("continue", "bad"):
         child = InvalidDeclarer()
-        root = ScriptedOptimizer(strategy=Node(first=child))
+        root = ScriptedOptimizer(strategy=ScaledStrategy(first=child))
         with pytest.raises(LookupError, match="column default conversion"):
             _runtime_configured(
                 root,
-                _problem(),
+                five_bounded_sphere_problem(),
                 SerialEvaluator(),
                 seed=11,
                 on_rejection=mode,
@@ -374,10 +397,15 @@ def test_an_old_root_fact_is_kept_until_the_commit_point_ends() -> None:
             return Refill()
 
     runtime = _runtime_configured(
-        Root(strategy=Node(first=Box())), _problem(), SerialEvaluator(), seed=11
+        Root(strategy=ScaledStrategy(first=ChildContainerComponent())),
+        five_bounded_sphere_problem(),
+        SerialEvaluator(),
+        seed=11,
     )
     try:
-        runtime.request(ReplaceComponent("strategy.first.first", Leaf("new")))
+        runtime.request(
+            ReplaceComponent("strategy.first.first", NamedChildComponent("new"))
+        )
         assert runtime.step() is StepStatus.ADVANCED
         gc.collect()
         assert observed
@@ -402,7 +430,7 @@ def test_an_unsupported_deap_problem_is_refused_at_run_initialization() -> None:
 
     from saealib.algorithms import DeapGenerateUpdateAlgorithm
 
-    problem = _problem()
+    problem = five_bounded_sphere_problem()
     constrained = type(problem)(
         func=problem.func,
         dim=problem.dim,
@@ -417,7 +445,7 @@ def test_an_unsupported_deap_problem_is_refused_at_run_initialization() -> None:
     )
     with pytest.raises(ConfigurationError, match="unconstrained"):
         _runtime_configured(
-            ScriptedOptimizer(strategy=Node(first=DeapColumns(algorithm))),
+            ScriptedOptimizer(strategy=ScaledStrategy(first=DeapColumns(algorithm))),
             constrained,
             SerialEvaluator(),
             seed=11,
@@ -443,11 +471,13 @@ def test_a_close_from_a_declaration_iter_stops_before_the_next_element() -> None
         def get_required_attrs(self, problem: Any) -> Any:
             return Commands()
 
-    box = Box(second=Declares())
-    runtime = _make(first=box)
+    box = ChildContainerComponent(second=Declares())
+    runtime = commit_runtime(first=box)
     holder.append(runtime)
     try:
-        runtime.request(ReplaceComponent("strategy.first.first", Leaf("new")))
+        runtime.request(
+            ReplaceComponent("strategy.first.first", NamedChildComponent("new"))
+        )
         with pytest.raises(ConfigurationError) as raised:
             runtime.step()
         assert raised.value.code == "runtime_closed"
@@ -475,8 +505,8 @@ def test_a_close_from_a_column_comparison_stops_before_the_next_read() -> None:
         def get_required_attrs(self, problem: Any) -> list[Any]:
             return [PopulationAttribute("score", float, (), ClosingDefault())]
 
-    box = Box(second=First())
-    runtime = _make(first=box)
+    box = ChildContainerComponent(second=First())
+    runtime = commit_runtime(first=box)
     holder.append(runtime)
     try:
         runtime.request(ReplaceComponent("strategy.first.second", Closing()))

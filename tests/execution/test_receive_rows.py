@@ -4,20 +4,24 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Callable
-from contextlib import contextmanager
 from typing import Any, ClassVar
 
 import numpy as np
 import pytest
-from _evaluator_limits import _runtime_configured
-from test_driver import ScriptedEvaluator, Strategy
-from test_genome_ga_pso_runtime import _genome_algorithm, _permutation_problem
-from test_individual_based_runtime import _ga, _ib
+from _support.composite_optimizers import RelayOptimizer, child_optimizer_and_strategy
+from _support.driven_runtimes import open_relay_runtime
+from _support.problems import callable_sphere_problem, weighted_permutation_problem
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_builders import (
+    baseline_ga,
+    genome_algorithm,
+    individual_strategy,
+)
+from _support.strategy_nodes import ScriptedStrategy
 
 import saealib.execution._driver as driver_module
 from saealib import (
     PSO,
-    Problem,
     RandomInitializer,
     SteadyStateStrategy,
     max_gen,
@@ -44,100 +48,6 @@ from saealib.surrogate import GlobalSurrogateManager, RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
 
-def _problem(
-    dim: int = 2,
-    *,
-    hard_max_fe: int | None = None,
-    func: Callable[[Any], np.ndarray] | None = None,
-) -> Problem:
-    if func is None:
-
-        def sphere(x: Any) -> np.ndarray:
-            return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
-
-        func = sphere
-    return Problem(
-        func=func,
-        dim=dim,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[-5.0] * dim,
-        ub=[5.0] * dim,
-        hard_max_fe=hard_max_fe,
-    )
-
-
-class _Relay(Optimizer):
-    _required_children = ()
-
-    def __init__(
-        self,
-        child: Optimizer,
-        *,
-        action: Callable[[Optimizer, int], None] | None = None,
-        after_step: Callable[[int], None] | None = None,
-    ) -> None:
-        super().__init__(strategy=None, initializer=None, termination=None)
-        self.child = child
-        self.action = action
-        self.after_step = after_step
-        self.step_child = True
-
-    def initialize(self, population, archive, pareto_archive, *, progress, limit):
-        return Proposal(candidates=population.empty_like())
-
-    def propose(self, population, archive, pareto_archive, *, progress, limit):
-        if self.action is not None:
-            self.action(self.child, progress.step)
-        if self.step_child:
-            self.child.step_once()
-        if self.after_step is not None:
-            self.after_step(progress.step)
-        return Proposal(candidates=population.empty_like())
-
-    def apply_results(self, results, population, archive, pareto_archive, *, progress):
-        pass
-
-    def should_stop(self, observation: Any) -> bool:
-        return self.child.observation.finish_reason is not None
-
-
-@contextmanager
-def _open(
-    root: Optimizer,
-    problem: Problem,
-    evaluator: Any = None,
-    *,
-    seed: int = 1,
-):
-    runtime = _runtime_configured(
-        root,
-        problem,
-        ScriptedEvaluator() if evaluator is None else evaluator,
-        seed=seed,
-    )
-    try:
-        yield runtime
-    finally:
-        runtime.close()
-
-
-def _child_strategy(
-    problem: Problem,
-    *,
-    n: int = 2,
-    termination: Any = None,
-) -> tuple[Optimizer, Strategy]:
-    strategy = Strategy(n=n)
-    child = Optimizer(
-        strategy=strategy,
-        initializer=RandomInitializer(n, n),
-        termination=max_gen(5) if termination is None else termination,
-        problem=problem,
-    )
-    return child, strategy
-
-
 def _rows(collection: Any, name: str) -> list[Any]:
     return np.asarray(collection.get_array(name)[: len(collection)]).tolist()
 
@@ -150,7 +60,7 @@ def _row_values(collection: Any, row: list[float]) -> np.ndarray:
 
 
 def test_receive_evaluates_a_batch_with_the_child_problem_on_its_next_step() -> None:
-    child, _ = _child_strategy(_problem(2))
+    child, _ = child_optimizer_and_strategy(callable_sphere_problem(2))
     received = [[1.0, 2.0], [3.0, 4.0]]
 
     def action(target: Optimizer, step: int) -> None:
@@ -158,8 +68,8 @@ def test_receive_evaluates_a_batch_with_the_child_problem_on_its_next_step() -> 
             target.receive(received)
 
     evaluator = ScriptedEvaluator()
-    root = _Relay(child, action=action)
-    with _open(root, _problem(1), evaluator) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, callable_sphere_problem(1), evaluator) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         assert child.observation.fe == 2
@@ -185,15 +95,15 @@ def test_receive_evaluates_a_batch_with_the_child_problem_on_its_next_step() -> 
 def test_receive_with_population_target_adds_each_row_once_to_both_collections() -> (
     None
 ):
-    child, _ = _child_strategy(_problem(2))
+    child, _ = child_optimizer_and_strategy(callable_sphere_problem(2))
     received = [1.0, 2.0]
 
     def action(target: Optimizer, step: int) -> None:
         if step == 2:
             target.receive(received, target="population")
 
-    root = _Relay(child, action=action)
-    with _open(root, _problem(1)) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, callable_sphere_problem(1)) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -212,7 +122,7 @@ def test_receive_with_population_target_adds_each_row_once_to_both_collections()
 
 
 def test_receive_accepts_a_single_candidate_and_a_two_dimensional_batch() -> None:
-    child, _ = _child_strategy(_problem(2))
+    child, _ = child_optimizer_and_strategy(callable_sphere_problem(2))
 
     def action(target: Optimizer, step: int) -> None:
         if step == 2:
@@ -221,8 +131,8 @@ def test_receive_accepts_a_single_candidate_and_a_two_dimensional_batch() -> Non
             target.receive(np.asarray([[3.0, 4.0], [-5.0, 5.0]]))
             target.receive(DenseVectorBatch([[-1.0, -2.0]]))
 
-    root = _Relay(child, action=action)
-    with _open(root, _problem(1)) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, callable_sphere_problem(1)) as runtime:
         for _ in range(5):
             runtime.step()
         archive = child.observation.archive
@@ -244,7 +154,7 @@ def test_receive_accepts_a_single_candidate_and_a_two_dimensional_batch() -> Non
 def test_receive_refuses_bad_candidates_in_the_call_with_the_child_position(
     bad: Any, match: str
 ) -> None:
-    child, _ = _child_strategy(_problem(2))
+    child, _ = child_optimizer_and_strategy(callable_sphere_problem(2))
     errors: list[ValidationError] = []
     evaluator = ScriptedEvaluator()
 
@@ -255,8 +165,8 @@ def test_receive_refuses_bad_candidates_in_the_call_with_the_child_position(
             target.receive(bad)
         errors.append(raised.value)
 
-    root = _Relay(child, action=action)
-    with _open(root, _problem(1), evaluator) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, callable_sphere_problem(1), evaluator) as runtime:
         for _ in range(3):
             runtime.step()
         assert errors
@@ -274,7 +184,7 @@ def test_receive_refuses_a_closed_population_only_for_the_population_target() ->
             "population.accepts_injected_rows": False
         }
 
-    child, strategy = _child_strategy(_problem(2))
+    child, strategy = child_optimizer_and_strategy(callable_sphere_problem(2))
     closed = Closed()
     strategy.extra = closed
     refused: list[ConfigurationError] = []
@@ -288,8 +198,8 @@ def test_receive_refuses_a_closed_population_only_for_the_population_target() ->
             refused.append(error)
         target.receive([1.0, 2.0], target="archive")
 
-    root = _Relay(child, action=action)
-    with _open(root, _problem(1)) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, callable_sphere_problem(1)) as runtime:
         for _ in range(3):
             runtime.step()
         assert len(refused) == 1
@@ -300,9 +210,9 @@ def test_receive_refuses_a_closed_population_only_for_the_population_target() ->
 
 
 def test_receive_is_available_where_step_once_is_allowed() -> None:
-    child, _ = _child_strategy(_problem(2))
+    child, _ = child_optimizer_and_strategy(callable_sphere_problem(2))
     runtime_error: list[ConfigurationError] = []
-    unbound, _ = _child_strategy(_problem(2))
+    unbound, _ = child_optimizer_and_strategy(callable_sphere_problem(2))
     with pytest.raises(ConfigurationError, match="not bound"):
         unbound.receive([1.0, 2.0])
 
@@ -314,8 +224,8 @@ def test_receive_is_available_where_step_once_is_allowed() -> None:
             root.receive([1.0, 2.0])
         runtime_error.append(raised.value)
 
-    root = _Relay(child, action=action)
-    with _open(root, _problem(1)) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, callable_sphere_problem(1)) as runtime:
         with pytest.raises(ConfigurationError, match="root optimization"):
             root.receive([1.0, 2.0])
         with pytest.raises(ConfigurationError, match="itself, not from a callback"):
@@ -328,7 +238,7 @@ def test_receive_is_available_where_step_once_is_allowed() -> None:
 
 
 def test_receive_works_for_a_child_inside_a_child() -> None:
-    grandchild, _ = _child_strategy(_problem(2), n=1)
+    grandchild, _ = child_optimizer_and_strategy(callable_sphere_problem(2), n=1)
 
     class Middle(Optimizer):
         _required_children = ()
@@ -355,8 +265,8 @@ def test_receive_works_for_a_child_inside_a_child() -> None:
             return self.inner.observation.finish_reason is not None
 
     middle = Middle(grandchild)
-    root = _Relay(middle)
-    with _open(root, _problem(1)) as runtime:
+    root = RelayOptimizer(middle)
+    with open_relay_runtime(root, callable_sphere_problem(1)) as runtime:
         for _ in range(4):
             runtime.step()
         assert grandchild.observation.fe > 0
@@ -366,7 +276,7 @@ def test_receive_works_for_a_child_inside_a_child() -> None:
 def test_receive_from_a_sibling_is_refused() -> None:
     errors: list[ConfigurationError] = []
 
-    class Reaching(Strategy):
+    class Reaching(ScriptedStrategy):
         def __init__(self, reach: Callable[[], None]) -> None:
             super().__init__(n=1)
             self.reach = reach
@@ -413,19 +323,21 @@ def test_receive_from_a_sibling_is_refused() -> None:
             )
 
     second = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(1),
-        problem=_problem(2),
+        problem=callable_sphere_problem(2),
     )
     first = Optimizer(
         strategy=Reaching(lambda: second.receive([1.0, 2.0])),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(1),
-        problem=_problem(2),
+        problem=callable_sphere_problem(2),
     )
     evaluator = ScriptedEvaluator()
-    with _open(Two(first, second), _problem(1), evaluator) as runtime:
+    with open_relay_runtime(
+        Two(first, second), callable_sphere_problem(1), evaluator
+    ) as runtime:
         while runtime.step() is not StepStatus.FINISHED:
             pass
         assert any("not below the calling" in str(error) for error in errors)
@@ -436,14 +348,14 @@ def test_receive_from_a_sibling_is_refused() -> None:
 
 
 def test_received_rows_wait_across_parent_steps_until_the_child_steps() -> None:
-    child, _ = _child_strategy(_problem(2))
+    child, _ = child_optimizer_and_strategy(callable_sphere_problem(2))
     received = [1.0, 2.0]
 
     def action(target: Optimizer, step: int) -> None:
         if step == 2:
             target.receive(received)
 
-    class Patient(_Relay):
+    class Patient(RelayOptimizer):
         def propose(self, population, archive, pareto_archive, *, progress, limit):
             if progress.step == 2:
                 self.step_child = False
@@ -458,7 +370,7 @@ def test_received_rows_wait_across_parent_steps_until_the_child_steps() -> None:
             )
 
     root = Patient(child, action=action)
-    with _open(root, _problem(1)) as runtime:
+    with open_relay_runtime(root, callable_sphere_problem(1)) as runtime:
         runtime.step()
         runtime.step()
         runtime.step()
@@ -471,7 +383,9 @@ def test_received_rows_wait_across_parent_steps_until_the_child_steps() -> None:
 
 def test_retry_reuses_a_row_queued_before_the_failed_step() -> None:
     def run(fail_after_step: bool) -> tuple[Any, ...]:
-        child, _ = _child_strategy(_problem(2), n=2, termination=max_gen(4))
+        child, _ = child_optimizer_and_strategy(
+            callable_sphere_problem(2), n=2, termination=max_gen(4)
+        )
         received = [1.0, 2.0]
         armed = {"receive": True, "fail": fail_after_step}
 
@@ -485,7 +399,7 @@ def test_retry_reuses_a_row_queued_before_the_failed_step() -> None:
                 armed["fail"] = False
                 raise RuntimeError("after reused evaluation")
 
-        class Delayed(_Relay):
+        class Delayed(RelayOptimizer):
             def propose(self, population, archive, pareto_archive, *, progress, limit):
                 self.step_child = progress.step != 2
                 return super().propose(
@@ -499,7 +413,9 @@ def test_retry_reuses_a_row_queued_before_the_failed_step() -> None:
         parent = Delayed(child, action=action, after_step=after_step)
         evaluator = ScriptedEvaluator()
         events: list[Any] = []
-        with _open(parent, _problem(1), evaluator, seed=3) as runtime:
+        with open_relay_runtime(
+            parent, callable_sphere_problem(1), evaluator, seed=3
+        ) as runtime:
             runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
             assert runtime.step() is StepStatus.ADVANCED
             assert runtime.step() is StepStatus.ADVANCED
@@ -518,7 +434,9 @@ def test_retry_reuses_a_row_queued_before_the_failed_step() -> None:
 
 
 def test_received_rows_are_dropped_when_the_child_stops_without_evaluating() -> None:
-    child, _ = _child_strategy(_problem(2), n=1, termination=max_gen(1))
+    child, _ = child_optimizer_and_strategy(
+        callable_sphere_problem(2), n=1, termination=max_gen(1)
+    )
     received = [1.0, 2.0]
     child_state: list[Any] = []
 
@@ -527,8 +445,8 @@ def test_received_rows_are_dropped_when_the_child_stops_without_evaluating() -> 
             target.receive(received)
 
     evaluator = ScriptedEvaluator()
-    root = _Relay(child, action=action)
-    with _open(root, _problem(1), evaluator) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, callable_sphere_problem(1), evaluator) as runtime:
         runtime.step()
         runtime.step()
         runtime.step()
@@ -543,7 +461,9 @@ def test_received_rows_are_dropped_when_the_child_stops_without_evaluating() -> 
 
 
 def test_receive_over_the_remaining_budget_drops_before_allocating() -> None:
-    child, _ = _child_strategy(_problem(2, hard_max_fe=3), n=1, termination=max_gen(4))
+    child, _ = child_optimizer_and_strategy(
+        callable_sphere_problem(2, hard_max_fe=3), n=1, termination=max_gen(4)
+    )
     received = [[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]]
     evaluator = ScriptedEvaluator()
 
@@ -551,8 +471,8 @@ def test_receive_over_the_remaining_budget_drops_before_allocating() -> None:
         if step == 2:
             target.receive(received)
 
-    root = _Relay(child, action=action)
-    with _open(root, _problem(1), evaluator) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, callable_sphere_problem(1), evaluator) as runtime:
         runtime.step()
         runtime.step()
         with pytest.warns(RuntimeWarning, match="needs more than the remaining"):
@@ -569,15 +489,17 @@ def test_receive_over_the_remaining_budget_drops_before_allocating() -> None:
 def test_receive_using_the_last_budget_takes_the_row_and_finishes(
     target: str,
 ) -> None:
-    child, _ = _child_strategy(_problem(2, hard_max_fe=2), n=1, termination=max_gen(4))
+    child, _ = child_optimizer_and_strategy(
+        callable_sphere_problem(2, hard_max_fe=2), n=1, termination=max_gen(4)
+    )
     events: list[Any] = []
 
     def action(target_optimizer: Optimizer, step: int) -> None:
         if step == 2:
             target_optimizer.receive([1.0, 2.0], target=target)
 
-    root = _Relay(child, action=action)
-    with _open(root, _problem(1)) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, callable_sphere_problem(1)) as runtime:
         runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
         runtime.step()
         runtime.step()
@@ -596,7 +518,7 @@ def test_receive_using_the_last_budget_takes_the_row_and_finishes(
 
 
 def test_receive_reports_the_request_event_at_the_child_position_once() -> None:
-    child, _ = _child_strategy(_problem(2))
+    child, _ = child_optimizer_and_strategy(callable_sphere_problem(2))
     events: list[Any] = []
     committed: list[Any] = []
 
@@ -604,8 +526,8 @@ def test_receive_reports_the_request_event_at_the_child_position_once() -> None:
         if step == 2:
             target.receive([1.0, 2.0], target="population")
 
-    root = _Relay(child, action=action)
-    with _open(root, _problem(1)) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, callable_sphere_problem(1)) as runtime:
         runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
         runtime.callbacks.register(ConfigurationCommittedEvent, committed.append)
         for _ in range(3):
@@ -676,8 +598,8 @@ def _receive_failure_run(
     *,
     hard_max_fe: int | None = None,
 ) -> tuple[Any, ...]:
-    child, strategy = _child_strategy(
-        _problem(2, hard_max_fe=hard_max_fe), n=2, termination=max_gen(4)
+    child, strategy = child_optimizer_and_strategy(
+        callable_sphere_problem(2, hard_max_fe=hard_max_fe), n=2, termination=max_gen(4)
     )
     received = [1.0, 2.0]
     evaluator = _FailCollectOnce(RuntimeError("collect failed"))
@@ -734,8 +656,10 @@ def _receive_failure_run(
             armed["after_step"] = False
             raise RuntimeError("after child step")
 
-    root = _Relay(child, action=action, after_step=after_step)
-    with _open(root, _problem(1), evaluator, seed=2) as runtime:
+    root = RelayOptimizer(child, action=action, after_step=after_step)
+    with open_relay_runtime(
+        root, callable_sphere_problem(1), evaluator, seed=2
+    ) as runtime:
         runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -795,8 +719,8 @@ def test_receive_failure_at_each_point_retries_under_a_tight_budget(
 
 
 def test_a_retry_reuses_one_row_and_evaluates_another_under_a_tight_budget() -> None:
-    problem = _problem(2, hard_max_fe=6)
-    child, _ = _child_strategy(problem, n=1, termination=max_gen(4))
+    problem = callable_sphere_problem(2, hard_max_fe=6)
+    child, _ = child_optimizer_and_strategy(problem, n=1, termination=max_gen(4))
     reused = [[1.0, 2.0], [0.25, -0.5]]
     replaced = [[0.5, 0.5]]
     added = [[0.75, -0.25]]
@@ -816,9 +740,11 @@ def test_a_retry_reuses_one_row_and_evaluates_another_under_a_tight_budget() -> 
         if step == 2 and state["attempts"] == 1:
             raise RuntimeError("failed after the first child step")
 
-    root = _Relay(child, action=action, after_step=after_step)
+    root = RelayOptimizer(child, action=action, after_step=after_step)
     evaluator = ScriptedEvaluator()
-    with _open(root, _problem(1), evaluator, seed=4) as runtime:
+    with open_relay_runtime(
+        root, callable_sphere_problem(1), evaluator, seed=4
+    ) as runtime:
         runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
         runtime.step()
         runtime.step()
@@ -850,8 +776,8 @@ def test_a_retry_reuses_one_row_and_evaluates_another_under_a_tight_budget() -> 
 def test_new_rows_between_a_failed_attempt_and_its_retry_are_taken(
     failure: str,
 ) -> None:
-    problem = _problem(2, hard_max_fe=2)
-    child, strategy = _child_strategy(problem, n=1, termination=max_gen(4))
+    problem = callable_sphere_problem(2, hard_max_fe=2)
+    child, strategy = child_optimizer_and_strategy(problem, n=1, termination=max_gen(4))
     new_row = [0.25, -0.5]
     state = {"attempts": 0}
 
@@ -866,8 +792,8 @@ def test_new_rows_between_a_failed_attempt_and_its_retry_are_taken(
         else:
             raise RuntimeError(failure)
 
-    root = _Relay(child, action=action)
-    with _open(root, _problem(1), seed=5) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, callable_sphere_problem(1), seed=5) as runtime:
         runtime.step()
         runtime.step()
         with pytest.raises(RuntimeError, match=failure):
@@ -881,8 +807,8 @@ def test_new_rows_between_a_failed_attempt_and_its_retry_are_taken(
 
 
 def test_a_retry_that_requests_other_rows_respects_the_hard_budget() -> None:
-    problem = _problem(2, hard_max_fe=3)
-    child, _ = _child_strategy(problem, n=1, termination=max_gen(4))
+    problem = callable_sphere_problem(2, hard_max_fe=3)
+    child, _ = child_optimizer_and_strategy(problem, n=1, termination=max_gen(4))
     received = {"rows": [[0.1, 0.2], [0.3, 0.4]]}
     attempts = {"n": 0}
 
@@ -899,8 +825,8 @@ def test_a_retry_that_requests_other_rows_respects_the_hard_budget() -> None:
         if step == 2 and attempts["n"] == 1:
             raise RuntimeError("failed after the first attempt")
 
-    root = _Relay(child, action=action, after_step=after_step)
-    with _open(root, _problem(1)) as runtime:
+    root = RelayOptimizer(child, action=action, after_step=after_step)
+    with open_relay_runtime(root, callable_sphere_problem(1)) as runtime:
         runtime.step()
         runtime.step()
         with warnings.catch_warnings(record=True) as caught:
@@ -919,8 +845,8 @@ def test_a_retry_that_requests_other_rows_respects_the_hard_budget() -> None:
 
 
 def test_ga_receiver_keeps_the_received_row_as_a_member_of_its_population() -> None:
-    problem = _problem(2)
-    strategy = DirectStrategy(n_offspring=4, algorithm=_ga(problem))
+    problem = callable_sphere_problem(2)
+    strategy = DirectStrategy(n_offspring=4, algorithm=baseline_ga(problem))
     child = Optimizer(
         strategy=strategy,
         initializer=RandomInitializer(4, 4),
@@ -933,8 +859,8 @@ def test_ga_receiver_keeps_the_received_row_as_a_member_of_its_population() -> N
         if step == 2:
             target.receive(received, target="population")
 
-    root = _Relay(child, action=action)
-    with _open(root, _problem(1)) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, callable_sphere_problem(1)) as runtime:
         for _ in range(3):
             runtime.step()
         assert len(child.observation.population) == 5
@@ -946,7 +872,7 @@ def test_ga_receiver_keeps_the_received_row_as_a_member_of_its_population() -> N
 
 
 def test_pso_receiver_initialises_the_personal_best_of_the_received_row() -> None:
-    problem = _problem(2)
+    problem = callable_sphere_problem(2)
     base = PSO()
     algorithm = type(base)(w=base.w, c1=base.c1, c2=base.c2, v_max=base.v_max)
     child = Optimizer(
@@ -961,8 +887,8 @@ def test_pso_receiver_initialises_the_personal_best_of_the_received_row() -> Non
         if step == 2:
             target.receive(received, target="population")
 
-    root = _Relay(child, action=action)
-    with _open(root, _problem(1)) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, callable_sphere_problem(1)) as runtime:
         for _ in range(3):
             runtime.step()
         population = child.observation.population
@@ -991,10 +917,12 @@ def test_surrogate_receiver_includes_the_received_row_in_its_next_fit() -> None:
             self.train_x.append(np.array(train_x, dtype=float, copy=True))
             return super().fit(train_x, train_y)
 
-    problem = _problem(2)
+    problem = callable_sphere_problem(2)
     surrogate = RecordingRBF()
     manager = GlobalSurrogateManager(surrogate)
-    strategy = _ib(problem, algorithm=_ga(problem), manager=manager)
+    strategy = individual_strategy(
+        problem, algorithm=baseline_ga(problem), manager=manager
+    )
     child = Optimizer(
         strategy=strategy,
         initializer=RandomInitializer(4, 4),
@@ -1007,8 +935,8 @@ def test_surrogate_receiver_includes_the_received_row_in_its_next_fit() -> None:
         if step == 2:
             target.receive(received, target="population")
 
-    root = _Relay(child, action=action)
-    with _open(root, _problem(1)) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, callable_sphere_problem(1)) as runtime:
         for _ in range(3):
             runtime.step()
         assert len(child.observation.population) == 5
@@ -1019,8 +947,8 @@ def test_surrogate_receiver_includes_the_received_row_in_its_next_fit() -> None:
 
 
 def test_steady_state_receiver_takes_the_received_row_without_refilling() -> None:
-    problem = _problem(2)
-    strategy = SteadyStateStrategy(algorithm=_ga(problem))
+    problem = callable_sphere_problem(2)
+    strategy = SteadyStateStrategy(algorithm=baseline_ga(problem))
     child = Optimizer(
         strategy=strategy,
         initializer=RandomInitializer(4, 4),
@@ -1033,8 +961,8 @@ def test_steady_state_receiver_takes_the_received_row_without_refilling() -> Non
         if step == 2:
             target.receive(received, target="population")
 
-    root = _Relay(child, action=action)
-    with _open(root, _problem(1)) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, callable_sphere_problem(1)) as runtime:
         for _ in range(3):
             runtime.step()
         assert len(child.observation.population) == 5
@@ -1045,9 +973,11 @@ def test_steady_state_receiver_takes_the_received_row_without_refilling() -> Non
 
 
 def test_a_child_that_finishes_keeps_the_step_it_published_last() -> None:
-    child, _ = _child_strategy(_problem(2), termination=max_gen(2))
-    root = _Relay(child)
-    with _open(root, _problem(1)) as runtime:
+    child, _ = child_optimizer_and_strategy(
+        callable_sphere_problem(2), termination=max_gen(2)
+    )
+    root = RelayOptimizer(child)
+    with open_relay_runtime(root, callable_sphere_problem(1)) as runtime:
         steps = []
         while child.observation.finish_reason is None:
             runtime.step()
@@ -1056,15 +986,15 @@ def test_a_child_that_finishes_keeps_the_step_it_published_last() -> None:
 
 
 def test_a_received_row_is_reported_before_the_results_of_the_step() -> None:
-    child, _ = _child_strategy(_problem(2))
+    child, _ = child_optimizer_and_strategy(callable_sphere_problem(2))
     seen: list[Any] = []
 
     def action(target: Optimizer, step: int) -> None:
         if step == 2:
             target.receive([1.0, 2.0])
 
-    root = _Relay(child, action=action)
-    with _open(root, _problem(1)) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, callable_sphere_problem(1)) as runtime:
         runtime.step()
         runtime.step()
         runtime.callbacks.register(
@@ -1078,9 +1008,9 @@ def test_a_received_row_is_reported_before_the_results_of_the_step() -> None:
 
 
 def test_a_permutation_receiver_breeds_from_a_population_of_odd_size() -> None:
-    problem = _permutation_problem()
+    problem = weighted_permutation_problem()
     child = Optimizer(
-        strategy=DirectStrategy(n_offspring=None, algorithm=_genome_algorithm(problem)),
+        strategy=DirectStrategy(n_offspring=None, algorithm=genome_algorithm(problem)),
         initializer=GenomeInitializer(4, 4),
         termination=max_gen(3),
         problem=problem,
@@ -1090,8 +1020,8 @@ def test_a_permutation_receiver_breeds_from_a_population_of_odd_size() -> None:
         if step == 2:
             target.receive(list(range(7)), target="population")
 
-    root = _Relay(child, action=action)
-    with _open(root, _problem(1)) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, callable_sphere_problem(1)) as runtime:
         for _ in range(4):
             runtime.step()
         assert child.observation.gen == 2

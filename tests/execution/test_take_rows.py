@@ -7,9 +7,11 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.branch_templates import Caller, branch_template, run_branch_template
 from _support.narrowing import require
-from test_branch_solve import Caller, _drive, _inner_problem, _problem, _run, _template
-from test_driver import Strategy
+from _support.problems import branch_sphere_problem, shifted_maximise_sphere_problem
+from _support.runtime_control import drive_to_finish
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import Problem, RandomInitializer, SerialEvaluator, max_gen
 from saealib.exceptions import ConfigurationError, ValidationError
@@ -34,14 +36,14 @@ def _archive_rows(archive: Any) -> tuple[list[int], list[Any], list[Any]]:
 
 
 def _take_run(inner: Optimizer, problem: Problem, action: Any, *, generations: int = 1):
-    return _run(
+    return run_branch_template(
         action, problem, attrs={"inner": inner}, generations=generations, seed=7
     )
 
 
 def test_take_adds_rows_to_archive_and_pareto_without_changing_population() -> None:
-    problem = _problem(2)
-    inner = _template(1, 2)
+    problem = branch_sphere_problem(2)
+    inner = branch_template(1, 2)
     box: dict[str, Any] = {}
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -68,7 +70,7 @@ def test_take_adds_rows_to_archive_and_pareto_without_changing_population() -> N
     runtime, _, _, _ = _take_run(inner, problem, action)
     box["runtime"] = runtime
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         before_archive, before_pop, before_charged, result_rows = box["before"]
         after_ids, after_x, after_f = box["after_archive"]
         result_ids, result_x, result_f = result_rows
@@ -92,16 +94,16 @@ def test_take_adds_rows_to_archive_and_pareto_without_changing_population() -> N
 
 
 def test_take_refuses_factory_without_role_and_unbound_component() -> None:
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
     result: list[Any] = []
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
             result.append(strategy.solve(strategy.inner, key="local"))
 
-    runtime, _, caller, _ = _run(
+    runtime, _, caller, _ = run_branch_template(
         action,
-        _problem(2),
+        branch_sphere_problem(2),
         attrs={"inner": inner},
         generations=1,
     )
@@ -119,9 +121,9 @@ def test_take_refuses_factory_without_role_and_unbound_component() -> None:
 
 
 def test_take_skips_ids_already_in_archive_and_adds_child_rows_once() -> None:
-    problem = _problem(2)
+    problem = branch_sphere_problem(2)
     child = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(3),
         problem=problem,
@@ -139,7 +141,7 @@ def test_take_skips_ids_already_in_archive_and_adds_child_rows_once() -> None:
             strategy.take(child_result)
             assert len(require(runtime.optimization._trial).archive) == after
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action,
         problem,
         attrs={"child": child},
@@ -147,7 +149,7 @@ def test_take_skips_ids_already_in_archive_and_adds_child_rows_once() -> None:
         seed=8,
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         observation = runtime.optimization.observation
         ids = _archive_rows(observation.archive)[0]
         assert len(ids) == len(set(ids))
@@ -170,7 +172,7 @@ def test_take_keeps_archive_policy_for_same_genome_rows() -> None:
             candidates.update_array("x", np.asarray([self.row], dtype=float))
             return candidates
 
-    class FixedStrategy(Strategy):
+    class FixedStrategy(ScriptedStrategy):
         def _candidates(self, population: Any, attempt: int) -> Any:
             offspring = super()._candidates(population, attempt)
             offspring.update_array("x", np.full((len(offspring), 2), 0.5, dtype=float))
@@ -190,7 +192,7 @@ def test_take_keeps_archive_policy_for_same_genome_rows() -> None:
     def shared(x: Any) -> np.ndarray:
         return np.array([float(np.sum((np.asarray(x) - 0.5) ** 2))])
 
-    problem = _problem(2, func=shared)
+    problem = branch_sphere_problem(2, func=shared)
     inner = Optimizer(
         strategy=FixedStrategy(n=1),
         initializer=FixedInitializer([0.5, 0.5]),
@@ -221,7 +223,7 @@ def test_take_keeps_archive_policy_for_same_genome_rows() -> None:
     )
     box["runtime"] = runtime
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         before, after, result_rows = box["rows"]
         assert result_rows[0] == [1]
         assert before[0] == [0]
@@ -233,18 +235,22 @@ def test_take_keeps_archive_policy_for_same_genome_rows() -> None:
 
 
 def test_take_refuses_other_run_and_wrong_result_before_change() -> None:
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
     foreign: list[Any] = []
 
     def produce(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
             foreign.append(strategy.solve(strategy.inner, key="foreign"))
 
-    runtime, _, _, _ = _run(
-        produce, _problem(2), attrs={"inner": inner}, generations=1, seed=10
+    runtime, _, _, _ = run_branch_template(
+        produce,
+        branch_sphere_problem(2),
+        attrs={"inner": inner},
+        generations=1,
+        seed=10,
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
     finally:
         runtime.close()
 
@@ -262,15 +268,15 @@ def test_take_refuses_other_run_and_wrong_result_before_change() -> None:
                     errors.append(error)
             rows_after.append((before, _archive_rows(trial.archive)))
 
-    runtime2, _, _, _ = _run(
+    runtime2, _, _, _ = run_branch_template(
         consume,
-        _problem(2),
-        attrs={"inner": _template(1, 1)},
+        branch_sphere_problem(2),
+        attrs={"inner": branch_template(1, 1)},
         generations=1,
         seed=11,
     )
     try:
-        _drive(runtime2)
+        drive_to_finish(runtime2)
         assert len(errors) == 2
         assert isinstance(errors[0], ValidationError)
         assert "strategy" in str(errors[0])
@@ -285,9 +291,9 @@ def test_take_refuses_other_run_and_wrong_result_before_change() -> None:
 
 
 def test_take_refuses_problem_with_different_evaluation_before_change() -> None:
-    outer = _problem(2)
-    inner_problem = _inner_problem()
-    inner = _template(1, 1)
+    outer = branch_sphere_problem(2)
+    inner_problem = shifted_maximise_sphere_problem()
+    inner = branch_template(1, 1)
     errors: list[ConfigurationError] = []
     rows: list[Any] = []
 
@@ -313,11 +319,11 @@ def test_take_refuses_problem_with_different_evaluation_before_change() -> None:
                 )
             )
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, outer, attrs={"inner": inner}, generations=1, seed=12
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert len(errors) == 1
         assert errors[0].code == "take_problem"
         assert "strategy" in str(errors[0])
@@ -332,9 +338,11 @@ def test_take_accepts_rows_outside_caller_problem_bounds() -> None:
     def shared(x: Any) -> np.ndarray:
         return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
 
-    caller_problem = _problem(2, func=shared, lb=[-1.0, -1.0], ub=[1.0, 1.0])
+    caller_problem = branch_sphere_problem(
+        2, func=shared, lb=[-1.0, -1.0], ub=[1.0, 1.0]
+    )
     inner_problem = caller_problem.derive(lb=[-100.0, -100.0], ub=[100.0, 100.0])
-    inner = _template(1, 2)
+    inner = branch_template(1, 2)
     box: dict[str, Any] = {}
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -346,11 +354,11 @@ def test_take_accepts_rows_outside_caller_problem_bounds() -> None:
             box["result_rows"] = _archive_rows(result.archive)
             box["after"] = _archive_rows(require(runtime.optimization._trial).archive)
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, caller_problem, attrs={"inner": inner}, generations=1, seed=13
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         result_ids, result_x, _ = box["result_rows"]
         after_ids, after_x, _ = box["after"]
         assert set(result_ids) <= set(after_ids)
@@ -361,7 +369,7 @@ def test_take_accepts_rows_outside_caller_problem_bounds() -> None:
 
 
 def _predicted_result(problem: Problem, missing: bool) -> Optimizer:
-    class Predicted(Strategy):
+    class Predicted(ScriptedStrategy):
         def apply_results(
             self, results, population, archive, *, progress, comparator=None
         ) -> None:
@@ -397,7 +405,7 @@ def _predicted_result(problem: Problem, missing: bool) -> Optimizer:
 def test_take_refuses_untrue_or_missing_value_and_takes_nothing(
     missing: bool,
 ) -> None:
-    outer, _ = _problem(2), None
+    outer, _ = branch_sphere_problem(2), None
     inner = _predicted_result(outer, missing)
     errors: list[ConfigurationError] = []
     rows: list[Any] = []
@@ -413,11 +421,11 @@ def test_take_refuses_untrue_or_missing_value_and_takes_nothing(
                 errors.append(error)
             rows.append((before, _archive_rows(trial.archive)))
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, outer, attrs={"inner": inner}, generations=1, seed=14
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert len(errors) == 1
         assert errors[0].code == "take_unevaluated"
         assert "strategy" in str(errors[0])
@@ -428,8 +436,8 @@ def test_take_refuses_untrue_or_missing_value_and_takes_nothing(
 
 def test_failed_step_take_rolls_back_and_retry_gives_same() -> None:
     def run(fail: bool) -> tuple[Any, ...]:
-        problem = _problem(2)
-        inner = _template(1, 2)
+        problem = branch_sphere_problem(2)
+        inner = branch_template(1, 2)
         state = {"fail": fail}
         snapshots: list[Any] = []
 
@@ -449,7 +457,7 @@ def test_failed_step_take_rolls_back_and_retry_gives_same() -> None:
                     state["fail"] = False
                     raise RuntimeError("take retry")
 
-        runtime, _, _, _ = _run(
+        runtime, _, _, _ = run_branch_template(
             action, problem, attrs={"inner": inner}, generations=1, seed=15
         )
         failures: list[str] = []
@@ -479,10 +487,10 @@ def test_failed_step_take_rolls_back_and_retry_gives_same() -> None:
 
 
 def test_take_skips_existing_identifier_with_a_different_genome() -> None:
-    problem = _problem(2)
+    problem = branch_sphere_problem(2)
     target: dict[str, Any] = {}
 
-    class DuplicateIdStrategy(Strategy):
+    class DuplicateIdStrategy(ScriptedStrategy):
         def __init__(self) -> None:
             super().__init__(n=1)
             self.added = False
@@ -534,7 +542,7 @@ def test_take_skips_existing_identifier_with_a_different_genome() -> None:
     runtime, _, _, _ = _take_run(inner, problem, action)
     box["runtime"] = runtime
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         before_ids, before_x, before_f = box["before"]
         after_ids, after_x, after_f = box["after"]
         assert before_ids[0] in box["result_ids"]

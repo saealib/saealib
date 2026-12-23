@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import copy
 from collections import OrderedDict
-from contextlib import contextmanager
 
 import numpy as np
 import pytest
-from _evaluator_limits import _runtime_configured
-from test_driver import ScriptedEvaluator, Strategy, _optimizer, _problem
+from _support.collection_helpers import FOUR_POINT_GENOMES, FOUR_POINT_VALUES
+from _support.component_fakes import (
+    RecordingComparison,
+    archive_from_rows,
+    archive_table,
+)
+from _support.driven_runtimes import probe_context
+from _support.problems import five_bounded_sphere_problem
 
 from saealib.comparators import SingleObjectiveComparator
 from saealib.component import Component, register_role
@@ -22,7 +27,6 @@ from saealib.exceptions import (
 from saealib.execution._component_streams import _standalone
 from saealib.execution.commit import SetParameter
 from saealib.execution.driving import (
-    Proposal,
     StepStatus,
 )
 from saealib.population import Archive, Population, PopulationAttribute
@@ -60,8 +64,6 @@ from saealib.surrogate.training_set import (
     TopKBipartitionSet,
 )
 
-_X4 = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
-_F4 = np.array([[0.0], [3.0], [1.0], [2.0]])
 _G4 = np.array([[0.0, 0.0], [0.0, 2e-4], [1.5, 0.0], [0.2, 1e-4]])
 _X_POP = np.array([[2.0, 0.0], [0.0, 2.0], [1.0, 2.0], [2.0, 2.0]])
 _F_POP = np.array([[4.0], [1.0], [2.0], [3.0]])
@@ -76,31 +78,8 @@ _close = np.testing.assert_allclose
 _arr_equal = np.array_equal
 
 
-def _table(x, f, cv, g):
-    x = np.asarray(x, dtype=float)
-    n = len(x)
-    f = np.arange(n, dtype=float).reshape(-1, 1) if f is None else np.asarray(f, float)
-    cv = np.zeros(n) if cv is None else np.asarray(cv, float)
-    g = np.empty((n, 0)) if g is None else np.asarray(g, float)
-    attrs = [
-        PopulationAttribute("x", np.float64, (x.shape[1],)),
-        PopulationAttribute("f", np.float64, (1,)),
-        PopulationAttribute("g", np.float64, (g.shape[1],)),
-        PopulationAttribute("cv", np.float64, (), default=0.0),
-    ]
-    return x, f, cv, g, attrs
-
-
-def _arch(x, *, f=None, cv=None, g=None) -> Archive:
-    x, f, cv, g, attrs = _table(x, f, cv, g)
-    archive = Archive(attrs, init_capacity=len(x) + 4)
-    for i in range(len(x)):
-        archive.add(x=x[i], f=f[i], g=g[i], cv=float(cv[i]))
-    return archive
-
-
 def _pop(x, *, f=None, cv=None, g=None) -> Population:
-    x, f, cv, g, attrs = _table(x, f, cv, g)
+    x, f, cv, g, attrs = archive_table(x, f, cv, g)
     population = Population(attrs, init_capacity=len(x) + 4)
     population.extend({"x": x, "f": f, "g": g, "cv": cv})
     return population
@@ -201,26 +180,6 @@ class _ScaledVectorEncoder(_VectorFeatureEncoder):
         return 2.0 * np.asarray(genomes.array, dtype=float)
 
 
-class Probe(Strategy):
-    def __init__(self, action, *, empty: bool = False, **children: object) -> None:
-        super().__init__()
-        self.action = action
-        self.empty = empty
-        self.outcomes: list[object] = []
-        for name, child in children.items():
-            setattr(self, name, child)
-
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        outcome = self.action(self, progress, comparator)
-        if outcome is not None:
-            self.outcomes.append(outcome)
-        if self.empty:
-            return Proposal(candidates=population.empty_like(capacity=0), generations=0)
-        return super().propose(
-            population, archive, progress=progress, limit=limit, comparator=comparator
-        )
-
-
 def _cmp() -> SingleObjectiveComparator:
     return SingleObjectiveComparator()
 
@@ -241,32 +200,13 @@ def _local_manager(neighbors=3, metrics=None):
     )
 
 
-def _runtime(strategy, problem=None, *, seed=11, on_rejection="continue"):
-    return _runtime_configured(
-        _optimizer(strategy),
-        _problem() if problem is None else problem,
-        ScriptedEvaluator(),
-        seed=seed,
-        on_rejection=on_rejection,
-    )
-
-
-@contextmanager
-def _ctx(
-    action, *, problem=None, empty=False, seed=11, on_rejection="continue", **children
-):
-    probe = Probe(action, empty=empty, **children)
-    runtime = _runtime(probe, problem, seed=seed, on_rejection=on_rejection)
-    try:
-        yield runtime, probe
-    finally:
-        runtime.close()
-
-
 def _step(
     action, *, problem=None, empty=False, expected=StepStatus.ADVANCED, **children
 ):
-    with _ctx(action, problem=problem, empty=empty, **children) as (runtime, probe):
+    with probe_context(action, problem=problem, empty=empty, **children) as (
+        runtime,
+        probe,
+    ):
         assert runtime.step() is expected
     return probe
 
@@ -320,27 +260,6 @@ class ValuesSurrogate(Surrogate):
         )
 
 
-class RecordingComparison(ComparisonSurrogate):
-    def __init__(self, events=None) -> None:
-        self.events = events
-        self.fit_calls = self.post_fit_calls = 0
-
-    def fit(self, train_x, train_y) -> None:
-        self.fit_calls += 1
-        if self.events is not None:
-            self.events.append(("fit", np.array(train_x), np.array(train_y)))
-
-    def post_fit(self, train_x, train_y, ctx=None) -> None:
-        self.post_fit_calls += 1
-        if self.events is not None:
-            self.events.append(("post_fit", np.array(train_x), np.array(train_y), ctx))
-
-    def predict_proba(self, test_x):
-        if self.events is not None:
-            self.events.append(("predict_proba", np.array(test_x)))
-        return SurrogatePrediction.objective(value=np.full((len(test_x), 1), 0.75))
-
-
 class _ComparisonOnly(Component):
     def predict_proba(self, test_x):
         return SurrogatePrediction.objective(value=np.zeros((len(test_x), 1)))
@@ -389,7 +308,7 @@ def test_global_manager_fit_predict_and_accuracy_on_driver() -> None:
     surrogate = RecordingRBF(events)
     evaluator = KFoldAccuracyEvaluator(metrics=[SpearmanCorrelation()], n_splits=2)
     manager = GlobalSurrogateManager(surrogate, accuracy_evaluator=evaluator)
-    archive = _arch(_X4, f=_F4)
+    archive = archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES)
     candidates = np.array([[0.25, 0.25], [1.5, 0.5]])
 
     def action(probe, progress, comparator):
@@ -431,7 +350,7 @@ def test_local_manager_holdout_loo_refit_false_and_post_fit_order() -> None:
         KNNObjectiveSet(3),
         KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=2),
     )
-    archive = _arch(_X4, f=_F4)
+    archive = archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES)
     candidates = np.array([[0.2, 0.2], [0.8, 0.1], [0.1, 0.8]])
 
     def action(probe, progress, comparator):
@@ -450,7 +369,7 @@ def test_local_manager_holdout_loo_refit_false_and_post_fit_order() -> None:
     assert hold_acc is not None and hold_acc.n_samples == len(candidates)
     assert same is True
     baseline = _local_manager()
-    with _standalone(baseline, _problem(), seed=0):
+    with _standalone(baseline, five_bounded_sphere_problem(), seed=0):
         baseline.fit(archive)
         assert fit_acc.metrics == baseline.last_accuracy.metrics
         baseline.predict(candidates, archive)
@@ -465,7 +384,7 @@ def test_local_manager_holdout_loo_refit_false_and_post_fit_order() -> None:
     _arr(hold_events[0][2], hold_events[1][2])
     assert all(e[1].shape[0] == 3 for e in no_events[::3])
     assert all(e[3] is progress for e in no_events[1::3])
-    wide = _arch(_X10, f=_F10)
+    wide = archive_from_rows(_X10, f=_F10)
     constrained = LocalSurrogateManager(
         RBFSurrogate(GaussianKernel()),
         KNNObjectiveSet(4),
@@ -481,9 +400,9 @@ def test_local_manager_holdout_loo_refit_false_and_post_fit_order() -> None:
     assert driven is not None and driven.n_samples == len(wide)
     narrow = _local_manager(4, [SpearmanCorrelation(), RMSE()])
     wider = _local_manager(50, [SpearmanCorrelation(), RMSE()])
-    with _standalone(narrow, _problem(), seed=0):
+    with _standalone(narrow, five_bounded_sphere_problem(), seed=0):
         narrow.fit(wide)
-    with _standalone(wider, _problem(), seed=0):
+    with _standalone(wider, five_bounded_sphere_problem(), seed=0):
         wider.fit(wide)
     assert driven.metrics == narrow.last_accuracy.metrics
     assert driven.metrics != wider.last_accuracy.metrics
@@ -505,7 +424,7 @@ def test_composite_builtin_children_forward_arguments_and_positions() -> None:
         }
     )
     archive, encoder, comparator = (
-        _arch(_X4, f=_F4),
+        archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES),
         _Scale(np.array([0.5, 2.0])),
         _cmp(),
     )
@@ -525,7 +444,7 @@ def test_composite_builtin_children_forward_arguments_and_positions() -> None:
             progress=progress,
         ), progress
 
-    with _ctx(action, manager=manager) as (runtime, probe):
+    with probe_context(action, manager=manager) as (runtime, probe):
         assert runtime.step() is StepStatus.ADVANCED
         pred, progress = probe.outcomes[0]
         assert isinstance(archive.genomes, DenseVectorBatch)
@@ -576,8 +495,8 @@ def test_composite_small_child_receives_all_arguments_and_generation_end() -> No
     child_a = ChildManager(events_a, value=1.0)
     child_b = ChildManager(events_b, value=2.0)
     manager = CompositeSurrogateManager({"a": child_a, "b": child_b})
-    archive = _arch(_X4, f=_F4)
-    population = _pop(_X4, f=_F4)
+    archive = archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES)
+    population = _pop(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES)
     encoder = _Scale(np.array([1.0, 1.0]))
     candidates = np.array([[0.2, 0.3], [0.7, 0.8]])
     comparator = _cmp()
@@ -664,7 +583,10 @@ def _pairs(rng, n: int, count: int) -> list[tuple[int, int]]:
 
 
 def _run_pairwise_stream_case(seed: int) -> dict:
-    archive, candidates = _arch(_X6, f=_F6), np.array([[0.2, 0.2], [0.7, 0.3]])
+    archive, candidates = (
+        archive_from_rows(_X6, f=_F6),
+        np.array([[0.2, 0.2], [0.7, 0.3]]),
+    )
     events: list[tuple] = []
     manager = PairwiseSurrogateManager(
         RecordingComparison(events),
@@ -696,7 +618,10 @@ def _run_pairwise_stream_case(seed: int) -> dict:
         if len(attempts) == 1:
             raise RuntimeError("retry pairwise")
 
-    with _ctx(action, manager=manager, sibling=sibling, seed=seed) as (runtime, probe):
+    with probe_context(action, manager=manager, sibling=sibling, seed=seed) as (
+        runtime,
+        probe,
+    ):
         with pytest.raises(RuntimeError, match="retry pairwise"):
             runtime.step()
         assert copy.deepcopy(manager.rng.bit_generator.state) == captured[0][0]
@@ -771,7 +696,7 @@ def test_post_fit_and_last_accuracy_roll_back_with_failed_trials() -> None:
     surrogate = RecordingRBF()
     evaluator = KFoldAccuracyEvaluator(metrics=[SpearmanCorrelation()], n_splits=2)
     manager = GlobalSurrogateManager(surrogate, accuracy_evaluator=evaluator)
-    archive = _arch(_X4, f=_F4)
+    archive = archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES)
     calls: list[int] = []
 
     def action(probe, progress, comparator):
@@ -781,7 +706,7 @@ def test_post_fit_and_last_accuracy_roll_back_with_failed_trials() -> None:
         if len(calls) in (1, 3):
             raise RuntimeError("trial failed")
 
-    with _ctx(action, manager=manager) as (runtime, probe):
+    with probe_context(action, manager=manager) as (runtime, probe):
         del probe
         with pytest.raises(RuntimeError, match="trial failed"):
             runtime.step()
@@ -819,7 +744,7 @@ def test_post_fit_and_last_accuracy_roll_back_with_failed_trials() -> None:
 def test_rbf_alpha_and_fitted_model_restore_on_driver() -> None:
     surrogate = RBFSurrogate(GaussianKernel())
     manager = GlobalSurrogateManager(surrogate)
-    archive = _arch(_X4, f=_F4)
+    archive = archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES)
     candidates = np.array([[0.25, 0.25]])
     model_states: list[object] = []
     calls: list[int] = []
@@ -832,7 +757,10 @@ def test_rbf_alpha_and_fitted_model_restore_on_driver() -> None:
         if len(calls) == 3:
             raise RuntimeError("model trial failed")
 
-    with _ctx(action, manager=manager, on_rejection="stop") as (runtime, probe):
+    with probe_context(action, manager=manager, on_rejection="stop") as (
+        runtime,
+        probe,
+    ):
         del probe
         assert runtime.step() is StepStatus.ADVANCED
         assert model_states[0] is None
@@ -959,8 +887,15 @@ def test_each_training_set_builds_on_driver(name: str, encoded: bool) -> None:
         candidate_x = archive_x[1] + np.array([0.01, 0.0, 0.01, 0.0])
     else:
         problem, encoder = _con_prob(), None
-        archive, population = _arch(_X4, f=_F4, g=_G4), _pop(_X_POP, f=_F_POP, g=_G_POP)
-        archive_x, population_x, candidate_x = _X4, _X_POP, np.array([0.2, 0.7])
+        archive, population = (
+            archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES, g=_G4),
+            _pop(_X_POP, f=_F_POP, g=_G_POP),
+        )
+        archive_x, population_x, candidate_x = (
+            FOUR_POINT_GENOMES,
+            _X_POP,
+            np.array([0.2, 0.7]),
+        )
     component, comparator = _make_ts(name), _cmp()
     data = _step(
         lambda probe, progress, outer: component.build(
@@ -993,7 +928,7 @@ def test_non_vector_space_without_feature_encoder_is_refused(name: str) -> None:
     problem = _perm_prob()
     archive, _ = _perm(problem.space)
     component = _make_ts(name)
-    with _ctx(
+    with probe_context(
         lambda probe, progress, comparator: component.build(
             archive, None, candidate_x=np.ones(4), feature_encoder=None
         ),
@@ -1007,9 +942,13 @@ def test_non_vector_space_without_feature_encoder_is_refused(name: str) -> None:
 
 
 def test_reference_point_source_selection_on_driver() -> None:
-    archive, population, comparator = _arch(_X4, f=_F4), _pop(_X_POP, f=_F_POP), _cmp()
+    archive, population, comparator = (
+        archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES),
+        _pop(_X_POP, f=_F_POP),
+        _cmp(),
+    )
     pb = ReferencePointComparisonSet(ref_source="population_best")
-    with _ctx(
+    with probe_context(
         lambda probe, progress, outer: pb.build(archive, None, comparator=comparator),
         empty=True,
         training_set=pb,
@@ -1029,9 +968,9 @@ def test_reference_point_source_selection_on_driver() -> None:
     exp_x, exp_y = _exp_ref(archive.x, archive, archive, comparator)
     _arr(data.train_x, exp_x)
     _arr(data.train_y, exp_y)
-    con = _arch(
-        _X4,
-        f=_F4,
+    con = archive_from_rows(
+        FOUR_POINT_GENOMES,
+        f=FOUR_POINT_VALUES,
         g=np.array([[0.0, 0.0], [0.0, 1e-4], [0.0, 2e-4], [1e-5, 0.0]]),
         cv=np.full(4, 0.5),
     )
@@ -1048,7 +987,7 @@ def test_reference_point_source_selection_on_driver() -> None:
         _refused(
             "requires a comparator",
             lambda name=name: _make_ts(name).build(
-                _arch(_X4, f=_F4),
+                archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES),
                 _pop(_X_POP, f=_F_POP),
                 candidate_x=np.array([0.2, 0.7]),
             ),
@@ -1057,7 +996,7 @@ def test_reference_point_source_selection_on_driver() -> None:
 
 
 def test_level_based_set_uses_configured_n_levels_on_driver() -> None:
-    archive = _arch(_X6, f=_F6)
+    archive = archive_from_rows(_X6, f=_F6)
     population = _pop(_X6[::-1], f=_F6)
     comparator = _cmp()
 
@@ -1140,7 +1079,7 @@ def test_encoded_knn_boundaries_on_driver() -> None:
             if name == "knn_constraint"
             else KNNObjectiveSet(2)
         )
-        with _ctx(
+        with probe_context(
             lambda probe, progress, comparator: component.build(
                 zero_g, None, candidate_x=cx, feature_encoder=encoder
             ),
@@ -1155,9 +1094,11 @@ def test_encoded_knn_boundaries_on_driver() -> None:
 
 def test_registered_vector_encoder_is_used_and_invalid_encoder_refused() -> None:
     encoder = _Scale(np.array([10.0, 1.0]))
-    problem = _problem()
+    problem = five_bounded_sphere_problem()
     problem.space.services.register("FeatureEncoder", encoder)
-    archive = _arch(np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 5.0]]), f=_F4[:3])
+    archive = archive_from_rows(
+        np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 5.0]]), f=FOUR_POINT_VALUES[:3]
+    )
     component = KNNObjectiveSet(1)
     candidate = np.array([6.0, 4.0])
     explicit = _Scale(np.array([1.0, 1.0]))
@@ -1194,14 +1135,14 @@ def test_registered_vector_encoder_is_used_and_invalid_encoder_refused() -> None
         lambda probe, progress, comparator: subclass.build(
             archive, None, feature_encoder=_ScaledVectorEncoder()
         ),
-        problem=_problem(),
+        problem=five_bounded_sphere_problem(),
         training_set=subclass,
     )
     _arr(probe.outcomes[0].train_x, archive.x * 2.0)
-    bad_problem = _problem()
+    bad_problem = five_bounded_sphere_problem()
     bad_problem.space.services.register("FeatureEncoder", object())
     bad_component = ArchiveObjectiveSet()
-    with _ctx(
+    with probe_context(
         lambda probe, progress, comparator: bad_component.build(archive, None),
         problem=bad_problem,
         training_set=bad_component,
@@ -1240,20 +1181,20 @@ def test_encoded_local_manager_uses_encoded_features_on_driver() -> None:
     ).outcomes[0]
     assert fit_accuracy is not None and fit_accuracy.n_samples == len(archive)
     g, cv = archive.get_array("g"), archive.get_array("cv")
-    encoded_archive = _arch(encoded, f=archive.f, g=g, cv=cv)
+    encoded_archive = archive_from_rows(encoded, f=archive.f, g=g, cv=cv)
     encoded_baseline = _local_manager()
-    with _standalone(encoded_baseline, _problem(), seed=0):
+    with _standalone(encoded_baseline, five_bounded_sphere_problem(), seed=0):
         encoded_baseline.fit(encoded_archive)
         assert fit_accuracy.metrics == encoded_baseline.last_accuracy.metrics
         encoded_baseline.predict(candidates, encoded_archive)
     assert hold_accuracy is not None and hold_accuracy.n_samples == len(candidates)
     assert hold_accuracy.metrics == encoded_baseline.last_accuracy.metrics
     assert hold_accuracy.get("rmse") > 1e-3
-    raw_archive = _arch(
+    raw_archive = archive_from_rows(
         np.asarray(archive.genomes.array, dtype=float), f=archive.f, g=g, cv=cv
     )
     raw_baseline = _local_manager()
-    with _standalone(raw_baseline, _problem(), seed=0):
+    with _standalone(raw_baseline, five_bounded_sphere_problem(), seed=0):
         raw_baseline.fit(raw_archive)
     assert fit_accuracy.metrics != raw_baseline.last_accuracy.metrics
     _arr(events[0][1], encoded[_nearest(encoded, candidates[0], 3)[1:]])

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import ast
 from collections import Counter, namedtuple
-from dataclasses import dataclass
 from pathlib import Path
+
+from _support.randomness_allowlist import PENDING, PERMANENT, AllowlistEntry
 
 SOURCE_ROOT = Path(__file__).parents[1] / "src" / "saealib"
 
@@ -252,79 +253,8 @@ def _scan_tree(root: Path = SOURCE_ROOT) -> list[_Finding]:
     return findings
 
 
-@dataclass(frozen=True)
-class _AllowlistEntry:
-    count: int
-    reason: str
-    runtime_only: bool = False
-
-
-_PERMANENT: dict[tuple[str, str, str], _AllowlistEntry] = {
-    (
-        "execution/_driver.py",
-        "_Runtime.__init__",
-        "os-entropy",
-    ): _AllowlistEntry(
-        1,
-        "an external-ID namespace identifies a run instance; it is not stream "
-        "randomness and never enters a plan's logical identity",
-    ),
-    (
-        "execution/_random_streams.py",
-        "_fresh_entropy",
-        "unseeded-generator",
-    ): _AllowlistEntry(
-        1, "a run or a standalone call without a seed draws fresh entropy here"
-    ),
-    (
-        "_rng.py",
-        "<module>",
-        "stdlib-random",
-    ): _AllowlistEntry(
-        1, "bridge saves and restores Python's process-global random state"
-    ),
-    (
-        "_rng.py",
-        "seeded_global_numpy_random",
-        "global-numpy-random",
-    ): _AllowlistEntry(
-        3,
-        "bridge seeds and restores NumPy's process-global RNG from the run's generator",
-    ),
-    (
-        "_rng.py",
-        "seeded_global_random",
-        "stdlib-random",
-    ): _AllowlistEntry(
-        3,
-        "bridge saves, seeds, and restores Python's process-global random state",
-        runtime_only=True,
-    ),
-    (
-        "algorithms/pymoo_algorithm.py",
-        "_initialize_engine",
-        "runtime-creation",
-    ): _AllowlistEntry(
-        1,
-        "pymoo builds generators from an integer seed drawn from the run's stream",
-        runtime_only=True,
-    ),
-    (
-        "algorithms/pymoo_algorithm.py",
-        "_simulated_population_size",
-        "runtime-creation",
-    ): _AllowlistEntry(
-        1,
-        "pymoo builds generators from an integer seed drawn from the run's stream",
-        runtime_only=True,
-    ),
-}
-
-_PENDING: dict[tuple[str, str, str], _AllowlistEntry] = {}
-
-
-def _allowed() -> dict[tuple[str, str, str], _AllowlistEntry]:
-    return {**_PERMANENT, **_PENDING}
+def _allowed() -> dict[tuple[str, str, str], AllowlistEntry]:
+    return {**PERMANENT, **PENDING}
 
 
 def test_source_has_no_hidden_randomness() -> None:
@@ -359,7 +289,7 @@ def test_source_has_no_hidden_randomness() -> None:
 
 
 def test_pending_allowlist_is_empty() -> None:
-    assert _PENDING == {}
+    assert PENDING == {}
 
 
 def _scan_rules(source: str) -> list[tuple[int, str, str]]:

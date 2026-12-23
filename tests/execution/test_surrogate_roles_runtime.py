@@ -8,7 +8,8 @@ too.
 from __future__ import annotations
 
 import numpy as np
-from test_driver import Strategy, _make
+from _support.driven_runtimes import scripted_runtime
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib.execution.driving import StepStatus
 from saealib.problem.constraint import InequalityConstraint
@@ -37,7 +38,7 @@ BOUNDS = (np.full(2, -2.0), np.full(2, 2.0))
 CONSTRAINTS = [InequalityConstraint(lambda x: float(np.sum(x) - 0.5))]
 
 
-class SurrogateAndRepair(Strategy):
+class SurrogateAndRepair(ScriptedStrategy):
     """A strategy that holds one surrogate and one repair as direct children."""
 
     def __init__(self) -> None:
@@ -57,7 +58,7 @@ class SurrogateAndRepair(Strategy):
         return super()._propose(population, progress, limit)
 
 
-class Classifier(Strategy):
+class Classifier(ScriptedStrategy):
     """A strategy that holds a comparison surrogate as a direct child."""
 
     def __init__(self) -> None:
@@ -70,7 +71,7 @@ class Classifier(Strategy):
         return super()._propose(population, progress, limit)
 
 
-class PerObjective(Strategy):
+class PerObjective(ScriptedStrategy):
     """A strategy that holds a per-objective surrogate as a direct child."""
 
     def __init__(self) -> None:
@@ -96,7 +97,7 @@ def _records(runtime, role: str) -> list[tuple[str, str, str]]:
 
 def test_a_surrogate_and_a_repair_record_at_their_positions() -> None:
     root = SurrogateAndRepair()
-    runtime = _make(root, trace=True)
+    runtime = scripted_runtime(root, trace=True)
     events: list[tuple[str, str, str]] = []
     runtime.hooks.subscribe(
         lambda event: events.append((str(event.position), event.method, event.phase)),
@@ -123,7 +124,7 @@ def test_a_surrogate_and_a_repair_record_at_their_positions() -> None:
 
 def test_predict_and_predict_proba_record_in_call_order() -> None:
     root = Classifier()
-    runtime = _make(root, trace=True)
+    runtime = scripted_runtime(root, trace=True)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         position = runtime.tree.position_of(root.classifier)
@@ -147,7 +148,7 @@ def test_a_per_objective_surrogate_records_at_its_own_and_its_children_positions
     None
 ):
     root = PerObjective()
-    runtime = _make(root, trace=True)
+    runtime = scripted_runtime(root, trace=True)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         model_position = runtime.tree.position_of(root.model)

@@ -11,24 +11,24 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
-from _support.narrowing import event_context, require
-from _support.warnings import allows_skipped_evaluation
-from test_driver import (
-    ScoreColumns,
-    ScriptedEvaluator,
-    Strategy,
-    _fail_step,
-    _optimizer,
-    _problem,
-    _promotion_requests,
-    _published,
-    _replicate_requests,
-    _settle,
-    _two_requests,
+from _support.collection_helpers import published_snapshot
+from _support.component_fixtures import ScoreColumns
+from _support.driven_runtimes import scripted_optimizer_root
+from _support.driven_runtimes import scripted_runtime as _plain_make
+from _support.evaluation_plans import (
+    promotion_request_plan,
+    replicated_request_plan,
+    two_request_plan,
 )
-from test_driver import _make as _plain_make
-from test_driver_refill import Node as RefillNode
-from test_driver_refill import PollEvaluator
+from _support.narrowing import event_context, require
+from _support.polling_evaluators import PollEvaluator
+from _support.problems import five_bounded_sphere_problem
+from _support.runtime_control import fail_step, settle_runtime
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.state_checks import assert_unwritable_chain
+from _support.strategy_nodes import RefillingStrategy as RefillNode
+from _support.strategy_nodes import ScriptedStrategy
+from _support.warnings import allows_skipped_evaluation
 
 import saealib.execution._driver as driver_module
 from saealib.callback import (
@@ -148,7 +148,7 @@ def _make(node: Any = None, evaluator: Any = None, **options: Any) -> Any:
     return _plain_make(node, evaluator, **options)
 
 
-class BoundedStrategy(Strategy):
+class BoundedStrategy(ScriptedStrategy):
     """A strategy whose run stops once its ``stop_at`` step is published."""
 
     def __init__(self, stop_at: int = 2, **options: Any) -> None:
@@ -273,7 +273,7 @@ def _stream_states(runtime: _Runtime) -> dict[Any, Any]:
 def test_delivery_skips_the_callback_context_without_subscribers(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    runtime = _make(Strategy(n=2))
+    runtime = _make(ScriptedStrategy(n=2))
     runtime.callbacks.handlers.clear()
     calls: list[int] = []
     original = _Runtime._callback_context
@@ -283,7 +283,7 @@ def test_delivery_skips_the_callback_context_without_subscribers(
         return original(self)
 
     monkeypatch.setattr(_Runtime, "_callback_context", counted)
-    assert _settle(runtime) is StepStatus.ADVANCED
+    assert settle_runtime(runtime) is StepStatus.ADVANCED
     assert calls == []
 
 
@@ -307,7 +307,7 @@ def test_run_start_follows_the_step_zero_commit_and_initial_events(
 
 
 def test_a_failed_run_start_keeps_its_write_for_the_next_commit() -> None:
-    node = Strategy()
+    node = ScriptedStrategy()
     runtime = _make(node)
     error = RuntimeError("run start")
     calls: list[int] = []
@@ -366,7 +366,7 @@ def test_a_run_without_a_step_zero_publication_starts_before_ending() -> None:
 def test_a_failed_run_start_after_a_finishing_publication_delivers_run_end_once() -> (
     None
 ):
-    node = Strategy(n=2)
+    node = ScriptedStrategy(n=2)
     runtime = _make(node, hard_max_fe=1)
     error = RuntimeError("run start")
     calls: list[int] = []
@@ -399,9 +399,9 @@ def test_a_failed_run_start_after_a_finishing_publication_delivers_run_end_once(
 
 
 def test_generation_start_fires_after_the_commit_point_once_per_step() -> None:
-    node = Strategy(n=2)
+    node = ScriptedStrategy(n=2)
     node.write_target = True
-    node.other = Strategy().target
+    node.other = ScriptedStrategy().target
     runtime = _make(node)
     seen: list[tuple[int, int, int]] = []
 
@@ -414,28 +414,28 @@ def test_generation_start_fires_after_the_commit_point_once_per_step() -> None:
 
     runtime.step()
     runtime.step()
-    _settle(runtime)
+    settle_runtime(runtime)
 
     assert seen[0] == (0, 2, 0)
     assert [step for step, _, _ in seen] == [0, 1]
 
 
 def test_generation_start_is_not_repeated_on_a_retry() -> None:
-    node = Strategy()
+    node = ScriptedStrategy()
     node.fail_on_call = {2: RuntimeError("the proposal was refused")}
     runtime = _make(node)
     events: list[GenerationStartEvent] = []
     runtime.callbacks.register(GenerationStartEvent, events.append)
 
-    _fail_step(runtime, node.fail_on_call[2])
-    _settle(runtime)
+    fail_step(runtime, node.fail_on_call[2])
+    settle_runtime(runtime)
 
     assert len(events) == 1
     assert runtime.optimization.step_index == 2
 
 
 def test_a_failed_generation_start_keeps_its_write_for_the_next_commit() -> None:
-    node = Strategy()
+    node = ScriptedStrategy()
     runtime = _make(node)
     error = RuntimeError("generation start")
     calls: list[int] = []
@@ -547,12 +547,12 @@ class ReversingEvaluator(ScriptedEvaluator):
 
 def test_a_plan_event_reports_rows_in_arrival_order() -> None:
     evaluator = ReversingEvaluator()
-    runtime = _make(Strategy(n=4), evaluator=evaluator)
+    runtime = _make(ScriptedStrategy(n=4), evaluator=evaluator)
     plans: list[PostEvaluationEvent] = []
     runtime.callbacks.register(PostEvaluationEvent, plans.append)
     with closing(runtime):
-        assert _settle(runtime) is StepStatus.ADVANCED
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         (plan,) = plans
         request = evaluator.submitted[-1]
         arrival_order = evaluator.orders[-1]
@@ -567,11 +567,11 @@ def test_a_plan_event_reports_rows_in_arrival_order() -> None:
 
 def test_step_zero_evaluation_reports_the_ledger_request() -> None:
     evaluator = ScriptedEvaluator()
-    runtime = _make(Strategy(n=3), evaluator=evaluator)
+    runtime = _make(ScriptedStrategy(n=3), evaluator=evaluator)
     events: list[PostEvaluationRequestEvent] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
 
-    _settle(runtime)
+    settle_runtime(runtime)
 
     (event,) = events
     request = evaluator.submitted[0]
@@ -588,13 +588,13 @@ def test_step_zero_evaluation_reports_the_ledger_request() -> None:
 def test_request_events_follow_delivery_order_of_split_requests() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.delays[1] = 1
-    runtime = _make(Strategy(n=4), evaluator=evaluator, max_pending=2)
+    runtime = _make(ScriptedStrategy(n=4), evaluator=evaluator, max_pending=2)
     seen: list[PostEvaluationRequestEvent] = []
     plans: list[PostEvaluationEvent] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
     runtime.callbacks.register(PostEvaluationEvent, plans.append)
 
-    assert _settle(runtime) is StepStatus.ADVANCED
+    assert settle_runtime(runtime) is StepStatus.ADVANCED
 
     issued = [int(request.request_id) for request in evaluator.submitted]
     delivered = [
@@ -612,17 +612,17 @@ def test_request_events_follow_delivery_order_of_split_requests() -> None:
 def test_a_plan_reports_its_first_request_and_combined_status() -> None:
     evaluator = ScriptedEvaluator()
     runtime = _make(
-        Strategy(n=4), evaluator=evaluator, max_pending=2, on_failure="skip"
+        ScriptedStrategy(n=4), evaluator=evaluator, max_pending=2, on_failure="skip"
     )
     plans: list[PostEvaluationEvent] = []
     requests: list[PostEvaluationRequestEvent] = []
     runtime.callbacks.register(PostEvaluationEvent, plans.append)
     runtime.callbacks.register(PostEvaluationRequestEvent, requests.append)
-    assert _settle(runtime) is StepStatus.ADVANCED
+    assert settle_runtime(runtime) is StepStatus.ADVANCED
     evaluator.script[3] = [("fail", 0)]
     requests.clear()
 
-    assert _settle(runtime) is StepStatus.ADVANCED
+    assert settle_runtime(runtime) is StepStatus.ADVANCED
 
     (plan,) = plans
     assert int(require(plan.request_id)) == 3
@@ -659,7 +659,7 @@ def test_an_empty_failed_block_reports_no_result_rows() -> None:
     seen: list[PostEvaluationRequestEvent] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
 
-    assert _settle(runtime) is StepStatus.ADVANCED
+    assert settle_runtime(runtime) is StepStatus.ADVANCED
 
     (event,) = seen
     assert event.status is EvaluationStatus.FAILED
@@ -676,7 +676,7 @@ def test_a_failed_block_without_results_reports_no_rows() -> None:
     seen: list[PostEvaluationRequestEvent] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
 
-    assert _settle(runtime) is StepStatus.ADVANCED
+    assert settle_runtime(runtime) is StepStatus.ADVANCED
 
     (event,) = seen
     assert event.status is EvaluationStatus.FAILED
@@ -685,7 +685,7 @@ def test_a_failed_block_without_results_reports_no_rows() -> None:
 
 
 def test_a_generated_empty_completion_reports_completed() -> None:
-    node = Strategy(
+    node = ScriptedStrategy(
         plan_factory=lambda _, __: EvaluationPlan.of(np.empty(0, dtype=np.int64))
     )
     evaluator = ScriptedEvaluator()
@@ -695,8 +695,8 @@ def test_a_generated_empty_completion_reports_completed() -> None:
     runtime.callbacks.register(PostEvaluationRequestEvent, requests.append)
     runtime.callbacks.register(PostEvaluationEvent, plans.append)
 
-    assert _settle(runtime) is StepStatus.ADVANCED
-    assert _settle(runtime) is StepStatus.ADVANCED
+    assert settle_runtime(runtime) is StepStatus.ADVANCED
+    assert settle_runtime(runtime) is StepStatus.ADVANCED
 
     assert not evaluator.submitted
     assert all(
@@ -710,7 +710,7 @@ def test_orphan_requests_are_reported_in_both_result_modes() -> None:
     for mode in ("budget", "reproducible"):
         evaluator = ScriptedEvaluator()
         evaluator.default_script = [("partial", 2), ("silent", 0), ("complete", 0)]
-        node = Strategy(n=4, completion="partial_allowed", vary=True)
+        node = ScriptedStrategy(n=4, completion="partial_allowed", vary=True)
         error = RuntimeError("trial")
         node.fail_apply_on[1] = error
         runtime = _make(node, evaluator, seed=73, failed_trial_results=mode)
@@ -722,7 +722,7 @@ def test_orphan_requests_are_reported_in_both_result_modes() -> None:
 
         with pytest.raises(RuntimeError):
             runtime.step()
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
 
         assert sorted(seen) == [1, 2]
         if mode == "budget":
@@ -839,23 +839,6 @@ def test_plan_candidates_are_a_collection_view_with_protected_ids() -> None:
     assert captured["offspring"].get_array("id").flags.writeable is False
 
 
-def _assert_unwritable_chain(array: Any) -> None:
-    current: Any = array
-    seen: set[int] = set()
-    while current is not None and id(current) not in seen:
-        seen.add(id(current))
-        if isinstance(current, np.ndarray):
-            assert current.flags.writeable is False
-            with pytest.raises(ValueError):
-                current.setflags(write=True)
-            current = current.base
-            continue
-        if isinstance(current, memoryview):
-            current = current.obj
-            continue
-        current = getattr(current, "base", None)
-
-
 def test_contiguous_array_borrow_is_read_only_and_base_safe() -> None:
     value = np.arange(6.0)
 
@@ -863,7 +846,7 @@ def test_contiguous_array_borrow_is_read_only_and_base_safe() -> None:
 
     assert not np.shares_memory(borrowed, value)
     assert borrowed.tolist() == value.tolist()
-    _assert_unwritable_chain(borrowed)
+    assert_unwritable_chain(borrowed)
     with pytest.raises(ValueError):
         borrowed[0] = 1.0
 
@@ -877,7 +860,7 @@ def test_f_contiguous_array_borrow_keeps_element_layout_and_base_safe() -> None:
     assert borrowed.flags.f_contiguous is True
     assert borrowed[0].tolist() == value[0].tolist()
     assert borrowed[:, 0].tolist() == value[:, 0].tolist()
-    _assert_unwritable_chain(borrowed)
+    assert_unwritable_chain(borrowed)
 
 
 def test_strided_array_borrow_copies_and_is_base_safe() -> None:
@@ -1399,7 +1382,7 @@ def test_events_of_an_interrupted_run_match_an_uninterrupted_run() -> None:
 
     assert [str(error) for error in failures] == ["the delivery was refused"]
     assert _event_facts(failed_log) == _event_facts(clean_log)
-    assert _published(failed) == _published(clean)
+    assert published_snapshot(failed) == published_snapshot(clean)
     assert failed.optimization.step_index == clean.optimization.step_index
     assert failed.allocator.next_value == clean.allocator.next_value
     assert _stream_states(failed) == _stream_states(clean)
@@ -1421,13 +1404,13 @@ def test_registering_handlers_does_not_change_the_trajectory() -> None:
     loud.callbacks.register(PostEvaluationEvent, read)
 
     assert _drive(loud) == []
-    assert _published(loud) == _published(quiet)
+    assert published_snapshot(loud) == published_snapshot(quiet)
     assert loud.allocator.next_value == quiet.allocator.next_value
     assert _stream_states(loud) == _stream_states(quiet)
 
 
 def test_a_rolled_back_trial_repeats_only_the_delivered_request_event() -> None:
-    node = Strategy()
+    node = ScriptedStrategy()
     node.fail_apply_on = {1: RuntimeError("the first delivery was refused")}
     runtime = _make(node)
     log: list[Any] = []
@@ -1445,14 +1428,14 @@ def test_a_rolled_back_trial_repeats_only_the_delivered_request_event() -> None:
     assert runtime.optimization.step_index == 0
     assert len(runtime.optimization.published.population) == 0
 
-    _settle(runtime)
+    settle_runtime(runtime)
 
     assert _names(log) == ["PostEvaluationRequestEvent", "PostEvaluationRequestEvent"]
     assert runtime.optimization.step_index == 1
 
 
 def test_a_handler_write_during_a_publication_waits_for_the_commit_point() -> None:
-    node = Strategy(n=2)
+    node = ScriptedStrategy(n=2)
     runtime = _make(node)
 
     def handler(event: PostEvaluationRequestEvent) -> None:
@@ -1482,7 +1465,7 @@ def test_an_observation_failure_happens_before_publication(
             raise error
         return real(**kwargs)
 
-    class ArmAfterResults(Strategy):
+    class ArmAfterResults(ScriptedStrategy):
         def apply_results(
             self,
             results: Any,
@@ -1500,7 +1483,10 @@ def test_an_observation_failure_happens_before_publication(
 
     monkeypatch.setattr(driver_module, "OptimizationState", building)
     runtime = _runtime_configured(
-        _optimizer(ArmAfterResults()), _problem(), ScriptedEvaluator(), seed=11
+        scripted_optimizer_root(ArmAfterResults()),
+        five_bounded_sphere_problem(),
+        ScriptedEvaluator(),
+        seed=11,
     )
     initial = runtime.allocator.next_value
 
@@ -1620,7 +1606,10 @@ def test_close_from_an_observation_build_stops_before_publication(
         return real(**kwargs)
 
     runtime = _runtime_configured(
-        _optimizer(Strategy()), _problem(), ScriptedEvaluator(), seed=11
+        scripted_optimizer_root(ScriptedStrategy()),
+        five_bounded_sphere_problem(),
+        ScriptedEvaluator(),
+        seed=11,
     )
     holder.append(runtime)
     monkeypatch.setattr(driver_module, "OptimizationState", closing)
@@ -1652,7 +1641,7 @@ def test_an_object_column_is_an_independent_readable_copy() -> None:
         ),
     )
 
-    class TagStrategy(Strategy):
+    class TagStrategy(ScriptedStrategy):
         def __init__(self) -> None:
             super().__init__()
             self.helper = TagHelper()
@@ -1701,7 +1690,7 @@ def test_schema_names_that_collide_with_members_are_read_as_columns() -> None:
         ),
     )
 
-    class CollidingStrategy(Strategy):
+    class CollidingStrategy(ScriptedStrategy):
         def __init__(self) -> None:
             super().__init__()
             self.helper = CollidingHelper()
@@ -1733,10 +1722,15 @@ def test_initial_observation_failure_releases_the_binding(
     def failing(**kwargs: Any) -> Any:
         raise RuntimeError("observation build")
 
-    root = Strategy()
+    root = ScriptedStrategy()
     monkeypatch.setattr(driver_module, "OptimizationState", failing)
     with pytest.raises(RuntimeError):
-        _runtime_configured(_optimizer(root), _problem(), ScriptedEvaluator(), seed=1)
+        _runtime_configured(
+            scripted_optimizer_root(root),
+            five_bounded_sphere_problem(),
+            ScriptedEvaluator(),
+            seed=1,
+        )
     monkeypatch.setattr(driver_module, "OptimizationState", real)
 
     assert _make(root).step() is StepStatus.ADVANCED
@@ -1762,11 +1756,11 @@ def test_a_close_requested_from_a_poll_is_not_wrapped() -> None:
 def test_request_result_rows_accumulate_over_partial_blocks() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("partial", 2), ("complete", 0)]
-    runtime = _make(Strategy(n=4), evaluator=evaluator)
+    runtime = _make(ScriptedStrategy(n=4), evaluator=evaluator)
     seen: list[PostEvaluationRequestEvent] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
 
-    assert _settle(runtime) is StepStatus.ADVANCED
+    assert settle_runtime(runtime) is StepStatus.ADVANCED
 
     (event,) = seen
     assert event.size == 4
@@ -1774,11 +1768,11 @@ def test_request_result_rows_accumulate_over_partial_blocks() -> None:
 
 
 def test_a_budget_refusal_before_submission_reports_no_rows() -> None:
-    runtime = _make(Strategy(n=4), ScriptedEvaluator(), hard_max_fe=2)
+    runtime = _make(ScriptedStrategy(n=4), ScriptedEvaluator(), hard_max_fe=2)
     seen: list[PostEvaluationRequestEvent] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
 
-    assert _settle(runtime) is StepStatus.FINISHED
+    assert settle_runtime(runtime) is StepStatus.FINISHED
     assert runtime.optimization.finish_reason == "hard_max_fe"
 
     assert runtime.ledger.charged == 0
@@ -2232,7 +2226,7 @@ def test_a_generation_end_handler_failure_does_not_stop_the_next_step() -> None:
 
 
 def test_a_plan_event_reports_only_the_planned_proposal_rows() -> None:
-    class SupersetStrategy(Strategy):
+    class SupersetStrategy(ScriptedStrategy):
         def _propose(
             self, population: Any, progress: Any, limit: int | None
         ) -> Proposal:
@@ -2246,8 +2240,8 @@ def test_a_plan_event_reports_only_the_planned_proposal_rows() -> None:
     runtime = _make(SupersetStrategy(n=4))
     plans: list[PostEvaluationEvent] = []
     runtime.callbacks.register(PostEvaluationEvent, plans.append)
-    assert _settle(runtime) is StepStatus.ADVANCED
-    assert _settle(runtime) is StepStatus.ADVANCED
+    assert settle_runtime(runtime) is StepStatus.ADVANCED
+    assert settle_runtime(runtime) is StepStatus.ADVANCED
 
     (plan,) = plans
     assert require(plan.candidate_ids).tolist() == [4, 5]
@@ -2323,10 +2317,10 @@ def test_attribute_arrays_pass_the_base_chain_check() -> None:
 
     def handler(event: PostEvaluationRequestEvent) -> None:
         view = event_context(event).population
-        _assert_unwritable_chain(view.f)
-        _assert_unwritable_chain(view.x)
-        _assert_unwritable_chain(view.candidate_ids)
-        _assert_unwritable_chain(event_context(event).pareto_archive.direction)
+        assert_unwritable_chain(view.f)
+        assert_unwritable_chain(view.x)
+        assert_unwritable_chain(view.candidate_ids)
+        assert_unwritable_chain(event_context(event).pareto_archive.direction)
 
     runtime.callbacks.register(PostEvaluationRequestEvent, handler)
     runtime.step()
@@ -2389,7 +2383,9 @@ def test_a_public_fatal_ledger_reentry_is_refused() -> None:
         def detach(self, handle: Any) -> bool:
             return False
 
-    runtime = _make(Strategy(n=6), evaluator=SubmitFailFatalEvaluator(), max_pending=3)
+    runtime = _make(
+        ScriptedStrategy(n=6), evaluator=SubmitFailFatalEvaluator(), max_pending=3
+    )
     holder.append(runtime)
     with pytest.raises(EvaluationFatalError):
         runtime.step()
@@ -2458,7 +2454,7 @@ def test_a_timeout_after_a_partial_result_reports_only_result_rows() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("partial", 1), ("silent", 0), ("silent", 0)]
     runtime = _make(
-        Strategy(n=4), evaluator=evaluator, timeout=0.0001, on_failure="skip"
+        ScriptedStrategy(n=4), evaluator=evaluator, timeout=0.0001, on_failure="skip"
     )
     seen: list[PostEvaluationRequestEvent] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
@@ -2485,7 +2481,7 @@ def test_no_earlier_step_plan_survives_a_publication() -> None:
 
     evaluator = NoCancelEvaluator()
     evaluator.default_script = [("partial", 2), ("silent", 0), ("complete", 0)]
-    node = Strategy(n=4, completion="partial_allowed", vary=True)
+    node = ScriptedStrategy(n=4, completion="partial_allowed", vary=True)
     node.fail_apply_on[1] = RuntimeError("trial")
     runtime = _make(node, evaluator, seed=73, failed_trial_results="reproducible")
     seen: list[int] = []
@@ -2496,7 +2492,7 @@ def test_no_earlier_step_plan_survives_a_publication() -> None:
 
     with pytest.raises(RuntimeError):
         runtime.step()
-    assert _settle(runtime) is StepStatus.ADVANCED
+    assert settle_runtime(runtime) is StepStatus.ADVANCED
 
     assert all(
         plan.step >= runtime.optimization.step_index
@@ -2515,7 +2511,7 @@ def test_no_earlier_step_plan_survives_a_publication() -> None:
 
 
 def test_plan_candidates_carry_the_delivered_values() -> None:
-    runtime = _make(Strategy(n=4))
+    runtime = _make(ScriptedStrategy(n=4))
     seen: list[tuple[Any, Any]] = []
 
     def handler(event: PostEvaluationEvent) -> None:
@@ -2541,7 +2537,7 @@ def test_plan_candidates_keep_the_delivered_values_after_the_strategy_writes() -
     kept: list[Any] = []
     delivered: list[Any] = []
 
-    class Overwriting(Strategy):
+    class Overwriting(ScriptedStrategy):
         def apply_results(
             self,
             results: Any,
@@ -2580,7 +2576,7 @@ def test_plan_candidates_keep_the_delivered_values_after_the_strategy_writes() -
 def test_partially_delivered_plan_candidates_keep_each_delivery_s_values() -> None:
     delivered: list[Any] = []
 
-    class Overwriting(Strategy):
+    class Overwriting(ScriptedStrategy):
         def apply_results(
             self,
             results: Any,
@@ -2627,7 +2623,7 @@ def test_a_handler_registered_during_a_step_sees_evaluated_candidates() -> None:
     events: list[PostEvaluationEvent] = []
     holder: list[_Runtime] = []
 
-    class Registering(Strategy):
+    class Registering(ScriptedStrategy):
         def apply_results(
             self,
             results: Any,
@@ -2654,7 +2650,7 @@ def test_a_handler_registered_during_a_step_sees_evaluated_candidates() -> None:
 
 
 def test_plan_candidates_keep_the_rows_a_partial_delivery_s_strategy_deletes() -> None:
-    class Deleting(Strategy):
+    class Deleting(ScriptedStrategy):
         def apply_results(
             self,
             results: Any,
@@ -2755,7 +2751,7 @@ class _Editing:
             callbacks.register(PostEvaluationEvent, self.plan_events.append)
 
 
-class Editing(_Editing, Strategy):
+class Editing(_Editing, ScriptedStrategy):
     """A strategy that edits its working rows after each delivery."""
 
     def __init__(self, **options: Any) -> None:
@@ -2855,11 +2851,11 @@ def _constrained_problem() -> Problem:
 
 
 def _constrained_runtime(
-    node: Strategy, evaluator: Any = None, **options: Any
+    node: ScriptedStrategy, evaluator: Any = None, **options: Any
 ) -> _Runtime:
     """Return a runtime over the problem carrying one inequality constraint."""
     return _runtime_configured(
-        _optimizer(node),
+        scripted_optimizer_root(node),
         _constrained_problem(),
         ScriptedEvaluator() if evaluator is None else evaluator,
         seed=options.pop("seed", 23),
@@ -3044,7 +3040,7 @@ def test_a_plan_event_reports_the_delivered_constraints_of_partial_deliveries() 
 
 
 def test_a_plan_event_reports_the_folded_values_of_a_replicate_plan() -> None:
-    node = Editing(n=3, plan_factory=_replicate_requests)
+    node = Editing(n=3, plan_factory=replicated_request_plan)
     node.fill = -1.0
     node.register_plan = True
     runtime = _make(node)
@@ -3057,7 +3053,7 @@ def test_a_plan_event_reports_the_folded_values_of_a_replicate_plan() -> None:
 
 def test_a_plan_event_reports_the_promoted_values_of_a_fidelity_plan() -> None:
     evaluator = PollEvaluator()
-    node = Editing(n=3, plan_factory=_promotion_requests)
+    node = Editing(n=3, plan_factory=promotion_request_plan)
     node.fill = -1.0
     node.register_plan = True
     runtime = _make(node, evaluator)
@@ -3093,7 +3089,7 @@ def test_a_request_handler_registers_a_handler_for_delivered_values() -> None:
 def test_a_plan_event_keeps_unset_objectives_of_unreached_rows() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.script[4] = [("fail", 0)]
-    node = Editing(n=4, plan_factory=_two_requests)
+    node = Editing(n=4, plan_factory=two_request_plan)
     node.fill = 0.0
     node.register_plan = True
     runtime = _make(node, evaluator, on_failure="skip")

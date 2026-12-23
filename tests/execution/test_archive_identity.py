@@ -8,8 +8,8 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
-from test_driver import ScriptedEvaluator
-from test_initializer_comparator_runtime import RecordingStrategy
+from _support.recording_strategies import RecordingStepStrategy
+from _support.scripted_evaluators import ScriptedEvaluator
 
 from saealib import (
     GenomeGA,
@@ -213,7 +213,7 @@ def test_copied_or_replaced_driven_archive_keeps_identity_settings() -> None:
     problem = _vector_problem(1e-5, 1e-3)
     runtime = _runtime_configured(
         DrivenOptimizer(
-            strategy=RecordingStrategy(),
+            strategy=RecordingStepStrategy(),
             initializer=DrivenRandomInitializer(4, 2, seed=5),
             termination=max_gen(0),
         ),
@@ -311,7 +311,7 @@ def test_service_less_object_space_keeps_keep_first_service_error() -> None:
     with pytest.raises(ValidationError, match="FingerprintService"):
         _runtime_configured(
             DrivenOptimizer(
-                strategy=RecordingStrategy(),
+                strategy=RecordingStepStrategy(),
                 initializer=DrivenRandomInitializer(4, 2, seed=5),
                 termination=max_gen(0),
             ),
@@ -332,7 +332,7 @@ def test_driven_archive_adds_ten_thousand_rows_through_fingerprint_index(
     monkeypatch.setattr(archive_module, "cKDTree", fail_tree)
     runtime = _runtime_configured(
         DrivenOptimizer(
-            strategy=RecordingStrategy(),
+            strategy=RecordingStepStrategy(),
             initializer=DrivenRandomInitializer(4, 2, seed=5),
             termination=max_gen(0),
         ),

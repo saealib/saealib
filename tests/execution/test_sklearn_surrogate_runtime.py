@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from test_surrogate_manager_runtime import _F4, _X4, _arch, _ctx
+from _support.collection_helpers import FOUR_POINT_GENOMES, FOUR_POINT_VALUES
+from _support.component_fakes import archive_from_rows
+from _support.driven_runtimes import probe_context
 
 from saealib.execution.driving import StepStatus
 from saealib.surrogate.manager import GlobalSurrogateManager
@@ -16,7 +18,7 @@ def _run(*, fail_second: bool):
 
     surrogate = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
     manager = GlobalSurrogateManager(surrogate)
-    archive = _arch(_X4, f=_F4)
+    archive = archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES)
     candidates = np.array([[0.25, 0.25], [1.5, 0.5]])
     predictions: list[np.ndarray] = []
     working: list[object] = []
@@ -31,7 +33,7 @@ def _run(*, fail_second: bool):
         if fail_second and len(attempts) == 2:
             raise RuntimeError("trial failed")
 
-    with _ctx(action, manager=manager, seed=17, on_rejection="stop") as (
+    with probe_context(action, manager=manager, seed=17, on_rejection="stop") as (
         runtime,
         probe,
     ):

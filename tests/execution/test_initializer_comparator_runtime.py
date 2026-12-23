@@ -7,8 +7,17 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.collection_helpers import visible_collection_ids
+from _support.driven_runtimes import recording_initializer_runtime
+from _support.problems import (
+    SPHERE_LOWER,
+    SPHERE_UPPER,
+    multi_objective_sphere_problem,
+    unweighted_permutation_problem,
+)
+from _support.recording_strategies import RecordingStepStrategy
+from _support.scripted_evaluators import ScriptedEvaluator
 from _support.warnings import allows_skipped_evaluation
-from test_driver import ScriptedEvaluator
 
 import saealib.initializers.initializer as initializer_module
 from saealib.comparators import (
@@ -30,7 +39,6 @@ from saealib.execution._driver import _Runtime
 from saealib.execution.commit import SetParameter
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.initializers import (
@@ -42,36 +50,8 @@ from saealib.initializers import (
 )
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.space import PermutationSpace
-from saealib.strategies import OptimizationStrategy
-
-LOWER = [-5.0, -5.0]
-UPPER = [5.0, 5.0]
-
 
 # ------------------------------------------------------------------ problems
-
-
-def _objectives(x: Any) -> np.ndarray:
-    values = np.asarray(x, dtype=float)
-    return np.asarray(
-        [
-            float(np.sum(values**2)),
-            float(np.sum((values - 1.0) ** 2)),
-            float(np.max(np.abs(values))),
-        ]
-    )
-
-
-def _minimize(n_obj: int = 1) -> Problem:
-    return Problem(
-        func=lambda x: _objectives(x)[:n_obj],
-        dim=2,
-        n_obj=n_obj,
-        direction=np.array([-1.0] * n_obj),
-        lb=LOWER,
-        ub=UPPER,
-    )
 
 
 def _maximize() -> Problem:
@@ -80,19 +60,8 @@ def _maximize() -> Problem:
         dim=2,
         n_obj=1,
         direction=np.array([1.0]),
-        lb=LOWER,
-        ub=UPPER,
-    )
-
-
-def _permutation() -> Problem:
-    space = PermutationSpace(4)
-    return Problem(
-        func=lambda g: np.asarray([float(np.sum(g, dtype=float))]),
-        dim=space.dim,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        space=space,
+        lb=SPHERE_LOWER,
+        ub=SPHERE_UPPER,
     )
 
 
@@ -106,11 +75,6 @@ def _attributes(problem: Problem) -> list[PopulationAttribute]:
 
 
 # --------------------------------------------------------------- components
-
-
-def _ids_of(collection: Any) -> list[int]:
-    size = len(collection)
-    return np.asarray(collection.get_array("id")[:size]).tolist()
 
 
 def _compare_pair(component, fa, fb, cv_a=0.0, cv_b=0.0):
@@ -129,21 +93,6 @@ def _compare_pair(component, fa, fb, cv_a=0.0, cv_b=0.0):
         preserve_ids=True,
     )
     return component.compare_population(pop, 0, 1)
-
-
-class RecordingStrategy(OptimizationStrategy):
-    """Record the step and the population each generation is asked for."""
-
-    def __init__(self) -> None:
-        self.proposed: list[tuple[int, list[int]]] = []
-        self.applied: list[int] = []
-
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        self.proposed.append((progress.step, _ids_of(population)))
-        return Proposal(candidates=population.empty_like(capacity=0))
-
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
-        self.applied.append(progress.step)
 
 
 class RecordingRoot(Optimizer):
@@ -273,30 +222,6 @@ class RowRecorder(ScriptedEvaluator):
         return super().submit(request, problem)
 
 
-def _run(
-    initializer: Any,
-    problem: Problem | None = None,
-    *,
-    comparator: Any = None,
-    evaluator: Any = None,
-    **options: Any,
-) -> tuple[RecordingStrategy, _Runtime]:
-    node = RecordingStrategy()
-    root = Optimizer(strategy=node, initializer=initializer, comparator=comparator)
-    chosen = _minimize() if problem is None else problem
-    hard_max_fe = options.pop("hard_max_fe", None)
-    if hard_max_fe is not None:
-        chosen = chosen.derive(hard_max_fe=hard_max_fe)
-    runtime = _runtime_configured(
-        root,
-        chosen,
-        ScriptedEvaluator() if evaluator is None else evaluator,
-        seed=options.pop("seed", 91),
-        **options,
-    )
-    return node, runtime
-
-
 # ---------------------------------------------------- the built-in plain run
 
 
@@ -312,7 +237,7 @@ def _run(
 def test_a_builtin_initializer_publishes_step_zero_and_hands_step_one_its_population(
     initializer: Any,
 ) -> None:
-    node, runtime = _run(initializer)
+    node, runtime = recording_initializer_runtime(initializer)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         observation = runtime.optimization.observation
@@ -327,7 +252,7 @@ def test_a_builtin_initializer_publishes_step_zero_and_hands_step_one_its_popula
             len(runtime.optimization.published.population)
             == initializer.n_init_population
         )
-        adopted = _ids_of(runtime.optimization.published.population)
+        adopted = visible_collection_ids(runtime.optimization.published.population)
         assert runtime.step() is StepStatus.FINISHED
         assert node.proposed == [(1, adopted)]
         assert node.applied == []
@@ -336,7 +261,9 @@ def test_a_builtin_initializer_publishes_step_zero_and_hands_step_one_its_popula
 
 
 def test_a_genome_run_samples_the_space_without_an_x_column() -> None:
-    node, runtime = _run(GenomeInitializer(6, 3, seed=5), _permutation())
+    node, runtime = recording_initializer_runtime(
+        GenomeInitializer(6, 3, seed=5), unweighted_permutation_problem()
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.ledger.charged == 6
@@ -350,7 +277,7 @@ def test_a_genome_run_samples_the_space_without_an_x_column() -> None:
         assert len(runtime.optimization.published.population) == 3
         assert runtime.step() is StepStatus.FINISHED
         assert node.proposed == [
-            (1, _ids_of(runtime.optimization.published.population))
+            (1, visible_collection_ids(runtime.optimization.published.population))
         ]
     finally:
         runtime.close()
@@ -358,9 +285,9 @@ def test_a_genome_run_samples_the_space_without_an_x_column() -> None:
 
 def test_a_spea2_run_declares_its_fitness_at_the_comparator_position() -> None:
     comparator = SPEA2Comparator(direction=np.array([-1.0, -1.0]))
-    _, runtime = _run(
+    _, runtime = recording_initializer_runtime(
         LHSInitializer(6, 3, seed=5),
-        _minimize(2),
+        multi_objective_sphere_problem(2),
         comparator=comparator,
     )
     try:
@@ -372,11 +299,14 @@ def test_a_spea2_run_declares_its_fitness_at_the_comparator_position() -> None:
         archive = runtime.optimization.published.archive
         population = runtime.optimization.published.population
         fitness = dict(
-            zip(_ids_of(archive), archive.get_array("spea2_fitness")[: len(archive)])
+            zip(
+                visible_collection_ids(archive),
+                archive.get_array("spea2_fitness")[: len(archive)],
+            )
         )
         adopted = dict(
             zip(
-                _ids_of(population),
+                visible_collection_ids(population),
                 population.get_array("spea2_fitness")[: len(population)],
             )
         )
@@ -390,10 +320,10 @@ def test_a_spea2_run_declares_its_fitness_at_the_comparator_position() -> None:
 
 def test_the_pareto_archive_keys_every_built_in_run_by_candidate_id() -> None:
     for initializer, problem in (
-        (LHSInitializer(4, 2, seed=5), _minimize(2)),
-        (GenomeInitializer(4, 2, seed=5), _permutation()),
+        (LHSInitializer(4, 2, seed=5), multi_objective_sphere_problem(2)),
+        (GenomeInitializer(4, 2, seed=5), unweighted_permutation_problem()),
     ):
-        _, runtime = _run(initializer, problem)
+        _, runtime = recording_initializer_runtime(initializer, problem)
         try:
             assert runtime.step() is StepStatus.ADVANCED
             assert runtime.optimization.published.pareto_archive.key_attr == "id"
@@ -403,7 +333,9 @@ def test_the_pareto_archive_keys_every_built_in_run_by_candidate_id() -> None:
 
 def test_a_duplicate_genome_keeps_the_first_row_while_pareto_keeps_by_id() -> None:
     x = [1.0, 1.0]
-    _, kept = _run(PreparedRows([{"x": x, "f": [99.0]}, {"x": x, "f": [0.0]}]))
+    _, kept = recording_initializer_runtime(
+        PreparedRows([{"x": x, "f": [99.0]}, {"x": x, "f": [0.0]}])
+    )
     try:
         assert kept.step() is StepStatus.ADVANCED
         assert kept.ledger.charged == 0
@@ -412,15 +344,20 @@ def test_a_duplicate_genome_keeps_the_first_row_while_pareto_keeps_by_id() -> No
             [99.0]
         ]
         pareto = kept.optimization.published.pareto_archive
-        assert _ids_of(pareto) == [1]
+        assert visible_collection_ids(pareto) == [1]
         assert pareto.get_array("f")[:1].tolist() == [[0.0]]
     finally:
         kept.close()
-    _, tied = _run(PreparedRows([{"x": x, "f": [99.0]}, {"x": x, "f": [99.0]}]))
+    _, tied = recording_initializer_runtime(
+        PreparedRows([{"x": x, "f": [99.0]}, {"x": x, "f": [99.0]}])
+    )
     try:
         assert tied.step() is StepStatus.ADVANCED
         assert len(tied.optimization.published.archive) == 1
-        assert _ids_of(tied.optimization.published.pareto_archive) == [0, 1]
+        assert visible_collection_ids(tied.optimization.published.pareto_archive) == [
+            0,
+            1,
+        ]
     finally:
         tied.close()
 
@@ -431,13 +368,15 @@ def test_the_step_zero_reorder_keeps_every_archive_id() -> None:
         {"x": [1.0, 1.0], "f": [1.0]},
         {"x": [2.0, 2.0], "f": [2.0]},
     ]
-    _, runtime = _run(PreparedRows(rows), _minimize())
+    _, runtime = recording_initializer_runtime(
+        PreparedRows(rows), multi_objective_sphere_problem()
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        ids = _ids_of(runtime.optimization.published.archive)
+        ids = visible_collection_ids(runtime.optimization.published.archive)
         assert ids == [1, 2, 0]
         assert sorted(ids) == [0, 1, 2]
-        assert _ids_of(runtime.optimization.published.population) == ids
+        assert visible_collection_ids(runtime.optimization.published.population) == ids
     finally:
         runtime.close()
 
@@ -455,7 +394,9 @@ def test_a_budget_below_the_initial_population_refuses_the_built_run_before_draw
     monkeypatch.setattr(initializer_module, "_lhs_samples", _refuse_to_sample)
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError, match="needs 3 initial evaluations"):
-        _run(LHSInitializer(6, 3, seed=5), evaluator=evaluator, hard_max_fe=2)
+        recording_initializer_runtime(
+            LHSInitializer(6, 3, seed=5), evaluator=evaluator, hard_max_fe=2
+        )
     assert evaluator.submitted == []
 
 
@@ -464,7 +405,7 @@ def test_a_budget_below_the_archive_size_limits_the_sample(
     budget: int, rows: int
 ) -> None:
     evaluator = ScriptedEvaluator()
-    _, runtime = _run(
+    _, runtime = recording_initializer_runtime(
         LHSInitializer(6, 3, seed=5), evaluator=evaluator, hard_max_fe=budget
     )
     try:
@@ -481,7 +422,7 @@ def test_a_budget_below_the_archive_size_limits_the_sample(
 
 def test_a_zero_budget_finishes_without_calling_the_initialization_role() -> None:
     evaluator = ScriptedEvaluator()
-    _, runtime = _run(
+    _, runtime = recording_initializer_runtime(
         LHSInitializer(6, 3, seed=5), evaluator=evaluator, hard_max_fe=0, trace=True
     )
     try:
@@ -513,8 +454,12 @@ def test_a_zero_count_initializer_proposes_nothing(
 ) -> None:
     monkeypatch.setattr(initializer_module, sampler, _refuse_to_sample)
     evaluator = ScriptedEvaluator()
-    target = _permutation() if problem == "genome" else _minimize()
-    _, runtime = _run(initializer, target, evaluator=evaluator)
+    target = (
+        unweighted_permutation_problem()
+        if problem == "genome"
+        else multi_objective_sphere_problem()
+    )
+    _, runtime = recording_initializer_runtime(initializer, target, evaluator=evaluator)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
@@ -528,7 +473,7 @@ def test_a_zero_count_initializer_proposes_nothing(
 
 def test_only_the_issued_rows_are_billed_and_every_valid_row_is_adopted() -> None:
     evaluator = ScriptedEvaluator()
-    _, runtime = _run(
+    _, runtime = recording_initializer_runtime(
         PreparedRows(
             [
                 {"x": [0.0, 0.0], "f": [1.0]},
@@ -543,7 +488,9 @@ def test_only_the_issued_rows_are_billed_and_every_valid_row_is_adopted() -> Non
         assert runtime.ledger.charged == 2
         assert len(runtime.optimization.published.archive) == 3
         adopted = runtime.optimization.published.population
-        assert _ids_of(adopted) == _ids_of(runtime.optimization.published.archive)
+        assert visible_collection_ids(adopted) == visible_collection_ids(
+            runtime.optimization.published.archive
+        )
         assert adopted.get_array("f")[:3].tolist() == [[1.0], [2.0], [8.0]]
     finally:
         runtime.close()
@@ -554,7 +501,7 @@ def test_a_failed_evaluation_leaves_the_archive_empty_and_ranks_nothing() -> Non
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("fail", 0)]
     sizes: list[int] = []
-    _, runtime = _run(
+    _, runtime = recording_initializer_runtime(
         PreparedRows(
             [
                 {"x": [0.0, 0.0], "f": [np.nan]},
@@ -578,13 +525,15 @@ def test_a_failed_evaluation_leaves_the_archive_empty_and_ranks_nothing() -> Non
 def test_a_partial_delivery_reaches_the_root_and_the_final_one_ranks_once() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("partial", 1), ("silent", 0), ("complete", 0)]
-    strategy = RecordingStrategy()
+    strategy = RecordingStepStrategy()
     strategy.completion = "partial_allowed"
     sizes: list[int] = []
     root = RecordingRoot(
         strategy, LHSInitializer(4, 2, seed=5), comparator=CountingComparator(sizes)
     )
-    runtime = _runtime_configured(root, _minimize(), evaluator, seed=91)
+    runtime = _runtime_configured(
+        root, multi_objective_sphere_problem(), evaluator, seed=91
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert root.deliveries == [(0, False), (0, True)]
@@ -630,10 +579,10 @@ def _assert_step_zero_refused(
 def test_a_nan_evaluation_delivery_is_refused_at_step_zero(
     n_obj: int, evaluator_class: type
 ) -> None:
-    problem = _minimize(n_obj)
+    problem = multi_objective_sphere_problem(n_obj)
     evaluator = evaluator_class()
     evaluator.default_script = [("complete", 0)]
-    _, runtime = _run(
+    _, runtime = recording_initializer_runtime(
         PreparedRows(_evaluated_rows(problem)), problem, evaluator=evaluator
     )
     try:
@@ -655,7 +604,10 @@ def test_a_nan_evaluation_delivery_is_refused_at_step_zero(
 def test_an_order_that_is_not_a_permutation_is_refused_at_step_zero(
     comparator: CountingComparator,
 ) -> None:
-    _, runtime = _run(PreparedRows(_evaluated_rows(_minimize())), comparator=comparator)
+    _, runtime = recording_initializer_runtime(
+        PreparedRows(_evaluated_rows(multi_objective_sphere_problem())),
+        comparator=comparator,
+    )
     try:
         _assert_step_zero_refused(runtime, "full permutation", 2)
     finally:
@@ -674,7 +626,9 @@ def test_an_order_shorter_than_the_archive_is_refused_at_step_zero() -> None:
         {"x": [0.0, 0.0], "f": [1.0]},
         {"x": [1.0, 1.0], "f": [2.0]},
     ]
-    _, runtime = _run(PreparedRows(rows), comparator=ShortRank())
+    _, runtime = recording_initializer_runtime(
+        PreparedRows(rows), comparator=ShortRank()
+    )
     try:
         _assert_step_zero_refused(runtime, "full permutation", 0)
     finally:
@@ -687,7 +641,9 @@ def test_an_order_shorter_than_the_archive_is_refused_at_step_zero() -> None:
 def test_an_initializer_seed_gives_the_same_candidates_under_other_masters() -> None:
     collected: list[list[list[float]]] = []
     for seed in (91, 92):
-        _, runtime = _run(LHSInitializer(6, 3, seed=5), seed=seed)
+        _, runtime = recording_initializer_runtime(
+            LHSInitializer(6, 3, seed=5), seed=seed
+        )
         try:
             assert runtime.step() is StepStatus.ADVANCED
             collected.append(
@@ -711,8 +667,11 @@ def test_an_explicit_comparator_seed_ranks_the_niche_tie_from_its_position() -> 
     orders: list[list[int]] = []
     for master in (91, 92):
         comparator = NSGA3Comparator(reference_points, direction=direction, seed=0)
-        _, runtime = _run(
-            PreparedRows(rows), _minimize(2), comparator=comparator, seed=master
+        _, runtime = recording_initializer_runtime(
+            PreparedRows(rows),
+            multi_objective_sphere_problem(2),
+            comparator=comparator,
+            seed=master,
         )
         try:
             position = str(Position.parse("comparator"))
@@ -733,15 +692,17 @@ def test_an_explicit_comparator_seed_ranks_the_niche_tie_from_its_position() -> 
                 if entry["position"] != position
             }
             bound_states.append(_stream_state(before, position))
-            order = _ids_of(runtime.optimization.published.archive)
+            order = visible_collection_ids(runtime.optimization.published.archive)
             probe = NSGA3Comparator(reference_points, direction=direction, seed=0)
             generator = np.random.default_rng()
             generator.bit_generator.state = initial
             probe._rng = generator
             intake = runtime.optimization.published.archive.extract(
-                np.argsort(_ids_of(runtime.optimization.published.archive))
+                np.argsort(
+                    visible_collection_ids(runtime.optimization.published.archive)
+                )
             )
-            assert [order.index(value) for value in _ids_of(intake)] == (
+            assert [order.index(value) for value in visible_collection_ids(intake)] == (
                 probe.sort_population(intake).tolist()
             )
             orders.append(order)
@@ -761,7 +722,7 @@ def test_a_qmc_run_exports_its_streams_and_repeats_its_sample_after_a_failure(
 ) -> None:
     sizes: list[int] = []
     evaluator = RowRecorder()
-    _, runtime = _run(
+    _, runtime = recording_initializer_runtime(
         initializer,
         comparator=CountingComparator(sizes, refuse=True),
         evaluator=evaluator,
@@ -779,7 +740,9 @@ def test_a_qmc_run_exports_its_streams_and_repeats_its_sample_after_a_failure(
         assert len(evaluator.rows) == 1
         assert len(evaluator.submitted) == 1
         drawn = np.asarray(runtime.optimization.published.archive.get_array("x")[:8])
-        order = np.argsort(_ids_of(runtime.optimization.published.archive))
+        order = np.argsort(
+            visible_collection_ids(runtime.optimization.published.archive)
+        )
         assert np.allclose(drawn[order], evaluator.rows[0])
         assert runtime.streams.export_state()["streams"]
     finally:
@@ -789,7 +752,7 @@ def test_a_qmc_run_exports_its_streams_and_repeats_its_sample_after_a_failure(
 def test_a_tolerance_change_before_step_zero_flips_the_adopted_order() -> None:
     comparator = SingleObjectiveComparator(direction=-1.0)
     root = Optimizer(
-        strategy=RecordingStrategy(),
+        strategy=RecordingStepStrategy(),
         initializer=PreparedRows(
             [
                 {"x": [0.0, 0.0], "f": [1.0], "cv": 1.0},
@@ -798,7 +761,9 @@ def test_a_tolerance_change_before_step_zero_flips_the_adopted_order() -> None:
         ),
         comparator=comparator,
     )
-    runtime = _runtime_configured(root, _minimize(), ScriptedEvaluator(), seed=91)
+    runtime = _runtime_configured(
+        root, multi_objective_sphere_problem(), ScriptedEvaluator(), seed=91
+    )
     try:
         position = Position.parse("comparator.constraint_rule")
         runtime.request(SetParameter(position, "eps_cv", 2.0))
@@ -815,7 +780,7 @@ def test_a_tolerance_change_before_step_zero_flips_the_adopted_order() -> None:
 
 
 def test_a_one_sided_tolerance_write_keeps_the_other_tolerance() -> None:
-    problem = _minimize()
+    problem = multi_objective_sphere_problem()
     component = SingleObjectiveComparator(direction=-1.0)
     store = _BindingStore()
     store.bind(
@@ -846,7 +811,7 @@ def test_a_one_sided_tolerance_write_keeps_the_other_tolerance() -> None:
 
 
 def test_a_nsga3_ranking_reuses_its_cache_and_follows_a_tolerance_change() -> None:
-    problem = _minimize(2)
+    problem = multi_objective_sphere_problem(2)
     component = NSGA3Comparator(
         np.array([[1.0, 0.0], [0.0, 1.0]]),
         direction=np.array([-1.0, -1.0]),
@@ -883,17 +848,23 @@ def test_a_ranking_uses_the_comparators_own_rank_population() -> None:
         {"x": [1.0, 1.0], "f": [2.0]},
         {"x": [2.0, 2.0], "f": [3.0]},
     ]
-    _, runtime = _run(PreparedRows(rows), comparator=ReversingRank())
+    _, runtime = recording_initializer_runtime(
+        PreparedRows(rows), comparator=ReversingRank()
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert _ids_of(runtime.optimization.published.population) == [2, 1, 0]
+        assert visible_collection_ids(runtime.optimization.published.population) == [
+            2,
+            1,
+            0,
+        ]
     finally:
         runtime.close()
 
 
 @pytest.mark.parametrize("maximization", [False, True], ids=["minimize", "maximize"])
 def test_the_comparator_uses_its_configured_tolerances(maximization: bool) -> None:
-    problem = _maximize() if maximization else _minimize()
+    problem = _maximize() if maximization else multi_objective_sphere_problem()
     comparator = SingleObjectiveComparator(
         direction=1.0 if maximization else -1.0,
         eps_obj=0.25,
@@ -903,7 +874,9 @@ def test_the_comparator_uses_its_configured_tolerances(maximization: bool) -> No
         {"x": [0.0, 0.0], "f": [1.0], "cv": 0.25},
         {"x": [1.0, 1.0], "f": [2.0], "cv": 0.0},
     ]
-    _, runtime = _run(PreparedRows(rows), problem, comparator=comparator)
+    _, runtime = recording_initializer_runtime(
+        PreparedRows(rows), problem, comparator=comparator
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         component = runtime.optimization.root.comparator
@@ -920,7 +893,7 @@ def test_the_comparator_uses_its_configured_tolerances(maximization: bool) -> No
 
 
 def test_a_nsga3_ranking_keys_its_order_by_the_generator_of_its_position() -> None:
-    problem = _minimize(2)
+    problem = multi_objective_sphere_problem(2)
     public = NSGA3Comparator(
         np.array([[1.0, 0.0], [0.0, 1.0]]),
         direction=np.array([-1.0, -1.0]),
@@ -989,11 +962,13 @@ def test_a_failure_in_the_publication_preparation_restores_the_step(
 ) -> None:
     evaluator = TradeoffEvaluator()
     root = RecordingRoot(
-        RecordingStrategy(),
+        RecordingStepStrategy(),
         LHSInitializer(6, 3, seed=5),
         comparator=NSGA3Comparator(REFS, direction=np.array([-1.0, -1.0]), seed=0),
     )
-    runtime = _runtime_configured(root, _minimize(2), evaluator, seed=91)
+    runtime = _runtime_configured(
+        root, multi_objective_sphere_problem(2), evaluator, seed=91
+    )
     try:
         before = runtime.streams.export_state()
         adopted: list[int] = []
@@ -1006,7 +981,7 @@ def test_a_failure_in_the_publication_preparation_restores_the_step(
             assert _stream_state(after, "comparator") != _stream_state(
                 before, "comparator"
             )
-            adopted.extend(_ids_of(trial.population))
+            adopted.extend(visible_collection_ids(trial.population))
             raise RuntimeError("the publication preparation refused")
 
         with monkeypatch.context() as context:
@@ -1030,7 +1005,9 @@ def test_a_failure_in_the_publication_preparation_restores_the_step(
             assert len(collection) == 0
         assert runtime.step() is StepStatus.ADVANCED
         assert root.deliveries == [(0, True), (0, True)]
-        assert _ids_of(runtime.optimization.published.population) == adopted
+        assert (
+            visible_collection_ids(runtime.optimization.published.population) == adopted
+        )
         assert len(evaluator.submitted) == 1
         assert runtime.ledger.charged == 6
         assert len(runtime.optimization.published.archive) == 6
@@ -1040,12 +1017,16 @@ def test_a_failure_in_the_publication_preparation_restores_the_step(
 
 def test_a_root_another_run_binds_is_refused_before_preparation() -> None:
     root = Optimizer(
-        strategy=RecordingStrategy(), initializer=LHSInitializer(4, 2, seed=5)
+        strategy=RecordingStepStrategy(), initializer=LHSInitializer(4, 2, seed=5)
     )
-    first = _runtime_configured(root, _minimize(), ScriptedEvaluator(), seed=91)
+    first = _runtime_configured(
+        root, multi_objective_sphere_problem(), ScriptedEvaluator(), seed=91
+    )
     try:
         with pytest.raises(ConfigurationError) as refused:
-            _runtime_configured(root, _minimize(), ScriptedEvaluator(), seed=92)
+            _runtime_configured(
+                root, multi_objective_sphere_problem(), ScriptedEvaluator(), seed=92
+            )
         assert refused.value.code == "component_already_bound"
         assert first.optimization.root is root
         assert root.comparator is not None
@@ -1054,7 +1035,7 @@ def test_a_root_another_run_binds_is_refused_before_preparation() -> None:
 
 
 def test_a_prepared_root_does_not_export_a_configuration_spec() -> None:
-    _, runtime = _run(LHSInitializer(6, 3, seed=5))
+    _, runtime = recording_initializer_runtime(LHSInitializer(6, 3, seed=5))
     try:
         with pytest.raises(
             ValidationError, match=r"no argument refers to \(comparator"
@@ -1066,7 +1047,7 @@ def test_a_prepared_root_does_not_export_a_configuration_spec() -> None:
 
 def test_a_closed_root_chooses_its_comparator_again_for_another_problem() -> None:
     rows = [{"x": [0.0, 0.0], "f": [1.0]}, {"x": [2.0, 2.0], "f": [2.0]}]
-    root = Optimizer(strategy=RecordingStrategy(), initializer=PreparedRows(rows))
+    root = Optimizer(strategy=RecordingStepStrategy(), initializer=PreparedRows(rows))
     runtime = _runtime_configured(root, _maximize(), ScriptedEvaluator(), seed=91)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1078,7 +1059,9 @@ def test_a_closed_root_chooses_its_comparator_again_for_another_problem() -> Non
         ]
     finally:
         runtime.close()
-    runtime = _runtime_configured(root, _minimize(), ScriptedEvaluator(), seed=91)
+    runtime = _runtime_configured(
+        root, multi_objective_sphere_problem(), ScriptedEvaluator(), seed=91
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.optimization.published.population.get_array("f")[
@@ -1101,7 +1084,9 @@ def test_an_explicit_comparator_enters_the_run_as_its_own_copy(
 ) -> None:
     comparator = SingleObjectiveComparator(direction=direction)
     rows = [{"x": [0.0, 0.0], "f": [1.0]}, {"x": [2.0, 2.0], "f": [2.0]}]
-    _, runtime = _run(PreparedRows(rows), _minimize(), comparator=comparator)
+    _, runtime = recording_initializer_runtime(
+        PreparedRows(rows), multi_objective_sphere_problem(), comparator=comparator
+    )
     try:
         if direction is None:
             assert comparator.direction is None
@@ -1146,7 +1131,7 @@ def test_a_custom_initializer_that_varies_after_a_failure_adopts_only_the_retry(
 
     evaluator = ScriptedEvaluator()
     sizes: list[int] = []
-    _, runtime = _run(
+    _, runtime = recording_initializer_runtime(
         Varying(),
         comparator=CountingComparator(sizes, refuse=True),
         evaluator=evaluator,
@@ -1207,11 +1192,11 @@ class RecordingEvaluator(SerialEvaluator):
 
 
 def test_fixed_samples_supply_the_initial_rows(monkeypatch) -> None:
-    problem = _minimize()
+    problem = multi_objective_sphere_problem()
     monkeypatch.setattr(initializer_module, "_uniform_samples", _fixed_samples)
 
     driven_evaluator = RecordingEvaluator()
-    _, runtime = _run(
+    _, runtime = recording_initializer_runtime(
         RandomInitializer(6, 3, seed=5), problem, evaluator=driven_evaluator
     )
     try:
@@ -1232,10 +1217,12 @@ def test_fixed_samples_supply_the_initial_rows(monkeypatch) -> None:
 
 def test_the_runtime_prepares_a_comparator_for_the_built_in_root() -> None:
     root = Optimizer(
-        strategy=RecordingStrategy(), initializer=LHSInitializer(4, 2, seed=5)
+        strategy=RecordingStepStrategy(), initializer=LHSInitializer(4, 2, seed=5)
     )
     assert root.comparator is None
-    runtime = _runtime_configured(root, _minimize(2), ScriptedEvaluator(), seed=91)
+    runtime = _runtime_configured(
+        root, multi_objective_sphere_problem(2), ScriptedEvaluator(), seed=91
+    )
     try:
         assert root.comparator is not None
         assert Position.parse("comparator") in runtime.optimization._declared_names
@@ -1250,7 +1237,9 @@ def test_the_chosen_default_ranks_a_multi_objective_archive_by_pareto_front() ->
         {"x": [0.2, 0.0], "f": [4.0, 0.0]},
         {"x": [0.3, 0.0], "f": [9.0, 9.0]},
     ]
-    _, runtime = _run(PreparedRows(rows), _minimize(2))
+    _, runtime = recording_initializer_runtime(
+        PreparedRows(rows), multi_objective_sphere_problem(2)
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.optimization.published.population.get_array("f")[
@@ -1273,7 +1262,7 @@ def test_a_public_nsga3_subclass_keeps_its_own_helper_method_names() -> None:
         def _ranked(self, indices):
             return list(enumerate(indices))
 
-    problem = _minimize(2)
+    problem = multi_objective_sphere_problem(2)
     population = Population(_attributes(problem), 4, space=problem.space)
     population.extend({"f": np.array([[0.0, 0.0], [1.0, 1.0]]), "cv": np.zeros(2)})
     comparator = UserComparator()
@@ -1283,7 +1272,7 @@ def test_a_public_nsga3_subclass_keeps_its_own_helper_method_names() -> None:
 
 def test_extend_keeps_evaluated_ids_only_in_the_originating_run() -> None:
     def collections():
-        _, runtime = _run(RandomInitializer(6, 3, seed=5))
+        _, runtime = recording_initializer_runtime(RandomInitializer(6, 3, seed=5))
         try:
             assert runtime.step() is StepStatus.ADVANCED
             return runtime.optimization.published

@@ -5,9 +5,14 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from test_individual_based_runtime import _ga, _problem
-from test_preparation_component_checks import _diagnostics_for, _strategy
-from test_preparation_diagnostics import _root
+from _support.component_fixtures import PartialFeedbackRequiringAlgorithm
+from _support.problems import optional_constraint_sphere_problem
+from _support.strategy_builders import (
+    baseline_ga,
+    diagnostics_for_code,
+    diagnostics_root,
+    strategy_of_kind,
+)
 
 from saealib.algorithms.base import Algorithm
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
@@ -34,10 +39,6 @@ _CODES = frozenset(
 )
 _STRATEGY = Position.parse("strategy")
 _ALGORITHM = Position.parse("strategy.algorithm")
-
-
-class _RequiringRuntimeCapability(Algorithm):
-    _required_runtime_capabilities = ("partial_feedback",)
 
 
 class _CompleteBatchAlgorithm(Algorithm):
@@ -115,7 +116,7 @@ def _rooted(
         evaluation_planner=planner,
     )
     strategy.completion = completion
-    return _root(strategy)
+    return diagnostics_root(strategy)
 
 
 def _pymoo(problem: Any, *, allow_partial_tell: bool = False) -> Any:
@@ -125,30 +126,30 @@ def _pymoo(problem: Any, *, allow_partial_tell: bool = False) -> Any:
 
 
 def _single(root: Any, problem: Any, code: str) -> Any:
-    found = _diagnostics_for(root, problem, code)
+    found = diagnostics_for_code(root, problem, code)
     assert len(found) == 1
     return found[0]
 
 
 def test_builtin_roots_have_no_delivery_diagnostics() -> None:
     for kind in ("direct", "ib", "ps", "gb"):
-        problem = _problem()
-        root = _root(_strategy(kind, problem))
+        problem = optional_constraint_sphere_problem()
+        root = diagnostics_root(strategy_of_kind(kind, problem))
         assert _delivery_diagnostics(root, problem) == []
         assert validate_preparation(root, problem) == []
 
 
 def test_pymoo_builtin_root_has_no_delivery_diagnostics() -> None:
     pytest.importorskip("pymoo")
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _rooted(_pymoo(problem))
     assert _delivery_diagnostics(root, problem) == []
     assert validate_preparation(root, problem) == []
 
 
 def test_missing_runtime_capability_error_and_valid_root_has_none() -> None:
-    problem = _problem()
-    root = _rooted(_RequiringRuntimeCapability())
+    problem = optional_constraint_sphere_problem()
+    root = _rooted(PartialFeedbackRequiringAlgorithm())
     diagnostic = _single(root, problem, "missing_runtime_capability")
 
     assert diagnostic.severity is Severity.ERROR
@@ -157,17 +158,21 @@ def test_missing_runtime_capability_error_and_valid_root_has_none() -> None:
     assert "offers [none]" in diagnostic.message
     assert validate_preparation(root, problem) == [str(diagnostic)]
 
-    valid_problem = _problem()
-    valid_root = _rooted(_RequiringRuntimeCapability(), completion="partial_allowed")
+    valid_problem = optional_constraint_sphere_problem()
+    valid_root = _rooted(
+        PartialFeedbackRequiringAlgorithm(), completion="partial_allowed"
+    )
     assert _delivery_diagnostics(valid_root, valid_problem) == []
     assert validate_preparation(valid_root, valid_problem) == []
 
 
 def test_component_offer_does_not_satisfy_runtime_delivery() -> None:
-    problem = _problem()
-    strategy = DirectStrategy(n_offspring=3, algorithm=_RequiringRuntimeCapability())
+    problem = optional_constraint_sphere_problem()
+    strategy = DirectStrategy(
+        n_offspring=3, algorithm=PartialFeedbackRequiringAlgorithm()
+    )
     strategy.extra = _OfferingComponent()
-    root = _root(strategy)
+    root = diagnostics_root(strategy)
     diagnostic = _single(root, problem, "missing_runtime_capability")
 
     assert diagnostic.severity is Severity.ERROR
@@ -177,8 +182,8 @@ def test_component_offer_does_not_satisfy_runtime_delivery() -> None:
 
 
 def test_missing_runtime_capability_warns_when_delivery_is_unreadable() -> None:
-    problem = _problem()
-    root = _rooted(_RequiringRuntimeCapability(), completion="invalid_mode")
+    problem = optional_constraint_sphere_problem()
+    root = _rooted(PartialFeedbackRequiringAlgorithm(), completion="invalid_mode")
     diagnostic = _single(root, problem, "missing_runtime_capability")
 
     assert diagnostic.severity is Severity.WARNING
@@ -187,8 +192,8 @@ def test_missing_runtime_capability_warns_when_delivery_is_unreadable() -> None:
     assert validate_preparation(root, problem) == []
 
     strategy = _RaisingCompletionStrategy()
-    strategy.algorithm = _RequiringRuntimeCapability()
-    raising_root = _root(strategy)
+    strategy.algorithm = PartialFeedbackRequiringAlgorithm()
+    raising_root = diagnostics_root(strategy)
     raising = _single(raising_root, problem, "missing_runtime_capability")
     assert raising.severity is Severity.WARNING
     assert raising.path == _ALGORITHM
@@ -196,10 +201,10 @@ def test_missing_runtime_capability_warns_when_delivery_is_unreadable() -> None:
 
 
 def test_missing_runtime_capability_warns_when_strategy_is_absent() -> None:
-    problem = _problem()
-    root = _root(_strategy("direct", problem))
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(strategy_of_kind("direct", problem))
     root.strategy = None
-    root.extra = _RequiringRuntimeCapability()
+    root.extra = PartialFeedbackRequiringAlgorithm()
 
     diagnostic = _single(root, problem, "missing_runtime_capability")
     assert diagnostic.severity is Severity.WARNING
@@ -208,10 +213,10 @@ def test_missing_runtime_capability_warns_when_strategy_is_absent() -> None:
 
 
 def test_missing_runtime_capability_warns_for_attribute_error_completion() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     strategy = _AttributeErrorCompletionStrategy()
-    strategy.algorithm = _RequiringRuntimeCapability()
-    root = _root(strategy)
+    strategy.algorithm = PartialFeedbackRequiringAlgorithm()
+    root = diagnostics_root(strategy)
 
     diagnostic = _single(root, problem, "missing_runtime_capability")
     assert diagnostic.severity is Severity.WARNING
@@ -221,7 +226,7 @@ def test_missing_runtime_capability_warns_for_attribute_error_completion() -> No
 
 
 def test_incompatible_feedback_lifecycle_error_and_valid_roots_have_none() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _rooted(_CompleteBatchAlgorithm(), completion="partial_allowed")
     diagnostic = _single(root, problem, "incompatible_feedback_lifecycle")
 
@@ -232,13 +237,15 @@ def test_incompatible_feedback_lifecycle_error_and_valid_roots_have_none() -> No
     assert "on: completion" in diagnostic.message
     assert validate_preparation(root, problem) == [str(diagnostic)]
 
-    complete_problem = _problem()
+    complete_problem = optional_constraint_sphere_problem()
     complete_root = _rooted(_CompleteBatchAlgorithm(), completion="complete_batch")
     assert _delivery_diagnostics(complete_root, complete_problem) == []
     assert validate_preparation(complete_root, complete_problem) == []
 
-    undeclared_problem = _problem()
-    undeclared_root = _rooted(_ga(undeclared_problem), completion="partial_allowed")
+    undeclared_problem = optional_constraint_sphere_problem()
+    undeclared_root = _rooted(
+        baseline_ga(undeclared_problem), completion="partial_allowed"
+    )
     assert _delivery_diagnostics(undeclared_root, undeclared_problem) == []
     assert validate_preparation(undeclared_root, undeclared_problem) == []
 
@@ -254,7 +261,7 @@ def test_incompatible_feedback_lifecycle_error_and_valid_roots_have_none() -> No
 def test_malformed_feedback_lifecycle_declaration_is_a_warning(
     consumer: type[Algorithm], fragment: str
 ) -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _rooted(consumer(), completion="partial_allowed")
     diagnostic = _single(root, problem, "incompatible_feedback_lifecycle")
 
@@ -266,7 +273,7 @@ def test_malformed_feedback_lifecycle_declaration_is_a_warning(
 
 
 def test_complete_batch_consumer_warns_when_delivery_is_unreadable() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _rooted(_CompleteBatchAlgorithm(), completion="invalid_mode")
     diagnostic = _single(root, problem, "incompatible_feedback_lifecycle")
 
@@ -278,11 +285,11 @@ def test_complete_batch_consumer_warns_when_delivery_is_unreadable() -> None:
 
 
 def test_wrapped_complete_batch_declaration_reports_once_at_wrapper() -> None:
-    problem = _problem()
-    strategy = DirectStrategy(n_offspring=3, algorithm=_ga(problem))
+    problem = optional_constraint_sphere_problem()
+    strategy = DirectStrategy(n_offspring=3, algorithm=baseline_ga(problem))
     strategy.completion = "partial_allowed"
     strategy.extra = PostFitSurrogate(_CompleteBatchSurrogate(GaussianKernel()))
-    root = _root(strategy)
+    root = diagnostics_root(strategy)
 
     diagnostic = _single(root, problem, "incompatible_feedback_lifecycle")
 
@@ -295,7 +302,7 @@ def test_wrapped_complete_batch_declaration_reports_once_at_wrapper() -> None:
 
 def test_pymoo_complete_batch_under_partial_delivery_is_error() -> None:
     pytest.importorskip("pymoo")
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _rooted(
         _pymoo(problem, allow_partial_tell=False), completion="partial_allowed"
     )
@@ -309,7 +316,7 @@ def test_pymoo_complete_batch_under_partial_delivery_is_error() -> None:
     assert _delivery_diagnostics(root, problem) == [diagnostic]
     assert validate_preparation(root, problem) == [str(diagnostic)]
 
-    partial_problem = _problem()
+    partial_problem = optional_constraint_sphere_problem()
     partial_root = _rooted(
         _pymoo(partial_problem, allow_partial_tell=True),
         completion="partial_allowed",
@@ -317,7 +324,7 @@ def test_pymoo_complete_batch_under_partial_delivery_is_error() -> None:
     assert _delivery_diagnostics(partial_root, partial_problem) == []
     assert validate_preparation(partial_root, partial_problem) == []
 
-    complete_problem = _problem()
+    complete_problem = optional_constraint_sphere_problem()
     complete_root = _rooted(
         _pymoo(complete_problem, allow_partial_tell=False),
         completion="complete_batch",
@@ -325,7 +332,7 @@ def test_pymoo_complete_batch_under_partial_delivery_is_error() -> None:
     assert _delivery_diagnostics(complete_root, complete_problem) == []
     assert validate_preparation(complete_root, complete_problem) == []
 
-    unreadable_problem = _problem()
+    unreadable_problem = optional_constraint_sphere_problem()
     unreadable_root = _rooted(
         _pymoo(unreadable_problem, allow_partial_tell=False),
         completion="invalid_mode",
@@ -336,7 +343,7 @@ def test_pymoo_complete_batch_under_partial_delivery_is_error() -> None:
     assert warning.severity is Severity.WARNING
     assert warning.path == _ALGORITHM
     assert (
-        _diagnostics_for(
+        diagnostics_for_code(
             unreadable_root,
             unreadable_problem,
             "pymoo_partial_feedback_unsupported",
@@ -357,9 +364,9 @@ def test_pymoo_complete_batch_under_partial_delivery_is_error() -> None:
 def test_promotion_or_repeated_planner_suppresses_partial_delivery(
     planner: Any,
 ) -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _rooted(
-        _RequiringRuntimeCapability(),
+        PartialFeedbackRequiringAlgorithm(),
         completion="partial_allowed",
         planner=planner,
     )
@@ -382,7 +389,7 @@ def test_pymoo_promotion_or_repeated_planner_allows_partial_delivery(
     planner: Any,
 ) -> None:
     pytest.importorskip("pymoo")
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _rooted(
         _pymoo(problem, allow_partial_tell=False),
         completion="partial_allowed",
@@ -393,9 +400,9 @@ def test_pymoo_promotion_or_repeated_planner_allows_partial_delivery(
 
 
 def test_replicated_single_row_planner_allows_partial_delivery() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _rooted(
-        _RequiringRuntimeCapability(),
+        PartialFeedbackRequiringAlgorithm(),
         completion="partial_allowed",
         planner=RepeatedEvaluation(1),
     )
@@ -419,9 +426,9 @@ def test_replicated_single_row_planner_allows_partial_delivery() -> None:
 def test_unreadable_planner_facts_warn_when_delivery_cannot_be_verified(
     planner: Any,
 ) -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _rooted(
-        _RequiringRuntimeCapability(),
+        PartialFeedbackRequiringAlgorithm(),
         completion="partial_allowed",
         planner=planner,
     )

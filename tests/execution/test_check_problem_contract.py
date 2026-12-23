@@ -8,12 +8,14 @@ from typing import Any, ClassVar
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
-from test_branch_solve import _inner_problem
-from test_branch_solve import _problem as _branch_problem
-from test_branch_solve import _run as _branch_run
-from test_driver import ScriptedEvaluator, Strategy
-from test_islands_runtime import _island
-from test_islands_runtime import _problem as _island_problem
+from _support.branch_templates import run_branch_template as _branch_run
+from _support.component_fixtures import SlotComponent as Slot
+from _support.composite_optimizers import island_optimizer
+from _support.problems import branch_sphere_problem as _branch_problem
+from _support.problems import islands_sphere_problem as _island_problem
+from _support.problems import shifted_maximise_sphere_problem
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
     Diagnostic,
@@ -41,10 +43,6 @@ def _problem() -> Problem:
         lb=[-5.0, -5.0],
         ub=[5.0, 5.0],
     )
-
-
-class Slot(Component):
-    pass
 
 
 class Refusing(Component):
@@ -81,7 +79,7 @@ class Recording(Component):
 
 def _root_with(component: Component) -> Optimizer:
     root = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(2),
         problem=_problem(),
@@ -117,7 +115,7 @@ def test_third_party_check_problem_refusal_is_reported_by_validate_and_diagnose(
 
 def test_third_party_check_problem_refuses_a_component_entering_mid_run() -> None:
     root = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(2),
         problem=_problem(),
@@ -146,9 +144,9 @@ def test_check_problem_receives_the_component_problem_view() -> None:
 def test_check_problem_view_matches_self_problem_at_an_island_first_step() -> None:
     base = _island_problem()
     recorder = Recording()
-    strategy = Strategy(n=1)
+    strategy = ScriptedStrategy(n=1)
     strategy.extra = recorder  # type: ignore[attr-defined]
-    island = _island(
+    island = island_optimizer(
         base.derive(),
         [[0.0, 0.0]],
         generations=1,
@@ -169,7 +167,7 @@ def test_check_problem_view_matches_self_problem_at_an_island_first_step() -> No
 
 def test_branch_copy_check_problem_receives_the_copy_problem_view() -> None:
     recorder = Recording()
-    strategy = Strategy(n=1)
+    strategy = ScriptedStrategy(n=1)
     strategy.extra = recorder  # type: ignore[attr-defined]
     inner = Optimizer(
         strategy=strategy,
@@ -184,7 +182,7 @@ def test_branch_copy_check_problem_receives_the_copy_problem_view() -> None:
             child = caller.branch(
                 getattr(caller, "inner"),
                 key="view",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
             component = getattr(child.strategy, "extra")
@@ -218,7 +216,7 @@ def test_solve_copy_check_problem_receives_the_copy_problem_view() -> None:
             return super().check_problem(problem, population_size)
 
     CopyRecorder.views = []
-    strategy = Strategy(n=1)
+    strategy = ScriptedStrategy(n=1)
     strategy.extra = CopyRecorder()  # type: ignore[attr-defined]
     inner = Optimizer(
         strategy=strategy,
@@ -233,7 +231,7 @@ def test_solve_copy_check_problem_receives_the_copy_problem_view() -> None:
             seen["result"] = caller.solve(
                 getattr(caller, "inner"),
                 key="view",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
 

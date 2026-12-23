@@ -5,12 +5,19 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from test_generation_based_runtime import _gb
-from test_individual_based_runtime import _ga, _ib, _problem
-from test_pre_selection_runtime import _ps
-from test_preparation_component_checks import _strategy, _two_objective_problem
-from test_preparation_diagnostics import _root
-from test_preparation_side_effects import _tree_state
+from _support.problems import (
+    identical_objective_sphere_problem,
+    optional_constraint_sphere_problem,
+)
+from _support.state_checks import tree_state
+from _support.strategy_builders import (
+    baseline_ga,
+    diagnostics_root,
+    generation_strategy,
+    individual_strategy,
+    preselection_strategy,
+    strategy_of_kind,
+)
 
 from saealib.comparators import default_comparator
 from saealib.component._bindings import _binding_of
@@ -46,25 +53,25 @@ def _explicit_strategy(kind: str, problem: Any) -> Any:
     if kind == "direct":
         return DirectStrategy(
             n_offspring=3,
-            algorithm=_ga(problem),
+            algorithm=baseline_ga(problem),
             evaluation_planner=EvaluateAll(),
             feedback_builder=TrueOnlyFeedback(),
         )
     if kind == "ib":
-        return _ib(
+        return individual_strategy(
             problem,
             evaluation_planner=RatioEvaluation(0.4),
             feedback_builder=MixedFeedback(),
         )
     if kind == "ps":
-        return _ps(
+        return preselection_strategy(
             problem,
-            algorithm=_ga(problem),
+            algorithm=baseline_ga(problem),
             evaluation_planner=TopKEvaluation(2),
             feedback_builder=TrueOnlyFeedback(),
         )
     assert kind == "gb"
-    return _gb(
+    return generation_strategy(
         problem,
         gen_ctrl=0,
         manager=None,
@@ -77,8 +84,12 @@ def _explicit_strategy(kind: str, problem: Any) -> Any:
 @pytest.mark.parametrize(
     ("problem_factory", "n_obj", "comparator_name"),
     (
-        (_problem, 1, "SingleObjectiveComparator"),
-        (_two_objective_problem, 2, "NSGA2Comparator"),
+        (optional_constraint_sphere_problem, 1, "SingleObjectiveComparator"),
+        (identical_objective_sphere_problem, 2, "NSGA2Comparator"),
+    ),
+    ids=(
+        "_problem-1-SingleObjectiveComparator",
+        "_two_objective_problem-2-NSGA2Comparator",
     ),
 )
 def test_default_comparator_records_component_binding_selected(
@@ -130,9 +141,9 @@ def test_default_comparator_records_component_binding_selected(
 def test_driven_strategies_record_default_planner_and_feedback(
     kind: str, strategy_name: str
 ) -> None:
-    problem = _problem()
-    strategy = _strategy(kind, problem)
-    root = _root(strategy)
+    problem = optional_constraint_sphere_problem()
+    strategy = strategy_of_kind(kind, problem)
+    root = diagnostics_root(strategy)
 
     tree, diagnostics = preparation_diagnostics(root, problem)
     selected = [
@@ -162,17 +173,17 @@ def test_driven_strategies_record_default_planner_and_feedback(
 
     explicit = _explicit_strategy(kind, problem)
     assert not hasattr(explicit, "_default_component_provenance")
-    assert _binding_diagnostics(_root(explicit), problem) == []
+    assert _binding_diagnostics(diagnostics_root(explicit), problem) == []
 
 
 def test_one_explicit_strategy_child_records_only_the_default_child() -> None:
-    problem = _problem()
-    strategy = _ib(
+    problem = optional_constraint_sphere_problem()
+    strategy = individual_strategy(
         problem,
         evaluation_planner=RatioEvaluation(0.4),
     )
 
-    selected = _binding_diagnostics(_root(strategy), problem)
+    selected = _binding_diagnostics(diagnostics_root(strategy), problem)
 
     assert [(item.severity, item.path) for item in selected] == [
         (Severity.INFO, Position.parse("strategy.feedback_builder"))
@@ -183,15 +194,15 @@ def test_one_explicit_strategy_child_records_only_the_default_child() -> None:
 
 
 def test_preparation_with_default_provenance_has_no_side_effects() -> None:
-    problem = _problem()
-    strategy = _ib(problem)
-    root = _root(strategy)
+    problem = optional_constraint_sphere_problem()
+    strategy = individual_strategy(problem)
+    root = diagnostics_root(strategy)
     from saealib.execution._bindings import _ensure_comparator
 
     _ensure_comparator(root, problem)
     before_tree = build_tree(root)
     before_fingerprint = capture_configuration(before_tree).fingerprint()
-    before_state = _tree_state(before_tree)
+    before_state = tree_state(before_tree)
     assert all(_binding_of(component) is None for component in before_tree.values())
 
     _, diagnostics = preparation_diagnostics(root, problem)
@@ -200,7 +211,7 @@ def test_preparation_with_default_provenance_has_no_side_effects() -> None:
     assert any(item.code == "feature_encoder_default_selected" for item in diagnostics)
     after_tree = build_tree(root)
     assert capture_configuration(after_tree).fingerprint() == before_fingerprint
-    assert _tree_state(after_tree) == before_state
+    assert tree_state(after_tree) == before_state
     assert all(_binding_of(component) is None for component in after_tree.values())
 
 
@@ -212,9 +223,9 @@ def test_preparation_with_default_provenance_has_no_side_effects() -> None:
 def test_removed_or_replaced_default_child_has_no_binding_diagnostic(
     replacement: Any,
 ) -> None:
-    problem = _problem()
-    strategy = DirectStrategy(n_offspring=3, algorithm=_ga(problem))
-    root = _root(strategy)
+    problem = optional_constraint_sphere_problem()
+    strategy = DirectStrategy(n_offspring=3, algorithm=baseline_ga(problem))
+    root = diagnostics_root(strategy)
     strategy.feedback_builder = replacement
 
     selected = _binding_diagnostics(root, problem)
@@ -225,8 +236,8 @@ def test_removed_or_replaced_default_child_has_no_binding_diagnostic(
 
 
 def test_default_provenance_is_collected_with_feature_encoder_diagnostic() -> None:
-    problem = _problem()
-    root = _root(_ib(problem))
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(individual_strategy(problem))
 
     _, diagnostics = preparation_diagnostics(root, problem)
 

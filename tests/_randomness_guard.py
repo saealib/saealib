@@ -163,9 +163,9 @@ def _allowlist():
     tests = str(Path(__file__).parent)
     if tests not in sys.path:
         sys.path.insert(0, tests)
-    import test_no_hidden_randomness as scan
+    from _support.randomness_allowlist import PENDING, PERMANENT
 
-    return {**scan._PERMANENT, **scan._PENDING}
+    return {**PERMANENT, **PENDING}
 
 
 def _numpy_global_rule(args, kwargs) -> str:

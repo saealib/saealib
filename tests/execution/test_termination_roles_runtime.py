@@ -12,13 +12,10 @@ import pickle
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
-from test_driver import (
-    ScriptedEvaluator,
-    Strategy,
-    _constant_problem,
-    _make,
-    _optimizer,
-)
+from _support.driven_runtimes import scripted_optimizer_root, scripted_runtime
+from _support.problems import constant_problem
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib.component.config import capture_configuration
 from saealib.exceptions import ConfigurationError
@@ -64,7 +61,7 @@ def _drive_until_finished(runtime):
 def test_f_target_does_not_stop_on_an_infeasible_row() -> None:
     condition = Termination(f_target(0.5), max_steps(2))
     runtime = _runtime_configured(
-        _optimizer(Strategy(n=2), condition),
+        scripted_optimizer_root(ScriptedStrategy(n=2), condition),
         _infeasible_problem(),
         ScriptedEvaluator(),
         seed=11,
@@ -84,7 +81,7 @@ def test_stalled_does_not_stop_before_the_first_feasible_row() -> None:
     assert isinstance(stall, _Stalled)
     condition = Termination(stall, max_steps(4))
     runtime = _runtime_configured(
-        _optimizer(Strategy(n=2), condition),
+        scripted_optimizer_root(ScriptedStrategy(n=2), condition),
         _infeasible_problem(),
         ScriptedEvaluator(),
         seed=11,
@@ -104,7 +101,9 @@ def test_a_combination_sits_at_the_condition_positions() -> None:
     assert isinstance(condition, _OrCondition)
     assert isinstance(condition.left, _MaxFe)
     assert isinstance(condition.right, _Stalled)
-    runtime = _make(Strategy(n=2), termination=Termination(condition))
+    runtime = scripted_runtime(
+        ScriptedStrategy(n=2), termination=Termination(condition)
+    )
     events: list[tuple[str, str, bool]] = []
 
     def record(event) -> None:
@@ -142,7 +141,9 @@ def test_a_combination_sits_at_the_condition_positions() -> None:
 def test_a_termination_saved_with_its_composed_condition_runs_in_the_driver() -> None:
     termination = Termination(max_gen(2))
     termination.__dict__["_condition"] = termination.conditions[0]
-    runtime = _make(Strategy(n=2), termination=pickle.loads(pickle.dumps(termination)))
+    runtime = scripted_runtime(
+        ScriptedStrategy(n=2), termination=pickle.loads(pickle.dumps(termination))
+    )
     try:
         assert [runtime.step() for _ in range(4)] == [
             StepStatus.ADVANCED,
@@ -163,7 +164,9 @@ def test_setting_a_value_threshold_at_the_commit_point_changes_the_next_decision
     condition = max_fe(6) | stalled(10)
     assert isinstance(condition, _OrCondition)
     assert isinstance(condition.left, _MaxFe)
-    runtime = _make(Strategy(n=2), termination=Termination(condition))
+    runtime = scripted_runtime(
+        ScriptedStrategy(n=2), termination=Termination(condition)
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         runtime.request(SetParameter("termination.conditions[0].left", "value", 2))
@@ -178,8 +181,8 @@ def test_setting_the_stalled_window_after_the_history_keeps_it() -> None:
     stall = stalled(10)
     assert isinstance(stall, _Stalled)
     runtime = _runtime_configured(
-        _optimizer(Strategy(n=2), Termination(max_gen(2) & stall)),
-        _constant_problem(),
+        scripted_optimizer_root(ScriptedStrategy(n=2), Termination(max_gen(2) & stall)),
+        constant_problem(),
         ScriptedEvaluator(),
         seed=11,
     )
@@ -213,8 +216,8 @@ def test_setting_the_stalled_window_after_the_history_keeps_it() -> None:
 
 def test_the_stagnation_history_is_written_inside_the_condition_role() -> None:
     runtime = _runtime_configured(
-        _optimizer(Strategy(n=2), Termination(stalled(0))),
-        _constant_problem(),
+        scripted_optimizer_root(ScriptedStrategy(n=2), Termination(stalled(0))),
+        constant_problem(),
         ScriptedEvaluator(),
         seed=11,
     )
@@ -231,8 +234,8 @@ def test_a_refused_write_leaves_the_threshold_and_the_history_unchanged() -> Non
     stall = stalled(2)
     assert isinstance(stall, _Stalled)
     runtime = _runtime_configured(
-        _optimizer(Strategy(n=2), Termination(stall)),
-        _constant_problem(),
+        scripted_optimizer_root(ScriptedStrategy(n=2), Termination(stall)),
+        constant_problem(),
         ScriptedEvaluator(),
         seed=11,
     )
@@ -257,8 +260,8 @@ def test_a_negative_tolerance_after_the_history_advances_the_stall_generation() 
     stall = stalled(2)
     assert isinstance(stall, _Stalled)
     runtime = _runtime_configured(
-        _optimizer(Strategy(n=2), Termination(stall)),
-        _constant_problem(),
+        scripted_optimizer_root(ScriptedStrategy(n=2), Termination(stall)),
+        constant_problem(),
         ScriptedEvaluator(),
         seed=11,
     )
@@ -284,5 +287,5 @@ def test_a_shared_operand_is_refused_in_the_tree() -> None:
     )
     for build in builders:
         with pytest.raises(ConfigurationError) as refused:
-            _make(Strategy(n=2), termination=build(stalled(0)))
+            scripted_runtime(ScriptedStrategy(n=2), termination=build(stalled(0)))
         assert refused.value.code == "duplicate_component_placement"

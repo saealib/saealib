@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from test_branch_solve import Caller, _problem, _template
-from test_driver import Strategy
+from _support.branch_templates import Caller, branch_template
+from _support.problems import branch_sphere_problem
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import RandomInitializer, SerialEvaluator, max_gen
 from saealib.comparators import SingleObjectiveComparator
@@ -37,7 +38,7 @@ class _Branching(Caller):
         )
 
 
-class _BranchingStrategy(Strategy):
+class _BranchingStrategy(ScriptedStrategy):
     def __init__(
         self, template: Any, branch_problem: Any, *, branch_step: int = 1
     ) -> None:
@@ -80,8 +81,10 @@ def _branching_strategy_runtime(
 
 
 def test_a_branch_copy_uses_a_template_comparator_replaced_at_run_time() -> None:
-    outer = _problem(2)
-    runtime, caller = _branching_runtime(_template(1, 1), outer, _problem(2))
+    outer = branch_sphere_problem(2)
+    runtime, caller = _branching_runtime(
+        branch_template(1, 1), outer, branch_sphere_problem(2)
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         template = caller.inner
@@ -99,9 +102,9 @@ def test_a_branch_copy_uses_a_template_comparator_replaced_at_run_time() -> None
 
 
 def test_branch_default_comparator_uses_its_problem_and_written_values() -> None:
-    outer = _problem(2)
-    branch_problem = _problem(2, direction=1.0)
-    runtime, caller = _branching_runtime(_template(1, 1), outer, branch_problem)
+    outer = branch_sphere_problem(2)
+    branch_problem = branch_sphere_problem(2, direction=1.0)
+    runtime, caller = _branching_runtime(branch_template(1, 1), outer, branch_problem)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         template = caller.inner
@@ -124,14 +127,16 @@ def test_branch_default_comparator_uses_its_problem_and_written_values() -> None
 
 
 def test_branch_explicit_comparator_copy_keeps_written_values() -> None:
-    outer = _problem(2)
+    outer = branch_sphere_problem(2)
     template = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(3),
         comparator=SingleObjectiveComparator(direction=1.0),
     )
-    runtime, caller = _branching_runtime(template, outer, _problem(2, direction=-1.0))
+    runtime, caller = _branching_runtime(
+        template, outer, branch_sphere_problem(2, direction=-1.0)
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         runtime.request(
@@ -152,7 +157,7 @@ def test_branch_explicit_comparator_copy_keeps_written_values() -> None:
 
 
 def test_a_nested_template_branch_rechooses_each_default_comparator() -> None:
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
 
     class Nesting(OptimizationStrategy):
         requires_surrogate = False
@@ -174,7 +179,9 @@ def test_a_nested_template_branch_rechooses_each_default_comparator() -> None:
         termination=max_gen(1),
     )
     runtime, caller = _branching_runtime(
-        outer_template, _problem(2), _problem(2, direction=1.0)
+        outer_template,
+        branch_sphere_problem(2),
+        branch_sphere_problem(2, direction=1.0),
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -191,7 +198,7 @@ def test_a_nested_template_branch_rechooses_each_default_comparator() -> None:
 def test_an_islands_template_branch_rechooses_each_island_comparator() -> None:
     def island() -> Optimizer:
         return Optimizer(
-            strategy=Strategy(n=1),
+            strategy=ScriptedStrategy(n=1),
             initializer=RandomInitializer(1, 1),
             termination=max_gen(1),
         )
@@ -203,7 +210,7 @@ def test_an_islands_template_branch_rechooses_each_island_comparator() -> None:
         migration_size=1,
     )
     runtime, caller = _branching_runtime(
-        template, _problem(2), _problem(2, direction=1.0)
+        template, branch_sphere_problem(2), branch_sphere_problem(2, direction=1.0)
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -222,9 +229,9 @@ def test_an_islands_template_branch_rechooses_each_island_comparator() -> None:
 
 
 def test_returning_an_original_default_comparator_keeps_it_explicit() -> None:
-    outer = _problem(2)
-    branch_problem = _problem(2, direction=1.0)
-    template = _template(1, 1)
+    outer = branch_sphere_problem(2)
+    branch_problem = branch_sphere_problem(2, direction=1.0)
+    template = branch_template(1, 1)
     runtime, caller = _branching_strategy_runtime(
         template, outer, branch_problem, branch_step=2
     )
@@ -248,15 +255,15 @@ def test_returning_an_original_default_comparator_keeps_it_explicit() -> None:
 
 
 def test_a_moved_default_comparator_keeps_its_framework_default_mark() -> None:
-    outer = _problem(2)
-    branch_problem = _problem(2, direction=1.0)
-    template = _template(1, 1)
+    outer = branch_sphere_problem(2)
+    branch_problem = branch_sphere_problem(2, direction=1.0)
+    template = branch_template(1, 1)
     runtime, caller = _branching_runtime(template, outer, branch_problem)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         original = template.comparator
         replacement = Optimizer(
-            strategy=Strategy(n=1),
+            strategy=ScriptedStrategy(n=1),
             initializer=RandomInitializer(1, 1),
             termination=max_gen(1),
         )
@@ -289,7 +296,7 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
                     self.branch(
                         self.inner,
                         key="nested",
-                        problem=_problem(2, direction=1.0),
+                        problem=branch_sphere_problem(2, direction=1.0),
                     )
                 )
             return Proposal(candidates=population.empty_like())
@@ -299,7 +306,7 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
         ) -> None:
             pass
 
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
     outer_template = Optimizer(
         strategy=Nesting(inner),
         initializer=RandomInitializer(1, 1),
@@ -316,7 +323,7 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
                 copied = self.branch(
                     self.outer,
                     key="outer",
-                    problem=_problem(2, direction=1.0),
+                    problem=branch_sphere_problem(2, direction=1.0),
                 )
                 copied.step_once()
                 copied.step_once()
@@ -332,7 +339,7 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
     root = Optimizer(
         strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(3)
     )
-    runtime = _Runtime(root, _problem(2), SerialEvaluator(), seed=1)
+    runtime = _Runtime(root, branch_sphere_problem(2), SerialEvaluator(), seed=1)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -346,8 +353,10 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
 def test_a_branch_copy_keeps_a_replaced_rule_when_rechoosing_default() -> None:
     from saealib import Penalty
 
-    outer = _problem(2)
-    runtime, caller = _branching_runtime(_template(1, 1), outer, _problem(2))
+    outer = branch_sphere_problem(2)
+    runtime, caller = _branching_runtime(
+        branch_template(1, 1), outer, branch_sphere_problem(2)
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         rule_position = runtime.tree.position_of(

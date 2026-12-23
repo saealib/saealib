@@ -8,9 +8,17 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.branch_templates import (
+    Caller,
+    branch_template,
+    counting_branch_problem,
+    run_branch_template,
+)
 from _support.counting import CountingList
-from test_branch_solve import Caller, _drive, _problem, _run, _template
-from test_driver import ScriptedEvaluator, Strategy
+from _support.problems import branch_sphere_problem
+from _support.runtime_control import drive_to_finish
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_nodes import ScriptedStrategy
 
 import saealib.execution._driver as driver_module
 from saealib import (
@@ -30,30 +38,20 @@ from saealib.execution.driving import (
 from saealib.strategies import OptimizationStrategy
 
 
-def _counting_problem(**kwargs: Any) -> tuple[Problem, dict[str, int]]:
-    calls = {"n": 0}
-
-    def func(x: Any) -> np.ndarray:
-        calls["n"] += 1
-        return np.array([float(np.sum((np.asarray(x, dtype=float) - 0.25) ** 2))])
-
-    return _problem(2, func=func, **kwargs), calls
-
-
 def test_solve_without_evaluator_uses_run_ledger_and_counts_problem() -> None:
-    problem, calls = _counting_problem()
-    inner = _template(1, 1)
+    problem, calls = counting_branch_problem()
+    inner = branch_template(1, 1)
     results: list[Any] = []
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
             results.append(strategy.solve(strategy.inner, key="run"))
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, problem, attrs={"inner": inner}, generations=1, seed=3
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         result = results[0]
         assert result.fe > 0
         assert result.finish_reason == "termination"
@@ -65,8 +63,8 @@ def test_solve_without_evaluator_uses_run_ledger_and_counts_problem() -> None:
 
 
 def test_named_solve_alternative_with_own_view_counts_on_run_ledger() -> None:
-    problem, calls = _counting_problem()
-    inner = _template(1, 1)
+    problem, calls = counting_branch_problem()
+    inner = branch_template(1, 1)
     results: list[Any] = []
     views: list[Any] = []
 
@@ -77,11 +75,11 @@ def test_named_solve_alternative_with_own_view_counts_on_run_ledger() -> None:
                 strategy.solve(strategy.inner, key="own-view", problem=strategy.problem)
             )
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, problem, attrs={"inner": inner}, generations=1, seed=3
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         result = results[0]
         assert isinstance(views[0], ProblemView)
         assert result.fe > 0
@@ -92,8 +90,8 @@ def test_named_solve_alternative_with_own_view_counts_on_run_ledger() -> None:
 
 
 def test_run_problem_budget_and_derived_source_chain_stop_inner() -> None:
-    root_problem, root_calls = _counting_problem(hard_max_fe=5)
-    inner = _template(4, 1)
+    root_problem, root_calls = counting_branch_problem(hard_max_fe=5)
+    inner = branch_template(4, 1)
     results: list[Any] = []
     charged: dict[str, Any] = {}
 
@@ -103,11 +101,11 @@ def test_run_problem_budget_and_derived_source_chain_stop_inner() -> None:
             results.append(result)
             charged["root"] = runtime.ledger.charged_for(root_problem)
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, root_problem, attrs={"inner": inner}, generations=1, seed=5
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert results[0].finish_reason == "hard_max_fe"
         assert runtime.ledger.charged_for(root_problem) == 5
         assert root_calls["n"] == 5
@@ -117,10 +115,10 @@ def test_run_problem_budget_and_derived_source_chain_stop_inner() -> None:
 
 
 def test_derived_and_unrelated_problem_run_on_run_evaluator() -> None:
-    root_problem, root_calls = _counting_problem()
+    root_problem, root_calls = counting_branch_problem()
     derived_holder: dict[str, Problem] = {}
     charged: dict[str, int] = {}
-    inner = _template(4, 1)
+    inner = branch_template(4, 1)
     results: list[Any] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -133,18 +131,18 @@ def test_derived_and_unrelated_problem_run_on_run_evaluator() -> None:
             charged["derived"] = runtime.ledger.charged_for(derived)
             charged["root"] = runtime.ledger.charged_for(root_problem)
         if progress.step == 2:
-            unrelated, _ = _counting_problem(hard_max_fe=4)
+            unrelated, _ = counting_branch_problem(hard_max_fe=4)
             derived_holder["unrelated"] = unrelated
             results.append(
                 strategy.solve(strategy.inner, key="unrelated", problem=unrelated)
             )
             charged["unrelated"] = runtime.ledger.charged_for(unrelated)
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, root_problem, attrs={"inner": inner}, generations=2, seed=6
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert results[0].finish_reason == "hard_max_fe"
         assert charged["derived"] == 3
         assert charged["root"] == 1 + 3
@@ -165,8 +163,8 @@ def test_two_branch_keys_same_genomes_do_not_take_each_others_requests(
         calls["n"] += 1
         return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
 
-    problem = _problem(2, func=func)
-    strategy = Strategy(n=1)
+    problem = branch_sphere_problem(2, func=func)
+    strategy = ScriptedStrategy(n=1)
     strategy.seed = 31
     strategy.generator.seed = 32
     inner = Optimizer(
@@ -207,11 +205,11 @@ def test_two_branch_keys_same_genomes_do_not_take_each_others_requests(
                 pass
             snapshots.append(_snapshot(right))
 
-    runtime, _, _, _ = _run(
-        action, _problem(2), attrs={"inner": inner}, generations=1, seed=8
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1, seed=8
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         left_fe, left_rows = snapshots[0]
         right_fe, right_rows = snapshots[1]
         assert left_fe > 0
@@ -230,8 +228,8 @@ def test_two_branches_retry_together_without_cross_adoption() -> None:
             calls["n"] += 1
             return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
 
-        problem = _problem(2, func=func)
-        strategy = Strategy(n=1)
+        problem = branch_sphere_problem(2, func=func)
+        strategy = ScriptedStrategy(n=1)
         strategy.seed = 41
         strategy.generator.seed = 42
         inner = Optimizer(
@@ -268,8 +266,12 @@ def test_two_branches_retry_together_without_cross_adoption() -> None:
                     state["fail"] = False
                     raise RuntimeError("both branches retry")
 
-        runtime, _, _, _ = _run(
-            action, _problem(2), attrs={"inner": inner}, generations=1, seed=23
+        runtime, _, _, _ = run_branch_template(
+            action,
+            branch_sphere_problem(2),
+            attrs={"inner": inner},
+            generations=1,
+            seed=23,
         )
         failures: list[str] = []
         try:
@@ -302,8 +304,8 @@ def test_two_branches_retry_together_without_cross_adoption() -> None:
 
 def test_retry_after_solve_reuses_run_ledger_requests() -> None:
     def run(fail: bool) -> tuple[Any, int, int, Any]:
-        problem, calls = _counting_problem()
-        inner = _template(1, 2)
+        problem, calls = counting_branch_problem()
+        inner = branch_template(1, 2)
         results: list[Any] = []
         state = {"fail": fail}
 
@@ -314,7 +316,7 @@ def test_retry_after_solve_reuses_run_ledger_requests() -> None:
                     state["fail"] = False
                     raise RuntimeError("outer failed after solve")
 
-        runtime, _, _, _ = _run(
+        runtime, _, _, _ = run_branch_template(
             action, problem, attrs={"inner": inner}, generations=1, seed=9
         )
         failures: list[str] = []
@@ -352,8 +354,8 @@ def test_retry_after_solve_reuses_run_ledger_requests() -> None:
 
 def test_retry_between_inner_steps_reuses_first_step_request() -> None:
     def run(fail: bool) -> tuple[Any, ...]:
-        problem, calls = _counting_problem()
-        inner = _template(2, 1)
+        problem, calls = counting_branch_problem()
+        inner = branch_template(2, 1)
         state = {"fail": fail}
         snapshots: list[Any] = []
 
@@ -380,7 +382,7 @@ def test_retry_between_inner_steps_reuses_first_step_request() -> None:
                     )
                 )
 
-        runtime, _, _, _ = _run(
+        runtime, _, _, _ = run_branch_template(
             action, problem, attrs={"inner": inner}, generations=1, seed=10
         )
         failures: list[str] = []
@@ -412,8 +414,8 @@ def test_retry_between_inner_steps_reuses_first_step_request() -> None:
 
 def test_retry_derived_problem_new_object_takes_record_and_count() -> None:
     def run(fail: bool) -> tuple[Any, ...]:
-        problem, calls = _counting_problem()
-        inner = _template(1, 2)
+        problem, calls = counting_branch_problem()
+        inner = branch_template(1, 2)
         state = {"fail": fail}
         results: list[Any] = []
         charged: list[int] = []
@@ -428,7 +430,7 @@ def test_retry_derived_problem_new_object_takes_record_and_count() -> None:
                     state["fail"] = False
                     raise RuntimeError("derived retry failed")
 
-        runtime, _, _, _ = _run(
+        runtime, _, _, _ = run_branch_template(
             action, problem, attrs={"inner": inner}, generations=1, seed=11
         )
         failures: list[str] = []
@@ -466,8 +468,8 @@ def test_retry_derived_problem_new_object_takes_record_and_count() -> None:
 
 def test_retry_different_problem_gets_fresh_record_and_no_adoption() -> None:
     def run(fail_value: bool) -> tuple[Any, ...]:
-        problem, calls = _counting_problem()
-        inner = _template(1, 1)
+        problem, calls = counting_branch_problem()
+        inner = branch_template(1, 1)
         state = {"fail": fail_value}
         results: list[Any] = []
 
@@ -484,7 +486,7 @@ def test_retry_different_problem_gets_fresh_record_and_no_adoption() -> None:
                     state["fail"] = False
                     raise RuntimeError("different problem retry")
 
-        runtime, _, _, _ = _run(
+        runtime, _, _, _ = run_branch_template(
             action, problem, attrs={"inner": inner}, generations=1, seed=12
         )
         failures: list[str] = []
@@ -518,8 +520,8 @@ def test_retry_different_problem_gets_fresh_record_and_no_adoption() -> None:
 
 
 def test_problem_records_and_tickets_released_after_each_outer_step() -> None:
-    problem, _ = _counting_problem()
-    inner = _template(1, 1)
+    problem, _ = counting_branch_problem()
+    inner = branch_template(1, 1)
     results: list[Any] = []
     snapshots: list[tuple[int, int, int, int, int]] = []
 
@@ -532,7 +534,7 @@ def test_problem_records_and_tickets_released_after_each_outer_step() -> None:
                 )
             )
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, problem, attrs={"inner": inner}, generations=3, seed=13
     )
     try:
@@ -559,9 +561,9 @@ def test_problem_records_and_tickets_released_after_each_outer_step() -> None:
 
 
 def test_reused_run_ledger_problem_keeps_its_count_across_steps() -> None:
-    problem, _ = _counting_problem()
+    problem, _ = counting_branch_problem()
     shared = problem.derive(hard_max_fe=6)
-    inner = _template(3, 1)
+    inner = branch_template(3, 1)
     results: list[Any] = []
     charged: list[int] = []
 
@@ -576,11 +578,11 @@ def test_reused_run_ledger_problem_keeps_its_count_across_steps() -> None:
             )
             charged.append(runtime._problem_counts[shared._identity].value)
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, problem, attrs={"inner": inner}, generations=2, seed=14
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert len(results) == 2
         assert charged[-1] == 6
         assert charged[1] >= charged[0]
@@ -610,8 +612,8 @@ def test_a_problem_held_in_a_container_subclass_keeps_its_budget_across_copies()
         ) -> None:
             pass
 
-    shared, calls = _counting_problem(hard_max_fe=4)
-    holder = Holder(_template(4, 1))
+    shared, calls = counting_branch_problem(hard_max_fe=4)
+    holder = Holder(branch_template(4, 1))
     setattr(holder, "held", OrderedDict([("held", shared)]))
     template = Optimizer(
         strategy=holder,
@@ -624,11 +626,15 @@ def test_a_problem_held_in_a_container_subclass_keeps_its_budget_across_copies()
         if progress.step in (1, 2):
             results.append(strategy.solve(template, key=f"step-{progress.step}"))
 
-    runtime, _, _, _ = _run(
-        action, _problem(2), attrs={"template": template}, generations=2, seed=16
+    runtime, _, _, _ = run_branch_template(
+        action,
+        branch_sphere_problem(2),
+        attrs={"template": template},
+        generations=2,
+        seed=16,
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert len(results) == 2
         assert calls["n"] == 4
     finally:
@@ -642,8 +648,8 @@ def test_run_ledger_branch_refuses_problem_counted_by_given_evaluator() -> None:
         calls["n"] += 1
         return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
 
-    given_problem = _problem(2, func=func)
-    inner = _template(1, 1)
+    given_problem = branch_sphere_problem(2, func=func)
+    inner = branch_template(1, 1)
     errors: list[ConfigurationError] = []
     after_given: list[int] = []
 
@@ -666,11 +672,11 @@ def test_run_ledger_branch_refuses_problem_counted_by_given_evaluator() -> None:
             except ConfigurationError as error:
                 errors.append(error)
 
-    runtime, _, _, _ = _run(
-        action, _problem(2), attrs={"inner": inner}, generations=2, seed=15
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=2, seed=15
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert errors
         assert errors[0].code == "branch_problem"
         assert "given evaluator" in str(errors[0])
@@ -682,8 +688,8 @@ def test_run_ledger_branch_refuses_problem_counted_by_given_evaluator() -> None:
 def test_async_evaluator_waits_for_branch_run_requests() -> None:
     from saealib.evaluators import AsyncEvaluator
 
-    problem, calls = _counting_problem()
-    inner = _template(1, 1)
+    problem, calls = counting_branch_problem()
+    inner = branch_template(1, 1)
     results: list[Any] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -702,7 +708,7 @@ def test_async_evaluator_waits_for_branch_run_requests() -> None:
         seed=16,
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert results and results[0].fe > 0
         assert calls["n"] == runtime.ledger.charged_for(problem)
     finally:
@@ -711,8 +717,8 @@ def test_async_evaluator_waits_for_branch_run_requests() -> None:
 
 
 def test_scripted_out_of_order_arrivals_wait_for_branch() -> None:
-    problem, calls = _counting_problem()
-    inner = _template(1, 2)
+    problem, calls = counting_branch_problem()
+    inner = branch_template(1, 2)
     evaluator = ScriptedEvaluator()
     evaluator.delays[2] = 2
     evaluator.delays[1] = 0
@@ -733,7 +739,7 @@ def test_scripted_out_of_order_arrivals_wait_for_branch() -> None:
         seed=17,
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert results and results[0].fe > 0
         assert calls["n"] == runtime.ledger.charged_for(problem)
         assert len(evaluator.submitted) >= 1
@@ -741,7 +747,7 @@ def test_scripted_out_of_order_arrivals_wait_for_branch() -> None:
         runtime.close()
 
 
-class _FixedProbeStrategy(Strategy):
+class _FixedProbeStrategy(ScriptedStrategy):
     def _candidates(self, population: Any, attempt: int) -> Any:
         offspring = super()._candidates(population, attempt)
         values = np.tile(np.array([[0.25, 0.5]], dtype=float), (len(offspring), 1))
@@ -766,7 +772,7 @@ def test_long_inner_search_work_does_not_grow_with_steps() -> None:
         initializer=RandomInitializer(1, 1),
         termination=max_gen(2000),
     )
-    problem, _ = _counting_problem()
+    problem, _ = counting_branch_problem()
     visits: list[int] = []
     holder: dict[str, Any] = {}
 
@@ -788,8 +794,8 @@ def test_long_inner_search_work_does_not_grow_with_steps() -> None:
                 len(copied.observation.population),
             )
 
-    runtime, _, _, _ = _run(
-        action, _problem(2), attrs={"inner": inner}, generations=1, seed=18
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1, seed=18
     )
     try:
         runtime.step()
@@ -817,7 +823,7 @@ class _BranchReleasingEvaluator(ScriptedEvaluator):
         return super().submit(request, problem)
 
 
-class _RefillingBranching(Strategy):
+class _RefillingBranching(ScriptedStrategy):
     supports_async_refill = True
 
     def __init__(self, inner: Optimizer, holder: dict[str, Any]) -> None:
@@ -848,8 +854,8 @@ class _RefillingBranching(Strategy):
 
 
 def test_branch_wait_keeps_caller_pending_arrival_for_caller() -> None:
-    problem, calls = _counting_problem()
-    inner = _template(2, 1)
+    problem, calls = counting_branch_problem()
+    inner = branch_template(2, 1)
     evaluator = _BranchReleasingEvaluator()
     holder: dict[str, Any] = {}
     strategy = _RefillingBranching(inner, holder)
@@ -883,10 +889,10 @@ def test_branch_wait_keeps_caller_pending_arrival_for_caller() -> None:
 
 
 def test_close_during_branch_wait_closes_run() -> None:
-    problem, _ = _counting_problem()
+    problem, _ = counting_branch_problem()
     evaluator = ScriptedEvaluator()
     evaluator.delays[2] = 5
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
     holder: dict[str, Any] = {}
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -927,10 +933,10 @@ def test_close_during_branch_wait_closes_run() -> None:
 @pytest.mark.parametrize("interrupt", [False, True])
 def test_retry_during_branch_wait_equals_uninterrupted(interrupt: bool) -> None:
     def run(fail: bool) -> tuple[Any, ...]:
-        problem, calls = _counting_problem()
+        problem, calls = counting_branch_problem()
         evaluator = ScriptedEvaluator()
         evaluator.delays[2] = 3
-        inner = _template(1, 1)
+        inner = branch_template(1, 1)
         results: list[Any] = []
         armed = {"fail": fail}
 
@@ -1022,8 +1028,8 @@ def test_nested_run_ledger_branch_retries_equal_and_releases_problems() -> None:
 
     def run(fail: bool) -> tuple[Any, ...]:
         nested_calls.clear()
-        problem, calls = _counting_problem()
-        inner = _template(1, 1)
+        problem, calls = counting_branch_problem()
+        inner = branch_template(1, 1)
         outer = Optimizer(
             strategy=Nesting(inner),
             initializer=RandomInitializer(1, 1),
@@ -1094,8 +1100,8 @@ def test_retry_with_different_constraints_evaluates_the_new_problem() -> None:
     constraint = InequalityConstraint(lambda x: float(np.asarray(x)[0]) - 0.2)
 
     def run(fail: bool) -> tuple[Any, ...]:
-        root_problem, root_calls = _counting_problem()
-        inner = _template(2, 1)
+        root_problem, root_calls = counting_branch_problem()
+        inner = branch_template(2, 1)
         state = {"fail": fail}
         box: dict[str, Any] = {}
 
@@ -1130,7 +1136,7 @@ def test_retry_with_different_constraints_evaluates_the_new_problem() -> None:
                 state["fail"] = False
                 raise RuntimeError("constraints retry")
 
-        runtime, _, _, _ = _run(
+        runtime, _, _, _ = run_branch_template(
             action,
             root_problem,
             attrs={"tmpl": inner},
@@ -1160,7 +1166,7 @@ def test_retry_with_different_constraints_evaluates_the_new_problem() -> None:
 
 
 def test_retry_with_another_persistent_problem_uses_one_count() -> None:
-    root_problem, _ = _counting_problem()
+    root_problem, _ = counting_branch_problem()
     calls = {"n": 0}
 
     def objective(x: Any) -> np.ndarray:
@@ -1176,7 +1182,7 @@ def test_retry_with_another_persistent_problem_uses_one_count() -> None:
         ub=root_problem.ub,
         hard_max_fe=10,
     )
-    inner = _template(2, 1)
+    inner = branch_template(2, 1)
     state = {"phase": 0}
     box: dict[str, Any] = {}
 
@@ -1206,7 +1212,7 @@ def test_retry_with_another_persistent_problem_uses_one_count() -> None:
             box["key"] = record.key
             box["last"] = runtime._problem_counts[persistent._identity].value
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action,
         root_problem,
         attrs={"tmpl": inner},
@@ -1233,8 +1239,8 @@ def test_retry_with_another_persistent_problem_uses_one_count() -> None:
 
 def test_receive_on_branch_retries_with_failed_outer_step() -> None:
     def run(fail: bool) -> tuple[Any, ...]:
-        problem, calls = _counting_problem()
-        inner = _template(2, 2)
+        problem, calls = counting_branch_problem()
+        inner = branch_template(2, 2)
         state = {"fail": fail}
         snapshots: list[Any] = []
 
@@ -1263,9 +1269,9 @@ def test_receive_on_branch_retries_with_failed_outer_step() -> None:
                 state["fail"] = False
                 raise RuntimeError("receive retry")
 
-        runtime, _, _, _ = _run(
+        runtime, _, _, _ = run_branch_template(
             action,
-            _problem(2),
+            branch_sphere_problem(2),
             attrs={"inner": inner},
             generations=1,
             seed=26,
@@ -1317,8 +1323,8 @@ def _branch_rows(result: Any) -> tuple[Any, ...]:
 @pytest.mark.parametrize("budget", [10, 5])
 def test_branch_retry_reordering_keeps_each_problem_record(budget: int) -> None:
     def run(fail: bool) -> tuple[dict[str, tuple[Any, ...]], list[str]]:
-        root_problem, _ = _counting_problem()
-        inner = _template(1, 2)
+        root_problem, _ = counting_branch_problem()
+        inner = branch_template(1, 2)
         box: dict[str, Any] = {"attempt": 0}
         failures: list[str] = []
 
@@ -1344,7 +1350,7 @@ def test_branch_retry_reordering_keeps_each_problem_record(budget: int) -> None:
                 if fail and attempt == 0:
                     raise RuntimeError("branch order retry")
 
-        runtime, _, _, _ = _run(
+        runtime, _, _, _ = run_branch_template(
             action,
             root_problem,
             attrs={"inner": inner},
@@ -1377,8 +1383,8 @@ def test_branch_retry_reordering_keeps_each_problem_record(budget: int) -> None:
 
 def test_branch_retry_with_run_problem_keeps_each_branch_values() -> None:
     def run(fail: bool) -> tuple[dict[str, list[Any]], list[str]]:
-        root_problem, _ = _counting_problem()
-        inner = _template(1, 2)
+        root_problem, _ = counting_branch_problem()
+        inner = branch_template(1, 2)
         box: dict[str, Any] = {"attempt": 0}
         failures: list[str] = []
 
@@ -1402,7 +1408,7 @@ def test_branch_retry_with_run_problem_keeps_each_branch_values() -> None:
                 if fail and attempt == 0:
                     raise RuntimeError("run problem retry")
 
-        runtime, _, _, _ = _run(
+        runtime, _, _, _ = run_branch_template(
             action,
             root_problem,
             attrs={"inner": inner},
@@ -1433,8 +1439,8 @@ def test_branch_retry_with_run_problem_keeps_each_branch_values() -> None:
 
 def test_nested_branches_with_equal_inner_keys_keep_outer_keys() -> None:
     def run(fail: bool) -> tuple[dict[str, tuple[Any, ...]], list[str]]:
-        root_problem, _ = _counting_problem()
-        inner = _template(1, 1)
+        root_problem, _ = counting_branch_problem()
+        inner = branch_template(1, 1)
 
         class Nesting(OptimizationStrategy):
             requires_surrogate = False
@@ -1477,7 +1483,7 @@ def test_nested_branches_with_equal_inner_keys_keep_outer_keys() -> None:
                 if fail and attempt == 0:
                     raise RuntimeError("nested order retry")
 
-        runtime, _, _, _ = _run(
+        runtime, _, _, _ = run_branch_template(
             action,
             root_problem,
             attrs={"outer": outer},
@@ -1518,7 +1524,7 @@ def test_given_and_run_problem_conflicts_do_not_depend_on_branch_order() -> None
         given_problem: Problem,
         run_problem: Problem,
     ) -> list[tuple[str, str | None]]:
-        inner = _template(1, 1)
+        inner = branch_template(1, 1)
         errors: list[tuple[str, str | None]] = []
 
         def action(caller: Caller, progress: Any) -> None:
@@ -1542,29 +1548,29 @@ def test_given_and_run_problem_conflicts_do_not_depend_on_branch_order() -> None
                 except ConfigurationError as error:
                     errors.append((kind, error.code))
 
-        runtime, _, _, _ = _run(
+        runtime, _, _, _ = run_branch_template(
             action,
-            _problem(2),
+            branch_sphere_problem(2),
             attrs={"inner": inner},
             generations=1,
             seed=12,
         )
         try:
-            _drive(runtime)
+            drive_to_finish(runtime)
         finally:
             runtime.close()
         return errors
 
     orders = (("given", "run"), ("run", "given"))
     for order in orders:
-        separate_given = _problem(2, func=func)
-        separate_run = _problem(2, func=func)
+        separate_given = branch_sphere_problem(2, func=func)
+        separate_run = branch_sphere_problem(2, func=func)
         assert execute(order, separate_given, separate_run) == []
 
-        same = _problem(2, func=func)
+        same = branch_sphere_problem(2, func=func)
         assert execute(order, same, same) == [(order[1], "branch_problem")]
 
-        source = _problem(2, func=func)
+        source = branch_sphere_problem(2, func=func)
         source_given = source.derive(lb=[0.0, 0.0], ub=[1.0, 1.0])
         source_run = source.derive(lb=[0.0, 0.0], ub=[1.0, 1.0])
         assert execute(order, source_given, source_run) == [
@@ -1576,10 +1582,10 @@ def test_given_and_run_problem_conflicts_do_not_depend_on_branch_order() -> None
 def test_a_branch_template_with_refill_does_not_refill_with_a_pending_limit(
     failed_trial_results: str,
 ) -> None:
-    class Refilling(Strategy):
+    class Refilling(ScriptedStrategy):
         supports_async_refill = True
 
-    problem, _ = _counting_problem()
+    problem, _ = counting_branch_problem()
     inner = Optimizer(
         strategy=Refilling(n=1),
         initializer=RandomInitializer(1, 1),
@@ -1605,7 +1611,7 @@ def test_a_branch_template_with_refill_does_not_refill_with_a_pending_limit(
         failed_trial_results=failed_trial_results,
     )
     try:
-        statuses = _drive(runtime)
+        statuses = drive_to_finish(runtime)
         assert statuses[-1] is StepStatus.FINISHED
         assert len(results) == 1
         assert results[0].finish_reason == "termination"

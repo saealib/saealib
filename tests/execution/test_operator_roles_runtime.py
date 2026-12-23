@@ -11,8 +11,9 @@ import copy
 
 import numpy as np
 import pytest
+from _support.driven_runtimes import scripted_runtime
 from _support.narrowing import require
-from test_driver import Strategy, _make
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib.crossover import (
     Crossover,
@@ -48,7 +49,7 @@ class WrapperCrossover(Crossover):
         return self.inner.crossover_batch(parents_batch, bounds, rng)
 
 
-class OperatorStrategy(Strategy):
+class OperatorStrategy(ScriptedStrategy):
     """A strategy that holds operators and calls them inside its step."""
 
     def __init__(self) -> None:
@@ -114,7 +115,7 @@ def _records(runtime, role: str, position=None) -> list[tuple[str, str, str]]:
 
 def test_two_operator_positions_draw_from_their_own_streams() -> None:
     node = PlainStrategy()
-    runtime = _make(node)
+    runtime = scripted_runtime(node)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert node.first.rng is not node.second.rng
@@ -129,7 +130,7 @@ def test_two_operator_positions_draw_from_their_own_streams() -> None:
 
 def test_an_explicit_generator_leaves_the_bound_stream_alone() -> None:
     node = PlainStrategy()
-    runtime = _make(node)
+    runtime = scripted_runtime(node)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         before = copy.deepcopy(node.first.rng.bit_generator.state)
@@ -147,7 +148,7 @@ def test_an_explicit_generator_leaves_the_bound_stream_alone() -> None:
 
 def test_a_super_call_inside_a_role_method_makes_one_record_and_one_pair() -> None:
     node = SuperCallStrategy()
-    runtime = _make(node, trace=True)
+    runtime = scripted_runtime(node, trace=True)
     events: list[tuple[str, str, str]] = []
     runtime.hooks.subscribe(
         lambda event: events.append((str(event.position), event.method, event.phase)),
@@ -168,7 +169,7 @@ def test_a_super_call_inside_a_role_method_makes_one_record_and_one_pair() -> No
 
 def test_a_wrapper_component_records_one_entry_per_position() -> None:
     node = WrapperCallStrategy()
-    runtime = _make(node, trace=True)
+    runtime = scripted_runtime(node, trace=True)
     events: list[tuple[str, str, str]] = []
     runtime.hooks.subscribe(
         lambda event: events.append((str(event.position), event.method, event.phase)),
@@ -193,7 +194,7 @@ def test_a_wrapper_component_records_one_entry_per_position() -> None:
 
 def test_one_crossover_call_records_both_methods_in_phase_order() -> None:
     node = PlainStrategy()
-    runtime = _make(node, trace=True)
+    runtime = scripted_runtime(node, trace=True)
     events: list[tuple[str, object, str]] = []
     runtime.hooks.subscribe(
         lambda event: events.append(
@@ -220,7 +221,7 @@ def test_one_crossover_call_records_both_methods_in_phase_order() -> None:
 
 def test_setting_crossover_prob_at_the_commit_point_is_accepted() -> None:
     node = PlainStrategy()
-    runtime = _make(node)
+    runtime = scripted_runtime(node)
     try:
         position = runtime.tree.position_of(node.crossover)
         runtime.request(SetParameter(position, "prob", 0.25))
@@ -232,7 +233,7 @@ def test_setting_crossover_prob_at_the_commit_point_is_accepted() -> None:
 
 def test_setting_an_unknown_crossover_value_is_refused() -> None:
     node = PlainStrategy()
-    runtime = _make(node)
+    runtime = scripted_runtime(node)
     try:
         position = runtime.tree.position_of(node.crossover)
         with pytest.raises(ConfigurationError) as refused:

@@ -8,7 +8,8 @@ it holds.
 from __future__ import annotations
 
 import numpy as np
-from test_driver import Strategy, _make
+from _support.driven_runtimes import scripted_runtime
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib.comparators import SingleObjectiveComparator
 from saealib.exceptions import ConfigurationError
@@ -48,7 +49,7 @@ def _candidates() -> Population:
     return population
 
 
-class Reading(Strategy):
+class Reading(ScriptedStrategy):
     """A strategy whose builder reads the bound problem's objective count."""
 
     def __init__(self) -> None:
@@ -80,7 +81,7 @@ class Reading(Strategy):
         return super()._propose(population, progress, limit)
 
 
-class Wrapping(Strategy):
+class Wrapping(ScriptedStrategy):
     """A strategy whose feedback builder holds another builder."""
 
     def __init__(self) -> None:
@@ -111,7 +112,7 @@ def _records(runtime, role: str) -> list[tuple[str, str, str]]:
 
 def test_a_builder_without_a_problem_reads_the_bound_one() -> None:
     node = Reading()
-    runtime = _make(node)
+    runtime = scripted_runtime(node)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert node.unbound == "component_unbound"
@@ -124,7 +125,7 @@ def test_a_builder_without_a_problem_reads_the_bound_one() -> None:
 
 def test_a_wrapper_records_at_its_own_and_the_inner_builder_position() -> None:
     node = Wrapping()
-    runtime = _make(node, trace=True)
+    runtime = scripted_runtime(node, trace=True)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         outer = runtime.tree.position_of(node.builder)

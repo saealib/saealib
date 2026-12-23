@@ -8,18 +8,14 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.driven_runtimes import scripted_runtime
+from _support.evaluation_plans import grouped_plan
+from _support.ledger_evaluators import LedgerScriptedEvaluator
+from _support.ledger_helpers import CandidateRows, ledger_owner, sequence_candidate_rows
 from _support.narrowing import event_context
-from test_driver import Strategy, _make
-from test_individual_based_runtime import _ga
-from test_ledger import (
-    _Candidates,
-    _ids,
-    _owner,
-    _problem,
-    _ScriptedEvaluator,
-    _sequence_candidates,
-    _sequence_problem,
-)
+from _support.problems import constrained_sphere_problem, symbol_sequence_problem
+from _support.strategy_builders import baseline_ga
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import RandomInitializer, SerialEvaluator, max_fe, max_gen
 from saealib.callback import GenerationEndEvent, PostAskEvent
@@ -81,7 +77,7 @@ def _registered(
     return ledger
 
 
-class _ProblemRecordingEvaluator(_ScriptedEvaluator):
+class _ProblemRecordingEvaluator(LedgerScriptedEvaluator):
     """Record the problems passed to submit and reattach."""
 
     def __init__(self) -> None:
@@ -236,7 +232,7 @@ def test_derive_preserves_mixed_variables_constraints_and_spaces() -> None:
             variables=[MyContinuous(0.0, 1.0)],
         ).derive(lb=[0.2], ub=[0.8])
 
-    space = _sequence_problem()
+    space = symbol_sequence_problem()
     same = space.derive(hard_max_fe=4)
     assert same.space is space.space
     assert same.source is space
@@ -350,7 +346,7 @@ def test_derived_problems_share_source_counts_and_unrelated_ones_do_not() -> Non
     left = base.derive(hard_max_fe=20)
     right = base.derive(hard_max_fe=20)
     other = _vector_problem()
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     ledger = _registered(
         evaluator,
         left,
@@ -358,16 +354,26 @@ def test_derived_problems_share_source_counts_and_unrelated_ones_do_not() -> Non
         (Position.parse("strategy.other"), other),
     )
     ledger.issue(
-        _ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0, problem=left
+        grouped_plan([1, 2]),
+        CandidateRows([1, 2]),
+        owner=ledger_owner(),
+        step=0,
+        problem=left,
     )
     ledger.issue(
-        _ids([3, 4, 5]),
-        _Candidates([3, 4, 5]),
-        owner=_owner(),
+        grouped_plan([3, 4, 5]),
+        CandidateRows([3, 4, 5]),
+        owner=ledger_owner(),
         step=1,
         problem=right,
     )
-    ledger.issue(_ids([6]), _Candidates([6]), owner=_owner(), step=2, problem=other)
+    ledger.issue(
+        grouped_plan([6]),
+        CandidateRows([6]),
+        owner=ledger_owner(),
+        step=2,
+        problem=other,
+    )
 
     assert ledger.charged == 2
     assert ledger.charged_for(left) == 2
@@ -382,10 +388,14 @@ def test_three_problem_chain_charges_every_source() -> None:
     first = _vector_problem(hard_max_fe=10)
     second = first.derive(hard_max_fe=10)
     third = second.derive(hard_max_fe=10)
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     ledger = _registered(evaluator, third)
     ledger.issue(
-        _ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0, problem=third
+        grouped_plan([1, 2]),
+        CandidateRows([1, 2]),
+        owner=ledger_owner(),
+        step=0,
+        problem=third,
     )
 
     assert ledger.charged_for(first) == 2
@@ -404,15 +414,25 @@ def test_smallest_chain_remainder_refuses_before_submitting_without_a_charge() -
     base = _vector_problem(hard_max_fe=2)
     left = base.derive(hard_max_fe=5)
     right = base.derive(hard_max_fe=5)
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     ledger = _registered(evaluator, left, (Position.parse("strategy.right"), right))
     ledger.issue(
-        _ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0, problem=left
+        grouped_plan([1, 2]),
+        CandidateRows([1, 2]),
+        owner=ledger_owner(),
+        step=0,
+        problem=left,
     )
     assert len(evaluator.submitted) == 1
     assert ledger.charged_for(base) == 2
 
-    ledger.issue(_ids([3]), _Candidates([3]), owner=_owner(), step=1, problem=right)
+    ledger.issue(
+        grouped_plan([3]),
+        CandidateRows([3]),
+        owner=ledger_owner(),
+        step=1,
+        problem=right,
+    )
     assert len(evaluator.submitted) == 1
     assert ledger.charged_for(base) == 2
     assert ledger.charged_for(right) == 0
@@ -420,13 +440,21 @@ def test_smallest_chain_remainder_refuses_before_submitting_without_a_charge() -
 
     tight_base = _vector_problem(hard_max_fe=5)
     tight = tight_base.derive(hard_max_fe=3)
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     ledger = _registered(evaluator, tight)
     ledger.issue(
-        _ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0, problem=tight
+        grouped_plan([1, 2]),
+        CandidateRows([1, 2]),
+        owner=ledger_owner(),
+        step=0,
+        problem=tight,
     )
     ledger.issue(
-        _ids([3, 4]), _Candidates([3, 4]), owner=_owner(), step=1, problem=tight
+        grouped_plan([3, 4]),
+        CandidateRows([3, 4]),
+        owner=ledger_owner(),
+        step=1,
+        problem=tight,
     )
     assert len(evaluator.submitted) == 1
     assert ledger.charged_for(tight) == 2
@@ -437,7 +465,7 @@ def test_smallest_chain_remainder_refuses_before_submitting_without_a_charge() -
 def test_holds_and_failures_are_counted_per_chain_problem() -> None:
     base = _vector_problem(hard_max_fe=3)
     derived = base.derive(hard_max_fe=10)
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     ledger = _registered(evaluator, derived)
     hold = ledger.hold_budget(2, problem=derived)
     assert ledger.remaining_fe(derived) == 1
@@ -446,9 +474,9 @@ def test_holds_and_failures_are_counted_per_chain_problem() -> None:
     assert ledger.charged_for(base) == 0
 
     ledger.issue(
-        _ids([1]),
-        _Candidates([1]),
-        owner=_owner(),
+        grouped_plan([1]),
+        CandidateRows([1]),
+        owner=ledger_owner(),
         step=0,
         problem=derived,
         hold=hold,
@@ -461,14 +489,14 @@ def test_holds_and_failures_are_counted_per_chain_problem() -> None:
 
     split_base = _vector_problem(hard_max_fe=2)
     split = split_base.derive(hard_max_fe=20)
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     ledger = _registered(evaluator, split)
     ledger.hold_budget(2, problem=split)
     with pytest.raises(ValidationError, match="another problem"):
         ledger.issue(
-            _ids([1]),
-            _Candidates([1]),
-            owner=_owner(),
+            grouped_plan([1]),
+            CandidateRows([1]),
+            owner=ledger_owner(),
             step=0,
             problem=split_base,
             hold=ledger.holds[0],
@@ -476,7 +504,7 @@ def test_holds_and_failures_are_counted_per_chain_problem() -> None:
 
     free_holder = _vector_problem()
     budgeted = _vector_problem(hard_max_fe=10)
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     ledger = _registered(
         evaluator,
         free_holder,
@@ -486,9 +514,9 @@ def test_holds_and_failures_are_counted_per_chain_problem() -> None:
     assert not free_hold.limits
     with pytest.raises(ValidationError, match="another problem"):
         ledger.issue(
-            _ids([1]),
-            _Candidates([1]),
-            owner=_owner(),
+            grouped_plan([1]),
+            CandidateRows([1]),
+            owner=ledger_owner(),
             step=0,
             problem=budgeted,
             hold=free_hold,
@@ -496,13 +524,13 @@ def test_holds_and_failures_are_counted_per_chain_problem() -> None:
 
     failed_base = _vector_problem(hard_max_fe=10)
     failed = failed_base.derive(hard_max_fe=10)
-    failed_evaluator = _ScriptedEvaluator()
+    failed_evaluator = LedgerScriptedEvaluator()
     failed_evaluator.steps[1] = [("fail", 0)]
     failed_ledger = _registered(failed_evaluator, failed, retry_limit=1)
     failed_ledger.issue(
-        _ids([1, 2]),
-        _Candidates([1, 2]),
-        owner=_owner(),
+        grouped_plan([1, 2]),
+        CandidateRows([1, 2]),
+        owner=ledger_owner(),
         step=0,
         problem=failed,
     )
@@ -520,17 +548,17 @@ def test_holds_and_failures_are_counted_per_chain_problem() -> None:
 
 def test_counts_belong_to_the_run_not_to_the_problem() -> None:
     problem = _vector_problem(hard_max_fe=5)
-    first = _registered(_ScriptedEvaluator(), problem)
+    first = _registered(LedgerScriptedEvaluator(), problem)
     first.issue(
-        _ids([1, 2]),
-        _Candidates([1, 2]),
-        owner=_owner(),
+        grouped_plan([1, 2]),
+        CandidateRows([1, 2]),
+        owner=ledger_owner(),
         step=0,
         problem=problem,
     )
     assert first.charged_for(problem) == 2
 
-    second = _registered(_ScriptedEvaluator(), problem)
+    second = _registered(LedgerScriptedEvaluator(), problem)
     assert second.charged_for(problem) == 0
     assert second.remaining_fe(problem) == 5
 
@@ -541,9 +569,9 @@ def test_request_problem_drives_validation_codec_submit_and_reattach() -> None:
     evaluator = _ProblemRecordingEvaluator()
     ledger = _registered(evaluator, root, (Position.parse("strategy.inner"), other))
     ticket = ledger.issue(
-        _ids([1]),
-        _Candidates([1]),
-        owner=_owner(),
+        grouped_plan([1]),
+        CandidateRows([1]),
+        owner=ledger_owner(),
         step=0,
         problem=other,
     )
@@ -559,9 +587,9 @@ def test_request_problem_drives_validation_codec_submit_and_reattach() -> None:
     live = _ProblemRecordingEvaluator()
     live_ledger = _registered(live, root, (Position.parse("strategy.inner"), other))
     live_ledger.issue(
-        _ids([1]),
-        _Candidates([1]),
-        owner=_owner(),
+        grouped_plan([1]),
+        CandidateRows([1]),
+        owner=ledger_owner(),
         step=0,
         problem=other,
     )
@@ -580,16 +608,16 @@ def test_request_problem_drives_validation_codec_submit_and_reattach() -> None:
     assert handle is not None
     assert handle.backend_token[1] is other
 
-    sequence = _sequence_problem()
+    sequence = symbol_sequence_problem()
     codec_ledger = _registered(
-        _ScriptedEvaluator(),
+        LedgerScriptedEvaluator(),
         root,
         (Position.parse("strategy.sequence"), sequence),
     )
     codec_ledger.issue(
-        _ids([1, 2]),
-        _sequence_candidates(),
-        owner=_owner(),
+        grouped_plan([1, 2]),
+        sequence_candidate_rows(),
+        owner=ledger_owner(),
         step=0,
         problem=sequence,
     )
@@ -601,12 +629,22 @@ def test_export_and_restore_keep_several_problem_counts_budgets_and_live_work() 
     base = _vector_problem(hard_max_fe=3)
     left = base.derive(hard_max_fe=8)
     right = base.derive(hard_max_fe=8)
-    evaluator = _ScriptedEvaluator()
+    evaluator = LedgerScriptedEvaluator()
     ledger = _registered(evaluator, left, (Position.parse("strategy.right"), right))
     ledger.issue(
-        _ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0, problem=left
+        grouped_plan([1, 2]),
+        CandidateRows([1, 2]),
+        owner=ledger_owner(),
+        step=0,
+        problem=left,
     )
-    ledger.issue(_ids([3]), _Candidates([3]), owner=_owner(), step=1, problem=right)
+    ledger.issue(
+        grouped_plan([3]),
+        CandidateRows([3]),
+        owner=ledger_owner(),
+        step=1,
+        problem=right,
+    )
     state = ledger.export_state()
     problems = {("", 0): left, ("", 1): base, ("strategy.right", 0): right}
     assert [
@@ -627,7 +665,13 @@ def test_export_and_restore_keep_several_problem_counts_budgets_and_live_work() 
     evaluator.available = 2
     arrivals = restored.poll()
     assert len(arrivals) == 2
-    restored.issue(_ids([4]), _Candidates([4]), owner=_owner(), step=2, problem=right)
+    restored.issue(
+        grouped_plan([4]),
+        CandidateRows([4]),
+        owner=ledger_owner(),
+        step=2,
+        problem=right,
+    )
     assert restored.charged_for(right) == 1
     assert restored.charged_for(base) == 3
 
@@ -657,16 +701,20 @@ def test_problem_must_be_registered_and_arguments_are_required() -> None:
     other = _vector_problem()
     ledger = _EvaluationLedger(SerialEvaluator(), problem, namespace="counts")
     with pytest.raises(TypeError):
-        ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)  # ty: ignore[missing-argument]
+        ledger.issue(
+            grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+        )  # ty: ignore[missing-argument]
     with pytest.raises(TypeError):
         ledger.hold_budget(1)  # ty: ignore[missing-argument]
     with pytest.raises(TypeError):
-        ledger.identities(_ids([1]), _Candidates([1]), owner=_owner(), step=0)  # ty: ignore[missing-argument]
+        ledger.identities(
+            grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+        )  # ty: ignore[missing-argument]
     with pytest.raises(ValidationError, match="not registered"):
         ledger.issue(
-            _ids([1]),
-            _Candidates([1]),
-            owner=_owner(),
+            grouped_plan([1]),
+            CandidateRows([1]),
+            owner=ledger_owner(),
             step=0,
             problem=problem,
         )
@@ -680,8 +728,8 @@ def test_problem_must_be_registered_and_arguments_are_required() -> None:
 
 
 def test_runtime_fe_progress_events_history_and_remaining_budget() -> None:
-    node = Strategy(n=2)
-    runtime = _make(
+    node = ScriptedStrategy(n=2)
+    runtime = scripted_runtime(
         node,
         hard_max_fe=4,
         history_channels=("summary", "evaluation"),
@@ -717,7 +765,7 @@ def test_runtime_fe_progress_events_history_and_remaining_budget() -> None:
 
 
 def test_optimization_state_requires_remaining_fe() -> None:
-    problem = _problem()
+    problem = constrained_sphere_problem()
     with pytest.raises(TypeError):
         OptimizationState(  # ty: ignore[missing-argument]
             step=0,
@@ -738,9 +786,9 @@ def test_optimization_state_requires_remaining_fe() -> None:
 
 
 def test_role_event_context_reports_remaining_fe() -> None:
-    problem = _problem().derive(hard_max_fe=6)
+    problem = constrained_sphere_problem().derive(hard_max_fe=6)
     root = Optimizer(
-        strategy=DirectStrategy(n_offspring=2, algorithm=_ga(problem)),
+        strategy=DirectStrategy(n_offspring=2, algorithm=baseline_ga(problem)),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(3),
     )
@@ -763,12 +811,12 @@ def test_role_event_context_reports_remaining_fe() -> None:
 
 
 def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> None:
-    base = _problem()
+    base = constrained_sphere_problem()
     source = base.derive(hard_max_fe=6)
     problem = source.derive(hard_max_fe=10)
     evaluator = SerialEvaluator()
     root = Optimizer(
-        strategy=DirectStrategy(n_offspring=4, algorithm=_ga(problem)),
+        strategy=DirectStrategy(n_offspring=4, algorithm=baseline_ga(problem)),
         initializer=RandomInitializer(4, 4),
         termination=max_gen(99),
     )
@@ -783,10 +831,10 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
         assert runtime.ledger.charged_for(source) == 6
         assert runtime.ledger.charged_for(base) == 6
 
-    unbounded = _problem()
+    unbounded = constrained_sphere_problem()
     budgeted = unbounded.derive(hard_max_fe=10)
     root = Optimizer(
-        strategy=DirectStrategy(n_offspring=4, algorithm=_ga(budgeted)),
+        strategy=DirectStrategy(n_offspring=4, algorithm=baseline_ga(budgeted)),
         initializer=RandomInitializer(4, 4),
         termination=max_gen(99),
     )
@@ -800,9 +848,9 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
         assert observation.remaining_fe == 0
         assert observation.finish_reason == "hard_max_fe"
 
-    capped_problem = _problem()
+    capped_problem = constrained_sphere_problem()
     root = Optimizer(
-        strategy=DirectStrategy(n_offspring=4, algorithm=_ga(capped_problem)),
+        strategy=DirectStrategy(n_offspring=4, algorithm=baseline_ga(capped_problem)),
         initializer=RandomInitializer(4, 4),
         termination=max_fe(10),
     )

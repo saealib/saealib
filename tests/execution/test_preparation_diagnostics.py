@@ -3,40 +3,29 @@
 from __future__ import annotations
 
 import pytest
-from test_individual_based_runtime import (
-    _genome_algorithm,
-    _ib,
-    _permutation_problem,
-    _problem,
+from _support.component_fixtures import PropertyCheckingInitializer
+from _support.problems import (
+    linear_permutation_problem,
+    optional_constraint_sphere_problem,
 )
-from test_pre_selection_runtime import _ps
+from _support.strategy_builders import (
+    diagnostics_root,
+    individual_strategy,
+    preselection_strategy,
+    tournament_genome_algorithm,
+)
 
-from saealib import max_gen
 from saealib.component.position import Position
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError
-from saealib.execution.driving import Optimizer
 from saealib.execution.preparation import _checks, preparation_diagnostics
-from saealib.initializers import RandomInitializer as DrivenRandom
-
-
-class _PropertyInitializer(DrivenRandom):
-    @property
-    def hidden(self) -> None:
-        return None
-
-
-def _root(strategy, initializer=None):
-    return Optimizer(
-        strategy=strategy,
-        initializer=DrivenRandom(8, 5) if initializer is None else initializer,
-        termination=max_gen(2),
-    )
 
 
 def test_entry_returns_tree_diagnostics_and_feature_encoder_diagnostics() -> None:
-    ib_problem = _problem()
-    ib_root = _root(_ib(ib_problem), _PropertyInitializer(8, 5))
+    ib_problem = optional_constraint_sphere_problem()
+    ib_root = diagnostics_root(
+        individual_strategy(ib_problem), PropertyCheckingInitializer(8, 5)
+    )
 
     ib_tree, ib_diagnostics = preparation_diagnostics(ib_root, ib_problem)
 
@@ -60,8 +49,12 @@ def test_entry_returns_tree_diagnostics_and_feature_encoder_diagnostics() -> Non
     assert ib_diagnostics == preparation_diagnostics(ib_root, ib_problem)[1]
     assert len(ib_diagnostics) == len(set(ib_diagnostics))
 
-    ps_problem = _permutation_problem()
-    ps_root = _root(_ps(ps_problem, algorithm=_genome_algorithm(ps_problem)))
+    ps_problem = linear_permutation_problem()
+    ps_root = diagnostics_root(
+        preselection_strategy(
+            ps_problem, algorithm=tournament_genome_algorithm(ps_problem)
+        )
+    )
 
     ps_tree, ps_diagnostics = preparation_diagnostics(ps_root, ps_problem)
 
@@ -177,8 +170,10 @@ def test_entry_orders_diagnostics_canonically_and_removes_exact_duplicates(
         ]
 
     monkeypatch.setattr(_checks, "_CHECKS", (check,))
-    problem = _problem()
-    root = _root(_ib(problem), _PropertyInitializer(8, 5))
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(
+        individual_strategy(problem), PropertyCheckingInitializer(8, 5)
+    )
 
     tree, first = preparation_diagnostics(root, problem)
     _, second = preparation_diagnostics(root, problem)
@@ -303,8 +298,8 @@ def test_entry_orders_diagnostics_canonically_and_removes_exact_duplicates(
 
 
 def test_tree_inference_errors_propagate_as_configuration_errors() -> None:
-    problem = _problem()
-    root = _root(_ib(problem))
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(individual_strategy(problem))
     root.strategy.duplicate = root.strategy.surrogate_manager
 
     with pytest.raises(ConfigurationError) as caught:

@@ -14,7 +14,7 @@ from _algorithm_boundary import ask as algorithm_ask
 # tests/ itself on sys.path -- this makes test_operators.py importable as a
 # top-level module from any other file under tests/, the same way it is
 # from within test_operators.py.
-from test_operators import _MutationUnbatched
+from _support.operator_fixtures import UnbatchedMutation
 
 from saealib import (
     GA,
@@ -673,7 +673,7 @@ class TestMutateCandidatesInterleaveOrder:
             # that a reordering of RNG draws changes the returned array.
             return offspring + rng.random() * 1e-3
 
-        mutation = _MutationUnbatched(prob=0.5).with_post(rng_consuming_hook)
+        mutation = UnbatchedMutation(prob=0.5).with_post(rng_consuming_hook)
 
         ga = GA(
             crossover=CrossoverSBX(1.0, eta=20.0),

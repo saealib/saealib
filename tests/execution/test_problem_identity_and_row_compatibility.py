@@ -10,11 +10,17 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.branch_templates import (
+    Caller,
+    branch_template,
+    counting_branch_problem,
+    run_branch_template,
+)
 from _support.narrowing import require
-from test_branch_run_ledger import _counting_problem
-from test_branch_solve import Caller, _drive, _problem, _run, _template
-from test_driver import Strategy
-from test_genome_ga_pso_runtime import _genome_algorithm
+from _support.problems import branch_sphere_problem
+from _support.runtime_control import drive_to_finish
+from _support.strategy_builders import genome_algorithm
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
     EqualityConstraint,
@@ -108,17 +114,17 @@ def test_equal_problems_do_not_share_evaluation_counts_or_budget() -> None:
         hard_max_fe=2,
     )
     seen: list[Any] = []
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
             seen.append(strategy.solve(strategy.inner, key="child", problem=child))
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, parent, attrs={"inner": inner}, generations=1, seed=1
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert seen and seen[0].fe == 2
         assert runtime.ledger.charged_for(parent) == 1
         assert parent_counter.calls == 1
@@ -131,9 +137,11 @@ def test_a_problem_with_only_equality_runs_through_the_runtime() -> None:
     problem = _UnhashableProblem(
         _sphere, 2, 1, np.array([-1.0]), [-5.0, -5.0], [5.0, 5.0]
     )
-    runtime, _, _, _ = _run(lambda strategy, progress: None, problem, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        lambda strategy, progress: None, problem, generations=1
+    )
     with closing(runtime):
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert runtime.optimization.observation.fe == 1
 
 
@@ -256,11 +264,11 @@ class _RegionStrategy(OptimizationStrategy):
 
 
 def test_a_template_attribute_problem_is_shared_and_its_source_budget_holds() -> None:
-    base, calls = _counting_problem(hard_max_fe=3)
+    base, calls = counting_branch_problem(hard_max_fe=3)
     region = base.derive(hard_max_fe=2)
     log = _Log()
     template = Optimizer(
-        strategy=_RegionStrategy(_template(1, 1), region, log),
+        strategy=_RegionStrategy(branch_template(1, 1), region, log),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(1),
     )
@@ -271,14 +279,14 @@ def test_a_template_attribute_problem_is_shared_and_its_source_budget_holds() ->
                 strategy.solve(
                     strategy.inner,
                     key=key,
-                    problem=_problem(2),
+                    problem=branch_sphere_problem(2),
                 )
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         outer, base, attrs={"inner": template}, generations=1, seed=1
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert len(log.items) == 2
         first_region, second_region = log.items[0][0], log.items[1][0]
         assert first_region is region
@@ -299,9 +307,9 @@ def test_a_template_attribute_problem_is_shared_and_its_source_budget_holds() ->
 
 def test_a_tree_problem_with_an_uncopyable_function_is_shared_by_branches() -> None:
     func = _LockedFunc()
-    problem = _problem(2, func=func, hard_max_fe=2)
+    problem = branch_sphere_problem(2, func=func, hard_max_fe=2)
     template = Optimizer(
-        strategy=_template(1, 1).strategy,
+        strategy=branch_template(1, 1).strategy,
         initializer=RandomInitializer(1, 1),
         termination=max_gen(1),
         problem=problem,
@@ -314,11 +322,15 @@ def test_a_tree_problem_with_an_uncopyable_function_is_shared_by_branches() -> N
                 result = strategy.solve(strategy.inner, key=key)
                 seen.append((result.fe, result.finish_reason, len(result.archive)))
 
-    runtime, _, _, _ = _run(
-        action, _problem(2), attrs={"inner": template}, generations=1, seed=1
+    runtime, _, _, _ = run_branch_template(
+        action,
+        branch_sphere_problem(2),
+        attrs={"inner": template},
+        generations=1,
+        seed=1,
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert seen == [(2, "termination", 2), (2, "hard_max_fe", 0)]
         assert func.calls == 2
     finally:
@@ -329,7 +341,9 @@ def test_a_template_attribute_problem_with_an_uncopyable_function_is_shared() ->
     func = _LockedFunc()
     log = _Log()
     template = Optimizer(
-        strategy=_RegionStrategy(_template(1, 1), _problem(2, func=func), log),
+        strategy=_RegionStrategy(
+            branch_template(1, 1), branch_sphere_problem(2, func=func), log
+        ),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(1),
     )
@@ -338,14 +352,20 @@ def test_a_template_attribute_problem_with_an_uncopyable_function_is_shared() ->
     def action(strategy: Any, progress: Any) -> None:
         if progress.step == 1:
             results.append(
-                strategy.solve(strategy.inner, key="locked", problem=_problem(2))
+                strategy.solve(
+                    strategy.inner, key="locked", problem=branch_sphere_problem(2)
+                )
             )
 
-    runtime, _, _, _ = _run(
-        action, _problem(2), attrs={"inner": template}, generations=1, seed=1
+    runtime, _, _, _ = run_branch_template(
+        action,
+        branch_sphere_problem(2),
+        attrs={"inner": template},
+        generations=1,
+        seed=1,
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert len(results) == 1
         assert results[0].finish_reason == "termination"
         assert len(log.items) == 1
@@ -356,8 +376,8 @@ def test_a_template_attribute_problem_with_an_uncopyable_function_is_shared() ->
 
 def test_a_bound_method_is_the_same_function_for_a_child_problem() -> None:
     counter = _Counter()
-    outer = _problem(2, func=counter.evaluate)
-    inner = _template(1, 1)
+    outer = branch_sphere_problem(2, func=counter.evaluate)
+    inner = branch_template(1, 1)
     errors: list[ConfigurationError] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -366,15 +386,15 @@ def test_a_bound_method_is_the_same_function_for_a_child_problem() -> None:
                 strategy.solve(
                     strategy.inner,
                     key="bound",
-                    problem=_problem(2, func=counter.evaluate),
+                    problem=branch_sphere_problem(2, func=counter.evaluate),
                 )
             errors.append(info.value)
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, outer, attrs={"inner": inner}, generations=1, seed=1
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert len(errors) == 1
         assert errors[0].code == "unrelated_problem_shares_function"
         assert "strategy.inner" in str(errors[0])
@@ -388,7 +408,7 @@ def test_a_bound_method_is_the_same_function_between_islands() -> None:
 
     def island() -> Optimizer:
         return Optimizer(
-            strategy=Strategy(n=1),
+            strategy=ScriptedStrategy(n=1),
             initializer=RandomInitializer(1, 1),
             termination=max_gen(1),
             problem=Problem(
@@ -404,7 +424,7 @@ def test_a_bound_method_is_the_same_function_between_islands() -> None:
     root = Islands([island(), island()], topology="ring", migration_interval=1)
     runtime = _Runtime(
         root,
-        _problem(2, func=lambda x: np.array([0.0])),
+        branch_sphere_problem(2, func=lambda x: np.array([0.0])),
         SerialEvaluator(),
         seed=1,
     )
@@ -417,7 +437,7 @@ def test_a_bound_method_is_the_same_function_between_islands() -> None:
 def test_separately_built_problems_with_same_function_migrate_and_take_rows() -> None:
     def island() -> Optimizer:
         return Optimizer(
-            strategy=Strategy(n=1),
+            strategy=ScriptedStrategy(n=1),
             initializer=RandomInitializer(1, 1),
             termination=max_gen(1),
             problem=Problem(
@@ -433,7 +453,7 @@ def test_separately_built_problems_with_same_function_migrate_and_take_rows() ->
     root = Islands([island(), island()], topology="ring", migration_interval=1)
     runtime = _Runtime(
         root,
-        _problem(2, func=lambda x: np.array([0.0])),
+        branch_sphere_problem(2, func=lambda x: np.array([0.0])),
         SerialEvaluator(),
         seed=1,
     )
@@ -443,7 +463,7 @@ def test_separately_built_problems_with_same_function_migrate_and_take_rows() ->
 
     problem = Problem(_sphere, 2, 1, np.array([-1.0]), [-5.0, -5.0], [5.0, 5.0])
     other = problem.derive(hard_max_fe=1)
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
     added: list[int] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -454,11 +474,11 @@ def test_separately_built_problems_with_same_function_migrate_and_take_rows() ->
             strategy.take(result)
             added.append(len(trial.archive) - before)
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, problem, attrs={"inner": inner}, generations=1, seed=1
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert added == [1]
     finally:
         runtime.close()
@@ -476,7 +496,7 @@ def test_take_refuses_rows_with_different_constraint_tolerance() -> None:
     )
     other = problem.derive(hard_max_fe=1)
     other.constraints = [EqualityConstraint(lambda x: float(x[0]), tolerance=1e-1)]
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
     errors: list[ConfigurationError] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -486,11 +506,11 @@ def test_take_refuses_rows_with_different_constraint_tolerance() -> None:
                 strategy.take(result)
             errors.append(info.value)
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, problem, attrs={"inner": inner}, generations=1, seed=1
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert len(errors) == 1
         assert errors[0].code == "take_problem"
     finally:
@@ -511,7 +531,7 @@ def test_take_refuses_rows_with_different_space_representation() -> None:
         hard_max_fe=1,
     )
     inner = Optimizer(
-        strategy=DirectStrategy(n_offspring=1, algorithm=_genome_algorithm(other)),
+        strategy=DirectStrategy(n_offspring=1, algorithm=genome_algorithm(other)),
         initializer=GenomeInitializer(1, 1),
         termination=max_gen(1),
     )
@@ -525,11 +545,11 @@ def test_take_refuses_rows_with_different_space_representation() -> None:
                 strategy.take(result)
             errors.append(info.value)
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, problem, attrs={"inner": inner}, generations=1, seed=1
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert len(errors) == 1
         assert errors[0].code == "take_problem"
     finally:
@@ -550,7 +570,7 @@ def test_equal_returning_an_array_counts_as_not_equal() -> None:
         source=problem,
         hard_max_fe=1,
     )
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
     errors: list[ConfigurationError] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -560,11 +580,11 @@ def test_equal_returning_an_array_counts_as_not_equal() -> None:
                 strategy.take(result)
             errors.append(info.value)
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, problem, attrs={"inner": inner}, generations=1, seed=1
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert len(errors) == 1
         assert errors[0].code == "take_problem"
     finally:
@@ -593,7 +613,7 @@ def test_islands_with_different_violation_aggregators_migrate_raw_rows() -> None
 
     def island(explicit: Problem, aggregator: Any) -> Optimizer:
         return Optimizer(
-            strategy=Strategy(n=1),
+            strategy=ScriptedStrategy(n=1),
             initializer=RandomInitializer(1, 1),
             termination=max_gen(1),
             problem=explicit,

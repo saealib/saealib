@@ -641,48 +641,6 @@ class TestMutationGaussian:
 # ---------------------------------------------------------------------------
 
 
-class _MutationUnbatched(Mutation):
-    """Mutation dummy used by the GA fallback-loop interleaving test.
-
-    ``mutate()`` draws exactly one ``rng.random()`` value per call (gated on
-    ``prob`` like every real Mutation, though the outcome is always
-    ``p.copy()`` either way) so that RNG-consumption ordering is
-    observable to callers -- a version that drew zero values from ``rng``
-    would make any test relying on interleaving/reordering of RNG draws
-    vacuously pass regardless of correctness.
-    """
-
-    def __init__(self, prob: float = 1.0):
-        super().__init__()
-        self.prob = prob
-        self.batch_calls = 0
-
-    def mutate(
-        self,
-        p: np.ndarray,
-        mutate_range: tuple,
-        rng: np.random.Generator | None = None,
-    ) -> np.ndarray:
-        del mutate_range
-        assert rng is not None
-        # Both branches return p.copy(): the gate draw exists solely so this
-        # dummy consumes exactly one rng value per call, making RNG-ordering
-        # bugs observable to callers (see class docstring).
-        if rng.random() >= self.prob:
-            return p.copy()
-        return p.copy()
-
-    def mutate_batch(
-        self,
-        candidates_batch: np.ndarray,
-        mutate_range: tuple,
-        rng: np.random.Generator | None = None,
-    ) -> np.ndarray:
-        del mutate_range, rng
-        self.batch_calls += 1
-        return candidates_batch.copy()
-
-
 class _MutationWithoutBatch(Mutation):
     """Minimal dummy Mutation that does not implement mutate_batch."""
 

@@ -6,16 +6,17 @@ from typing import Any
 
 import numpy as np
 import pytest
-from test_driver import (
-    ColumnSource,
-    ScriptedEvaluator,
-    Strategy,
-    _make,
-    _settle,
+from _support.component_fixtures import ColumnSource
+from _support.component_fixtures import WriteRecordingComponent as _Component
+from _support.driven_runtimes import scripted_runtime
+from _support.runtime_control import (
+    MetadataAskingTransition,
+    request_transition_replacement,
+    settle_runtime,
 )
-from test_driver import (
-    Recorder as _Component,
-)
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.state_checks import mark_predicted_rows
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import Termination
 from saealib.callback import (
@@ -40,21 +41,6 @@ from saealib.feedback import (
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 
 
-class Asker(Transition):
-    """Ask for the rows it was built with and keep every outcome."""
-
-    def __init__(self, ids: Any, metadata: Any = None) -> None:
-        self.ids = np.asarray(ids, dtype=np.int64)
-        self.metadata = {} if metadata is None else dict(metadata)
-        self.outcomes: list[EvaluationOutcome] = []
-        self.observations: list[Any] = []
-
-    def apply(self, tctx: TransitionContext) -> Any:
-        self.observations.append(tctx.observation)
-        outcome = yield EvaluateRequest(self.ids, metadata=self.metadata)
-        self.outcomes.append(outcome)
-
-
 class Sequence(Transition):
     """Ask for several row sets in order and keep the outcomes."""
 
@@ -75,23 +61,6 @@ class Sequence(Transition):
             )
             outcome = yield EvaluateRequest(ids)
             self.outcomes.append(outcome)
-
-
-def _predicted(runtime: Any) -> np.ndarray:
-    """Mark every published population row as a prediction and return its ID."""
-    population = runtime.optimization.published.population
-    ids = np.asarray(
-        population.get_array("id")[: len(population)], dtype=np.int64
-    ).copy()
-    population.update_array(
-        OBJECTIVE_SOURCE_COLUMN,
-        np.full(len(population), OBJECTIVE_SOURCE_CODES[SURROGATE], dtype=np.uint8),
-    )
-    return ids
-
-
-def _replace(runtime: Any, transition: Transition) -> None:
-    runtime.request(ReplaceComponent("strategy.target", _Component(), transition))
 
 
 def _forget_archived(runtime: Any) -> None:
@@ -164,16 +133,16 @@ def _request_events(events: list[Any]) -> list[Any]:
 
 
 def test_a_synchronous_request_evaluates_the_rows_in_one_request() -> None:
-    runtime = _make(Strategy(n=6))
+    runtime = scripted_runtime(ScriptedStrategy(n=6))
     events = LiveEvents(runtime)
     runtime.callbacks.register(PostEvaluationRequestEvent, events)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
-        ids = _predicted(runtime)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        ids = mark_predicted_rows(runtime)
         _forget_archived(runtime)
         before = len(runtime.evaluator.submitted)
-        transition = Asker(ids)
-        _replace(runtime, transition)
+        transition = MetadataAskingTransition(ids)
+        request_transition_replacement(runtime, transition)
         runtime._commit_point()
         batches = runtime.evaluator.submitted[before:]
         assert batches[0].candidate_ids.tolist() == ids.tolist()
@@ -218,16 +187,16 @@ def test_an_asynchronous_request_is_split_by_the_free_capacity(
         apply_arrival(values, arrival, optimization)
 
     monkeypatch.setattr(transition_module, "_apply_arrival", recording)
-    runtime = _make(Strategy(n=6), max_pending=3)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), max_pending=3)
     events = LiveEvents(runtime)
     runtime.callbacks.register(PostEvaluationRequestEvent, events)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
-        ids = _predicted(runtime)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        ids = mark_predicted_rows(runtime)
         before = len(runtime.evaluator.submitted)
-        transition = Asker(ids, metadata={"tag": 7})
-        _replace(runtime, transition)
-        assert _settle(runtime) is StepStatus.ADVANCED
+        transition = MetadataAskingTransition(ids, metadata={"tag": 7})
+        request_transition_replacement(runtime, transition)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         batches = runtime.evaluator.submitted[before:]
         assert [len(batch.candidate_ids) for batch in batches[:2]] == [3, 3]
         assert [batch.metadata.get("tag") for batch in batches[:2]] == [7, 7]
@@ -253,13 +222,13 @@ def test_an_asynchronous_request_is_split_by_the_free_capacity(
 
 
 def test_a_row_reservation_limit_covers_every_async_request() -> None:
-    runtime = _make(Strategy(n=6), max_pending=3, max_reserved_fe=3)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), max_pending=3, max_reserved_fe=3)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
-        ids = _predicted(runtime)
-        transition = Asker(ids)
-        _replace(runtime, transition)
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        ids = mark_predicted_rows(runtime)
+        transition = MetadataAskingTransition(ids)
+        request_transition_replacement(runtime, transition)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert transition.outcomes[0].candidate_ids.tolist() == ids.tolist()
         assert runtime.ledger.holds == ()
         assert all(
@@ -270,16 +239,16 @@ def test_a_row_reservation_limit_covers_every_async_request() -> None:
 
 
 def test_a_reserved_row_limit_splits_a_request_without_a_pending_limit() -> None:
-    runtime = _make(Strategy(n=6), max_reserved_fe=2)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), max_reserved_fe=2)
     events = LiveEvents(runtime)
     runtime.callbacks.register(PostEvaluationRequestEvent, events)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
-        ids = _predicted(runtime)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        ids = mark_predicted_rows(runtime)
         before = len(runtime.evaluator.submitted)
-        transition = Asker(ids)
-        _replace(runtime, transition)
-        assert _settle(runtime) is StepStatus.ADVANCED
+        transition = MetadataAskingTransition(ids)
+        request_transition_replacement(runtime, transition)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         submitted = runtime.evaluator.submitted[before:]
         assert all(len(batch.candidate_ids) <= 2 for batch in submitted)
         batches = submitted[:3]
@@ -300,14 +269,16 @@ def test_a_reserved_row_limit_splits_a_request_without_a_pending_limit() -> None
 
 
 def test_a_split_transition_request_validates_its_estimated_cost() -> None:
-    runtime = _make(Strategy(n=6), max_reserved_fe=2)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), max_reserved_fe=2)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
-        ids = _predicted(runtime)
-        transition = Asker(ids, metadata={"estimated_cost": "invalid"})
-        _replace(runtime, transition)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        ids = mark_predicted_rows(runtime)
+        transition = MetadataAskingTransition(
+            ids, metadata={"estimated_cost": "invalid"}
+        )
+        request_transition_replacement(runtime, transition)
         with pytest.raises(ReplacementRejectedError) as raised:
-            _settle(runtime)
+            settle_runtime(runtime)
         assert isinstance(raised.value.__cause__, ValidationError)
         assert "estimated_cost" in str(raised.value.__cause__)
         assert runtime.ledger.charged == 6
@@ -317,16 +288,16 @@ def test_a_split_transition_request_validates_its_estimated_cost() -> None:
 
 
 def test_two_sequential_requests_keep_the_observation_and_use_the_outcomes() -> None:
-    runtime = _make(Strategy(n=6))
+    runtime = scripted_runtime(ScriptedStrategy(n=6))
     events = LiveEvents(runtime)
     runtime.callbacks.register(PostEvaluationRequestEvent, events)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
-        ids = _predicted(runtime)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        ids = mark_predicted_rows(runtime)
         published = runtime.optimization.observation
         transition = Derived(ids)
-        _replace(runtime, transition)
-        assert _settle(runtime) is StepStatus.ADVANCED
+        request_transition_replacement(runtime, transition)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert transition.outcomes[0].candidate_ids.tolist() == ids[:3].tolist()
         assert transition.outcomes[1].candidate_ids.tolist() == ids[3:].tolist()
         assert transition.outcomes[2].candidate_ids.tolist() == []
@@ -379,16 +350,16 @@ class Reversing(ScriptedEvaluator):
 
 def test_request_events_follow_the_issue_order_not_the_completion_order() -> None:
     evaluator = Reversing()
-    runtime = _make(Strategy(n=6), evaluator, max_pending=3)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), evaluator, max_pending=3)
     events = LiveEvents(runtime)
     runtime.callbacks.register(PostEvaluationRequestEvent, events)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
-        ids = _predicted(runtime)
-        transition = Asker(ids)
-        _replace(runtime, transition)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        ids = mark_predicted_rows(runtime)
+        transition = MetadataAskingTransition(ids)
+        request_transition_replacement(runtime, transition)
         evaluator.armed = True
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         reported = events.events
         assert len(evaluator.finished) == 2
         assert evaluator.finished == sorted(evaluator.finished, reverse=True)
@@ -404,17 +375,17 @@ def test_request_events_follow_the_issue_order_not_the_completion_order() -> Non
 
 
 def test_repeating_the_replacement_evaluates_no_row_twice() -> None:
-    runtime = _make(Strategy(n=6))
+    runtime = scripted_runtime(ScriptedStrategy(n=6))
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
-        ids = _predicted(runtime)
-        first = Asker(ids)
-        _replace(runtime, first)
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        ids = mark_predicted_rows(runtime)
+        first = MetadataAskingTransition(ids)
+        request_transition_replacement(runtime, first)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         fe = runtime.optimization.observation.fe
-        second = Asker(ids)
-        _replace(runtime, second)
-        assert _settle(runtime) is StepStatus.ADVANCED
+        second = MetadataAskingTransition(ids)
+        request_transition_replacement(runtime, second)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert runtime.optimization.observation.fe == fe + 6
         assert second.outcomes[0].candidate_ids.tolist() == []
         assert second.outcomes[0].refused is False
@@ -423,14 +394,14 @@ def test_repeating_the_replacement_evaluates_no_row_twice() -> None:
 
 
 def test_a_request_over_budget_is_refused_and_the_plan_finishes() -> None:
-    runtime = _make(Strategy(n=6), hard_max_fe=10)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), hard_max_fe=10)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
-        ids = _predicted(runtime)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        ids = mark_predicted_rows(runtime)
         before = len(runtime.evaluator.submitted)
         transition = Sequence(ids, ids[:2])
-        _replace(runtime, transition)
-        assert _settle(runtime) is StepStatus.FINISHED
+        request_transition_replacement(runtime, transition)
+        assert settle_runtime(runtime) is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "hard_max_fe"
         assert transition.outcomes[0].refused is True
         assert transition.outcomes[0].candidate_ids.tolist() == []
@@ -444,12 +415,12 @@ def test_a_request_over_budget_is_refused_and_the_plan_finishes() -> None:
 
 
 def test_transition_evaluations_ending_the_budget_finish_the_run() -> None:
-    runtime = _make(Strategy(n=6), hard_max_fe=8)
+    runtime = scripted_runtime(ScriptedStrategy(n=6), hard_max_fe=8)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
-        ids = _predicted(runtime)
-        transition = Asker(ids[:2])
-        _replace(runtime, transition)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        ids = mark_predicted_rows(runtime)
+        transition = MetadataAskingTransition(ids[:2])
+        request_transition_replacement(runtime, transition)
         assert runtime.step() is StepStatus.FINISHED
         assert runtime.optimization.observation.finish_reason == "hard_max_fe"
         assert runtime.optimization.step_index == 1
@@ -460,14 +431,16 @@ def test_transition_evaluations_ending_the_budget_finish_the_run() -> None:
 
 
 def test_a_termination_on_the_evaluation_count_sees_the_new_observation() -> None:
-    runtime = _make(Strategy(n=6), termination=Termination(lambda state: state.fe >= 8))
+    runtime = scripted_runtime(
+        ScriptedStrategy(n=6), termination=Termination(lambda state: state.fe >= 8)
+    )
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert runtime.optimization.observation.fe == 6
-        ids = _predicted(runtime)
+        ids = mark_predicted_rows(runtime)
         before = len(runtime.evaluator.submitted)
-        transition = Asker(ids[:2])
-        _replace(runtime, transition)
+        transition = MetadataAskingTransition(ids[:2])
+        request_transition_replacement(runtime, transition)
         assert runtime.step() is StepStatus.FINISHED
         assert runtime.optimization.observation.finish_reason == "termination"
         assert runtime.optimization.step_index == 1
@@ -479,11 +452,11 @@ def test_a_termination_on_the_evaluation_count_sees_the_new_observation() -> Non
 
 
 def test_the_commit_point_at_step_zero_evaluates_nothing() -> None:
-    runtime = _make(Strategy(n=2))
-    transition = Asker(np.empty(0, dtype=np.int64))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
+    transition = MetadataAskingTransition(np.empty(0, dtype=np.int64))
     try:
-        _replace(runtime, transition)
-        assert _settle(runtime) is StepStatus.ADVANCED
+        request_transition_replacement(runtime, transition)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert transition.outcomes[0].candidate_ids.tolist() == []
         assert runtime.ledger.charged == 2
     finally:
@@ -491,10 +464,10 @@ def test_the_commit_point_at_step_zero_evaluates_nothing() -> None:
 
 
 def test_a_candidate_absent_from_the_step_zero_population_is_rejected() -> None:
-    runtime = _make(Strategy(n=2), on_rejection="stop")
-    transition = Asker(np.asarray([999], dtype=np.int64))
+    runtime = scripted_runtime(ScriptedStrategy(n=2), on_rejection="stop")
+    transition = MetadataAskingTransition(np.asarray([999], dtype=np.int64))
     try:
-        _replace(runtime, transition)
+        request_transition_replacement(runtime, transition)
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is False
@@ -524,19 +497,19 @@ def test_a_value_only_commit_point_keeps_the_evaluation_count_of_the_publication
     None
 ):
     columns = DynamicColumns()
-    strategy = Strategy(target=columns)
-    runtime = _make(strategy)
+    strategy = ScriptedStrategy(target=columns)
+    runtime = scripted_runtime(strategy)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         strategy.fail_apply_on[2] = RuntimeError("the trial failed after charging")
         with pytest.raises(RuntimeError):
-            _settle(runtime)
+            settle_runtime(runtime)
         assert runtime.ledger.charged > runtime.optimization.observation.fe
         published_fe = runtime.optimization.observation.fe
         runtime.request(SetParameter(runtime.tree.position_of(columns), "active", True))
         strategy.fail_on_call[3] = RuntimeError("stop after the value-only commit")
         with pytest.raises(RuntimeError):
-            _settle(runtime)
+            settle_runtime(runtime)
         assert "probe_score" in runtime.optimization.published.population.schema
         assert runtime.optimization.observation.fe == published_fe
         assert runtime.ledger.charged > published_fe
@@ -545,10 +518,10 @@ def test_a_value_only_commit_point_keeps_the_evaluation_count_of_the_publication
 
 
 def test_a_commit_point_reports_its_requests_before_the_configuration() -> None:
-    runtime = _make(Strategy(n=6))
+    runtime = scripted_runtime(ScriptedStrategy(n=6))
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
-        ids = _predicted(runtime)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        ids = mark_predicted_rows(runtime)
         seen: list[Any] = []
         runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
         runtime.callbacks.register(ConfigurationCommittedEvent, seen.append)

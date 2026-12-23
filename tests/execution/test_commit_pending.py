@@ -6,9 +6,15 @@ from typing import Any
 
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.component_fixtures import (
+    ChildContainerComponent,
+    DerivedParameterComponent,
+    NamedChildComponent,
+)
+from _support.driven_runtimes import ScriptedOptimizer, commit_runtime
 from _support.narrowing import root_strategy
-from test_commit import Node, ScriptedOptimizer, Tuned, _make, _problem
-from test_commit_structure import Box, Leaf
+from _support.problems import five_bounded_sphere_problem
+from _support.strategy_nodes import ScaledStrategy
 
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.component import Component
@@ -35,14 +41,14 @@ class Slotted(Component):
     __slots__ = ("hidden",)
 
     def __init__(self) -> None:
-        self.hidden = Leaf("hidden")
+        self.hidden = NamedChildComponent("hidden")
 
 
 class Propertied(Component):
     """Serve a child through a property, which is not a place."""
 
     def __init__(self) -> None:
-        self._hidden = Leaf("hidden")
+        self._hidden = NamedChildComponent("hidden")
 
     @property
     def hidden(self) -> Any:
@@ -65,7 +71,7 @@ class Described(Component):
     x = DeleteOnly()
 
     def __init__(self) -> None:
-        self.__dict__["x"] = Leaf("stored")
+        self.__dict__["x"] = NamedChildComponent("stored")
 
 
 class ClassOnly(Component):
@@ -116,14 +122,19 @@ class BadDict(Component):
     """Hold a component under a key the place rule cannot accept."""
 
     def __init__(self) -> None:
-        self.parts = {"x": Leaf("x"), BadKey(): 1}
+        self.parts = {"x": NamedChildComponent("x"), BadKey(): 1}
 
 
 def test_a_root_replacement_is_refused_and_a_root_value_is_accepted() -> None:
-    runtime = _runtime_configured(Root(Node()), _problem(), SerialEvaluator(), seed=11)
+    runtime = _runtime_configured(
+        Root(ScaledStrategy()),
+        five_bounded_sphere_problem(),
+        SerialEvaluator(),
+        seed=11,
+    )
     try:
         with pytest.raises(ConfigurationError) as raised:
-            runtime.request(ReplaceComponent(Position.root(), Node()))
+            runtime.request(ReplaceComponent(Position.root(), ScaledStrategy()))
         assert raised.value.code == "component_placement_changed"
         runtime.request(SetParameter(Position.root(), "tag", 2))
         assert runtime.step() is StepStatus.ADVANCED
@@ -134,61 +145,61 @@ def test_a_root_replacement_is_refused_and_a_root_value_is_accepted() -> None:
 
 
 def test_a_slot_is_not_a_place() -> None:
-    runtime = _make(first=Slotted())
-    target = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=Slotted())
+    target = root_strategy(runtime, ScaledStrategy).first
     try:
         with pytest.raises(ConfigurationError) as raised:
-            target.pending.hidden = Leaf("new")
+            target.pending.hidden = NamedChildComponent("new")
         assert raised.value.code == "component_placement_changed"
     finally:
         runtime.close()
 
 
 def test_a_property_is_not_a_place() -> None:
-    runtime = _make(first=Propertied())
-    target = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=Propertied())
+    target = root_strategy(runtime, ScaledStrategy).first
     try:
         with pytest.raises(ConfigurationError):
-            target.pending.hidden = Leaf("new")
+            target.pending.hidden = NamedChildComponent("new")
     finally:
         runtime.close()
 
 
 def test_a_delete_only_descriptor_hides_its_instance_entry() -> None:
-    runtime = _make(first=Described())
-    target = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=Described())
+    target = root_strategy(runtime, ScaledStrategy).first
     try:
         with pytest.raises(ConfigurationError):
-            target.pending.x = Leaf("new")
+            target.pending.x = NamedChildComponent("new")
     finally:
         runtime.close()
 
 
 def test_a_class_only_attribute_is_not_a_place() -> None:
-    runtime = _make(first=ClassOnly())
-    target = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=ClassOnly())
+    target = root_strategy(runtime, ScaledStrategy).first
     try:
         with pytest.raises(ConfigurationError):
-            target.pending.spare = Leaf("new")
+            target.pending.spare = NamedChildComponent("new")
     finally:
         runtime.close()
 
 
 def test_an_empty_attribute_and_a_component_less_container_are_not_places() -> None:
-    runtime = _make(first=Empty())
-    target = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=Empty())
+    target = root_strategy(runtime, ScaledStrategy).first
     try:
         with pytest.raises(ConfigurationError):
-            target.pending.nothing = Leaf("new")
+            target.pending.nothing = NamedChildComponent("new")
         with pytest.raises(ConfigurationError):
-            target.pending.plain = (Leaf("new"),)
+            target.pending.plain = (NamedChildComponent("new"),)
     finally:
         runtime.close()
 
 
 def test_a_metaclass_equality_with_list_does_not_make_a_container() -> None:
-    runtime = _make(first=Box())
-    target = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=ChildContainerComponent())
+    target = root_strategy(runtime, ScaledStrategy).first
     try:
         with pytest.raises(ConfigurationError):
             target.pending.parts = Fake()
@@ -197,23 +208,27 @@ def test_a_metaclass_equality_with_list_does_not_make_a_container() -> None:
 
 
 def test_a_declared_name_cannot_be_replaced_but_can_be_changed_by_a_request() -> None:
-    runtime = _make(first=Tuned())
+    runtime = commit_runtime(first=DerivedParameterComponent())
     try:
         with pytest.raises(ConfigurationError):
-            runtime.request(ReplaceComponent("strategy.first.scale", Leaf("x")))
+            runtime.request(
+                ReplaceComponent("strategy.first.scale", NamedChildComponent("x"))
+            )
         with pytest.raises(ConfigurationError) as raised:
-            runtime.request(SetParameter("strategy.first", "scale", Leaf("x")))
+            runtime.request(
+                SetParameter("strategy.first", "scale", NamedChildComponent("x"))
+            )
         assert raised.value.code == "parameter_change_structural"
         runtime.request(SetParameter("strategy.first", "scale", 3.0))
         assert runtime.step() is StepStatus.ADVANCED
-        assert root_strategy(runtime, Node).first.scale == 3.0
+        assert root_strategy(runtime, ScaledStrategy).first.scale == 3.0
     finally:
         runtime.close()
 
 
 def test_an_unbound_target_is_refused_at_the_request() -> None:
-    runtime = _make()
-    target = root_strategy(runtime, Node).first
+    runtime = commit_runtime()
+    target = root_strategy(runtime, ScaledStrategy).first
     try:
         assert runtime.step() is StepStatus.ADVANCED
         runtime.store.unbind(target)
@@ -225,7 +240,7 @@ def test_an_unbound_target_is_refused_at_the_request() -> None:
 
 
 def test_a_dict_with_another_key_type_is_not_a_place_and_calls_no_comparison() -> None:
-    runtime = _make(first=BadDict())
+    runtime = commit_runtime(first=BadDict())
     BadKey.calls = 0
     try:
         with pytest.raises(ConfigurationError):
@@ -248,7 +263,7 @@ def test_a_pending_write_from_a_handler_is_refused_by_the_commit_point() -> None
             self.level = level
             holder[0].request(SetParameter("strategy.second", "scale", 4.0))
 
-    runtime = _make(first=Relay())
+    runtime = commit_runtime(first=Relay())
     holder.append(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "level", 4))
@@ -285,10 +300,12 @@ def test_a_request_from_a_declaration_is_refused_by_the_commit_point() -> None:
                 holder[0].request(SetParameter("strategy.second", "scale", 4.0))
             return []
 
-    runtime = _make(first=Requester(), on_rejection="stop")
+    runtime = commit_runtime(first=Requester(), on_rejection="stop")
     holder.append(runtime)
     try:
-        runtime.request(ReplaceComponent("strategy.second", Tuned()))
+        runtime.request(
+            ReplaceComponent("strategy.second", DerivedParameterComponent())
+        )
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is True
@@ -310,15 +327,17 @@ def test_a_request_from_a_root_getter_is_refused_by_the_commit_point() -> None:
             return "complete_batch"
 
     runtime = _runtime_configured(
-        ReadingRoot(strategy=Node()),
-        _problem(),
+        ReadingRoot(strategy=ScaledStrategy()),
+        five_bounded_sphere_problem(),
         SerialEvaluator(),
         seed=11,
         on_rejection="stop",
     )
     holder.append(runtime)
     try:
-        runtime.request(ReplaceComponent("strategy.second", Tuned()))
+        runtime.request(
+            ReplaceComponent("strategy.second", DerivedParameterComponent())
+        )
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is True
@@ -330,8 +349,8 @@ def test_a_request_from_a_root_getter_is_refused_by_the_commit_point() -> None:
 
 
 def test_an_event_handler_may_hold_a_change_for_the_next_commit_point() -> None:
-    runtime = _make()
-    target = root_strategy(runtime, Node).first
+    runtime = commit_runtime()
+    target = root_strategy(runtime, ScaledStrategy).first
     seen: list[Any] = []
 
     def handler(event: ConfigurationCommittedEvent) -> None:
@@ -341,23 +360,25 @@ def test_an_event_handler_may_hold_a_change_for_the_next_commit_point() -> None:
 
     runtime.callbacks.register(ConfigurationCommittedEvent, handler)
     try:
-        runtime.request(ReplaceComponent("strategy.second", Tuned()))
+        runtime.request(
+            ReplaceComponent("strategy.second", DerivedParameterComponent())
+        )
         assert runtime.step() is StepStatus.ADVANCED
         assert seen
         assert target.scale == 1.0
         assert len(runtime._records.take()) == 2
         assert runtime.step() is StepStatus.ADVANCED
         assert target.scale == 4.0
-        assert root_strategy(runtime, Node).second.scale == 5.0
+        assert root_strategy(runtime, ScaledStrategy).second.scale == 5.0
     finally:
         runtime.close()
 
 
 def test_a_non_conforming_dict_from_a_whole_record_is_undone() -> None:
-    runtime = _make(first=Box(), on_rejection="stop")
-    box = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=ChildContainerComponent(), on_rejection="stop")
+    box = root_strategy(runtime, ScaledStrategy).first
     original = box.parts
-    candidate = {"kept": Leaf("kept"), BadKey(): 1}
+    candidate = {"kept": NamedChildComponent("kept"), BadKey(): 1}
     BadKey.calls = 0
     try:
         runtime.request(ReplaceComponent("strategy.first.parts", candidate))
@@ -374,9 +395,9 @@ def test_a_non_conforming_dict_from_a_whole_record_is_undone() -> None:
 def test_a_candidate_cycle_without_a_component_is_accepted() -> None:
     cycle: list[Any] = []
     cycle.append(cycle)
-    candidate = [Leaf("incoming"), cycle]
-    runtime = _make(first=Box())
-    box = root_strategy(runtime, Node).first
+    candidate = [NamedChildComponent("incoming"), cycle]
+    runtime = commit_runtime(first=ChildContainerComponent())
+    box = root_strategy(runtime, ScaledStrategy).first
     try:
         runtime.request(ReplaceComponent("strategy.first.parts", candidate))
         assert runtime.step() is StepStatus.ADVANCED
@@ -392,8 +413,11 @@ def test_a_candidate_holding_a_component_in_an_unsupported_container_is_refused(
     class ListSubclass(list):
         pass
 
-    for value in ([ListSubclass([Leaf("inner")])], {Leaf("key"): None}):
-        runtime = _make(first=Box())
+    for value in (
+        [ListSubclass([NamedChildComponent("inner")])],
+        {NamedChildComponent("key"): None},
+    ):
+        runtime = commit_runtime(first=ChildContainerComponent())
         try:
             with pytest.raises(ConfigurationError):
                 runtime.request(ReplaceComponent("strategy.first.parts", value))
@@ -403,9 +427,9 @@ def test_a_candidate_holding_a_component_in_an_unsupported_container_is_refused(
 
 
 def test_a_nested_builtin_container_candidate_is_applied() -> None:
-    value = [[Leaf("inner")]]
-    runtime = _make(first=Box())
-    box = root_strategy(runtime, Node).first
+    value = [[NamedChildComponent("inner")]]
+    runtime = commit_runtime(first=ChildContainerComponent())
+    box = root_strategy(runtime, ScaledStrategy).first
     try:
         runtime.request(ReplaceComponent("strategy.first.parts", value))
         assert runtime.step() is StepStatus.ADVANCED
@@ -418,11 +442,11 @@ def test_a_nested_builtin_container_candidate_is_applied() -> None:
 def test_a_candidate_holding_a_component_in_a_wrapper_is_accepted() -> None:
     class Wrapper:
         def __init__(self) -> None:
-            self.child = Leaf("wrapped")
+            self.child = NamedChildComponent("wrapped")
 
-    wrapper, leaf = Wrapper(), Leaf("placed")
-    runtime = _make(first=Box())
-    box = root_strategy(runtime, Node).first
+    wrapper, leaf = Wrapper(), NamedChildComponent("placed")
+    runtime = commit_runtime(first=ChildContainerComponent())
+    box = root_strategy(runtime, ScaledStrategy).first
     try:
         runtime.request(ReplaceComponent("strategy.first.parts", [wrapper, leaf]))
         assert runtime.step() is StepStatus.ADVANCED

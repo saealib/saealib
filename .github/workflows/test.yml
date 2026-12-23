@@ -27,7 +27,12 @@ jobs:
       - name: Install dependencies
         run: uv sync --all-extras --dev
       - name: Run tests
-        run: uv run pytest tests/ --cov=saealib --cov-report=xml
+        run: |
+          if [ "${{ matrix.python-version }}" = "3.12" ]; then
+            uv run pytest tests/ -n 4 --cov=saealib --cov-report=xml
+          else
+            uv run pytest tests/ -n 4
+          fi
       - name: Upload coverage to Codecov
         if: matrix.python-version == '3.12'
         uses: codecov/codecov-action@v5
@@ -53,10 +58,13 @@ jobs:
         run: uv sync --all-extras --dev
       - name: Run examples
         run: |
-          set -e
-          for file in examples/*.py; do
-            case "$file" in
-              examples/_support.py|examples/__init__.py) continue ;;
-            esac
-            uv run python "$file"
-          done
+          set -euo pipefail
+          find examples -maxdepth 1 -name '*.py' ! -name '_support.py' ! -name '__init__.py' -print0 |
+            xargs -0 -n 1 -P 4 bash -c '
+              file="$1"
+              printf "[%s] start\n" "$file"
+              uv run python "$file" 2>&1 | sed -u "s|^|[$file] |"
+              code=${PIPESTATUS[0]}
+              printf "[%s] exit %d\n" "$file" "$code"
+              exit "$code"
+            ' _

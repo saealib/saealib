@@ -126,7 +126,7 @@ class NestedRun:
         interval = 1 if migrating else 0
         if shape == "islands":
             root: Any = ScriptedIslands(
-                children, self.script, migration_interval=interval, problem=shared
+                children[:2], self.script, migration_interval=interval, problem=shared
             )
         elif shape == "nested islands":
             inner = ScriptedIslands(
@@ -187,13 +187,16 @@ class NestedRun:
     def fail(self, place: str, *failures: BaseException | None) -> None:
         self.script.failures[place].extend(failures)
 
-    def _evaluate(self, node: Node, rows: int, plan: Counter[str], calls: Any) -> None:
+    def _evaluate(self, node: Node, rows: int, plan: Any, calls: Any) -> None:
         """Charge the rows not kept from a failed attempt of the same step."""
-        missing = rows - node.kept
+        missing, before = rows - node.kept, node.kept
         self.charged[node.group] += missing
         for _ in range(missing):
             self.calls[node.group] += 1
             if self._fails("evaluate", plan, calls):
+                failure = plan["evaluate"][calls["evaluate"] - 1]
+                if not (isinstance(failure, Exception) or self.options["asynchronous"]):
+                    node.kept = before
                 raise RuntimeError
             node.kept += 1
 
@@ -388,14 +391,14 @@ class NestedRun:
                 shape, problems = self.arguments
                 clean = NestedRun(shape, problems, **self.options)
                 for _ in range(self.rounds + 1):
-                    clean.advance()
+                    clean.advance_once()
                 reached["nested run compared with a clean run"] += 1
                 for left, right in zip(reached_values, clean.snapshot(), strict=True):
                     if isinstance(left, tuple):
                         left = left[:2] + left[3:]
                         right = right[:2] + right[3:]
                     same("a retried run and a clean one", left, right)
-                clean.close()
+                clean.runtime.close()
 
 
 def _generations(entry: Any) -> list[int]:

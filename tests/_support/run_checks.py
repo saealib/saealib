@@ -325,6 +325,8 @@ class CheckedRun(RunModel):
         ]
         if self.short or not self.journal:
             return "the model does not follow the run to its end"
+        if self.stopped:
+            return "a transition stopped the run"
         if self.lost_rows:
             return "a failed row was dropped"
         if self.recharged and self.budget is not None:

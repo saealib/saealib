@@ -2,10 +2,19 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from _support.hypothesis_profiles import profile_settings
 from _support.run_checks import CheckedRun
-from _support.run_components import InjectedError, MissingValueError
+from _support.run_components import (
+    AppendingStrategy,
+    InjectedError,
+    MissingValueError,
+    Script,
+    scripted_optimizer,
+    scripted_problem,
+)
 from _support.run_machine import SCALES, RunMachine
 from _support.run_model import Change, Rule, reached
 from hypothesis import strategies as st
@@ -15,6 +24,9 @@ from hypothesis.stateful import (
     rule,
     run_state_machine_as_test,
 )
+
+from saealib import ConfigurationError
+from saealib.exceptions import TrialRollbackError
 
 
 class RunFailureMachine(RunMachine):
@@ -100,3 +112,49 @@ class RunFailureMachine(RunMachine):
 @pytest.mark.stateful
 def test_a_failed_operation_keeps_the_published_state_and_can_be_retried() -> None:
     run_state_machine_as_test(RunFailureMachine, settings=profile_settings())
+
+
+class ResistingStrategy(AppendingStrategy):
+    """Raise the next error of ``errors`` when a rollback resets ``level``."""
+
+    def __init__(self, script: Script, errors: list[BaseException]) -> None:
+        super().__init__(script)
+        self.errors, self._level = errors, 0
+
+    @property
+    def level(self) -> int:
+        return self._level
+
+    @level.setter
+    def level(self, value: int) -> None:
+        if value == 0 and self.errors:
+            raise self.errors.pop(0)
+        self._level = value
+
+    def propose(self, population, archive, *, progress, limit, comparator=None):
+        self.level = 1
+        return super().propose(
+            population, archive, progress=progress, limit=limit, comparator=comparator
+        )
+
+
+def test_an_interrupted_rollback_stops_the_run_and_keeps_the_published_state() -> None:
+    script, errors = Script(), []
+    strategy = ResistingStrategy(script, errors)
+    optimizer = scripted_optimizer(script, scripted_problem(script), strategy=strategy)
+    runtime = optimizer.create_runtime(seed=1)
+    runtime.step()
+    published = runtime.optimizer.observation
+    held: Any = runtime.optimizer.strategy
+    interrupts = [KeyboardInterrupt("first"), KeyboardInterrupt("second")]
+    held.errors.extend(interrupts)
+    script.failures["apply"].append(InjectedError("apply"))
+    for _ in range(2):
+        with pytest.raises(TrialRollbackError) as caught:
+            runtime.step()
+        assert caught.value.__cause__ is interrupts[0]
+        assert runtime.optimizer.observation is published
+    runtime.close()
+    with pytest.raises(ConfigurationError) as closed:
+        runtime.step()
+    assert closed.value.code == "runtime_closed"

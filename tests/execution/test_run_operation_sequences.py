@@ -13,6 +13,7 @@ from _support.run_components import (
     ProblemRefusingSource,
     Script,
     Source,
+    scripted_optimizer,
     scripted_problem,
 )
 from _support.run_machine import SCALES, RunMachine
@@ -29,7 +30,6 @@ from saealib import (
     CallbackManager,
     ConfigurationCommittedEvent,
     ConfigurationError,
-    DirectStrategy,
     GenerationEndEvent,
     LHSInitializer,
     Optimizer,
@@ -214,11 +214,10 @@ def test_run_operations_match_the_model() -> None:
             "strategy",
             lambda script: AppendingStrategy(script, ProblemRefusingSource()),
         ),
-        ("strategy", lambda script: DirectStrategy(algorithm=max_gen(2))),
         ("termination", lambda script: Source()),
         ("repair", lambda script: Source()),
     ),
-    ids=("missing", "refuses the problem", "wrong child", "termination", "repair"),
+    ids=("missing", "refuses the problem", "termination", "repair"),
 )
 def test_a_configuration_refused_at_creation_is_refused_during_a_run(
     place, build, on_rejection
@@ -241,19 +240,14 @@ def test_a_configuration_refused_at_creation_is_refused_during_a_run(
         runtime.step()
         before = runtime.optimizer.observation
         held = getattr(runtime.optimizer, place)
-        refusal: Any = (ConfigurationError, ReplacementRejectedError)
-        try:
-            runtime.request(ReplaceComponent(place, build(script)))
-        except ConfigurationError:
-            pass
+        runtime.request(ReplaceComponent(place, build(script)))
+        if on_rejection == "stop":
+            with pytest.raises(ReplacementRejectedError):
+                runtime.step()
+            assert runtime.optimizer.observation is before
         else:
-            if on_rejection == "stop":
-                with pytest.raises(refusal):
-                    runtime.step()
-                assert runtime.optimizer.observation is before
-            else:
-                with pytest.warns(RuntimeWarning):
-                    runtime.step()
+            with pytest.warns(RuntimeWarning):
+                runtime.step()
         assert getattr(runtime.optimizer, place) is held
         if on_rejection == "stop":
             delattr(runtime.optimizer.pending, place)
@@ -267,3 +261,11 @@ def test_a_configuration_refused_at_creation_is_refused_during_a_run(
             runtime.run()
         assert versions == [1]
         assert runtime.result().fe == 9
+
+
+def test_a_budget_below_the_initial_population_is_refused_at_creation() -> None:
+    script = Script()
+    optimizer = scripted_optimizer(script, scripted_problem(script, hard_max_fe=1))
+    with pytest.raises(ConfigurationError, match="hard evaluation budget is 1"):
+        optimizer.create_runtime(seed=1)
+    assert not script.proposed

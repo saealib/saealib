@@ -67,9 +67,7 @@ class NestedRunMachine(RuleBasedStateMachine):
         interrupted=st.booleans(),
     )
     def fail(self, place: str, passed: int, times: int, interrupted: bool) -> None:
-        kind = (
-            KeyboardInterrupt if interrupted and place != "evaluate" else InjectedError
-        )
+        kind = KeyboardInterrupt if interrupted else InjectedError
         if place == "evaluate" and self.run.splits_requests_of_copies:
             reached["excluded: a failed asynchronous evaluation of a copy"] += 1
             return
@@ -183,7 +181,8 @@ def test_a_run_of_no_islands_finishes_without_evaluating() -> None:
     script = Script()
     with Islands([], problem=scripted_problem(script)).create_runtime(seed=1) as run:
         state = run.run()
-        assert state.finish_reason is not None and state.fe == 0
+        assert state.finish_reason is not None
+        assert (state.step, state.fe) == (0, 0)
 
 
 @pytest.mark.xfail(

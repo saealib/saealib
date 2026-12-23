@@ -22,6 +22,7 @@ from _support.strategy_nodes import FixedStrategy
 from pymoo.algorithms.soo.nonconvex.ga import GA
 
 from saealib import (
+    GenerationEndEvent,
     GenomeGA,
     InequalityConstraint,
     OrderCrossover,
@@ -168,6 +169,31 @@ def test_initial_populations_precede_generations_in_island_order() -> None:
     finally:
         runtime.close()
     assert events == ["init:a", "init:b", "step:a:1", "step:b:1", "step:b:2"]
+
+
+def test_generation_events_of_islands_precede_the_event_of_their_parent() -> None:
+    base = islands_sphere_problem()
+
+    def island() -> Optimizer:
+        return island_optimizer(base.derive(), [[1.0, 0.0]], draw=[1.0, 1.0])
+
+    root = Islands([island(), Islands([island()])], migration_interval=0)
+    runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
+    received: list[str] = []
+
+    def record(event: Any) -> None:
+        received.append(str(event.ctx.position))
+
+    runtime.callbacks.register(GenerationEndEvent, record)
+    try:
+        runtime.step()
+        runtime.step()
+    finally:
+        runtime.close()
+    inner, leaf = "islands[1]", "islands[1].islands[0]"
+    assert sorted(received) == ["", "islands[0]", inner, leaf]
+    assert received.index(leaf) < received.index(inner)
+    assert received[-1] == ""
 
 
 @pytest.mark.parametrize(

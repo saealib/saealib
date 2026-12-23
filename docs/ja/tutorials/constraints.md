@@ -102,6 +102,7 @@ feasible = np.array(
 print(f"feasible: {feasible.sum()} / {len(feasible)}")
 ```
 
+`result.feasible`は、`result.x`/`result.f`の解がすべての制約を満たすかを示します。`False`のとき、これらは評価済みの解のうち`cv`が最小の解です。
 同じ判定が`result.x`/`result.f`、履歴の`best_f`と`feasible_ratio`、学習データのラベル、Paretoアーカイブを駆動します。
 そのため、`cv`の集約方法や探索中のε緩和には左右されません。
 `GenerationBasedStrategy`で`gen_ctrl > 0`の場合、アルゴリズムの`tell()`の実装によっては、最終個体群にプレースホルダー`g=0`を持つ予測行が含まれることがあります。たとえばGAでは予測行を保持できます。

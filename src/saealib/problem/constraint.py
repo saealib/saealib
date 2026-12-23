@@ -270,8 +270,8 @@ class ViolationAggregator(Component):
     """Aggregate per-constraint violations into one value per row.
 
     The default aggregates by summing every constraint's violation.  Subclass
-    it and override :meth:`aggregate`, or pass a plain function that receives
-    the same violation matrix, to :class:`~saealib.Optimizer`.
+    it and override :meth:`aggregate`, or pass a plain function
+    ``f(violations, x, g)`` to :class:`~saealib.Optimizer`.
     """
 
     def aggregate(

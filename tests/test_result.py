@@ -310,6 +310,43 @@ def test_equality_tolerance_decides_feasibility_for_the_default_criterion():
     assert _result_from_observation(state).f[0] == 1
 
 
+@pytest.mark.parametrize("direction", [[-1], [-1, -1]])
+@pytest.mark.parametrize(
+    ("g", "feasible"),
+    [([1e-3, 2e-3], False), ([5e-5, 1e-3], True), ([1e-3, 5e-5], True)],
+)
+def test_feasible_tells_whether_the_returned_solutions_satisfy_the_constraints(
+    direction, g, feasible
+):
+    from saealib import EqualityConstraint
+
+    f = np.array([[1, 4], [2, 3]])[:, : len(direction)]
+    state = _state(
+        f,
+        [0.0, 0.0],
+        direction,
+        g=np.array(g)[:, None],
+        constraints=[EqualityConstraint(lambda x: 0.0, tolerance=1e-4)],
+    )
+    result = _result_from_observation(state)
+    assert result.feasible is feasible
+    assert result.x is not None
+
+
+def test_result_of_an_unconstrained_problem_is_feasible():
+    result = minimize(
+        lambda x: float(x[0]), dim=1, lb=[0], ub=[1], max_fe=8, verbose=False
+    )
+    assert result.feasible is True
+
+
+def test_feasible_stays_fixed_while_the_run_finds_a_feasible_solution():
+    state = _state([[1]], [0.5], [-1])
+    result = _result_from_observation(state)
+    state.archive._arrays["cv"][0] = 0.0
+    assert result.feasible is False
+
+
 def test_empty_archive_raises_validation_error():
     with pytest.raises(ValidationError):
         _result_from_observation(_state([], [], [-1]))

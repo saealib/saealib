@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -68,6 +68,11 @@ class Result:
         Best objective values under the default criterion. Shape ``(n_obj,)``
         for single-objective, ``(n_pareto, n_obj)`` for multi-objective. Use
         :meth:`best` or :meth:`front` to select a different criterion.
+    feasible : bool
+        Whether the solutions in ``x``/``f`` satisfy every constraint within
+        its own tolerance. ``True`` for a problem without constraints. When
+        ``False``, no evaluated solution is feasible and ``x``/``f`` hold the
+        solutions with the minimum ``cv``.
     fe : int
         Rows charged to the optimization's problem at the publication the
         result was built from, including the rows of step 0; equal to
@@ -95,6 +100,7 @@ class Result:
     gen: int
     ctx: OptimizationState
     history: History | None = None
+    feasible: bool = field(init=False, default=False)
 
     def _with_default_view(self) -> Result:
         """Set ``x``/``f`` to the default-criterion view and return the result."""
@@ -109,6 +115,7 @@ class Result:
             self.x, self.f = self.best()
         else:
             self.x, self.f = self.front()
+        self.feasible = bool(self._feasible_archive_rows().any())
         return self
 
     def best(
@@ -257,12 +264,14 @@ class Result:
         archive = self.ctx.archive
         return archive.extract(np.arange(len(archive), dtype=np.intp))
 
-    def _selection_pool(self) -> np.ndarray:
-        _, cv = self._archive_values()
+    def _feasible_archive_rows(self) -> np.ndarray:
         from saealib.problem.constraint import _feasible_rows
 
-        feasible = _feasible_rows(self.ctx.archive, self.problem.constraints)
-        indices = np.flatnonzero(feasible)
+        return _feasible_rows(self.ctx.archive, self.problem.constraints)
+
+    def _selection_pool(self) -> np.ndarray:
+        _, cv = self._archive_values()
+        indices = np.flatnonzero(self._feasible_archive_rows())
         if len(indices):
             return indices
         if self.problem.n_obj == 1:

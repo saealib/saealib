@@ -104,6 +104,7 @@ feasible = np.array(
 print(f"feasible: {feasible.sum()} / {len(feasible)}")
 ```
 
+`result.feasible` tells whether the solutions in `result.x`/`result.f` satisfy every constraint; when it is `False`, they are the evaluated solutions with the minimum `cv`.
 The same decision drives `result.x`/`result.f`, the history's `best_f` and `feasible_ratio`, training-set labels, and the Pareto archive.
 It therefore does not depend on how violations are aggregated into `cv` or on any ε relaxation used during search.
 With `GenerationBasedStrategy` and `gen_ctrl > 0`, the final population may contain predicted rows with placeholder `g=0`, depending on the algorithm's `tell()` implementation; for example, GA can retain them.

@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.component_doubles import ConfigValue
 from _support.narrowing import require
 
 from saealib.component import (
@@ -34,11 +35,6 @@ def _spec_error(configuration: Any) -> str:
     with pytest.raises(ValidationError) as raised:
         configuration.to_spec()
     return str(raised.value)
-
-
-class Value(Component):
-    def __init__(self, value: Any) -> None:
-        self.value = value
 
 
 class Holder(Component):
@@ -330,7 +326,7 @@ def test_a_malformed_hook_return_names_class_position_and_argument() -> None:
 def test_an_external_rebuild_descriptor_outside_a_rebuild_slot_is_opaque() -> None:
     descriptor = _ExternalRebuild("builtins.int", {"a": 1})
     expected = f"{_ExternalRebuild.__module__}.{_ExternalRebuild.__qualname__}"
-    plain = _capture(Value(descriptor))
+    plain = _capture(ConfigValue(descriptor))
     compared = _capture(DescriptorComparison(1))
 
     assert _unverified(plain) == [(Position.root(), "value", expected)]
@@ -424,8 +420,8 @@ def test_an_opaque_value_in_a_comparison_is_listed_in_unverified() -> None:
 def test_a_value_without_the_hook_stays_opaque() -> None:
     from sklearn.svm import SVR
 
-    first = _capture(Value(SVR(C=1.0)))
-    second = _capture(Value(SVR(C=2.0)))
+    first = _capture(ConfigValue(SVR(C=1.0)))
+    second = _capture(ConfigValue(SVR(C=2.0)))
 
     assert first.fingerprint() == second.fingerprint()
     assert _unverified(first) == [

@@ -14,9 +14,10 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.component_doubles import SingleObjectiveProblemStub
 from _support.narrowing import require
+from _support.operator_fixtures import single_objective_comparator
 
-from saealib.comparators import SingleObjectiveComparator
 from saealib.component._bindings import (
     _binding_of,
     _BindingStore,
@@ -49,12 +50,6 @@ from saealib.selection import (
     TruncationSelection,
 )
 
-
-class _ProblemDouble:
-    direction = (-1.0,)
-    n_obj = 1
-
-
 BOUNDS = (np.full(3, -2.0), np.full(3, 2.0))
 PARENTS = np.array(
     [
@@ -83,10 +78,6 @@ def _pool() -> Population:
         preserve_ids=True,
     )
     return pool
-
-
-def _comparator() -> SingleObjectiveComparator:
-    return SingleObjectiveComparator(direction=np.array([-1.0]))
 
 
 def test_each_operator_base_carries_its_role() -> None:
@@ -161,7 +152,7 @@ def test_an_unbound_operator_without_a_generator_raises() -> None:
 
 def test_a_selection_and_a_duplicate_filter_work_unbound() -> None:
     pool = _pool()
-    comparator = _comparator()
+    comparator = single_objective_comparator()
     sequential = SequentialSelection().select(pool, 2, 2, comparator=comparator)
     assert sequential.shape == (2, 2)
     truncated = TruncationSelection().select(pool, 3, comparator=comparator)
@@ -174,7 +165,12 @@ def test_an_explicit_generator_replaces_the_bound_one() -> None:
     store = _BindingStore()
     operator = MutationUniform(prob=0.8, prob_var=0.4)
     bound = np.random.default_rng(11)
-    store.bind(operator, position=Position.root(), rng=bound, problem=_ProblemDouble())
+    store.bind(
+        operator,
+        position=Position.root(),
+        rng=bound,
+        problem=SingleObjectiveProblemStub(),
+    )
     try:
         before = copy.deepcopy(bound.bit_generator.state)
         result = operator.mutate_batch(CANDIDATES, BOUNDS, rng=np.random.default_rng(7))
@@ -298,8 +294,12 @@ def _tie_pool() -> Population:
 def _select(selection, pool, **arguments):
     """Call a selection with the arguments its role declares."""
     if isinstance(selection, SurvivorSelection):
-        return selection.select(pool, 3, comparator=_comparator(), **arguments)
-    return selection.select(pool, 3, 2, comparator=_comparator(), **arguments)
+        return selection.select(
+            pool, 3, comparator=single_objective_comparator(), **arguments
+        )
+    return selection.select(
+        pool, 3, 2, comparator=single_objective_comparator(), **arguments
+    )
 
 
 @pytest.mark.parametrize(
@@ -322,7 +322,12 @@ def test_a_selection_consumes_the_generator_of_its_caller(factory) -> None:
     selection = factory()
     bound = np.random.default_rng(23)
     store = _BindingStore()
-    store.bind(selection, position=Position.root(), rng=bound, problem=_ProblemDouble())
+    store.bind(
+        selection,
+        position=Position.root(),
+        rng=bound,
+        problem=SingleObjectiveProblemStub(),
+    )
     try:
         first = _select(selection, pool)
         assert _state(bound) != initial
@@ -346,5 +351,5 @@ def test_a_selection_consumes_the_generator_of_its_caller(factory) -> None:
         store.close()
 
     if isinstance(selection, TruncationSelection):
-        unshuffled = _comparator().rank_population(pool)[:3]
+        unshuffled = single_objective_comparator().rank_population(pool)[:3]
         assert not np.array_equal(expected_first, unshuffled)

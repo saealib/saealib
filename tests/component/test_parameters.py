@@ -10,6 +10,8 @@ from functools import cached_property, wraps
 from typing import Any, cast
 
 import pytest
+from _support.component_bindings import BINDING_STORES, close_bindings  # noqa: F401
+from _support.component_doubles import SingleObjectiveProblemStub
 
 from saealib.component import (
     Component,
@@ -32,11 +34,6 @@ from saealib.diagnostics import (
     Severity,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
-
-
-class _ProblemDouble:
-    direction = (-1.0,)
-    n_obj = 1
 
 
 @runtime_parameters("sigma")
@@ -333,23 +330,15 @@ class AppliedWrites:
         self.names.append(operation.name)
 
 
-_STORES: list[_BindingStore] = []
-
-
-@pytest.fixture(autouse=True)
-def _close_bindings() -> Any:
-    yield
-    for store in _STORES:
-        store.close()
-    _STORES.clear()
-
-
 def _bind(component: Component, notifier: Any = None) -> None:
     store = _BindingStore()
     store.bind(
-        component, rng=object(), problem=_ProblemDouble(), on_external_write=notifier
+        component,
+        rng=object(),
+        problem=SingleObjectiveProblemStub(),
+        on_external_write=notifier,
     )
-    _STORES.append(store)
+    BINDING_STORES.append(store)
 
 
 def _capture(component: Component) -> Any:

@@ -15,10 +15,10 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from _support.surrogate_fixtures import acquisition_call_arguments
 
 from saealib.acquisition import MeanPrediction
 from saealib.execution._component_streams import _standalone
-from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.space import VectorSpace
 from saealib.surrogate.base import Surrogate
@@ -34,30 +34,6 @@ from saealib.surrogate.sklearn_surrogate import SklearnRFRSurrogate, SklearnSVMS
 # ---------------------------------------------------------------------------
 DIM = 2
 N_SAMPLES = 20
-
-
-def _acquisition_arguments():
-    """Return the generator and counters an unbound acquisition call takes."""
-    return {
-        "rng": np.random.default_rng(0),
-        "progress": Progress(step=0, fe=0, decision_count=0, gen=0),
-    }
-
-
-@pytest.fixture
-def train_data_2obj():
-    rng = np.random.default_rng(1)
-    X = rng.uniform(0.0, 2.0, size=(N_SAMPLES, DIM))
-    y = np.column_stack([np.sum(X**2, axis=1), np.sum((X - 2.0) ** 2, axis=1)])
-    return X, y
-
-
-@pytest.fixture
-def train_data_1obj():
-    rng = np.random.default_rng(0)
-    X = rng.uniform(-2.0, 2.0, size=(N_SAMPLES, DIM))
-    y = np.sum(X**2, axis=1)
-    return X, y
 
 
 @pytest.fixture
@@ -117,15 +93,19 @@ class TestPerObjectiveSurrogate:
         with pytest.raises(ValueError, match="at least one"):
             PerObjectiveSurrogate([])
 
-    def test_fit_predict_1obj_single_surrogate(self, train_data_1obj, test_x) -> None:
-        X, y = train_data_1obj
+    def test_fit_predict_1obj_single_surrogate(
+        self, single_objective_training_data, test_x
+    ) -> None:
+        X, y = single_objective_training_data
         s = PerObjectiveSurrogate([RBFSurrogate(GaussianKernel())])
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 1)
 
-    def test_fit_predict_2obj_two_surrogates(self, train_data_2obj, test_x) -> None:
-        X, y = train_data_2obj
+    def test_fit_predict_2obj_two_surrogates(
+        self, two_objective_training_data, test_x
+    ) -> None:
+        X, y = two_objective_training_data
         s = PerObjectiveSurrogate(
             [RBFSurrogate(GaussianKernel()), RBFSurrogate(GaussianKernel())]
         )
@@ -133,8 +113,8 @@ class TestPerObjectiveSurrogate:
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 2)
 
-    def test_mixed_surrogate_types(self, train_data_2obj, test_x) -> None:
-        X, y = train_data_2obj
+    def test_mixed_surrogate_types(self, two_objective_training_data, test_x) -> None:
+        X, y = two_objective_training_data
         s = PerObjectiveSurrogate(
             [SklearnSVMSurrogate(), SklearnRFRSurrogate(n_estimators=5, random_state=0)]
         )
@@ -142,21 +122,23 @@ class TestPerObjectiveSurrogate:
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 2)
 
-    def test_nobj_mismatch_raises(self, train_data_2obj) -> None:
-        X, y = train_data_2obj
+    def test_nobj_mismatch_raises(self, two_objective_training_data) -> None:
+        X, y = two_objective_training_data
         s = PerObjectiveSurrogate([RBFSurrogate(GaussianKernel())])
         with pytest.raises(ValueError, match="n_obj=2"):
             s.fit(X, y)
 
-    def test_predict_1d_input(self, train_data_1obj) -> None:
-        X, y = train_data_1obj
+    def test_predict_1d_input(self, single_objective_training_data) -> None:
+        X, y = single_objective_training_data
         s = PerObjectiveSurrogate([RBFSurrogate(GaussianKernel())])
         s.fit(X, y)
         pred = s.predict(X[0])
         assert pred.value.shape == (1, 1)
 
-    def test_std_none_when_no_uncertainty(self, train_data_2obj, test_x) -> None:
-        X, y = train_data_2obj
+    def test_std_none_when_no_uncertainty(
+        self, two_objective_training_data, test_x
+    ) -> None:
+        X, y = two_objective_training_data
         s = PerObjectiveSurrogate(
             [RBFSurrogate(GaussianKernel()), RBFSurrogate(GaussianKernel())]
         )
@@ -188,18 +170,20 @@ class TestPerObjectiveSurrogate:
         assert pred.std is not None
         assert pred.std.shape == (5, 2)
 
-    def test_1d_train_y_accepted(self, train_data_1obj, test_x) -> None:
-        X, y = train_data_1obj
+    def test_1d_train_y_accepted(self, single_objective_training_data, test_x) -> None:
+        X, y = single_objective_training_data
         assert y.ndim == 1
         s = PerObjectiveSurrogate([RBFSurrogate(GaussianKernel())])
         s.fit(X, y)
         assert s.predict(test_x).value.shape == (5, 1)
 
-    def test_x_populated_from_test_x_directly(self, train_data_2obj, test_x) -> None:
+    def test_x_populated_from_test_x_directly(
+        self, two_objective_training_data, test_x
+    ) -> None:
         """prediction.x must be set from test_x regardless of the wrapped
         surrogates, so acquisition functions like CORSDistance still work
         when an RBFSurrogate is wrapped in PerObjectiveSurrogate."""
-        X, y = train_data_2obj
+        X, y = two_objective_training_data
         s = PerObjectiveSurrogate(
             [RBFSurrogate(GaussianKernel()), RBFSurrogate(GaussianKernel())]
         )
@@ -243,7 +227,7 @@ class TestPerObjectiveSurrogateIntegration:
         with _standalone(manager, problem, seed=0):
             prediction = manager.predict(candidates, archive_2obj)
         scores = acquisition.evaluate(
-            candidates, prediction, archive_2obj, **_acquisition_arguments()
+            candidates, prediction, archive_2obj, **acquisition_call_arguments()
         ).scores
         assert scores is not None
         assert scores.shape == (len(candidates),)

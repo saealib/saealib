@@ -1,11 +1,12 @@
 """Tests for surrogate/accuracy.py."""
 
-import enum
 from typing import Any, ClassVar
 
 import numpy as np
 import pytest
+from _support.component_doubles import SHARED_DEFAULT, _DefaultMode
 from _support.narrowing import random_state_tuple
+from _support.surrogate_fixtures import UncopyableSurrogate
 from scipy.stats import ConstantInputWarning
 from sklearn.linear_model import LinearRegression
 
@@ -63,18 +64,6 @@ class _DrawingHolder(Component):
         self.right = right
 
 
-class _DefaultMode(enum.Enum):
-    DEFAULT = 0
-
-
-class _SharedDefault:
-    def __reduce__(self) -> str:
-        return "_SHARED_DEFAULT"
-
-
-_SHARED_DEFAULT = _SharedDefault()
-
-
 class _MarkerSurrogate(Surrogate):
     marker: Any
     default_marker: ClassVar[Any]
@@ -96,9 +85,9 @@ class _ModeDefaultSurrogate(_MarkerSurrogate):
 
 
 class _ReduceDefaultSurrogate(_MarkerSurrogate):
-    default_marker = _SHARED_DEFAULT
+    default_marker = SHARED_DEFAULT
 
-    def __init__(self, marker: Any = _SHARED_DEFAULT) -> None:
+    def __init__(self, marker: Any = SHARED_DEFAULT) -> None:
         self.marker = marker
 
 
@@ -112,18 +101,6 @@ class _LinearDefaultSurrogate(Surrogate):
     def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
         values = self.model.predict(test_x).reshape(-1, 1)
         return SurrogatePrediction.objective(value=np.asarray(values))
-
-
-class _CopyFailingSurrogate(Surrogate):
-    def __deepcopy__(self, memo: dict[int, Any]) -> Surrogate:
-        del memo
-        raise RuntimeError("copy failed")
-
-    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
-        del train_x, train_y
-
-    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
-        return SurrogatePrediction.objective(value=np.zeros((len(test_x), 1)))
 
 
 class _FitFailingSurrogate(Surrogate):
@@ -296,7 +273,7 @@ class TestKFoldAccuracyEvaluator:
         x, y = _sphere_data(6)
         with pytest.raises(RuntimeError, match="copy failed"):
             KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(
-                _CopyFailingSurrogate(), x, y
+                UncopyableSurrogate(), x, y
             )
 
 
@@ -346,7 +323,7 @@ def test_accuracy_copies_follow_position_and_fold_run_streams() -> None:
     "surrogate_type, default",
     [
         (_ModeDefaultSurrogate, _DefaultMode.DEFAULT),
-        (_ReduceDefaultSurrogate, _SHARED_DEFAULT),
+        (_ReduceDefaultSurrogate, SHARED_DEFAULT),
     ],
 )
 def test_cross_validation_keeps_an_enum_or_reduce_default(

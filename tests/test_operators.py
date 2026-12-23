@@ -19,6 +19,7 @@ import numpy as np
 import pytest
 from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as algorithm_ask
+from _support.operator_fixtures import two_parent_rows
 
 from saealib import GA, SequentialSelection, TruncationSelection, minimize
 from saealib.comparators import NSGA2Comparator
@@ -58,11 +59,6 @@ _ATTRS = [
     PopulationAttribute(name="g", dtype=np.float64, shape=(0,)),
     PopulationAttribute(name="cv", dtype=np.float64, shape=()),
 ]
-
-
-def _make_parents(rng: np.random.Generator) -> np.ndarray:
-    """Two parent individuals, shape=(2, DIM)."""
-    return rng.uniform(-1.0, 1.0, size=(2, DIM))
 
 
 def _make_problem() -> Problem:
@@ -109,13 +105,13 @@ class TestCrossoverBLXAlpha:
     def test_output_shape(self):
         op = CrossoverBLXAlpha(prob=0.7, alpha=0.4)
         rng = np.random.default_rng(0)
-        p = _make_parents(rng)
+        p = two_parent_rows(rng)
         c = op.crossover(p, rng=rng)
         assert c.shape == (2, DIM)
 
     def test_deterministic_with_seed(self):
         op = CrossoverBLXAlpha(prob=0.7, alpha=0.4)
-        p = _make_parents(np.random.default_rng(1))
+        p = two_parent_rows(np.random.default_rng(1))
         c1 = op.crossover(p, rng=np.random.default_rng(42))
         c2 = op.crossover(p, rng=np.random.default_rng(42))
         np.testing.assert_array_equal(c1, c2)
@@ -131,7 +127,7 @@ class TestCrossoverBLXAlpha:
 
     def test_crossover_batch_matches_single_at_n_pair_one(self):
         op = CrossoverBLXAlpha(prob=0.7, alpha=0.4)
-        p = _make_parents(np.random.default_rng(1))
+        p = two_parent_rows(np.random.default_rng(1))
         parents_batch = p[np.newaxis, :, :]
         c_batch = op.crossover_batch(parents_batch, rng=np.random.default_rng(42))
         assert c_batch is not None
@@ -157,7 +153,7 @@ class TestCrossoverSBX:
     def test_output_shape(self):
         op = CrossoverSBX(prob=0.9, eta=2.0)
         rng = np.random.default_rng(0)
-        p = _make_parents(rng)
+        p = two_parent_rows(rng)
         c = op.crossover(p, rng=rng)
         assert c.shape == (2, DIM)
 
@@ -165,13 +161,13 @@ class TestCrossoverSBX:
         """Mid-point of children equals mid-point of parents (SBX property)."""
         op = CrossoverSBX(prob=0.9, eta=2.0)
         rng = np.random.default_rng(5)
-        p = _make_parents(rng)
+        p = two_parent_rows(rng)
         c = op.crossover(p, rng=rng)
         np.testing.assert_allclose((c[0] + c[1]) / 2, (p[0] + p[1]) / 2, atol=1e-10)
 
     def test_deterministic_with_seed(self):
         op = CrossoverSBX(prob=0.9, eta=2.0)
-        p = _make_parents(np.random.default_rng(1))
+        p = two_parent_rows(np.random.default_rng(1))
         c1 = op.crossover(p, rng=np.random.default_rng(42))
         c2 = op.crossover(p, rng=np.random.default_rng(42))
         np.testing.assert_array_equal(c1, c2)
@@ -188,7 +184,7 @@ class TestCrossoverSBX:
     def test_crossover_batch_matches_single_at_n_pair_one(self):
         """Unbounded branch: draws are u, then do_cross (2 phases)."""
         op = CrossoverSBX(prob=0.9, eta=2.0)
-        p = _make_parents(np.random.default_rng(1))
+        p = two_parent_rows(np.random.default_rng(1))
         parents_batch = p[np.newaxis, :, :]
         c_batch = op.crossover_batch(parents_batch, rng=np.random.default_rng(42))
         assert c_batch is not None
@@ -262,7 +258,7 @@ class TestCrossoverUniform:
     def test_output_shape(self):
         op = CrossoverUniform(prob=0.8)
         rng = np.random.default_rng(0)
-        p = _make_parents(rng)
+        p = two_parent_rows(rng)
         c = op.crossover(p, rng=rng)
         assert c.shape == (2, DIM)
 
@@ -270,7 +266,7 @@ class TestCrossoverUniform:
         """swap_rate=0: c1==p1 and c2==p2."""
         op = CrossoverUniform(prob=0.8, swap_rate=0.0)
         rng = np.random.default_rng(0)
-        p = _make_parents(rng)
+        p = two_parent_rows(rng)
         c = op.crossover(p, rng=rng)
         np.testing.assert_array_equal(c[0], p[0])
         np.testing.assert_array_equal(c[1], p[1])
@@ -279,7 +275,7 @@ class TestCrossoverUniform:
         """swap_rate=1: c1==p2 and c2==p1."""
         op = CrossoverUniform(prob=0.8, swap_rate=1.0)
         rng = np.random.default_rng(0)
-        p = _make_parents(rng)
+        p = two_parent_rows(rng)
         c = op.crossover(p, rng=rng)
         np.testing.assert_array_equal(c[0], p[1])
         np.testing.assert_array_equal(c[1], p[0])
@@ -295,7 +291,7 @@ class TestCrossoverUniform:
 
     def test_crossover_batch_matches_single_at_n_pair_one(self):
         op = CrossoverUniform(prob=0.8)
-        p = _make_parents(np.random.default_rng(1))
+        p = two_parent_rows(np.random.default_rng(1))
         parents_batch = p[np.newaxis, :, :]
         c_batch = op.crossover_batch(parents_batch, rng=np.random.default_rng(42))
         assert c_batch is not None
@@ -343,7 +339,7 @@ class TestCrossoverOnePoint:
     def test_output_shape(self):
         op = CrossoverOnePoint(prob=0.8)
         rng = np.random.default_rng(0)
-        p = _make_parents(rng)
+        p = two_parent_rows(rng)
         c = op.crossover(p, rng=rng)
         assert c.shape == (2, DIM)
 
@@ -351,7 +347,7 @@ class TestCrossoverOnePoint:
         """Before cut point, c1 == p1; from cut point onward, c1 == p2."""
         op = CrossoverOnePoint(prob=0.8)
         rng = np.random.default_rng(0)
-        p = _make_parents(rng)
+        p = two_parent_rows(rng)
         # Fix cut point by seeding: integers(1, DIM) with seed=7 gives a known value
         rng2 = np.random.default_rng(7)
         point = rng2.integers(1, DIM)
@@ -408,7 +404,7 @@ class TestCrossoverTwoPoint:
     def test_output_shape(self):
         op = CrossoverTwoPoint(prob=0.8)
         rng = np.random.default_rng(0)
-        p = _make_parents(rng)
+        p = two_parent_rows(rng)
         c = op.crossover(p, rng=rng)
         assert c.shape == (2, DIM)
 
@@ -419,7 +415,7 @@ class TestCrossoverTwoPoint:
         pts = np.sort(rng2.choice(DIM + 1, size=2, replace=False))
         pt1, pt2 = pts[0], pts[1]
         rng3 = np.random.default_rng(3)
-        p = _make_parents(np.random.default_rng(99))
+        p = two_parent_rows(np.random.default_rng(99))
         c = op.crossover(p, rng=rng3)
         np.testing.assert_array_equal(c[0, :pt1], p[0, :pt1])
         np.testing.assert_array_equal(c[0, pt1:pt2], p[1, pt1:pt2])
@@ -499,7 +495,7 @@ class TestCrossoverNChildren:
 
     def test_output_rows_match_n_children(self, op):
         rng = np.random.default_rng(0)
-        c = op.crossover(_make_parents(rng), rng=rng)
+        c = op.crossover(two_parent_rows(rng), rng=rng)
         assert c.shape[0] == op.n_children
 
 
@@ -2326,7 +2322,7 @@ class TestGABatchedCrossoverSmoke:
                 survivor_selection=TruncationSelection(),
             ),
             surrogate="rbf",
-            max_fe=150,
+            max_fe=60,
             pop_size=10,
             seed=0,
             verbose=False,

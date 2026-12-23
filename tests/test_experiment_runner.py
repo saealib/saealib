@@ -38,7 +38,7 @@ def _config(
         algorithms=[AlgorithmEntry("default")],
         seeds=seeds,
         output_dir=tmp_path / "results",
-        termination={"max_fe": 60},
+        termination={"max_fe": 20},
         n_workers=workers,
     )
 

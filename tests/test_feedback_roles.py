@@ -13,6 +13,7 @@ import pickle
 
 import numpy as np
 import pytest
+from _support.operator_fixtures import single_objective_comparator
 
 from saealib._observations import (
     ObservationBatch,
@@ -20,7 +21,6 @@ from saealib._observations import (
     ObservationRecords,
     ObservationSchema,
 )
-from saealib.comparators import SingleObjectiveComparator
 from saealib.component._bindings import (
     _binding_of,
     _BindingStore,
@@ -54,10 +54,6 @@ def _problem(n_obj: int = 1) -> Problem:
     )
 
 
-def _comparator() -> SingleObjectiveComparator:
-    return SingleObjectiveComparator(direction=np.array([-1.0]))
-
-
 def _population() -> Population:
     attributes = [
         PopulationAttribute("id", np.int64, (), default=-1),
@@ -89,7 +85,7 @@ def _prediction() -> SurrogatePrediction:
 def _borrowed(population: Population | None = None) -> dict:
     return {
         "population": _population() if population is None else population,
-        "comparator": _comparator(),
+        "comparator": single_objective_comparator(),
     }
 
 
@@ -225,7 +221,7 @@ def test_the_fallback_borrows_the_population_and_comparator_it_is_given() -> Non
             None,
             [],
             population=population,
-            comparator=_comparator(),
+            comparator=single_objective_comparator(),
         )
     finally:
         store.close()

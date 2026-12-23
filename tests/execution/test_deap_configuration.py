@@ -10,6 +10,7 @@ import pytest
 
 pytest.importorskip("deap")
 
+from _support.operator_fixtures import identity_operator
 from deap import cma
 
 from saealib.algorithms import DeapGenerateUpdateAlgorithm
@@ -40,10 +41,6 @@ class _Holder(Component):
         self.child = child
 
 
-def _toolbox_operator(individual: Any, eta: int = 15) -> Any:
-    return individual, eta
-
-
 def _capture(component: Component) -> Any:
     return capture_configuration(build_tree(component))
 
@@ -59,24 +56,24 @@ def test_deap_strategy_and_operator_settings_change_the_fingerprint() -> None:
     assert first_strategy.fingerprint() != other_centroid.fingerprint()
 
     first_crossover = _capture(
-        DeapCrossover(functools.partial(_toolbox_operator, eta=15))
+        DeapCrossover(functools.partial(identity_operator, eta=15))
     )
     same_crossover = _capture(
-        DeapCrossover(functools.partial(_toolbox_operator, eta=15))
+        DeapCrossover(functools.partial(identity_operator, eta=15))
     )
     other_crossover = _capture(
-        DeapCrossover(functools.partial(_toolbox_operator, eta=20))
+        DeapCrossover(functools.partial(identity_operator, eta=20))
     )
     assert first_crossover.unverified == ()
     assert first_crossover.fingerprint() == same_crossover.fingerprint()
     assert first_crossover.fingerprint() != other_crossover.fingerprint()
 
     first_mutation = _capture(
-        DeapMutation(functools.partial(_toolbox_operator, eta=15))
+        DeapMutation(functools.partial(identity_operator, eta=15))
     )
-    same_mutation = _capture(DeapMutation(functools.partial(_toolbox_operator, eta=15)))
+    same_mutation = _capture(DeapMutation(functools.partial(identity_operator, eta=15)))
     other_mutation = _capture(
-        DeapMutation(functools.partial(_toolbox_operator, eta=20))
+        DeapMutation(functools.partial(identity_operator, eta=20))
     )
     assert first_mutation.unverified == ()
     assert first_mutation.fingerprint() == same_mutation.fingerprint()
@@ -88,11 +85,11 @@ def test_deap_strategy_and_operator_settings_change_the_fingerprint() -> None:
     [
         (lambda: _strategy([0.3, 0.3], 1.0), "strategy"),
         (
-            lambda: DeapCrossover(functools.partial(_toolbox_operator, eta=15)),
+            lambda: DeapCrossover(functools.partial(identity_operator, eta=15)),
             "operator",
         ),
         (
-            lambda: DeapMutation(functools.partial(_toolbox_operator, eta=15)),
+            lambda: DeapMutation(functools.partial(identity_operator, eta=15)),
             "operator",
         ),
     ],

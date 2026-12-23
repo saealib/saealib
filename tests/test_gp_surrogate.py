@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from _support.surrogate_fixtures import acquisition_call_arguments
 
 from saealib.acquisition import (
     ExpectedImprovement,
@@ -21,7 +22,6 @@ from saealib.acquisition import (
     ProbabilityOfFeasibility,
 )
 from saealib.execution._component_streams import _standalone
-from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.space import VectorSpace
 from saealib.surrogate.manager import GlobalSurrogateManager
@@ -35,30 +35,6 @@ DIM = 2
 N_SAMPLES = 20
 
 
-def _acquisition_arguments():
-    """Return the generator and counters an unbound acquisition call takes."""
-    return {
-        "rng": np.random.default_rng(0),
-        "progress": Progress(step=0, fe=0, decision_count=0, gen=0),
-    }
-
-
-@pytest.fixture
-def train_data_1obj():
-    rng = np.random.default_rng(0)
-    X = rng.uniform(-2.0, 2.0, size=(N_SAMPLES, DIM))
-    y = np.sum(X**2, axis=1)
-    return X, y
-
-
-@pytest.fixture
-def train_data_2obj():
-    rng = np.random.default_rng(1)
-    X = rng.uniform(0.0, 2.0, size=(N_SAMPLES, DIM))
-    y = np.column_stack([np.sum(X**2, axis=1), np.sum((X - 2.0) ** 2, axis=1)])
-    return X, y
-
-
 @pytest.fixture
 def test_x():
     rng = np.random.default_rng(7)
@@ -66,8 +42,8 @@ def test_x():
 
 
 @pytest.fixture
-def fitted_gp(train_data_1obj):
-    X, y = train_data_1obj
+def fitted_gp(single_objective_training_data):
+    X, y = single_objective_training_data
     gp = SklearnGPRSurrogate()
     gp.fit(X, y)
     return gp
@@ -98,23 +74,23 @@ def candidates():
 # SklearnGPRSurrogate Tests
 # ===========================================================================
 class TestSklearnGPRSurrogate:
-    def test_fit_predict_1obj(self, train_data_1obj, test_x) -> None:
-        X, y = train_data_1obj
+    def test_fit_predict_1obj(self, single_objective_training_data, test_x) -> None:
+        X, y = single_objective_training_data
         gp = SklearnGPRSurrogate()
         gp.fit(X, y)
         pred = gp.predict(test_x)
         assert isinstance(pred, SurrogatePrediction)
         assert pred.value.shape == (5, 1)
 
-    def test_fit_predict_2obj(self, train_data_2obj, test_x) -> None:
-        X, y = train_data_2obj
+    def test_fit_predict_2obj(self, two_objective_training_data, test_x) -> None:
+        X, y = two_objective_training_data
         gp = SklearnGPRSurrogate()
         gp.fit(X, y)
         pred = gp.predict(test_x)
         assert pred.value.shape == (5, 2)
 
-    def test_predict_1d_input(self, fitted_gp, train_data_1obj) -> None:
-        X, _ = train_data_1obj
+    def test_predict_1d_input(self, fitted_gp, single_objective_training_data) -> None:
+        X, _ = single_objective_training_data
         pred = fitted_gp.predict(X[0])
         assert pred.value.shape == (1, 1)
 
@@ -126,8 +102,8 @@ class TestSklearnGPRSurrogate:
         pred = fitted_gp.predict(test_x)
         assert pred.std.shape == pred.value.shape
 
-    def test_std_shape_2obj(self, train_data_2obj, test_x) -> None:
-        X, y = train_data_2obj
+    def test_std_shape_2obj(self, two_objective_training_data, test_x) -> None:
+        X, y = two_objective_training_data
         gp = SklearnGPRSurrogate()
         gp.fit(X, y)
         pred = gp.predict(test_x)
@@ -146,10 +122,10 @@ class TestSklearnGPRSurrogate:
         pred = fitted_gp.predict(test_x)
         assert pred.has_uncertainty is True
 
-    def test_custom_kernel(self, train_data_1obj, test_x) -> None:
+    def test_custom_kernel(self, single_objective_training_data, test_x) -> None:
         from sklearn.gaussian_process.kernels import Matern
 
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
         gp = SklearnGPRSurrogate(kernel=Matern(nu=2.5))
         gp.fit(X, y)
         pred = gp.predict(test_x)
@@ -157,10 +133,10 @@ class TestSklearnGPRSurrogate:
         assert pred.std is not None
 
     def test_refit_different_nobj(
-        self, train_data_1obj, train_data_2obj, test_x
+        self, single_objective_training_data, two_objective_training_data, test_x
     ) -> None:
-        X1, y1 = train_data_1obj
-        X2, y2 = train_data_2obj
+        X1, y1 = single_objective_training_data
+        X2, y2 = two_objective_training_data
         gp = SklearnGPRSurrogate()
         gp.fit(X1, y1)
         gp.fit(X2, y2)
@@ -169,8 +145,8 @@ class TestSklearnGPRSurrogate:
         assert pred.std is not None
         assert pred.std.shape == (5, 2)
 
-    def test_models_are_cloned_per_objective(self, train_data_2obj) -> None:
-        X, y = train_data_2obj
+    def test_models_are_cloned_per_objective(self, two_objective_training_data) -> None:
+        X, y = two_objective_training_data
         gp = SklearnGPRSurrogate()
         gp.fit(X, y)
         assert gp._models is not None
@@ -221,7 +197,7 @@ class TestSklearnGPRSurrogateManager:
         with _standalone(manager, problem, seed=0):
             prediction = manager.predict(candidates, archive_1obj)
         scores = acquisition.evaluate(
-            candidates, prediction, archive_1obj, **_acquisition_arguments()
+            candidates, prediction, archive_1obj, **acquisition_call_arguments()
         ).scores
         assert scores is not None
         assert scores.shape == (len(candidates),)
@@ -240,7 +216,7 @@ class TestSklearnGPRSurrogateManager:
         with _standalone(manager, problem, seed=0):
             prediction = manager.predict(candidates, archive_1obj)
         scores = acquisition.evaluate(
-            candidates, prediction, archive_1obj, **_acquisition_arguments()
+            candidates, prediction, archive_1obj, **acquisition_call_arguments()
         ).scores
         assert scores is not None
         assert scores.shape == (len(candidates),)
@@ -256,7 +232,7 @@ class TestSklearnGPRSurrogateManager:
         with _standalone(manager, problem, seed=0):
             prediction = manager.predict(candidates, archive_1obj)
         scores = acquisition.evaluate(
-            candidates, prediction, archive_1obj, **_acquisition_arguments()
+            candidates, prediction, archive_1obj, **acquisition_call_arguments()
         ).scores
         assert scores is not None
         assert scores.shape == (len(candidates),)

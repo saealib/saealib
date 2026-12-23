@@ -118,3 +118,16 @@ def grouped_plan(*groups: Any) -> EvaluationPlan:
             for group in groups
         )
     )
+
+
+def repeated_evaluation_plan(ids: Any) -> EvaluationPlan:
+    """Return a plan that evaluates every row twice."""
+    return EvaluationPlan(
+        requests=(
+            PlannedEvaluation(
+                candidate_ids=np.asarray(ids, dtype=np.int64),
+                replicates=2,
+                metadata={"replicate": 0},
+            ),
+        )
+    )

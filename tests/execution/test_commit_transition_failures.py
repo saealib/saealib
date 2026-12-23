@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import threading
 from typing import Any
 
 import numpy as np
@@ -10,7 +9,7 @@ import pytest
 from _support.component_fixtures import IntegerScoreColumns, ScoreColumns
 from _support.driven_runtimes import scripted_optimizer_root, scripted_runtime
 from _support.problems import sphere_problem_bounded_by_five
-from _support.runtime_control import settle_runtime
+from _support.runtime_control import settle_runtime, step_in_background_thread
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.state_checks import mark_predicted_rows as _predicted
 from _support.strategy_nodes import ScriptedStrategy
@@ -592,22 +591,6 @@ class ClosesOnCollect(ScriptedEvaluator):
         return []
 
 
-def _step_in_thread(runtime: Any, timeout: float = 5.0) -> list[BaseException]:
-    errors: list[BaseException] = []
-
-    def run() -> None:
-        try:
-            runtime.step()
-        except BaseException as error:
-            errors.append(error)
-
-    thread = threading.Thread(target=run, daemon=True)
-    thread.start()
-    thread.join(timeout)
-    assert not thread.is_alive()
-    return errors
-
-
 def test_a_close_requested_while_polling_stops_without_waiting_and_without_event() -> (
     None
 ):
@@ -621,7 +604,7 @@ def test_a_close_requested_while_polling_stops_without_waiting_and_without_event
         ids = _predicted(runtime)
         _replace(runtime, Asker(ids))
         evaluator.arm()
-        errors = _step_in_thread(runtime)
+        errors = step_in_background_thread(runtime)
         assert len(errors) == 1
         assert runtime.closed
         assert events.events == []
@@ -640,7 +623,7 @@ def test_values_returned_by_the_poll_that_closed_are_published() -> None:
         ids = _predicted(runtime)
         _replace(runtime, Asker(ids))
         evaluator.arm()
-        errors = _step_in_thread(runtime)
+        errors = step_in_background_thread(runtime)
         assert len(errors) == 1
         assert _true_ids(runtime) == set(ids.tolist())
         assert events.events == []
@@ -885,7 +868,7 @@ def test_a_refused_cancel_leaves_the_record_live_and_charged() -> None:
         transition = Asker(np.asarray([0], dtype=np.int64))
         _replace(runtime, transition)
         evaluator.arm()
-        errors = _step_in_thread(runtime)
+        errors = step_in_background_thread(runtime)
         assert len(errors) == 1
         assert runtime.closed
         assert evaluator.cancelled

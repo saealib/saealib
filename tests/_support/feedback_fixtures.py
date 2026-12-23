@@ -117,3 +117,12 @@ class UnknownCandidateFeedback(TrueOnlyFeedback):
         candidates_named = np.array(result.candidate_ids, dtype=np.int64, copy=True)
         candidates_named[-1] = 999
         return replace(result, candidate_ids=candidates_named)
+
+
+def feedback_call_arguments(state):
+    """Return the borrowed values a run passes to a feedback builder."""
+    return {
+        "problem": state.problem,
+        "population": state.population,
+        "comparator": state.comparator,
+    }

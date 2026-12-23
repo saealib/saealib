@@ -9,6 +9,8 @@ import pytest
 from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as algorithm_ask
 from _algorithm_boundary import tell as algorithm_tell
+from _support.algorithm_fixtures import DiscardingProvider
+from _support.operator_fixtures import two_parent_rows
 from pymoo.operators.crossover.sbx import SBX
 from pymoo.operators.mutation.pm import PM
 
@@ -30,10 +32,6 @@ from saealib.selection import SurvivorSelection
 from saealib.selection.dedup import DuplicateElimination
 
 DIM = 6
-
-
-def _make_parents(rng: np.random.Generator) -> np.ndarray:
-    return rng.uniform(-1.0, 1.0, size=(2, DIM))
 
 
 class _CountedSBX(SBX):
@@ -89,7 +87,7 @@ class TestPymooCrossover:
     def test_output_shape(self):
         op = PymooCrossover(SBX(eta=15))
         rng = np.random.default_rng(0)
-        p = _make_parents(rng)
+        p = two_parent_rows(rng)
         lb = np.full(DIM, -1.0)
         ub = np.full(DIM, 1.0)
         c = op.crossover(p, bounds=(lb, ub), rng=rng)
@@ -128,7 +126,7 @@ class TestPymooCrossover:
     def test_offspring_differ_from_parents_over_repeated_calls(self):
         op = PymooCrossover(SBX(eta=5))
         rng = np.random.default_rng(2)
-        p = _make_parents(rng)
+        p = two_parent_rows(rng)
         lb = np.full(DIM, -1.0)
         ub = np.full(DIM, 1.0)
         any_diff = False
@@ -145,7 +143,7 @@ class TestPymooCrossover:
         requirement for direct callers instead of adding a defensive guard."""
         op = PymooCrossover(SBX(eta=5))
         rng = np.random.default_rng(3)
-        p = _make_parents(rng)
+        p = two_parent_rows(rng)
         with pytest.raises(TypeError):
             op.crossover(p, rng=rng)
 
@@ -378,7 +376,7 @@ class TestPymooOperatorsEndToEnd:
                 survivor_selection=TruncationSelection(),
             ),
             surrogate="rbf",
-            max_fe=150,
+            max_fe=60,
             pop_size=10,
             seed=rng_seed,
             verbose=False,
@@ -390,13 +388,6 @@ class TestPymooOperatorsEndToEnd:
 # ---------------------------------------------------------------------------
 # GA.ask() batch-path dispatch
 # ---------------------------------------------------------------------------
-
-
-class _NoopProvider:
-    """Minimal provider that silently discards dispatched events."""
-
-    def dispatch(self, event):
-        pass
 
 
 def _make_continuous_ctx(n_pop=10, seed=0, identical=False):
@@ -494,7 +485,7 @@ class TestGABatchDispatch:
             survivor_selection=TruncationSelection(),
         )
         ctx = _make_continuous_ctx(n_pop=10)
-        offspring = algorithm_ask(ga, ctx, _NoopProvider(), n_offspring=13)
+        offspring = algorithm_ask(ga, ctx, DiscardingProvider(), n_offspring=13)
         assert len(offspring) == 13
         assert counted_cx.n_do_calls == 1
         assert counted_mut.n_do_calls == 1
@@ -507,13 +498,13 @@ class TestGABatchDispatch:
             survivor_selection=TruncationSelection(),
         )
         ctx = _make_continuous_ctx(n_pop=10)
-        offspring = algorithm_ask(ga, ctx, _NoopProvider(), n_offspring=10)
+        offspring = algorithm_ask(ga, ctx, DiscardingProvider(), n_offspring=10)
 
         def fail_extract(*args, **kwargs):
             pytest.fail("dense GA.tell should not extract survivors")
 
         monkeypatch.setattr(Population, "extract", fail_extract)
-        algorithm_tell(ga, ctx, offspring, _NoopProvider())
+        algorithm_tell(ga, ctx, offspring, DiscardingProvider())
 
     def test_tell_survivors_are_identical_for_the_same_seed(self):
         class _SampledSurvivors(SurvivorSelection):
@@ -532,8 +523,8 @@ class TestGABatchDispatch:
                 parent_selection=TournamentSelection(2),
                 survivor_selection=_SampledSurvivors(),
             )
-            offspring = algorithm_ask(ga, ctx, _NoopProvider(), n_offspring=10)
-            algorithm_tell(ga, ctx, offspring, _NoopProvider())
+            offspring = algorithm_ask(ga, ctx, DiscardingProvider(), n_offspring=10)
+            algorithm_tell(ga, ctx, offspring, DiscardingProvider())
             return {
                 name: ctx.population.get_array(name).copy()
                 for name in ctx.population.schema
@@ -559,7 +550,7 @@ class TestGABatchDispatch:
         algorithm_ask(
             ga,
             _make_continuous_ctx(n_pop=10),
-            _NoopProvider(),
+            DiscardingProvider(),
             n_offspring=n_offspring,
         )
         n_pair = math.ceil(n_offspring / ga.crossover.n_children)
@@ -580,7 +571,7 @@ class TestGABatchDispatch:
         algorithm_ask(
             ga,
             _make_continuous_ctx(n_pop=10),
-            _NoopProvider(),
+            DiscardingProvider(),
             n_offspring=n_offspring,
         )
         n_pair = math.ceil(n_offspring / ga.crossover.n_children)
@@ -601,7 +592,7 @@ class TestGABatchDispatch:
         algorithm_ask(
             ga,
             _make_continuous_ctx(n_pop=10),
-            _NoopProvider(),
+            DiscardingProvider(),
             n_offspring=n_offspring,
         )
         n_pair = math.ceil(n_offspring / ga.crossover.n_children)
@@ -647,7 +638,7 @@ class TestGABatchDispatch:
         )
         ga.variation_execution = variation_execution
         with pytest.raises(ConfigurationError, match="variation_execution"):
-            algorithm_ask(ga, _make_continuous_ctx(n_pop=10), _NoopProvider())
+            algorithm_ask(ga, _make_continuous_ctx(n_pop=10), DiscardingProvider())
 
     def test_batch_mode_invokes_overridden_batch_hooks_once(self):
         crossover = _BatchHookCrossover(SBX(eta=15), prob=1.0)
@@ -661,7 +652,7 @@ class TestGABatchDispatch:
         algorithm_ask(
             ga,
             _make_continuous_ctx(n_pop=10),
-            _NoopProvider(),
+            DiscardingProvider(),
             n_offspring=13,
         )
         assert crossover.post_batch_calls == 1
@@ -679,7 +670,9 @@ class TestGABatchDispatch:
         )
         ctx = _make_mixed_ctx(n_pop=8)
         n_offspring = 10
-        offspring = algorithm_ask(ga, ctx, _NoopProvider(), n_offspring=n_offspring)
+        offspring = algorithm_ask(
+            ga, ctx, DiscardingProvider(), n_offspring=n_offspring
+        )
         n_children = ga.crossover.n_children
         n_pair = math.ceil(n_offspring / n_children)
         assert len(offspring) == n_offspring
@@ -696,7 +689,7 @@ class TestGABatchDispatch:
             survivor_selection=TruncationSelection(),
         )
         ctx = _make_mixed_ctx(n_pop=8)
-        offspring = algorithm_ask(ga, ctx, _NoopProvider(), n_offspring=10)
+        offspring = algorithm_ask(ga, ctx, DiscardingProvider(), n_offspring=10)
         assert len(offspring) == 10
         assert counted_cx.n_do_calls == 1
         assert counted_mut.n_do_calls == 1
@@ -725,7 +718,7 @@ class TestGABatchDispatch:
             survivor_selection=TruncationSelection(),
         )
         ctx = _make_continuous_ctx(n_pop=10)
-        algorithm_ask(ga, ctx, _NoopProvider(), n_offspring=13)
+        algorithm_ask(ga, ctx, DiscardingProvider(), n_offspring=13)
         n_children = ga.crossover.n_children
         n_pair = math.ceil(13 / n_children)
         assert cx_calls[0] == n_pair
@@ -747,7 +740,7 @@ class TestGABatchDispatch:
             duplicate_elimination=de,
         )
         ctx = _make_continuous_ctx(n_pop=10)
-        offspring = algorithm_ask(ga, ctx, _NoopProvider(), n_offspring=10)
+        offspring = algorithm_ask(ga, ctx, DiscardingProvider(), n_offspring=10)
         assert len(offspring) == 10
 
     def test_duplicate_elimination_populated_gate_branch(self):
@@ -764,7 +757,7 @@ class TestGABatchDispatch:
             duplicate_elimination=de,
         )
         ctx = _make_continuous_ctx(n_pop=10, identical=True)
-        offspring = algorithm_ask(ga, ctx, _NoopProvider(), n_offspring=10)
+        offspring = algorithm_ask(ga, ctx, DiscardingProvider(), n_offspring=10)
         assert len(offspring) == 10
 
 

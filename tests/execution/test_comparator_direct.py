@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from _support.runtime_control import run_runtime_to_end
 
 from saealib import (
     GA,
@@ -48,18 +49,6 @@ def _ga() -> GA:
     )
 
 
-def _run_to_end(runtime) -> None:
-    try:
-        status = StepStatus.ADVANCED
-        for _ in range(50):
-            status = runtime.step()
-            if status is StepStatus.FINISHED:
-                break
-        assert status is StepStatus.FINISHED
-    finally:
-        runtime.close()
-
-
 def test_user_comparator_subclass_overrides_run_in_optimizer() -> None:
     calls: list[str] = []
 
@@ -83,7 +72,7 @@ def test_user_comparator_subclass_overrides_run_in_optimizer() -> None:
     runtime = opt.create_runtime(evaluator=SerialEvaluator(), seed=7)
     try:
         assert isinstance(runtime.optimizer.comparator, RecordingComparator)
-        _run_to_end(runtime)
+        run_runtime_to_end(runtime)
     except Exception:
         runtime.close()
         raise
@@ -108,8 +97,8 @@ def test_shared_comparator_runs_in_two_optimizers() -> None:
     )
     assert opt_a.comparator is shared
     assert opt_b.comparator is shared
-    _run_to_end(opt_a.create_runtime(evaluator=SerialEvaluator(), seed=3))
-    _run_to_end(opt_b.create_runtime(evaluator=SerialEvaluator(), seed=5))
+    run_runtime_to_end(opt_a.create_runtime(evaluator=SerialEvaluator(), seed=3))
+    run_runtime_to_end(opt_b.create_runtime(evaluator=SerialEvaluator(), seed=5))
     assert shared.constraint_rule.eps_cv == 0.0
     assert shared.eps_obj == 1e-6
 

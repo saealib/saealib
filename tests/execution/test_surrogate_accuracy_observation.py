@@ -11,6 +11,7 @@ from _support.branch_templates import run_branch_template as _branch_run
 from _support.runtime_control import drive_to_finish as _branch_drive
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
+from _support.surrogate_fixtures import FixedAccuracyEvaluator
 
 from saealib import (
     GA,
@@ -37,20 +38,8 @@ from saealib.execution._bindings import _fill_defaults
 from saealib.execution.driving import Optimizer as DrivingOptimizer
 from saealib.execution.islands import Islands
 from saealib.surrogate import ArchiveObjectiveSet
-from saealib.surrogate.accuracy import AccuracyEvaluator, SurrogateAccuracy
+from saealib.surrogate.accuracy import SurrogateAccuracy
 from saealib.surrogate.rbf_kernels import GaussianKernel
-
-
-class _KnownAccuracy(AccuracyEvaluator):
-    def __init__(self, value: float) -> None:
-        super().__init__()
-        self.value = value
-
-    def evaluate(self, surrogate: Any, train_x: Any, train_y: Any) -> SurrogateAccuracy:
-        del surrogate, train_y
-        return SurrogateAccuracy(
-            metrics={"spearman": float(self.value)}, n_samples=len(train_x)
-        )
 
 
 class _Reported(Component):
@@ -124,7 +113,7 @@ def test_reported_accuracies_are_keyed_by_position_and_detached_from_later_fits(
     manager = GlobalSurrogateManager(
         RBFSurrogate(GaussianKernel()),
         ArchiveObjectiveSet(),
-        accuracy_evaluator=_KnownAccuracy(0.8),
+        accuracy_evaluator=FixedAccuracyEvaluator(0.8),
     )
     runtime = _ib_optimizer(manager).create_runtime(seed=1)
     try:
@@ -195,7 +184,7 @@ def test_a_local_manager_reports_its_accuracy_at_its_position() -> None:
     manager = LocalSurrogateManager(
         RBFSurrogate(GaussianKernel()),
         KNNObjectiveSet(3),
-        accuracy_evaluator=_KnownAccuracy(0.6),
+        accuracy_evaluator=FixedAccuracyEvaluator(0.6),
     )
     runtime = _ib_optimizer(manager).create_runtime(seed=1)
     try:
@@ -212,7 +201,7 @@ def test_a_branch_and_solve_copy_report_its_own_subtree_accuracy() -> None:
     manager = GlobalSurrogateManager(
         RBFSurrogate(GaussianKernel()),
         ArchiveObjectiveSet(),
-        accuracy_evaluator=_KnownAccuracy(0.8),
+        accuracy_evaluator=FixedAccuracyEvaluator(0.8),
     )
     inner = DrivingOptimizer(
         strategy=_ib_strategy(manager),

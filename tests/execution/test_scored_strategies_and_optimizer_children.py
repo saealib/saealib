@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from _support.runtime_control import run_runtime_to_end
 
 from saealib import (
     GA,
@@ -27,7 +28,6 @@ from saealib import (
 )
 from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import ConfigurationError
-from saealib.execution.driving import StepStatus
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
 
@@ -57,18 +57,6 @@ def _rbf() -> RBFSurrogate:
 
 def _manager(surrogate: RBFSurrogate | None = None) -> GlobalSurrogateManager:
     return GlobalSurrogateManager(_rbf() if surrogate is None else surrogate)
-
-
-def _run_to_end(runtime) -> None:
-    try:
-        status = StepStatus.ADVANCED
-        for _ in range(50):
-            status = runtime.step()
-            if status is StepStatus.FINISHED:
-                break
-        assert status is StepStatus.FINISHED
-    finally:
-        runtime.close()
 
 
 def test_individual_based_subclass_overrides_run_in_optimizer() -> None:
@@ -109,7 +97,7 @@ def test_individual_based_subclass_overrides_run_in_optimizer() -> None:
         initializer=RandomInitializer(6, 4),
         termination=max_gen(2),
     )
-    _run_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=7))
+    run_runtime_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=7))
     assert "propose" in calls
     assert "apply_results" in calls
 
@@ -152,7 +140,7 @@ def test_generation_based_subclass_overrides_run_in_optimizer() -> None:
         initializer=RandomInitializer(6, 4),
         termination=max_gen(2),
     )
-    _run_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=7))
+    run_runtime_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=7))
     assert "propose" in calls
     assert "apply_results" in calls
 
@@ -196,7 +184,7 @@ def test_pre_selection_subclass_overrides_run_in_optimizer() -> None:
         initializer=RandomInitializer(6, 4),
         termination=max_gen(2),
     )
-    _run_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=7))
+    run_runtime_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=7))
     assert "propose" in calls
     assert "apply_results" in calls
 
@@ -253,7 +241,7 @@ def test_optimizer_places_algorithm_surrogate_manager_and_acquisition() -> None:
     assert opt.strategy.algorithm is alg
     assert opt.strategy.surrogate_manager is mgr
     assert opt.strategy.acquisition is acq
-    _run_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=5))
+    run_runtime_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=5))
 
 
 def test_optimizer_wraps_bare_surrogate_in_default_manager() -> None:
@@ -269,7 +257,7 @@ def test_optimizer_wraps_bare_surrogate_in_default_manager() -> None:
     )
     assert isinstance(opt.strategy.surrogate_manager, LocalSurrogateManager)
     assert opt.strategy.surrogate_manager.surrogate is surrogate
-    _run_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=5))
+    run_runtime_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=5))
 
 
 def test_optimizer_with_omitted_strategy_builds_default_and_places_children() -> None:
@@ -331,8 +319,8 @@ def test_optimizer_copy_rule_keeps_shared_strategy_unchanged() -> None:
     assert opt_a.strategy is not opt_b.strategy
     assert opt_a.strategy.algorithm.mutation.prob_var == pytest.approx(0.15)
     assert opt_b.strategy.algorithm.mutation.prob_var == pytest.approx(0.85)
-    _run_to_end(opt_a.create_runtime(evaluator=SerialEvaluator(), seed=9))
-    _run_to_end(opt_b.create_runtime(evaluator=SerialEvaluator(), seed=9))
+    run_runtime_to_end(opt_a.create_runtime(evaluator=SerialEvaluator(), seed=9))
+    run_runtime_to_end(opt_b.create_runtime(evaluator=SerialEvaluator(), seed=9))
 
     plain_opt = Optimizer(
         problem=_sphere_problem(),

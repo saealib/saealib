@@ -15,12 +15,13 @@ Tests cover:
   archive-based acquisitions
 """
 
-from typing import Any, ClassVar
+from typing import ClassVar
 
 import numpy as np
 import pytest
 from _support.component_fakes import RecordingComparison, archive_from_rows
 from _support.narrowing import random_state_tuple
+from _support.surrogate_fixtures import UncopyableSurrogate, acquisition_call_arguments
 
 from saealib.acquisition import CompositeAcquisition, MeanPrediction
 from saealib.acquisition.archive_based import (
@@ -33,7 +34,6 @@ from saealib.acquisition.winrate import WinRateAcquisition
 from saealib.comparators import SingleObjectiveComparator
 from saealib.exceptions import ValidationError
 from saealib.execution._component_streams import _standalone
-from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.problem import Problem
 from saealib.surrogate.accuracy import (
@@ -67,14 +67,6 @@ DIM = 2
 N_OBJ = 1
 
 
-def _acquisition_arguments():
-    """Return the generator and counters an unbound acquisition call takes."""
-    return {
-        "rng": np.random.default_rng(0),
-        "progress": Progress(step=0, fe=0, decision_count=0, gen=0),
-    }
-
-
 def _scores(result: AcquisitionResult) -> np.ndarray:
     assert result.scores is not None
     return result.scores
@@ -90,18 +82,6 @@ class _RecordingFitSurrogate(Surrogate):
             for value in self.rng.integers(0, 2**63 - 1, size=2, dtype=np.int64)
         )
         type(self).records.append(draws)
-
-    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
-        return SurrogatePrediction.objective(value=np.zeros((len(test_x), 1)))
-
-
-class _CopyFailingSurrogate(Surrogate):
-    def __deepcopy__(self, memo: dict[int, Any]) -> Surrogate:
-        del memo
-        raise RuntimeError("copy failed")
-
-    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
-        del train_x, train_y
 
     def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
         return SurrogatePrediction.objective(value=np.zeros((len(test_x), 1)))
@@ -445,7 +425,7 @@ class TestGlobalSurrogateManager:
             prediction = manager.predict(candidates, archive_1obj)
         scores = _scores(
             acquisition.evaluate(
-                candidates, prediction, archive_1obj, **_acquisition_arguments()
+                candidates, prediction, archive_1obj, **acquisition_call_arguments()
             )
         )
         assert scores.shape == (len(candidates),)
@@ -462,7 +442,7 @@ class TestGlobalSurrogateManager:
             prediction = manager.predict(candidates, archive_1obj)
         scores = _scores(
             acquisition.evaluate(
-                candidates, prediction, archive_1obj, **_acquisition_arguments()
+                candidates, prediction, archive_1obj, **acquisition_call_arguments()
             )
         )
         assert np.all(np.isfinite(scores))
@@ -481,7 +461,7 @@ class TestGlobalSurrogateManager:
             prediction = manager.predict(candidates, archive_2obj)
         scores = _scores(
             acquisition.evaluate(
-                candidates, prediction, archive_2obj, **_acquisition_arguments()
+                candidates, prediction, archive_2obj, **acquisition_call_arguments()
             )
         )
         assert scores.shape == (len(candidates),)
@@ -521,7 +501,7 @@ class TestLocalSurrogateManager:
             prediction = manager.predict(candidates, archive_1obj)
         scores = _scores(
             acquisition.evaluate(
-                candidates, prediction, archive_1obj, **_acquisition_arguments()
+                candidates, prediction, archive_1obj, **acquisition_call_arguments()
             )
         )
         assert scores.shape == (len(candidates),)
@@ -554,7 +534,7 @@ class TestLocalSurrogateManager:
             prediction = manager.predict(candidates, archive_1obj)
         scores = _scores(
             MeanPrediction().evaluate(
-                candidates, prediction, archive_1obj, **_acquisition_arguments()
+                candidates, prediction, archive_1obj, **acquisition_call_arguments()
             )
         )
         assert scores.shape == (len(candidates),)
@@ -573,7 +553,7 @@ class TestLocalSurrogateManager:
             prediction = manager.predict(candidates, archive_1obj)
         scores = _scores(
             acquisition.evaluate(
-                candidates, prediction, archive_1obj, **_acquisition_arguments()
+                candidates, prediction, archive_1obj, **acquisition_call_arguments()
             )
         )
         assert np.all(np.isfinite(scores))
@@ -641,7 +621,7 @@ class TestCompositeSurrogateManager:
             prediction = mgr.predict(candidates, archive_1obj)
         scores = _scores(
             composite_acq.evaluate(
-                candidates, prediction, archive_1obj, **_acquisition_arguments()
+                candidates, prediction, archive_1obj, **acquisition_call_arguments()
             )
         )
         assert scores.shape == (len(candidates),)
@@ -659,7 +639,7 @@ class TestCompositeSurrogateManager:
             prediction = mgr.predict(candidates, archive_1obj)
         scores = _scores(
             composite_acq.evaluate(
-                candidates, prediction, archive_1obj, **_acquisition_arguments()
+                candidates, prediction, archive_1obj, **acquisition_call_arguments()
             )
         )
         assert scores.shape == (len(candidates),)
@@ -678,7 +658,7 @@ class TestCompositeSurrogateManager:
             prediction = mgr.predict(candidates, archive_1obj)
         scores = _scores(
             composite_acq.evaluate(
-                candidates, prediction, archive_1obj, **_acquisition_arguments()
+                candidates, prediction, archive_1obj, **acquisition_call_arguments()
             )
         )
         assert np.all(scores >= 0.0)
@@ -698,7 +678,7 @@ class TestCompositeSurrogateManager:
             prediction = mgr.predict(candidates, archive_1obj)
         scores = _scores(
             composite_acq.evaluate(
-                candidates, prediction, archive_1obj, **_acquisition_arguments()
+                candidates, prediction, archive_1obj, **acquisition_call_arguments()
             )
         )
         assert scores.shape == (len(candidates),)
@@ -717,7 +697,7 @@ class TestNoveltyAcquisition:
     ) -> None:
         acq = NoveltyAcquisition(k=3)
         result = acq.evaluate(
-            candidates, None, archive_1obj, **_acquisition_arguments()
+            candidates, None, archive_1obj, **acquisition_call_arguments()
         )
         assert result.scores is not None
         assert result.scores.shape == (len(candidates),)
@@ -730,7 +710,7 @@ class TestNoveltyAcquisition:
         empty_arc = Archive(attrs, init_capacity=10)
         acq = NoveltyAcquisition(k=3)
         scores = _scores(
-            acq.evaluate(candidates, None, empty_arc, **_acquisition_arguments())
+            acq.evaluate(candidates, None, empty_arc, **acquisition_call_arguments())
         )
         np.testing.assert_array_equal(scores, np.ones(len(candidates)))
 
@@ -739,7 +719,7 @@ class TestNoveltyAcquisition:
     ) -> None:
         acq = NoveltyAcquisition(k=3)
         scores = _scores(
-            acq.evaluate(candidates, None, archive_1obj, **_acquisition_arguments())
+            acq.evaluate(candidates, None, archive_1obj, **acquisition_call_arguments())
         )
         assert np.all(scores >= 0.0)
 
@@ -749,10 +729,10 @@ class TestNoveltyAcquisition:
         far = np.array([[100.0, 100.0]])
         acq = NoveltyAcquisition(k=1)
         score_near = _scores(
-            acq.evaluate(near, None, archive_1obj, **_acquisition_arguments())
+            acq.evaluate(near, None, archive_1obj, **acquisition_call_arguments())
         )[0]
         score_far = _scores(
-            acq.evaluate(far, None, archive_1obj, **_acquisition_arguments())
+            acq.evaluate(far, None, archive_1obj, **acquisition_call_arguments())
         )[0]
         assert score_far > score_near
 
@@ -761,7 +741,7 @@ class TestNoveltyAcquisition:
         acq = NoveltyAcquisition(k=1000)
         candidates = np.zeros((3, DIM))
         scores = _scores(
-            acq.evaluate(candidates, None, archive_1obj, **_acquisition_arguments())
+            acq.evaluate(candidates, None, archive_1obj, **acquisition_call_arguments())
         )
         assert scores.shape == (3,)
         assert np.all(np.isfinite(scores))
@@ -771,12 +751,12 @@ class TestNoveltyAcquisition:
         candidates = np.zeros((5, DIM))
         s1 = _scores(
             NoveltyAcquisition(k=1).evaluate(
-                candidates, None, archive_1obj, **_acquisition_arguments()
+                candidates, None, archive_1obj, **acquisition_call_arguments()
             )
         )
         s5 = _scores(
             NoveltyAcquisition(k=5).evaluate(
-                candidates, None, archive_1obj, **_acquisition_arguments()
+                candidates, None, archive_1obj, **acquisition_call_arguments()
             )
         )
         # mean of 1 NN vs mean of 5 NN — they may differ
@@ -801,14 +781,14 @@ class TestInverseDensityAcquisition:
         empty_arc = Archive(attrs, init_capacity=10)
         acq = InverseDensityAcquisition(eps=1.0)
         scores = _scores(
-            acq.evaluate(candidates, None, empty_arc, **_acquisition_arguments())
+            acq.evaluate(candidates, None, empty_arc, **acquisition_call_arguments())
         )
         np.testing.assert_array_equal(scores, np.ones(len(candidates)))
 
     def test_scores_shape(self, archive_1obj: Archive, candidates: np.ndarray) -> None:
         acq = InverseDensityAcquisition(eps=1.0)
         scores = _scores(
-            acq.evaluate(candidates, None, archive_1obj, **_acquisition_arguments())
+            acq.evaluate(candidates, None, archive_1obj, **acquisition_call_arguments())
         )
         assert scores.shape == (len(candidates),)
 
@@ -817,7 +797,7 @@ class TestInverseDensityAcquisition:
     ) -> None:
         acq = InverseDensityAcquisition(eps=1.0)
         scores = _scores(
-            acq.evaluate(candidates, None, archive_1obj, **_acquisition_arguments())
+            acq.evaluate(candidates, None, archive_1obj, **acquisition_call_arguments())
         )
         assert np.all(scores > 0.0)
 
@@ -827,10 +807,10 @@ class TestInverseDensityAcquisition:
         sparse = np.array([[100.0, 100.0]])  # far away, zero neighbors
         acq = InverseDensityAcquisition(eps=0.5)
         score_dense = _scores(
-            acq.evaluate(dense, None, archive_1obj, **_acquisition_arguments())
+            acq.evaluate(dense, None, archive_1obj, **acquisition_call_arguments())
         )[0]
         score_sparse = _scores(
-            acq.evaluate(sparse, None, archive_1obj, **_acquisition_arguments())
+            acq.evaluate(sparse, None, archive_1obj, **acquisition_call_arguments())
         )[0]
         assert score_sparse > score_dense
 
@@ -839,12 +819,12 @@ class TestInverseDensityAcquisition:
         candidate = np.zeros((1, DIM))
         score_small_eps = _scores(
             InverseDensityAcquisition(eps=0.01).evaluate(
-                candidate, None, archive_1obj, **_acquisition_arguments()
+                candidate, None, archive_1obj, **acquisition_call_arguments()
             )
         )[0]
         score_large_eps = _scores(
             InverseDensityAcquisition(eps=100.0).evaluate(
-                candidate, None, archive_1obj, **_acquisition_arguments()
+                candidate, None, archive_1obj, **acquisition_call_arguments()
             )
         )[0]
         assert score_small_eps >= score_large_eps
@@ -862,7 +842,7 @@ class TestMaximinDistanceAcquisition:
     def test_scores_shape(self, archive_1obj: Archive, candidates: np.ndarray) -> None:
         acq = MaximinDistanceAcquisition()
         scores = _scores(
-            acq.evaluate(candidates, None, archive_1obj, **_acquisition_arguments())
+            acq.evaluate(candidates, None, archive_1obj, **acquisition_call_arguments())
         )
         assert scores.shape == (len(candidates),)
 
@@ -870,7 +850,7 @@ class TestMaximinDistanceAcquisition:
         acq = MaximinDistanceAcquisition()
         single = np.zeros((1, DIM))
         scores = _scores(
-            acq.evaluate(single, None, archive_1obj, **_acquisition_arguments())
+            acq.evaluate(single, None, archive_1obj, **acquisition_call_arguments())
         )
         np.testing.assert_array_equal(scores, np.ones(1))
 
@@ -879,7 +859,7 @@ class TestMaximinDistanceAcquisition:
     ) -> None:
         acq = MaximinDistanceAcquisition()
         scores = _scores(
-            acq.evaluate(candidates, None, archive_1obj, **_acquisition_arguments())
+            acq.evaluate(candidates, None, archive_1obj, **acquisition_call_arguments())
         )
         assert np.all(scores >= 0.0)
 
@@ -890,7 +870,7 @@ class TestMaximinDistanceAcquisition:
         candidates = np.vstack([clustered, isolated_point[np.newaxis]])
         acq = MaximinDistanceAcquisition()
         scores = _scores(
-            acq.evaluate(candidates, None, archive_1obj, **_acquisition_arguments())
+            acq.evaluate(candidates, None, archive_1obj, **acquisition_call_arguments())
         )
         assert scores[-1] > scores[0]
 
@@ -903,7 +883,7 @@ class TestMaximinDistanceAcquisition:
         empty_arc = Archive(attrs, init_capacity=10)
         acq = MaximinDistanceAcquisition()
         scores = _scores(
-            acq.evaluate(candidates, None, empty_arc, **_acquisition_arguments())
+            acq.evaluate(candidates, None, empty_arc, **acquisition_call_arguments())
         )
         assert scores.shape == (len(candidates),)
         assert np.all(np.isfinite(scores))
@@ -1147,7 +1127,7 @@ class TestLocalSurrogateManagerAccuracy:
 
     def test_local_loo_copy_failure_propagates(self, archive_1obj: Archive) -> None:
         manager = LocalSurrogateManager(
-            _CopyFailingSurrogate(),
+            UncopyableSurrogate(),
             accuracy_evaluator=KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3),
         )
         with (
@@ -1255,12 +1235,12 @@ class TestLocalSurrogateManagerAccuracy:
             pred_without = manager_without.predict(candidates, archive_1obj)
         scores_with = _scores(
             MeanPrediction().evaluate(
-                candidates, pred_with, archive_1obj, **_acquisition_arguments()
+                candidates, pred_with, archive_1obj, **acquisition_call_arguments()
             )
         )
         scores_without = _scores(
             MeanPrediction().evaluate(
-                candidates, pred_without, archive_1obj, **_acquisition_arguments()
+                candidates, pred_without, archive_1obj, **acquisition_call_arguments()
             )
         )
         # Scores differ because the nearest neighbor is excluded from training
@@ -1398,7 +1378,7 @@ class TestPairwiseSurrogateManager:
             )
         scores = _scores(
             WinRateAcquisition().evaluate(
-                candidates, prediction, archive_pairwise, **_acquisition_arguments()
+                candidates, prediction, archive_pairwise, **acquisition_call_arguments()
             )
         )
         assert scores.shape == (len(candidates),)
@@ -1452,7 +1432,7 @@ class TestPairwiseSurrogateManager:
             )
         scores = _scores(
             WinRateAcquisition().evaluate(
-                candidates, prediction, archive_pairwise, **_acquisition_arguments()
+                candidates, prediction, archive_pairwise, **acquisition_call_arguments()
             )
         )
         assert np.all(scores >= 0.0)

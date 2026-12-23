@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import threading
 from typing import Any
 
 import numpy as np
@@ -19,7 +18,7 @@ from _support.component_fixtures import (
 )
 from _support.driven_runtimes import scripted_runtime
 from _support.narrowing import root_strategy
-from _support.runtime_control import settle_runtime
+from _support.runtime_control import settle_runtime, step_in_background_thread
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.state_checks import mark_predicted_rows as _predicted
 from _support.strategy_nodes import ScriptedStrategy
@@ -306,22 +305,6 @@ class Asker(Transition):
             self.outcomes.append(outcome)
         finally:
             self.finished.append("closed")
-
-
-def _step_in_thread(runtime: Any, timeout: float = 5.0) -> list[BaseException]:
-    errors: list[BaseException] = []
-
-    def run() -> None:
-        try:
-            runtime.step()
-        except BaseException as error:
-            errors.append(error)
-
-    thread = threading.Thread(target=run, daemon=True)
-    thread.start()
-    thread.join(timeout)
-    assert not thread.is_alive()
-    return errors
 
 
 # ------------------------------------------------------------------ acceptance
@@ -731,7 +714,7 @@ def test_cancelled_unsent_rows_are_not_charged() -> None:
         runtime.callbacks.register(PostEvaluationRequestEvent, events)
         charged = runtime.ledger.charged
         runtime.request(unevaluated_rows_request(*rows))
-        errors = _step_in_thread(runtime)
+        errors = step_in_background_thread(runtime)
         assert len(errors) == 1
         assert runtime.closed
         assert runtime.ledger.charged == charged + 1

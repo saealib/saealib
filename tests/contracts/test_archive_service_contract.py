@@ -7,12 +7,12 @@ from typing import cast
 
 import numpy as np
 import pytest
+from _support.problems import single_symbol_object_space
 
 from saealib.exceptions import ValidationError
 from saealib.population import Archive, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
-from saealib.space import EquivalenceService, FingerprintService, ObjectSpace
-from saealib.space.representation import Fixed, ParameterSpec, RepresentationSpec
+from saealib.space import EquivalenceService, FingerprintService
 
 
 class _ExactService:
@@ -63,19 +63,6 @@ def _append_attrs() -> list[PopulationAttribute]:
         PopulationAttribute("id", np.int64, (), default=-1),
         PopulationAttribute("request_id", np.int64, (), default=-1),
     ]
-
-
-def _object_space() -> ObjectSpace:
-    return ObjectSpace(
-        RepresentationSpec(
-            kind="sequence",
-            parameters=(
-                ParameterSpec(name="alphabet", value=Fixed(value=frozenset({"a"}))),
-                ParameterSpec(name="min_length", value=Fixed(value=1)),
-                ParameterSpec(name="max_length", value=Fixed(value=10)),
-            ),
-        )
-    )
 
 
 def test_exact_identity_uses_fingerprint_without_constructing_kdtree(
@@ -138,7 +125,7 @@ def test_object_space_append_archive_needs_no_identity_service() -> None:
         _append_attrs(),
         genomes=ObjectBatch(),
         duplicate_policy="append",
-        space=_object_space(),
+        space=single_symbol_object_space(),
     )
 
     archive.add(
@@ -165,7 +152,7 @@ def test_service_less_keep_first_names_missing_fingerprint_service() -> None:
             _append_attrs(),
             genomes=ObjectBatch(),
             duplicate_policy="keep_first",
-            space=_object_space(),
+            space=single_symbol_object_space(),
         )
 
 

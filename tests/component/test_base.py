@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from typing import Any
 
 import pytest
+from _support.component_bindings import BINDING_STORES, close_bindings  # noqa: F401
+from _support.component_doubles import SingleObjectiveProblemStub
 
 from saealib.component import Component
 from saealib.component import _bindings as bindings
@@ -32,11 +34,6 @@ from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.problem import ProblemView
-
-
-class _ProblemDouble:
-    direction = (-1.0,)
-    n_obj = 1
 
 
 def _user_attributes(component: Component) -> dict[str, Any]:
@@ -208,24 +205,16 @@ class HeldWrites:
         self.pending.append(operation)
 
 
-_STORES: list[_BindingStore] = []
-
-
-@pytest.fixture(autouse=True)
-def _close_bindings() -> Any:
-    yield
-    for store in _STORES:
-        store.close()
-    _STORES.clear()
-
-
 def _bind(component: Component, notifier: Any = None) -> None:
     """Bind one component in a store that lives until the test ends."""
     store = _BindingStore()
     store.bind(
-        component, rng=object(), problem=_ProblemDouble(), on_external_write=notifier
+        component,
+        rng=object(),
+        problem=SingleObjectiveProblemStub(),
+        on_external_write=notifier,
     )
-    _STORES.append(store)
+    BINDING_STORES.append(store)
 
 
 def test_a_subclass_initializes_without_calling_super_init() -> None:
@@ -457,7 +446,7 @@ def test_seed_defaults_to_none_and_a_subclass_may_set_it() -> None:
 
 def test_binding_supplies_rng_and_problem() -> None:
     component = Recording()
-    stream, problem = Stream(), _ProblemDouble()
+    stream, problem = Stream(), SingleObjectiveProblemStub()
 
     other = Recording()
     store = _BindingStore()
@@ -480,7 +469,7 @@ def test_the_binding_is_not_an_attribute_of_the_component() -> None:
 def test_binding_a_component_another_run_holds_is_refused() -> None:
     component = Recording()
     store = _BindingStore()
-    store.bind(component, rng=object(), problem=_ProblemDouble())
+    store.bind(component, rng=object(), problem=SingleObjectiveProblemStub())
 
     other = _BindingStore()
     with pytest.raises(
@@ -490,7 +479,7 @@ def test_binding_a_component_another_run_holds_is_refused() -> None:
             component,
             position=Position.parse("algorithm"),
             rng=object(),
-            problem=_ProblemDouble(),
+            problem=SingleObjectiveProblemStub(),
         )
 
     assert info.value.code == "component_already_bound"
@@ -503,12 +492,15 @@ def test_a_refused_binding_leaves_the_first_run_in_place() -> None:
     notifier = AppliedWrites()
     store = _BindingStore()
     store.bind(
-        component, rng=object(), problem=_ProblemDouble(), on_external_write=notifier
+        component,
+        rng=object(),
+        problem=SingleObjectiveProblemStub(),
+        on_external_write=notifier,
     )
 
     other = _BindingStore()
     with pytest.raises(ConfigurationError):
-        other.bind(component, rng=object(), problem=_ProblemDouble())
+        other.bind(component, rng=object(), problem=SingleObjectiveProblemStub())
 
     component.total = 2
 
@@ -520,7 +512,7 @@ def test_a_refused_binding_leaves_the_first_run_in_place() -> None:
 def test_unbinding_restores_the_unbound_error() -> None:
     component = Recording()
     store = _BindingStore()
-    store.bind(component, rng=object(), problem=_ProblemDouble())
+    store.bind(component, rng=object(), problem=SingleObjectiveProblemStub())
 
     store.unbind(component)
     store.unbind(component)
@@ -534,7 +526,7 @@ def test_closing_the_store_removes_every_binding() -> None:
     components = (Recording(), Recording())
     store = _BindingStore()
     for component in components:
-        store.bind(component, rng=object(), problem=_ProblemDouble())
+        store.bind(component, rng=object(), problem=SingleObjectiveProblemStub())
 
     store.close()
     store.close()
@@ -548,7 +540,7 @@ def test_closing_the_store_removes_every_binding() -> None:
 def test_a_collected_store_leaves_the_component_unbound() -> None:
     component = Recording()
     store = _BindingStore()
-    store.bind(component, rng=Stream(), problem=_ProblemDouble())
+    store.bind(component, rng=Stream(), problem=SingleObjectiveProblemStub())
     assert component.rng is not None
 
     store_ref = weakref.ref(store)
@@ -564,7 +556,7 @@ def test_a_collected_store_leaves_the_component_unbound() -> None:
 def test_a_collected_store_leaves_no_index_entry() -> None:
     component = Recording()
     store = _BindingStore()
-    store.bind(component, rng=object(), problem=_ProblemDouble())
+    store.bind(component, rng=object(), problem=SingleObjectiveProblemStub())
     key = id(component)
     assert key in bindings._BOUND_BY
 
@@ -579,7 +571,7 @@ def test_a_discarded_store_releases_its_watch_on_the_component() -> None:
 
     for _ in range(200):
         store = _BindingStore()
-        store.bind(component, rng=object(), problem=_ProblemDouble())
+        store.bind(component, rng=object(), problem=SingleObjectiveProblemStub())
         del store
     gc.collect()
 
@@ -595,7 +587,7 @@ def test_a_collected_component_releases_its_binding() -> None:
     component = Recording()
     stream = Stream()
     stream_ref = weakref.ref(stream)
-    store.bind(component, rng=stream, problem=_ProblemDouble())
+    store.bind(component, rng=stream, problem=SingleObjectiveProblemStub())
     del stream
 
     assert stream_ref() is not None
@@ -634,8 +626,8 @@ def test_equal_components_keep_separate_bindings() -> None:
     first, second = Unhashable(1), Unhashable(1)
     first_stream, second_stream = Stream(), Stream()
     store = _BindingStore()
-    store.bind(first, rng=first_stream, problem=_ProblemDouble())
-    store.bind(second, rng=second_stream, problem=_ProblemDouble())
+    store.bind(first, rng=first_stream, problem=SingleObjectiveProblemStub())
+    store.bind(second, rng=second_stream, problem=SingleObjectiveProblemStub())
 
     assert first == second
     assert first.rng is first_stream
@@ -646,7 +638,7 @@ def test_an_attribute_named_like_internal_state_keeps_the_binding() -> None:
     component = Recording()
     stream = Stream()
     store = _BindingStore()
-    store.bind(component, rng=stream, problem=_ProblemDouble())
+    store.bind(component, rng=stream, problem=SingleObjectiveProblemStub())
 
     setattr(component, "_binding", "shadow")
     delattr(component, "_binding")
@@ -895,7 +887,10 @@ def test_a_held_write_is_refused_after_the_binding_ends(release: str) -> None:
     notifier = HeldWrites()
     store = _BindingStore()
     store.bind(
-        component, rng=object(), problem=_ProblemDouble(), on_external_write=notifier
+        component,
+        rng=object(),
+        problem=SingleObjectiveProblemStub(),
+        on_external_write=notifier,
     )
     component.total = 3
     held = notifier.pending[0]
@@ -904,7 +899,7 @@ def test_a_held_write_is_refused_after_the_binding_ends(release: str) -> None:
         store.bind(
             component,
             rng=object(),
-            problem=_ProblemDouble(),
+            problem=SingleObjectiveProblemStub(),
             on_external_write=notifier,
         )
     elif release == "unbind":
@@ -946,7 +941,10 @@ def test_a_restore_from_an_ended_binding_is_refused(release: str) -> None:
     notifier = AppliedWrites()
     store = _BindingStore()
     store.bind(
-        component, rng=object(), problem=_ProblemDouble(), on_external_write=notifier
+        component,
+        rng=object(),
+        problem=SingleObjectiveProblemStub(),
+        on_external_write=notifier,
     )
     component.total = 2
     operation = notifier.operations[0]
@@ -956,14 +954,14 @@ def test_a_restore_from_an_ended_binding_is_refused(release: str) -> None:
         store.bind(
             component,
             rng=object(),
-            problem=_ProblemDouble(),
+            problem=SingleObjectiveProblemStub(),
             on_external_write=notifier,
         )
     elif release == "unbind":
         store.unbind(component)
     elif release == "move":
         store.unbind(component)
-        other.bind(component, rng=object(), problem=_ProblemDouble())
+        other.bind(component, rng=object(), problem=SingleObjectiveProblemStub())
     else:
         store.close()
     component.total = 9
@@ -981,13 +979,19 @@ def test_a_write_after_a_rebind_is_current() -> None:
     notifier = HeldWrites()
     store = _BindingStore()
     store.bind(
-        component, rng=object(), problem=_ProblemDouble(), on_external_write=notifier
+        component,
+        rng=object(),
+        problem=SingleObjectiveProblemStub(),
+        on_external_write=notifier,
     )
 
     component.total = 1
     held = notifier.pending[0]
     store.bind(
-        component, rng=object(), problem=_ProblemDouble(), on_external_write=notifier
+        component,
+        rng=object(),
+        problem=SingleObjectiveProblemStub(),
+        on_external_write=notifier,
     )
     component.total = 2
 
@@ -1069,10 +1073,16 @@ def test_binding_and_unbinding_are_not_recorded() -> None:
     store = _BindingStore()
 
     store.bind(
-        component, rng=object(), problem=_ProblemDouble(), on_external_write=notifier
+        component,
+        rng=object(),
+        problem=SingleObjectiveProblemStub(),
+        on_external_write=notifier,
     )
     store.bind(
-        component, rng=object(), problem=_ProblemDouble(), on_external_write=notifier
+        component,
+        rng=object(),
+        problem=SingleObjectiveProblemStub(),
+        on_external_write=notifier,
     )
     store.unbind(component)
     store.close()

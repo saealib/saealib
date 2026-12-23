@@ -15,6 +15,7 @@ from _support.collection_helpers import (
     keep_evaluated_rows,
     published_snapshot,
 )
+from _support.component_doubles import SingleObjectiveProblemStub
 from _support.component_fixtures import (
     ColumnSource,
     CountedDrawer,
@@ -97,12 +98,6 @@ from saealib.termination import (
     max_steps,
     stalled,
 )
-
-
-class _ProblemDouble:
-    direction = (-1.0,)
-    n_obj = 1
-
 
 # --------------------------------------------------------------------- setup
 
@@ -2848,9 +2843,14 @@ def test_a_restore_outside_a_trial_reports_the_external_write() -> None:
         seen.append((operation.name, int(operation.value)))
         operation.apply()
 
-    store.bind(node, rng=None, problem=_ProblemDouble(), on_external_write=handle)
     store.bind(
-        node.target, rng=None, problem=_ProblemDouble(), on_external_write=handle
+        node, rng=None, problem=SingleObjectiveProblemStub(), on_external_write=handle
+    )
+    store.bind(
+        node.target,
+        rng=None,
+        problem=SingleObjectiveProblemStub(),
+        on_external_write=handle,
     )
     try:
         binding = _binding_of(node)
@@ -4122,19 +4122,6 @@ def test_a_released_replicate_record_keeps_its_folded_values() -> None:
         assert pareto_ids
     finally:
         runtime.close()
-
-
-def _replicated(ids: Any) -> EvaluationPlan:
-    """Return a plan that evaluates every row twice."""
-    return EvaluationPlan(
-        requests=(
-            PlannedEvaluation(
-                candidate_ids=np.asarray(ids, dtype=np.int64),
-                replicates=2,
-                metadata={"replicate": 0},
-            ),
-        )
-    )
 
 
 def _mean_values(

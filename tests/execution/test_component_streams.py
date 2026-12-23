@@ -7,6 +7,8 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
+from _support.component_bindings import BINDING_STORES, close_bindings  # noqa: F401
+from _support.component_doubles import SingleObjectiveProblemStub
 from _support.narrowing import require
 
 from saealib.component import Component, Position, build_tree
@@ -22,11 +24,6 @@ from saealib.execution._component_streams import (
 from saealib.execution._random_streams import _RandomStreams
 from saealib.problem import ProblemView
 from saealib.space import PermutationSpace, SequenceSpace, VectorSpace
-
-
-class _ProblemDouble:
-    direction = (-1.0,)
-    n_obj = 1
 
 
 class Leaf(Component):
@@ -114,7 +111,10 @@ class FinalizingProblem:
     def __del__(self) -> None:
         try:
             _bind_all(
-                self.store, build_tree(self.target), _RandomStreams(1), _ProblemDouble()
+                self.store,
+                build_tree(self.target),
+                _RandomStreams(1),
+                SingleObjectiveProblemStub(),
             )
         except ConfigurationError as error:
             self.codes.append(require(error.code))
@@ -140,7 +140,7 @@ class ReenteringCycle:
                 self.foreign,
                 build_tree(self.target),
                 _RandomStreams(seed=2),
-                _ProblemDouble(),
+                SingleObjectiveProblemStub(),
             )
         except ConfigurationError as error:
             self.attempts.append(require(error.code))
@@ -167,17 +167,6 @@ class HeldWrites:
         self.pending.append(operation)
 
 
-_STORES: list[_BindingStore] = []
-
-
-@pytest.fixture(autouse=True)
-def _close_bindings() -> Any:
-    yield
-    for store in _STORES:
-        store.close()
-    _STORES.clear()
-
-
 def _bind_all(
     store: _BindingStore,
     tree: Any,
@@ -197,7 +186,7 @@ def _bind_all(
 def _store() -> _BindingStore:
     """Return a store that lives until the test ends."""
     store = _BindingStore()
-    _STORES.append(store)
+    BINDING_STORES.append(store)
     return store
 
 
@@ -215,14 +204,14 @@ def _draws(tree: Any, count: int = 4) -> dict[str, list[float]]:
 
 def _bound_deep(seed: int) -> Any:
     tree = build_tree(Deep())
-    _bind_all(_store(), tree, _RandomStreams(seed=seed), _ProblemDouble())
+    _bind_all(_store(), tree, _RandomStreams(seed=seed), SingleObjectiveProblemStub())
     return tree
 
 
 def test_every_component_gets_the_generator_and_the_problem_of_its_position() -> None:
     tree = build_tree(Deep())
     streams = _RandomStreams(seed=11)
-    problem = _ProblemDouble()
+    problem = SingleObjectiveProblemStub()
 
     _bind_all(_store(), tree, streams, problem)
 
@@ -236,7 +225,7 @@ def test_every_component_gets_the_generator_and_the_problem_of_its_position() ->
 def test_children_inside_a_container_are_bound_at_their_positions() -> None:
     tree = build_tree(Collected(2))
     streams = _RandomStreams(seed=12)
-    problem = _ProblemDouble()
+    problem = SingleObjectiveProblemStub()
 
     _bind_all(_store(), tree, streams, problem)
 
@@ -272,9 +261,9 @@ def test_an_explicit_seed_draws_the_same_values_at_any_position_and_run_seed() -
     right_leaf = right.child_attribute("leaf")
 
     first = build_tree(SeededPair())
-    _bind_all(_store(), first, _RandomStreams(seed=1), _ProblemDouble())
+    _bind_all(_store(), first, _RandomStreams(seed=1), SingleObjectiveProblemStub())
     second = build_tree(SeededPair())
-    _bind_all(_store(), second, _RandomStreams(seed=2), _ProblemDouble())
+    _bind_all(_store(), second, _RandomStreams(seed=2), SingleObjectiveProblemStub())
 
     seeded = _draw(first[left], 4)
     assert seeded == _draw(first[right], 4)
@@ -296,7 +285,7 @@ def test_an_attribute_renamed_binds_a_different_stream() -> None:
 
     def draw(name: str) -> list[float]:
         tree = build_tree(Renamed(name))
-        _bind_all(_store(), tree, _RandomStreams(seed=8), _ProblemDouble())
+        _bind_all(_store(), tree, _RandomStreams(seed=8), SingleObjectiveProblemStub())
         return _draw(tree[Position.root().child_attribute(name)], 4)
 
     assert draw("alpha") != draw("beta")
@@ -305,7 +294,12 @@ def test_an_attribute_renamed_binds_a_different_stream() -> None:
 def test_a_component_bound_elsewhere_is_refused_before_anything_is_bound() -> None:
     foreign_root = Pair()
     foreign_streams = _RandomStreams(seed=5)
-    _bind_all(_store(), build_tree(foreign_root), foreign_streams, _ProblemDouble())
+    _bind_all(
+        _store(),
+        build_tree(foreign_root),
+        foreign_streams,
+        SingleObjectiveProblemStub(),
+    )
     foreign_leaf = foreign_root.second
 
     root = Pair()
@@ -313,7 +307,7 @@ def test_a_component_bound_elsewhere_is_refused_before_anything_is_bound() -> No
     tree = build_tree(root)
 
     with pytest.raises(ConfigurationError) as info:
-        _bind_all(_store(), tree, _RandomStreams(seed=6), _ProblemDouble())
+        _bind_all(_store(), tree, _RandomStreams(seed=6), SingleObjectiveProblemStub())
 
     assert info.value.code == "component_already_bound"
     assert str(Position.root().child_attribute("second")) in str(info.value)
@@ -335,20 +329,32 @@ def test_a_failed_binding_keeps_the_bindings_and_writes_of_the_same_store() -> N
     tree = build_tree(root)
     store = _store()
     streams = _RandomStreams(seed=9)
-    _bind_all(store, tree, streams, _ProblemDouble(), on_external_write=notifier)
+    _bind_all(
+        store, tree, streams, SingleObjectiveProblemStub(), on_external_write=notifier
+    )
 
     root.first.label = "changed"
     assert [operation.name for operation in notifier.pending] == ["label"]
 
     foreign = Pair()
-    _bind_all(_store(), build_tree(foreign), _RandomStreams(seed=10), _ProblemDouble())
+    _bind_all(
+        _store(),
+        build_tree(foreign),
+        _RandomStreams(seed=10),
+        SingleObjectiveProblemStub(),
+    )
 
     mixed = Pair()
     mixed.first = root.first
     mixed.second = foreign.second
 
     with pytest.raises(ConfigurationError) as info:
-        _bind_all(store, build_tree(mixed), _RandomStreams(seed=11), _ProblemDouble())
+        _bind_all(
+            store,
+            build_tree(mixed),
+            _RandomStreams(seed=11),
+            SingleObjectiveProblemStub(),
+        )
 
     assert info.value.code == "component_already_bound"
     assert root.first.rng is streams.stream(Position.root().child_attribute("first"))
@@ -373,7 +379,9 @@ def test_a_finalizer_of_a_replaced_binding_runs_after_the_bind_loop() -> None:
     original_stream = first.rng
     first.label = "held"
 
-    _bind_all(store, build_tree(Two(first, second)), streams, _ProblemDouble())
+    _bind_all(
+        store, build_tree(Two(first, second)), streams, SingleObjectiveProblemStub()
+    )
 
     assert first.rng is streams.stream(Position.parse("first"))
     assert first.rng is not original_stream
@@ -409,7 +417,7 @@ def test_no_cyclic_collection_runs_between_the_checks_and_the_binds(
     monkeypatch.setattr(_BindingStore, "bind", injecting_bind)
     gc.enable()
     try:
-        _bind_all(store, tree, streams, _ProblemDouble())
+        _bind_all(store, tree, streams, SingleObjectiveProblemStub())
         attempts_inside = list(attempts)
         enabled_after = gc.isenabled()
     finally:
@@ -439,7 +447,12 @@ def test_the_collector_is_enabled_again_when_a_bind_raises(
     gc.enable()
 
     with pytest.raises(ConfigurationError):
-        _bind_all(_store(), build_tree(root), _RandomStreams(seed=1), _ProblemDouble())
+        _bind_all(
+            _store(),
+            build_tree(root),
+            _RandomStreams(seed=1),
+            SingleObjectiveProblemStub(),
+        )
 
     assert gc.isenabled()
 
@@ -450,7 +463,13 @@ def test_a_subtree_bound_at_its_absolute_position_uses_its_stream() -> None:
     streams = _RandomStreams(seed=23)
     candidate = Branch(Leaf("leaf"))
 
-    _bind_all(_store(), build_tree(candidate), streams, _ProblemDouble(), at=branch)
+    _bind_all(
+        _store(),
+        build_tree(candidate),
+        streams,
+        SingleObjectiveProblemStub(),
+        at=branch,
+    )
 
     assert candidate.rng is streams.stream(branch)
     assert candidate.leaf.rng is streams.stream(leaf)
@@ -460,7 +479,7 @@ def test_binding_only_the_new_components_keeps_an_unchanged_binding() -> None:
     reused, other = Leaf("reused"), Leaf("other")
     store = _store()
     streams = _RandomStreams(seed=29)
-    problem = _ProblemDouble()
+    problem = SingleObjectiveProblemStub()
     held = HeldWrites()
     _bind_all(
         store,
@@ -496,7 +515,10 @@ def test_binding_only_the_new_components_keeps_an_unchanged_binding() -> None:
 def test_the_foreign_binding_check_covers_only_the_selected_positions() -> None:
     foreign_leaf = Leaf("foreign")
     _bind_all(
-        _store(), build_tree(foreign_leaf), _RandomStreams(seed=3), _ProblemDouble()
+        _store(),
+        build_tree(foreign_leaf),
+        _RandomStreams(seed=3),
+        SingleObjectiveProblemStub(),
     )
     branch = Position.parse("branch")
 
@@ -505,7 +527,7 @@ def test_the_foreign_binding_check_covers_only_the_selected_positions() -> None:
         _store(),
         build_tree(unselected),
         _RandomStreams(seed=4),
-        _ProblemDouble(),
+        SingleObjectiveProblemStub(),
         at=branch,
         positions=[Position.root()],
     )
@@ -517,7 +539,7 @@ def test_the_foreign_binding_check_covers_only_the_selected_positions() -> None:
             _store(),
             build_tree(selected),
             _RandomStreams(seed=5),
-            _ProblemDouble(),
+            SingleObjectiveProblemStub(),
             at=branch,
             positions=[Position.parse("leaf")],
         )
@@ -534,7 +556,7 @@ def test_a_position_that_the_tree_does_not_hold_is_refused() -> None:
             _store(),
             tree,
             _RandomStreams(seed=1),
-            _ProblemDouble(),
+            SingleObjectiveProblemStub(),
             positions=[Position.parse("missing")],
         )
 
@@ -555,7 +577,7 @@ def test_a_string_is_not_a_collection_of_positions(
             _store(),
             tree,
             _RandomStreams(seed=1),
-            _ProblemDouble(),
+            SingleObjectiveProblemStub(),
             positions=cast(Any, positions),
         )
 
@@ -571,7 +593,7 @@ def test_the_root_of_a_bound_tree_must_be_a_position() -> None:
             _store(),
             build_tree(Leaf()),
             _RandomStreams(seed=1),
-            _ProblemDouble(),
+            SingleObjectiveProblemStub(),
             at=cast(Any, "branch"),
         )
 
@@ -580,7 +602,7 @@ def test_the_root_of_a_bound_tree_must_be_a_position() -> None:
 
 def test_standalone_binds_for_the_block_and_unbinds_on_exit() -> None:
     root = Deep()
-    problem = _ProblemDouble()
+    problem = SingleObjectiveProblemStub()
 
     with _standalone(root, problem, seed=5) as streams:
         tree = build_tree(root)
@@ -599,7 +621,10 @@ def test_standalone_binds_for_the_block_and_unbinds_on_exit() -> None:
 def test_standalone_unbinds_when_the_body_raises() -> None:
     root = Pair()
 
-    with pytest.raises(RuntimeError), _standalone(root, _ProblemDouble(), seed=5):
+    with (
+        pytest.raises(RuntimeError),
+        _standalone(root, SingleObjectiveProblemStub(), seed=5),
+    ):
         raise RuntimeError("body")
 
     with pytest.raises(ConfigurationError) as info:
@@ -610,7 +635,7 @@ def test_standalone_unbinds_when_the_body_raises() -> None:
 def test_two_standalone_blocks_with_one_seed_draw_the_same_values() -> None:
     def draws() -> list[float]:
         root = Deep()
-        with _standalone(root, _ProblemDouble(), seed=41):
+        with _standalone(root, SingleObjectiveProblemStub(), seed=41):
             return _draw(root.pair.first, 7)
 
     assert draws() == draws()
@@ -618,37 +643,37 @@ def test_two_standalone_blocks_with_one_seed_draw_the_same_values() -> None:
 
 def test_an_unseeded_block_records_entropy_that_reproduces_its_draws() -> None:
     root = Deep()
-    with _standalone(root, _ProblemDouble()) as streams:
+    with _standalone(root, SingleObjectiveProblemStub()) as streams:
         drawn = _draw(root.pair.first, 6)
         entropy = streams.record()["entropy"]
 
     replay = Deep()
-    with _standalone(replay, _ProblemDouble(), seed=entropy):
+    with _standalone(replay, SingleObjectiveProblemStub(), seed=entropy):
         assert _draw(replay.pair.first, 6) == drawn
 
     other = Deep()
-    with _standalone(other, _ProblemDouble()):
+    with _standalone(other, SingleObjectiveProblemStub()):
         assert _draw(other.pair.first, 6) != drawn
 
 
 def test_calls_inside_one_block_continue_the_same_stream() -> None:
     root = Drawing()
-    with _standalone(root, _ProblemDouble(), seed=13):
+    with _standalone(root, SingleObjectiveProblemStub(), seed=13):
         drawn = root.draw_child(3) + root.draw_child(3)
 
     replay = Drawing()
-    with _standalone(replay, _ProblemDouble(), seed=13):
+    with _standalone(replay, SingleObjectiveProblemStub(), seed=13):
         assert _draw(replay.child, 6) == drawn
 
 
 def test_standalone_refuses_a_bound_component_and_leaves_it_bound() -> None:
     root = Pair()
     streams = _RandomStreams(seed=21)
-    _bind_all(_store(), build_tree(root), streams, _ProblemDouble())
+    _bind_all(_store(), build_tree(root), streams, SingleObjectiveProblemStub())
 
     with (
         pytest.raises(ConfigurationError) as info,
-        _standalone(root, _ProblemDouble(), seed=22),
+        _standalone(root, SingleObjectiveProblemStub(), seed=22),
     ):
         pass
 

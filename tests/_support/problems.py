@@ -9,7 +9,7 @@ import numpy as np
 from saealib.problem import Problem
 from saealib.problem.constraint import InequalityConstraint
 from saealib.space import ObjectSpace, PermutationSpace, SequenceSpace, VectorSpace
-from saealib.space.representation import RepresentationSpec
+from saealib.space.representation import Fixed, ParameterSpec, RepresentationSpec
 from saealib.variables import IntegerVariable
 
 SPHERE_LOWER = [-5.0, -5.0]
@@ -341,4 +341,17 @@ def callable_sphere_problem(
         lb=[-5.0] * dim,
         ub=[5.0] * dim,
         hard_max_fe=hard_max_fe,
+    )
+
+
+def single_symbol_object_space() -> ObjectSpace:
+    return ObjectSpace(
+        RepresentationSpec(
+            kind="sequence",
+            parameters=(
+                ParameterSpec(name="alphabet", value=Fixed(value=frozenset({"a"}))),
+                ParameterSpec(name="min_length", value=Fixed(value=1)),
+                ParameterSpec(name="max_length", value=Fixed(value=10)),
+            ),
+        )
     )

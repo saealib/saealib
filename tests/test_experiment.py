@@ -3,6 +3,7 @@ import json
 
 import numpy as np
 import pytest
+from _support.builders import sphere_optimizer
 
 from saealib import Optimizer, Problem
 from saealib.algorithms import GenomeGA
@@ -15,19 +16,7 @@ from saealib.selection import SequentialSelection
 from saealib.selection.selection import TruncationSelection
 from saealib.space import PermutationSpace
 from saealib.strategies import DirectStrategy
-from saealib.termination import Termination, max_fe, max_gen
-
-
-def _sphere_optimizer():
-    problem = Problem(
-        func=lambda x: float(np.sum(x**2)),
-        dim=3,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[-2.0] * 3,
-        ub=[2.0] * 3,
-    )
-    return Optimizer(problem, termination=Termination(max_fe(60)))
+from saealib.termination import Termination, max_gen
 
 
 def _read_csv(path):
@@ -38,7 +27,7 @@ def _read_csv(path):
 def test_run_trial_writes_archive_history_and_meta(tmp_path):
     out = tmp_path / "run_seed3"
 
-    result = run_trial(_sphere_optimizer(), seed=3, output_dir=out)
+    result = run_trial(sphere_optimizer(), seed=3, output_dir=out)
 
     assert isinstance(result, RunResult)
     assert result.output_dir == out
@@ -64,7 +53,7 @@ def test_run_trial_carries_labels_onto_the_result_and_meta(tmp_path):
     out = tmp_path / "run"
 
     result = run_trial(
-        _sphere_optimizer(),
+        sphere_optimizer(),
         seed=1,
         output_dir=out,
         labels={"problem": "sphere", "algorithm": "ga"},
@@ -76,11 +65,11 @@ def test_run_trial_carries_labels_onto_the_result_and_meta(tmp_path):
 
 
 def test_run_trial_defaults_to_empty_labels():
-    assert run_trial(_sphere_optimizer(), seed=1).labels == {}
+    assert run_trial(sphere_optimizer(), seed=1).labels == {}
 
 
 def test_run_trial_without_output_dir_writes_nothing(tmp_path):
-    result = run_trial(_sphere_optimizer(), seed=1)
+    result = run_trial(sphere_optimizer(), seed=1)
 
     assert result.output_dir is None
     assert list(tmp_path.iterdir()) == []
@@ -89,7 +78,7 @@ def test_run_trial_without_output_dir_writes_nothing(tmp_path):
 def test_run_trial_omits_history_file_when_the_channel_is_off(tmp_path):
     out = tmp_path / "run"
 
-    run_trial(_sphere_optimizer(), seed=1, output_dir=out, history_channels=())
+    run_trial(sphere_optimizer(), seed=1, output_dir=out, history_channels=())
 
     assert (out / "archive.csv").exists()
     assert (out / "meta.json").exists()
@@ -104,7 +93,7 @@ def test_run_trial_records_the_requested_history_channels(tmp_path):
     out = tmp_path / "run"
 
     run_trial(
-        _sphere_optimizer(),
+        sphere_optimizer(),
         seed=1,
         output_dir=out,
         history_channels=("summary", "front"),
@@ -115,9 +104,9 @@ def test_run_trial_records_the_requested_history_channels(tmp_path):
 
 
 def test_run_trial_seed_argument_drives_reproducibility(tmp_path):
-    first = run_trial(_sphere_optimizer(), seed=7)
-    same = run_trial(_sphere_optimizer(), seed=7)
-    other = run_trial(_sphere_optimizer(), seed=8)
+    first = run_trial(sphere_optimizer(), seed=7)
+    same = run_trial(sphere_optimizer(), seed=7)
+    other = run_trial(sphere_optimizer(), seed=8)
 
     np.testing.assert_allclose(first.best_f, same.best_f)
     assert not np.allclose(first.best_f, other.best_f)
@@ -127,8 +116,8 @@ def test_run_trial_same_seed_writes_identical_files_apart_from_wall_time(tmp_pat
     first = tmp_path / "first"
     second = tmp_path / "second"
 
-    run_trial(_sphere_optimizer(), seed=3, output_dir=first)
-    run_trial(_sphere_optimizer(), seed=3, output_dir=second)
+    run_trial(sphere_optimizer(), seed=3, output_dir=first)
+    run_trial(sphere_optimizer(), seed=3, output_dir=second)
 
     assert (first / "archive.csv").read_text(encoding="utf-8") == (
         second / "archive.csv"
@@ -146,13 +135,13 @@ def test_run_trial_same_seed_writes_identical_files_apart_from_wall_time(tmp_pat
 
 def test_run_trial_requires_a_seed():
     with pytest.raises(ValidationError, match="seed"):
-        run_trial(_sphere_optimizer())
+        run_trial(sphere_optimizer())
     with pytest.raises(ValidationError, match="seed"):
-        run_trial(_sphere_optimizer(), seed=None)
+        run_trial(sphere_optimizer(), seed=None)
 
 
 def test_run_trial_leaves_the_given_optimizer_unchanged():
-    optimizer = _sphere_optimizer()
+    optimizer = sphere_optimizer()
     termination = optimizer.termination
 
     result = run_trial(optimizer, seed=3)

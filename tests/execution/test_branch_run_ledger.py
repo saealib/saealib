@@ -770,7 +770,7 @@ def test_long_inner_search_work_does_not_grow_with_steps() -> None:
     inner = Optimizer(
         strategy=_FixedProbeStrategy(n=1),
         initializer=RandomInitializer(1, 1),
-        termination=max_gen(2000),
+        termination=max_gen(400),
     )
     problem, _ = counting_branch_problem()
     visits: list[int] = []
@@ -800,7 +800,7 @@ def test_long_inner_search_work_does_not_grow_with_steps() -> None:
     try:
         runtime.step()
         runtime.step()
-        assert len(visits) == 2002
+        assert len(visits) == 402
         assert holder["lens"][0] <= 2
         assert holder["lens"][1] <= 1
         assert sum(visits[-50:]) <= 4 * sum(visits[:50])

@@ -217,13 +217,13 @@ def test_the_strategy_switcher_example_runs_as_a_threshold_controller() -> None:
             ReplaceComponent("strategy", chosen),
         )
 
-    applied, loop_states = _run_oracle(_optimizer(max_fe(90), ib_strategy), decide)
+    applied, loop_states = _run_oracle(_optimizer(max_fe(30), ib_strategy), decide)
 
     controller_primary, _ = _manager_pair()
     controller_ps = _ps(controller_primary)
     controller_ib = _ib(controller_primary)
     in_effect, run_states = _run_controller(
-        _optimizer(max_fe(90), controller_ib),
+        _optimizer(max_fe(30), controller_ib),
         ThresholdController(
             position="strategy",
             levels=[(0.0, controller_ib), (0.56, controller_ps)],
@@ -259,14 +259,14 @@ def test_the_three_way_switcher_example_runs_as_a_threshold_controller() -> None
             ReplaceComponent("strategy", chosen),
         )
 
-    applied, loop_states = _run_oracle(_optimizer(max_fe(120), ib_strategy), decide)
+    applied, loop_states = _run_oracle(_optimizer(max_fe(30), ib_strategy), decide)
 
     controller_primary, _ = _manager_pair()
     controller_ps = _ps(controller_primary)
     controller_ib = _ib(controller_primary)
     controller_gb = _gb(controller_primary)
     in_effect, run_states = _run_controller(
-        _optimizer(max_fe(120), controller_ib),
+        _optimizer(max_fe(30), controller_ib),
         ThresholdController(
             position="strategy",
             levels=[

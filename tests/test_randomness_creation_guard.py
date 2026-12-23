@@ -211,7 +211,7 @@ def test_a_violating_run_under_xdist_reports_the_site_and_fails(tmp_path):
             "-n",
             "2",
             "-q",
-            "tests/architecture/test_test_import_policy.py::test_test_files_do_not_import_other_test_files",
+            "tests/test_no_hidden_randomness.py::test_pending_allowlist_is_empty",
         ],
         cwd=guard.ROOT.parents[1],
         env=env,

@@ -319,6 +319,7 @@ __all__ = [
     "registry",
     "repair",
     "repair_clipping",
+    "runtime_parameters",
     "save_preset",
     "selection",
     "space",
@@ -684,6 +685,7 @@ from saealib.comparators import (
 from saealib.comparators import (
     spea2_fitness as spea2_fitness,
 )
+from saealib.component import runtime_parameters as runtime_parameters
 from saealib.component.boundary import RoleCallEvent as RoleCallEvent
 from saealib.controllers import (
     Controller as Controller,

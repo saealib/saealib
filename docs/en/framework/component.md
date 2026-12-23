@@ -30,8 +30,7 @@ Components do not hold the working collections they update through `Population` 
 
 ```python
 import numpy as np
-from saealib import Mutation
-from saealib.component import runtime_parameters
+from saealib import Mutation, runtime_parameters
 
 
 @runtime_parameters("step_scale")

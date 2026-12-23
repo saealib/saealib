@@ -12,17 +12,16 @@ from _support.values_flows import (
     check_lost_rows,
     check_result,
 )
-from _support.values_recording import NON_TRUE_CODES, TRUE_CODE, Published
+from _support.values_recording import NON_TRUE_CODES, TRUE_CODE
 from _support.values_recording import recorded_problem as recorded_problem
 from saealib.problem import EqualityConstraint, InequalityConstraint
 
 
 @dataclass(frozen=True)
 class ValuePolicy:
-    """Declared restrictions: noise, fidelities, nondeterminism, repeated."""
+    """Declared restrictions: noise, nondeterminism, repeated evaluation."""
 
     noise: bool = False
-    fidelities: bool = False
     nondeterministic: bool = False
     repeated: bool = False
 
@@ -109,16 +108,15 @@ class _Checker:
         if policy.nondeterministic or policy.noise:
             if policy.nondeterministic:
                 self.v.restrict("nondeterministic: true rows matched recorded outcomes")
-                outs = rec.values_at(x)
-                if not any(np.array_equal(o, f) for o in outs):
-                    fail(label, row_id, "f", f.tolist(), [o.tolist() for o in outs])
-                for col in range(len(cs)):
-                    vals = rec.values_at(x, column=col)
-                    if not any(float(v) == float(g[col]) for v in vals):
-                        fail(label, row_id, f"g[{col}]", float(g[col]), vals)
+                outs = rec.outcomes_at(x)
+                if not any(
+                    np.array_equal(of, f) and np.array_equal(og, g) for of, og in outs
+                ):
+                    true = [(of.tolist(), og.tolist()) for of, og in outs]
+                    fail(label, row_id, "f and g", (f.tolist(), g.tolist()), true)
             else:
                 self.v.restrict("noise: stored f and g not compared with fresh values")
-                if not rec.values_at(x):
+                if not rec.outcomes_at(x):
                     fail(label, row_id, "x", x.tolist(), "recorded call")
             expected = float(self.cv(g, x)[0])
             if expected != float(cv):
@@ -213,36 +211,6 @@ def check_publication(
     return checker.v
 
 
-def _published_call_count(checker, observation, limit):
-    """Return the prefix of calls whose successful rows the publication holds."""
-    if checker.policy.noise or checker.policy.fidelities:
-        return limit
-    archive = observation.archive
-    if not len(archive):
-        return 0
-    _, xs, fs, _, _, src = checker.arrays(archive)
-    true_rows = np.flatnonzero(src == TRUE_CODE)
-    if not len(true_rows):
-        return 0
-    space = getattr(checker.problem, "space", None)
-    atol, rtol = float(getattr(space, "atol", 0.0)), float(getattr(space, "rtol", 0.0))
-    with checker.recorder._lock:
-        calls = list(checker.recorder.objective_calls[:limit])
-    for index in range(len(calls), 0, -1):
-        pending = calls[index - 1]
-        if pending.failed or pending.value is None:
-            continue
-        x = np.asarray(pending.x, float)
-        f = np.asarray(pending.value, float)
-        matches = any(
-            np.array_equal(fs[row], f) and np.allclose(xs[row], x, rtol=rtol, atol=atol)
-            for row in true_rows
-        )
-        if matches:
-            return index
-    return 0
-
-
 def verify_run(
     runtime,
     recorder,
@@ -262,12 +230,8 @@ def verify_run(
         )
     check_lost_rows(checker, obs, pending_requests)
     result = runtime.result()
-    check_result(checker, result)
+    check_result(checker, result, obs)
     check_history(checker, result, runtime.histories, snapshots)
-    items = list(snapshots) or [Published(obs, len(recorder.objective_calls))]
-    for item in items:
-        calls_before = _published_call_count(
-            checker, item.observation, item.calls_before
-        )
-        check_front(checker, item.observation, calls_before)
+    for observation in [item.observation for item in snapshots] or [obs]:
+        check_front(checker, observation)
     return checker.v

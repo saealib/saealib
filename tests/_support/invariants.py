@@ -120,6 +120,12 @@ def observe_run(
         assert event.role and event.method
         if event.phase == "before":
             assert event.output is None
+        elif (
+            recorder is not None
+            and event.component is runtime.optimizer
+            and event.method in ("initialize", "apply_results")
+        ):
+            recorder.deliver(event)
 
     def ending(event):
         endings.append(event)

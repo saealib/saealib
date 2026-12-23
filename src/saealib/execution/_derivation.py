@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
@@ -16,8 +16,8 @@ def _aggregator_name(aggregator: Any) -> str:
         return getattr(function, "__name__", type(aggregator).__name__)
     if aggregator is None:
         return "ViolationAggregator"
-    if isinstance(aggregator, type) or callable(aggregator) and not hasattr(
-        aggregator, "aggregate"
+    if isinstance(aggregator, type) or (
+        callable(aggregator) and not hasattr(aggregator, "aggregate")
     ):
         return getattr(aggregator, "__name__", type(aggregator).__name__)
     return type(aggregator).__name__
@@ -87,7 +87,9 @@ def aggregate_violations(
     except ValidationError:
         raise
     except Exception as error:
-        raise ValidationError(f"{name} failed to aggregate violations: {error}") from error
+        raise ValidationError(
+            f"{name} failed to aggregate violations: {error}"
+        ) from error
     try:
         result = np.asarray(raw, dtype=float)
     except (TypeError, ValueError) as error:
@@ -102,8 +104,7 @@ def aggregate_violations(
         )
     if not np.isfinite(result).all() or (result < 0.0).any():
         raise ValidationError(
-            f"{name} must return one finite non-negative value per row; got "
-            f"{result!r}"
+            f"{name} must return one finite non-negative value per row; got {result!r}"
         )
     return result
 

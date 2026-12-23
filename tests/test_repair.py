@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pytest
 
@@ -11,14 +13,18 @@ from saealib import (
     EqualityConstraint,
     GradientRepair,
     InequalityConstraint,
+    Optimizer,
     Problem,
     Repair,
+    max_gen,
 )
 from saealib.exceptions import ValidationError
+from saealib.execution.preparation import preparation_diagnostics
+from saealib.space import PermutationSpace
 
 
-def _problem(**overrides):
-    values = dict(
+def _problem(**overrides: Any):
+    values: dict[str, Any] = dict(
         func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
         dim=2,
         n_obj=1,
@@ -121,7 +127,9 @@ def test_bound_reinit_draws_in_bounds_from_its_rng_and_repeats() -> None:
     b = second.repair(x, **args)
     np.testing.assert_array_equal(a, b)
     assert np.all((a >= -2.0) & (a <= 2.0))
-    np.testing.assert_array_equal(first.repair(np.array([1.0, 1.0]), **args), [1.0, 1.0])
+    np.testing.assert_array_equal(
+        first.repair(np.array([1.0, 1.0]), **args), [1.0, 1.0]
+    )
 
 
 def test_gradient_repair_moves_a_violated_solution_toward_feasibility() -> None:
@@ -145,3 +153,21 @@ def test_gradient_repair_supports_equalities_with_numerical_gradients() -> None:
         ub=np.array([2.0, 2.0]),
     )
     assert abs(float(result[0]) - 1.0) < 1e-5
+
+
+def test_non_vector_space_refuses_repair_at_preparation() -> None:
+    space = PermutationSpace(4)
+    problem = Problem(
+        func=lambda x: float(np.sum(np.asarray(x, dtype=float))),
+        dim=space.dim,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=space,
+    )
+    root = Optimizer(problem, repair=BoundReflect(), termination=max_gen(1))
+    _, diagnostics = preparation_diagnostics(root, problem)
+    repair_messages = [
+        item for item in diagnostics if item.code == "repair_requires_vector_space"
+    ]
+    assert len(repair_messages) == 1
+    assert "repair= requires a vector space" in repair_messages[0].message

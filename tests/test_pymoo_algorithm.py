@@ -29,7 +29,6 @@ from saealib.algorithms.pymoo_algorithm import (
 )
 from saealib.comparators import (
     FeasibilityFirst,
-    NSGA2Comparator,
     SingleObjectiveComparator,
 )
 from saealib.exceptions import ConfigurationError

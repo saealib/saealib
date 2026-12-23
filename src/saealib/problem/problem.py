@@ -125,7 +125,8 @@ class Problem:
         ),
         "eps_obj": (
             "Optimizer(problem, comparator=...)",
-            "pass eps_obj to the comparator given to Optimizer(problem, comparator=...)",
+            "pass eps_obj to the comparator given to "
+            "Optimizer(problem, comparator=...)",
         ),
     }
 
@@ -478,8 +479,7 @@ class Problem:
         x : np.ndarray
             The solution to evaluate.
         g : object, optional
-            Ignored; accepted so existing callers may pass a pre-computed
-            constraint vector without re-evaluating constraints.
+            Ignored.  Constraint values do not change the raw objective.
 
         Returns
         -------

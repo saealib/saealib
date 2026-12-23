@@ -6,7 +6,7 @@ import copy
 import pickle
 import threading
 from contextlib import closing
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 import pytest
@@ -18,14 +18,12 @@ from test_genome_ga_pso_runtime import _genome_algorithm
 
 from saealib import (
     EqualityConstraint,
-    InequalityConstraint,
     Problem,
     ProblemView,
     RandomInitializer,
     SerialEvaluator,
     max_gen,
 )
-from saealib.component import runtime_parameters
 from saealib.exceptions import ConfigurationError
 from saealib.execution._driver import _Runtime
 from saealib.execution.driving import (
@@ -579,7 +577,13 @@ def test_islands_with_different_violation_aggregators_migrate_raw_rows() -> None
 
     constraint = InequalityConstraint(lambda x: float(np.sum(x) - 0.5))
     problem = Problem(
-        _sphere, 2, 1, np.array([-1.0]), [-5.0, -5.0], [5.0, 5.0], constraints=[constraint]
+        _sphere,
+        2,
+        1,
+        np.array([-1.0]),
+        [-5.0, -5.0],
+        [5.0, 5.0],
+        constraints=[constraint],
     )
 
     class Doubled(ViolationAggregator):

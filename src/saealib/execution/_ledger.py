@@ -3049,9 +3049,9 @@ class _EvaluationLedger:
             problem = request.problem_record.problem
             n_obj = int(problem.n_obj)
             n_constraints = int(problem.n_constraints)
-            if (
-                update.result.f.shape != (n_rows, n_obj)
-                or update.result.g.shape != (n_rows, n_constraints)
+            if update.result.f.shape != (n_rows, n_obj) or update.result.g.shape != (
+                n_rows,
+                n_constraints,
             ):
                 self._malformed("result channels do not match the problem dimensions")
         if update.status in {

@@ -14,10 +14,11 @@ related_layers: [layer2, layer3]
    saealib.PymooProblem
    saealib.InequalityConstraint
    saealib.EqualityConstraint
-   saealib.ConstraintHandler
-   saealib.StaticToleranceHandler
-   saealib.EpsilonConstraintHandler
-   saealib.GradientRepairHandler
+   saealib.ViolationAggregator
+   saealib.Repair
+   saealib.BoundReflect
+   saealib.BoundReinit
+   saealib.GradientRepair
 ```
 
 ```{eval-rst}

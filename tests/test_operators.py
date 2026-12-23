@@ -21,7 +21,7 @@ from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as algorithm_ask
 
 from saealib import GA, SequentialSelection, TruncationSelection, minimize
-from saealib.comparators import NSGA2Comparator, SingleObjectiveComparator
+from saealib.comparators import NSGA2Comparator
 from saealib.crossover.crossover import (
     Crossover,
     CrossoverBLXAlpha,

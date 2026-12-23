@@ -11,17 +11,18 @@ page_type: concept
 ## Evaluatorの役割
 
 Evaluatorは`EvaluationRequest`を受け取り、`EvaluationResult`を返します。
-リクエストはリクエストID、候補ID、payload（`GenomeBatch`または密な配列）、要求する出力、メタデータを持ちます。Runtimeは返された行を候補IDで対応付けます。`EvaluationResult`の`f`、`g`、`cv`は行数が一致する必要があり、`candidate_ids`を指定する場合は一意で結果の行数と一致しなければなりません。
+リクエストはリクエストID、候補ID、payload（`GenomeBatch`または密な配列）、要求する出力、メタデータを持ちます。Runtimeは返された行を候補IDで対応付けます。`EvaluationResult`の`f`と`g`は行数が一致する必要があり、`candidate_ids`を指定する場合は一意で結果の行数と一致しなければなりません。
 
 `Problem.evaluation_adapter`が設定されている場合、`SerialEvaluator`は`EvaluationAdapter.transform(genomes, request)`を呼び、その戻り値を`Problem.evaluate_batch()`に渡します。未設定でpayloadが`DenseVectorBatch`の場合は`DenseVectorBatch.array`をpayloadとして渡します。
 
 `EvaluationResult`は次の値を保持するデータクラスです。
 
-- **`f`**：目的値。形状は`(n, n_obj)`。
+- **`f`**：生の目的値。形状は`(n, n_obj)`。
 - **`g`**：生の制約値。形状は`(n, n_constraints)`。制約がない場合は`(n, 0)`。
-- **`cv`**：候補ごとの集約制約違反。形状は`(n,)`。制約がない場合はすべて`0`。
 - **`candidate_ids`**：指定した場合の結果各行の候補ID。
 - **`cost`**、**`noise`**、**`outputs`**：任意の評価コスト、ノイズ、追加出力配列。
+
+`EvaluationResult`に`cv`フィールドはなく、実行側がすべての評価経路で最適化の`violation_aggregator`を使って生の`g`から`cv`を導出します。
 
 ## 組み込みEvaluator
 
@@ -64,7 +65,7 @@ print(result.fe)
 
 `RepeatedEvaluation`は各複製について安定した候補IDを持つリクエストを1つずつ含む`EvaluationPlan`を返します。
 リクエストの容量、予算、ライフサイクルはRuntimeが所有し、`EvaluationLimits`はEvaluatorがRuntimeに適用を求める上限を表します。
-失敗はその行に留まります。リクエストが計算済みの行は候補ID付きで保持され、残りの行だけが再試行・再課金されます。`on_failure="skip"`または再試行では提出内の後続行も実行され、`on_failure="raise"`かつ`retry_limit=0`では最初の失敗行で停止します。失敗になるのはNaNだけで、目的値、生の制約値、制約違反のいずれかのNaNがその行の失敗となり、正負の無限大は有効な値のままです。自作評価器が成功行を残すには、成功行を候補ID付きで`PARTIAL`更新、またはエラーを伴う終端`FAILED`更新として返します。リクエスト全体の例外は全行の失敗になります。
+失敗はその行に留まります。リクエストが計算済みの行は候補ID付きで保持され、残りの行だけが再試行・再課金されます。`on_failure="skip"`または再試行では提出内の後続行も実行され、`on_failure="raise"`かつ`retry_limit=0`では最初の失敗行で停止します。失敗になるのはNaNだけで、目的値または生の制約値のNaNがその行の失敗となり、正負の無限大は評価器の値としては有効なままです（違反集約は有限の`cv`を返す必要があります）。自作評価器が成功行を残すには、成功行を候補ID付きで`PARTIAL`更新、またはエラーを伴う終端`FAILED`更新として返します。リクエスト全体の例外は全行の失敗になります。
 
 ## 独自Evaluatorの実装方法
 
@@ -84,22 +85,18 @@ class ReversedOrderEvaluator(Evaluator):
         n = len(x)
         f = np.empty((n, problem.n_obj), dtype=float)
         g = np.empty((n, problem.n_constraints), dtype=float)
-        cv = np.zeros(n, dtype=float)
         for i in reversed(range(n)):
-            g_i, cv_i = problem.evaluate_constraints(x[i])
-            f[i] = problem.evaluate(x[i], g_i)
-            g[i] = g_i
-            cv[i] = cv_i
-        return EvaluationResult(f=f, g=g, cv=cv)
+            f[i] = problem.evaluate(x[i])
+            g[i] = problem.evaluate_constraints(x[i])
+        return EvaluationResult(f=f, g=g)
 ```
 
-`problem.evaluate_constraints(xi)`を`problem.evaluate(xi, g_i)`より先に呼び出す順序を維持します。
-[ConstraintHandler](../problem_and_ranking/constraints.md)は制約値を使って目的値を補正するため、この順序を逆にすると補正が正しく適用されません。
+生の値だけを返します。`problem.evaluate()`は生の目的値、`problem.evaluate_constraints()`は生の制約値です。`cv`は実行側が後で最適化の[違反集約](../problem_and_ranking/constraints.md)を使って導出します。
 
 ## 関連コンポーネント
 
 - [Problem](../problem_and_ranking/problem.md)：`evaluate_batch`が評価する目的関数と制約関数の定義
-- [ConstraintHandler](../problem_and_ranking/constraints.md)：`problem.evaluate`内で制約違反を集約し、目的値を補正します
+- [制約と違反の集約](../problem_and_ranking/constraints.md)：制約を定義し、実行側で生の`g`から`cv`へ変換します
 - [Initializer](initialization.md)：Runtimeが評価する初期候補を提案します
 - [strategies](strategies.md)：各ステップで評価計画と選択されたEvaluatorを使います
 - [Feedback](../observation_and_state/feedback.md)：評価結果をAlgorithmへ渡すFeedbackの構成

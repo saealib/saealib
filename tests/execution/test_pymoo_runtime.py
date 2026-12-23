@@ -83,7 +83,6 @@ from saealib.problem import Problem, ProblemView
 from saealib.problem.constraint import (
     EqualityConstraint,
     InequalityConstraint,
-    sum_violation,
 )
 from saealib.strategies.direct import DirectStrategy
 from saealib.variables import ContinuousVariable, IntegerVariable

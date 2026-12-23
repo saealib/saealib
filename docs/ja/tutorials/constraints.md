@@ -13,10 +13,10 @@ page_type: tutorial
 :::{admonition} このページでできるようになること
 :class: tip
 
-このページを終えると、`Problem`に制約を定義し、実行可能性を確認しながら`ConstraintHandler`を選べます。
+このページを終えると、`Problem`に制約を定義し、実行可能性を確認しながら違反の集約や修復を設定できます。
 :::
 
-単純な目的関数の最適化には[単目的最適化](single_objective.md)を使い、独自の制約処理を実装する場合は[独自コンポーネント](custom_components.md)を参照してください。このページでは、`Problem`への制約定義、実行可能性の確認、`ConstraintHandler`の選択を扱います。
+単純な目的関数の最適化には[単目的最適化](single_objective.md)を使い、独自の制約処理を実装する場合は[独自コンポーネント](custom_components.md)を参照してください。このページでは、`Problem`への制約定義、実行可能性の確認、違反の集約と修復の設定を扱います。
 
 ## Problemを準備する
 
@@ -111,17 +111,25 @@ Historyの`summary`にある`feasible_ratio`と`min_cv`は、`state.population`�
 実行可能な解が1つもない場合、既定の基準では単目的は`cv`が最小の最初の行を使い、多目的問題の`result.front()`は`cv`が最小の行のうち非劣な解を返します。
 明示した基準では、`cv`が最小のすべての行をその基準で順位付けします。
 
-## ConstraintHandlerで制約処理をカスタマイズする
+## 違反の集約と修復をカスタマイズする
 
-`ConstraintHandler`は、`Problem(cv_aggregator=...)`が設定されていないときに`cv`を供給し、comparatorが使う探索側の緩和を保持します。
+`Problem`は制約を評価し、制約定義から実行可能性を決めます。違反の集約や目的値の補正は行いません。
+最適化が生の制約ごとの違反量から`cv`を作り、実行不可能な解どうしの順位付けに使います。`cv`は実行可能性を決めません。
 
-`Problem`の`handler`引数を省略すると`StaticToleranceHandler`が使われ、`sum_violation`と同じく制約ごとの違反量の和を`cv`として集約します。
+集約関数または`ViolationAggregator`を`minimize(..., violation_aggregator=...)`、`maximize(..., violation_aggregator=...)`、`Optimizer(problem, violation_aggregator=...)`に渡します。
+既定は制約ごとの違反量の合計です。
+関数は必ず3つの引数`f(violations, x, g)`で呼び出します。
 
-集約だけを変えたい場合は、ハンドラを書く代わりに`Problem(cv_aggregator=...)`を渡します。集約の契約は「すべての違反が0のとき、かつそのときに限り`cv == 0`」で、役割は実行不可能な解どうしの順位付けだけです。実行可能性は常に制約定義から決まります。
+- `violations`は形状`(n_rows, n_constraints)`で、各制約のしきい値または許容幅を反映済み、すべて0以上の値です。
+- `x`はそれらの行の解です。ベクトルゲノムでは個体群の`x`列、それ以外の表現ではゲノムバッチです。
+- `g`は生の制約値で、形状は`(n_rows, n_constraints)`です。
+
+行ごとに有限で0以上の値を1つ返します。
+集約の契約は「すべての違反が0のとき、かつそのときに限り`cv == 0`」で、役割は実行不可能な解どうしの順位付けだけです。
 
 ```python
 import numpy as np
-from saealib import InequalityConstraint, Problem
+from saealib import InequalityConstraint, Problem, minimize
 
 DIM = 5
 LB = [-5.0] * DIM
@@ -134,13 +142,6 @@ def expensive_func(x):
 
 constraint = InequalityConstraint(lambda x: 1.0 - np.sum(x), threshold=0.0)
 
-
-def squared_inequality(constraints, x, g):
-    return sum(
-        max(0.0, float(gi) - c.threshold) ** 2 for gi, c in zip(g, constraints)
-    )
-
-
 problem = Problem(
     func=expensive_func,
     dim=DIM,
@@ -149,43 +150,52 @@ problem = Problem(
     lb=LB,
     ub=UB,
     constraints=[constraint],
-    cv_aggregator=squared_inequality,
+)
+
+
+def squared_inequality(violations, x, g):
+    del x, g
+    return np.sum(violations**2, axis=1)
+
+
+result = minimize(
+    problem,
+    max_fe=1000,
+    seed=0,
+    violation_aggregator=squared_inequality,
 )
 ```
 
-| クラス | 動作 |
-|--------|------|
-| `StaticToleranceHandler` | 制約ごとの違反量を合計し、固定の探索側の緩和を持つ（既定） |
-| `EpsilonConstraintHandler` | 探索側の緩和を世代とともに0へ近づけ、徐々に実行可能領域へ解を追い込む |
-| `GradientRepairHandler` | 制約の勾配を使って実行不可能解を修復する |
+再利用する部品とする場合は`ViolationAggregator`を継承し、`aggregate(self, violations, x, g)`を実装します。
+確定点で集約を差し替えたり引数を変更したりすると、評価を実行せず保存済みの`g`から`cv`を作り直し、失敗したら元に戻します。
+集約の契約と、生の`g`を読む関数として書いた以前のepsilon集約の例は[制約と違反の集約](../concepts/problem_and_ranking/constraints.md)を参照してください。
 
-`EpsilonConstraintHandler`には、世代番号を受け取り許容誤差を返す関数を渡します。
-その緩和はcomparatorにだけ適用され、報告される実行可能性は制約の許容幅を使い続けます。
+修復も同じく最適化が持ちます。`repair=`は`Repair`1つまたは部品の並びを受け取り、順番に適用したあと、必ず境界への切り詰めと整数・カテゴリ変数の丸めを行います。
+組み込みの部品は`BoundReflect`、`BoundReinit`、`GradientRepair(max_iter=1, epsilon=1e-6)`です。
+
+| 部品 | 動作 |
+|------|------|
+| `BoundReflect` | 範囲外の値を境界で折り返す |
+| `BoundReinit` | 範囲外の値を`self.rng`で範囲内から一様に引き直す |
+| `GradientRepair` | 制約の勾配を使って実行不可能解を実行可能側へ動かす |
 
 ```python
-from saealib import EpsilonConstraintHandler
+from saealib import BoundReflect, GradientRepair, minimize
 
-
-def schedule(gen):
-    return max(0.0, 1.0 - gen * 0.05)
-
-
-problem = Problem(
-    func=expensive_func,
-    dim=DIM,
-    n_obj=1,
-    direction=np.array([-1.0]),
-    lb=LB,
-    ub=UB,
-    constraints=[constraint],
-    handler=EpsilonConstraintHandler(schedule),
+result = minimize(
+    problem,
+    max_fe=1000,
+    seed=0,
+    repair=[BoundReflect(), GradientRepair(max_iter=2)],
 )
-result = minimize(problem, max_fe=1000, seed=0)
 ```
+
+非ベクトルゲノム（順列や系列）は準備時に`repair=`を拒否し、既定の動作を保ちます。
+探索側の移動する緩和には、引き続き比較器の規則の`FeasibilityFirst(eps_cv=...)`と`EpsilonSchedule`を使います。その緩和は報告される実行可能性も違反の集約も変えません。
 
 ## 関連するConceptとReference
 
 - {py:class}`saealib.InequalityConstraint` / {py:class}`saealib.EqualityConstraint`
 - {py:class}`saealib.Problem`
-- {py:class}`saealib.ConstraintHandler` / {py:class}`saealib.StaticToleranceHandler` / {py:class}`saealib.EpsilonConstraintHandler` / {py:class}`saealib.GradientRepairHandler`
+- {py:class}`saealib.ViolationAggregator` / {py:class}`saealib.Repair` / {py:class}`saealib.BoundReflect` / {py:class}`saealib.BoundReinit` / {py:class}`saealib.GradientRepair`
 - {py:func}`saealib.minimize`

@@ -1020,10 +1020,10 @@ from saealib.problem import (
     ProblemView as ProblemView,
 )
 from saealib.problem import (
-    ViolationAggregator as ViolationAggregator,
+    PymooProblem as PymooProblem,
 )
 from saealib.problem import (
-    PymooProblem as PymooProblem,
+    ViolationAggregator as ViolationAggregator,
 )
 from saealib.problem import (
     exponential_epsilon_schedule as exponential_epsilon_schedule,

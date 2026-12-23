@@ -231,6 +231,7 @@ def _run(
     | None,
     evaluator: Any,
     termination: Termination | TerminationCondition | Callable | None,
+    comparator: Any = None,
     repair: Any = None,
     violation_aggregator: Any = None,
 ) -> Result:
@@ -289,6 +290,16 @@ def _run(
                 "preset provides 'strategy' and strategy was also given; "
                 "pass one of them."
             )
+        for key, value in (
+            ("comparator", comparator),
+            ("repair", repair),
+            ("violation_aggregator", violation_aggregator),
+        ):
+            if key in loaded and value is not None:
+                raise ValidationError(
+                    f"preset provides '{key}' and {key} was also given; "
+                    "pass one of them."
+                )
 
         bundled_preset = _default_composition()
 
@@ -344,6 +355,8 @@ def _run(
         ):
             if key in loaded:
                 optimizer_kwargs[key] = loaded[key]
+        if comparator is not None:
+            optimizer_kwargs["comparator"] = comparator
         if repair is not None:
             optimizer_kwargs["repair"] = repair
         if violation_aggregator is not None:
@@ -400,6 +413,7 @@ def minimize(
     | None = None,
     evaluator: Any = None,
     termination: Termination | TerminationCondition | Callable | None = _UNSET,  # type: ignore
+    comparator: Any = None,
     repair: Any = None,
     violation_aggregator: Any = None,
     verbose: bool = True,
@@ -466,12 +480,15 @@ def minimize(
         Stopping condition. ``None`` means omitted, so the default stop
         condition applies. Cannot be combined with ``max_fe`` or a preset
         ``termination``.
+    comparator : Comparator or None
+        Comparator the run ranks solutions with. ``None`` chooses one from the
+        problem's objective count and direction.
     repair : Repair, sequence of Repair, or None
         Repair parts applied in order to each candidate before clipping and
         rounding; ``None`` applies the projection alone.
     violation_aggregator : ViolationAggregator, callable, or None
-        Aggregation of per-constraint violations into one value per row;
-        ``None`` uses the default sum.
+        Aggregation of per-constraint violations into one value per row.  The
+        callable receives ``(violations, x, g)``; ``None`` uses the default sum.
     verbose : bool
         If ``False``, suppress per-generation log output. Default: ``True``.
 
@@ -503,6 +520,7 @@ def minimize(
         history_channels,
         evaluator,
         termination,
+        comparator,
         repair,
         violation_aggregator,
     )
@@ -528,6 +546,7 @@ def maximize(
     | None = None,
     evaluator: Any = None,
     termination: Termination | TerminationCondition | Callable | None = _UNSET,  # type: ignore
+    comparator: Any = None,
     repair: Any = None,
     violation_aggregator: Any = None,
     verbose: bool = True,
@@ -598,12 +617,15 @@ def maximize(
         Stopping condition. ``None`` means omitted, so the default stop
         condition applies. Cannot be combined with ``max_fe`` or a preset
         ``termination``.
+    comparator : Comparator or None
+        Comparator the run ranks solutions with. ``None`` chooses one from the
+        problem's objective count and direction.
     repair : Repair, sequence of Repair, or None
         Repair parts applied in order to each candidate before clipping and
         rounding; ``None`` applies the projection alone.
     violation_aggregator : ViolationAggregator, callable, or None
-        Aggregation of per-constraint violations into one value per row;
-        ``None`` uses the default sum.
+        Aggregation of per-constraint violations into one value per row.  The
+        callable receives ``(violations, x, g)``; ``None`` uses the default sum.
     verbose : bool
         If ``False``, suppress per-generation log output. Default: ``True``.
 
@@ -635,6 +657,7 @@ def maximize(
         history_channels,
         evaluator,
         termination,
+        comparator,
         repair,
         violation_aggregator,
     )

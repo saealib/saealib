@@ -117,13 +117,13 @@ from saealib.problem import (
     ProblemView,
     ViolationAggregator,
 )
+from saealib.registry import register
 from saealib.repair import (
     BoundReflect,
     BoundReinit,
     GradientRepair,
     Repair,
 )
-from saealib.registry import register
 from saealib.result import Result
 from saealib.selection import (
     DuplicateElimination,

@@ -69,7 +69,8 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 
 **`duplicate_elimination`**引数に`DuplicateElimination(atol=1e-16, rtol=0.0, max_retries=100)`を渡すと、現在の個体群と重複する子個体を再生成して置き換えます。重複検出の許容誤差は`atol`/`rtol`で、再生成の最大試行回数は`max_retries`で指定します。省略した場合（既定値は`None`）、重複除去は行われません。
 
-`saealib.repair_clipping(candidates, bounds)`は、候補集合を`(lb, ub)`に単純に`np.clip`する独立したユーティリティ関数です。`GA`自身は[ConstraintHandler](../problem_and_ranking/constraints.md)の`repair()`（これも既定では`np.clip`）と`Problem.repair()`（`Variable`ごとの射影）を通じて候補を修復します。`repair_clipping`はGAの内部処理に自動接続されません。`ConstraintHandler`を通らないカスタム評価パイプラインを書く場合など、同じクリッピング動作を単独で使いたいときのために公開されています。
+候補は最適化の共通の修復経路で修復されます。`Optimizer(repair=...)`で設定した部品が順番に適用され、その後に必ず境界への切り詰めと整数・カテゴリ変数の丸めが入ります。`GA`は交叉後と突然変異後にこの経路を呼び、`PSO`、`pymoo`、DEAPも同じ経路を使います。非ベクトルゲノムでは準備時に`repair=`が拒否されます。
+`saealib.repair_clipping(candidates, bounds)`は、候補集合を`(lb, ub)`に単純に`np.clip`する独立したユーティリティ関数のままで、最適化の内部処理には接続されません。
 
 ### PSO法
 
@@ -82,7 +83,7 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 `PymooAlgorithm(pymoo_algorithm, *, allow_partial_tell=False)`は、構築済みの[pymoo](https://pymoo.org/)アルゴリズム（例：`NSGA2()`、`DE()`）をラップし、pymooアルゴリズムでsaealibのask-tellループとサロゲート支援戦略を動かせるようにします。
 
 作業用Populationを正本とみなす`GA`/`PSO`と異なり、`PymooAlgorithm`はエンジンモードで動作します。ラップしたpymooアルゴリズムが独自の個体群と内部の生存状態を保持し、各`tell()`の終了時に作業用Populationがそこから更新されます。
-ラップしたエンジンは、比較器の制約規則が返す比較値を`F`として（pymooの最小化方向の符号に変換して）受け取り、制約付き問題では規則の段を単一の不等式チャネル`G`として受け取ります。`H`は空のままです。対応する規則は`FeasibilityFirst`（`eps_cv`を含む）と`Penalty`だけで、それ以外の制約規則は準備時に規則名を示すエラーで拒否されます。実行中の制約規則またはその引数の変更は確定点で拒否されます。ミラーした生存行は受け手の生の`f`、`g`、`cv`を保ちます。等式制約の許容幅が0の場合や、違反量が`|h|`の場合（`EpsilonConstraintHandler`など）、`FeasibilityFirst`は厳密に満たす点を段0、それ以外を正の段に置くため、エンジンは目的値ではなく制約違反を比較します。
+ラップしたエンジンは、比較器の制約規則が返す比較値を`F`として（pymooの最小化方向の符号に変換して）受け取り、制約付き問題では規則の段を単一の不等式チャネル`G`として受け取ります。`H`は空のままです。対応する規則は`FeasibilityFirst`（`eps_cv`を含む）と`Penalty`だけで、それ以外の制約規則は準備時に規則名を示すエラーで拒否されます。実行中の制約規則、その引数、または最適化の違反集約の変更は確定点で拒否されます。ミラーした生存行は受け手の生の`f`、`g`と実行側が導出した`cv`を保ちます。
 利用前に知っておくべきことは次のとおりです。
 
 - 現在のランタイムは実行の保存と再開に対応しておらず、アダプターも自身の状態をチェックポイント可能でないと宣言します。
@@ -152,13 +153,15 @@ print(result.fe, result.x.shape)
 ```
 
 `tell()`が受け取る`FeedbackResult`は、候補ID、真の値、評価済みマスク、値の出所を保持します。
+また、実行側が最適化の違反集約を使って導出した`cv`も保持します。アルゴリズム自身が`cv`を計算することはありません。
+生成した候補に設定済みの修復部品と最終的な境界切り詰め・丸めを適用するには、継承した`self.repair_candidate(x)`（1つの解またはバッチ）を呼びます。
 戦略が構築するフィードバックは`feedback_builder`が選択します。[Feedback](../observation_and_state/feedback.md)を参照してください。
 
 ## 関連コンポーネント
 
 - [Crossover](crossover.md) / [Mutation](mutation.md) / [ParentSelection](parent_selection.md) / [SurvivorSelection](survivor_selection.md)：`GA`が組み合わせる4つの演算子
 - [Problem](../problem_and_ranking/problem.md)：`variables`による混合変数の定義
-- [ConstraintHandler](../problem_and_ranking/constraints.md)：`GA`が候補を修復する`repair()`
+- [制約と違反の集約](../problem_and_ranking/constraints.md)：`Repair`部品と`cv`を導出する`violation_aggregator`
 - [OptimizationStrategy](../execution_and_evaluation/strategies.md)：`ask()`/`tell()`の間で真の評価を行うかを決めます
 - [Population](../observation_and_state/population.md)：Populationと`GenomeBatch`のデータ構造
 

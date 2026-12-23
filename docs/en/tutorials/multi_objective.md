@@ -109,7 +109,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 print(state.comparator is not None, result.fe)
 ```
 
-`Problem(comparator=...)` still works but is deprecated; it emits a `DeprecationWarning` and the value is adopted as the optimizer's explicit comparator.
+`Problem(comparator=...)` was removed; passing it raises an error naming `Optimizer(problem, comparator=...)`.
 
 ## Extract the Pareto front
 

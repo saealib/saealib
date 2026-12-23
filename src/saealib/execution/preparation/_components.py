@@ -119,9 +119,7 @@ def _protocol_diagnostic(
     )
 
 
-def _root_attribute_positions(
-    part: _OptimizationPart, name: str
-) -> list[Position]:
+def _root_attribute_positions(part: _OptimizationPart, name: str) -> list[Position]:
     """Return direct slot positions below ``part.root`` that name ``name``."""
     from saealib.component.position import Attribute, Index, Key
 

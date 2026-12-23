@@ -41,18 +41,14 @@ class FidelityEvaluator(Evaluator):
     def _evaluate_request(self, x, problem, fidelity, candidate_ids):
         values = []
         constraints = []
-        violations = []
         for row in x:
-            g, cv = problem.evaluate_constraints(row)
             values.append(self._evaluate(row.copy(), fidelity))
-            constraints.append(g)
-            violations.append(cv)
+            constraints.append(problem.evaluate_constraints(row))
         return EvaluationResult(
             f=np.asarray(values, dtype=np.float64).reshape((-1, problem.n_obj)),
             g=np.asarray(constraints, dtype=np.float64).reshape(
                 (len(x), problem.n_constraints)
             ),
-            cv=np.asarray(violations, dtype=np.float64),
             candidate_ids=candidate_ids,
             cost=np.full(len(x), fidelity + 1.0, dtype=np.float64),
             outputs={"fidelity": np.full(len(x), fidelity, dtype=np.float64)},

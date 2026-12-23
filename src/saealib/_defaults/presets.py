@@ -21,7 +21,14 @@ from saealib.registry import (
     build,
 )
 
-_PRESET_TOP_LEVEL_KEYS = ("strategy", "initializer", "termination", "comparator")
+_PRESET_TOP_LEVEL_KEYS = (
+    "strategy",
+    "initializer",
+    "termination",
+    "comparator",
+    "repair",
+    "violation_aggregator",
+)
 _FLAT_CHILD_KEYS = (
     "algorithm",
     "surrogate_manager",
@@ -30,7 +37,15 @@ _FLAT_CHILD_KEYS = (
     "feedback_builder",
 )
 _FLAT_PRESET_KEYS = frozenset(
-    {"schema_version", "strategy", "termination", *_FLAT_CHILD_KEYS}
+    {
+        "schema_version",
+        "strategy",
+        "termination",
+        "comparator",
+        "repair",
+        "violation_aggregator",
+        *_FLAT_CHILD_KEYS,
+    }
 )
 _NESTED_PRESET_KEYS = frozenset(
     {"schema_version", "optimizer", *_PRESET_TOP_LEVEL_KEYS}
@@ -43,6 +58,7 @@ class _PresetWritePolicy:
 
     def __init__(self) -> None:
         self.events: list[str] = []
+        self.keep_direction = False
 
     @staticmethod
     def _is_problem(value: object) -> bool:
@@ -71,6 +87,8 @@ class _PresetWritePolicy:
 
     def skip_parameter(self, name: str, value: object) -> bool:
         """Return whether a constructor parameter is left out of the file."""
+        if name == "direction":
+            return not self.keep_direction
         return name in _STRIPPED_PARAMS or self._is_problem(value)
 
     def unknown_value(self, value: object, position: Position | None) -> dict[str, str]:
@@ -321,12 +339,18 @@ def _optimizer_params(
             ):
                 params[name] = None
             continue
-        spec = _to_spec_with_unknown(
-            value,
-            position=position.child_attribute(name),
-            policy=policy,
-        )
-        params[name] = _strip_params(spec, *_STRIPPED_PARAMS)
+        keep_direction = name == "comparator"
+        policy.keep_direction = keep_direction
+        try:
+            spec = _to_spec_with_unknown(
+                value,
+                position=position.child_attribute(name),
+                policy=policy,
+            )
+        finally:
+            policy.keep_direction = False
+        stripped = () if keep_direction else _STRIPPED_PARAMS
+        params[name] = _strip_params(spec, *stripped)
     return params
 
 
@@ -337,8 +361,9 @@ def save_preset(opt: Any, path: str | Path) -> Path:
     ----------
     opt : Optimizer
         Optimizer whose configured ``strategy``, ``initializer``,
-        ``termination``, and ``comparator`` are written.  Omitted or filled
-        components are not written.
+        ``termination``, ``comparator``, ``repair``, and
+        ``violation_aggregator`` are written.  Omitted or filled components are
+        not written.
     path : str or Path
         Destination file path.  The ``.yaml`` extension is added if absent.
 
@@ -528,6 +553,9 @@ def _nested_from_flat_keys(
         )
     if strategy is not None:
         merged["strategy"] = strategy
+    for key in ("comparator", "repair", "violation_aggregator"):
+        if key in flat and flat[key] is not None:
+            merged[key] = flat[key]
     return merged
 
 

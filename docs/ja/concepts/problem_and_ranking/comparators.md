@@ -38,9 +38,7 @@ comparator自身の`direction`が未設定であれば、枠に入る時点でPr
 direction、目的ごとの重み、参照点がProblemの目的数と一致しないcomparatorは、`Optimizer.validate()`や`Optimizer.diagnose()`によって診断コード `direction_length_mismatch`、`objective_count_mismatch`、`reference_points_dimension_mismatch` として報告されます。
 実行中、各コンポーネントは有効なcomparatorを`state.comparator`から読みます。comparatorはfeasibilityの段を決める`constraint_rule`子コンポーネントを持ち、探索は同じcomparatorと規則で解を順序付けます。
 
-`Problem(comparator=...)`と`Problem(eps_obj=...)`は非推奨です。
-`Problem`に渡したcomparatorは`DeprecationWarning`を出したうえでOptimizerの明示的なcomparatorとして扱われ、`eps_obj`は既定のcomparatorの許容誤差を決めるだけです。
-`Problem`は目的数から導いた既定のcomparatorを引き続き公開しており、実行ではOptimizer向けに解決されたcomparatorが使われます。
+`Problem(comparator=...)`、`Problem(eps_obj=...)`、`Problem(eps_cv=...)`引数は削除されました。渡すと`Optimizer(problem, comparator=...)`を案内する`ValidationError`になります。comparatorとその規則はOptimizerまたは`minimize`/`maximize`で設定します。
 
 アイランドでは、既定のcomparatorは`Optimizer`ごとに作られるため、2つの島が1つを共有することはありません。複数のOptimizerの`comparator`引数に同じインスタンスを渡した場合は制約規則も含めて意図どおり共有されるため、制約規則の異なる島で1つを共有することは勧めません。
 
@@ -87,7 +85,7 @@ direction、目的ごとの重み、参照点がProblemの目的数と一致し�
 `WeightedSumComparator(direction, *, eps_obj=1e-6, constraint_rule=None)`は`direction`が必須で、省略すると`TypeError`になります。
 このクラスに限り、渡した`direction`がそのままスカラー化の重みとして使われます（`score = f @ direction`）。
 符号だけでなく大きさも重みとして機能するため、[Problem](problem.md)で述べた「`direction`は符号のみ、重みの大きさは別の概念」という一般的な役割分担とは異なる、このクラス固有の扱いです。
-緩和の許容幅`eps_cv`は制約規則が持ちます。`FeasibilityFirst(eps_cv=0.0)`の既定は`0.0`なので、`cv == 0`が実行可能を表します。`EpsilonSchedule`は毎世代`comparator.constraint_rule.eps_cv`を書き込み、その規則は`eps_cv`を宣言している必要があります。非推奨の`Problem(eps_cv=...)`は既定の規則の`eps_cv`の初期値になります。規則が段と比較値を決めるため、規則の引数を変えると比較器のキャッシュの鍵も変わります。
+緩和の許容幅`eps_cv`は制約規則が持ちます。`FeasibilityFirst(eps_cv=0.0)`の既定は`0.0`なので、`cv == 0`が実行可能を表します。`EpsilonSchedule`は毎世代`comparator.constraint_rule.eps_cv`を書き込み、その規則は`eps_cv`を宣言している必要があります。`eps_cv`は比較器を作るときに規則へ渡します。規則が段と比較値を決めるため、規則の引数を変えると比較器のキャッシュの鍵も変わります。
 
 `ParetoComparator(direction=None, *, eps_obj=1e-6, sorter=non_dominated_sort, dominator=None, constraint_rule=None)`は、各段の中で支配関係のみにより個体群をランク付けします。
 `NSGA2Comparator`/`HypervolumeComparator`/`NSGA3Comparator`/`RNSGA2Comparator`/`EpsilonDominanceComparator`の共通基底であり、具象クラスとして単独でも使えます。
@@ -185,7 +183,7 @@ print(len(state.archive))
 - [Dominator](dominance.md): `ParetoComparator`系の`dominator`引数
 - [NonDominatedSorter](nondominated_sorting.md): `ParetoComparator`系の`sorter`引数
 - [Decomposition](decomposition.md): `DecompositionComparator`が使うスカラー化関数
-- [Problem](problem.md): Problemが公開する既定のcomparatorと非推奨の`comparator`引数
+- [Problem](problem.md): 生の目的値・制約値の評価と、comparatorを`Optimizer`が持つ理由
 - [ParentSelection](../search_algorithms/parent_selection.md) / [SurvivorSelection](../search_algorithms/survivor_selection.md): `Comparator`を使って個体を選択するオペレーター
 - [Population](../observation_and_state/population.md): `get_required_attrs`が拡張する`PopulationAttribute`スキーマ
 

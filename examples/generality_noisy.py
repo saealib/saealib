@@ -38,7 +38,6 @@ class SeededNoiseEvaluator(SerialEvaluator):
         return EvaluationResult(
             f=result.f + noise,
             g=result.g,
-            cv=result.cv,
             cost=result.cost,
             noise=noise,
             outputs=result.outputs,

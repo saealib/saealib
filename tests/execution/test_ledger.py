@@ -330,6 +330,7 @@ class _TestLedger(_EvaluationLedger):
         hold: _BudgetHold | None = None,
         adopt: _Request | Iterable[_Request] | None = None,
         terminal_on_failure: bool = False,
+        aggregate: Any = None,
     ) -> _PlanTicket:
         resolved = self.problem if problem is None else problem
         ticket = super().issue(
@@ -341,6 +342,7 @@ class _TestLedger(_EvaluationLedger):
             hold=hold,
             adopt=adopt,
             terminal_on_failure=terminal_on_failure,
+            aggregate=aggregate,
         )
         _assert_cap(self)
         return ticket
@@ -2341,9 +2343,7 @@ def test_a_restored_run_keeps_an_external_codec_payload_unchanged() -> None:
         value = np.asarray([row[0] for row in payload.values], dtype=float).reshape(
             -1, 1
         )
-        return EvaluationResult(
-            value, value, candidate_ids=request.candidate_ids
-        )
+        return EvaluationResult(value, value, candidate_ids=request.candidate_ids)
 
     space = ObjectSpace(RepresentationSpec(kind="vector"))
     space.services.register("GenomeCodec", Codec())

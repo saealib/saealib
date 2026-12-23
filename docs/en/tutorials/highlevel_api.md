@@ -68,6 +68,11 @@ When omitted, the default is `200 * dim`.
 To choose built-in Algorithm, Surrogate, and Strategy components, pass strings or instances to `algorithm`, `surrogate`, and `strategy`.
 The [Swap built-in components](component_swap.md) page covers the selection and swapping procedure.
 
+`minimize` and `maximize` also accept `comparator=`, `repair=`, and `violation_aggregator=` and pass them to the optimizer.
+`comparator` chooses the ranking component (whose constraint rule decides search-side `eps_cv`), `repair` takes one `Repair` or a sequence applied before bounds clipping and rounding, and `violation_aggregator` takes a function `f(violations, x, g)` or a `ViolationAggregator` that derives one `cv` per row.
+All three can also be stored in a preset; passing one explicitly together with a preset that supplies the same part is an error.
+See [Constrained Optimization](constraints.md) for the aggregation and repair contracts.
+
 The `strategy` argument has two valid modes.
 When you explicitly provide a strategy, whether as the string shorthand `"ib"`, `"gb"`, or `"ps"`, or as a strategy instance, the bundled preset's `evaluation_planner` and `feedback_builder` are not applied; the strategy's own default policies are used.
 When you omit `strategy`, the bundled preset supplies the standard configuration, including `RatioEvaluation` and `ComparatorWorstFallback(MixedFeedback)`.

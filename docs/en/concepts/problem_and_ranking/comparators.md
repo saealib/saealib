@@ -38,9 +38,8 @@ The comparator receives the problem's `direction` when it enters the slot if its
 A comparator whose direction, per-objective weights, or reference points do not match the problem's objective count is reported by `Optimizer.validate()` or `Optimizer.diagnose()` with diagnostic codes `direction_length_mismatch`, `objective_count_mismatch`, and `reference_points_dimension_mismatch`.
 During a run every component reads the active comparator through `state.comparator`. The comparator holds a `constraint_rule` child component that decides the feasibility tiers, so the search orders solutions with the same comparator and rule everywhere.
 
-`Problem(comparator=...)` and `Problem(eps_obj=...)` are deprecated.
-A comparator passed to `Problem` emits a `DeprecationWarning` and is adopted as an explicit optimizer comparator; `eps_obj` only seeds the default comparator's tolerance.
-A `Problem` still exposes the default comparator it derives from its objective count, while the run uses the comparator resolved for its Optimizer.
+The `Problem(comparator=...)`, `Problem(eps_obj=...)`, and `Problem(eps_cv=...)` arguments were removed; passing them raises `ValidationError` naming `Optimizer(problem, comparator=...)`.
+Configure the comparator and its rule on the optimizer or on `minimize`/`maximize`.
 
 Islands each keep their own comparator: the default is created per `Optimizer`, so two islands do not share one. A comparator instance passed to the `comparator` argument of several Optimizers stays shared deliberately, including its constraint rule, so sharing one across islands with different constraint rules is not recommended.
 
@@ -89,7 +88,7 @@ A `Comparator` that derives its full ranking from the population currently being
 This class is the sole exception where the passed `direction` is used directly as the scalarization weights (`score = f @ direction`).
 Not just the sign but also the magnitude functions as a weight, which is a treatment specific to this class, different from the general role split described in [Problem](problem.md) where "`direction` is sign only, and weight magnitude is a separate concept."
 
-The relaxation tolerance `eps_cv` belongs to the constraint rule: `FeasibilityFirst(eps_cv=0.0)` defaults to `0.0`, so `cv == 0` marks a feasible solution. `EpsilonSchedule` writes `comparator.constraint_rule.eps_cv` at every commit point, and that rule must declare `eps_cv`. The deprecated `Problem(eps_cv=...)` seeds the default rule's `eps_cv`. A rule decides the tiers and values, so changing its parameters changes the comparator's cache key.
+The relaxation tolerance `eps_cv` belongs to the constraint rule: `FeasibilityFirst(eps_cv=0.0)` defaults to `0.0`, so `cv == 0` marks a feasible solution. `EpsilonSchedule` writes `comparator.constraint_rule.eps_cv` at every commit point, and that rule must declare `eps_cv`. Pass `eps_cv` to the rule when the comparator is constructed. A rule decides the tiers and values, so changing its parameters changes the comparator's cache key.
 
 `ParetoComparator(direction=None, *, eps_obj=1e-6, sorter=non_dominated_sort, dominator=None, constraint_rule=None)` ranks the population by dominance relation alone inside each rule tier.
 It's the common base of `NSGA2Comparator`/`HypervolumeComparator`/`NSGA3Comparator`/`RNSGA2Comparator`/`EpsilonDominanceComparator`, and can also be used standalone as a concrete class.
@@ -196,7 +195,7 @@ print(len(state.archive))
 - [Dominator](dominance.md): The `dominator` argument of the `ParetoComparator` family
 - [NonDominatedSorter](nondominated_sorting.md): The `sorter` argument of the `ParetoComparator` family
 - [Decomposition](decomposition.md): The scalarization functions used by `DecompositionComparator`
-- [Problem](problem.md): The default comparator a `Problem` exposes, and the deprecated `comparator` argument
+- [Problem](problem.md): Raw objective and constraint evaluation, and why comparator lives on `Optimizer`
 - [ParentSelection](../search_algorithms/parent_selection.md) / [SurvivorSelection](../search_algorithms/survivor_selection.md): Operators that use `Comparator` to select individuals
 - [Population](../observation_and_state/population.md): The `PopulationAttribute` schema that `get_required_attrs` extends
 

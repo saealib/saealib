@@ -11,7 +11,7 @@ from saealib.problem import Problem
 
 
 def _problem(n_obj: int = 3, dim: int = 3, n_ref: int = 13) -> Problem:
-    reference_points = np.full((n_ref, n_obj), 1.0 / n_obj)
+    del n_ref
     return Problem(
         func=lambda x: np.sum(x) * np.ones(n_obj),
         dim=dim,

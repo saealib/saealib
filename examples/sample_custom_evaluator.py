@@ -54,19 +54,16 @@ class ParallelEvaluator(Evaluator):
         n = len(x)
         f = np.empty((n, problem.n_obj), dtype=float)
         g = np.empty((n, problem.n_constraints), dtype=float)
-        cv = np.zeros(n, dtype=float)
 
-        def _eval(xi: np.ndarray) -> tuple[np.ndarray, np.ndarray, float]:
-            g_i, cv_i = problem.evaluate_constraints(xi)
-            return problem.evaluate(xi), g_i, cv_i
+        def _eval(xi: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+            return problem.evaluate(xi), problem.evaluate_constraints(xi)
 
         with ThreadPoolExecutor(max_workers=self.max_workers) as pool:
-            for i, (f_i, g_i, cv_i) in enumerate(pool.map(_eval, x)):
+            for i, (f_i, g_i) in enumerate(pool.map(_eval, x)):
                 f[i] = f_i
                 g[i] = g_i
-                cv[i] = cv_i
 
-        return EvaluationResult(f=f, g=g, cv=cv)
+        return EvaluationResult(f=f, g=g)
 
 
 def main():

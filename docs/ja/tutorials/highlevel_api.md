@@ -60,6 +60,10 @@ result = minimize(
 
 アルゴリズム、Surrogate、Strategyをビルトインコンポーネントから選ぶ場合は、文字列またはインスタンスを `algorithm`、`surrogate`、`strategy` に渡せます。 選択と差替えの手順は [ビルトインコンポーネントを差し替える](component_swap.md) に分けています。
 
+`minimize`と`maximize`は`comparator=`、`repair=`、`violation_aggregator=`も受け取り、最適化へ渡します。`comparator`は順位付けの部品（子の制約規則が探索側の`eps_cv`を決めます）、`repair`は境界切り詰めと丸めの前に適用する`Repair`1つまたは並び、`violation_aggregator`は行ごとの`cv`を導出する関数`f(violations, x, g)`または`ViolationAggregator`です。
+3つともpresetに保存できます。presetが同じ部品を供給するときに明示引数も渡すとエラーになります。
+集約と修復の契約は[制約付き最適化](constraints.md)を参照してください。
+
 `strategy`引数には2つの有効なモードがあります。文字列の短縮表記`"ib"`、`"gb"`、`"ps"`でも、Strategyインスタンスでも、Strategyを明示するとバンドル済みプリセットの`evaluation_planner`と`feedback_builder`は適用されず、Strategy自身の既定ポリシーが使われます。`strategy`を省略すると、バンドル済みプリセットが`RatioEvaluation`や`ComparatorWorstFallback(MixedFeedback)`を含む標準構成を提供します。どちらも正しい動作なので、使いたい構成に応じて選べます。
 
 ## Resultを読む

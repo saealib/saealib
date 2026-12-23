@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from abc import abstractmethod
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -18,7 +17,7 @@ from saealib.component.roles import (
 from saealib.registry import register
 
 if TYPE_CHECKING:
-    from saealib.population import Population
+    pass
 
 
 class InequalityConstraint:
@@ -120,10 +119,9 @@ class EqualityConstraint(InequalityConstraint):
         Constraint function h(x). Should return a scalar float.
     tolerance : float, optional
         Feasibility tolerance for ``|h(x)| <= tolerance``. Default: 1e-4,
-        the equality tolerance used by CEC 2006 and pymoo. Set
-        ``tolerance=0.0`` to treat any non-zero residual as a violation, for
-        example when a violation aggregator supplies the search-time
-        threshold through absolute equality violations.
+        the equality tolerance used by CEC 2006 and pymoo. The tolerance
+        decides reported feasibility; an aggregator that needs the raw
+        equality residual reads ``g`` instead of changing this tolerance.
 
     Notes
     -----
@@ -351,8 +349,6 @@ class _FunctionViolationAggregator(ViolationAggregator):
     ) -> np.ndarray:
         """Return the function's aggregate violation per row."""
         return self.function(violations, x, g)
-
-
 
 
 def linear_epsilon_schedule(eps0: float, n_gen: int) -> Callable[[int], float]:

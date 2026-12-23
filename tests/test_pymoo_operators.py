@@ -22,7 +22,6 @@ from saealib import (
     TruncationSelection,
     minimize,
 )
-from saealib.comparators import SingleObjectiveComparator
 from saealib.crossover import PymooCrossover
 from saealib.mutation import PymooMutation
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute

@@ -72,7 +72,6 @@ from saealib.component.config import (
     _construction_argument_names,
     _live_public_argument,
     _rebuild_construction,
-    capture_configuration,
 )
 from saealib.component.parameters import (
     _RESERVED_PARAMETER_NAMES,
@@ -1448,8 +1447,10 @@ class _CommitPoint:
             if owner is None:
                 return False
             remainder = position.parts[len(owner.parts) :]
-            return bool(remainder) and type(remainder[0]) is Attribute and (
-                remainder[0].name == "violation_aggregator"
+            return (
+                bool(remainder)
+                and type(remainder[0]) is Attribute
+                and (remainder[0].name == "violation_aggregator")
             )
 
         if has_pymoo or has_deap:
@@ -1549,8 +1550,10 @@ class _CommitPoint:
             new_rule = getattr(new_value, "constraint_rule", None)
             if old_rule is None and new_rule is None:
                 continue
-            if has_pymoo and new_rule is not None and not _pymoo_rule_supported(
-                new_rule
+            if (
+                has_pymoo
+                and new_rule is not None
+                and not _pymoo_rule_supported(new_rule)
             ):
                 message = (
                     "PymooAlgorithm supports only FeasibilityFirst and Penalty "
@@ -2465,10 +2468,22 @@ def _accept_command(
         assert record is not None
         return record
     position = command.parsed
+    value = command.component
+    last = position.parts[-1] if position.parts else None
+    if (
+        type(last) is Attribute
+        and last.name == "violation_aggregator"
+        and value is not None
+        and not _is_component(value)
+        and callable(value)
+    ):
+        from saealib.problem.constraint import _FunctionViolationAggregator
+
+        value = _FunctionViolationAggregator(value)
     return _place_record(
         runtime,
         position,
-        command.component,
+        value,
         source,
         earlier,
         command.transition,

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 import warnings
+from typing import Any
 
 import numpy as np
 import pytest
@@ -12,9 +13,8 @@ from saealib._deprecation import (
     deprecated_function,
     warn_deprecated,
 )
-from saealib.comparators import SingleObjectiveComparator
-from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.exceptions import ValidationError
+from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
 
 
@@ -158,6 +158,7 @@ def test_stack_level_falls_back_to_the_default_when_frame_introspection_fails(
 def test_removed_problem_arguments_name_their_replacements(
     argument: str, replacement: str
 ) -> None:
+    removed: Any = {argument: object()}
     with pytest.raises(ValidationError) as raised:
         Problem(
             lambda x: float(np.sum(np.asarray(x) ** 2)),
@@ -166,7 +167,7 @@ def test_removed_problem_arguments_name_their_replacements(
             direction=np.array([-1.0]),
             lb=[-1.0],
             ub=[1.0],
-            **{argument: object()},
+            **removed,
         )
     message = str(raised.value)
     assert f"Problem({argument}=...)" in message

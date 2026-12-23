@@ -307,9 +307,11 @@ class Optimizer(Component):
         to the bounds and rounding integer and categorical variables.  ``None``
         applies the projection alone.
     violation_aggregator : ViolationAggregator, callable, or None, optional
-        Aggregation of per-constraint violations into one value per row.  A
-        plain callable receives the violation matrix and returns one value per
-        row.  ``None`` uses the default sum.
+        Aggregation of per-constraint violations into one value per row.  The
+        callable receives ``(violations, x, g)``: the non-negative per-constraint
+        violation matrix, the solutions of those rows as the population stores
+        them (the ``x`` column for vector genomes, the genome batch otherwise),
+        and the raw constraint values.  ``None`` uses the default sum.
 
     Attributes
     ----------

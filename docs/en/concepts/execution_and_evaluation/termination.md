@@ -54,7 +54,7 @@ Its history is internal, not a runtime parameter, so a parameter write neither e
 With constraints, both `f_target` and `stalled` wait for the first feasible row and return false before it appears, and `stalled` records no history until then.
 Neither condition stops on its own while a run has not reached feasibility, so combine it with a limit such as `max_fe(...) | f_target(...)` or `max_fe(...) | stalled(...)`.
 Combining with `&` or `Termination.all_of` does not provide that limit.
-Feasibility used by these conditions comes from the constraint definitions (each constraint's threshold or tolerance), not from the search-time `eps_cv` relaxation or a custom `cv_aggregator`.
+Feasibility used by these conditions comes from the constraint definitions (each constraint's threshold or tolerance), not from the search-time `eps_cv` relaxation or the optimizer's `violation_aggregator`.
 
 ## Changing a threshold during a run
 

@@ -4945,9 +4945,7 @@ def _first_request_id(entry: _Plan, arrivals: list[_Arrival]) -> int:
     return int(ticket.requests[0].request_id)
 
 
-def _cv_for_rows(
-    optimization: Any, g: np.ndarray, x: Any = None
-) -> np.ndarray:
+def _cv_for_rows(optimization: Any, g: np.ndarray, x: Any = None) -> np.ndarray:
     if optimization is None:
         return np.zeros(len(g), dtype=np.float64)
     if x is None:
@@ -5219,9 +5217,7 @@ def _arrival_ticket(arrival: _Arrival) -> _PlanTicket | None:
     return arrival.ticket if record is None else record.ticket
 
 
-def _apply_row_arrival(
-    optimization: Any, rows_owner: Any, arrival: _Arrival
-) -> None:
+def _apply_row_arrival(optimization: Any, rows_owner: Any, arrival: _Arrival) -> None:
     """Apply the confirmed rows of one arrival to a row request owner."""
     from saealib.execution._derivation import collection_x
 
@@ -5395,9 +5391,7 @@ def _append_evaluated_rows(optimization: Any, trial: Any, requests: list[Any]) -
         from saealib.execution._derivation import collection_x
 
         x = collection_x(owner)
-        cv = np.asarray(
-            optimization.aggregate_cv(request.g, x), dtype=np.float64
-        )
+        cv = np.asarray(optimization.aggregate_cv(request.g, x), dtype=np.float64)
         apply_true_rows(owner, ids, request.f, request.g, cv)
         _intake(
             owner,

@@ -11,15 +11,14 @@ page_type: concept
 ## Evaluator's role
 
 An Evaluator receives an `EvaluationRequest` and returns an `EvaluationResult`.
-The request carries a request ID, candidate IDs, a payload (`GenomeBatch` or dense array), requested outputs, and metadata. The Runtime matches returned rows by candidate ID; `EvaluationResult.f`, `g`, and `cv` must have matching row counts, and `candidate_ids` must be unique and match the result row count when present.
+The request carries a request ID, candidate IDs, a payload (`GenomeBatch` or dense array), requested outputs, and metadata. The Runtime matches returned rows by candidate ID; `EvaluationResult.f` and `g` must have matching row counts, and `candidate_ids` must be unique and match the result row count when present.
 
 When `Problem.evaluation_adapter` is set, `SerialEvaluator` calls `EvaluationAdapter.transform(genomes, request)` and passes that return value to `Problem.evaluate_batch()`. When it is unset and the payload is a `DenseVectorBatch`, `SerialEvaluator` passes `DenseVectorBatch.array` as the payload.
 
 `EvaluationResult` is a dataclass holding:
 
-- **`f`**: Objective values, shape `(n, n_obj)`.
+- **`f`**: Raw objective values, shape `(n, n_obj)`.
 - **`g`**: Raw constraint values, shape `(n, n_constraints)`, or `(n, 0)` with no constraints.
-- **`cv`**: Aggregated constraint violation per candidate, shape `(n,)`, or zeros with no constraints.
 - **`candidate_ids`**: Candidate ID for each result row, when provided.
 - **`cost`**, **`noise`**, **`outputs`**: Optional evaluation cost, noise, and extra output arrays.
 
@@ -67,7 +66,7 @@ print(result.fe)
 
 `RepeatedEvaluation` returns one `EvaluationPlan` request per replicate with stable candidate IDs.
 The Runtime owns request capacity, budget, and lifecycle; `EvaluationLimits` exposes the limits an evaluator asks it to apply.
-A failure covers its own row: rows a request already computed are kept with their candidate IDs, and only the remaining rows are retried and charged again. With `on_failure="skip"` or retries, later rows of the submission still run; with `on_failure="raise"` and `retry_limit=0`, evaluation stops at the first failing row. Only NaN is a failure, in an objective, raw constraint value or constraint violation; positive and negative infinity remain valid values. A custom evaluator keeps successful rows by returning them with their candidate IDs in a `PARTIAL` update or a terminal `FAILED` update carrying its error; a whole-request exception fails every row.
+A failure covers its own row: rows a request already computed are kept with their candidate IDs, and only the remaining rows are retried and charged again. With `on_failure="skip"` or retries, later rows of the submission still run; with `on_failure="raise"` and `retry_limit=0`, evaluation stops at the first failing row. Only NaN is a failure, in an objective or raw constraint value; positive and negative infinity remain valid evaluator values (the violation aggregator still has to return a finite `cv`). A custom evaluator keeps successful rows by returning them with their candidate IDs in a `PARTIAL` update or a terminal `FAILED` update carrying its error; a whole-request exception fails every row.
 
 ## Implementing a custom Evaluator
 
@@ -87,22 +86,18 @@ class ReversedOrderEvaluator(Evaluator):
         n = len(x)
         f = np.empty((n, problem.n_obj), dtype=float)
         g = np.empty((n, problem.n_constraints), dtype=float)
-        cv = np.zeros(n, dtype=float)
         for i in reversed(range(n)):
-            g_i, cv_i = problem.evaluate_constraints(x[i])
-            f[i] = problem.evaluate(x[i], g_i)
-            g[i] = g_i
-            cv[i] = cv_i
-        return EvaluationResult(f=f, g=g, cv=cv)
+            f[i] = problem.evaluate(x[i])
+            g[i] = problem.evaluate_constraints(x[i])
+        return EvaluationResult(f=f, g=g)
 ```
 
-Keep the order that calls `problem.evaluate_constraints(xi)` before `problem.evaluate(xi, g_i)`.
-[ConstraintHandler](../problem_and_ranking/constraints.md) uses constraint values to correct the objective, so reversing this order applies the correction incorrectly.
+Return raw values only: `problem.evaluate()` is the raw objective and `problem.evaluate_constraints()` is the raw constraint vector. The runtime derives `cv` later with the optimizer's [violation aggregator](../problem_and_ranking/constraints.md).
 
 ## Related components
 
 - [Problem](../problem_and_ranking/problem.md): Where the objective and constraint functions evaluated by `evaluate_batch` are defined
-- [ConstraintHandler](../problem_and_ranking/constraints.md): Aggregates constraint violation and corrects the objective value inside `problem.evaluate`
+- [Constraints and violation aggregation](../problem_and_ranking/constraints.md): Defines constraints and turns raw `g` into `cv` in the runtime
 - [Initializer](initialization.md): Proposes the initial candidates that the runtime evaluates
 - [strategies](strategies.md): Uses the evaluation plan and the selected evaluator each step
 - [Feedback](../observation_and_state/feedback.md): The Feedback structure that passes evaluation results to the Algorithm

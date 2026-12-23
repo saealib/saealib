@@ -173,9 +173,7 @@ class BoundReinit(Repair):
         return np.where(outside, draws, values)
 
 
-def _numerical_gradient(
-    constraint: Any, x: np.ndarray, value: float
-) -> np.ndarray:
+def _numerical_gradient(constraint: Any, x: np.ndarray, value: float) -> np.ndarray:
     """Return a forward-difference approximation of a constraint gradient."""
     step_scale = np.sqrt(np.finfo(float).eps)
     gradient = np.empty_like(x)
@@ -263,8 +261,7 @@ def _repair_parts(repair: Any) -> tuple[Any, ...]:
         for part in parts:
             if not isinstance(part, Repair):
                 raise ValidationError(
-                    "repair parts must be Repair components, not "
-                    f"{type(part).__name__}"
+                    f"repair parts must be Repair components, not {type(part).__name__}"
                 )
         return parts
     raise ValidationError(
@@ -326,9 +323,7 @@ def repair_candidates(
                     f"({rows.shape[1]},)"
                 )
             if np.isnan(repaired).any():
-                raise ValidationError(
-                    f"{name}.repair() returned NaN for one solution"
-                )
+                raise ValidationError(f"{name}.repair() returned NaN for one solution")
             rows[row] = repaired
     projected = problem.repair(rows)
     return projected[0] if scalar else projected

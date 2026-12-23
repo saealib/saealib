@@ -6,7 +6,7 @@ page_type: concept
 
 # Problem
 
-`Problem`は、目的関数、目的方向、制約、比較方法、SearchSpaceを一つにまとめます。`Optimizer`と各コンポーネントは、この`Problem`を使って同じ最適化対象を参照します。
+`Problem`は、目的関数、目的方向、制約、SearchSpaceを一つにまとめます。`Optimizer`と各コンポーネントは、この`Problem`を使って同じ最適化対象を参照します。
 
 ベクトル表現では、`lb`、`ub`、または`variables`から`VectorSpace`が作られます。非ベクトル表現では、`space`に`SearchSpace`を渡します。`SearchSpace`とGenomeの設計は[SearchSpace](search_space.md)で説明します。
 
@@ -17,8 +17,7 @@ page_type: concept
 ```python
 Problem(
     func, dim, n_obj, direction, lb=None, ub=None,
-    comparator=None, constraints=None, *,
-    eps_cv=None, eps_obj=None, handler=None, cv_aggregator=None,
+    constraints=None, *,
     variables=None, space=None, evaluation_adapter=None,
 )
 ```
@@ -29,23 +28,7 @@ Problem(
 
 **`lb`**/**`ub`**：ベクトル設計空間の下限と上限です。`variables`も`space`も表現を提供しない場合に必要です。`variables`が指定されると、境界は各変数の範囲から導出されます。
 
-**`comparator`**：非推奨です。 解を比較する[Comparator](comparators.md)は`Optimizer`の`comparator`引数で設定してください。comparatorはProblemではなくOptimizerが持ちます。 ここに値を渡すと`DeprecationWarning`が出て、このProblemから作られる`Optimizer`の明示的なcomparatorとして扱われます。`Optimizer`に渡したcomparatorが優先されます。 明示的なcomparatorがない場合、`Optimizer`は目的数から既定（`n_obj == 1`なら`SingleObjectiveComparator`、`n_obj > 1`なら`NSGA2Comparator`）を選び、その選択をframework defaultとして記録します。 `Problem`自身の`comparator`属性は、このProblemから導かれる既定として残ります。実行中に比較に使われるオブジェクトではありません。 `direction`が未設定（`None`）のcomparatorは、Optimizerの枠に入る時点でProblemの`direction`を受け取ります。
-
-**`constraints`**：不等式制約（`InequalityConstraint`）のリストです。定義方法は[制約付き最適化](../../tutorials/constraints.md)で説明します。
-
-**`eps_cv`**/**`eps_obj`**：いずれも非推奨の探索側の許容誤差です。
-実行可能性は`eps_cv`ではなく制約定義で決まります。制約ごとの違反量が許容幅の内側ですべて0の解が実行可能であり、`Result`、履歴の`best_f`と`feasible_ratio`、学習データのラベル、Paretoアーカイブはすべてこの判定を使います。
-`eps_cv`に値を渡すと`DeprecationWarning`が出て、制約の許容幅または`EpsilonConstraintHandler`を使うよう案内されます。
-渡された値は既定のハンドラの探索側の緩和として設定され、既定のcomparatorが持つ`FeasibilityFirst`の`eps_cv`の初期値になります。
-探索が実行可能とみなす範囲は広がりますが、報告される実行可能性は変わりません。
-省略時の既定は`0.0`で、制約による判定と一致します。実行中の探索側の緩和値は`comparator.constraint_rule.eps_cv`で、`EpsilonSchedule`が更新します。`handler.feasibility_threshold`はハンドラに留まります。
-`eps_obj`も既定のcomparatorの許容誤差を決めるだけで、ここに値を渡すと`DeprecationWarning`が出ます。許容誤差は`Optimizer(problem, comparator=...)`に渡すcomparatorに渡してください。
-
-**`cv_aggregator`**：`cv_aggregator(constraints, x, g) -> float`というcallableで、`cv`を計算して`handler.compute_cv`を置き換えます。通常の関数も使えます。
-既定の集約は制約ごとの違反量の和である`sum_violation`で、すべての違反が0のとき、かつそのときに限り`cv`が0になります。
-集約の契約は[ConstraintHandler](constraints.md)を参照してください。
-
-**`handler`**：制約違反の集約や目的関数の補正を担う[ConstraintHandler](constraints.md)。 省略時は`StaticToleranceHandler`が使われます。
+**`constraints`**：制約（`InequalityConstraint`と`EqualityConstraint`）のリストです。定義方法は[制約付き最適化](../../tutorials/constraints.md)で説明します。`Problem`は制約を評価し、制約定義から実行可能性を決めます。違反の集約や順位付けは行いません。
 
 **`variables`**：各設計変数の型を`Variable`のリストで指定します。連続変数だけの問題では省略でき、その場合は各次元が`ContinuousVariable`として扱われます。整数変数とカテゴリ変数を混在させる場合、ここに`IntegerVariable`/`CategoricalVariable`を含めると、[Crossover](../search_algorithms/crossover.md)/[Mutation](../search_algorithms/mutation.md)が変数型ごとに異なる演算子を自動的に割り当てます。
 
@@ -54,10 +37,43 @@ Problem(
 **`evaluation_adapter`**：`GenomeBatch`を目的関数が受け取れる入力へ変換する`EvaluationAdapter`です。表現と目的関数の入力形式が一致しない場合は、`Problem`に明示的に設定します。
 
 ```{note}
-旧バージョンのチュートリアルには`weight=`という引数を使う例がありますが、現行の`Problem`にこの引数は存在しません。 `weight=`を渡すと`TypeError`になります。
+旧バージョンのチュートリアルには`weight=`という引数を使う例がありますが、現行の`Problem`にこの引数は存在しません。`weight=`を渡すと`ValidationError`になります。
 ```
 
-## Problemが保持するもの
+`comparator`、`handler`、`cv_aggregator`、`eps_cv`、`eps_obj`引数は0.2.0で削除されました。渡すと、置き換え先と渡す呼び出しを示す`ValidationError`になります。
+
+| 削除した引数 | 置き換え先 |
+|---|---|
+| `comparator=` | `Optimizer(problem, comparator=...)`、または`minimize(..., comparator=...)` / `maximize(..., comparator=...)` |
+| `handler=` | `Optimizer(problem, repair=..., violation_aggregator=..., comparator=...)`。移動する緩和には`EpsilonSchedule`を`Runtime.add_controller()`で登録する |
+| `cv_aggregator=` | `Optimizer(problem, violation_aggregator=...)` |
+| `eps_cv=` | `Optimizer(problem, comparator=...)`に渡す比較器の規則の`FeasibilityFirst(eps_cv=...)`、または`EpsilonSchedule` |
+| `eps_obj=` | `Optimizer(problem, comparator=...)`に渡す比較器の`eps_obj=...` |
+
+## 生の評価と実行可能性
+
+`Problem`は生の値だけを保持して評価します。
+
+- `Problem.evaluate(x)`は生の目的関数値`f(x)`を返します。
+- `Problem.evaluate_constraints(x)`は生の制約値`g(x)`を返します。
+- `Problem.evaluate_batch(x)`はバッチ評価に対応している場合に`(f, g)`を返し、そうでなければ`None`を返します。
+
+評価器はこれらの生の`f`と`g`配列を`EvaluationResult`に入れて返します。`cv`は実行側が保存済みの`g`から最適化の[違反集約](constraints.md)を使って導出します。`EvaluationResult`に`cv`フィールドはありません。
+
+`constraints`は`violation_from_value`を通じて実行可能性を決めます。不等式は`g(x) <= threshold`、等式は`|h(x)| <= tolerance`で、既定はそれぞれ`0`と`1e-4`です。
+この判定は`cv`の集約方法から独立しており、`Result`、履歴の`best_f`と`feasible_ratio`、学習データのラベル、Paretoアーカイブがすべて適用します。
+
+`repair`は1つの解を有効な変数領域へ射影します。`space=`だけで作った問題では、`Problem.repair(x)`は空間が境界を持つ場合にその境界へ切り詰め、持たない場合は表現を変えずに返します。候補の修復部品と実行側の最終的な切り詰め・丸めは`Optimizer(repair=...)`で設定します。
+
+## Optimizerが持つもの
+
+以前`Problem`にあった3つの設定は`Optimizer`が持ちます。
+
+- **`comparator=`**：解を順位付ける[Comparator](comparators.md)。子の`constraint_rule`が段と比較値を決めます。
+- **`violation_aggregator=`**：制約ごとの違反量から`cv`を作る関数または[ViolationAggregator](constraints.md)。
+- **`repair=`**：各候補に適用する修復部品1つ、または部品の並び。すべての部品の後に境界への切り詰めと丸めが入ります。
+
+3つとも`Optimizer`、`minimize`、`maximize`が受け取り、presetに保存でき、実行時の位置（`comparator`、`violation_aggregator`、`repair`、または`repair[0]`、`islands[0].repair`など）から`SetParameter`と`ReplaceComponent`で変更できます。
 
 `direction`は、符号だけを表すsaealib全体で統一された`±1`配列です。
 `DecompositionComparator`が受け取る`weights`は、複数の目的をスカラー値へ集約する非負の重みであり、方向とは独立しています。
@@ -73,20 +89,15 @@ Problem(
 ラップした`Problem`の属性と通常のメソッドをライブに読み取り、`direction`と`n_obj`を固定し、配列を読み取り専用にします。
 目的評価の直接入口は拒否されます。`evaluate`、`evaluate_batch`、`func`へのアクセスは`AttributeError`を送出し、アクティブなコンポーネントのロールから既定の評価器で呼ぶ計上の経路`self.solve(template, key=..., problem=...)`を案内します。`problem=self.problem`を渡すと子はこの問題の評価件数を共有するため、子には独自の`max_fe`ではなく`max_gen`などの条件を与えてください。子に独自の`max_fe`予算を与えるには`problem=self.problem.derive()`を渡します。
 `constraints`は読み取り専用参照のタプルです。
-各参照は代入と削除を拒否しつつ、通常の公開メソッドとメンバー（値、違反量、勾配、独自の制約メンバー）および`isinstance`判定用のラップした制約クラスを公開します。これにはハンドラーとpymooアダプターでの`EqualityConstraint`の判別も含まれます。参照のコピーとディープコピーは参照自身を返すため、参照を属性に保持するコンポーネントも`branch()`でコピーできます。`__call__`のような特殊メソッド、2度の読み取り同士の等価判定、pickle化には対応しません。
+各参照は代入と削除を拒否しつつ、通常の公開メソッドとメンバー（値、違反量、勾配、独自の制約メンバー）および`isinstance`判定用のラップした制約クラスを公開します。これには独自の違反集約とpymooアダプターでの`EqualityConstraint`の判別も含まれます。参照のコピーとディープコピーは参照自身を返すため、参照を属性に保持するコンポーネントも`branch()`でコピーできます。`__call__`のような特殊メソッド、2度の読み取り同士の等価判定、pickle化には対応しません。
 `evaluate_constraints`、`space`、`source`、`derive`は従来どおり動作し、`source`と派生問題は通常の`Problem`値です。
 
-保護しないもの：利用者が保持する`Problem`、`source`と派生問題、ユーザーメソッド内の間接評価、および`handler`、comparator、spaceのようなその他の属性は、ビューを通じてライブオブジェクトとして読まれます。
+保護しないもの：利用者が保持する`Problem`、`source`と派生問題、ユーザーメソッド内の間接評価、およびcomparator、repair、violation aggregator、spaceのようなその他の属性は、ビューを通じてライブオブジェクトとして読まれます。
 実行に計上する必要のある評価は、実行の評価器または上記の計上される`solve`経路を通してください。
 
 ## 不変条件
 
 `direction` は目的ごとに `+1` または `-1` でなければならず、`dim`、変数、探索空間の表現は互いに整合していなければなりません。これらが一致しないと、構築時の検証や評価時の候補処理が失敗します。
-
-## Problemが持つもの
-
-`constraints`は`violation_from_value`を通じて実行可能性を決めます。不等式は`g(x) <= threshold`、等式は`|h(x)| <= tolerance`で、既定はそれぞれ`0`と`1e-4`です。
-この判定は`cv`の集約方法から独立しており、`Result`、履歴の`best_f`と`feasible_ratio`、学習データのラベル、Paretoアーカイブがすべて適用します。
 
 ## Problemの拡張
 
@@ -123,7 +134,8 @@ class PeriodicVariable(Variable):
 
 ## 外部ライブラリアダプタ
 
-`PymooProblem(pymoo_problem, *, eq_tolerance=1e-4, **problem_kwargs)`は、構築済みの[pymoo](https://pymoo.org/)問題インスタンス（組み込みベンチマークや既存の研究コード）を`Problem`としてラップし、`problem_kwargs`（`comparator`、`handler`、`eps_cv`、`eps_obj`）は`Problem.__init__`へそのまま渡されます。`eq_tolerance`の既定は等式の許容幅`1e-4`であり、転送した`comparator`・`eps_cv`・`eps_obj`には上記の非推奨がそのまま当てはまります。 pymooの問題は常に最小化なので`direction`は常に全て`-1`になり、pymooの不等式制約（`G`）は`InequalityConstraint`へ、等式制約（`H`）は`EqualityConstraint`へ、いずれも符号を変えずにそのままマッピングされます。
+`PymooProblem(pymoo_problem, *, eq_tolerance=1e-4, **problem_kwargs)`は、構築済みの[pymoo](https://pymoo.org/)問題インスタンス（組み込みベンチマークや既存の研究コード）を`Problem`としてラップし、`source`や`hard_max_fe`のような`problem_kwargs`を`Problem.__init__`へそのまま渡します。`eq_tolerance`の既定は等式の許容幅`1e-4`です。
+pymooの問題は常に最小化なので`direction`は常に全て`-1`になり、pymooの不等式制約（`G`）は`InequalityConstraint`へ、等式制約（`H`）は`EqualityConstraint`へ、いずれも符号を変えずにそのままマッピングされます。
 
 pymooの問題はバッチ評価（`_evaluate(X, out)`）を前提としており、`PymooProblem.evaluate_batch`はラップした問題自身の`evaluate(X, return_as_dictionary=True)`をバッチ全体に対して1回だけ呼び出すことで、これを直接活用します。 `SerialEvaluator`は利用可能な場合これを自動的に使用します。 一方、`SerialEvaluator`を介さず`Problem.evaluate`/`evaluate_constraints`を直接呼んで個体単位で評価する呼び出し元に対しては、`x`をキーとする1スロットのキャッシュにより、候補ごとにpymoo呼び出しは正確に1回で済みます。`evaluate_constraints()`と`evaluate()`は同じ`x`に対して連続して呼ばれるため、キャッシュがなければ制約の数だけpymoo呼び出しが発生し、さらに目的関数の分も加わってしまいます。
 
@@ -132,9 +144,9 @@ pymooの問題はバッチ評価（`_evaluate(X, out)`）を前提としてお�
 ## 関連コンポーネント
 
 - [Comparator](comparators.md)：`Optimizer`の`comparator`引数で解の比較方法を差し替える
-- [ConstraintHandler](constraints.md)：`handler`引数で制約違反の扱い方を差し替える
+- [制約と違反の集約](constraints.md)：実行可能性、`violation_aggregator`、`Repair`、制約規則
 - [Crossover](../search_algorithms/crossover.md) / [Mutation](../search_algorithms/mutation.md)：`variables`で定義した変数型ごとに適用される演算子
-- [制約付き最適化](../../tutorials/constraints.md)：制約の定義方法と組み込みの`ConstraintHandler`の選び方
+- [制約付き最適化](../../tutorials/constraints.md)：制約の定義方法と修復・違反集約の設定
 
 ## 参照
 

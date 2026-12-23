@@ -2472,7 +2472,10 @@ def test_a_promotion_plan_writes_its_combined_values_once() -> None:
             source_ids = list(source_population.get_array("id"))
             source_x = np.asarray(source_population.get_array("x"), dtype=float)
             combined_x = np.asarray(
-                [source_x[source_ids.index(int(cid))] for cid in combined.candidate_ids],
+                [
+                    source_x[source_ids.index(int(cid))]
+                    for cid in combined.candidate_ids
+                ],
                 dtype=float,
             )
             expected_cv = aggregate_violations(

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
@@ -13,7 +13,7 @@ _ACTIVE_OPTIMIZATION: ContextVar[Any] = ContextVar(
 
 
 @contextmanager
-def _activating(optimization: Any) -> Iterator[None]:
+def _activating(optimization: Any) -> Generator[None]:
     """Make ``optimization`` the optimization whose role code runs."""
     token = _ACTIVE_OPTIMIZATION.set(optimization)
     try:

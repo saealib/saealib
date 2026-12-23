@@ -153,7 +153,6 @@ def _row_nan_error(
     return None
 
 
-
 @dataclass
 class EvaluationResult:
     """Validated numeric result for a batch of candidates."""

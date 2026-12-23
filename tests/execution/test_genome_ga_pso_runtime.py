@@ -596,9 +596,7 @@ class _NanRowEvaluator(ScriptedEvaluator):
             return result
         values = np.array(result.f, copy=True)
         values[0] = np.nan
-        return EvaluationResult(
-            values, result.g, candidate_ids=result.candidate_ids
-        )
+        return EvaluationResult(values, result.g, candidate_ids=result.candidate_ids)
 
 
 class _ReversedDelivery(ScriptedEvaluator):

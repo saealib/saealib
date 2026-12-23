@@ -20,8 +20,8 @@ from saealib.problem.constraint import (
     InequalityConstraint,
     ViolationAggregator,
 )
-from saealib.repair import GradientRepair, Repair
 from saealib.registry import build, to_spec
+from saealib.repair import GradientRepair, Repair
 from saealib.surrogate.base import ComparisonSurrogate, RegressionSurrogate, Surrogate
 from saealib.surrogate.per_objective import PerObjectiveSurrogate
 from saealib.surrogate.rbf import RBFSurrogate
@@ -132,7 +132,6 @@ def test_an_unbound_surrogate_and_aggregator_run_with_the_role_arguments() -> No
     classifier = SklearnSVCClassificationSurrogate(random_state=7)
     classifier.fit(X, LABELS)
     aggregator = ViolationAggregator()
-    constraints = [InequalityConstraint(_constraint)]
     point = np.array([1.0, 1.0])
     raw = np.array([_constraint(point)])
     assert prediction.value.shape == (2, 1)
@@ -279,6 +278,7 @@ SURROGATES = [
     *SERIALIZABLE_SURROGATES,
     pytest.param(_torch, id="torch"),
 ]
+
 
 def _fitted(surrogate) -> None:
     if isinstance(surrogate, PerObjectiveSurrogate):

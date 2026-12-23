@@ -13,10 +13,12 @@ import yaml
 
 from saealib import (
     GA,
+    BoundReflect,
     CrossoverBLXAlpha,
     CrossoverSBX,
     DirectStrategy,
     GenerationBasedStrategy,
+    GradientRepair,
     IndividualBasedStrategy,
     Islands,
     LocalSurrogateManager,
@@ -25,8 +27,10 @@ from saealib import (
     Problem,
     RBFSurrogate,
     SequentialSelection,
+    SingleObjectiveComparator,
     Termination,
     TruncationSelection,
+    ViolationAggregator,
     load_preset,
     max_fe,
     save_preset,
@@ -879,6 +883,31 @@ def test_saved_preset_keeps_explicit_typed_operators(tmp_path: Path) -> None:
     algorithm.crossover.prob = 0.1
     assert algorithm.integer_crossover.prob == pytest.approx(0.4)
     assert algorithm.categorical_crossover.prob == pytest.approx(0.3)
+
+
+def test_repair_aggregator_and_comparator_round_trip(tmp_path: Path) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(
+        problem,
+        strategy=DirectStrategy(algorithm=_ga()),
+        comparator=SingleObjectiveComparator(direction=-1.0, eps_obj=1e-5),
+        repair=[BoundReflect(), GradientRepair(max_iter=3)],
+        violation_aggregator=ViolationAggregator(),
+    )
+
+    path = save_preset(optimizer, tmp_path / "optional.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    assert saved["repair"][1]["type"] == "GradientRepair"
+    assert saved["violation_aggregator"]["type"] == "ViolationAggregator"
+    assert saved["comparator"]["params"]["direction"] == [-1.0]
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    assert to_spec(reloaded) == to_spec(optimizer)
+    assert isinstance(reloaded.repair, tuple)
+    assert isinstance(reloaded.repair[0], BoundReflect)
+    assert isinstance(reloaded.repair[1], GradientRepair)
+    assert reloaded.repair[1].max_iter == 3
+    assert isinstance(reloaded.violation_aggregator, ViolationAggregator)
+    assert reloaded.comparator.direction.tolist() == [-1.0]
 
 
 def test_termination_with_multiple_conditions_round_trips(tmp_path: Path) -> None:

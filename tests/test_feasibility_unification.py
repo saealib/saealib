@@ -8,15 +8,10 @@ import pytest
 from saealib import (
     EqualityConstraint,
     InequalityConstraint,
-    LHSInitializer,
-    Optimizer,
     Problem,
-    ViolationAggregator,
     linear_epsilon_schedule,
-    max_gen,
 )
 from saealib.comparators import (
-    FeasibilityFirst,
     NSGA2Comparator,
     SingleObjectiveComparator,
 )
@@ -72,7 +67,9 @@ def test_default_tolerances_follow_research_convention() -> None:
 
     assert inequality.threshold == pytest.approx(0.0)
     assert equality.tolerance == pytest.approx(1e-4)
-    assert PymooProblem.__init__.__kwdefaults__["eq_tolerance"] == pytest.approx(1e-4)
+    defaults = PymooProblem.__init__.__kwdefaults__
+    assert defaults is not None
+    assert defaults["eq_tolerance"] == pytest.approx(1e-4)
 
 
 def test_default_aggregation_sums_per_constraint_violations() -> None:
@@ -171,7 +168,9 @@ def test_epsilon_formula_is_a_function_of_violations_x_and_raw_g() -> None:
     g_rows = point[np.newaxis, :]
     assert bool(_feasible_mask(constraints, g_rows)[0]) is False
     equality_feasible = np.array([-0.1, 5e-5])
-    assert bool(_feasible_mask(constraints, equality_feasible[np.newaxis, :])[0]) is True
+    assert (
+        bool(_feasible_mask(constraints, equality_feasible[np.newaxis, :])[0]) is True
+    )
 
 
 def test_comparator_archive_and_decomposition_share_one_default() -> None:

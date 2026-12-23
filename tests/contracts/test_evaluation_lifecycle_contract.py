@@ -40,6 +40,4 @@ def test_result_channels_have_exact_shapes_and_owned_arrays():
     assert result.cost is not None and result.cost.shape == (2,)
     assert not result.noise.flags.writeable
     with pytest.raises(ValidationError):
-        EvaluationResult(
-            np.ones((2, 2)), np.empty((2, 0)), noise=np.ones(2)
-        )
+        EvaluationResult(np.ones((2, 2)), np.empty((2, 0)), noise=np.ones(2))

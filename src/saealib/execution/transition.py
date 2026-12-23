@@ -545,9 +545,7 @@ def _copy_values(optimization: Any, values: dict[str, Any]) -> None:
         values[slot] = _copy_collection(getattr(optimization.published, slot))
 
 
-def _apply_arrival(
-    values: dict[str, Any], arrival: Any, optimization: Any
-) -> None:
+def _apply_arrival(values: dict[str, Any], arrival: Any, optimization: Any) -> None:
     """Write the confirmed rows of one arrival into the values copies.
 
     The next copies are built before any of the three references is rebound, so

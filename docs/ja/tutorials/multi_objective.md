@@ -109,7 +109,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 print(state.comparator is not None, result.fe)
 ```
 
-`Problem(comparator=...)`も動作しますが非推奨です。`DeprecationWarning`を出し、値をOptimizerの明示的なcomparatorとして採用します。
+`Problem(comparator=...)`は削除されました。渡すと`Optimizer(problem, comparator=...)`を案内するエラーになります。
 
 ## Paretoフロントを取り出す
 

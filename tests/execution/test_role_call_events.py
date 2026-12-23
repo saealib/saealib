@@ -10,11 +10,11 @@ from _support.branch_templates import Caller, branch_template
 from _support.branch_templates import run_branch_template as _branch_run
 from _support.composite_optimizers import island_optimizer
 from _support.problems import branch_sphere_problem as _branch_problem
-from _support.problems import (
-    five_bounded_sphere_problem,
-    shifted_maximise_sphere_problem,
-)
 from _support.problems import islands_sphere_problem as _island_problem
+from _support.problems import (
+    shifted_maximise_sphere_problem,
+    sphere_problem_bounded_by_five,
+)
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
@@ -32,7 +32,7 @@ from saealib.strategies import OptimizationStrategy
 
 
 def test_role_call_events_reach_the_root_with_positions() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
@@ -253,7 +253,7 @@ def _event_trace(runtime: Any, events: list[RoleCallEvent]) -> list[tuple[Any, .
 
 
 def test_a_role_call_handler_failure_delivers_the_remaining_notifications() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
@@ -287,7 +287,7 @@ def test_a_role_call_handler_failure_delivers_the_remaining_notifications() -> N
 
 
 def test_a_failed_root_step_delivers_no_role_call_events() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=_FailOnce(n=2),
         initializer=RandomInitializer(2, 2),
@@ -308,7 +308,7 @@ def test_a_failed_root_step_delivers_no_role_call_events() -> None:
 
 
 def test_a_retried_root_step_delivers_each_role_call_once() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=_FailOnce(n=2),
         initializer=RandomInitializer(2, 2),

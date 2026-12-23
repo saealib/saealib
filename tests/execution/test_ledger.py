@@ -21,7 +21,7 @@ from _support.ledger_evaluators import (
 )
 from _support.ledger_helpers import (
     CandidateRows,
-    RefusingSecondSubmitEvaluator,
+    RefusingCandidateIdsEvaluator,
     RetryingAttemptEvaluator,
     checked_ledger,
     failed_update,
@@ -2451,7 +2451,7 @@ def test_a_ticket_that_ends_on_failure_records_its_submit_exception() -> None:
 
 
 def test_a_fatal_submit_exception_is_not_a_terminal_arrival() -> None:
-    evaluator = RefusingSecondSubmitEvaluator({1, 2})
+    evaluator = RefusingCandidateIdsEvaluator({1, 2})
     ledger = checked_ledger(evaluator)
     evaluator.failure = EvaluationFatalError("the backend died", ledger)
     candidates = CandidateRows([1, 2])
@@ -2466,7 +2466,7 @@ def test_a_fatal_submit_exception_is_not_a_terminal_arrival() -> None:
 
 
 def test_a_base_exception_from_submit_is_not_a_terminal_arrival() -> None:
-    evaluator = RefusingSecondSubmitEvaluator({1, 2})
+    evaluator = RefusingCandidateIdsEvaluator({1, 2})
     ledger = checked_ledger(evaluator)
     evaluator.failure = KeyboardInterrupt("interrupted")
     candidates = CandidateRows([1, 2])
@@ -2491,7 +2491,7 @@ def test_a_ticket_without_the_flag_raises_its_submit_exception() -> None:
 
 
 def test_a_queued_request_that_ends_on_failure_is_recorded_by_poll() -> None:
-    evaluator = RefusingSecondSubmitEvaluator({2})
+    evaluator = RefusingCandidateIdsEvaluator({2})
     ledger = checked_ledger(evaluator, max_pending=1)
     plan = EvaluationPlan(
         requests=(

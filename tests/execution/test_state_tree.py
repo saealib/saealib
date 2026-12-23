@@ -12,11 +12,11 @@ from _support.branch_templates import Caller
 from _support.branch_templates import run_branch_template as _branch_run
 from _support.composite_optimizers import island_optimizer
 from _support.problems import branch_sphere_problem as _branch_problem
-from _support.problems import (
-    five_bounded_sphere_problem,
-    shifted_maximise_sphere_problem,
-)
 from _support.problems import islands_sphere_problem as _island_problem
+from _support.problems import (
+    shifted_maximise_sphere_problem,
+    sphere_problem_bounded_by_five,
+)
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
@@ -59,7 +59,7 @@ class _Reporting(ScriptedStrategy):
 
 
 def test_root_observation_tree_matches_the_run_tree_and_is_read_only() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
@@ -84,7 +84,7 @@ def test_observation_tree_is_immutable_and_leaves_the_run_unchanged() -> None:
             strategy=ScriptedStrategy(n=2),
             initializer=RandomInitializer(2, 2),
             termination=max_gen(2),
-            problem=five_bounded_sphere_problem(),
+            problem=sphere_problem_bounded_by_five(),
         )
 
     def finish(mutate: bool) -> tuple[Any, ...]:
@@ -134,7 +134,7 @@ def test_observation_tree_copies_like_a_plain_object() -> None:
         strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(1),
-        problem=five_bounded_sphere_problem(),
+        problem=sphere_problem_bounded_by_five(),
     )
     with closing(root.create_runtime(seed=1)) as runtime:
         tree = runtime.run().tree

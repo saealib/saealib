@@ -12,8 +12,8 @@ from _support.component_fixtures import InnerOptimizationStrategy
 from _support.narrowing import require, root_strategy
 from _support.problems import (
     bounded_sequence_problem,
-    five_bounded_sphere_problem,
     repeated_sphere_problem,
+    sphere_problem_bounded_by_five,
 )
 from _support.runtime_control import settle_runtime
 from _support.scripted_evaluators import ScriptedEvaluator
@@ -47,7 +47,7 @@ def _with_inner(
     inner_strategy: Any = None,
 ) -> tuple[Optimizer, Optimizer, Problem]:
     root_problem = (
-        five_bounded_sphere_problem() if root_problem is None else root_problem
+        sphere_problem_bounded_by_five() if root_problem is None else root_problem
     )
     strategy = ScriptedStrategy(n=1) if inner_strategy is None else inner_strategy
     inner = Optimizer(
@@ -69,7 +69,7 @@ def test_observation_and_role_event_context_report_optimization_position() -> No
         termination=max_gen(1),
     )
     runtime = _runtime_configured(
-        root, five_bounded_sphere_problem(), ScriptedEvaluator(), seed=3
+        root, sphere_problem_bounded_by_five(), ScriptedEvaluator(), seed=3
     )
     events: list[Any] = []
     try:
@@ -83,7 +83,7 @@ def test_observation_and_role_event_context_report_optimization_position() -> No
 
 
 def test_optimizer_problem_survives_copy_and_configuration_change() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     optimizer = Optimizer(
         strategy=ScriptedStrategy(n=1),
         initializer=None,
@@ -112,8 +112,8 @@ def test_optimizer_problem_survives_copy_and_configuration_change() -> None:
 
 
 def test_runtime_binds_each_optimization_to_its_own_problem() -> None:
-    root_problem = five_bounded_sphere_problem()
-    child_problem = five_bounded_sphere_problem()
+    root_problem = sphere_problem_bounded_by_five()
+    child_problem = sphere_problem_bounded_by_five()
     root, inner, _ = _with_inner(child_problem, root_problem=root_problem)
     runtime = _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
     try:
@@ -132,7 +132,7 @@ def test_runtime_binds_each_optimization_to_its_own_problem() -> None:
 
 
 def test_runtime_binds_implicit_child_to_the_enclosing_problem() -> None:
-    root_problem = five_bounded_sphere_problem()
+    root_problem = sphere_problem_bounded_by_five()
     root, inner, _ = _with_inner(None, root_problem=root_problem)
     runtime = _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
     try:
@@ -146,7 +146,7 @@ def test_runtime_binds_implicit_child_to_the_enclosing_problem() -> None:
 
 
 def test_preparation_checks_an_explicit_child_problem() -> None:
-    root_problem = five_bounded_sphere_problem()
+    root_problem = sphere_problem_bounded_by_five()
     child_problem = bounded_sequence_problem(2)
     inner = Optimizer(
         strategy=individual_strategy(child_problem),
@@ -211,7 +211,7 @@ def test_explicit_child_is_checked_against_its_problem_at_run_start() -> None:
 
 
 def test_child_sharing_the_enclosing_problem_with_max_fe_is_refused() -> None:
-    root_problem = five_bounded_sphere_problem()
+    root_problem = sphere_problem_bounded_by_five()
     root, inner, _ = _with_inner(
         root_problem,
         root_problem=root_problem,
@@ -403,7 +403,7 @@ def test_only_components_of_an_optimization_see_its_population_size() -> None:
 
 
 def test_optimization_state_requires_position() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     with pytest.raises(TypeError):
         OptimizationState(  # ty: ignore[missing-argument]
             step=0,
@@ -424,8 +424,8 @@ def test_optimization_state_requires_position() -> None:
 
 
 def test_root_optimizer_problem_must_match_the_run_problem() -> None:
-    root_problem = five_bounded_sphere_problem()
-    other_problem = five_bounded_sphere_problem()
+    root_problem = sphere_problem_bounded_by_five()
+    other_problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=ScriptedStrategy(n=1),
         initializer=None,
@@ -448,8 +448,8 @@ def test_root_optimizer_problem_must_match_the_run_problem() -> None:
 
 
 def test_child_problem_is_compared_with_every_enclosing_optimization() -> None:
-    root_problem = five_bounded_sphere_problem()
-    middle_problem = five_bounded_sphere_problem()
+    root_problem = sphere_problem_bounded_by_five()
+    middle_problem = sphere_problem_bounded_by_five()
 
     grandchild = Optimizer(
         strategy=ScriptedStrategy(n=1),

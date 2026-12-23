@@ -15,7 +15,7 @@ from _support.component_fakes import (
     WrappedComponentStrategy,
 )
 from _support.driven_runtimes import (
-    driven_runtime,
+    algorithm_runtime,
     recording_initializer_runtime,
     scripted_runtime,
 )
@@ -23,12 +23,12 @@ from _support.driven_runtimes import strategy_runtime_context as _ib_runtime
 from _support.narrowing import event_context, require
 from _support.operator_fixtures import MeanCrossover, ShiftMutation
 from _support.problems import (
-    five_bounded_sphere_problem,
     linear_permutation_problem,
+    sphere_problem_bounded_by_five,
     unweighted_permutation_problem,
 )
-from _support.problems import five_bounded_sphere_problem as _direct_problem
 from _support.problems import optional_constraint_sphere_problem as _ib_problem
+from _support.problems import sphere_problem_bounded_by_five as _direct_problem
 from _support.runtime_control import settle_runtime
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.state_checks import assert_unwritable_chain
@@ -95,7 +95,7 @@ def _initialized_runtime() -> _Runtime:
         termination=max_gen(2),
     )
     return _runtime_configured(
-        root, five_bounded_sphere_problem(), ScriptedEvaluator(), seed=11
+        root, sphere_problem_bounded_by_five(), ScriptedEvaluator(), seed=11
     )
 
 
@@ -150,7 +150,7 @@ def test_initial_evaluation_start_is_skipped_without_an_x_column() -> None:
 
 def test_root_comparator_rank_emits_initial_end_only_at_step_zero() -> None:
     problem = _direct_problem()
-    runtime = driven_runtime(
+    runtime = algorithm_runtime(
         problem,
         ScriptedEvaluator(),
         driven_direct_strategy(problem),
@@ -544,7 +544,7 @@ def test_caught_crossover_failure_emits_variation_events() -> None:
         crossover=_Fallback(_Failing(), MeanCrossover()),
         mutation=ShiftMutation(),
     )
-    runtime = driven_runtime(problem, ScriptedEvaluator(), strategy)
+    runtime = algorithm_runtime(problem, ScriptedEvaluator(), strategy)
     events: list[Any] = []
     for event_type in (PostCrossoverEvent, PostMutationEvent):
         runtime.callbacks.register(event_type, events.append)
@@ -580,7 +580,7 @@ def test_crossover_invoking_mutation_emits_both_mutation_events() -> None:
         crossover=_CrossoverCallingMutation(ShiftMutation()),
         mutation=ShiftMutation(),
     )
-    runtime = driven_runtime(problem, ScriptedEvaluator(), strategy)
+    runtime = algorithm_runtime(problem, ScriptedEvaluator(), strategy)
     events: list[Any] = []
     for event_type in (PostCrossoverEvent, PostMutationEvent):
         runtime.callbacks.register(event_type, events.append)
@@ -602,7 +602,7 @@ def _variation_runtime(*, n_offspring: int = 3, sequential: bool = False) -> _Ru
         )
     else:
         strategy = driven_direct_strategy(problem, n_offspring=n_offspring)
-    return driven_runtime(problem, ScriptedEvaluator(), strategy)
+    return algorithm_runtime(problem, ScriptedEvaluator(), strategy)
 
 
 def test_crossover_mutation_and_ask_events_carry_output_arrays() -> None:
@@ -750,7 +750,7 @@ def test_single_crossover_and_mutation_emit_their_own_outputs() -> None:
     problem = _direct_problem()
     component = direct_ga(crossover=SingleCrossover(), mutation=SingleMutation())
     component.variation_execution = "sequential"
-    runtime = driven_runtime(
+    runtime = algorithm_runtime(
         problem,
         ScriptedEvaluator(),
         driven_direct_strategy(problem, n_offspring=2, algorithm=component),
@@ -797,7 +797,7 @@ def test_single_crossover_and_mutation_emit_their_own_outputs() -> None:
 
 def test_genome_ga_ask_emits_no_post_ask_event() -> None:
     problem = linear_permutation_problem()
-    runtime = driven_runtime(
+    runtime = algorithm_runtime(
         problem,
         ScriptedEvaluator(),
         driven_direct_strategy(

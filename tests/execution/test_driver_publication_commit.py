@@ -22,7 +22,7 @@ from _support.ledger_evaluators import LedgerScriptedEvaluator as LedgerEvaluato
 from _support.ledger_evaluators import RepeatingEvaluator, SilentEvaluator
 from _support.ledger_helpers import (
     CandidateRows,
-    RefusingSecondSubmitEvaluator,
+    RefusingCandidateIdsEvaluator,
     checked_ledger,
     failed_update,
     ledger_owner,
@@ -1779,7 +1779,7 @@ def test_every_generated_final_arrival_keeps_its_fields() -> None:
     ledger.issue(grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0)
     facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
 
-    evaluator = RefusingSecondSubmitEvaluator({2})
+    evaluator = RefusingCandidateIdsEvaluator({2})
     ledger = checked_ledger(evaluator, max_pending=3)
     plan = EvaluationPlan(
         requests=tuple(

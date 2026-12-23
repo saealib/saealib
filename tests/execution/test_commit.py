@@ -24,7 +24,7 @@ from _support.component_fixtures import (
 from _support.driven_runtimes import ScriptedOptimizer, commit_runtime
 from _support.narrowing import root_strategy
 from _support.polling_evaluators import HeldSerialEvaluator, MalformedEvaluator
-from _support.problems import five_bounded_sphere_problem
+from _support.problems import sphere_problem_bounded_by_five
 from _support.runtime_control import settle_runtime as _settle
 from _support.strategy_nodes import ScaledStrategy
 
@@ -1835,7 +1835,7 @@ def test_a_close_and_a_failing_trial_rollback_keeps_the_rollback_error() -> None
     node.generator = writer
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=node),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         seed=11,
     )
@@ -2033,7 +2033,7 @@ def test_an_own_role_set_params_is_not_held() -> None:
     node.generator = writer
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=node),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         seed=11,
     )
@@ -2659,7 +2659,7 @@ def test_a_close_that_returns_normally_and_a_failing_rollback_reports_none() -> 
     node.generator = writer
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=node),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         seed=11,
     )
@@ -2700,7 +2700,7 @@ def test_a_request_on_a_fatal_waiting_run_rolls_nothing_back() -> None:
     node.generator = writer
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=node),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         MalformedEvaluator(),
         seed=11,
     )
@@ -3149,7 +3149,7 @@ def test_on_rejection_validation_follows_every_existing_check() -> None:
     with pytest.raises(ConfigurationError) as existing:
         _runtime_configured(
             root,
-            five_bounded_sphere_problem(),
+            sphere_problem_bounded_by_five(),
             SerialEvaluator(),
             seed=-1,
             on_rejection="bad",
@@ -3161,7 +3161,7 @@ def test_on_rejection_validation_follows_every_existing_check() -> None:
     with pytest.raises(ValidationError, match="on_rejection"):
         _runtime_configured(
             root,
-            five_bounded_sphere_problem(),
+            sphere_problem_bounded_by_five(),
             SerialEvaluator(),
             seed=11,
             on_rejection=[],

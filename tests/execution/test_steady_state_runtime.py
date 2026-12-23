@@ -14,7 +14,7 @@ from _support.feedback_fixtures import UnknownCandidateFeedback
 from _support.invariants import assert_published
 from _support.narrowing import root_strategy
 from _support.operator_fixtures import MeanCrossover, ShiftMutation
-from _support.problems import five_bounded_sphere_problem, sphere_value
+from _support.problems import sphere_problem_bounded_by_five, sphere_value
 from _support.problems import weighted_permutation_value as _tour
 from _support.recording_strategies import CountingSwarm, RecordingGA, recording_ga
 from _support.runtime_control import drive_bounded, settle_runtime
@@ -156,7 +156,7 @@ def _assert_true_values(state: Any) -> None:
 
 
 def test_a_steady_state_refill_tells_each_candidate_on_arrival() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = HeldEvaluator()
     algorithm = recording_ga(problem)
     runtime = strategy_runtime(
@@ -254,7 +254,7 @@ def test_a_stop_cause_drains_the_open_plans(
     expected: tuple[Any, ...],
     holds: bool,
 ) -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = HeldEvaluator(delay=2)
     algorithm = recording_ga(problem)
     runtime = strategy_runtime(
@@ -302,7 +302,7 @@ def test_a_stop_cause_drains_the_open_plans(
 
 def test_delivery_order_changes_same_seed_result_and_fixed_order_reproduces() -> None:
     def run(forward: bool) -> tuple[list[list[int]], list[list[float]]]:
-        problem = five_bounded_sphere_problem()
+        problem = sphere_problem_bounded_by_five()
         evaluator = HeldEvaluator()
         algorithm = RecordingGA(
             crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4),
@@ -401,7 +401,7 @@ def test_a_driven_genome_ga_run_on_a_permutation_space_refills_and_drains() -> N
 def test_a_driven_steady_state_refill_progresses_and_finishes(
     max_pending: int | None,
 ) -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = SerialEvaluator() if max_pending is None else HeldEvaluator(delay=1)
     runtime = strategy_runtime(
         problem,
@@ -435,7 +435,7 @@ def test_a_driven_steady_state_refill_progresses_and_finishes(
 
 
 def test_the_steady_state_strategy_forces_one_candidate_and_refill() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = HeldEvaluator()
     algorithm = recording_ga(problem)
     strategy = SteadyStateStrategy(algorithm=algorithm)
@@ -460,7 +460,7 @@ def test_the_steady_state_strategy_forces_one_candidate_and_refill() -> None:
 
 
 def test_a_direct_subclass_that_declares_refill_refills() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = HeldEvaluator(delay=1)
     algorithm = recording_ga(problem)
     component = _RefillingDirect(2, algorithm=algorithm)
@@ -498,7 +498,7 @@ def test_a_direct_subclass_that_declares_refill_refills() -> None:
 def test_the_direct_strategy_forwards_its_offspring_count() -> None:
     for n_offspring in (2, 1):
         evaluator = HeldEvaluator(delay=1)
-        algorithm = recording_ga(five_bounded_sphere_problem())
+        algorithm = recording_ga(sphere_problem_bounded_by_five())
         strategy = DirectStrategy(n_offspring, algorithm=algorithm)
         root = Optimizer(
             strategy=strategy,
@@ -513,7 +513,7 @@ def test_the_direct_strategy_forwards_its_offspring_count() -> None:
         assert parameters["n_offspring"] == n_offspring
         assert strategy.supports_async_refill is False
         runtime = _runtime_configured(
-            root, five_bounded_sphere_problem(), evaluator, seed=7, max_pending=2
+            root, sphere_problem_bounded_by_five(), evaluator, seed=7, max_pending=2
         )
         try:
             assert settle_runtime(runtime) is StepStatus.ADVANCED
@@ -544,7 +544,7 @@ def test_a_full_population_algorithm_is_refused_with_async_refill() -> None:
         SteadyStateStrategy(algorithm=whole)
     assert DirectStrategy(1, algorithm=whole).supports_async_refill is False
     runtime = strategy_runtime(
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         DirectStrategy(1, algorithm=PSO()),
     )
@@ -557,9 +557,9 @@ def test_a_full_population_algorithm_is_refused_with_async_refill() -> None:
 
 
 def test_a_full_population_replacement_is_rejected_at_the_commit_point() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     algorithm = recording_ga(problem)
-    swarm = _swarm(five_bounded_sphere_problem())
+    swarm = _swarm(sphere_problem_bounded_by_five())
     runtime = strategy_runtime(
         problem,
         SerialEvaluator(),
@@ -581,7 +581,7 @@ def test_a_full_population_replacement_is_rejected_at_the_commit_point() -> None
 
 
 def test_a_rejected_full_population_replacement_keeps_the_published_algorithm() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     algorithm = recording_ga(problem)
     runtime = strategy_runtime(
         problem,
@@ -590,8 +590,8 @@ def test_a_rejected_full_population_replacement_keeps_the_published_algorithm() 
         termination=max_gen(4),
         max_pending=2,
     )
-    swarm = _swarm(five_bounded_sphere_problem())
-    recovery = recording_ga(five_bounded_sphere_problem())
+    swarm = _swarm(sphere_problem_bounded_by_five())
+    recovery = recording_ga(sphere_problem_bounded_by_five())
     try:
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         version = runtime.configuration_version
@@ -622,7 +622,7 @@ def _check_rejected(runtime: Any, expected: StepStatus) -> str:
 
 def test_a_full_population_replacement_is_refused_before_an_empty_proposal() -> None:
     """The refusal outranks the empty proposal of a short remaining budget."""
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     runtime = strategy_runtime(
         problem,
         ScriptedEvaluator(),
@@ -635,7 +635,7 @@ def test_a_full_population_replacement_is_refused_before_an_empty_proposal() -> 
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert len(runtime.optimization.published.population) == 5
         assert runtime.ledger.charged == 8
-        swarm = _swarm(five_bounded_sphere_problem())
+        swarm = _swarm(sphere_problem_bounded_by_five())
         runtime.request(ReplaceComponent(Position.parse("strategy.algorithm"), swarm))
         with pytest.warns(RuntimeWarning, match="refused a change"):
             runtime.step()
@@ -647,7 +647,7 @@ def test_a_full_population_replacement_is_refused_before_an_empty_proposal() -> 
 
 def test_a_full_population_replacement_is_refused_with_an_empty_population() -> None:
     """The refusal precedes the empty proposal an empty population returns."""
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     runtime = strategy_runtime(
         problem,
         ScriptedEvaluator(),
@@ -656,7 +656,7 @@ def test_a_full_population_replacement_is_refused_with_an_empty_population() -> 
         termination=max_gen(4),
         max_pending=2,
     )
-    swarm = _swarm(five_bounded_sphere_problem())
+    swarm = _swarm(sphere_problem_bounded_by_five())
     try:
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert len(runtime.optimization.published.population) == 0
@@ -672,7 +672,7 @@ def test_a_full_population_replacement_is_refused_with_an_empty_population() -> 
 
 def _steady_component() -> Any:
     """Return the steady-state component over a recording algorithm."""
-    return SteadyStateStrategy(algorithm=recording_ga(five_bounded_sphere_problem()))
+    return SteadyStateStrategy(algorithm=recording_ga(sphere_problem_bounded_by_five()))
 
 
 def _partial_delivery_steady() -> Any:
@@ -685,7 +685,7 @@ def _partial_delivery_steady() -> Any:
 def _promotion_steady(next_fidelity: int | None = 1) -> Any:
     """Return the steady-state component that holds a promotion planner."""
     return SteadyStateStrategy(
-        algorithm=recording_ga(five_bounded_sphere_problem()),
+        algorithm=recording_ga(sphere_problem_bounded_by_five()),
         evaluation_planner=PromotionHolder(
             FidelityPromotion(next_fidelity=next_fidelity)
         ),
@@ -737,7 +737,7 @@ def test_a_refilling_root_refuses_a_combination_it_cannot_hold(
                 initializer=RandomInitializer(8, 5),
                 termination=max_gen(2),
             ),
-            five_bounded_sphere_problem(),
+            sphere_problem_bounded_by_five(),
             SerialEvaluator(),
             **options,
         )
@@ -747,7 +747,7 @@ def test_a_refilling_root_refuses_a_combination_it_cannot_hold(
             initializer=RandomInitializer(8, 5),
             termination=max_gen(2),
         ),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         **accepted_options,
     )
@@ -763,7 +763,7 @@ def test_a_refilling_root_refuses_a_combination_it_cannot_hold(
 
 
 def test_a_promotion_plan_returned_by_a_planner_is_refused_before_issuing() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     planner = ContractPlanner(
         lambda ids: EvaluationPlan(
             requests=(
@@ -802,19 +802,19 @@ def _held_pair(
     failure: dict[str, Any],
 ) -> tuple[tuple[Any, HeldEvaluator, _Runtime], tuple[Any, HeldEvaluator, _Runtime]]:
     """Return a failing and a reference refill run, each with two plans in flight."""
-    failing = recording_ga(five_bounded_sphere_problem(), **failure)
+    failing = recording_ga(sphere_problem_bounded_by_five(), **failure)
     failing_evaluator = HeldEvaluator()
     failing_runtime = strategy_runtime(
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         failing_evaluator,
         SteadyStateStrategy(algorithm=failing),
         termination=max_gen(3),
         max_pending=3,
     )
-    reference = recording_ga(five_bounded_sphere_problem())
+    reference = recording_ga(sphere_problem_bounded_by_five())
     reference_evaluator = HeldEvaluator()
     reference_runtime = strategy_runtime(
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         reference_evaluator,
         SteadyStateStrategy(algorithm=reference),
         termination=max_gen(3),
@@ -914,7 +914,7 @@ def test_a_tell_failure_in_a_trial_that_delivered_two_plans_is_retried_unchanged
 
 @allows_skipped_evaluation
 def test_a_failed_request_releases_its_slot_without_a_tell_or_an_archive_row() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = HeldEvaluator(delay=1)
     algorithm = recording_ga(problem)
     runtime = strategy_runtime(
@@ -946,9 +946,9 @@ def test_a_failed_request_releases_its_slot_without_a_tell_or_an_archive_row() -
 def test_a_builder_without_feedback_and_a_builder_naming_an_unevaluated_candidate() -> (
     None
 ):
-    algorithm = recording_ga(five_bounded_sphere_problem())
+    algorithm = recording_ga(sphere_problem_bounded_by_five())
     silent = strategy_runtime(
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         SteadyStateStrategy(algorithm=algorithm, feedback_builder=NoFeedback()),
         max_pending=2,
@@ -961,10 +961,10 @@ def test_a_builder_without_feedback_and_a_builder_naming_an_unevaluated_candidat
         assert 8 in collection_ids(silent.optimization.observation.archive)
     finally:
         silent.close()
-    refusing = recording_ga(five_bounded_sphere_problem())
+    refusing = recording_ga(sphere_problem_bounded_by_five())
     evaluator = ScriptedEvaluator()
     runtime = strategy_runtime(
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         evaluator,
         SteadyStateStrategy(
             algorithm=refusing, feedback_builder=UnknownCandidateFeedback()
@@ -989,7 +989,7 @@ def test_a_builder_without_feedback_and_a_builder_naming_an_unevaluated_candidat
 
 
 def test_replacing_the_strategy_drains_the_open_plans_before_switching() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = HeldEvaluator()
     first = recording_ga(problem)
     runtime = strategy_runtime(
@@ -999,7 +999,7 @@ def test_replacing_the_strategy_drains_the_open_plans_before_switching() -> None
         termination=max_gen(4),
         max_pending=3,
     )
-    second = recording_ga(five_bounded_sphere_problem())
+    second = recording_ga(sphere_problem_bounded_by_five())
     replacement = DirectStrategy(2, algorithm=second)
     try:
         assert settle_runtime(runtime) is StepStatus.ADVANCED
@@ -1029,7 +1029,7 @@ def test_replacing_the_strategy_drains_the_open_plans_before_switching() -> None
 
 
 def test_replacing_the_algorithm_drains_the_open_plans_before_switching() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = HeldEvaluator()
     first = recording_ga(problem)
     runtime = strategy_runtime(
@@ -1039,7 +1039,7 @@ def test_replacing_the_algorithm_drains_the_open_plans_before_switching() -> Non
         termination=max_gen(4),
         max_pending=3,
     )
-    second = recording_ga(five_bounded_sphere_problem())
+    second = recording_ga(sphere_problem_bounded_by_five())
     try:
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         evaluator.hold_new = True
@@ -1073,7 +1073,7 @@ def test_replacing_the_algorithm_drains_the_open_plans_before_switching() -> Non
 
 
 def test_a_full_population_switch_adds_the_particle_columns() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = HeldEvaluator()
     first = recording_ga(problem)
     runtime = strategy_runtime(
@@ -1083,7 +1083,7 @@ def test_a_full_population_switch_adds_the_particle_columns() -> None:
         termination=max_gen(3),
         max_pending=3,
     )
-    swarm = _swarm(five_bounded_sphere_problem())
+    swarm = _swarm(sphere_problem_bounded_by_five())
     replacement = DirectStrategy(2, algorithm=swarm)
     try:
         assert settle_runtime(runtime) is StepStatus.ADVANCED
@@ -1115,16 +1115,16 @@ def test_a_full_population_switch_adds_the_particle_columns() -> None:
 
 
 def test_switching_to_steady_state_turns_refill_on() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = HeldEvaluator(delay=1)
     runtime = strategy_runtime(
         problem,
         evaluator,
-        DirectStrategy(2, algorithm=_swarm(five_bounded_sphere_problem())),
+        DirectStrategy(2, algorithm=_swarm(sphere_problem_bounded_by_five())),
         termination=max_gen(4),
         max_pending=2,
     )
-    steady = recording_ga(five_bounded_sphere_problem())
+    steady = recording_ga(sphere_problem_bounded_by_five())
     try:
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert runtime.optimization.refill is False
@@ -1165,13 +1165,13 @@ def test_switching_to_steady_state_refuses_budget_and_promotion() -> None:
         (
             {"failed_trial_results": "budget"},
             lambda: SteadyStateStrategy(
-                algorithm=recording_ga(five_bounded_sphere_problem())
+                algorithm=recording_ga(sphere_problem_bounded_by_five())
             ),
         ),
         (
             {},
             lambda: SteadyStateStrategy(
-                algorithm=recording_ga(five_bounded_sphere_problem()),
+                algorithm=recording_ga(sphere_problem_bounded_by_five()),
                 evaluation_planner=PromotionHolder(FidelityPromotion(next_fidelity=1)),
             ),
         ),
@@ -1180,12 +1180,12 @@ def test_switching_to_steady_state_refuses_budget_and_promotion() -> None:
         runtime = _runtime_configured(
             Optimizer(
                 strategy=DirectStrategy(
-                    2, algorithm=recording_ga(five_bounded_sphere_problem())
+                    2, algorithm=recording_ga(sphere_problem_bounded_by_five())
                 ),
                 initializer=RandomInitializer(8, 5),
                 termination=max_gen(3),
             ),
-            five_bounded_sphere_problem(),
+            sphere_problem_bounded_by_five(),
             ScriptedEvaluator(),
             max_pending=2,
             on_rejection="stop",
@@ -1204,7 +1204,7 @@ def test_switching_to_steady_state_refuses_budget_and_promotion() -> None:
 
 
 def test_a_settable_parameter_lands_and_the_refill_declaration_does_not() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = HeldEvaluator()
     algorithm = recording_ga(problem)
     strategy = SteadyStateStrategy(algorithm=algorithm)
@@ -1249,7 +1249,7 @@ def test_a_settable_parameter_lands_and_the_refill_declaration_does_not() -> Non
 def test_the_driver_entry_places_given_components_and_records_refill() -> None:
     from saealib.execution.runtime import _prepared_copy
 
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     planner = EvaluateAll()
     builder = TrueOnlyFeedback()
     explicit = SteadyStateStrategy(

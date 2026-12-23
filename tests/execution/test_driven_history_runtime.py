@@ -9,12 +9,12 @@ import numpy as np
 import pytest
 from _support.collection_helpers import collection_rows
 from _support.collection_helpers import unevaluated_rows_request as _append_request
-from _support.driven_runtimes import driven_runtime, scripted_runtime
+from _support.driven_runtimes import algorithm_runtime, scripted_runtime
 from _support.driven_runtimes import strategy_runtime as _steady_runtime
 from _support.driven_runtimes import strategy_runtime_context as _ib_runtime
 from _support.problems import (
-    five_bounded_sphere_problem,
     optional_constraint_sphere_problem,
+    sphere_problem_bounded_by_five,
 )
 from _support.recording_strategies import recording_ga
 from _support.runtime_control import (
@@ -86,7 +86,7 @@ class RaisesAfterEvaluation(Transition):
 
 def test_direct_run_records_all_channels_and_result_history() -> None:
     problem = optional_constraint_sphere_problem()
-    runtime = driven_runtime(
+    runtime = algorithm_runtime(
         problem,
         SerialEvaluator(),
         driven_direct_strategy(problem, n_offspring=2),
@@ -202,7 +202,7 @@ def test_refill_delivery_records_arrivals_without_generation_rows(
         )
 
     monkeypatch.setattr(driver_module, "record_publication", recording)
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     runtime = _steady_runtime(
         problem,
         HeldEvaluator(delay=1),

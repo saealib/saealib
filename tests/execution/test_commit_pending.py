@@ -13,7 +13,7 @@ from _support.component_fixtures import (
 )
 from _support.driven_runtimes import ScriptedOptimizer, commit_runtime
 from _support.narrowing import root_strategy
-from _support.problems import five_bounded_sphere_problem
+from _support.problems import sphere_problem_bounded_by_five
 from _support.strategy_nodes import ScaledStrategy
 
 from saealib.callback import ConfigurationCommittedEvent
@@ -128,7 +128,7 @@ class BadDict(Component):
 def test_a_root_replacement_is_refused_and_a_root_value_is_accepted() -> None:
     runtime = _runtime_configured(
         Root(ScaledStrategy()),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         seed=11,
     )
@@ -328,7 +328,7 @@ def test_a_request_from_a_root_getter_is_refused_by_the_commit_point() -> None:
 
     runtime = _runtime_configured(
         ReadingRoot(strategy=ScaledStrategy()),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         seed=11,
         on_rejection="stop",

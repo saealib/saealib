@@ -35,7 +35,7 @@ from _support.evaluation_plans import (
     two_request_plan,
 )
 from _support.narrowing import plan_ticket, random_state_tuple, root_strategy
-from _support.problems import constant_problem, five_bounded_sphere_problem
+from _support.problems import constant_problem, sphere_problem_bounded_by_five
 from _support.runtime_control import fail_step, run_steps, settle_runtime
 from _support.scripted_evaluators import RefusingEvaluator, ScriptedEvaluator
 from _support.scripted_evaluators import RefusingEvaluator as RefusingCancelEvaluator
@@ -507,7 +507,7 @@ def _mixed_population() -> Population:
             PopulationAttribute("x", float, (2,), default=np.nan),
         ],
         4,
-        space=five_bounded_sphere_problem().space,
+        space=sphere_problem_bounded_by_five().space,
     )
     population._extend_internal(
         {
@@ -640,7 +640,7 @@ def test_the_root_must_carry_the_optimization_role() -> None:
 
     with pytest.raises(ConfigurationError, match="Plain"):
         _runtime_configured(
-            Plain(), five_bounded_sphere_problem(), ScriptedEvaluator(), seed=1
+            Plain(), sphere_problem_bounded_by_five(), ScriptedEvaluator(), seed=1
         )
 
 
@@ -648,7 +648,7 @@ def test_a_strategy_at_the_root_is_refused() -> None:
     with pytest.raises(ConfigurationError, match="optimization"):
         _runtime_configured(
             ScriptedStrategy(n=2),
-            five_bounded_sphere_problem(),
+            sphere_problem_bounded_by_five(),
             ScriptedEvaluator(),
             seed=1,
         )
@@ -676,7 +676,7 @@ def test_a_role_with_the_same_name_and_another_contract_is_refused() -> None:
     )
     with pytest.raises(ConfigurationError, match="optimization") as raised:
         _runtime_configured(
-            Other(), five_bounded_sphere_problem(), ScriptedEvaluator(), seed=1
+            Other(), sphere_problem_bounded_by_five(), ScriptedEvaluator(), seed=1
         )
     assert "Other" in str(raised.value)
 
@@ -703,7 +703,7 @@ def test_a_component_that_only_declares_the_optimization_role_is_driven() -> Non
 
     register_role(Independent, roles_of(Optimizer)[0])
     runtime = _runtime_configured(
-        Independent(), five_bounded_sphere_problem(), ScriptedEvaluator(), seed=3
+        Independent(), sphere_problem_bounded_by_five(), ScriptedEvaluator(), seed=3
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -741,7 +741,7 @@ def test_a_component_that_only_declares_the_optimization_role_publishes_a_row() 
 
     register_role(Independent, roles_of(Optimizer)[0])
     runtime = _runtime_configured(
-        Independent(), five_bounded_sphere_problem(), ScriptedEvaluator(), seed=3
+        Independent(), sphere_problem_bounded_by_five(), ScriptedEvaluator(), seed=3
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1493,7 +1493,7 @@ def test_a_failed_initialization_retries_the_same_step() -> None:
         Optimizer(
             strategy=node, initializer=ReusingBest(2), comparator=RefusingRank(attempts)
         ),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         ScriptedEvaluator(),
         seed=131,
     )
@@ -2707,7 +2707,7 @@ def test_published_archive_rows_carry_the_true_objective_source() -> None:
 
 
 def test_a_maximizing_run_publishes_the_best_row_of_its_pareto_archive() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     problem.direction[:] = 1.0
     runtime = _runtime_configured(
         scripted_optimizer_root(ScriptedStrategy(n=4)),
@@ -5549,7 +5549,7 @@ def _builtin(initializer: Any, termination: Any = None, **options: Any) -> _Runt
     node = ScriptedStrategy(**options)
     return _runtime_configured(
         Optimizer(strategy=node, initializer=initializer, termination=termination),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         ScriptedEvaluator(),
         seed=options.pop("seed", 11) if "seed" in options else 11,
     )
@@ -5570,7 +5570,7 @@ def test_a_candidate_that_carries_a_value_stays_out_of_the_step_zero_plan() -> N
     node = RecordsValues()
     runtime = _runtime_configured(
         Optimizer(strategy=node, initializer=Reusing(3)),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         ScriptedEvaluator(),
         seed=11,
     )
@@ -5596,7 +5596,7 @@ def test_the_intake_records_a_carried_step_zero_row_and_no_later_unplanned_row()
     node = UnplannedValue(n=3)
     runtime = _runtime_configured(
         Optimizer(strategy=node, initializer=ReusingBest(3)),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         ScriptedEvaluator(),
         seed=11,
     )
@@ -5707,7 +5707,7 @@ def test_a_raising_promotion_planner_reaches_the_caller_and_a_broken_tree_first(
     with pytest.raises(AttributeError) as raised:
         _runtime_configured(
             root,
-            five_bounded_sphere_problem(),
+            sphere_problem_bounded_by_five(),
             ScriptedEvaluator(),
             seed=1,
             max_pending=2,
@@ -5721,7 +5721,7 @@ def test_a_raising_promotion_planner_reaches_the_caller_and_a_broken_tree_first(
     with pytest.raises(ConfigurationError) as refused:
         _runtime_configured(
             broken,
-            five_bounded_sphere_problem(),
+            sphere_problem_bounded_by_five(),
             ScriptedEvaluator(),
             seed=1,
             max_pending=2,
@@ -5740,7 +5740,7 @@ def test_a_termination_assigned_before_the_run_is_built_decides_the_stop() -> No
     root = Optimizer(strategy=ScriptedStrategy(n=1), initializer=DrawingInitializer(1))
     root.termination = stop
     runtime = _runtime_configured(
-        root, five_bounded_sphere_problem(), ScriptedEvaluator(), seed=1
+        root, sphere_problem_bounded_by_five(), ScriptedEvaluator(), seed=1
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -5761,7 +5761,7 @@ def test_an_empty_initial_candidate_set_without_objective_values_advances() -> N
 
     runtime = _runtime_configured(
         Optimizer(strategy=ScriptedStrategy(n=1), initializer=WithoutObjective()),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         ScriptedEvaluator(),
         seed=1,
     )
@@ -5789,7 +5789,7 @@ def test_a_new_stop_condition_applies_from_the_next_observation() -> None:
     node.fail_apply_on[1] = RuntimeError("the partial delivery failed")
     runtime = _runtime_configured(
         Optimizer(strategy=node, initializer=DrawingInitializer(2), termination=first),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         evaluator,
         seed=17,
     )
@@ -6909,7 +6909,7 @@ def test_a_step_from_a_logged_rollback_setter_is_refused() -> None:
     node.generator = writer
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=node),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         MalformedEvaluator(),
         seed=11,
     )

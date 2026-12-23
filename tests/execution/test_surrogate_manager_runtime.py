@@ -14,7 +14,7 @@ from _support.component_fakes import (
     archive_table,
 )
 from _support.driven_runtimes import probe_context
-from _support.problems import five_bounded_sphere_problem
+from _support.problems import sphere_problem_bounded_by_five
 
 from saealib.comparators import SingleObjectiveComparator
 from saealib.component import Component, register_role
@@ -369,7 +369,7 @@ def test_local_manager_holdout_loo_refit_false_and_post_fit_order() -> None:
     assert hold_acc is not None and hold_acc.n_samples == len(candidates)
     assert same is True
     baseline = _local_manager()
-    with _standalone(baseline, five_bounded_sphere_problem(), seed=0):
+    with _standalone(baseline, sphere_problem_bounded_by_five(), seed=0):
         baseline.fit(archive)
         assert fit_acc.metrics == baseline.last_accuracy.metrics
         baseline.predict(candidates, archive)
@@ -400,9 +400,9 @@ def test_local_manager_holdout_loo_refit_false_and_post_fit_order() -> None:
     assert driven is not None and driven.n_samples == len(wide)
     narrow = _local_manager(4, [SpearmanCorrelation(), RMSE()])
     wider = _local_manager(50, [SpearmanCorrelation(), RMSE()])
-    with _standalone(narrow, five_bounded_sphere_problem(), seed=0):
+    with _standalone(narrow, sphere_problem_bounded_by_five(), seed=0):
         narrow.fit(wide)
-    with _standalone(wider, five_bounded_sphere_problem(), seed=0):
+    with _standalone(wider, sphere_problem_bounded_by_five(), seed=0):
         wider.fit(wide)
     assert driven.metrics == narrow.last_accuracy.metrics
     assert driven.metrics != wider.last_accuracy.metrics
@@ -1094,7 +1094,7 @@ def test_encoded_knn_boundaries_on_driver() -> None:
 
 def test_registered_vector_encoder_is_used_and_invalid_encoder_refused() -> None:
     encoder = _Scale(np.array([10.0, 1.0]))
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     problem.space.services.register("FeatureEncoder", encoder)
     archive = archive_from_rows(
         np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 5.0]]), f=FOUR_POINT_VALUES[:3]
@@ -1135,11 +1135,11 @@ def test_registered_vector_encoder_is_used_and_invalid_encoder_refused() -> None
         lambda probe, progress, comparator: subclass.build(
             archive, None, feature_encoder=_ScaledVectorEncoder()
         ),
-        problem=five_bounded_sphere_problem(),
+        problem=sphere_problem_bounded_by_five(),
         training_set=subclass,
     )
     _arr(probe.outcomes[0].train_x, archive.x * 2.0)
-    bad_problem = five_bounded_sphere_problem()
+    bad_problem = sphere_problem_bounded_by_five()
     bad_problem.space.services.register("FeatureEncoder", object())
     bad_component = ArchiveObjectiveSet()
     with probe_context(
@@ -1183,7 +1183,7 @@ def test_encoded_local_manager_uses_encoded_features_on_driver() -> None:
     g, cv = archive.get_array("g"), archive.get_array("cv")
     encoded_archive = archive_from_rows(encoded, f=archive.f, g=g, cv=cv)
     encoded_baseline = _local_manager()
-    with _standalone(encoded_baseline, five_bounded_sphere_problem(), seed=0):
+    with _standalone(encoded_baseline, sphere_problem_bounded_by_five(), seed=0):
         encoded_baseline.fit(encoded_archive)
         assert fit_accuracy.metrics == encoded_baseline.last_accuracy.metrics
         encoded_baseline.predict(candidates, encoded_archive)
@@ -1194,7 +1194,7 @@ def test_encoded_local_manager_uses_encoded_features_on_driver() -> None:
         np.asarray(archive.genomes.array, dtype=float), f=archive.f, g=g, cv=cv
     )
     raw_baseline = _local_manager()
-    with _standalone(raw_baseline, five_bounded_sphere_problem(), seed=0):
+    with _standalone(raw_baseline, sphere_problem_bounded_by_five(), seed=0):
         raw_baseline.fit(raw_archive)
     assert fit_accuracy.metrics != raw_baseline.last_accuracy.metrics
     _arr(events[0][1], encoded[_nearest(encoded, candidates[0], 3)[1:]])

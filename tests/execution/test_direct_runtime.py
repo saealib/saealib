@@ -11,7 +11,7 @@ from _evaluator_limits import _runtime_configured
 from _support.collection_helpers import collection_ids, role_call_methods
 from _support.component_fakes import TwoCandidatesAlgorithm
 from _support.component_fixtures import FixedRows
-from _support.driven_runtimes import driven_runtime
+from _support.driven_runtimes import algorithm_runtime
 from _support.evaluation_plans import ContractPlanner, EmptyPlan, SplitPlanner
 from _support.invariants import assert_published
 from _support.operator_fixtures import (
@@ -20,7 +20,7 @@ from _support.operator_fixtures import (
     WatchingParentSelection,
     WatchingSurvivorSelection,
 )
-from _support.problems import five_bounded_sphere_problem
+from _support.problems import sphere_problem_bounded_by_five
 from _support.problems import sphere_value as _sphere
 from _support.runtime_control import settle_runtime as _settle
 from _support.scripted_evaluators import ReversedDelivery, ScriptedEvaluator
@@ -291,7 +291,7 @@ def _rows(collection: Any, *names: str) -> dict[str, Any]:
 
 
 def test_a_randominitializer_and_three_offspring_publish_two_generations() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=_strategy(problem),
         initializer=RandomInitializer(8, 5),
@@ -321,7 +321,7 @@ def test_a_randominitializer_and_three_offspring_publish_two_generations() -> No
 
 
 def test_the_algorithm_asks_once_per_generation_and_never_tells_at_step_zero() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=_strategy(problem),
         initializer=RandomInitializer(8, 5),
@@ -344,7 +344,7 @@ def test_the_algorithm_asks_once_per_generation_and_never_tells_at_step_zero() -
 
 
 def test_every_published_row_carries_its_genome_and_evaluated_value() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=_strategy(problem),
         initializer=RandomInitializer(8, 5),
@@ -385,7 +385,7 @@ def test_every_published_row_carries_its_genome_and_evaluated_value() -> None:
 
 
 def test_the_population_keeps_the_best_evaluated_rows_of_each_generation() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=_strategy(problem),
         initializer=RandomInitializer(8, 5),
@@ -414,7 +414,7 @@ def test_the_population_keeps_the_best_evaluated_rows_of_each_generation() -> No
 def test_the_offspring_count_defaults_to_the_population_and_takes_explicit_values(
     n_offspring: int | None, expected: int
 ) -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = ScriptedEvaluator()
     root = Optimizer(
         strategy=_strategy(problem, n_offspring),
@@ -434,7 +434,7 @@ def test_the_offspring_count_defaults_to_the_population_and_takes_explicit_value
 
 
 def test_a_hard_budget_leaving_one_row_generates_one_candidate_and_stops() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = ScriptedEvaluator()
     root = Optimizer(
         strategy=_strategy(problem),
@@ -466,7 +466,7 @@ def test_initial_evaluations_that_all_fail_raise_and_leave_the_run_unpublished()
 ):
     from saealib.exceptions import EvaluationError
 
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("fail", 0)]
     root = Optimizer(
@@ -492,7 +492,7 @@ def test_initial_evaluations_that_all_fail_raise_and_leave_the_run_unpublished()
 
 
 def test_new_candidates_with_an_empty_plan_advance_the_generation_only() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = ScriptedEvaluator()
     algorithm = TwoCandidatesAlgorithm([[0.5, 0.5], [-0.5, 0.5]])
     strategy = DirectStrategy(
@@ -531,7 +531,7 @@ class CountingPlanner(EvaluationPlanner):
 
 
 def test_an_algorithm_that_returns_no_candidates_ends_the_step() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = ScriptedEvaluator()
     planner = CountingPlanner()
     strategy = DirectStrategy(
@@ -554,8 +554,8 @@ def test_an_algorithm_that_returns_no_candidates_ends_the_step() -> None:
 
 
 def test_the_driven_evaluate_all_plans_no_request_for_no_candidates() -> None:
-    problem = five_bounded_sphere_problem()
-    runtime = driven_runtime(
+    problem = sphere_problem_bounded_by_five()
+    runtime = algorithm_runtime(
         problem, SerialEvaluator(), driven_direct_strategy(problem)
     )
     try:
@@ -577,7 +577,7 @@ def test_the_driven_evaluate_all_plans_no_request_for_no_candidates() -> None:
 
 
 def test_a_plan_with_an_empty_request_is_refused_before_issuing() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = ScriptedEvaluator()
     strategy = driven_direct_strategy(
         problem,
@@ -585,7 +585,7 @@ def test_a_plan_with_an_empty_request_is_refused_before_issuing() -> None:
             lambda ids: LedgerEvaluationPlan.of(ids[:0])
         ),
     )
-    runtime = driven_runtime(problem, evaluator, strategy)
+    runtime = algorithm_runtime(problem, evaluator, strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.raises(ValidationError, match="empty candidate ID list"):
@@ -669,8 +669,8 @@ def _genome_rows(batch: Any) -> list[list[float]]:
 
 
 def test_driven_pareto_archive_uses_candidate_identity_keys() -> None:
-    problem = five_bounded_sphere_problem()
-    runtime = driven_runtime(
+    problem = sphere_problem_bounded_by_five()
+    runtime = algorithm_runtime(
         problem,
         Recorder(),
         driven_direct_strategy(
@@ -692,7 +692,7 @@ def test_driven_pareto_archive_uses_candidate_identity_keys() -> None:
             assert candidate_id in collection_ids(pareto)
     finally:
         runtime.close()
-    runtime = driven_runtime(
+    runtime = algorithm_runtime(
         problem,
         Recorder(),
         driven_direct_strategy(
@@ -813,12 +813,12 @@ class ChosenBuilder(TrueOnlyFeedback):
 
 
 def test_only_rows_of_both_delivery_masks_reach_the_builder() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     builder = WatchBuilder()
     strategy = DirectStrategy(
         n_offspring=3, algorithm=_algorithm(problem), feedback_builder=builder
     )
-    runtime = driven_runtime(problem, SerialEvaluator(), strategy)
+    runtime = algorithm_runtime(problem, SerialEvaluator(), strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         template = runtime.optimization.published.population
@@ -857,14 +857,16 @@ def _initial_five() -> EvaluatedRows:
 
 
 def test_an_explicit_builder_receives_the_successful_rows_of_the_delivery() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     builder = WatchBuilder()
     algorithm = _recreate(_algorithm(problem), TellRecorder)
     strategy = driven_direct_strategy(
         problem, algorithm=algorithm, feedback_builder=builder
     )
     evaluator = Recorder()
-    runtime = driven_runtime(problem, evaluator, strategy, initializer=_initial_five())
+    runtime = algorithm_runtime(
+        problem, evaluator, strategy, initializer=_initial_five()
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -888,7 +890,7 @@ def test_an_explicit_builder_receives_the_successful_rows_of_the_delivery() -> N
 
 
 def test_a_reversed_subset_changes_the_selection_but_not_the_archived_values() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
 
     def rewrite(result: FeedbackResult) -> FeedbackResult:
         order = np.asarray([len(result.candidate_ids) - 1, 0])
@@ -907,7 +909,9 @@ def test_a_reversed_subset_changes_the_selection_but_not_the_archived_values() -
         problem, algorithm=algorithm, feedback_builder=builder
     )
     evaluator = Recorder()
-    runtime = driven_runtime(problem, evaluator, strategy, initializer=_initial_five())
+    runtime = algorithm_runtime(
+        problem, evaluator, strategy, initializer=_initial_five()
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         before = collection_ids(runtime.optimization.published.population)
@@ -946,7 +950,7 @@ def test_a_reversed_subset_changes_the_selection_but_not_the_archived_values() -
 
 
 def test_a_worsened_child_leaves_the_parents_while_both_archives_keep_it() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
 
     def rewrite(result: FeedbackResult) -> FeedbackResult:
         return FeedbackResult(
@@ -964,7 +968,7 @@ def test_a_worsened_child_leaves_the_parents_while_both_archives_keep_it() -> No
         n_offspring=1, algorithm=algorithm, feedback_builder=builder
     )
     evaluator = Recorder()
-    runtime = driven_runtime(
+    runtime = algorithm_runtime(
         problem,
         evaluator,
         strategy,
@@ -1016,7 +1020,7 @@ def test_missing_constraint_channels_keep_the_delivered_values() -> None:
     strategy = driven_direct_strategy(
         problem, algorithm=algorithm, feedback_builder=WatchBuilder(rewrite)
     )
-    runtime = driven_runtime(problem, SerialEvaluator(), strategy)
+    runtime = algorithm_runtime(problem, SerialEvaluator(), strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -1051,7 +1055,7 @@ def test_a_builder_can_change_the_selection_constraints_while_archives_keep_true
     strategy = driven_direct_strategy(
         problem, algorithm=algorithm, feedback_builder=WatchBuilder(rewrite)
     )
-    runtime = driven_runtime(problem, evaluator, strategy)
+    runtime = algorithm_runtime(problem, evaluator, strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -1085,7 +1089,7 @@ def test_a_builder_can_change_the_selection_constraints_while_archives_keep_true
     ids=["known-but-unevaluated", "outside-the-candidates"],
 )
 def test_a_feedback_id_the_delivery_did_not_evaluate_is_refused(choose) -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     algorithm = _recreate(_algorithm(problem), TellRecorder)
     strategy = driven_direct_strategy(
         problem,
@@ -1095,7 +1099,7 @@ def test_a_feedback_id_the_delivery_did_not_evaluate_is_refused(choose) -> None:
         ),
         feedback_builder=ChosenBuilder(choose),
     )
-    runtime = driven_runtime(
+    runtime = algorithm_runtime(
         problem, SerialEvaluator(), strategy, initializer=_initial_five()
     )
     try:
@@ -1159,12 +1163,12 @@ def test_a_feedback_id_the_delivery_did_not_evaluate_is_refused(choose) -> None:
 def test_a_plan_the_direct_step_cannot_finish_is_refused_before_issuing(
     build, message: str
 ) -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = ScriptedEvaluator()
     strategy = driven_direct_strategy(
         problem, evaluation_planner=ContractPlanner(build)
     )
-    runtime = driven_runtime(problem, evaluator, strategy)
+    runtime = algorithm_runtime(problem, evaluator, strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.raises(ValidationError, match=message):
@@ -1178,14 +1182,14 @@ def test_a_plan_the_direct_step_cannot_finish_is_refused_before_issuing(
 
 
 def test_a_plan_over_the_remaining_limit_is_refused_before_issuing() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = ScriptedEvaluator()
     strategy = driven_direct_strategy(
         problem,
         algorithm=TwoCandidatesAlgorithm([[0.5, 0.5], [-0.5, 0.5]]),
         evaluation_planner=PerRowPlanner(),
     )
-    runtime = driven_runtime(problem, evaluator, strategy, hard_max_fe=9)
+    runtime = algorithm_runtime(problem, evaluator, strategy, hard_max_fe=9)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.raises(ValidationError, match="evaluates 2 rows"):
@@ -1203,7 +1207,7 @@ def test_a_plan_over_the_remaining_limit_is_refused_before_issuing() -> None:
 
 
 def test_an_explicit_planner_sits_at_its_position_and_defaults_are_fresh() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     planner = EmptyPlan()
     first = driven_direct_strategy(problem, evaluation_planner=planner)
     second = driven_direct_strategy(problem)
@@ -1214,7 +1218,7 @@ def test_an_explicit_planner_sits_at_its_position_and_defaults_are_fresh() -> No
 
 
 def test_an_explicit_builder_keeps_its_identity() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     builder = TrueOnlyFeedback()
     first = driven_direct_strategy(problem, feedback_builder=builder)
     second = driven_direct_strategy(problem)
@@ -1227,7 +1231,7 @@ def test_an_explicit_builder_keeps_its_identity() -> None:
 def test_a_planner_of_the_public_api_is_refused_at_assembly(planner: Any) -> None:
     strategy = DirectStrategy(
         n_offspring=3,
-        algorithm=_algorithm(five_bounded_sphere_problem()),
+        algorithm=_algorithm(sphere_problem_bounded_by_five()),
         evaluation_planner=planner,
     )
     assert strategy.evaluation_planner is planner
@@ -1298,7 +1302,7 @@ def test_bounds_of_another_width_are_refused_before_initial_evaluation() -> None
 
 
 def test_one_operator_instance_cannot_take_two_positions_of_the_component() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     crossover = CrossoverBLXAlpha(prob=1.0, alpha=0.4)
     ga = GA(
         crossover=crossover,
@@ -1318,8 +1322,8 @@ def test_one_operator_instance_cannot_take_two_positions_of_the_component() -> N
 
 
 def test_a_prepared_root_does_not_export_a_configuration_spec() -> None:
-    problem = five_bounded_sphere_problem()
-    runtime = driven_runtime(
+    problem = sphere_problem_bounded_by_five()
+    runtime = algorithm_runtime(
         problem, SerialEvaluator(), driven_direct_strategy(problem)
     )
     try:
@@ -1399,14 +1403,14 @@ class RecordingDirect(DirectStrategy):
 
 
 def test_a_partial_delivery_waits_and_feeds_back_at_the_completion() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = HoldAfterPartial()
     algorithm = _recreate(_algorithm(problem), TellRecorder)
     builder = WatchBuilder()
     strategy = driven_direct_strategy(
         problem, algorithm=algorithm, feedback_builder=builder
     )
-    runtime = driven_runtime(problem, evaluator, strategy, trace=True)
+    runtime = algorithm_runtime(problem, evaluator, strategy, trace=True)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         parents = _rows(runtime.optimization.published.population, "id", "x")
@@ -1430,13 +1434,13 @@ def test_a_partial_delivery_waits_and_feeds_back_at_the_completion() -> None:
 
 
 def test_a_split_plan_delivered_in_reverse_order_feeds_back_every_row() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = ReversedDelivery()
     algorithm = _recreate(_algorithm(problem), TellRecorder)
     strategy = driven_direct_strategy(
         problem, algorithm=algorithm, evaluation_planner=SplitPlanner()
     )
-    runtime = driven_runtime(problem, evaluator, strategy, max_pending=2, trace=True)
+    runtime = algorithm_runtime(problem, evaluator, strategy, max_pending=2, trace=True)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         evaluator.reverse = True
@@ -1464,13 +1468,13 @@ def test_a_split_plan_delivered_in_reverse_order_feeds_back_every_row() -> None:
 
 @allows_skipped_evaluation
 def test_a_completed_request_feeds_back_while_its_partner_fails() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = ScriptedByOrder()
     algorithm = _recreate(_algorithm(problem), TellRecorder)
     strategy = driven_direct_strategy(
         problem, algorithm=algorithm, evaluation_planner=SplitPlanner()
     )
-    runtime = driven_runtime(problem, evaluator, strategy, on_failure="skip")
+    runtime = algorithm_runtime(problem, evaluator, strategy, on_failure="skip")
     try:
         assert runtime.step() is StepStatus.ADVANCED
         evaluator.scripts = [[("complete", 0)], [("fail", 0)]]
@@ -1488,7 +1492,7 @@ def test_a_completed_request_feeds_back_while_its_partner_fails() -> None:
 
 @allows_skipped_evaluation
 def test_a_failed_plan_without_completed_rows_skips_the_selection() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = ScriptedByOrder()
     algorithm = _recreate(_algorithm(problem), TellRecorder)
     builder = WatchBuilder()
@@ -1498,7 +1502,7 @@ def test_a_failed_plan_without_completed_rows_skips_the_selection() -> None:
         evaluation_planner=SplitPlanner(),
         feedback_builder=builder,
     )
-    runtime = driven_runtime(problem, evaluator, strategy, on_failure="skip")
+    runtime = algorithm_runtime(problem, evaluator, strategy, on_failure="skip")
     try:
         assert runtime.step() is StepStatus.ADVANCED
         parents = _rows(runtime.optimization.published.population, "id", "x")
@@ -1515,12 +1519,12 @@ def test_a_failed_plan_without_completed_rows_skips_the_selection() -> None:
 
 
 def test_an_explicit_empty_feedback_leaves_the_population_and_skips_selection() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     algorithm = _recreate(_algorithm(problem), RecordingGA)
     strategy = driven_direct_strategy(
         problem, algorithm=algorithm, feedback_builder=NoFeedback()
     )
-    runtime = driven_runtime(problem, ScriptedEvaluator(), strategy)
+    runtime = algorithm_runtime(problem, ScriptedEvaluator(), strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         parents = _rows(runtime.optimization.published.population, "id", "x", "f")
@@ -1540,14 +1544,14 @@ def _published(collection: Any) -> dict[str, Any]:
 
 
 def test_an_ask_failure_rolls_back_and_the_retry_matches_an_unfailed_run() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     failing_evaluator, plain_evaluator = ScriptedEvaluator(), ScriptedEvaluator()
     failing = _recreate(_algorithm(problem), RecordingGA)
     plain = _algorithm(problem)
-    failing_runtime = driven_runtime(
+    failing_runtime = algorithm_runtime(
         problem, failing_evaluator, driven_direct_strategy(problem, algorithm=failing)
     )
-    plain_runtime = driven_runtime(
+    plain_runtime = algorithm_runtime(
         problem, plain_evaluator, driven_direct_strategy(problem, algorithm=plain)
     )
     try:
@@ -1611,7 +1615,7 @@ def _drawing_component(problem: Problem) -> GA:
 
 
 def test_a_tell_failure_retries_the_same_plan_with_one_billing() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator, plain_evaluator = ScriptedEvaluator(), ScriptedEvaluator()
     algorithm = _recreate(_drawing_component(problem), RecordingGA)
     plain = _recreate(_drawing_component(problem), RecordingGA)
@@ -1621,8 +1625,8 @@ def test_a_tell_failure_retries_the_same_plan_with_one_billing() -> None:
         evaluation_planner=EvaluateAll(),
         feedback_builder=TrueOnlyFeedback(),
     )
-    runtime = driven_runtime(problem, evaluator, strategy, hard_max_fe=9)
-    plain_runtime = driven_runtime(
+    runtime = algorithm_runtime(problem, evaluator, strategy, hard_max_fe=9)
+    plain_runtime = algorithm_runtime(
         problem,
         plain_evaluator,
         driven_direct_strategy(problem, n_offspring=1, algorithm=plain),
@@ -1702,13 +1706,13 @@ def test_a_tell_failure_retries_the_same_plan_with_one_billing() -> None:
 
 
 def test_a_parameter_change_requested_while_waiting_lands_after_the_open_plan() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     crossover = MeanCrossover()
     evaluator = HoldAfterPartial()
     strategy = driven_direct_strategy(
         problem, crossover=crossover, mutation=NoMutation()
     )
-    runtime = driven_runtime(problem, evaluator, strategy)
+    runtime = algorithm_runtime(problem, evaluator, strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         evaluator.hold = True
@@ -1732,7 +1736,7 @@ def test_a_parameter_change_requested_while_waiting_lands_after_the_open_plan() 
 
 
 def test_a_structural_change_while_waiting_lands_after_the_open_plan() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = HoldAfterPartial()
     first = _recreate(
         _algorithm(problem),
@@ -1745,7 +1749,7 @@ def test_a_structural_change_while_waiting_lands_after_the_open_plan() -> None:
         rows=[[-1.0, -1.0], [-1.5, -1.5], [-2.0, -2.0]],
     )
     strategy = driven_direct_strategy(problem, algorithm=first)
-    runtime = driven_runtime(problem, evaluator, strategy)
+    runtime = algorithm_runtime(problem, evaluator, strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         version = runtime.configuration_version
@@ -1768,7 +1772,7 @@ def test_a_structural_change_while_waiting_lands_after_the_open_plan() -> None:
 
 
 def test_a_structural_change_after_a_failed_trial_lands_after_the_retry() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = ScriptedEvaluator()
     first = _recreate(
         _algorithm(problem), FixedGenomesGA, rows=[[0.25, 0.25], [0.5, 0.5]]
@@ -1777,7 +1781,7 @@ def test_a_structural_change_after_a_failed_trial_lands_after_the_retry() -> Non
         _algorithm(problem), FixedGenomesGA, rows=[[-1.0, -1.0], [-1.5, -1.5]]
     )
     strategy = driven_direct_strategy(problem, algorithm=first)
-    runtime = driven_runtime(problem, evaluator, strategy)
+    runtime = algorithm_runtime(problem, evaluator, strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         version = runtime.configuration_version
@@ -1883,7 +1887,7 @@ class CopyThenShift(Crossover):
 
 
 def test_duplicate_offspring_are_regenerated_before_evaluation() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     crossover = CopyThenShift()
     ga = GA(
         crossover=crossover,
@@ -1894,7 +1898,7 @@ def test_duplicate_offspring_are_regenerated_before_evaluation() -> None:
     )
     strategy = DirectStrategy(n_offspring=3, algorithm=ga)
     evaluator = Recorder()
-    runtime = driven_runtime(
+    runtime = algorithm_runtime(
         problem,
         evaluator,
         strategy,
@@ -1922,7 +1926,7 @@ def test_duplicate_offspring_are_regenerated_before_evaluation() -> None:
 
 
 def test_only_the_gate_draws_from_the_algorithm_generator() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     crossover, mutation = DrawingCrossover(), DrawingMutation()
     parent_selection, survivor_selection = (
         DrawingParentSelection(),
@@ -1935,7 +1939,7 @@ def test_only_the_gate_draws_from_the_algorithm_generator() -> None:
         survivor_selection=survivor_selection,
     )
     strategy = DirectStrategy(n_offspring=3, algorithm=ga)
-    runtime = driven_runtime(problem, SerialEvaluator(), strategy)
+    runtime = algorithm_runtime(problem, SerialEvaluator(), strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         algorithm_position = Position.parse("strategy.algorithm")
@@ -2015,7 +2019,7 @@ def test_a_constrained_generation_repairs_before_and_after_the_mutation() -> Non
     )
     strategy = driven_direct_strategy(problem, crossover=crossover, mutation=mutation)
     evaluator = Recorder()
-    runtime = driven_runtime(problem, evaluator, strategy, repair=handler)
+    runtime = algorithm_runtime(problem, evaluator, strategy, repair=handler)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -2123,7 +2127,7 @@ def test_a_mixed_variable_run_varies_typed_bounds_and_repairs(mode: str) -> None
     )
     strategy = DirectStrategy(n_offspring=3, algorithm=ga)
     evaluator = Recorder()
-    runtime = driven_runtime(
+    runtime = algorithm_runtime(
         problem, evaluator, strategy, initializer=FixedRows(_mixed_rows())
     )
     try:
@@ -2153,12 +2157,12 @@ def _mixed_rows() -> list[list[float]]:
 
 
 def test_a_changed_crossover_probability_gates_the_next_proposal() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = Recorder()
     strategy = driven_direct_strategy(
         problem, crossover=MeanCrossover(), mutation=NoMutation()
     )
-    runtime = driven_runtime(problem, evaluator, strategy)
+    runtime = algorithm_runtime(problem, evaluator, strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         parents = np.asarray(runtime.optimization.published.population.get_array("x"))
@@ -2183,7 +2187,7 @@ def test_set_parameter_updates_base_rate_only_for_default_typed_operators() -> N
         survivor_selection=TruncationSelection(),
     )
     strategy = DirectStrategy(n_offspring=3, algorithm=ga)
-    runtime = driven_runtime(
+    runtime = algorithm_runtime(
         problem, SerialEvaluator(), strategy, initializer=FixedRows(_mixed_rows())
     )
     try:
@@ -2220,7 +2224,7 @@ def test_replacing_base_operator_slots_keeps_default_typed_operators() -> None:
         survivor_selection=TruncationSelection(),
     )
     strategy = DirectStrategy(n_offspring=3, algorithm=ga)
-    runtime = driven_runtime(
+    runtime = algorithm_runtime(
         problem, SerialEvaluator(), strategy, initializer=FixedRows(_mixed_rows())
     )
     try:
@@ -2269,7 +2273,7 @@ def test_replacing_each_typed_operator_slot() -> None:
         survivor_selection=TruncationSelection(),
     )
     strategy = DirectStrategy(n_offspring=3, algorithm=ga)
-    runtime = driven_runtime(
+    runtime = algorithm_runtime(
         problem, SerialEvaluator(), strategy, initializer=FixedRows(_mixed_rows())
     )
     try:
@@ -2295,7 +2299,7 @@ def test_replacing_each_typed_operator_slot() -> None:
 
 
 def test_the_root_lends_one_comparator_to_selections_and_feedback() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     parent_selection = WatchingParentSelection()
     survivor_selection = WatchingSurvivorSelection()
     builder = WatchBuilder()
@@ -2310,7 +2314,7 @@ def test_the_root_lends_one_comparator_to_selections_and_feedback() -> None:
         algorithm=ga,
         feedback_builder=builder,
     )
-    runtime = driven_runtime(problem, SerialEvaluator(), strategy)
+    runtime = algorithm_runtime(problem, SerialEvaluator(), strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED

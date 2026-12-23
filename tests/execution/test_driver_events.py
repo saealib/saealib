@@ -22,7 +22,7 @@ from _support.evaluation_plans import (
 )
 from _support.narrowing import event_context, require
 from _support.polling_evaluators import PollEvaluator
-from _support.problems import five_bounded_sphere_problem
+from _support.problems import sphere_problem_bounded_by_five
 from _support.runtime_control import fail_step, settle_runtime
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.state_checks import assert_unwritable_chain
@@ -1484,7 +1484,7 @@ def test_an_observation_failure_happens_before_publication(
     monkeypatch.setattr(driver_module, "OptimizationState", building)
     runtime = _runtime_configured(
         scripted_optimizer_root(ArmAfterResults()),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         ScriptedEvaluator(),
         seed=11,
     )
@@ -1607,7 +1607,7 @@ def test_close_from_an_observation_build_stops_before_publication(
 
     runtime = _runtime_configured(
         scripted_optimizer_root(ScriptedStrategy()),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         ScriptedEvaluator(),
         seed=11,
     )
@@ -1727,7 +1727,7 @@ def test_initial_observation_failure_releases_the_binding(
     with pytest.raises(RuntimeError):
         _runtime_configured(
             scripted_optimizer_root(root),
-            five_bounded_sphere_problem(),
+            sphere_problem_bounded_by_five(),
             ScriptedEvaluator(),
             seed=1,
         )

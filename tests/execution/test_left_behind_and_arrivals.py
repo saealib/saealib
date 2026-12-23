@@ -11,7 +11,7 @@ from _support.driven_runtimes import scripted_runtime
 from _support.evaluation_plans import grouped_plan
 from _support.ledger_helpers import CandidateRows, ledger_owner, restore_ledger
 from _support.narrowing import event_context
-from _support.problems import five_bounded_sphere_problem
+from _support.problems import sphere_problem_bounded_by_five
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
@@ -173,7 +173,7 @@ def test_adoption_takes_left_behind_records_only_earliest_first() -> None:
 
 
 def test_retry_sees_first_attempt_counts_at_initializer_and_role_event() -> None:
-    problem = five_bounded_sphere_problem().derive(hard_max_fe=4)
+    problem = sphere_problem_bounded_by_five().derive(hard_max_fe=4)
     attempts: list[tuple[int, int, int | None]] = []
     events: list[tuple[int, int, int | None]] = []
     state = {"fail": True}
@@ -280,7 +280,7 @@ def test_retry_that_fails_again_keeps_the_records_adoptable_and_unpaid() -> None
                 raise RuntimeError("the application failed")
 
     evaluator = ScriptedEvaluator()
-    problem = five_bounded_sphere_problem().derive(hard_max_fe=4)
+    problem = sphere_problem_bounded_by_five().derive(hard_max_fe=4)
     root = FailingApply(
         strategy=ScriptedStrategy(n=2),
         initializer=RecordingInitializer(2, 2),

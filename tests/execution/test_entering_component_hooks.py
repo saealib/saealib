@@ -11,7 +11,7 @@ from _evaluator_limits import _runtime_configured
 from _support.component_fixtures import ChildContainerComponent
 from _support.driven_runtimes import ScriptedOptimizer, commit_runtime
 from _support.narrowing import root_strategy
-from _support.problems import five_bounded_sphere_problem
+from _support.problems import sphere_problem_bounded_by_five
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScaledStrategy
 
@@ -276,7 +276,7 @@ def test_a_construction_error_hook_raises_before_any_trial_or_evaluation() -> No
             ),
         )
     )
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     node = ScaledStrategy(first=recorder)
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError) as raised:
@@ -297,7 +297,7 @@ def test_a_construction_error_hook_raises_before_any_trial_or_evaluation() -> No
 
 
 def test_preparation_reports_hook_diagnostics_with_positions() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     strategy = OptimizationStrategy()
     strategy.warning = HookRecorder(
         "warning",

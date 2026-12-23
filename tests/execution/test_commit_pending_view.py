@@ -16,7 +16,7 @@ from _support.component_fixtures import (
 )
 from _support.driven_runtimes import commit_runtime
 from _support.narrowing import root_strategy
-from _support.problems import five_bounded_sphere_problem
+from _support.problems import sphere_problem_bounded_by_five
 from _support.strategy_nodes import ScaledStrategy
 
 from saealib.component import Component
@@ -136,7 +136,7 @@ def test_a_standalone_binding_refuses_pending_writes_and_keeps_direct_assignment
     None
 ):
     component = DerivedParameterComponent()
-    with _standalone(component, five_bounded_sphere_problem()):
+    with _standalone(component, sphere_problem_bounded_by_five()):
         with pytest.raises(ConfigurationError) as written:
             component.pending.scale = 4.0
         assert written.value.code == "component_unbound"

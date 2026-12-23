@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from _evaluator_limits import _runtime_configured
 from _support.component_fixtures import DrawingInitializer
-from _support.problems import five_bounded_sphere_problem as _problem
+from _support.problems import sphere_problem_bounded_by_five as _problem
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import SerialEvaluator

@@ -12,7 +12,7 @@ from _support.collection_helpers import column_values, dense_genomes
 from _support.component_fixtures import ChildContainerComponent, NamedChildComponent
 from _support.driven_runtimes import ScriptedOptimizer, commit_runtime
 from _support.narrowing import root_strategy
-from _support.problems import five_bounded_sphere_problem
+from _support.problems import sphere_problem_bounded_by_five
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScaledStrategy
 
@@ -59,7 +59,7 @@ def test_a_portable_run_refuses_a_non_checkpointable_initial_component() -> None
     with pytest.raises(ConfigurationError) as raised:
         _runtime_configured(
             ScriptedOptimizer(strategy=node),
-            five_bounded_sphere_problem(),
+            sphere_problem_bounded_by_five(),
             evaluator,
             seed=11,
             portable_checkpointing=True,

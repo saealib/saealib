@@ -7,11 +7,11 @@ import json
 import numpy as np
 import pytest
 from _support.collection_helpers import assert_portable_values
+from _support.driven_runtimes import algorithm_runtime
 from _support.driven_runtimes import algorithm_runtime as _genome_runtime
-from _support.driven_runtimes import driven_runtime
 from _support.driven_runtimes import strategy_runtime as _steady_runtime
 from _support.ledger_evaluators import LedgerScriptedEvaluator as _ReattachingEvaluator
-from _support.problems import five_bounded_sphere_problem, long_sequence_problem
+from _support.problems import long_sequence_problem, sphere_problem_bounded_by_five
 from _support.problems import optional_constraint_sphere_problem as _individual_problem
 from _support.runtime_control import drive_bounded, settle_runtime
 from _support.scripted_evaluators import HeldEvaluator
@@ -45,8 +45,8 @@ def _sequence_runtime(evaluator):
 
 
 def test_driven_genome_take_and_concat_are_independent_of_storage_updates() -> None:
-    problem = five_bounded_sphere_problem()
-    runtime = driven_runtime(
+    problem = sphere_problem_bounded_by_five()
+    runtime = algorithm_runtime(
         problem, SerialEvaluator(), driven_direct_strategy(problem)
     )
     try:
@@ -76,7 +76,7 @@ def test_driven_genome_take_and_concat_are_independent_of_storage_updates() -> N
 
 def test_driven_update_rows_is_atomic_with_genome_and_columns() -> None:
     problem = _individual_problem(constrained=True)
-    runtime = driven_runtime(
+    runtime = algorithm_runtime(
         problem, SerialEvaluator(), driven_direct_strategy(problem)
     )
     try:

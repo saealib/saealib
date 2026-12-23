@@ -6,10 +6,10 @@ from contextlib import closing
 from typing import Any
 
 import pytest
-from _support.driven_runtimes import driven_runtime
+from _support.driven_runtimes import algorithm_runtime
 from _support.driven_runtimes import strategy_runtime_context as _ib_runtime
-from _support.problems import five_bounded_sphere_problem
 from _support.problems import optional_constraint_sphere_problem as _ib_problem
+from _support.problems import sphere_problem_bounded_by_five
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_builders import driven_direct_strategy, individual_strategy
 
@@ -33,8 +33,8 @@ def test_role_events_are_built_only_for_registered_handlers(
         return original(self, observation)
 
     monkeypatch.setattr(event_translation._EventTranslator, "_context", counted)
-    problem = five_bounded_sphere_problem()
-    runtime = driven_runtime(
+    problem = sphere_problem_bounded_by_five()
+    runtime = algorithm_runtime(
         problem, ScriptedEvaluator(), driven_direct_strategy(problem)
     )
     events: list[PostAskEvent] = []

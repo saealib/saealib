@@ -17,7 +17,7 @@ from _support.operator_fixtures import (
     WatchingParentSelection,
     WatchingSurvivorSelection,
 )
-from _support.problems import five_bounded_sphere_problem, sequence_sum_value
+from _support.problems import sequence_sum_value, sphere_problem_bounded_by_five
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_builders import (
     direct_strategy_for_algorithm,
@@ -303,7 +303,7 @@ class _RecordingEvaluator(ScriptedEvaluator):
 
 
 def test_a_plain_de_run_reaches_the_roles_without_numbering_or_polling() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     bounds = problem.space.services.require("BoundsService")
     assert isinstance(bounds, BoundsService)
     algorithm = _PlainDE(bounds=bounds)
@@ -424,7 +424,7 @@ def test_a_plain_de_run_reaches_the_roles_without_numbering_or_polling() -> None
 def test_a_bo_run_lends_the_root_comparator_to_selection_prediction_and_feedback() -> (
     None
 ):
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     parent_selection = WatchingParentSelection()
     survivor_selection = WatchingSurvivorSelection()
     training_set = _RecordingTrainingSet()
@@ -629,7 +629,7 @@ def test_a_sequence_run_relates_the_space_sampling_to_what_the_component_reads()
 
 
 def test_a_plain_cmaes_run_completes_and_improves_on_a_sphere() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     bounds = problem.space.services.require("BoundsService")
     assert isinstance(bounds, BoundsService)
     algorithm = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.5)
@@ -655,7 +655,7 @@ def test_a_plain_cmaes_run_completes_and_improves_on_a_sphere() -> None:
 
 
 def test_a_changed_step_size_changes_the_next_candidate_spread() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     bounds = problem.space.services.require("BoundsService")
     assert isinstance(bounds, BoundsService)
     rows = [
@@ -720,7 +720,7 @@ def test_a_changed_step_size_changes_the_next_candidate_spread() -> None:
 def test_a_population_size_change_rebuilds_the_algorithm_and_recomputes_weights() -> (
     None
 ):
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     bounds = problem.space.services.require("BoundsService")
     assert isinstance(bounds, BoundsService)
     algorithm = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.5)

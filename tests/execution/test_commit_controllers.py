@@ -160,14 +160,14 @@ def test_a_declared_child_cannot_be_removed_and_a_root_value_change_is_accepted(
             super().__init__(strategy=strategy)
             self.tag = 1
 
-    from _support.problems import five_bounded_sphere_problem
+    from _support.problems import sphere_problem_bounded_by_five
     from _support.strategy_nodes import ScaledStrategy
 
     from saealib.evaluators import SerialEvaluator
 
     runtime = _runtime_configured(
         Root(ScaledStrategy(first=DeclaredChild())),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         seed=11,
     )

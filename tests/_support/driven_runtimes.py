@@ -11,8 +11,8 @@ from _support.collection_helpers import SAMPLE_GENOMES
 from _support.component_fixtures import FixedRows
 from _support.polling_evaluators import PollEvaluator
 from _support.problems import (
-    five_bounded_sphere_problem,
     multi_objective_sphere_problem,
+    sphere_problem_bounded_by_five,
 )
 from _support.recording_strategies import RecordingStepStrategy
 from _support.scripted_evaluators import ScriptedEvaluator
@@ -68,7 +68,7 @@ def scripted_runtime(
     termination: Any = None,
     **options: Any,
 ) -> Any:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:
         problem = problem.derive(hard_max_fe=hard_max_fe)
@@ -92,7 +92,7 @@ def polling_runtime(
         if isinstance(node, Optimizer)
         else ScriptedOptimizer(strategy=node, termination=termination)
     )
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:
         problem = problem.derive(hard_max_fe=hard_max_fe)
@@ -163,7 +163,7 @@ def commit_runtime(
         if isinstance(node, Optimizer)
         else ScriptedOptimizer(strategy=node, termination=termination)
     )
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:
         problem = problem.derive(hard_max_fe=hard_max_fe)
@@ -183,7 +183,7 @@ def injection_runtime(
     hard_max_fe: int | None = None,
     on_rejection: str = "continue",
 ) -> Any:
-    chosen = five_bounded_sphere_problem() if problem is None else problem
+    chosen = sphere_problem_bounded_by_five() if problem is None else problem
     if hard_max_fe is not None:
         chosen = chosen.derive(hard_max_fe=hard_max_fe)
     return _runtime_configured(
@@ -193,27 +193,6 @@ def injection_runtime(
         seed=11,
         on_rejection=on_rejection,
     )
-
-
-def driven_runtime(
-    problem: Problem,
-    evaluator: Evaluator,
-    strategy: Any,
-    *,
-    initializer: Any = None,
-    **options: Any,
-) -> Any:
-    repair = options.pop("repair", None)
-    root = Optimizer(
-        strategy=strategy,
-        initializer=RandomInitializer(8, 5) if initializer is None else initializer,
-        termination=max_gen(2),
-        repair=repair,
-    )
-    hard_max_fe = options.pop("hard_max_fe", None)
-    if hard_max_fe is not None:
-        problem = problem.derive(hard_max_fe=hard_max_fe)
-    return _runtime_configured(root, problem, evaluator, seed=5, **options)
 
 
 def algorithm_runtime(
@@ -267,7 +246,7 @@ def probe_runtime(
 ) -> Any:
     return _runtime_configured(
         scripted_optimizer_root(strategy),
-        five_bounded_sphere_problem() if problem is None else problem,
+        sphere_problem_bounded_by_five() if problem is None else problem,
         ScriptedEvaluator(),
         seed=seed,
         on_rejection=on_rejection,

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from _support.driven_runtimes import driven_runtime
-from _support.problems import five_bounded_sphere_problem
+from _support.driven_runtimes import algorithm_runtime
 from _support.problems import optional_constraint_sphere_problem as _individual_problem
+from _support.problems import sphere_problem_bounded_by_five
 from _support.strategy_builders import driven_direct_strategy
 
 from saealib._observations import (
@@ -139,7 +139,7 @@ def test_fallback_paths_keep_prior_codes_and_unknown_maps_to_255(
         None,
         evaluation,
         np.array([10], dtype=np.int64),
-        problem=five_bounded_sphere_problem(),
+        problem=sphere_problem_bounded_by_five(),
         population=population,
         comparator=comparator,
     )
@@ -151,7 +151,7 @@ def test_fallback_paths_keep_prior_codes_and_unknown_maps_to_255(
         prediction,
         None,
         [],
-        problem=five_bounded_sphere_problem(),
+        problem=sphere_problem_bounded_by_five(),
         population=population,
         comparator=comparator,
     )
@@ -172,7 +172,7 @@ def test_materialized_unknown_observation_keeps_unknown_source() -> None:
         None,
         evaluation,
         np.array([10], dtype=np.int64),
-        problem=five_bounded_sphere_problem(),
+        problem=sphere_problem_bounded_by_five(),
         population=population,
         comparator=SingleObjectiveComparator(direction=-1.0),
     )
@@ -204,7 +204,7 @@ def test_feedback_constraint_channels_use_nan_for_missing_rows() -> None:
         None,
         evaluation,
         np.array([10, 11], dtype=np.int64),
-        problem=five_bounded_sphere_problem(),
+        problem=sphere_problem_bounded_by_five(),
         population=population,
         comparator=SingleObjectiveComparator(direction=-1.0),
     )
@@ -220,7 +220,7 @@ def test_feedback_constraint_channels_use_nan_for_missing_rows() -> None:
 def test_driven_columns_own_g_without_cost_or_noise_and_keep_defaults() -> None:
     problem = _individual_problem(constrained=True)
     feedback = _RecordingFeedback()
-    runtime = driven_runtime(
+    runtime = algorithm_runtime(
         problem,
         SerialEvaluator(),
         driven_direct_strategy(problem, feedback_builder=feedback),

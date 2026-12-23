@@ -11,7 +11,7 @@ from _support.branch_templates import Caller, branch_template
 from _support.driven_runtimes import ScriptedOptimizer
 from _support.driven_runtimes import polling_runtime as _make_refill
 from _support.polling_evaluators import PollEvaluator
-from _support.problems import five_bounded_sphere_problem
+from _support.problems import sphere_problem_bounded_by_five
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import RefillingStrategy, ScriptedStrategy
 
@@ -128,7 +128,7 @@ def test_an_empty_refill_proposal_ignores_an_unused_template() -> None:
 
 def test_an_empty_proposal_after_a_branch_call_advances() -> None:
     template = branch_template(1, 2)
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
@@ -291,7 +291,7 @@ def test_a_built_run_refuses_an_optimization_short_of_its_initial_rows() -> None
             strategy=ScriptedStrategy(n=2),
             initializer=RandomInitializer(4, 4),
             termination=max_gen(2),
-            problem=five_bounded_sphere_problem().derive(hard_max_fe=3),
+            problem=sphere_problem_bounded_by_five().derive(hard_max_fe=3),
         )
         return Holder(inner)
 
@@ -300,7 +300,7 @@ def test_a_built_run_refuses_an_optimization_short_of_its_initial_rows() -> None
             strategy=ScriptedStrategy(n=2),
             initializer=RandomInitializer(4, 4),
             termination=max_gen(2),
-            problem=five_bounded_sphere_problem().derive(hard_max_fe=3),
+            problem=sphere_problem_bounded_by_five().derive(hard_max_fe=3),
         )
         return Islands([inner], migration_interval=0)
 
@@ -310,7 +310,7 @@ def test_a_built_run_refuses_an_optimization_short_of_its_initial_rows() -> None
         (island, "islands[0]", None),
     ]
     for build, position, budget in cases:
-        problem = five_bounded_sphere_problem()
+        problem = sphere_problem_bounded_by_five()
         if budget is not None:
             problem = problem.derive(hard_max_fe=budget)
         if position == "root":
@@ -398,7 +398,7 @@ def test_a_strategy_plan_refused_by_the_budget_finishes_the_run() -> None:
 
 def test_empty_islands_initialization_advances_to_the_stop_check() -> None:
     runtime = _runtime_configured(
-        Islands([]), five_bounded_sphere_problem(), ScriptedEvaluator(), seed=8
+        Islands([]), sphere_problem_bounded_by_five(), ScriptedEvaluator(), seed=8
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -411,7 +411,7 @@ def test_empty_islands_initialization_advances_to_the_stop_check() -> None:
 
 
 def test_taking_rows_in_a_later_step_keeps_the_run_alive() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     solved: list[Any] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -509,7 +509,11 @@ def test_a_refill_propose_delivers_its_initial_evaluation_start(fails: bool) -> 
         termination=max_gen(5),
     )
     runtime = _runtime_configured(
-        root, five_bounded_sphere_problem(), SerialEvaluator(), seed=11, max_pending=4
+        root,
+        sphere_problem_bounded_by_five(),
+        SerialEvaluator(),
+        seed=11,
+        max_pending=4,
     )
     events: list[Any] = []
     runtime.callbacks.register(InitialEvaluationStartEvent, events.append)
@@ -557,12 +561,12 @@ def test_a_child_waiting_for_results_finishes_its_step_in_the_parent() -> None:
         strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(5),
-        problem=five_bounded_sphere_problem(),
+        problem=sphere_problem_bounded_by_five(),
     )
     evaluator = ScriptedEvaluator()
     evaluator.delays[1] = 3
     runtime = _runtime_configured(
-        Parent(child), five_bounded_sphere_problem(), evaluator, seed=12
+        Parent(child), sphere_problem_bounded_by_five(), evaluator, seed=12
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED

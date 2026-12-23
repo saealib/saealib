@@ -199,7 +199,7 @@ def sequence_candidate_rows() -> Any:
     )
 
 
-class RefusingSecondSubmitEvaluator(LedgerScriptedEvaluator):
+class RefusingCandidateIdsEvaluator(LedgerScriptedEvaluator):
     """Refuse the submission whose candidate IDs are the chosen ones."""
 
     def __init__(self, refused: set[int]) -> None:

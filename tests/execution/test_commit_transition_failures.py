@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from _support.component_fixtures import IntegerScoreColumns, ScoreColumns
 from _support.driven_runtimes import scripted_optimizer_root, scripted_runtime
-from _support.problems import five_bounded_sphere_problem
+from _support.problems import sphere_problem_bounded_by_five
 from _support.runtime_control import settle_runtime
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.state_checks import mark_predicted_rows as _predicted
@@ -1108,7 +1108,7 @@ def test_a_commit_point_evaluation_failure_raises_the_original_error_and_is_fata
             raise error
         return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
 
-    base = five_bounded_sphere_problem()
+    base = sphere_problem_bounded_by_five()
     problem = Problem(
         func=objective,
         dim=base.dim,

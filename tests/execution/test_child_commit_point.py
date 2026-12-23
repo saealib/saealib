@@ -9,7 +9,7 @@ import pytest
 from _evaluator_limits import _runtime_configured
 from _support.component_fixtures import ColumnSource, SlotComponent
 from _support.composite_optimizers import ParentOptimizer
-from _support.problems import repeated_objective_sphere_problem
+from _support.problems import repeated_sphere_problem
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
@@ -124,13 +124,13 @@ def test_root_and_child_transition_changes_are_published_together() -> None:
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(5),
-        problem=repeated_objective_sphere_problem(2),
+        problem=repeated_sphere_problem(2),
     )
     root = _TransitionParent(child)
     root.strategy.extra = SlotComponent()
     child.strategy.extra = SlotComponent()
     runtime = _runtime_configured(
-        root, repeated_objective_sphere_problem(2), ScriptedEvaluator(), seed=21
+        root, repeated_sphere_problem(2), ScriptedEvaluator(), seed=21
     )
     try:
         runtime.step()
@@ -176,14 +176,14 @@ def test_a_refusal_of_the_second_optimization_prepares_nothing() -> None:
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(5),
-        problem=repeated_objective_sphere_problem(2),
+        problem=repeated_sphere_problem(2),
     )
     root = _TransitionParent(child)
     root.strategy.extra = _Column("root_base")
     child.strategy.extra = _Column("score", np.float64, 0.0)
     runtime = _runtime_configured(
         root,
-        repeated_objective_sphere_problem(2),
+        repeated_sphere_problem(2),
         ScriptedEvaluator(),
         seed=22,
         on_rejection="stop",
@@ -243,14 +243,14 @@ def test_a_failure_in_the_second_transition_keeps_the_first_evaluations() -> Non
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(5),
-        problem=repeated_objective_sphere_problem(2),
+        problem=repeated_sphere_problem(2),
     )
     root = _TransitionParent(child)
     root.strategy.extra = SlotComponent()
     child.strategy.extra = SlotComponent()
     runtime = _runtime_configured(
         root,
-        repeated_objective_sphere_problem(2),
+        repeated_sphere_problem(2),
         ScriptedEvaluator(),
         seed=23,
         on_rejection="stop",
@@ -298,7 +298,7 @@ def test_a_failure_in_the_second_transition_keeps_the_first_evaluations() -> Non
 
 
 def test_a_child_observation_keeps_the_attempt_count_after_a_failed_step() -> None:
-    child_problem = repeated_objective_sphere_problem(2).derive(hard_max_fe=50)
+    child_problem = repeated_sphere_problem(2).derive(hard_max_fe=50)
     child = Optimizer(
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
@@ -327,7 +327,7 @@ def test_a_child_observation_keeps_the_attempt_count_after_a_failed_step() -> No
     root.strategy.extra = SlotComponent()
     child.strategy.extra = _TunableColumn()
     runtime = _runtime_configured(
-        root, repeated_objective_sphere_problem(2), ScriptedEvaluator(), seed=24
+        root, repeated_sphere_problem(2), ScriptedEvaluator(), seed=24
     )
     state["runtime"] = runtime
     state["problem"] = child_problem
@@ -358,18 +358,18 @@ def test_a_column_enters_a_used_child_and_leaves_with_its_component() -> None:
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(5),
-        problem=repeated_objective_sphere_problem(2),
+        problem=repeated_sphere_problem(2),
     )
     second = Optimizer(
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(5),
-        problem=repeated_objective_sphere_problem(2),
+        problem=repeated_sphere_problem(2),
     )
     first.strategy.extra = SlotComponent()
     root = ParentOptimizer(first, second)
     runtime = _runtime_configured(
-        root, repeated_objective_sphere_problem(1), ScriptedEvaluator(), seed=25
+        root, repeated_sphere_problem(1), ScriptedEvaluator(), seed=25
     )
     try:
         runtime.step()
@@ -426,18 +426,18 @@ def test_one_optimization_prepares_its_own_facts_and_history_only() -> None:
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(5),
-        problem=repeated_objective_sphere_problem(2),
+        problem=repeated_sphere_problem(2),
     )
     second = Optimizer(
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(5),
-        problem=repeated_objective_sphere_problem(2),
+        problem=repeated_sphere_problem(2),
     )
     first.strategy.extra = SlotComponent()
     root = Parent(first, second, state)
     runtime = _runtime_configured(
-        root, repeated_objective_sphere_problem(1), ScriptedEvaluator(), seed=26
+        root, repeated_sphere_problem(1), ScriptedEvaluator(), seed=26
     )
     try:
         runtime.step()
@@ -463,19 +463,17 @@ def test_replacing_a_used_child_strategy_updates_its_completion() -> None:
         strategy=ScriptedStrategy(n=3),
         initializer=RandomInitializer(3, 3),
         termination=max_gen(6),
-        problem=repeated_objective_sphere_problem(2),
+        problem=repeated_sphere_problem(2),
     )
     second = Optimizer(
         strategy=ScriptedStrategy(n=3),
         initializer=RandomInitializer(3, 3),
         termination=max_gen(6),
-        problem=repeated_objective_sphere_problem(2),
+        problem=repeated_sphere_problem(2),
     )
     root = ParentOptimizer(first, second)
     evaluator = ScriptedEvaluator()
-    runtime = _runtime_configured(
-        root, repeated_objective_sphere_problem(1), evaluator, seed=27
-    )
+    runtime = _runtime_configured(root, repeated_sphere_problem(1), evaluator, seed=27)
     try:
         runtime.step()
         runtime.step()
@@ -506,7 +504,7 @@ def test_root_history_records_only_the_root_transition_evaluations() -> None:
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(5),
-        problem=repeated_objective_sphere_problem(2),
+        problem=repeated_sphere_problem(2),
     )
     root = _TransitionParent(child)
     root.strategy.extra = SlotComponent()
@@ -514,7 +512,7 @@ def test_root_history_records_only_the_root_transition_evaluations() -> None:
     evaluator = ScriptedEvaluator()
     runtime = _runtime_configured(
         root,
-        repeated_objective_sphere_problem(2),
+        repeated_sphere_problem(2),
         evaluator,
         seed=28,
         history_channels=("summary", "evaluation"),
@@ -565,7 +563,7 @@ class _Look(Transition):
 def test_a_transition_in_an_unused_child_sees_the_empty_child(
     read_first: bool,
 ) -> None:
-    problem = repeated_objective_sphere_problem(3)
+    problem = repeated_sphere_problem(3)
     child = Optimizer(
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
@@ -580,7 +578,7 @@ def test_a_transition_in_an_unused_child_sees_the_empty_child(
     root.strategy.extra = child
     runtime = _runtime_configured(
         root,
-        repeated_objective_sphere_problem(2),
+        repeated_sphere_problem(2),
         ScriptedEvaluator(),
         seed=3,
         on_rejection="stop",
@@ -611,7 +609,7 @@ def test_a_refusal_before_the_transitions_leaves_unused_children_without_state()
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(5),
-        problem=repeated_objective_sphere_problem(3),
+        problem=repeated_sphere_problem(3),
     )
     shared = Optimizer(
         strategy=ScriptedStrategy(n=2),
@@ -626,7 +624,7 @@ def test_a_refusal_before_the_transitions_leaves_unused_children_without_state()
     root.strategy.extra = [good, shared]
     runtime = _runtime_configured(
         root,
-        repeated_objective_sphere_problem(2),
+        repeated_sphere_problem(2),
         ScriptedEvaluator(),
         seed=3,
         on_rejection="stop",
@@ -661,17 +659,17 @@ def test_the_place_of_a_nested_optimizer_belongs_to_its_parent() -> None:
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(5),
-        problem=repeated_objective_sphere_problem(3),
+        problem=repeated_sphere_problem(3),
     )
     child.strategy.extra = Optimizer(
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(5),
-        problem=repeated_objective_sphere_problem(4),
+        problem=repeated_sphere_problem(4),
     )
     runtime = _runtime_configured(
         _TransitionParent(child),
-        repeated_objective_sphere_problem(2),
+        repeated_sphere_problem(2),
         ScriptedEvaluator(),
         seed=3,
         on_rejection="stop",
@@ -684,7 +682,7 @@ def test_the_place_of_a_nested_optimizer_belongs_to_its_parent() -> None:
             strategy=ScriptedStrategy(n=2),
             initializer=RandomInitializer(2, 2),
             termination=max_gen(5),
-            problem=repeated_objective_sphere_problem(5),
+            problem=repeated_sphere_problem(5),
         )
         runtime.request(ReplaceComponent(position, new, transition=look))
         runtime._commit_point()
@@ -711,7 +709,7 @@ def test_a_child_transition_evaluates_in_the_step_of_the_run(
             )
 
     def run(fail: bool) -> tuple[Any, ...]:
-        problem = repeated_objective_sphere_problem(3)
+        problem = repeated_sphere_problem(3)
         child = Optimizer(
             strategy=ScriptedStrategy(n=2),
             initializer=RandomInitializer(2, 2),
@@ -727,7 +725,7 @@ def test_a_child_transition_evaluates_in_the_step_of_the_run(
         child.strategy.extra = SlotComponent()
         runtime = _runtime_configured(
             root,
-            repeated_objective_sphere_problem(2),
+            repeated_sphere_problem(2),
             ScriptedEvaluator(),
             seed=3,
             on_rejection="stop",
@@ -778,12 +776,12 @@ def test_a_change_in_a_finished_child_keeps_its_finish_reason() -> None:
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(1),
-        problem=repeated_objective_sphere_problem(3),
+        problem=repeated_sphere_problem(3),
     )
     child.strategy.extra = SlotComponent()
     runtime = _runtime_configured(
         _TransitionParent(child),
-        repeated_objective_sphere_problem(2),
+        repeated_sphere_problem(2),
         ScriptedEvaluator(),
         seed=3,
     )

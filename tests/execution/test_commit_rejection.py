@@ -19,7 +19,7 @@ from _support.driven_runtimes import ScriptedOptimizer, commit_runtime
 from _support.driven_runtimes import polling_runtime as _refill_make
 from _support.narrowing import root_strategy
 from _support.polling_evaluators import PollEvaluator
-from _support.problems import five_bounded_sphere_problem
+from _support.problems import sphere_problem_bounded_by_five
 from _support.strategy_nodes import RefillingStrategy as RefillNode
 from _support.strategy_nodes import ScaledStrategy
 
@@ -703,7 +703,7 @@ def test_a_root_getter_close_stops_before_the_next_getter() -> None:
     armed: list[int] = []
     runtime = _runtime_configured(
         ClosingRoot(strategy=ScaledStrategy()),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         seed=11,
     )
@@ -813,7 +813,7 @@ def test_an_invalid_on_rejection_does_not_preempt_an_existing_failure() -> None:
     with pytest.raises(ValidationError, match="failed_trial_results"):
         _runtime_configured(
             root,
-            five_bounded_sphere_problem(),
+            sphere_problem_bounded_by_five(),
             SerialEvaluator(),
             seed=11,
             failed_trial_results="bad",
@@ -824,7 +824,7 @@ def test_an_invalid_on_rejection_does_not_preempt_an_existing_failure() -> None:
     with pytest.raises(ValidationError, match="on_rejection"):
         _runtime_configured(
             root,
-            five_bounded_sphere_problem(),
+            sphere_problem_bounded_by_five(),
             SerialEvaluator(),
             seed=11,
             on_rejection="bad",
@@ -876,7 +876,7 @@ def test_a_value_change_that_newly_refills_with_a_planner_is_refused() -> None:
     node = Planner()
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=node),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         seed=11,
         max_pending=1,

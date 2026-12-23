@@ -16,7 +16,7 @@ SPHERE_LOWER = [-5.0, -5.0]
 SPHERE_UPPER = [5.0, 5.0]
 
 
-def five_bounded_sphere_problem() -> Problem:
+def sphere_problem_bounded_by_five() -> Problem:
     return Problem(
         func=lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
         dim=2,
@@ -164,14 +164,14 @@ def symbol_sequence_problem() -> Problem:
     )
 
 
-def repeated_sphere_problem(n_obj: int = 1) -> Problem:
+def repeated_sphere_problem(dim: int = 2, *, n_obj: int = 1) -> Problem:
     return Problem(
         func=lambda x: np.repeat(sphere_value(x), n_obj),
-        dim=2,
+        dim=dim,
         n_obj=n_obj,
         direction=np.array([-1.0] * n_obj),
-        lb=SPHERE_LOWER,
-        ub=SPHERE_UPPER,
+        lb=[-5.0] * dim,
+        ub=[5.0] * dim,
     )
 
 
@@ -291,21 +291,6 @@ def islands_sphere_problem(
         lb=[lb] * dim,
         ub=[ub] * dim,
         constraints=[] if constraints is None else constraints,
-    )
-
-
-def repeated_objective_sphere_problem(dim: int, *, n_obj: int = 1) -> Problem:
-    def default(x: Any) -> np.ndarray:
-        values = np.asarray(x, dtype=float)
-        return np.array([float(np.sum(values**2))] * n_obj)
-
-    return Problem(
-        func=default,
-        dim=dim,
-        n_obj=n_obj,
-        direction=np.array([-1.0] * n_obj),
-        lb=[-5.0] * dim,
-        ub=[5.0] * dim,
     )
 
 

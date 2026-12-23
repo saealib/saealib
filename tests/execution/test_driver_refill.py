@@ -13,7 +13,7 @@ from _support.driven_runtimes import ScriptedOptimizer, polling_runtime
 from _support.evaluation_plans import replication_plan
 from _support.narrowing import event_context, random_state_tuple, require
 from _support.polling_evaluators import PollEvaluator
-from _support.problems import five_bounded_sphere_problem
+from _support.problems import sphere_problem_bounded_by_five
 from _support.runtime_control import advance_to_step
 from _support.strategy_nodes import RefillingStrategy
 from _support.warnings import allows_skipped_evaluation
@@ -1693,7 +1693,7 @@ def test_a_refilling_run_cannot_keep_the_rows_of_a_failed_trial() -> None:
     with pytest.raises(ConfigurationError, match="failed_trial_results"):
         _runtime_configured(
             ScriptedOptimizer(strategy=RefillingStrategy(n=1)),
-            five_bounded_sphere_problem(),
+            sphere_problem_bounded_by_five(),
             PollEvaluator(),
             max_pending=2,
             failed_trial_results="budget",

@@ -23,7 +23,7 @@ from _support.driven_runtimes import (
 from _support.narrowing import root_strategy
 from _support.polling_evaluators import HeldSerialEvaluator as Holding
 from _support.polling_evaluators import PollEvaluator
-from _support.problems import constrained_sphere_problem, five_bounded_sphere_problem
+from _support.problems import constrained_sphere_problem, sphere_problem_bounded_by_five
 from _support.runtime_control import settle_runtime as _settle
 from _support.strategy_nodes import CapturingStrategy, RefillingStrategy
 
@@ -432,7 +432,7 @@ def _initializer_row(problem: Problem) -> _Runtime:
 
 
 def test_an_initializer_row_without_constraint_columns_reaches_both_archives() -> None:
-    runtime = _initializer_row(five_bounded_sphere_problem())
+    runtime = _initializer_row(sphere_problem_bounded_by_five())
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.ledger.charged == 0
@@ -561,7 +561,7 @@ def test_a_held_place_record_does_not_block_the_queued_rows_of_a_retry() -> None
     node = FailOnce()
     runtime = _runtime_configured(
         ProposingScriptedOptimizer(strategy=node),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         evaluator,
         seed=11,
         failed_trial_results="budget",
@@ -600,7 +600,7 @@ def _failed_trial(mode: str) -> tuple[_Runtime, FailOnce, Recording, list[Any]]:
     node = FailOnce()
     runtime = _runtime_configured(
         ProposingScriptedOptimizer(strategy=node),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         evaluator,
         seed=11,
         failed_trial_results=mode,
@@ -685,7 +685,7 @@ def test_a_row_requested_after_the_failure_waits_for_the_next_step() -> None:
 
 
 def test_a_row_requested_during_the_intake_waits_for_the_next_trial() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     view = problem.space.services.require("DenseNumericView")
     assert isinstance(view, DenseNumericView)
     asked: list[bool] = []
@@ -854,7 +854,7 @@ def test_a_trial_failing_before_its_registration_leaves_no_row_range() -> None:
 
 def test_a_run_without_row_requests_calls_no_extra_codec() -> None:
     calls: list[str] = []
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     delegate = problem.space.services.require("GenomeCodec")
     assert isinstance(delegate, GenomeCodec)
 
@@ -932,7 +932,7 @@ def test_a_fatal_ledger_left_by_the_intake_rolls_the_trial_back() -> None:
 
     runtime = _runtime_configured(
         ProposingScriptedOptimizer(strategy=Empty()),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         seed=11,
     )
@@ -1021,7 +1021,7 @@ def test_a_run_takes_the_evaluated_rows_before_it_finishes() -> None:
         ProposingScriptedOptimizer(
             strategy=CapturingStrategy(), termination=lambda state: True
         ),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         seed=11,
     )

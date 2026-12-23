@@ -18,7 +18,7 @@ from _support.driven_runtimes import scripted_optimizer_root
 from _support.evaluation_plans import two_request_plan
 from _support.narrowing import root_strategy
 from _support.problems import branch_sphere_problem as _branch_problem
-from _support.problems import five_bounded_sphere_problem
+from _support.problems import sphere_problem_bounded_by_five
 from _support.recording_strategies import recording_ga
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
@@ -151,7 +151,7 @@ def test_evaluator_limits_are_read_once_and_invalid_values_are_refused() -> None
             self.reads += 1
             return self.current_limits
 
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = CountingLimits()
     runtime = _Runtime(
         scripted_optimizer_root(ScriptedStrategy(n=2), max_fe(2)),
@@ -630,7 +630,7 @@ def test_final_failure_raises_the_original_object_or_evaluation_error() -> None:
     evaluator.default_script = [("fail", 0)]
     runtime = _Runtime(
         scripted_optimizer_root(ScriptedStrategy(n=2), max_fe(2)),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         evaluator,
         seed=13,
     )
@@ -711,7 +711,7 @@ def test_transient_failure_retries_the_batch_and_partial_failure_retries_the_res
     evaluator.script[1] = [("partial", 1), ("fail", 0), ("complete", 0)]
     runtime = _Runtime(
         scripted_optimizer_root(ScriptedStrategy(n=2), max_fe(2)),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         evaluator,
         seed=19,
     )
@@ -781,7 +781,7 @@ def test_failed_step_retry_reuses_rows_and_restarts_the_retry_count() -> None:
     root = scripted_optimizer_root(
         ScriptedStrategy(n=2, plan_factory=two_request_plan), max_fe(2)
     )
-    runtime = _Runtime(root, five_bounded_sphere_problem(), evaluator, seed=23)
+    runtime = _Runtime(root, sphere_problem_bounded_by_five(), evaluator, seed=23)
     try:
         with pytest.raises(EvaluationError, match="again"):
             runtime.step()
@@ -806,7 +806,7 @@ def test_failed_step_retry_reuses_completed_request_and_recharges_failed() -> No
     root = scripted_optimizer_root(
         ScriptedStrategy(n=4, plan_factory=two_request_plan), max_fe(4)
     )
-    runtime = _Runtime(root, five_bounded_sphere_problem(), evaluator, seed=29)
+    runtime = _Runtime(root, sphere_problem_bounded_by_five(), evaluator, seed=29)
     try:
         with pytest.raises(EvaluationError, match="Boom"):
             runtime.step()
@@ -831,7 +831,7 @@ def test_skip_charges_failed_rows_warns_once_and_skips_the_archive() -> None:
     root = scripted_optimizer_root(
         ScriptedStrategy(n=4, plan_factory=two_request_plan), max_gen(1)
     )
-    runtime = _Runtime(root, five_bounded_sphere_problem(), evaluator, seed=31)
+    runtime = _Runtime(root, sphere_problem_bounded_by_five(), evaluator, seed=31)
     try:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
@@ -960,7 +960,7 @@ def test_branch_and_commit_evaluations_follow_their_evaluators_limits() -> None:
 
 
 def test_single_pending_algorithm_replacement_is_refused_at_the_commit_point() -> None:
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     first = recording_ga(problem)
     replacement = recording_ga(problem)
     replacement._allows_concurrent_asks = False

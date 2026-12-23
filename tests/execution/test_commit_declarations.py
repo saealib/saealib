@@ -17,7 +17,7 @@ from _support.component_fixtures import (
 )
 from _support.driven_runtimes import ScriptedOptimizer, commit_runtime
 from _support.narrowing import require
-from _support.problems import five_bounded_sphere_problem
+from _support.problems import sphere_problem_bounded_by_five
 from _support.strategy_nodes import ScaledStrategy
 
 from saealib.component.parameters import runtime_parameters
@@ -244,14 +244,14 @@ def test_an_invalid_completion_is_refused_at_run_start_and_at_a_commit_point() -
     with pytest.raises(Exception):
         _runtime_configured(
             ScriptedOptimizer(strategy=FactNode(completion="bad")),
-            five_bounded_sphere_problem(),
+            sphere_problem_bounded_by_five(),
             SerialEvaluator(),
             seed=11,
         )
     node = FactNode()
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=node),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         seed=11,
     )
@@ -286,7 +286,7 @@ def test_a_new_container_with_the_same_components_publishes_a_taller_fact() -> N
     node = PartNode()
     runtime = _runtime_configured(
         LengthRoot(strategy=node),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         seed=11,
         max_pending=4,
@@ -330,7 +330,7 @@ def test_the_root_facts_are_stored_as_the_getters_return_them() -> None:
     for max_pending in (None, 2):
         runtime = _runtime_configured(
             Root(strategy=ScaledStrategy(first=ChildContainerComponent())),
-            five_bounded_sphere_problem(),
+            sphere_problem_bounded_by_five(),
             SerialEvaluator(),
             seed=11,
             max_pending=max_pending,
@@ -369,7 +369,7 @@ def test_an_invalid_column_default_precedes_an_invalid_rejection_mode() -> None:
         with pytest.raises(LookupError, match="column default conversion"):
             _runtime_configured(
                 root,
-                five_bounded_sphere_problem(),
+                sphere_problem_bounded_by_five(),
                 SerialEvaluator(),
                 seed=11,
                 on_rejection=mode,
@@ -398,7 +398,7 @@ def test_an_old_root_fact_is_kept_until_the_commit_point_ends() -> None:
 
     runtime = _runtime_configured(
         Root(strategy=ScaledStrategy(first=ChildContainerComponent())),
-        five_bounded_sphere_problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         seed=11,
     )
@@ -430,7 +430,7 @@ def test_an_unsupported_deap_problem_is_refused_at_run_initialization() -> None:
 
     from saealib.algorithms import DeapGenerateUpdateAlgorithm
 
-    problem = five_bounded_sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     constrained = type(problem)(
         func=problem.func,
         dim=problem.dim,

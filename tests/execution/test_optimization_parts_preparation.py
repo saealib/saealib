@@ -8,13 +8,20 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
-from test_commit_declarations import Score
-from test_driver import IntegerScoreColumns
-from test_individual_based_runtime import _ga, _manager, _problem
-from test_preparation_component_checks import _diagnostics_for
-from test_preparation_delivery import _RequiringRuntimeCapability
-from test_preparation_diagnostics import _root
-from test_preparation_requirements import _RequiringStrategy
+from _support.component_fixtures import (
+    InnerOptimizationStrategy,
+    IntegerScoreColumns,
+    NamedScoreColumns,
+    PartialFeedbackRequiringAlgorithm,
+    _RequiringStrategy,
+)
+from _support.problems import optional_constraint_sphere_problem
+from _support.strategy_builders import (
+    baseline_ga,
+    diagnostics_for_code,
+    diagnostics_root,
+    rbf_surrogate_manager,
+)
 
 from saealib import SwapMutation
 from saealib.acquisition import MeanPrediction
@@ -35,23 +42,6 @@ class _ValidStrategy(OptimizationStrategy):
     requires_surrogate = False
 
 
-class _InnerStrategy(OptimizationStrategy):
-    requires_surrogate = False
-
-    def __init__(
-        self,
-        inner: Optimizer | None = None,
-        *,
-        extra: Any = None,
-        algorithm: Any = None,
-        completion: str = "complete_batch",
-    ) -> None:
-        self.inner = inner
-        self.extra = extra
-        self.algorithm = algorithm
-        self.completion = completion
-
-
 class _BrokenStrategy(OptimizationStrategy):
     requires_surrogate = False
     _required_children = ("algorithm",)
@@ -59,22 +49,22 @@ class _BrokenStrategy(OptimizationStrategy):
 
 def _nested(inner_strategy: Any, **outer: Any) -> Optimizer:
     inner = Optimizer(strategy=inner_strategy, initializer=None, termination=None)
-    return _root(_InnerStrategy(inner=inner, **outer))
+    return diagnostics_root(InnerOptimizationStrategy(inner=inner, **outer))
 
 
 def test_outer_requirement_ignores_inner_surrogate_manager() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     inner_strategy = _ValidStrategy()
     inner_strategy.requires_surrogate = True
     inner_strategy.acquisition = MeanPrediction()
-    inner_strategy.surrogate_manager = _manager()
+    inner_strategy.surrogate_manager = rbf_surrogate_manager()
     inner = Optimizer(strategy=inner_strategy, initializer=None, termination=None)
     outer_strategy = _RequiringStrategy()
     outer_strategy.acquisition = MeanPrediction()
     outer_strategy.inner = inner
-    root = _root(outer_strategy)
+    root = diagnostics_root(outer_strategy)
 
-    missing = _diagnostics_for(root, problem, "missing_surrogate_manager")
+    missing = diagnostics_for_code(root, problem, "missing_surrogate_manager")
 
     assert len(missing) == 1
     assert missing[0].severity is Severity.ERROR
@@ -82,28 +72,28 @@ def test_outer_requirement_ignores_inner_surrogate_manager() -> None:
 
 
 def test_required_child_that_is_an_inner_optimization_is_not_missing() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     inner = Optimizer(strategy=_ValidStrategy(), initializer=None, termination=None)
-    strategy = _InnerStrategy(inner=inner)
+    strategy = InnerOptimizationStrategy(inner=inner)
     strategy._required_children = ("inner",)
-    root = _root(strategy)
+    root = diagnostics_root(strategy)
 
-    assert _diagnostics_for(root, problem, "missing_required_component") == []
+    assert diagnostics_for_code(root, problem, "missing_required_component") == []
 
 
 def test_inner_optimization_in_algorithm_slot_is_a_protocol_mismatch() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     inner = Optimizer(strategy=_ValidStrategy(), initializer=None, termination=None)
     strategy = _BrokenStrategy()
     strategy.algorithm = inner
-    root = _root(strategy)
+    root = diagnostics_root(strategy)
 
-    mismatches = _diagnostics_for(root, problem, "component_protocol_mismatch")
+    mismatches = diagnostics_for_code(root, problem, "component_protocol_mismatch")
 
     assert [(item.severity, item.path) for item in mismatches] == [
         (Severity.ERROR, Position.parse("strategy.algorithm"))
     ]
-    assert _diagnostics_for(root, problem, "missing_required_component") == []
+    assert diagnostics_for_code(root, problem, "missing_required_component") == []
 
 
 @pytest.mark.parametrize(
@@ -117,26 +107,26 @@ def test_inner_optimization_in_algorithm_slot_is_a_protocol_mismatch() -> None:
 def test_placed_inner_optimization_is_checked_at_its_absolute_position(
     inner_strategy: Any, path: str
 ) -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _nested(inner_strategy)
 
-    missing = _diagnostics_for(root, problem, "missing_required_component")
+    missing = diagnostics_for_code(root, problem, "missing_required_component")
 
     assert [item.path for item in missing] == [Position.parse(path)]
     assert validate_preparation(root, problem) == [str(missing[0])]
 
 
 def test_inner_requirement_fault_uses_the_root_code_at_its_absolute_position() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     broken = _RequiringStrategy()
     broken.acquisition = MeanPrediction()
-    root_only = _root(broken)
+    root_only = diagnostics_root(broken)
     inner = Optimizer(strategy=_RequiringStrategy(), initializer=None, termination=None)
     inner.strategy.acquisition = MeanPrediction()
-    nested = _root(_InnerStrategy(inner=inner))
+    nested = diagnostics_root(InnerOptimizationStrategy(inner=inner))
 
-    root_missing = _diagnostics_for(root_only, problem, "missing_surrogate_manager")
-    inner_missing = _diagnostics_for(nested, problem, "missing_surrogate_manager")
+    root_missing = diagnostics_for_code(root_only, problem, "missing_surrogate_manager")
+    inner_missing = diagnostics_for_code(nested, problem, "missing_surrogate_manager")
 
     assert len(root_missing) == 1
     assert len(inner_missing) == 1
@@ -156,16 +146,16 @@ def test_inner_requirement_fault_uses_the_root_code_at_its_absolute_position() -
 
 
 def test_outer_feedback_ancestor_does_not_resolve_an_inner_prediction_input() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     inner_strategy = _ValidStrategy()
     inner_strategy.feedback_builder = PredictedFeedback()
     carrier = PredictedFeedback()
     carrier.inner = Optimizer(
         strategy=inner_strategy, initializer=None, termination=None
     )
-    root = _root(_InnerStrategy(extra=carrier))
+    root = diagnostics_root(InnerOptimizationStrategy(extra=carrier))
 
-    unresolved = _diagnostics_for(root, problem, "unresolved_input")
+    unresolved = diagnostics_for_code(root, problem, "unresolved_input")
 
     assert {item.path for item in unresolved} == {
         Position.parse("strategy.extra"),
@@ -174,34 +164,34 @@ def test_outer_feedback_ancestor_does_not_resolve_an_inner_prediction_input() ->
 
 
 def test_outer_delivery_ignores_inner_evaluation_planner() -> None:
-    problem = _problem()
-    inner_strategy = _InnerStrategy(
-        algorithm=_ga(problem),
+    problem = optional_constraint_sphere_problem()
+    inner_strategy = InnerOptimizationStrategy(
+        algorithm=baseline_ga(problem),
     )
     inner_strategy.evaluation_planner = RepeatedEvaluation(2)
     root = _nested(
         inner_strategy,
-        algorithm=_RequiringRuntimeCapability(),
+        algorithm=PartialFeedbackRequiringAlgorithm(),
         completion="partial_allowed",
     )
 
-    diagnostics = _diagnostics_for(root, problem, "missing_runtime_capability")
+    diagnostics = diagnostics_for_code(root, problem, "missing_runtime_capability")
 
     assert diagnostics == []
     assert validate_preparation(root, problem) == []
 
 
 def test_inner_delivery_fault_uses_its_own_mode_at_its_absolute_position() -> None:
-    problem = _problem()
-    broken = _InnerStrategy(
-        algorithm=_RequiringRuntimeCapability(), completion="complete_batch"
+    problem = optional_constraint_sphere_problem()
+    broken = InnerOptimizationStrategy(
+        algorithm=PartialFeedbackRequiringAlgorithm(), completion="complete_batch"
     )
-    root_only = _root(broken)
-    inner_strategy = _InnerStrategy(
-        algorithm=_RequiringRuntimeCapability(), completion="complete_batch"
+    root_only = diagnostics_root(broken)
+    inner_strategy = InnerOptimizationStrategy(
+        algorithm=PartialFeedbackRequiringAlgorithm(), completion="complete_batch"
     )
-    nested = _root(
-        _InnerStrategy(
+    nested = diagnostics_root(
+        InnerOptimizationStrategy(
             inner=Optimizer(
                 strategy=inner_strategy, initializer=None, termination=None
             ),
@@ -209,8 +199,10 @@ def test_inner_delivery_fault_uses_its_own_mode_at_its_absolute_position() -> No
         )
     )
 
-    root_missing = _diagnostics_for(root_only, problem, "missing_runtime_capability")
-    inner_missing = _diagnostics_for(nested, problem, "missing_runtime_capability")
+    root_missing = diagnostics_for_code(
+        root_only, problem, "missing_runtime_capability"
+    )
+    inner_missing = diagnostics_for_code(nested, problem, "missing_runtime_capability")
 
     assert len(root_missing) == 1
     assert len(inner_missing) == 1
@@ -222,14 +214,14 @@ def test_inner_delivery_fault_uses_its_own_mode_at_its_absolute_position() -> No
 
 
 def test_inner_problem_dependent_check_waits_for_the_inner_problem() -> None:
-    problem = _problem()
-    control = _root(_InnerStrategy(extra=SwapMutation()))
-    nested = _nested(_InnerStrategy(extra=SwapMutation()))
+    problem = optional_constraint_sphere_problem()
+    control = diagnostics_root(InnerOptimizationStrategy(extra=SwapMutation()))
+    nested = _nested(InnerOptimizationStrategy(extra=SwapMutation()))
 
-    control_diagnostics = _diagnostics_for(
+    control_diagnostics = diagnostics_for_code(
         control, problem, "incompatible_representation"
     )
-    nested_diagnostics = _diagnostics_for(
+    nested_diagnostics = diagnostics_for_code(
         nested, problem, "incompatible_representation"
     )
 
@@ -240,13 +232,15 @@ def test_inner_problem_dependent_check_waits_for_the_inner_problem() -> None:
 
 
 def test_inner_declarations_stay_out_of_outer_runtime_columns() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     inner = Optimizer(strategy=_ValidStrategy(), initializer=None, termination=None)
-    inner.nested = Score("nested_only")
+    inner.nested = NamedScoreColumns("nested_only")
     inner.conflict = IntegerScoreColumns()
-    outer_strategy = _InnerStrategy(inner=inner, extra=Score("outer_only"))
-    outer_strategy.conflict = Score("score")
-    root = _root(outer_strategy)
+    outer_strategy = InnerOptimizationStrategy(
+        inner=inner, extra=NamedScoreColumns("outer_only")
+    )
+    outer_strategy.conflict = NamedScoreColumns("score")
+    root = diagnostics_root(outer_strategy)
 
     with closing(
         _runtime_configured(root, problem, SerialEvaluator(), seed=7)
@@ -258,13 +252,15 @@ def test_inner_declarations_stay_out_of_outer_runtime_columns() -> None:
 
 
 def test_inner_part_columns_are_computed_by_the_same_function() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     inner = Optimizer(strategy=_ValidStrategy(), initializer=None, termination=None)
-    inner.nested = Score("nested_only")
+    inner.nested = NamedScoreColumns("nested_only")
     inner.conflict = IntegerScoreColumns()
-    outer_strategy = _InnerStrategy(inner=inner, extra=Score("outer_only"))
-    outer_strategy.conflict = Score("score")
-    root = _root(outer_strategy)
+    outer_strategy = InnerOptimizationStrategy(
+        inner=inner, extra=NamedScoreColumns("outer_only")
+    )
+    outer_strategy.conflict = NamedScoreColumns("score")
+    root = diagnostics_root(outer_strategy)
     tree = build_tree(root)
     parts = _optimization_parts(tree)
     inner_position = tree.position_of(inner)

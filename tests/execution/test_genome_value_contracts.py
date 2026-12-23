@@ -6,18 +6,20 @@ import json
 
 import numpy as np
 import pytest
-from test_direct_runtime import _driven_runtime, _driven_strategy, _problem
-from test_genome_ga_pso_runtime import _runtime as _genome_runtime
-from test_genome_ga_pso_runtime import (
-    _sequence_algorithm,
-    _sequence_problem,
-    _strategy,
+from _support.collection_helpers import assert_portable_values
+from _support.driven_runtimes import algorithm_runtime
+from _support.driven_runtimes import algorithm_runtime as _genome_runtime
+from _support.driven_runtimes import strategy_runtime as _steady_runtime
+from _support.ledger_evaluators import LedgerScriptedEvaluator as _ReattachingEvaluator
+from _support.problems import long_sequence_problem, sphere_problem_bounded_by_five
+from _support.problems import optional_constraint_sphere_problem as _individual_problem
+from _support.runtime_control import drive_bounded, settle_runtime
+from _support.scripted_evaluators import HeldEvaluator
+from _support.strategy_builders import (
+    direct_strategy_for_algorithm,
+    driven_direct_strategy,
+    sequence_genome_algorithm,
 )
-from test_individual_based_runtime import _problem as _individual_problem
-from test_ledger import _ScriptedEvaluator as _ReattachingEvaluator
-from test_ledger import _walk_portable
-from test_steady_state_runtime import _drive, _HeldEvaluator, _settle
-from test_steady_state_runtime import _runtime as _steady_runtime
 
 from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import ValidationError
@@ -31,11 +33,11 @@ from saealib.termination import max_gen
 
 
 def _sequence_runtime(evaluator):
-    problem = _sequence_problem()
+    problem = long_sequence_problem()
     runtime = _genome_runtime(
         problem,
         evaluator,
-        _strategy(_sequence_algorithm(problem)),
+        direct_strategy_for_algorithm(sequence_genome_algorithm(problem)),
         initializer=GenomeInitializer(8, 5),
         termination=max_gen(1),
     )
@@ -43,8 +45,10 @@ def _sequence_runtime(evaluator):
 
 
 def test_driven_genome_take_and_concat_are_independent_of_storage_updates() -> None:
-    problem = _problem()
-    runtime = _driven_runtime(problem, SerialEvaluator(), _driven_strategy(problem))
+    problem = sphere_problem_bounded_by_five()
+    runtime = algorithm_runtime(
+        problem, SerialEvaluator(), driven_direct_strategy(problem)
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         collection = runtime.optimization.published.population
@@ -72,7 +76,9 @@ def test_driven_genome_take_and_concat_are_independent_of_storage_updates() -> N
 
 def test_driven_update_rows_is_atomic_with_genome_and_columns() -> None:
     problem = _individual_problem(constrained=True)
-    runtime = _driven_runtime(problem, SerialEvaluator(), _driven_strategy(problem))
+    runtime = algorithm_runtime(
+        problem, SerialEvaluator(), driven_direct_strategy(problem)
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         collection = runtime.optimization.published.population
@@ -121,21 +127,21 @@ def test_non_dense_driven_population_refuses_x_view() -> None:
 
 
 def test_non_vector_async_sequence_run_completes() -> None:
-    problem = _sequence_problem()
-    evaluator = _HeldEvaluator(delay=2)
+    problem = long_sequence_problem()
+    evaluator = HeldEvaluator(delay=2)
     runtime = _steady_runtime(
         problem,
         evaluator,
-        SteadyStateStrategy(algorithm=_sequence_algorithm(problem)),
+        SteadyStateStrategy(algorithm=sequence_genome_algorithm(problem)),
         initializer=GenomeInitializer(8, 5),
         termination=max_gen(3),
         max_pending=3,
     )
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert runtime.optimization.refill is True
         evaluator.max_active = 0
-        assert _drive(runtime)[-1] is StepStatus.FINISHED
+        assert drive_bounded(runtime)[-1] is StepStatus.FINISHED
         assert evaluator.max_active >= 2
         assert runtime.optimization.finish_reason == "termination"
         assert runtime.ledger.outstanding() == 0
@@ -177,8 +183,8 @@ def test_interrupted_driven_run_export_is_portable_and_restores_genomes() -> Non
         )
         assert resumed_streams.export_state() == stream_state
         ledger_state = runtime.ledger.export_state()
-        _walk_portable(stream_state)
-        _walk_portable(ledger_state)
+        assert_portable_values(stream_state)
+        assert_portable_values(ledger_state)
         record = ledger_state["records"][0]
         np.testing.assert_array_equal(record["candidate_ids"], request.candidate_ids)
         assert record["payload"] == codec.encode(request.payload)

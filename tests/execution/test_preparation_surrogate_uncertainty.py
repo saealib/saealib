@@ -5,8 +5,12 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from test_individual_based_runtime import _ib, _manager, _problem
-from test_preparation_diagnostics import _root
+from _support.problems import optional_constraint_sphere_problem
+from _support.strategy_builders import (
+    diagnostics_root,
+    individual_strategy,
+    rbf_surrogate_manager,
+)
 
 from saealib.acquisition import (
     CompositeAcquisition,
@@ -93,7 +97,7 @@ class _NonBooleanRequiresUncertainty(MeanPrediction):
 
 
 def _gpr_manager():
-    return _manager(SklearnGPRSurrogate())
+    return rbf_surrogate_manager(SklearnGPRSurrogate())
 
 
 def _composite_manager(managers):
@@ -105,15 +109,17 @@ def _selected(diagnostics):
 
 
 def _rooted(problem, manager, acquisition):
-    root = _root(_ib(problem, manager=manager, acquisition=acquisition))
+    root = diagnostics_root(
+        individual_strategy(problem, manager=manager, acquisition=acquisition)
+    )
     tree, diagnostics = preparation_diagnostics(root, problem)
     assert tree.root is root
     return root, diagnostics
 
 
 def test_uncertainty_mismatch_is_error_and_valid_roots_have_none() -> None:
-    problem = _problem()
-    root, diagnostics = _rooted(problem, _manager(), ExpectedImprovement())
+    problem = optional_constraint_sphere_problem()
+    root, diagnostics = _rooted(problem, rbf_surrogate_manager(), ExpectedImprovement())
 
     selected = _selected(diagnostics)
     assert len(selected) == 1
@@ -131,17 +137,19 @@ def test_uncertainty_mismatch_is_error_and_valid_roots_have_none() -> None:
 
     for manager, acquisition in (
         (_gpr_manager(), ExpectedImprovement()),
-        (_manager(), MeanPrediction()),
+        (rbf_surrogate_manager(), MeanPrediction()),
     ):
-        valid_problem = _problem()
+        valid_problem = optional_constraint_sphere_problem()
         valid_root, valid_diagnostics = _rooted(valid_problem, manager, acquisition)
         assert _selected(valid_diagnostics) == []
         assert validate_preparation(valid_root, valid_problem) == []
 
 
 def test_composite_channels_are_matched_by_name() -> None:
-    problem = _problem()
-    manager = _composite_manager({"objective": _manager(), "secondary": _gpr_manager()})
+    problem = optional_constraint_sphere_problem()
+    manager = _composite_manager(
+        {"objective": rbf_surrogate_manager(), "secondary": _gpr_manager()}
+    )
     acquisition = CompositeAcquisition(
         {"objective": ExpectedImprovement(), "secondary": MeanPrediction()},
         product_combine,
@@ -158,9 +166,9 @@ def test_composite_channels_are_matched_by_name() -> None:
     assert "ExpectedImprovement" in mismatch.message
     assert "channel 'objective'" in mismatch.message
 
-    valid_problem = _problem()
+    valid_problem = optional_constraint_sphere_problem()
     valid_manager = _composite_manager(
-        {"objective": _manager(), "secondary": _gpr_manager()}
+        {"objective": rbf_surrogate_manager(), "secondary": _gpr_manager()}
     )
     valid_acquisition = CompositeAcquisition(
         {"secondary": ExpectedImprovement(), "objective": MeanPrediction()},
@@ -171,7 +179,7 @@ def test_composite_channels_are_matched_by_name() -> None:
 
 
 def test_missing_composite_channel_is_error_and_valid_root_has_none() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root, diagnostics = _rooted(
         problem,
         _composite_manager({"objective": _gpr_manager()}),
@@ -191,7 +199,7 @@ def test_missing_composite_channel_is_error_and_valid_root_has_none() -> None:
     assert "does not provide it" in missing.message
     assert validate_preparation(root, problem) == [str(missing)]
 
-    valid_problem = _problem()
+    valid_problem = optional_constraint_sphere_problem()
     _, valid_diagnostics = _rooted(
         valid_problem,
         _composite_manager({"secondary": _gpr_manager()}),
@@ -204,7 +212,7 @@ def test_missing_composite_channel_is_error_and_valid_root_has_none() -> None:
 def test_nested_composite_without_objective_channel_is_error(
     acquisition_type,
 ) -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     manager = _composite_manager(
         {"objective": _composite_manager({"x": _gpr_manager()})}
     )
@@ -225,7 +233,7 @@ def test_nested_composite_without_objective_channel_is_error(
     assert "nested" in missing.message
     assert "required 'objective' channel" in missing.message
 
-    valid_problem = _problem()
+    valid_problem = optional_constraint_sphere_problem()
     valid_manager = _composite_manager(
         {"objective": _composite_manager({"objective": _gpr_manager()})}
     )
@@ -237,9 +245,9 @@ def test_nested_composite_without_objective_channel_is_error(
 
 
 def test_nested_composite_surrogate_uncertainty_mismatch_is_error() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     manager = _composite_manager(
-        {"objective": _composite_manager({"objective": _manager()})}
+        {"objective": _composite_manager({"objective": rbf_surrogate_manager()})}
     )
     root, diagnostics = _rooted(
         problem,
@@ -262,7 +270,7 @@ def test_nested_composite_surrogate_uncertainty_mismatch_is_error() -> None:
 
 
 def test_manager_uncertainty_declaration_takes_precedence_over_surrogate() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root, diagnostics = _rooted(problem, _DeclaredManager(False), ExpectedImprovement())
 
     selected = _selected(diagnostics)
@@ -278,7 +286,7 @@ def test_manager_uncertainty_declaration_takes_precedence_over_surrogate() -> No
     assert "RBFSurrogate" not in mismatch.message
     assert validate_preparation(root, problem) == [str(mismatch)]
 
-    valid_problem = _problem()
+    valid_problem = optional_constraint_sphere_problem()
     valid_root, valid_diagnostics = _rooted(
         valid_problem, _DeclaredManager(True), ExpectedImprovement()
     )
@@ -287,10 +295,10 @@ def test_manager_uncertainty_declaration_takes_precedence_over_surrogate() -> No
 
 
 def test_undeclared_channel_names_emit_cannot_verify_warning() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root, diagnostics = _rooted(
         problem,
-        _manager(),
+        rbf_surrogate_manager(),
         CompositeAcquisition({"secondary": MeanPrediction()}, product_combine),
     )
 
@@ -307,7 +315,7 @@ def test_undeclared_channel_names_emit_cannot_verify_warning() -> None:
     assert "does not declare its channel names" in warning.message
     assert validate_preparation(root, problem) == []
 
-    valid_problem = _problem()
+    valid_problem = optional_constraint_sphere_problem()
     _, valid_diagnostics = _rooted(
         valid_problem,
         _composite_manager({"secondary": _gpr_manager()}),
@@ -345,8 +353,8 @@ def _cannot_verify(diagnostics: list[Any]) -> list[Any]:
 def test_malformed_requires_uncertainty_is_a_warning(
     acquisition: Any, reason: str
 ) -> None:
-    problem = _problem()
-    root, diagnostics = _rooted(problem, _manager(), acquisition)
+    problem = optional_constraint_sphere_problem()
+    root, diagnostics = _rooted(problem, rbf_surrogate_manager(), acquisition)
 
     warnings = _cannot_verify(diagnostics)
     assert len(warnings) == 1
@@ -358,7 +366,7 @@ def test_malformed_requires_uncertainty_is_a_warning(
 
 
 def test_unreadable_provider_uncertainty_does_not_fall_through_to_surrogate() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root, diagnostics = _rooted(
         problem, _UnreadableProviderManager(), ExpectedImprovement()
     )
@@ -378,11 +386,14 @@ def test_unreadable_provider_uncertainty_does_not_fall_through_to_surrogate() ->
 
 def test_undeclared_surrogate_uncertainty_emits_cannot_verify_warning() -> None:
     cases = (
-        (_manager(_UndeclaredSurrogate(GaussianKernel())), "_UndeclaredSurrogate"),
+        (
+            rbf_surrogate_manager(_UndeclaredSurrogate(GaussianKernel())),
+            "_UndeclaredSurrogate",
+        ),
         (_UndeclaredManager(), "_UndeclaredManager"),
     )
     for manager, provider_name in cases:
-        problem = _problem()
+        problem = optional_constraint_sphere_problem()
         root, diagnostics = _rooted(problem, manager, ExpectedImprovement())
 
         selected = _selected(diagnostics)
@@ -398,6 +409,6 @@ def test_undeclared_surrogate_uncertainty_emits_cannot_verify_warning() -> None:
         assert provider_name in warning.message
         assert validate_preparation(root, problem) == []
 
-    valid_problem = _problem()
+    valid_problem = optional_constraint_sphere_problem()
     _, valid_diagnostics = _rooted(valid_problem, _gpr_manager(), ExpectedImprovement())
     assert _selected(valid_diagnostics) == []

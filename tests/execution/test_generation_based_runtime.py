@@ -7,48 +7,53 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.collection_helpers import (
+    IMPUTED_SOURCE_CODE,
+    SURROGATE_SOURCE_CODE,
+    TRUE_SOURCE_CODE,
+    assert_same_collections,
+    collection_ids,
+    objective_source_codes,
+)
+from _support.component_fakes import (
+    EmptyGA,
+    FaultyGlobalManager,
+    FaultyRBF,
+    RecordingComparison,
+    ScalingEncoder,
+    TwoCandidatesAlgorithm,
+)
+from _support.driven_runtimes import strategy_runtime_context
+from _support.evaluation_plans import ContractPlanner, EmptyPlan
+from _support.feedback_fixtures import RecordingFeedback, UnknownCandidateFeedback
 from _support.narrowing import root_strategy
+from _support.problems import (
+    linear_permutation_problem,
+    maximised_sphere_problem,
+    missing_encoder_problem,
+    optional_constraint_sphere_problem,
+    short_sequence_problem,
+)
+from _support.recording_strategies import CountingSwarm, RecordingGA, RecordingSwarm
+from _support.runtime_control import drive_limited
+from _support.scripted_evaluators import (
+    HeldEvaluator,
+    PartialScriptedEvaluator,
+    ReversedDelivery,
+    ScriptedEvaluator,
+)
+from _support.strategy_builders import (
+    baseline_ga,
+    configured_swarm,
+    encoder_diagnostics,
+    generation_strategy,
+    individual_strategy,
+    partial_population_pso,
+    preparation_errors,
+    rbf_surrogate_manager,
+    tournament_genome_algorithm,
+)
 from _support.warnings import allows_skipped_evaluation
-from test_direct_runtime import EmptyPlan, ReversedDelivery, TwoCandidates
-from test_driver import ScriptedEvaluator
-from test_genome_ga_pso_runtime import _swarm
-from test_individual_based_runtime import (
-    _IMPUTED,
-    _SURROGATE,
-    _TRUE,
-    _drive,
-    _EmptyGA,
-    _encoder_diagnostics,
-    _FaultyGlobalManager,
-    _FaultyRBF,
-    _ga,
-    _genome_algorithm,
-    _ib,
-    _ids,
-    _manager,
-    _max_problem,
-    _missing_encoder_problem,
-    _PartialEvaluator,
-    _permutation_problem,
-    _preparation_errors,
-    _problem,
-    _RecordingFeedback,
-    _runtime,
-    _same,
-    _ScaleEncoder,
-    _sequence_problem,
-    _short_pso,
-    _sources,
-)
-from test_pre_selection_runtime import _RecordingSwarm
-from test_steady_state_runtime import (
-    _ContractPlanner,
-    _CountingSwarm,
-    _HeldEvaluator,
-    _RecordingGA,
-    _UnknownCandidateFeedback,
-)
-from test_surrogate_manager_runtime import RecordingComparison
 
 from saealib import (
     DirectStrategy,
@@ -114,8 +119,6 @@ from saealib.surrogate.manager import product_combine
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
-_DEFAULT = object()
-
 
 class _RecordingAcquisition(AcquisitionFunction):
     direction_sensitive = False
@@ -139,7 +142,7 @@ class _RecordingAcquisition(AcquisitionFunction):
         return AcquisitionResult(scores=-prediction.value[:, 0].astype(np.float64))
 
 
-class _RecordingGlobalManager(_FaultyGlobalManager):
+class _RecordingGlobalManager(FaultyGlobalManager):
     def __init__(
         self,
         *,
@@ -238,27 +241,9 @@ def _recording_manager(
     )
 
 
-def _gb(
-    problem: Any,
-    *,
-    gen_ctrl: Any = 2,
-    algorithm: Any = None,
-    manager: Any = _DEFAULT,
-    acquisition: Any = _DEFAULT,
-    **options: Any,
-) -> Any:
-    return GenerationBasedStrategy(
-        gen_ctrl,
-        algorithm=_ga(problem) if algorithm is None else algorithm,
-        surrogate_manager=_manager() if manager is _DEFAULT else manager,
-        acquisition=MeanPrediction() if acquisition is _DEFAULT else acquisition,
-        **options,
-    )
-
-
 def _assert_same_run(left: Any, right: Any) -> None:
     for name in ("population", "archive", "pareto_archive"):
-        _same(
+        assert_same_collections(
             getattr(left, name),
             getattr(right, name),
             ("x", "f", "g", "cv", "objective_source"),
@@ -266,18 +251,18 @@ def _assert_same_run(left: Any, right: Any) -> None:
 
 
 def test_builtin_ga_rbf_run_completes_with_counts_and_hooks() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     acquisition = _RecordingAcquisition()
     manager = _recording_manager()
-    strategy = _gb(problem, manager=manager, acquisition=acquisition)
-    diagnostic = _encoder_diagnostics(strategy, problem)
+    strategy = generation_strategy(problem, manager=manager, acquisition=acquisition)
+    diagnostic = encoder_diagnostics(strategy, problem)
     assert len(diagnostic) == 1
     assert (diagnostic[0].code, diagnostic[0].severity) == (
         "feature_encoder_default_selected",
         Severity.INFO,
     )
     assert diagnostic[0].path == Position.parse("strategy")
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         initializer=RandomInitializer(8, 5),
@@ -309,11 +294,17 @@ def test_builtin_ga_rbf_run_completes_with_counts_and_hooks() -> None:
             run.optimization.observation.archive,
             run.optimization.observation.pareto_archive,
         ):
-            assert all(source == _TRUE for source in _sources(collection))
+            assert all(
+                source == TRUE_SOURCE_CODE
+                for source in objective_source_codes(collection)
+            )
         pop = run.optimization.observation.population
-        assert set(_sources(pop)) <= {_TRUE, _SURROGATE}
-        for row, source in enumerate(_sources(pop)):
-            if source == _TRUE:
+        assert set(objective_source_codes(pop)) <= {
+            TRUE_SOURCE_CODE,
+            SURROGATE_SOURCE_CODE,
+        }
+        for row, source in enumerate(objective_source_codes(pop)):
+            if source == TRUE_SOURCE_CODE:
                 assert pop.get_array("f")[row, 0] == pytest.approx(
                     float(np.sum(pop.get_array("x")[row] ** 2))
                 )
@@ -335,38 +326,40 @@ def test_builtin_ga_rbf_run_completes_with_counts_and_hooks() -> None:
 
 
 def test_gen_ctrl_zero_with_and_without_surrogate_children() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     acquisition = _RecordingAcquisition()
     manager = _recording_manager()
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(problem, gen_ctrl=0, manager=manager, acquisition=acquisition),
+        generation_strategy(
+            problem, gen_ctrl=0, manager=manager, acquisition=acquisition
+        ),
         initializer=RandomInitializer(8, 5),
         termination=max_gen(2),
         seed=19,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         assert (run.optimization.observation.gen, run.ledger.charged) == (2, 18)
     assert manager.fits == []
     assert manager.predicts == []
     assert acquisition.calls == []
     assert manager.ends == [(1, 13), (2, 18)]
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(problem, gen_ctrl=0, manager=None, acquisition=None),
+        generation_strategy(problem, gen_ctrl=0, manager=None, acquisition=None),
         initializer=RandomInitializer(8, 5),
         termination=max_gen(2),
         seed=19,
     ) as bare:
-        assert _drive(bare)[-1] is StepStatus.FINISHED
+        assert drive_limited(bare)[-1] is StepStatus.FINISHED
         component = root_strategy(bare, GenerationBasedStrategy)
         assert component.feature_encoder is None
-        assert _encoder_diagnostics(component, problem) == ()
+        assert encoder_diagnostics(component, problem) == ()
         assert (bare.optimization.observation.gen, bare.ledger.charged) == (2, 18)
 
 
 def test_local_manager_records_post_fit_progress_and_keeps_loo_accuracy() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     gens: list[int] = []
     surrogate = RBFSurrogate(GaussianKernel()).with_post_fit(
         lambda train_x, train_y, progress: gens.append(progress.gen)
@@ -376,14 +369,14 @@ def test_local_manager_records_post_fit_progress_and_keeps_loo_accuracy() -> Non
         KNNObjectiveSet(5),
         accuracy_evaluator=KFoldAccuracyEvaluator(n_splits=3),
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(problem, manager=manager),
+        generation_strategy(problem, manager=manager),
         initializer=RandomInitializer(8, 5),
         termination=max_gen(3),
         seed=23,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         assert (run.optimization.observation.gen, run.optimization.observation.fe) == (
             3,
             13,
@@ -394,7 +387,7 @@ def test_local_manager_records_post_fit_progress_and_keeps_loo_accuracy() -> Non
 
 
 def test_constrained_composite_manager_and_pairwise_feedback_refusal() -> None:
-    problem = _problem(constrained=True)
+    problem = optional_constraint_sphere_problem(constrained=True)
     composite = CompositeSurrogateManager(
         {
             "objective": GlobalSurrogateManager(SklearnGPRSurrogate()),
@@ -408,33 +401,36 @@ def test_constrained_composite_manager_and_pairwise_feedback_refusal() -> None:
         {"objective": MeanPrediction(), "constraint": ProductOfFeasibility()},
         combine_fn=product_combine,
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(problem, manager=composite, acquisition=acquisition),
+        generation_strategy(problem, manager=composite, acquisition=acquisition),
         initializer=RandomInitializer(8, 5),
         termination=max_gen(3),
         seed=29,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         for collection in (obs.archive, obs.pareto_archive):
-            assert all(source == _TRUE for source in _sources(collection))
+            assert all(
+                source == TRUE_SOURCE_CODE
+                for source in objective_source_codes(collection)
+            )
             for row in range(len(collection)):
                 expected = float(np.sum(collection.get_array("x")[row]))
                 assert collection.get_array("g")[row, 0] == pytest.approx(expected)
                 assert collection.get_array("cv")[row] == pytest.approx(
                     max(0.0, expected)
                 )
-        assert _SURROGATE in _sources(obs.population)
-        for row, code in enumerate(_sources(obs.population)):
-            if code == _SURROGATE:
+        assert SURROGATE_SOURCE_CODE in objective_source_codes(obs.population)
+        for row, code in enumerate(objective_source_codes(obs.population)):
+            if code == SURROGATE_SOURCE_CODE:
                 assert obs.population.get_array("g")[row, 0] == 0.0
                 assert obs.population.get_array("cv")[row] == 0.0
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     pairwise = PairwiseSurrogateManager(RecordingComparison())
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(
+        generation_strategy(
             problem,
             gen_ctrl=1,
             manager=pairwise,
@@ -451,73 +447,80 @@ def test_constrained_composite_manager_and_pairwise_feedback_refusal() -> None:
 
 
 def test_permutation_run_diagnostics_and_object_space_assembly() -> None:
-    problem = _permutation_problem()
-    strategy = _gb(
+    problem = linear_permutation_problem()
+    strategy = generation_strategy(
         problem,
-        algorithm=_genome_algorithm(problem),
+        algorithm=tournament_genome_algorithm(problem),
     )
-    diagnostic = _encoder_diagnostics(strategy, problem)
+    diagnostic = encoder_diagnostics(strategy, problem)
     assert len(diagnostic) == 1
     assert (diagnostic[0].code, diagnostic[0].severity) == (
         "feature_encoder_default_selected",
         Severity.WARNING,
     )
     assert diagnostic[0].path == Position.parse("strategy")
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         initializer=GenomeInitializer(8, 5),
         termination=max_gen(3),
         seed=37,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         assert all(
-            source == _TRUE for source in _sources(run.optimization.observation.archive)
+            source == TRUE_SOURCE_CODE
+            for source in objective_source_codes(run.optimization.observation.archive)
         )
-    object_problem = _missing_encoder_problem()
-    with_manager = _gb(object_problem, algorithm=_ga(_problem()), manager=_manager())
-    assert _preparation_errors(with_manager, object_problem)
-    bare = _gb(
+    object_problem = missing_encoder_problem()
+    with_manager = generation_strategy(
+        object_problem,
+        algorithm=baseline_ga(optional_constraint_sphere_problem()),
+        manager=rbf_surrogate_manager(),
+    )
+    assert preparation_errors(with_manager, object_problem)
+    bare = generation_strategy(
         object_problem,
         gen_ctrl=0,
-        algorithm=_ga(_problem()),
+        algorithm=baseline_ga(optional_constraint_sphere_problem()),
         manager=None,
         acquisition=None,
     )
     assert (
-        bare.feature_encoder is None
-        and _encoder_diagnostics(bare, object_problem) == ()
+        bare.feature_encoder is None and encoder_diagnostics(bare, object_problem) == ()
     )
 
 
 def test_pso_gen_ctrl_two_completes_with_true_population() -> None:
-    problem = _problem()
-    with _runtime(
+    problem = optional_constraint_sphere_problem()
+    with strategy_runtime_context(
         problem,
-        _gb(problem, algorithm=_swarm(problem)),
+        generation_strategy(problem, algorithm=configured_swarm(problem)),
         initializer=RandomInitializer(8, 5),
         termination=max_gen(6),
         seed=41,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (6, 18, 2)
-        assert all(source == _TRUE for source in _sources(obs.population))
+        assert all(
+            source == TRUE_SOURCE_CODE
+            for source in objective_source_codes(obs.population)
+        )
         assert np.isfinite(obs.population.get_array("pbest_f")).all()
 
 
 def test_inner_predict_and_acquisition_receive_inner_progress_and_population() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     acquisition = _RecordingAcquisition()
     manager = _recording_manager()
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(problem, manager=manager, acquisition=acquisition),
+        generation_strategy(problem, manager=manager, acquisition=acquisition),
         initializer=RandomInitializer(8, 5),
         termination=max_gen(3),
         seed=43,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
     assert manager.fits == [(1, 8, 0, 0, 8, 5)]
     assert manager.predicts == [
         (1, 8, 0, 1, False, 5, 5),
@@ -527,9 +530,9 @@ def test_inner_predict_and_acquisition_receive_inner_progress_and_population() -
 
 
 def test_proposal_predictions_none_children_and_explicit_predicted_feedback() -> None:
-    problem = _problem()
-    strategy = _gb(problem)
-    with _runtime(
+    problem = optional_constraint_sphere_problem()
+    strategy = generation_strategy(problem)
+    with strategy_runtime_context(
         problem,
         strategy,
         initializer=RandomInitializer(8, 5),
@@ -563,9 +566,9 @@ def test_proposal_predictions_none_children_and_explicit_predicted_feedback() ->
         )
         assert proposal.predictions is None
         assert proposal.generations == 3
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(problem, feedback_builder=PredictedFeedback()),
+        generation_strategy(problem, feedback_builder=PredictedFeedback()),
         initializer=RandomInitializer(8, 5),
         termination=max_gen(3),
         seed=47,
@@ -580,17 +583,17 @@ def test_split_reversed_and_partial_deliveries_match_sync(kind: str) -> None:
     observations = []
     acquisitions = []
     for mode in ("sync", "reversed", "partial"):
-        problem = _problem()
-        algorithm = _ga(problem) if kind == "ga" else _swarm(problem)
+        problem = optional_constraint_sphere_problem()
+        algorithm = baseline_ga(problem) if kind == "ga" else configured_swarm(problem)
         evaluator = {
             "sync": SerialEvaluator(),
             "reversed": ReversedDelivery(),
-            "partial": _PartialEvaluator(),
+            "partial": PartialScriptedEvaluator(),
         }[mode]
         acquisition = _RecordingAcquisition()
-        with _runtime(
+        with strategy_runtime_context(
             problem,
-            _gb(problem, algorithm=algorithm, acquisition=acquisition),
+            generation_strategy(problem, algorithm=algorithm, acquisition=acquisition),
             evaluator,
             initializer=RandomInitializer(8, 5),
             termination=max_gen(6),
@@ -601,10 +604,10 @@ def test_split_reversed_and_partial_deliveries_match_sync(kind: str) -> None:
                 assert isinstance(evaluator, ReversedDelivery)
                 assert run.step() is StepStatus.ADVANCED
                 evaluator.reverse = True
-                assert _drive(run)[-1] is StepStatus.FINISHED
+                assert drive_limited(run)[-1] is StepStatus.FINISHED
                 assert evaluator.delivered[:4] == [1, 2, 4, 3]
             else:
-                assert _drive(run)[-1] is StepStatus.FINISHED
+                assert drive_limited(run)[-1] is StepStatus.FINISHED
             observations.append(run.optimization.observation)
             acquisitions.append(acquisition.calls)
     for other in observations[1:]:
@@ -614,12 +617,12 @@ def test_split_reversed_and_partial_deliveries_match_sync(kind: str) -> None:
 
 
 def test_waiting_reuses_inner_loop_and_defers_queued_gen_ctrl() -> None:
-    problem = _problem()
-    evaluator = _HeldEvaluator()
+    problem = optional_constraint_sphere_problem()
+    evaluator = HeldEvaluator()
     acquisition = _RecordingAcquisition()
     manager = _recording_manager()
-    strategy = _gb(problem, manager=manager, acquisition=acquisition)
-    with _runtime(
+    strategy = generation_strategy(problem, manager=manager, acquisition=acquisition)
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
@@ -655,32 +658,34 @@ def test_waiting_reuses_inner_loop_and_defers_queued_gen_ctrl() -> None:
 @pytest.mark.parametrize("mode", ["partial", "full"])
 @allows_skipped_evaluation
 def test_partial_and_full_failure_with_true_only_feedback(kind: str, mode: str) -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     algorithm = (
-        _ga(problem, cls=_RecordingGA)
+        baseline_ga(problem, cls=RecordingGA)
         if kind == "ga"
-        else _swarm(problem, cls=_RecordingSwarm)
+        else configured_swarm(problem, cls=RecordingSwarm)
     )
     evaluator = ScriptedEvaluator()
     evaluator.script[2] = (
         [("partial", 3), ("fail", 0)] if mode == "partial" else [("fail", 0)]
     )
-    manager = _manager(recording=True)
-    with _runtime(
+    manager = rbf_surrogate_manager(recording=True)
+    with strategy_runtime_context(
         problem,
-        _gb(problem, algorithm=algorithm, manager=manager),
+        generation_strategy(problem, algorithm=algorithm, manager=manager),
         evaluator,
         initializer=RandomInitializer(8, 5),
         termination=max_gen(3),
         seed=61,
         on_failure="skip",
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         expected_archive = 11 if mode == "partial" else 8
         assert (obs.gen, obs.fe, obs.decision_count) == (3, 13, 1)
         assert len(obs.archive) == expected_archive
-        assert all(source == _TRUE for source in _sources(obs.archive))
+        assert all(
+            source == TRUE_SOURCE_CODE for source in objective_source_codes(obs.archive)
+        )
         assert manager.ends == [(3, expected_archive)]
         if kind == "ga":
             assert len(algorithm.tells) == (3 if mode == "partial" else 2)
@@ -688,7 +693,10 @@ def test_partial_and_full_failure_with_true_only_feedback(kind: str, mode: str) 
                 assert len(algorithm.tells[-1]) == 3
         else:
             assert algorithm.tells == 2
-            assert all(source == _SURROGATE for source in _sources(obs.population))
+            assert all(
+                source == SURROGATE_SOURCE_CODE
+                for source in objective_source_codes(obs.population)
+            )
 
 
 @allows_skipped_evaluation
@@ -729,40 +737,41 @@ def test_partial_failure_worst_fallback_no_feedback_and_empty_plan() -> None:
             )
             return result
 
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
     evaluator.script[2] = [("partial", 3), ("fail", 0)]
     feedback = _RecordingFallback()
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(problem, feedback_builder=feedback),
+        generation_strategy(problem, feedback_builder=feedback),
         evaluator,
         initializer=RandomInitializer(8, 5),
         on_failure="skip",
         termination=max_gen(3),
         seed=67,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         assert (run.optimization.gen, len(run.optimization.observation.archive)) == (
             3,
             11,
         )
         assert all(
-            source == _TRUE for source in _sources(run.optimization.observation.archive)
+            source == TRUE_SOURCE_CODE
+            for source in objective_source_codes(run.optimization.observation.archive)
         )
     assert len(feedback.calls) == 1
     sources, values, fallback = feedback.calls[0]
-    assert sources.tolist().count(_TRUE) == 3
-    assert sources.tolist().count(_IMPUTED) == 2
-    assert _SURROGATE not in sources.tolist()
-    for row in np.flatnonzero(sources == _IMPUTED):
+    assert sources.tolist().count(TRUE_SOURCE_CODE) == 3
+    assert sources.tolist().count(IMPUTED_SOURCE_CODE) == 2
+    assert SURROGATE_SOURCE_CODE not in sources.tolist()
+    for row in np.flatnonzero(sources == IMPUTED_SOURCE_CODE):
         assert np.isfinite(values[row]).all()
         np.testing.assert_allclose(values[row], fallback)
-    algorithm = _ga(problem, cls=_RecordingGA)
-    manager = _manager(recording=True)
-    with _runtime(
+    algorithm = baseline_ga(problem, cls=RecordingGA)
+    manager = rbf_surrogate_manager(recording=True)
+    with strategy_runtime_context(
         problem,
-        _gb(
+        generation_strategy(
             problem,
             algorithm=algorithm,
             manager=manager,
@@ -772,14 +781,14 @@ def test_partial_failure_worst_fallback_no_feedback_and_empty_plan() -> None:
         termination=max_gen(3),
         seed=67,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         assert len(algorithm.tells) == 2
         assert len(run.optimization.observation.archive) == 13
         assert manager.ends == [(3, 13)]
-    manager = _manager(recording=True)
-    with _runtime(
+    manager = rbf_surrogate_manager(recording=True)
+    with strategy_runtime_context(
         problem,
-        _gb(problem, manager=manager, evaluation_planner=EmptyPlan()),
+        generation_strategy(problem, manager=manager, evaluation_planner=EmptyPlan()),
         initializer=RandomInitializer(8, 5),
         termination=max_gen(6),
         seed=67,
@@ -793,12 +802,12 @@ def test_partial_failure_worst_fallback_no_feedback_and_empty_plan() -> None:
             len(run.optimization.observation.archive),
         ) == (3, 0, 8, 8)
         assert manager.ends == [(3, 8)]
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(
+        generation_strategy(
             problem,
             gen_ctrl=1,
-            feedback_builder=_UnknownCandidateFeedback(),
+            feedback_builder=UnknownCandidateFeedback(),
         ),
         ScriptedEvaluator(),
         initializer=RandomInitializer(8, 5),
@@ -812,12 +821,12 @@ def test_partial_failure_worst_fallback_no_feedback_and_empty_plan() -> None:
 
 
 def test_hard_budget_ga_and_pso() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     acquisition = _RecordingAcquisition()
-    algorithm = _ga(problem, cls=_RecordingGA)
-    with _runtime(
+    algorithm = baseline_ga(problem, cls=RecordingGA)
+    with strategy_runtime_context(
         problem,
-        _gb(problem, algorithm=algorithm, acquisition=acquisition),
+        generation_strategy(problem, algorithm=algorithm, acquisition=acquisition),
         ScriptedEvaluator(),
         initializer=RandomInitializer(8, 5),
         termination=max_gen(10),
@@ -834,11 +843,11 @@ def test_hard_budget_ga_and_pso() -> None:
         assert run.optimization.finish_reason == "hard_max_fe"
     acquisition = _RecordingAcquisition()
     manager = _recording_manager()
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(
+        generation_strategy(
             problem,
-            algorithm=_swarm(problem),
+            algorithm=configured_swarm(problem),
             manager=manager,
             acquisition=acquisition,
         ),
@@ -860,11 +869,11 @@ def test_hard_budget_ga_and_pso() -> None:
             run.optimization.published.population.get_array("x"), population_x
         )
     acquisition = _RecordingAcquisition()
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(
+        generation_strategy(
             problem,
-            algorithm=_swarm(problem),
+            algorithm=configured_swarm(problem),
             acquisition=acquisition,
         ),
         ScriptedEvaluator(),
@@ -883,13 +892,13 @@ def test_hard_budget_ga_and_pso() -> None:
         assert acquisition.calls == [(1, 8, 0, 1, 5), (1, 8, 0, 2, 5)]
         assert run.step() is StepStatus.FINISHED
         assert run.optimization.finish_reason == "hard_max_fe"
-    algorithm = _ga(problem, cls=_RecordingGA)
+    algorithm = baseline_ga(problem, cls=RecordingGA)
     acquisition = _RecordingAcquisition()
     manager = _recording_manager()
-    strategy = _gb(
+    strategy = generation_strategy(
         problem, algorithm=algorithm, manager=manager, acquisition=acquisition
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         ScriptedEvaluator(),
@@ -919,14 +928,14 @@ def test_hard_budget_ga_and_pso() -> None:
 
 
 def test_candidates_over_budget_and_explicit_planner_refusals() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(
+        generation_strategy(
             problem,
             gen_ctrl=1,
-            algorithm=TwoCandidates([[0.5, 0.5], [-0.5, 0.5]]),
+            algorithm=TwoCandidatesAlgorithm([[0.5, 0.5], [-0.5, 0.5]]),
         ),
         evaluator,
         initializer=RandomInitializer(8, 5),
@@ -979,14 +988,14 @@ def test_candidates_over_budget_and_explicit_planner_refusals() -> None:
             "empty candidate ID list",
         ),
     ):
-        problem = _problem()
+        problem = optional_constraint_sphere_problem()
         evaluator = ScriptedEvaluator()
-        with _runtime(
+        with strategy_runtime_context(
             problem,
-            _gb(
+            generation_strategy(
                 problem,
-                algorithm=TwoCandidates([[0.5, 0.5], [-0.5, 0.5]]),
-                evaluation_planner=_ContractPlanner(build),
+                algorithm=TwoCandidatesAlgorithm([[0.5, 0.5], [-0.5, 0.5]]),
+                evaluation_planner=ContractPlanner(build),
             ),
             evaluator,
             initializer=RandomInitializer(8, 5),
@@ -1008,14 +1017,14 @@ def test_candidates_over_budget_and_explicit_planner_refusals() -> None:
                 0,
             )
             assert len(evaluator.submitted) == submitted
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(
+        generation_strategy(
             problem,
-            algorithm=_swarm(problem),
-            evaluation_planner=_ContractPlanner(
+            algorithm=configured_swarm(problem),
+            evaluation_planner=ContractPlanner(
                 lambda ids: LedgerEvaluationPlan.of(ids[:2])
             ),
         ),
@@ -1029,13 +1038,13 @@ def test_candidates_over_budget_and_explicit_planner_refusals() -> None:
         with pytest.raises(ValidationError, match="evaluates 2 rows for 5 candidates"):
             run.step()
         assert run.ledger.charged == 8 and len(evaluator.submitted) == submitted
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(
+        generation_strategy(
             problem,
-            algorithm=_swarm(problem),
+            algorithm=configured_swarm(problem),
             evaluation_planner=EmptyPlan(),
         ),
         evaluator,
@@ -1051,12 +1060,12 @@ def test_candidates_over_budget_and_explicit_planner_refusals() -> None:
 
 
 def test_plan_naming_candidate_outside_proposal_is_refused() -> None:
-    problem = _problem()
-    with _runtime(
+    problem = optional_constraint_sphere_problem()
+    with strategy_runtime_context(
         problem,
-        _gb(
+        generation_strategy(
             problem,
-            evaluation_planner=_ContractPlanner(
+            evaluation_planner=ContractPlanner(
                 lambda ids: LedgerEvaluationPlan.of([int(ids[0]), 999])
             ),
         ),
@@ -1075,9 +1084,12 @@ def test_plan_naming_candidate_outside_proposal_is_refused() -> None:
 
 
 def test_non_final_delivery_and_comparator_guards() -> None:
-    problem = _problem()
-    algorithm, manager = _ga(problem, cls=_RecordingGA), _manager(recording=True)
-    strategy = _gb(problem, algorithm=algorithm, manager=manager)
+    problem = optional_constraint_sphere_problem()
+    algorithm, manager = (
+        baseline_ga(problem, cls=RecordingGA),
+        rbf_surrogate_manager(recording=True),
+    )
+    strategy = generation_strategy(problem, algorithm=algorithm, manager=manager)
     results = ProposalResults(
         candidates=Population([PopulationAttribute("id", np.int64, (), -1)], 0),
         predictions=None,
@@ -1103,13 +1115,13 @@ def test_non_final_delivery_and_comparator_guards() -> None:
 
 @allows_skipped_evaluation
 def test_empty_population_and_empty_candidates_end_with_empty_proposal() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("fail", 0)]
-    algorithm = _ga(problem, cls=_RecordingGA)
-    with _runtime(
+    algorithm = baseline_ga(problem, cls=RecordingGA)
+    with strategy_runtime_context(
         problem,
-        _gb(problem, algorithm=algorithm),
+        generation_strategy(problem, algorithm=algorithm),
         evaluator,
         initializer=RandomInitializer(8, 5),
         termination=max_gen(2),
@@ -1129,9 +1141,11 @@ def test_empty_population_and_empty_candidates_end_with_empty_proposal() -> None
         )
         assert algorithm.asks == []
     manager = _recording_manager()
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(problem, algorithm=_ga(problem, cls=_EmptyGA), manager=manager),
+        generation_strategy(
+            problem, algorithm=baseline_ga(problem, cls=EmptyGA), manager=manager
+        ),
         initializer=RandomInitializer(8, 5),
         termination=max_gen(2),
         seed=97,
@@ -1148,13 +1162,13 @@ def test_empty_population_and_empty_candidates_end_with_empty_proposal() -> None
             0,
         )
         assert manager.ends == []
-    algorithm = _swarm(problem, cls=_CountingSwarm)
+    algorithm = configured_swarm(problem, cls=CountingSwarm)
     manager = _recording_manager()
     acquisition = _RecordingAcquisition()
-    strategy = _gb(
+    strategy = generation_strategy(
         problem, algorithm=algorithm, manager=manager, acquisition=acquisition
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         initializer=RandomInitializer(8, 5),
@@ -1181,14 +1195,16 @@ def test_empty_population_and_empty_candidates_end_with_empty_proposal() -> None
 
 
 def test_rollback_retry_after_predict_tell_and_generation_end_failures() -> None:
-    problem = _problem()
-    reference_problem = _problem()
+    problem = optional_constraint_sphere_problem()
+    reference_problem = optional_constraint_sphere_problem()
     reference_manager = GlobalSurrogateManager(
         RBFSurrogate(GaussianKernel()),
         accuracy_evaluator=KFoldAccuracyEvaluator(n_splits=3),
     )
-    reference_strategy = _gb(reference_problem, manager=reference_manager)
-    with _runtime(
+    reference_strategy = generation_strategy(
+        reference_problem, manager=reference_manager
+    )
+    with strategy_runtime_context(
         reference_problem,
         reference_strategy,
         SerialEvaluator(),
@@ -1209,13 +1225,13 @@ def test_rollback_retry_after_predict_tell_and_generation_end_failures() -> None
     assert reference_population is not None and reference_archive is not None
 
     for stage in ("fit_post_fit", "inner_predict", "outer_tell", "generation_end"):
-        problem = _problem()
+        problem = optional_constraint_sphere_problem()
         evaluator = ScriptedEvaluator()
-        algorithm = _ga(problem, cls=_RecordingGA)
+        algorithm = baseline_ga(problem, cls=RecordingGA)
         if stage == "outer_tell":
             algorithm.fail_tell_at = [3]
         surrogate = (
-            _FaultyRBF(GaussianKernel(), post_fit_failures=[1])
+            FaultyRBF(GaussianKernel(), post_fit_failures=[1])
             if stage == "fit_post_fit"
             else RBFSurrogate(GaussianKernel())
         )
@@ -1225,8 +1241,8 @@ def test_rollback_retry_after_predict_tell_and_generation_end_failures() -> None
             end_failures=[1] if stage == "generation_end" else (),
             predict_failures=[2] if stage == "inner_predict" else (),
         )
-        strategy = _gb(problem, algorithm=algorithm, manager=manager)
-        with _runtime(
+        strategy = generation_strategy(problem, algorithm=algorithm, manager=manager)
+        with strategy_runtime_context(
             problem,
             strategy,
             evaluator,
@@ -1238,7 +1254,7 @@ def test_rollback_retry_after_predict_tell_and_generation_end_failures() -> None
             population_before = run.optimization.published.population.get_array(
                 "x"
             ).copy()
-            ids_before = _ids(run.optimization.published.population)
+            ids_before = collection_ids(run.optimization.published.population)
             streams_before = run.streams.export_state()
             allocator_before = run.allocator.next_value
             charged_before = run.ledger.charged
@@ -1246,7 +1262,7 @@ def test_rollback_retry_after_predict_tell_and_generation_end_failures() -> None
             with pytest.raises(RuntimeError):
                 run.step()
             assert run.optimization.gen == 0
-            assert _ids(run.optimization.published.population) == ids_before
+            assert collection_ids(run.optimization.published.population) == ids_before
             np.testing.assert_array_equal(
                 run.optimization.published.population.get_array("x"), population_before
             )
@@ -1267,12 +1283,12 @@ def test_rollback_retry_after_predict_tell_and_generation_end_failures() -> None
             assert len(manager.fits) == 2
             assert len(manager.predicts) == (2 if stage == "fit_post_fit" else 4)
             assert manager.ends == [(3, 13)]
-            _same(
+            assert_same_collections(
                 run.optimization.observation.population,
                 reference_population,
                 ("x", "f", "g", "cv", "objective_source"),
             )
-            _same(
+            assert_same_collections(
                 run.optimization.observation.archive,
                 reference_archive,
                 ("x", "f", "g", "cv", "objective_source"),
@@ -1280,10 +1296,12 @@ def test_rollback_retry_after_predict_tell_and_generation_end_failures() -> None
 
 
 def test_parameter_updates_and_invalid_gen_ctrl_rejections() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     target = RBFSurrogate(GaussianKernel(), alpha=1e-2)
-    strategy = _gb(problem, gen_ctrl=0, manager=_manager(target))
-    with _runtime(
+    strategy = generation_strategy(
+        problem, gen_ctrl=0, manager=rbf_surrogate_manager(target)
+    )
+    with strategy_runtime_context(
         problem,
         strategy,
         initializer=RandomInitializer(8, 5),
@@ -1324,9 +1342,9 @@ def test_parameter_updates_and_invalid_gen_ctrl_rejections() -> None:
         assert strategy.supports_async_refill is False
         assert strategy.completion == "complete_batch"
     for bad in (-1, True, np.bool_(True), np.bool_(False), 1.5, "2", None):
-        problem = _problem()
-        rejected = _gb(problem, gen_ctrl=1)
-        with _runtime(
+        problem = optional_constraint_sphere_problem()
+        rejected = generation_strategy(problem, gen_ctrl=1)
+        with strategy_runtime_context(
             problem,
             rejected,
             initializer=RandomInitializer(8, 5),
@@ -1343,9 +1361,9 @@ def test_parameter_updates_and_invalid_gen_ctrl_rejections() -> None:
             assert raised.value.recoverable is True and run.fatal is False
             assert raised.value.diagnostics[0].code == "parameter_change_refused"
             assert rejected.gen_ctrl == 1
-    problem = _problem()
-    bare = _gb(problem, gen_ctrl=0, manager=None, acquisition=None)
-    with _runtime(
+    problem = optional_constraint_sphere_problem()
+    bare = generation_strategy(problem, gen_ctrl=0, manager=None, acquisition=None)
+    with strategy_runtime_context(
         problem,
         bare,
         initializer=RandomInitializer(8, 5),
@@ -1362,9 +1380,9 @@ def test_parameter_updates_and_invalid_gen_ctrl_rejections() -> None:
 
 
 def test_construction_validation_and_child_combinations() -> None:
-    problem = _problem()
-    algorithm = _ga(problem)
-    manager = _manager()
+    problem = optional_constraint_sphere_problem()
+    algorithm = baseline_ga(problem)
+    manager = rbf_surrogate_manager()
     acquisition = MeanPrediction()
     for bad in (-1, True, np.bool_(True), np.bool_(False), 1.5, "2", None):
         with pytest.raises(ValidationError, match="gen_ctrl"):
@@ -1406,12 +1424,12 @@ def test_construction_validation_and_child_combinations() -> None:
         component = GenerationBasedStrategy(
             gen_ctrl=0,
             algorithm=algorithm,
-            surrogate_manager=_manager() if with_manager else None,
+            surrogate_manager=rbf_surrogate_manager() if with_manager else None,
             acquisition=MeanPrediction() if with_acquisition else None,
         )
         assert component.gen_ctrl == 0
         assert component.feature_encoder is None
-        diagnostic = _encoder_diagnostics(component, problem)
+        diagnostic = encoder_diagnostics(component, problem)
         if with_manager:
             assert len(diagnostic) == 1
             assert diagnostic[0].code == "feature_encoder_default_selected"
@@ -1440,15 +1458,17 @@ def test_construction_validation_and_child_combinations() -> None:
     )
     assert filled.acquisition is mean
     assert getattr(mean, "direction", None) is None
-    with _runtime(problem, filled, termination=max_gen(1), seed=7) as run:
+    with strategy_runtime_context(
+        problem, filled, termination=max_gen(1), seed=7
+    ) as run:
         assert run.step() is StepStatus.ADVANCED
         assert mean.direction.tolist() == problem.direction.tolist()
 
 
 def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() -> None:
-    problem = _problem()
-    strategy = _gb(problem)
-    with _runtime(
+    problem = optional_constraint_sphere_problem()
+    strategy = generation_strategy(problem)
+    with strategy_runtime_context(
         problem,
         strategy,
         initializer=RandomInitializer(8, 5),
@@ -1458,11 +1478,11 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
         assert run.ledger.charged == 13
-        replacement_algorithm = _ga(problem, cls=_RecordingGA)
-        replacement_manager = _manager(recording=True)
+        replacement_algorithm = baseline_ga(problem, cls=RecordingGA)
+        replacement_manager = rbf_surrogate_manager(recording=True)
         replacement_acquisition = MeanPrediction(direction=problem.direction)
         replacement_planner = EvaluateAll()
-        replacement_feedback = _RecordingFeedback()
+        replacement_feedback = RecordingFeedback()
         for original, replacement in (
             (strategy.algorithm, replacement_algorithm),
             (strategy.surrogate_manager, replacement_manager),
@@ -1487,7 +1507,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
             and len(replacement_feedback.calls) == 1
             and replacement_manager.ends
         )
-        replacement_ib = _ib(problem)
+        replacement_ib = individual_strategy(problem)
         run.request(ReplaceComponent(run.tree.position_of(strategy), replacement_ib))
         assert run.step() is StepStatus.ADVANCED
         assert (
@@ -1497,8 +1517,8 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
         replacement_ps = PreSelectionStrategy(
             6,
             2,
-            algorithm=_ga(problem),
-            surrogate_manager=_manager(),
+            algorithm=baseline_ga(problem),
+            surrogate_manager=rbf_surrogate_manager(),
             acquisition=MeanPrediction(),
         )
         run.request(
@@ -1509,7 +1529,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
             root_strategy(run, PreSelectionStrategy) is replacement_ps
             and run.optimization.gen == 8
         )
-        replacement_direct = DirectStrategy(algorithm=_ga(problem))
+        replacement_direct = DirectStrategy(algorithm=baseline_ga(problem))
         run.request(
             ReplaceComponent(run.tree.position_of(replacement_ps), replacement_direct)
         )
@@ -1518,7 +1538,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
             root_strategy(run, DirectStrategy) is replacement_direct
             and run.optimization.gen == 9
         )
-        replacement_gb = _gb(problem, gen_ctrl=2)
+        replacement_gb = generation_strategy(problem, gen_ctrl=2)
         run.request(
             ReplaceComponent(run.tree.position_of(replacement_direct), replacement_gb)
         )
@@ -1527,9 +1547,9 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
             root_strategy(run, GenerationBasedStrategy) is replacement_gb
             and run.optimization.gen == 12
         )
-    problem = _problem()
-    bare = _gb(problem, gen_ctrl=0, manager=None, acquisition=None)
-    with _runtime(
+    problem = optional_constraint_sphere_problem()
+    bare = generation_strategy(problem, gen_ctrl=0, manager=None, acquisition=None)
+    with strategy_runtime_context(
         problem,
         bare,
         initializer=RandomInitializer(8, 5),
@@ -1541,19 +1561,19 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
             run.request(
                 ReplaceComponent(
                     "strategy.surrogate_manager",
-                    _manager(),
+                    rbf_surrogate_manager(),
                 )
             )
-        replacement = _gb(problem, gen_ctrl=2)
+        replacement = generation_strategy(problem, gen_ctrl=2)
         run.request(ReplaceComponent(run.tree.position_of(bare), replacement))
         assert run.step() is StepStatus.ADVANCED
         assert (
             root_strategy(run, GenerationBasedStrategy) is replacement
             and run.optimization.gen == 3
         )
-    problem = _problem()
-    strategy = _gb(problem)
-    with _runtime(
+    problem = optional_constraint_sphere_problem()
+    strategy = generation_strategy(problem)
+    with strategy_runtime_context(
         problem,
         strategy,
         initializer=RandomInitializer(8, 5),
@@ -1572,34 +1592,37 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
 
 
 def test_assembly_roles_defaults_subclass_and_public_component_refusal() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     with pytest.raises(ConfigurationError, match="surrogate_manager") as refused:
         GenerationBasedStrategy(
             2,
-            algorithm=_ga(problem),
+            algorithm=baseline_ga(problem),
             surrogate_manager=object(),
             acquisition=MeanPrediction(),
         )
     assert "GenerationBasedStrategy" in str(refused.value)
     with pytest.raises(ConfigurationError, match="algorithm") as refused:
-        _gb(
+        generation_strategy(
             problem,
             algorithm=object(),
         )
     assert "GenerationBasedStrategy" in str(refused.value)
     for planner in (EvaluateAll(), RatioEvaluation(0.4), TopKEvaluation(2)):
-        assert _gb(problem, evaluation_planner=planner).evaluation_planner is planner
+        assert (
+            generation_strategy(problem, evaluation_planner=planner).evaluation_planner
+            is planner
+        )
     with pytest.raises(ConfigurationError, match="acquisition") as refused:
-        _gb(problem, acquisition=object())
+        generation_strategy(problem, acquisition=object())
     assert "GenerationBasedStrategy" in str(refused.value)
     with pytest.raises(ConfigurationError, match="feedback") as refused:
-        _gb(problem, feedback_builder=object())
+        generation_strategy(problem, feedback_builder=object())
     assert "GenerationBasedStrategy" in str(refused.value)
     with pytest.raises(ConfigurationError, match="surrogate_manager") as refused:
-        _gb(problem, manager=None)._require_surrogate_ready()
+        generation_strategy(problem, manager=None)._require_surrogate_ready()
     assert "GenerationBasedStrategy" in str(refused.value)
     with pytest.raises(ConfigurationError, match="acquisition") as refused:
-        _gb(problem, acquisition=None)._require_surrogate_ready()
+        generation_strategy(problem, acquisition=None)._require_surrogate_ready()
     assert "GenerationBasedStrategy" in str(refused.value)
 
     class DerivedStrategy(GenerationBasedStrategy):
@@ -1607,19 +1630,21 @@ def test_assembly_roles_defaults_subclass_and_public_component_refusal() -> None
 
     derived = DerivedStrategy(
         2,
-        algorithm=_ga(problem),
-        surrogate_manager=_manager(),
+        algorithm=baseline_ga(problem),
+        surrogate_manager=rbf_surrogate_manager(),
         acquisition=MeanPrediction(),
     )
     assert isinstance(derived, DerivedStrategy)
-    first, second = _gb(problem), _gb(problem)
+    first, second = generation_strategy(problem), generation_strategy(problem)
     assert isinstance(first.evaluation_planner, EvaluateAll)
     assert first.evaluation_planner is not second.evaluation_planner
     assert isinstance(first.feedback_builder, TrueOnlyFeedback)
     assert first.feedback_builder is not second.feedback_builder
     planner = EvaluateAll()
-    builder = _RecordingFeedback()
-    kept = _gb(problem, evaluation_planner=planner, feedback_builder=builder)
+    builder = RecordingFeedback()
+    kept = generation_strategy(
+        problem, evaluation_planner=planner, feedback_builder=builder
+    )
     assert kept.evaluation_planner is planner and kept.feedback_builder is builder
     assert first.completion == "complete_batch"
     assert first.supports_async_refill is False
@@ -1627,85 +1652,91 @@ def test_assembly_roles_defaults_subclass_and_public_component_refusal() -> None
 
 
 def test_feature_encoder_priority_validation_and_diagnostics() -> None:
-    problem = _problem()
-    space_encoder, explicit = _ScaleEncoder([2.0, 2.0]), _ScaleEncoder([3.0, 3.0])
+    problem = optional_constraint_sphere_problem()
+    space_encoder, explicit = ScalingEncoder([2.0, 2.0]), ScalingEncoder([3.0, 3.0])
     problem.space.services.register("FeatureEncoder", space_encoder)
     predictions: list[np.ndarray] = []
-    strategy = _gb(
+    strategy = generation_strategy(
         problem,
-        manager=_manager(_FaultyRBF(GaussianKernel(), log=predictions)),
+        manager=rbf_surrogate_manager(FaultyRBF(GaussianKernel(), log=predictions)),
         feature_encoder=explicit,
     )
     assert strategy.feature_encoder is explicit
-    assert _encoder_diagnostics(strategy, problem) == ()
-    with _runtime(
+    assert encoder_diagnostics(strategy, problem) == ()
+    with strategy_runtime_context(
         problem,
         strategy,
         initializer=RandomInitializer(8, 5),
         termination=max_gen(3),
         seed=127,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         assert explicit.calls == 3
         assert [item.shape for item in explicit.inputs] == [(8, 2), (5, 2), (5, 2)]
         np.testing.assert_allclose(predictions[0], explicit.inputs[1] * explicit.scale)
     assert space_encoder.scale.tolist() == [2.0, 2.0] and space_encoder.calls == 0
-    service = _gb(problem)
+    service = generation_strategy(problem)
     assert service.feature_encoder is None
-    assert _encoder_diagnostics(service, problem) == ()
-    with _runtime(
+    assert encoder_diagnostics(service, problem) == ()
+    with strategy_runtime_context(
         problem,
         service,
         initializer=RandomInitializer(8, 5),
         termination=max_gen(1),
         seed=127,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
     assert space_encoder.scale.tolist() == [2.0, 2.0] and space_encoder.calls > 0
     for problem, bad in (
-        (_problem(), object()),
-        (_problem(), SimpleNamespace(encode=3)),
+        (optional_constraint_sphere_problem(), object()),
+        (optional_constraint_sphere_problem(), SimpleNamespace(encode=3)),
     ):
-        assert _preparation_errors(_gb(problem, feature_encoder=bad), problem)
-        assert _preparation_errors(
-            _gb(
+        assert preparation_errors(
+            generation_strategy(problem, feature_encoder=bad), problem
+        )
+        assert preparation_errors(
+            generation_strategy(
                 problem, gen_ctrl=0, manager=None, acquisition=None, feature_encoder=bad
             ),
             problem,
         )
         problem.space.services.register("FeatureEncoder", bad)
-        assert _preparation_errors(_gb(problem), problem)
-    default_problem = _problem()
-    default = _gb(default_problem)
-    diagnostic = _encoder_diagnostics(default, default_problem)
+        assert preparation_errors(generation_strategy(problem), problem)
+    default_problem = optional_constraint_sphere_problem()
+    default = generation_strategy(default_problem)
+    diagnostic = encoder_diagnostics(default, default_problem)
     assert (
         len(diagnostic) == 1
         and diagnostic[0].code == "feature_encoder_default_selected"
         and diagnostic[0].severity is Severity.INFO
     )
     assert "framework default" in diagnostic[0].message
-    sequence_problem = _sequence_problem()
-    sequence = _gb(
+    sequence_problem = short_sequence_problem()
+    sequence = generation_strategy(
         sequence_problem,
-        algorithm=_genome_algorithm(sequence_problem),
+        algorithm=tournament_genome_algorithm(sequence_problem),
     )
     assert (
-        _encoder_diagnostics(sequence, sequence_problem)[0].severity is Severity.WARNING
+        encoder_diagnostics(sequence, sequence_problem)[0].severity is Severity.WARNING
     )
-    object_problem = _missing_encoder_problem()
-    assert _preparation_errors(
-        _gb(object_problem, algorithm=_ga(_problem()), manager=_manager()),
+    object_problem = missing_encoder_problem()
+    assert preparation_errors(
+        generation_strategy(
+            object_problem,
+            algorithm=baseline_ga(optional_constraint_sphere_problem()),
+            manager=rbf_surrogate_manager(),
+        ),
         object_problem,
     )
 
 
 def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     mean = MeanPrediction()
-    strategy = _gb(problem, acquisition=mean)
+    strategy = generation_strategy(problem, acquisition=mean)
     assert strategy.acquisition is mean
     assert getattr(mean, "direction", None) is None
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         initializer=RandomInitializer(8, 5),
@@ -1715,9 +1746,9 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
         assert run.step() is StepStatus.ADVANCED
         assert mean.direction.tolist() == [-1.0]
     kept = MeanPrediction(direction=np.array([1.0]))
-    kept_strategy = _gb(problem, acquisition=kept)
+    kept_strategy = generation_strategy(problem, acquisition=kept)
     assert kept_strategy.acquisition is kept
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         kept_strategy,
         initializer=RandomInitializer(8, 5),
@@ -1727,7 +1758,9 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
         assert run.step() is StepStatus.ADVANCED
         assert kept.direction.tolist() == [1.0]
     insensitive = WinRateAcquisition()
-    assert _gb(problem, acquisition=insensitive).acquisition is insensitive
+    assert (
+        generation_strategy(problem, acquisition=insensitive).acquisition is insensitive
+    )
     child_a, child_b = MeanPrediction(), MeanPrediction()
     composite = CompositeAcquisition(
         {"a": child_a, "b": child_b}, combine_fn=product_combine
@@ -1738,13 +1771,13 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
             "b": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
         }
     )
-    copied = _gb(problem, acquisition=composite, manager=manager)
+    copied = generation_strategy(problem, acquisition=composite, manager=manager)
     assert copied.acquisition is composite
     assert composite.acquisitions["a"] is child_a
     assert composite.acquisitions["b"] is child_b
     assert getattr(child_a, "direction", None) is None
     assert getattr(child_b, "direction", None) is None
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         copied,
         initializer=RandomInitializer(8, 5),
@@ -1761,10 +1794,10 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
         },
         combine_fn=product_combine,
     )
-    assert _gb(problem, acquisition=unchanged).acquisition is unchanged
-    max_problem = _max_problem()
+    assert generation_strategy(problem, acquisition=unchanged).acquisition is unchanged
+    max_problem = maximised_sphere_problem()
     lcb = LowerConfidenceBound()
-    maximized = _gb(max_problem, acquisition=lcb)
+    maximized = generation_strategy(max_problem, acquisition=lcb)
     assert maximized.acquisition is lcb
     assert getattr(lcb, "direction", None) is None
     prediction = SurrogatePrediction.objective(
@@ -1776,12 +1809,12 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
     undirected = LowerConfidenceBound().evaluate(
         x, prediction, None, rng=rng, progress=progress
     )
-    maximized = _gb(
+    maximized = generation_strategy(
         max_problem,
-        manager=_manager(SklearnGPRSurrogate()),
+        manager=rbf_surrogate_manager(SklearnGPRSurrogate()),
         acquisition=lcb,
     )
-    with _runtime(
+    with strategy_runtime_context(
         max_problem,
         maximized,
         initializer=RandomInitializer(8, 5),
@@ -1794,13 +1827,13 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
     assert not np.allclose(undirected.scores, directed.scores)
     observations = []
     for replace in (False, True):
-        strategy = _gb(
+        strategy = generation_strategy(
             max_problem,
-            algorithm=_ga(max_problem, deterministic=True),
-            manager=_manager(SklearnGPRSurrogate()),
+            algorithm=baseline_ga(max_problem, deterministic=True),
+            manager=rbf_surrogate_manager(SklearnGPRSurrogate()),
             acquisition=LowerConfidenceBound(),
         )
-        with _runtime(
+        with strategy_runtime_context(
             max_problem,
             strategy,
             initializer=RandomInitializer(8, 5),
@@ -1824,16 +1857,16 @@ def test_full_population_row_count_mismatch_is_refused_before_predict_and_issue(
     None
 ):
     for gen_ctrl in (0, 2):
-        problem = _problem()
+        problem = optional_constraint_sphere_problem()
         evaluator = ScriptedEvaluator()
         manager = _recording_manager()
-        strategy = _gb(
+        strategy = generation_strategy(
             problem,
             gen_ctrl=gen_ctrl,
-            algorithm=_short_pso(problem),
+            algorithm=partial_population_pso(problem),
             manager=manager,
         )
-        with _runtime(
+        with strategy_runtime_context(
             problem,
             strategy,
             evaluator,
@@ -1853,11 +1886,11 @@ def test_full_population_row_count_mismatch_is_refused_before_predict_and_issue(
 
 
 def test_missing_acquisition_and_gen_ctrl_zero_manager_removal() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
     manager = _recording_manager()
-    strategy = _gb(problem, manager=manager)
-    with _runtime(
+    strategy = generation_strategy(problem, manager=manager)
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
@@ -1876,8 +1909,10 @@ def test_missing_acquisition_and_gen_ctrl_zero_manager_removal() -> None:
         assert manager.predicts == []
         assert run.ledger.charged == charged
         assert len(evaluator.submitted) == submitted
-    strategy = _gb(problem, gen_ctrl=0, manager=_manager(), acquisition=None)
-    with _runtime(
+    strategy = generation_strategy(
+        problem, gen_ctrl=0, manager=rbf_surrogate_manager(), acquisition=None
+    )
+    with strategy_runtime_context(
         problem,
         strategy,
         initializer=RandomInitializer(8, 5),
@@ -1893,9 +1928,9 @@ def test_missing_acquisition_and_gen_ctrl_zero_manager_removal() -> None:
         assert isinstance(raised.value.__cause__, ConfigurationError)
         assert "acquisition" in str(raised.value.__cause__)
         assert strategy.gen_ctrl == 0
-    manager = _manager(recording=True)
-    strategy = _gb(problem, gen_ctrl=0, manager=manager)
-    with _runtime(
+    manager = rbf_surrogate_manager(recording=True)
+    strategy = generation_strategy(problem, gen_ctrl=0, manager=manager)
+    with strategy_runtime_context(
         problem,
         strategy,
         initializer=RandomInitializer(8, 5),
@@ -1913,20 +1948,20 @@ def test_missing_acquisition_and_gen_ctrl_zero_manager_removal() -> None:
 
 
 def test_fit_receives_population_comparator_and_outer_progress() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     seen: list[tuple[int, int]] = []
-    surrogate = _FaultyRBF(GaussianKernel(), progress_log=seen)
+    surrogate = FaultyRBF(GaussianKernel(), progress_log=seen)
     manager = GlobalSurrogateManager(
         surrogate, TopKBipartitionSet(source="population", top_ratio=0.5)
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(problem, manager=manager),
+        generation_strategy(problem, manager=manager),
         initializer=RandomInitializer(8, 5),
         termination=max_gen(6),
         seed=93,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         assert (
             run.optimization.observation.gen,
             run.optimization.observation.decision_count,
@@ -1935,9 +1970,9 @@ def test_fit_receives_population_comparator_and_outer_progress() -> None:
 
 
 def test_inner_empty_candidates_continue_to_next_generation() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
 
-    class _EmptyFirstAskGA(_RecordingGA):
+    class _EmptyFirstAskGA(RecordingGA):
         def ask(self, population, archive, *, n_offspring, comparator):
             if not self.asks:
                 self.asks.append(0)
@@ -1949,16 +1984,16 @@ def test_inner_empty_candidates_continue_to_next_generation() -> None:
                 comparator=comparator,
             )
 
-    algorithm = _ga(problem, cls=_EmptyFirstAskGA)
+    algorithm = baseline_ga(problem, cls=_EmptyFirstAskGA)
     manager = _recording_manager()
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(problem, algorithm=algorithm, manager=manager),
+        generation_strategy(problem, algorithm=algorithm, manager=manager),
         initializer=RandomInitializer(8, 5),
         termination=max_gen(3),
         seed=95,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         assert (run.optimization.observation.gen, run.optimization.observation.fe) == (
             3,
             13,
@@ -1971,31 +2006,33 @@ def test_inner_empty_candidates_continue_to_next_generation() -> None:
 
 
 def test_rollback_restores_local_manager_loo_accuracy() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     surrogate = RBFSurrogate(GaussianKernel())
     manager = LocalSurrogateManager(
         surrogate,
         KNNObjectiveSet(5),
         accuracy_evaluator=KFoldAccuracyEvaluator(n_splits=3),
     )
-    algorithm = _ga(problem, cls=_RecordingGA)
+    algorithm = baseline_ga(problem, cls=RecordingGA)
     algorithm.fail_tell_at = [3]
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(problem, algorithm=algorithm, manager=manager),
+        generation_strategy(problem, algorithm=algorithm, manager=manager),
         ScriptedEvaluator(),
         initializer=RandomInitializer(8, 5),
         termination=max_gen(3),
         seed=99,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        populations_before = _ids(run.optimization.published.population)
+        populations_before = collection_ids(run.optimization.published.population)
         streams_before = run.streams.export_state()
         with pytest.raises(RuntimeError, match="the feedback was refused"):
             run.step()
         assert manager.last_accuracy is None
         assert surrogate._models is None
-        assert _ids(run.optimization.published.population) == populations_before
+        assert (
+            collection_ids(run.optimization.published.population) == populations_before
+        )
         assert run.streams.export_state() == streams_before
         assert run.ledger.charged == 13
         assert run.step() is StepStatus.ADVANCED

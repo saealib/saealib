@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from test_individual_based_runtime import _ib, _problem
-from test_preparation_diagnostics import _PropertyInitializer, _root
+from _support.component_fixtures import PropertyCheckingInitializer
+from _support.problems import optional_constraint_sphere_problem
+from _support.strategy_builders import diagnostics_root, individual_strategy
 
 from saealib.component.position import Position
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
@@ -35,8 +36,8 @@ def test_validate_entry_returns_only_error_diagnostic_strings(monkeypatch) -> No
         return [info, warning, error]
 
     monkeypatch.setattr(_checks, "_CHECKS", (*_checks._CHECKS, check))
-    problem = _problem()
-    root = _root(_ib(problem))
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(individual_strategy(problem))
 
     issues = validate_preparation(root, problem)
 
@@ -44,7 +45,9 @@ def test_validate_entry_returns_only_error_diagnostic_strings(monkeypatch) -> No
 
 
 def test_validate_entry_returns_no_issues_for_information_and_warnings() -> None:
-    problem = _problem()
-    root = _root(_ib(problem), _PropertyInitializer(8, 5))
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(
+        individual_strategy(problem), PropertyCheckingInitializer(8, 5)
+    )
 
     assert validate_preparation(root, problem) == []

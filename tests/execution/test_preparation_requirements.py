@@ -5,11 +5,18 @@ from __future__ import annotations
 from typing import Any, ClassVar
 
 import pytest
-from test_generation_based_runtime import _gb
-from test_individual_based_runtime import _ga, _ib, _manager, _problem
-from test_pre_selection_runtime import _ps
-from test_preparation_component_checks import _diagnostics_for, _IndependentEvaluator
-from test_preparation_diagnostics import _root
+from _support.component_fakes import IndependentEvaluator
+from _support.component_fixtures import _RequiringStrategy
+from _support.problems import optional_constraint_sphere_problem
+from _support.strategy_builders import (
+    baseline_ga,
+    diagnostics_for_code,
+    diagnostics_root,
+    generation_strategy,
+    individual_strategy,
+    preselection_strategy,
+    rbf_surrogate_manager,
+)
 
 from saealib import CrossoverBLXAlpha, MutationUniform
 from saealib.acquisition import MeanPrediction
@@ -55,7 +62,7 @@ _CODES = (
 def _direct(problem: Any, **options: Any) -> Any:
     return DirectStrategy(
         n_offspring=3,
-        algorithm=_ga(problem),
+        algorithm=baseline_ga(problem),
         **options,
     )
 
@@ -63,16 +70,12 @@ def _direct(problem: Any, **options: Any) -> Any:
 def _with_extra(problem: Any, extra: Component) -> Any:
     strategy = _direct(problem)
     strategy.extra = extra
-    return _root(strategy)
+    return diagnostics_root(strategy)
 
 
 def _diagnostic_tuples(root: Any, problem: Any) -> list[tuple[str, str, str]]:
     _, diagnostics = preparation_diagnostics(root, problem)
     return [(item.code, item.severity.value, str(item.path)) for item in diagnostics]
-
-
-class _RequiringStrategy(OptimizationStrategy):
-    requires_surrogate = True
 
 
 class _UnreadableStrategy(OptimizationStrategy):
@@ -184,26 +187,28 @@ class _UnreadableOfferedCapabilities(Component):
 
 
 def test_builtin_roots_have_no_requirement_or_vocabulary_diagnostics() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     roots = (
-        _root(_direct(problem)),
-        _root(_direct(problem, feedback_builder=NoFeedback())),
-        _root(
+        diagnostics_root(_direct(problem)),
+        diagnostics_root(_direct(problem, feedback_builder=NoFeedback())),
+        diagnostics_root(
             _direct(
                 problem,
                 evaluation_planner=RepeatedEvaluation(2),
             )
         ),
-        _root(
+        diagnostics_root(
             _direct(
                 problem,
                 evaluation_planner=FidelityEvaluation(0),
             )
         ),
-        _root(_ib(problem)),
-        _root(_ps(problem)),
-        _root(_gb(problem, gen_ctrl=0, manager=None, acquisition=None)),
-        _root(_gb(problem)),
+        diagnostics_root(individual_strategy(problem)),
+        diagnostics_root(preselection_strategy(problem)),
+        diagnostics_root(
+            generation_strategy(problem, gen_ctrl=0, manager=None, acquisition=None)
+        ),
+        diagnostics_root(generation_strategy(problem)),
     )
     for root in roots:
         _, diagnostics = preparation_diagnostics(root, problem)
@@ -212,7 +217,7 @@ def test_builtin_roots_have_no_requirement_or_vocabulary_diagnostics() -> None:
 
 
 def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root_warnings = [("uninferable_attribute", "warning", "")] * 4
     termination = [("uninferable_attribute", "warning", "termination")]
     surrogate_warnings = [
@@ -251,13 +256,13 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
     wrapped_mutation = PostMutation(MutationUniform(prob=0.5, prob_var=0.4))
     wrapped_surrogate = PostFitSurrogate(RBFSurrogate(GaussianKernel()))
     cases = (
-        (_root(_direct(problem)), direct_expected),
+        (diagnostics_root(_direct(problem)), direct_expected),
         (
-            _root(_direct(problem, feedback_builder=NoFeedback())),
+            diagnostics_root(_direct(problem, feedback_builder=NoFeedback())),
             explicit_feedback_expected,
         ),
         (
-            _root(
+            diagnostics_root(
                 _direct(
                     problem,
                     evaluation_planner=RepeatedEvaluation(2),
@@ -266,7 +271,7 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
             explicit_planner_expected,
         ),
         (
-            _root(
+            diagnostics_root(
                 _direct(
                     problem,
                     evaluation_planner=FidelityEvaluation(0),
@@ -274,15 +279,19 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
             ),
             explicit_planner_expected,
         ),
-        (_root(_ib(problem)), feature_expected),
-        (_root(_ps(problem)), feature_expected),
+        (diagnostics_root(individual_strategy(problem)), feature_expected),
+        (diagnostics_root(preselection_strategy(problem)), feature_expected),
         (
-            _root(_gb(problem, gen_ctrl=0, manager=None, acquisition=None)),
+            diagnostics_root(
+                generation_strategy(problem, gen_ctrl=0, manager=None, acquisition=None)
+            ),
             direct_expected,
         ),
-        (_root(_gb(problem)), feature_expected),
+        (diagnostics_root(generation_strategy(problem)), feature_expected),
         (
-            _root(_direct(problem, feedback_builder=ComparatorWorstFallback())),
+            diagnostics_root(
+                _direct(problem, feedback_builder=ComparatorWorstFallback())
+            ),
             explicit_feedback_expected,
         ),
         (
@@ -322,12 +331,12 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
 
 
 def test_missing_surrogate_manager_is_an_error_and_valid_root_has_none() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     strategy = _RequiringStrategy()
     strategy.acquisition = MeanPrediction()
-    root = _root(strategy)
+    root = diagnostics_root(strategy)
 
-    missing = _diagnostics_for(root, problem, "missing_surrogate_manager")
+    missing = diagnostics_for_code(root, problem, "missing_surrogate_manager")
     assert len(missing) == 1
     diagnostic = missing[0]
     assert diagnostic.severity is Severity.ERROR
@@ -337,19 +346,19 @@ def test_missing_surrogate_manager_is_an_error_and_valid_root_has_none() -> None
 
     valid_strategy = _RequiringStrategy()
     valid_strategy.acquisition = MeanPrediction()
-    valid_strategy.surrogate_manager = _manager()
-    valid_root = _root(valid_strategy)
-    assert _diagnostics_for(valid_root, problem, "missing_surrogate_manager") == []
+    valid_strategy.surrogate_manager = rbf_surrogate_manager()
+    valid_root = diagnostics_root(valid_strategy)
+    assert diagnostics_for_code(valid_root, problem, "missing_surrogate_manager") == []
     assert validate_preparation(valid_root, problem) == []
 
 
 def test_missing_acquisition_is_an_error_and_valid_root_has_none() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     strategy = _RequiringStrategy()
-    strategy.surrogate_manager = _manager()
-    root = _root(strategy)
+    strategy.surrogate_manager = rbf_surrogate_manager()
+    root = diagnostics_root(strategy)
 
-    missing = _diagnostics_for(root, problem, "missing_acquisition")
+    missing = diagnostics_for_code(root, problem, "missing_acquisition")
     assert len(missing) == 1
     diagnostic = missing[0]
     assert diagnostic.severity is Severity.ERROR
@@ -358,35 +367,37 @@ def test_missing_acquisition_is_an_error_and_valid_root_has_none() -> None:
     assert validate_preparation(root, problem) == [str(diagnostic)]
 
     valid_strategy = _RequiringStrategy()
-    valid_strategy.surrogate_manager = _manager()
+    valid_strategy.surrogate_manager = rbf_surrogate_manager()
     valid_strategy.acquisition = MeanPrediction()
-    valid_root = _root(valid_strategy)
-    assert _diagnostics_for(valid_root, problem, "missing_acquisition") == []
+    valid_root = diagnostics_root(valid_strategy)
+    assert diagnostics_for_code(valid_root, problem, "missing_acquisition") == []
     assert validate_preparation(valid_root, problem) == []
 
 
 def test_required_child_errors_take_precedence_over_requirement_errors() -> None:
-    problem = _problem()
-    strategy = _ib(problem)
+    problem = optional_constraint_sphere_problem()
+    strategy = individual_strategy(problem)
     strategy.surrogate_manager = None
     strategy.acquisition = None
-    root = _root(strategy)
+    root = diagnostics_root(strategy)
 
-    assert _diagnostics_for(root, problem, "missing_surrogate_manager") == []
-    assert _diagnostics_for(root, problem, "missing_acquisition") == []
-    assert _diagnostics_for(root, problem, "unresolved_input") == []
-    required = _diagnostics_for(root, problem, "missing_required_component")
+    assert diagnostics_for_code(root, problem, "missing_surrogate_manager") == []
+    assert diagnostics_for_code(root, problem, "missing_acquisition") == []
+    assert diagnostics_for_code(root, problem, "unresolved_input") == []
+    required = diagnostics_for_code(root, problem, "missing_required_component")
     assert [item.path for item in required] == [
         Position.parse("strategy.acquisition"),
         Position.parse("strategy.surrogate_manager"),
     ]
     assert validate_preparation(root, problem) == [str(item) for item in required]
 
-    predicted = _ib(problem, feedback_builder=PredictedFeedback())
+    predicted = individual_strategy(problem, feedback_builder=PredictedFeedback())
     predicted.surrogate_manager = None
-    predicted_root = _root(predicted)
-    assert _diagnostics_for(predicted_root, problem, "unresolved_input") == []
-    required = _diagnostics_for(predicted_root, problem, "missing_required_component")
+    predicted_root = diagnostics_root(predicted)
+    assert diagnostics_for_code(predicted_root, problem, "unresolved_input") == []
+    required = diagnostics_for_code(
+        predicted_root, problem, "missing_required_component"
+    )
     assert [item.path for item in required] == [
         Position.parse("strategy.surrogate_manager")
     ]
@@ -396,16 +407,18 @@ def test_required_child_errors_take_precedence_over_requirement_errors() -> None
 
 
 def test_generation_based_requirement_follows_gen_ctrl_and_children() -> None:
-    problem = _problem()
-    bare = _root(_gb(problem, gen_ctrl=0, manager=None, acquisition=None))
-    assert _diagnostics_for(bare, problem, "missing_surrogate_manager") == []
-    assert _diagnostics_for(bare, problem, "missing_acquisition") == []
+    problem = optional_constraint_sphere_problem()
+    bare = diagnostics_root(
+        generation_strategy(problem, gen_ctrl=0, manager=None, acquisition=None)
+    )
+    assert diagnostics_for_code(bare, problem, "missing_surrogate_manager") == []
+    assert diagnostics_for_code(bare, problem, "missing_acquisition") == []
     assert validate_preparation(bare, problem) == []
 
-    without_manager = _gb(problem)
+    without_manager = generation_strategy(problem)
     without_manager.surrogate_manager = None
-    manager_root = _root(without_manager)
-    missing_manager = _diagnostics_for(
+    manager_root = diagnostics_root(without_manager)
+    missing_manager = diagnostics_for_code(
         manager_root, problem, "missing_surrogate_manager"
     )
     assert len(missing_manager) == 1
@@ -413,10 +426,10 @@ def test_generation_based_requirement_follows_gen_ctrl_and_children() -> None:
     assert missing_manager[0].path == Position.parse("strategy.surrogate_manager")
     assert validate_preparation(manager_root, problem) == [str(missing_manager[0])]
 
-    without_acquisition = _gb(problem)
+    without_acquisition = generation_strategy(problem)
     without_acquisition.acquisition = None
-    acquisition_root = _root(without_acquisition)
-    missing_acquisition = _diagnostics_for(
+    acquisition_root = diagnostics_root(without_acquisition)
+    missing_acquisition = diagnostics_for_code(
         acquisition_root, problem, "missing_acquisition"
     )
     assert len(missing_acquisition) == 1
@@ -436,10 +449,12 @@ def test_generation_based_requirement_follows_gen_ctrl_and_children() -> None:
     ids=("undeclared", "unreadable"),
 )
 def test_cannot_verify_strategy_requirement_is_a_warning(strategy: Any) -> None:
-    problem = _problem()
-    root = _root(strategy)
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(strategy)
 
-    warnings = _diagnostics_for(root, problem, "cannot_verify_component_requirement")
+    warnings = diagnostics_for_code(
+        root, problem, "cannot_verify_component_requirement"
+    )
     assert len(warnings) == 1
     diagnostic = warnings[0]
     assert diagnostic.severity is Severity.WARNING
@@ -450,32 +465,32 @@ def test_cannot_verify_strategy_requirement_is_a_warning(strategy: Any) -> None:
         assert "does not declare requires_surrogate" in diagnostic.message
     assert validate_preparation(root, problem) == []
 
-    valid_root = _root(_direct(problem))
+    valid_root = diagnostics_root(_direct(problem))
     assert (
-        _diagnostics_for(valid_root, problem, "cannot_verify_component_requirement")
+        diagnostics_for_code(valid_root, problem, "cannot_verify_component_requirement")
         == []
     )
     assert validate_preparation(valid_root, problem) == []
 
 
 def test_cannot_verify_evaluator_lifecycle_is_a_warning() -> None:
-    problem = _problem()
-    root = _root(_direct(problem))
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(_direct(problem))
 
-    warnings = _diagnostics_for(
+    warnings = diagnostics_for_code(
         root,
         problem,
         "cannot_verify_component_requirement",
-        evaluator=_IndependentEvaluator(),
+        evaluator=IndependentEvaluator(),
     )
     assert len(warnings) == 1
     diagnostic = warnings[0]
     assert diagnostic.severity is Severity.WARNING
     assert diagnostic.path == ContractPath(components=("evaluator",))
     assert "lifecycle consistency" in diagnostic.message
-    assert validate_preparation(root, problem, evaluator=_IndependentEvaluator()) == []
+    assert validate_preparation(root, problem, evaluator=IndependentEvaluator()) == []
     assert (
-        _diagnostics_for(
+        diagnostics_for_code(
             root,
             problem,
             "cannot_verify_component_requirement",
@@ -496,10 +511,10 @@ def test_cannot_verify_evaluator_lifecycle_is_a_warning() -> None:
 
 
 def test_undeclared_planner_and_feedback_requirements_are_warnings() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     planner_strategy = _direct(problem, evaluation_planner=_UndeclaredPlanner())
-    planner_root = _root(planner_strategy)
-    planner_warnings = _diagnostics_for(
+    planner_root = diagnostics_root(planner_strategy)
+    planner_warnings = diagnostics_for_code(
         planner_root, problem, "cannot_verify_component_requirement"
     )
     assert len(planner_warnings) == 1
@@ -509,8 +524,8 @@ def test_undeclared_planner_and_feedback_requirements_are_warnings() -> None:
     assert validate_preparation(planner_root, problem) == []
 
     feedback_strategy = _direct(problem, feedback_builder=_UndeclaredFeedback())
-    feedback_root = _root(feedback_strategy)
-    feedback_warnings = _diagnostics_for(
+    feedback_root = diagnostics_root(feedback_strategy)
+    feedback_warnings = diagnostics_for_code(
         feedback_root, problem, "cannot_verify_component_requirement"
     )
     assert len(feedback_warnings) == 1
@@ -520,8 +535,8 @@ def test_undeclared_planner_and_feedback_requirements_are_warnings() -> None:
     assert validate_preparation(feedback_root, problem) == []
 
     assert (
-        _diagnostics_for(
-            _root(_direct(problem)),
+        diagnostics_for_code(
+            diagnostics_root(_direct(problem)),
             problem,
             "cannot_verify_component_requirement",
         )
@@ -540,11 +555,11 @@ def test_undeclared_planner_and_feedback_requirements_are_warnings() -> None:
 def test_unresolved_input_for_planner_without_acquisition_producer(
     planner: Any,
 ) -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     strategy = _direct(problem, evaluation_planner=planner)
-    root = _root(strategy)
+    root = diagnostics_root(strategy)
 
-    unresolved = _diagnostics_for(root, problem, "unresolved_input")
+    unresolved = diagnostics_for_code(root, problem, "unresolved_input")
     assert len(unresolved) == 1
     diagnostic = unresolved[0]
     assert diagnostic.severity is Severity.ERROR
@@ -555,8 +570,8 @@ def test_unresolved_input_for_planner_without_acquisition_producer(
 
     valid_strategy = _direct(problem, evaluation_planner=planner)
     valid_strategy.acquisition = MeanPrediction()
-    valid_root = _root(valid_strategy)
-    assert _diagnostics_for(valid_root, problem, "unresolved_input") == []
+    valid_root = diagnostics_root(valid_strategy)
+    assert diagnostics_for_code(valid_root, problem, "unresolved_input") == []
     assert validate_preparation(valid_root, problem) == []
 
 
@@ -569,10 +584,12 @@ def test_unresolved_input_for_planner_without_acquisition_producer(
     ids=("repeated", "fidelity"),
 )
 def test_planners_without_score_requirement_need_no_acquisition(planner: Any) -> None:
-    problem = _problem()
-    root = _root(_direct(problem, evaluation_planner=planner))
-    assert _diagnostics_for(root, problem, "cannot_verify_component_requirement") == []
-    assert _diagnostics_for(root, problem, "unresolved_input") == []
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(_direct(problem, evaluation_planner=planner))
+    assert (
+        diagnostics_for_code(root, problem, "cannot_verify_component_requirement") == []
+    )
+    assert diagnostics_for_code(root, problem, "unresolved_input") == []
     assert validate_preparation(root, problem) == []
 
 
@@ -587,10 +604,10 @@ def test_planners_without_score_requirement_need_no_acquisition(planner: Any) ->
 def test_unresolved_input_for_feedback_without_prediction_producer(
     builder: Any,
 ) -> None:
-    problem = _problem()
-    root = _root(_direct(problem, feedback_builder=builder))
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(_direct(problem, feedback_builder=builder))
 
-    unresolved = _diagnostics_for(root, problem, "unresolved_input")
+    unresolved = diagnostics_for_code(root, problem, "unresolved_input")
     assert len(unresolved) == 1
     diagnostic = unresolved[0]
     assert diagnostic.severity is Severity.ERROR
@@ -599,8 +616,10 @@ def test_unresolved_input_for_feedback_without_prediction_producer(
     assert "no prediction-producing component" in diagnostic.message
     assert validate_preparation(root, problem) == [str(diagnostic)]
 
-    valid_root = _root(_ib(problem, feedback_builder=builder))
-    assert _diagnostics_for(valid_root, problem, "unresolved_input") == []
+    valid_root = diagnostics_root(
+        individual_strategy(problem, feedback_builder=builder)
+    )
+    assert diagnostics_for_code(valid_root, problem, "unresolved_input") == []
     assert validate_preparation(valid_root, problem) == []
 
 
@@ -625,10 +644,10 @@ def test_unresolved_input_for_feedback_without_prediction_producer(
 def test_unknown_declaration_vocabulary_is_a_warning(
     code: str, count: int, fragment: str, near_miss: str
 ) -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _with_extra(problem, _UnknownDeclarations())
 
-    warnings = _diagnostics_for(root, problem, code)
+    warnings = diagnostics_for_code(root, problem, code)
     assert len(warnings) == count
     assert {item.severity for item in warnings} == {Severity.WARNING}
     assert {item.path for item in warnings} == {Position.parse("strategy.extra")}
@@ -639,7 +658,7 @@ def test_unknown_declaration_vocabulary_is_a_warning(
     assert validate_preparation(root, problem) == []
 
     valid_root = _with_extra(problem, _KnownDeclarations())
-    assert _diagnostics_for(valid_root, problem, code) == []
+    assert diagnostics_for_code(valid_root, problem, code) == []
     assert validate_preparation(valid_root, problem) == []
 
 
@@ -653,13 +672,15 @@ def test_unknown_declaration_vocabulary_is_a_warning(
     ids=("crossover", "mutation", "surrogate"),
 )
 def test_wrapper_declarations_report_once_at_wrapper_position(wrapper: Any) -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _with_extra(problem, wrapper)
     extra = Position.parse("strategy.extra")
 
-    warnings = _diagnostics_for(root, problem, "unknown_assumption_key")
+    warnings = diagnostics_for_code(root, problem, "unknown_assumption_key")
     assert {item.path for item in warnings} == {extra}
-    capability_warnings = _diagnostics_for(root, problem, "unknown_runtime_capability")
+    capability_warnings = diagnostics_for_code(
+        root, problem, "unknown_runtime_capability"
+    )
     assert {item.path for item in capability_warnings} == {extra}
     wrapper_messages = " ".join(
         item.message for item in capability_warnings if item.path == extra
@@ -676,18 +697,18 @@ def test_wrapper_declarations_report_once_at_wrapper_position(wrapper: Any) -> N
         valid_wrapper = PostFitSurrogate(RBFSurrogate(GaussianKernel()))
     valid_strategy = _direct(problem)
     valid_strategy.extra = valid_wrapper
-    valid_root = _root(valid_strategy)
-    assert _diagnostics_for(valid_root, problem, "unknown_assumption_key") == []
-    assert _diagnostics_for(valid_root, problem, "unknown_runtime_capability") == []
+    valid_root = diagnostics_root(valid_strategy)
+    assert diagnostics_for_code(valid_root, problem, "unknown_assumption_key") == []
+    assert diagnostics_for_code(valid_root, problem, "unknown_runtime_capability") == []
     assert validate_preparation(valid_root, problem) == []
 
 
 def test_wrapped_runtime_capability_requirement_reports_once_at_wrapper() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     wrapper = PostMutation(_RequiringMutation(prob=0.5, prob_var=0.4))
     root = _with_extra(problem, wrapper)
 
-    diagnostics = _diagnostics_for(root, problem, "missing_runtime_capability")
+    diagnostics = diagnostics_for_code(root, problem, "missing_runtime_capability")
     assert len(diagnostics) == 1
     diagnostic = diagnostics[0]
     assert diagnostic.severity is Severity.ERROR
@@ -696,10 +717,10 @@ def test_wrapped_runtime_capability_requirement_reports_once_at_wrapper() -> Non
 
 
 def test_required_children_declared_on_instance_are_checked() -> None:
-    problem = _problem()
-    root = _root(_InstanceRequiredChildrenStrategy())
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(_InstanceRequiredChildrenStrategy())
 
-    missing = _diagnostics_for(root, problem, "missing_required_component")
+    missing = diagnostics_for_code(root, problem, "missing_required_component")
     assert len(missing) == 1
     assert missing[0].severity is Severity.ERROR
     assert missing[0].path == Position.parse("strategy.algorithm")
@@ -712,10 +733,12 @@ def test_required_children_declared_on_instance_are_checked() -> None:
     ids=("not-iterable", "non-string-entry"),
 )
 def test_malformed_required_children_is_a_warning(strategy: Any) -> None:
-    problem = _problem()
-    root = _root(strategy)
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(strategy)
 
-    warnings = _diagnostics_for(root, problem, "cannot_verify_component_requirement")
+    warnings = diagnostics_for_code(
+        root, problem, "cannot_verify_component_requirement"
+    )
     assert len(warnings) == 1
     diagnostic = warnings[0]
     assert diagnostic.severity is Severity.WARNING
@@ -762,10 +785,12 @@ def test_malformed_required_children_is_a_warning(strategy: Any) -> None:
     ),
 )
 def test_malformed_declarations_are_warnings(component: Component, reason: str) -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _with_extra(problem, component)
 
-    warnings = _diagnostics_for(root, problem, "cannot_verify_component_requirement")
+    warnings = diagnostics_for_code(
+        root, problem, "cannot_verify_component_requirement"
+    )
     assert len(warnings) == 1
     diagnostic = warnings[0]
     assert diagnostic.severity is Severity.WARNING
@@ -775,36 +800,36 @@ def test_malformed_declarations_are_warnings(component: Component, reason: str) 
 
 
 def test_wrong_role_strategy_slot_suppresses_missing_requirement_error() -> None:
-    problem = _problem()
-    strategy = _gb(problem)
+    problem = optional_constraint_sphere_problem()
+    strategy = generation_strategy(problem)
     strategy.surrogate_manager = MeanPrediction()
-    root = _root(strategy)
+    root = diagnostics_root(strategy)
 
-    protocols = _diagnostics_for(root, problem, "component_protocol_mismatch")
+    protocols = diagnostics_for_code(root, problem, "component_protocol_mismatch")
     assert len(protocols) == 1
-    assert _diagnostics_for(root, problem, "missing_surrogate_manager") == []
+    assert diagnostics_for_code(root, problem, "missing_surrogate_manager") == []
     assert validate_preparation(root, problem) == [str(protocols[0])]
 
 
 def test_missing_surrogate_manager_suppresses_feedback_unresolved_input() -> None:
-    problem = _problem()
-    strategy = _gb(problem, feedback_builder=PredictedFeedback())
+    problem = optional_constraint_sphere_problem()
+    strategy = generation_strategy(problem, feedback_builder=PredictedFeedback())
     strategy.surrogate_manager = None
-    root = _root(strategy)
+    root = diagnostics_root(strategy)
 
-    missing = _diagnostics_for(root, problem, "missing_surrogate_manager")
+    missing = diagnostics_for_code(root, problem, "missing_surrogate_manager")
     assert len(missing) == 1
-    assert _diagnostics_for(root, problem, "unresolved_input") == []
+    assert diagnostics_for_code(root, problem, "unresolved_input") == []
     assert validate_preparation(root, problem) == [str(missing[0])]
 
 
 def test_missing_acquisition_suppresses_planner_unresolved_input() -> None:
-    problem = _problem()
-    strategy = _gb(problem, evaluation_planner=TopKEvaluation(2))
+    problem = optional_constraint_sphere_problem()
+    strategy = generation_strategy(problem, evaluation_planner=TopKEvaluation(2))
     strategy.acquisition = None
-    root = _root(strategy)
+    root = diagnostics_root(strategy)
 
-    missing = _diagnostics_for(root, problem, "missing_acquisition")
+    missing = diagnostics_for_code(root, problem, "missing_acquisition")
     assert len(missing) == 1
-    assert _diagnostics_for(root, problem, "unresolved_input") == []
+    assert diagnostics_for_code(root, problem, "unresolved_input") == []
     assert validate_preparation(root, problem) == [str(missing[0])]

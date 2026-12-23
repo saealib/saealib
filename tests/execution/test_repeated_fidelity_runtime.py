@@ -4,34 +4,37 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from _support.collection_helpers import (
+    SAMPLE_GENOMES,
+    TRUE_SOURCE_CODE,
+    assert_same_collections,
+    collection_ids,
+    objective_source_codes,
+)
+from _support.component_fixtures import FixedRows
+from _support.driven_runtimes import direct_promotion_runtime, strategy_runtime_context
+from _support.evaluation_plans import ContractPlanner, PromotionHolder
+from _support.feedback_fixtures import RecordingFeedback
 from _support.narrowing import root_strategy
+from _support.problems import (
+    maximised_sphere_problem,
+    optional_constraint_sphere_problem,
+)
+from _support.recording_strategies import RecordingGA, recording_ga
+from _support.runtime_control import drive_limited
+from _support.scripted_evaluators import (
+    FidelityOffsetEvaluator,
+    HeldEvaluator,
+    ScriptedEvaluator,
+)
+from _support.strategy_builders import (
+    baseline_ga,
+    generation_strategy,
+    individual_strategy,
+    preselection_strategy,
+    rbf_surrogate_manager,
+)
 from _support.warnings import allows_skipped_evaluation
-from test_direct_runtime import FixedRows
-from test_driver import ScriptedEvaluator
-from test_generation_based_runtime import _gb
-from test_individual_based_runtime import (
-    _TRUE,
-    _X,
-    _drive,
-    _ga,
-    _ib,
-    _ids,
-    _manager,
-    _max_problem,
-    _problem,
-    _RecordingFeedback,
-    _runtime,
-    _same,
-    _sources,
-)
-from test_pre_selection_runtime import _ps
-from test_steady_state_runtime import (
-    _ContractPlanner,
-    _HeldEvaluator,
-    _PromotionHolder,
-    _recording_ga,
-    _RecordingGA,
-)
 
 from saealib import (
     DirectStrategy,
@@ -76,28 +79,14 @@ class _RequestOffsetEvaluator(_RequestOffsetMixin):
     """Scripted evaluator whose values depend on the physical request ID."""
 
 
-class _HeldRequestOffsetEvaluator(_RequestOffsetMixin, _HeldEvaluator):
+class _HeldRequestOffsetEvaluator(_RequestOffsetMixin, HeldEvaluator):
     """Held evaluator whose values depend on the physical request ID."""
 
 
-class _FidelityOffsetEvaluator(ScriptedEvaluator):
-    """Add ten times the request fidelity to true values."""
-
-    def _result(self, request, ids, problem):
-        result = super()._result(request, ids, problem)
-        offset = 10.0 * float(request.metadata.get("fidelity", 0) or 0)
-        return EvaluationResult(
-            result.f + offset,
-            result.g,
-            candidate_ids=result.candidate_ids,
-            cost=result.cost,
-            noise=result.noise,
-            outputs=result.outputs,
-        )
-
-
 def _candidate_batch(problem):
-    with _runtime(problem, _ps(problem), termination=max_gen(0)) as run:
+    with strategy_runtime_context(
+        problem, preselection_strategy(problem), termination=max_gen(0)
+    ) as run:
         assert run.step() is StepStatus.ADVANCED
         return run.optimization.observation.archive.extract(np.arange(5))
 
@@ -117,12 +106,12 @@ def test_repeated_component_validates_plans_and_normalizes_replicates() -> None:
     with pytest.raises(ValidationError, match="replicates must be a positive integer"):
         guarded._change_replicates(0)
     assert guarded.replicates == 2
-    candidates = _candidate_batch(_problem())
+    candidates = _candidate_batch(optional_constraint_sphere_problem())
     plan = normalized.plan(candidates, None)
     assert plan.completion_rule == "all_requests_completed"
     assert len(plan.requests) == 1
     request = plan.requests[0]
-    assert request.candidate_ids.tolist() == _ids(candidates)
+    assert request.candidate_ids.tolist() == collection_ids(candidates)
     assert (request.replicates, request.fidelity, dict(request.metadata)) == (
         3,
         None,
@@ -140,12 +129,12 @@ def test_fidelity_component_validates_and_plans_fidelity() -> None:
             FidelityEvaluation(bad)
     normalized = FidelityEvaluation(np.int64(2))
     assert normalized.fidelity == 2 and type(normalized.fidelity) is int
-    candidates = _candidate_batch(_problem())
+    candidates = _candidate_batch(optional_constraint_sphere_problem())
     plan = normalized.plan(candidates, None)
     assert plan.completion_rule == "all_requests_completed"
     assert len(plan.requests) == 1
     request = plan.requests[0]
-    assert request.candidate_ids.tolist() == _ids(candidates)
+    assert request.candidate_ids.tolist() == collection_ids(candidates)
     assert (request.replicates, request.fidelity, dict(request.metadata)) == (
         1,
         2,
@@ -156,13 +145,13 @@ def test_fidelity_component_validates_and_plans_fidelity() -> None:
 
 
 def test_promotion_component_plans_continuation_and_none_case() -> None:
-    candidates = _candidate_batch(_problem())
+    candidates = _candidate_batch(optional_constraint_sphere_problem())
     promotion = FidelityPromotion(0, 1, promotion_count=1, promotion_fraction=0.25)
     plan = promotion.plan(candidates, None)
     assert plan.completion_rule == "fidelity_promotion"
     assert len(plan.requests) == 1
     request = plan.requests[0]
-    assert request.candidate_ids.tolist() == _ids(candidates)
+    assert request.candidate_ids.tolist() == collection_ids(candidates)
     assert (request.replicates, request.fidelity) == (1, 0)
     assert dict(request.metadata) == {
         "next_fidelity": 1,
@@ -264,33 +253,39 @@ def test_planners_retain_settings_and_support_subclasses() -> None:
 
 
 def test_direct_runs_each_planner_to_termination() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     cases = (
         (RepeatedEvaluation(2), 16),
         (FidelityEvaluation(2), 12),
         (FidelityPromotion(0, 1, promotion_count=1), 14),
     )
     for planner, expected_fe in cases:
-        evaluator = _FidelityOffsetEvaluator()
+        evaluator = FidelityOffsetEvaluator()
         strategy = DirectStrategy(
             2,
-            algorithm=_ga(problem),
+            algorithm=baseline_ga(problem),
             evaluation_planner=planner,
         )
-        with _runtime(
+        with strategy_runtime_context(
             problem,
             strategy,
             evaluator,
             termination=max_gen(2),
             seed=15,
         ) as run:
-            assert _drive(run)[-1] is StepStatus.FINISHED
+            assert drive_limited(run)[-1] is StepStatus.FINISHED
             obs = run.optimization.observation
             assert run.optimization.finish_reason == "termination"
             assert (obs.gen, obs.decision_count, obs.fe) == (2, 2, expected_fe)
             assert run.ledger.charged == expected_fe
-            assert all(source == _TRUE for source in _sources(obs.archive))
-            assert all(source == _TRUE for source in _sources(obs.population))
+            assert all(
+                source == TRUE_SOURCE_CODE
+                for source in objective_source_codes(obs.archive)
+            )
+            assert all(
+                source == TRUE_SOURCE_CODE
+                for source in objective_source_codes(obs.population)
+            )
             step_requests = evaluator.submitted[1:]
             if isinstance(planner, FidelityPromotion):
                 assert len(step_requests) == 4
@@ -306,11 +301,11 @@ def test_direct_runs_each_planner_to_termination() -> None:
 
 
 def test_generation_based_repeated_plans_complete_and_accept_updates() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
     planner = RepeatedEvaluation(2)
-    strategy = _gb(problem, gen_ctrl=2, evaluation_planner=planner)
-    with _runtime(
+    strategy = generation_strategy(problem, gen_ctrl=2, evaluation_planner=planner)
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
@@ -351,25 +346,26 @@ def test_generation_based_repeated_plans_complete_and_accept_updates() -> None:
             5,
             5,
         ]
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         assert all(
-            source == _TRUE for source in _sources(run.optimization.observation.archive)
+            source == TRUE_SOURCE_CODE
+            for source in objective_source_codes(run.optimization.observation.archive)
         )
 
 
 def test_generation_based_promotion_completes_inside_step() -> None:
-    problem = _problem()
-    evaluator = _FidelityOffsetEvaluator()
+    problem = optional_constraint_sphere_problem()
+    evaluator = FidelityOffsetEvaluator()
     planner = FidelityPromotion(0, 1, promotion_count=1)
-    strategy = _gb(problem, gen_ctrl=2, evaluation_planner=planner)
-    with _runtime(
+    strategy = generation_strategy(problem, gen_ctrl=2, evaluation_planner=planner)
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
         termination=max_gen(2),
         seed=15,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         assert run.optimization.finish_reason == "termination"
         assert (obs.gen, obs.decision_count, obs.fe) == (3, 1, 14)
@@ -380,7 +376,9 @@ def test_generation_based_promotion_completes_inside_step() -> None:
             1,
         ]
         assert "promotion_of" in step_requests[1].metadata
-        assert all(source == _TRUE for source in _sources(obs.archive))
+        assert all(
+            source == TRUE_SOURCE_CODE for source in objective_source_codes(obs.archive)
+        )
         assert obs.fe == run.ledger.charged
 
 
@@ -395,13 +393,13 @@ def test_generation_based_promotion_completes_inside_step() -> None:
 def test_steady_state_refills_repeated_and_fidelity_plans(
     planner, expected_fe: int, requests_per_step: int
 ) -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
     strategy = SteadyStateStrategy(
-        algorithm=_recording_ga(problem),
+        algorithm=recording_ga(problem),
         evaluation_planner=planner,
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
@@ -409,15 +407,20 @@ def test_steady_state_refills_repeated_and_fidelity_plans(
         seed=7,
         max_pending=2,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         assert run.optimization.finish_reason == "termination"
         assert (obs.gen, run.optimization.decision_count, obs.fe) == (3, 3, expected_fe)
         assert run.ledger.charged == expected_fe
         assert len(evaluator.submitted) == 2 + 3 * requests_per_step
         assert len(obs.archive) == 11
-        assert all(source == _TRUE for source in _sources(obs.archive))
-        assert all(source == _TRUE for source in _sources(obs.population))
+        assert all(
+            source == TRUE_SOURCE_CODE for source in objective_source_codes(obs.archive)
+        )
+        assert all(
+            source == TRUE_SOURCE_CODE
+            for source in objective_source_codes(obs.population)
+        )
         if isinstance(planner, FidelityEvaluation):
             assert all(
                 request.metadata.get("fidelity") == 2
@@ -438,41 +441,44 @@ def test_steady_state_refills_repeated_and_fidelity_plans(
 def test_ib_and_ps_explicit_planners_complete_with_hooks(
     kind: str, planner, expected_fe: int
 ) -> None:
-    problem = _problem()
-    manager = _manager(recording=True)
-    evaluator = _FidelityOffsetEvaluator()
+    problem = optional_constraint_sphere_problem()
+    manager = rbf_surrogate_manager(recording=True)
+    evaluator = FidelityOffsetEvaluator()
     planner_component = planner
     if kind == "ib":
-        strategy = _ib(
+        strategy = individual_strategy(
             problem,
-            algorithm=_ga(problem),
+            algorithm=baseline_ga(problem),
             manager=manager,
             evaluation_planner=planner_component,
         )
     else:
-        strategy = _ps(
+        strategy = preselection_strategy(
             problem,
-            algorithm=_ga(problem),
+            algorithm=baseline_ga(problem),
             manager=manager,
             evaluation_planner=planner_component,
             n_candidates=5,
             n_select=5,
         )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
         termination=max_gen(2),
         seed=17,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         assert run.optimization.finish_reason == "termination"
         assert (obs.gen, obs.decision_count, obs.fe) == (2, 2, expected_fe)
         assert run.ledger.charged == expected_fe
         assert len(obs.archive) == 18
         for collection in (obs.population, obs.archive, obs.pareto_archive):
-            assert all(source == _TRUE for source in _sources(collection))
+            assert all(
+                source == TRUE_SOURCE_CODE
+                for source in objective_source_codes(collection)
+            )
         assert manager.ends == [(1, 13), (2, 18)]
         step_requests = evaluator.submitted[1:]
         if isinstance(planner, RepeatedEvaluation):
@@ -514,52 +520,24 @@ def _update_f_by_id(evaluator, request_id: int) -> dict[int, float]:
     return values
 
 
-def _direct_promotion_runtime(
-    problem,
-    evaluator,
-    *,
-    n_offspring: int = 2,
-    generations: int = 1,
-    planner=None,
-    hard_max_fe: int | None = None,
-    on_failure: str | None = None,
-):
-    planner = FidelityPromotion(0, 1, promotion_count=1) if planner is None else planner
-    strategy = DirectStrategy(
-        n_offspring,
-        algorithm=_ga(problem),
-        evaluation_planner=planner,
-    )
-    options: dict[str, object] = {
-        "initializer": FixedRows(_X.tolist()),
-        "termination": max_gen(generations),
-        "seed": 5,
-    }
-    if hard_max_fe is not None:
-        options["hard_max_fe"] = hard_max_fe
-    if on_failure is not None:
-        options["on_failure"] = on_failure
-    return _runtime(problem, strategy, evaluator, **options)
-
-
 def test_repeated_charges_and_publishes_mean_in_archive_and_tell() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = _RequestOffsetEvaluator()
-    feedback = _RecordingFeedback()
-    strategy = _ib(
+    feedback = RecordingFeedback()
+    strategy = individual_strategy(
         problem,
-        algorithm=_ga(problem),
+        algorithm=baseline_ga(problem),
         evaluation_planner=RepeatedEvaluation(2),
         feedback_builder=feedback,
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
         termination=max_gen(1),
         seed=11,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         assert (obs.gen, obs.decision_count, obs.fe) == (1, 1, 18)
         assert run.ledger.charged == 18
@@ -596,20 +574,22 @@ def test_repeated_charges_and_publishes_mean_in_archive_and_tell() -> None:
         for candidate_id, value in population_values.items():
             if candidate_id in expected:
                 assert value == pytest.approx(expected[candidate_id], rel=1e-12)
-        assert all(source == _TRUE for source in _sources(obs.archive))
+        assert all(
+            source == TRUE_SOURCE_CODE for source in objective_source_codes(obs.archive)
+        )
 
 
 def test_promotion_continuation_completes_in_step_and_combines_values() -> None:
-    problem = _problem()
-    evaluator = _FidelityOffsetEvaluator()
-    feedback = _RecordingFeedback()
-    strategy = _ib(
+    problem = optional_constraint_sphere_problem()
+    evaluator = FidelityOffsetEvaluator()
+    feedback = RecordingFeedback()
+    strategy = individual_strategy(
         problem,
-        algorithm=_ga(problem),
+        algorithm=baseline_ga(problem),
         evaluation_planner=FidelityPromotion(0, 1, promotion_count=1),
         feedback_builder=feedback,
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
@@ -656,16 +636,20 @@ def test_promotion_continuation_completes_in_step_and_combines_values() -> None:
                     10.0 if candidate_id == promoted_id else 0.0
                 )
                 assert value == pytest.approx(expected, rel=1e-12)
-        assert all(source == _TRUE for source in _sources(obs.archive))
+        assert all(
+            source == TRUE_SOURCE_CODE for source in objective_source_codes(obs.archive)
+        )
 
 
 @pytest.mark.parametrize("maximize", [False, True])
 def test_promotion_fraction_selects_ceil_rows_for_min_and_max(maximize: bool) -> None:
-    problem = _max_problem() if maximize else _problem()
+    problem = (
+        maximised_sphere_problem() if maximize else optional_constraint_sphere_problem()
+    )
     direction = float(problem.direction[0])
-    evaluator = _FidelityOffsetEvaluator()
+    evaluator = FidelityOffsetEvaluator()
     planner = FidelityPromotion(0, 1, promotion_fraction=0.5)
-    with _direct_promotion_runtime(
+    with direct_promotion_runtime(
         problem, evaluator, n_offspring=4, planner=planner
     ) as run:
         assert run.step() is StepStatus.ADVANCED
@@ -690,10 +674,10 @@ def test_promotion_fraction_selects_ceil_rows_for_min_and_max(maximize: bool) ->
 
 
 def test_promotion_high_failure_keeps_low_values() -> None:
-    problem = _problem()
-    evaluator = _FidelityOffsetEvaluator()
+    problem = optional_constraint_sphere_problem()
+    evaluator = FidelityOffsetEvaluator()
     evaluator.fail_requests = {3}
-    with _direct_promotion_runtime(problem, evaluator) as run:
+    with direct_promotion_runtime(problem, evaluator) as run:
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
         obs = run.optimization.observation
@@ -706,9 +690,9 @@ def test_promotion_high_failure_keeps_low_values() -> None:
 
 
 def test_promotion_budget_refusal_keeps_low_values() -> None:
-    problem = _problem()
-    evaluator = _FidelityOffsetEvaluator()
-    with _direct_promotion_runtime(
+    problem = optional_constraint_sphere_problem()
+    evaluator = FidelityOffsetEvaluator()
+    with direct_promotion_runtime(
         problem, evaluator, generations=3, hard_max_fe=10
     ) as run:
         assert run.step() is StepStatus.ADVANCED
@@ -727,16 +711,16 @@ def test_promotion_budget_refusal_keeps_low_values() -> None:
 
 @allows_skipped_evaluation
 def test_promotion_low_failure_leaves_no_true_rows() -> None:
-    problem = _problem()
-    evaluator = _FidelityOffsetEvaluator()
-    with _direct_promotion_runtime(problem, evaluator, on_failure="skip") as run:
+    problem = optional_constraint_sphere_problem()
+    evaluator = FidelityOffsetEvaluator()
+    with direct_promotion_runtime(problem, evaluator, on_failure="skip") as run:
         assert run.step() is StepStatus.ADVANCED
-        initial_ids = _ids(run.optimization.observation.archive)
+        initial_ids = collection_ids(run.optimization.observation.archive)
         evaluator.script[2] = [("fail", 0)]
         assert run.step() is StepStatus.ADVANCED
-        assert _ids(run.optimization.observation.archive) == initial_ids
+        assert collection_ids(run.optimization.observation.archive) == initial_ids
         assert (
-            _ids(run.optimization.observation.population)
+            collection_ids(run.optimization.observation.population)
             == initial_ids[: len(run.optimization.observation.population)]
         )
         assert len(evaluator.submitted) == 2
@@ -793,14 +777,14 @@ def test_promotion_low_failure_leaves_no_true_rows() -> None:
 def test_malformed_promotion_and_over_limit_plans_are_refused_with_no_charge(
     build, message: str
 ) -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
     strategy = DirectStrategy(
         2,
-        algorithm=_ga(problem),
-        evaluation_planner=_ContractPlanner(build),
+        algorithm=baseline_ga(problem),
+        evaluation_planner=ContractPlanner(build),
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
@@ -820,12 +804,12 @@ def test_malformed_promotion_and_over_limit_plans_are_refused_with_no_charge(
 def test_multi_request_plan_with_replicate_is_refused_by_driver_before_issuing() -> (
     None
 ):
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
     strategy = DirectStrategy(
         2,
-        algorithm=_ga(problem),
-        evaluation_planner=_ContractPlanner(
+        algorithm=baseline_ga(problem),
+        evaluation_planner=ContractPlanner(
             lambda ids: LedgerEvaluationPlan(
                 requests=(
                     PlannedEvaluation(candidate_ids=ids[:1], replicates=2),
@@ -834,7 +818,7 @@ def test_multi_request_plan_with_replicate_is_refused_by_driver_before_issuing()
             )
         ),
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
@@ -851,24 +835,26 @@ def test_multi_request_plan_with_replicate_is_refused_by_driver_before_issuing()
 
 
 def test_refill_refuses_driven_promotion_at_issue_and_public_holder() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     public_holder = SteadyStateStrategy(
-        algorithm=_recording_ga(problem),
-        evaluation_planner=_PromotionHolder(FidelityPromotion(0, 1, promotion_count=1)),
+        algorithm=recording_ga(problem),
+        evaluation_planner=PromotionHolder(FidelityPromotion(0, 1, promotion_count=1)),
     )
     with (
         pytest.raises(ConfigurationError, match="fidelity_promotion"),
-        _runtime(problem, public_holder, ScriptedEvaluator(), max_pending=2),
+        strategy_runtime_context(
+            problem, public_holder, ScriptedEvaluator(), max_pending=2
+        ),
     ):
         pass
     driven = SteadyStateStrategy(
-        algorithm=_recording_ga(problem),
+        algorithm=recording_ga(problem),
         evaluation_planner=FidelityPromotion(0, 1, promotion_count=1),
     )
     evaluator = ScriptedEvaluator()
     with (
         pytest.raises(ConfigurationError, match="fidelity_promotion"),
-        _runtime(
+        strategy_runtime_context(
             problem,
             driven,
             evaluator,
@@ -881,18 +867,18 @@ def test_refill_refuses_driven_promotion_at_issue_and_public_holder() -> None:
 
 
 def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = _HeldRequestOffsetEvaluator(delay=0)
     strategy = DirectStrategy(
         2,
-        algorithm=_ga(problem),
+        algorithm=baseline_ga(problem),
         evaluation_planner=RepeatedEvaluation(3),
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
-        initializer=FixedRows(_X.tolist()),
+        initializer=FixedRows(SAMPLE_GENOMES.tolist()),
         termination=max_gen(1),
         seed=13,
         max_pending=20,
@@ -919,7 +905,7 @@ def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
         ]
         assert update_ids == release_order
         assert len(evaluator.submitted) == submitted
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         assert len(evaluator.submitted) == submitted
         held_submissions = [r.candidate_ids.tolist() for r in evaluator.submitted]
         held_population = run.optimization.observation.population
@@ -934,19 +920,19 @@ def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
     sync_evaluator = _RequestOffsetEvaluator()
     sync_strategy = DirectStrategy(
         2,
-        algorithm=_ga(problem),
+        algorithm=baseline_ga(problem),
         evaluation_planner=RepeatedEvaluation(3),
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         sync_strategy,
         sync_evaluator,
-        initializer=FixedRows(_X.tolist()),
+        initializer=FixedRows(SAMPLE_GENOMES.tolist()),
         termination=max_gen(1),
         seed=13,
         max_pending=20,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         assert held_counts == (
             run.optimization.observation.gen,
             run.optimization.observation.fe,
@@ -956,9 +942,15 @@ def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
             request.candidate_ids.tolist() for request in sync_evaluator.submitted
         ]
         columns = ("x", "f", "g", "cv", "objective_source", "id")
-        _same(held_population, run.optimization.observation.population, columns)
-        _same(held_archive, run.optimization.observation.archive, columns)
-        _same(held_pareto, run.optimization.observation.pareto_archive, columns)
+        assert_same_collections(
+            held_population, run.optimization.observation.population, columns
+        )
+        assert_same_collections(
+            held_archive, run.optimization.observation.archive, columns
+        )
+        assert_same_collections(
+            held_pareto, run.optimization.observation.pareto_archive, columns
+        )
 
 
 @pytest.mark.parametrize(
@@ -966,18 +958,18 @@ def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
 )
 @allows_skipped_evaluation
 def test_repeated_replicate_failure_order_is_preserved(fail_last: bool) -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = _HeldRequestOffsetEvaluator(delay=0)
     strategy = DirectStrategy(
         2,
-        algorithm=_ga(problem),
+        algorithm=baseline_ga(problem),
         evaluation_planner=RepeatedEvaluation(2),
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
-        initializer=FixedRows(_X.tolist()),
+        initializer=FixedRows(SAMPLE_GENOMES.tolist()),
         termination=max_gen(1),
         seed=17,
         max_pending=20,
@@ -985,7 +977,7 @@ def test_repeated_replicate_failure_order_is_preserved(fail_last: bool) -> None:
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         submitted = len(evaluator.submitted)
-        initial_ids = _ids(run.optimization.observation.archive)
+        initial_ids = collection_ids(run.optimization.observation.archive)
         evaluator.hold_new = True
         assert run.step() is StepStatus.WAITING
         held_ids = list(evaluator.held)
@@ -1007,7 +999,7 @@ def test_repeated_replicate_failure_order_is_preserved(fail_last: bool) -> None:
         assert run.optimization.decision_count == 1
         assert run.optimization.observation.fe == 12
         if fail_last:
-            assert _ids(run.optimization.observation.archive) == initial_ids
+            assert collection_ids(run.optimization.observation.archive) == initial_ids
         else:
             assert len(run.optimization.observation.archive) > len(initial_ids)
             success_id = next(value for value in held_ids if value != fail_id)
@@ -1018,16 +1010,16 @@ def test_repeated_replicate_failure_order_is_preserved(fail_last: bool) -> None:
 
 
 def test_tell_failure_retry_does_not_charge_twice() -> None:
-    problem = _problem()
-    algorithm = _ga(problem, cls=_RecordingGA)
+    problem = optional_constraint_sphere_problem()
+    algorithm = baseline_ga(problem, cls=RecordingGA)
     algorithm.fail_tell_at = [1]
     evaluator = ScriptedEvaluator()
-    strategy = _ib(
+    strategy = individual_strategy(
         problem,
         algorithm=algorithm,
         evaluation_planner=RepeatedEvaluation(2),
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
@@ -1035,34 +1027,35 @@ def test_tell_failure_retry_does_not_charge_twice() -> None:
         seed=59,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        population = _ids(run.optimization.observation.population)
+        population = collection_ids(run.optimization.observation.population)
         archive_len = len(run.optimization.observation.archive)
         with pytest.raises(RuntimeError, match="the feedback was refused"):
             run.step()
         assert (run.ledger.charged, len(evaluator.submitted)) == (18, 3)
-        assert _ids(run.optimization.observation.population) == population
+        assert collection_ids(run.optimization.observation.population) == population
         assert len(run.optimization.observation.archive) == archive_len
         assert run.step() is StepStatus.ADVANCED
         assert (run.ledger.charged, len(evaluator.submitted)) == (18, 3)
         assert len(run.optimization.observation.archive) == archive_len + 5
         assert len(algorithm.tells) == 2
         assert all(
-            source == _TRUE for source in _sources(run.optimization.observation.archive)
+            source == TRUE_SOURCE_CODE
+            for source in objective_source_codes(run.optimization.observation.archive)
         )
 
 
 def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic() -> (
     None
 ):
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
     planner = RepeatedEvaluation(2)
     strategy = DirectStrategy(
         2,
-        algorithm=_ga(problem),
+        algorithm=baseline_ga(problem),
         evaluation_planner=planner,
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
@@ -1084,15 +1077,15 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
             len(request.candidate_ids) == 2 for request in evaluator.submitted[1:]
         )
     for bad in (0, -1, True, np.bool_(True), 1.5, "2", None):
-        problem = _problem()
+        problem = optional_constraint_sphere_problem()
         evaluator = ScriptedEvaluator()
         planner = RepeatedEvaluation(2)
         strategy = DirectStrategy(
             2,
-            algorithm=_ga(problem),
+            algorithm=baseline_ga(problem),
             evaluation_planner=planner,
         )
-        with _runtime(
+        with strategy_runtime_context(
             problem,
             strategy,
             evaluator,
@@ -1117,15 +1110,15 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
             assert run.configuration_version == version
             assert run.ledger.charged == charged == 8
             assert len(evaluator.submitted) == submitted == 1
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
     planner = RepeatedEvaluation(2)
     strategy = DirectStrategy(
         2,
-        algorithm=_ga(problem),
+        algorithm=baseline_ga(problem),
         evaluation_planner=planner,
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
@@ -1144,15 +1137,15 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
         assert planner.replicates == 2 and run.fatal is False
         assert run.ledger.charged > charged
         assert len(evaluator.submitted) > submitted
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
     planner = RepeatedEvaluation(2)
     strategy = DirectStrategy(
         2,
-        algorithm=_ga(problem),
+        algorithm=baseline_ga(problem),
         evaluation_planner=planner,
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
@@ -1174,19 +1167,19 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
 
 
 def test_waiting_step_applies_queued_replicate_update_after_open_plan() -> None:
-    problem = _problem()
-    evaluator = _HeldEvaluator()
+    problem = optional_constraint_sphere_problem()
+    evaluator = HeldEvaluator()
     planner = RepeatedEvaluation(2)
     strategy = DirectStrategy(
         2,
-        algorithm=_ga(problem),
+        algorithm=baseline_ga(problem),
         evaluation_planner=planner,
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
-        initializer=FixedRows(_X.tolist()),
+        initializer=FixedRows(SAMPLE_GENOMES.tolist()),
         termination=max_gen(4),
         seed=7,
         max_pending=20,
@@ -1214,14 +1207,14 @@ def test_waiting_step_applies_queued_replicate_update_after_open_plan() -> None:
 
 
 def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
-    strategy = _ib(
+    strategy = individual_strategy(
         problem,
-        algorithm=_ga(problem),
+        algorithm=baseline_ga(problem),
         evaluation_planner=RepeatedEvaluation(2),
     )
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
@@ -1242,9 +1235,9 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         assert strategy.evaluation_planner is replacement_planner
         assert (run.optimization.observation.gen, run.ledger.charged) == (2, 23)
         assert evaluator.submitted[-1].metadata.get("fidelity") == 2
-        replacement_ps = _ps(
+        replacement_ps = preselection_strategy(
             problem,
-            algorithm=_ga(problem),
+            algorithm=baseline_ga(problem),
             evaluation_planner=FidelityPromotion(0, 1, promotion_count=1),
             n_candidates=5,
             n_select=5,
@@ -1260,5 +1253,5 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         FidelityEvaluation(2),
         FidelityPromotion(0, 1),
     ):
-        DirectStrategy(2, algorithm=_ga(problem), evaluation_planner=planner)
-        _ib(problem, evaluation_planner=planner)
+        DirectStrategy(2, algorithm=baseline_ga(problem), evaluation_planner=planner)
+        individual_strategy(problem, evaluation_planner=planner)

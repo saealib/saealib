@@ -8,8 +8,11 @@ from typing import Any
 
 import numpy as np
 import pytest
-from test_branch_solve import Caller, _drive, _problem, _run, _template
-from test_driver import ScriptedEvaluator, Strategy
+from _support.branch_templates import Caller, branch_template, run_branch_template
+from _support.problems import branch_sphere_problem
+from _support.runtime_control import drive_to_finish
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import RandomInitializer, max_gen
 from saealib.execution._driver import _Runtime
@@ -22,7 +25,7 @@ from saealib.problem import Problem, ProblemView
 
 def test_component_and_state_share_one_read_only_problem_view() -> None:
     seen: list[Any] = []
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
@@ -36,9 +39,11 @@ def test_component_and_state_share_one_read_only_problem_view() -> None:
             )
             seen.append((direct, direct.problem.dim, direct.problem.n_obj))
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=2)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=2
+    )
     with closing(runtime):
-        statuses = _drive(runtime)
+        statuses = drive_to_finish(runtime)
         assert statuses[-1] is StepStatus.FINISHED
         observation = runtime.optimization.observation
         view, view_type, dim, n_obj, space = seen[0]
@@ -66,7 +71,7 @@ def test_component_and_state_share_one_read_only_problem_view() -> None:
 
 def test_a_component_solves_a_problem_derived_from_its_view() -> None:
     seen: list[Any] = []
-    inner = _template(2, 2)
+    inner = branch_template(2, 2)
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
@@ -76,9 +81,11 @@ def test_a_component_solves_a_problem_derived_from_its_view() -> None:
             result = strategy.solve(strategy.inner, key="region", problem=region)
             seen.append((region, result))
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     with closing(runtime):
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert len(seen) == 1
         region, result = seen[0]
         assert isinstance(region, Problem)
@@ -88,7 +95,7 @@ def test_a_component_solves_a_problem_derived_from_its_view() -> None:
         assert result.problem.dim == 2
 
 
-class _SavingStrategy(Strategy):
+class _SavingStrategy(ScriptedStrategy):
     def __init__(self) -> None:
         super().__init__(n=1)
         self.held: ProblemView | None = None
@@ -117,9 +124,11 @@ def test_a_component_holding_its_view_survives_copies_and_a_branch_template() ->
         deep = copy.deepcopy(run.strategy)
         seen.append((run.strategy.held, copied.held, deep.held))
 
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime, _, _, _ = run_branch_template(
+        action, branch_sphere_problem(2), attrs={"inner": inner}, generations=1
+    )
     with closing(runtime):
-        _drive(runtime)
+        drive_to_finish(runtime)
     assert len(seen) == 1
     held, copied_held, deep_held = seen[0]
     for value in (held, copied_held, deep_held):
@@ -128,7 +137,7 @@ def test_a_component_holding_its_view_survives_copies_and_a_branch_template() ->
         assert value is held
 
 
-class _RetryStrategy(Strategy):
+class _RetryStrategy(ScriptedStrategy):
     def __init__(self, state: dict[str, bool]) -> None:
         super().__init__(n=1)
         self.held: ProblemView | None = None
@@ -169,7 +178,7 @@ def test_a_component_holding_its_view_survives_a_retry() -> None:
 
 
 def test_a_bound_component_gets_the_objective_refusal_message() -> None:
-    class DirectEvaluating(Strategy):
+    class DirectEvaluating(ScriptedStrategy):
         def _propose(self, population, progress, limit):
             self.problem.evaluate(np.zeros(2))
             return super()._propose(population, progress, limit)

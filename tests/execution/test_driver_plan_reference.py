@@ -18,9 +18,11 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.driven_runtimes import polling_runtime
 from _support.narrowing import plan_ticket
+from _support.polling_evaluators import PollEvaluator
+from _support.strategy_nodes import RefillingStrategy
 from _support.warnings import allows_skipped_evaluation
-from test_driver_refill import Node, PollEvaluator, _make
 
 from saealib.evaluators import (
     EvaluationErrorInfo,
@@ -137,7 +139,7 @@ def _plan(shape: str, ids: np.ndarray, step: int) -> EvaluationPlan:
     return EvaluationPlan.of(ids, metadata=marker)
 
 
-class ScriptedNode(Node):
+class ScriptedNode(RefillingStrategy):
     """A node whose proposal shape comes from the script and that logs deliveries."""
 
     def __init__(self, script: Script, calls: list[int]) -> None:
@@ -812,7 +814,7 @@ def _run(script: Script, *, cap: int = 40) -> list[dict[str, Any]]:
     calls = [0]
     node = ScriptedNode(script, calls)
     evaluator = DifferentialEvaluator(script)
-    runtime = _make(
+    runtime = polling_runtime(
         node,
         evaluator,
         max_pending=script.max_pending,

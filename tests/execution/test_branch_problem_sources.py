@@ -8,9 +8,11 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
-from test_branch_solve import Caller, _drive, _problem, _run, _template
-from test_driver import Strategy
-from test_ledger import _Candidates, _owner
+from _support.branch_templates import Caller, branch_template, run_branch_template
+from _support.ledger_helpers import CandidateRows, ledger_owner
+from _support.problems import branch_sphere_problem
+from _support.runtime_control import drive_to_finish
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
     EvaluateAll,
@@ -37,7 +39,7 @@ from saealib.strategies import OptimizationStrategy
 
 
 def _problem_with_func(func: Any, **kwargs: Any) -> Problem:
-    return _problem(2, func=func, **kwargs)
+    return branch_sphere_problem(2, func=func, **kwargs)
 
 
 class _DefaultMode(enum.Enum):
@@ -78,7 +80,7 @@ def test_copy_of_unrelated_problem_with_caller_function_is_refused_before_eval()
 ):
     score = _Recorder()
     outer = _problem_with_func(score)
-    inner = _template(1, 1)
+    inner = branch_template(1, 1)
     seen: list[ConfigurationError] = []
     before: list[int] = []
 
@@ -101,7 +103,7 @@ def test_copy_of_unrelated_problem_with_caller_function_is_refused_before_eval()
             seen.append(info.value)
         before.append(score.calls)
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, outer, attrs={"inner": inner}, generations=1, seed=3
     )
     try:
@@ -139,11 +141,11 @@ class _HeldProblemStrategy(OptimizationStrategy):
 def test_copy_shares_strategy_held_problem_and_source_and_copies_other_objects() -> (
     None
 ):
-    source = _problem(2)
+    source = branch_sphere_problem(2)
     held = source.derive()
     payload = ["template"]
     template = Optimizer(
-        strategy=_HeldProblemStrategy(_template(1, 1), held, payload),
+        strategy=_HeldProblemStrategy(branch_template(1, 1), held, payload),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(1),
     )
@@ -156,15 +158,15 @@ def test_copy_shares_strategy_held_problem_and_source_and_copies_other_objects()
             seen["source"] = copied.strategy.held_problem.source
             seen["payload"] = copied.strategy.payload
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action,
-        _problem(2),
+        branch_sphere_problem(2),
         attrs={"template": template},
         generations=1,
         seed=11,
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert seen["problem"] is held
         assert seen["source"] is source
         assert seen["payload"] == payload
@@ -180,10 +182,10 @@ def test_solve_caps_problem_held_by_strategy_in_nested_branch() -> None:
         calls["n"] += 1
         return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
 
-    source = _problem(2, func=func, hard_max_fe=4)
+    source = branch_sphere_problem(2, func=func, hard_max_fe=4)
     held = source.derive()
     template = Optimizer(
-        strategy=_HeldProblemStrategy(_template(2, 4), held, []),
+        strategy=_HeldProblemStrategy(branch_template(2, 4), held, []),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(3),
     )
@@ -195,15 +197,15 @@ def test_solve_caps_problem_held_by_strategy_in_nested_branch() -> None:
                 strategy.solve(strategy.template, key=f"step-{progress.step}")
             )
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action,
-        _problem(2),
+        branch_sphere_problem(2),
         attrs={"template": template},
         generations=3,
         seed=12,
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert len(results) == 2
         assert calls["n"] == 4
     finally:
@@ -214,7 +216,7 @@ def test_copy_sharing_caller_problem_with_max_fe_is_refused_before_eval() -> Non
     score = _Recorder()
     outer = _problem_with_func(score)
     inner = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(2, 2),
         termination=max_fe(10),
     )
@@ -230,7 +232,7 @@ def test_copy_sharing_caller_problem_with_max_fe_is_refused_before_eval() -> Non
         seen.append(info.value)
         before.append(score.calls)
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, outer, attrs={"inner": inner}, generations=1, seed=4
     )
     try:
@@ -248,7 +250,7 @@ def test_local_search_guidance_works_from_a_component(mode: str) -> None:
     outer = _problem_with_func(score)
     termination = max_gen(1) if mode == "shared" else max_fe(8)
     inner = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(2, 2),
         termination=termination,
     )
@@ -260,7 +262,7 @@ def test_local_search_guidance_works_from_a_component(mode: str) -> None:
         problem = strategy.problem if mode == "shared" else strategy.problem.derive()
         results.append(strategy.solve(strategy.inner, key=mode, problem=problem))
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, outer, attrs={"inner": inner}, generations=1, seed=4
     )
     try:
@@ -285,7 +287,7 @@ def test_parent_hard_max_fe_stops_local_search_guidance(mode: str) -> None:
     outer = _problem_with_func(score, hard_max_fe=3)
     termination = max_gen(1) if mode == "shared" else max_fe(8)
     inner = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(2, 2),
         termination=termination,
     )
@@ -297,7 +299,7 @@ def test_parent_hard_max_fe_stops_local_search_guidance(mode: str) -> None:
         problem = strategy.problem if mode == "shared" else strategy.problem.derive()
         results.append(strategy.solve(strategy.inner, key=mode, problem=problem))
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, outer, attrs={"inner": inner}, generations=1, seed=4
     )
     try:
@@ -320,7 +322,7 @@ def test_inner_part_of_a_copy_is_checked_against_the_caller_problem() -> None:
     decoy = _problem_with_func(lambda x: np.array([1.0]))
     child_problem = _problem_with_func(child_func, source=decoy)
     child = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(2),
         problem=child_problem,
@@ -344,7 +346,7 @@ def test_inner_part_of_a_copy_is_checked_against_the_caller_problem() -> None:
             )
         seen.append(info.value)
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, outer, attrs={"template": template}, generations=1, seed=5
     )
     try:
@@ -388,7 +390,7 @@ class _Holder(OptimizationStrategy):
 def test_three_level_derived_problem_is_in_the_enclosing_source_chain() -> None:
     score = _Recorder()
     outer = _problem_with_func(score)
-    inner = _template(2, 1)
+    inner = branch_template(2, 1)
     results: list[Any] = []
     charged: dict[str, int] = {}
 
@@ -402,11 +404,11 @@ def test_three_level_derived_problem_is_in_the_enclosing_source_chain() -> None:
         charged["third"] = runtime.ledger.charged_for(third)
         charged["outer"] = runtime.ledger.charged_for(outer)
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, outer, attrs={"inner": inner}, generations=1, seed=6
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert results and results[0].fe > 0
         assert charged["third"] == results[0].fe
         assert charged["outer"] >= results[0].fe
@@ -420,8 +422,8 @@ def test_three_level_derived_problem_is_in_the_enclosing_source_chain() -> None:
 def test_refused_copy_leaves_its_key_and_problem_free(
     fault: str, given_first: bool
 ) -> None:
-    outer = _problem(2)
-    other = _problem(2)
+    outer = branch_sphere_problem(2)
+    other = branch_sphere_problem(2)
     box: dict[str, Any] = {}
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -464,11 +466,11 @@ def test_refused_copy_leaves_its_key_and_problem_free(
             evaluator=None if given_first else SerialEvaluator(),
         ).fe
 
-    runtime, _, _, _ = _run(
-        action, outer, attrs={"inner": _template(2, 1)}, generations=1, seed=7
+    runtime, _, _, _ = run_branch_template(
+        action, outer, attrs={"inner": branch_template(2, 1)}, generations=1, seed=7
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert box["fe"] > 0
     finally:
         runtime.close()
@@ -477,9 +479,9 @@ def test_refused_copy_leaves_its_key_and_problem_free(
 def test_nested_branch_inside_given_evaluator_without_evaluator_names_evaluator() -> (
     None
 ):
-    outer = _problem(2)
+    outer = branch_sphere_problem(2)
     acquisition = _problem_with_func(lambda x: np.array([0.0]))
-    leaf = _template(1, 1)
+    leaf = branch_template(1, 1)
     errors: list[ConfigurationError] = []
 
     class Mid(OptimizationStrategy):
@@ -526,7 +528,7 @@ def test_nested_branch_inside_given_evaluator_without_evaluator_names_evaluator(
             evaluator=SerialEvaluator(),
         )
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, outer, attrs={"middle": middle}, generations=1, seed=8
     )
     try:
@@ -551,18 +553,18 @@ def test_copy_inside_a_copy_is_checked_against_every_problem_around_it() -> None
             return Proposal(candidates=population.empty_like())
 
     mid = Mid(lambda strategy, progress: None)
-    mid.inner = _template(1, 1)
+    mid.inner = branch_template(1, 1)
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
             strategy.solve(
                 strategy.middle,
                 key="mid",
-                problem=_problem(2),
+                problem=branch_sphere_problem(2),
                 evaluator=SerialEvaluator(),
             )
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action,
         outer,
         attrs={
@@ -587,8 +589,8 @@ def test_copy_inside_a_copy_is_checked_against_every_problem_around_it() -> None
 
 
 def test_copy_population_accepts_standard_float_dtypes() -> None:
-    problem = _problem(2)
-    inner = _template(1, 1)
+    problem = branch_sphere_problem(2)
+    inner = branch_template(1, 1)
     seen: list[int] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -620,11 +622,11 @@ def test_copy_population_accepts_standard_float_dtypes() -> None:
         )
         seen.append(result.fe)
 
-    runtime, _, _, _ = _run(
+    runtime, _, _, _ = run_branch_template(
         action, problem, attrs={"inner": inner}, generations=1, seed=9
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         assert seen and seen[0] > 0
     finally:
         runtime.close()
@@ -634,7 +636,7 @@ def test_three_level_derive_branch_retry_reuses_records_and_values() -> None:
     def run(fail: bool) -> tuple[Any, int, list[str]]:
         score = _Recorder()
         outer = _problem_with_func(score)
-        inner = _template(2, 1)
+        inner = branch_template(2, 1)
         state = {"fail": fail}
         seen: list[Any] = []
 
@@ -658,7 +660,7 @@ def test_three_level_derive_branch_retry_reuses_records_and_values() -> None:
                 state["fail"] = False
                 raise RuntimeError("retry after deep branch")
 
-        runtime, _, _, _ = _run(
+        runtime, _, _, _ = run_branch_template(
             action, outer, attrs={"inner": inner}, generations=1, seed=10
         )
         failures: list[str] = []
@@ -790,7 +792,7 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
             ) -> Proposal:
                 if progress.step == 1:
                     if mode == "given":
-                        problem = _problem(2)
+                        problem = branch_sphere_problem(2)
                         self.result = self.solve(
                             self.mid,
                             key="mid",
@@ -870,7 +872,7 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
 
 
 def test_publish_keeps_problem_records_referenced_by_requests_and_holds() -> None:
-    root = _problem(2)
+    root = branch_sphere_problem(2)
     p1 = root.derive()
     p2 = p1.derive()
     p3 = p2.derive()
@@ -919,8 +921,8 @@ def test_publish_keeps_problem_records_referenced_by_requests_and_holds() -> Non
 
     ledger.issue(
         EvaluationPlan.of(np.array([1], dtype=np.int64)),
-        _Candidates([1]),
-        owner=_owner(),
+        CandidateRows([1]),
+        owner=ledger_owner(),
         step=1,
         problem=p3b,
     )
@@ -1030,7 +1032,7 @@ def test_branch_copy_keeps_an_enum_or_reduce_default(
 ) -> None:
     holder = holder_type()
     template = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(1),
     )
@@ -1042,11 +1044,15 @@ def test_branch_copy_keeps_an_enum_or_reduce_default(
             copied = strategy.branch(strategy.template, key="marker")
             seen["holder"] = getattr(copied, "holder")
 
-    runtime, _, _, _ = _run(
-        action, _problem(2), attrs={"template": template}, generations=1, seed=13
+    runtime, _, _, _ = run_branch_template(
+        action,
+        branch_sphere_problem(2),
+        attrs={"template": template},
+        generations=1,
+        seed=13,
     )
     try:
-        _drive(runtime)
+        drive_to_finish(runtime)
         copied_holder = seen["holder"]
         assert copied_holder is not holder
         assert copied_holder.marker is default

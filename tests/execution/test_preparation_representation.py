@@ -7,13 +7,13 @@ from typing import Any, cast
 import numpy as np
 import pytest
 from _support.narrowing import require
-from test_individual_based_runtime import (
-    _permutation_problem,
-    _problem,
-    _sequence_problem,
+from _support.problems import (
+    linear_permutation_problem,
+    optional_constraint_sphere_problem,
+    short_sequence_problem,
 )
-from test_preparation_component_checks import _diagnostics_for
-from test_preparation_side_effects import _tree_state
+from _support.state_checks import tree_state
+from _support.strategy_builders import diagnostics_for_code
 
 from saealib import MutationUniform, SequenceMutation, SwapMutation
 from saealib.acquisition import MeanPrediction
@@ -123,13 +123,13 @@ def _malformed_mutation() -> MutationUniform:
 
 def _representation_diagnostics(root: Optimizer, problem: Problem) -> list[Any]:
     return [
-        *_diagnostics_for(root, problem, "incompatible_representation"),
-        *_diagnostics_for(root, problem, "cannot_verify_component_requirement"),
+        *diagnostics_for_code(root, problem, "incompatible_representation"),
+        *diagnostics_for_code(root, problem, "cannot_verify_component_requirement"),
     ]
 
 
 def test_kind_mismatch_is_error_and_matching_component_has_none() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _extra_root(SwapMutation())
 
     diagnostics = _representation_diagnostics(root, problem)
@@ -148,14 +148,14 @@ def test_kind_mismatch_is_error_and_matching_component_has_none() -> None:
     assert "required kind='permutation'" in diagnostic.message
     assert validate_preparation(root, problem) == [str(diagnostic)]
 
-    valid_problem = _problem()
+    valid_problem = optional_constraint_sphere_problem()
     valid_root = _extra_root(MutationUniform())
     assert _representation_diagnostics(valid_root, valid_problem) == []
     assert validate_preparation(valid_root, valid_problem) == []
 
 
 def test_parameter_mismatch_is_error_and_matching_lengths_have_none() -> None:
-    problem = _sequence_problem()
+    problem = short_sequence_problem()
     root = _extra_root(SequenceMutation(min_length=3, max_length=4))
 
     diagnostics = _representation_diagnostics(root, problem)
@@ -172,7 +172,7 @@ def test_parameter_mismatch_is_error_and_matching_lengths_have_none() -> None:
     assert "required=3" in diagnostic.message
     assert validate_preparation(root, problem) == [str(diagnostic)]
 
-    valid_problem = _sequence_problem()
+    valid_problem = short_sequence_problem()
     valid_root = _extra_root(SequenceMutation(min_length=2, max_length=4))
     assert _representation_diagnostics(valid_root, valid_problem) == []
     assert validate_preparation(valid_root, valid_problem) == []
@@ -221,7 +221,7 @@ def test_unknown_representation_parameter_is_error() -> None:
 
 
 def test_unreadable_requirement_is_cannot_verify_warning() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _extra_root(_malformed_mutation())
 
     diagnostics = _representation_diagnostics(root, problem)
@@ -235,14 +235,14 @@ def test_unreadable_requirement_is_cannot_verify_warning() -> None:
     assert "cannot be read: ValidationError:" in diagnostic.message
     assert validate_preparation(root, problem) == []
 
-    valid_problem = _problem()
+    valid_problem = optional_constraint_sphere_problem()
     valid_root = _extra_root(MutationUniform())
     assert _representation_diagnostics(valid_root, valid_problem) == []
     assert validate_preparation(valid_root, valid_problem) == []
 
 
 def test_undeclared_requirement_is_ignored() -> None:
-    problem = _permutation_problem()
+    problem = linear_permutation_problem()
     root = _extra_root(MeanPrediction())
 
     assert _representation_diagnostics(root, problem) == []
@@ -292,29 +292,31 @@ def test_missing_or_non_spec_space_representation_is_cannot_verify_warning(
 
 
 def test_representation_requirement_is_read_once_on_mismatch() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     component = _CountingRequirement(RepresentationSpec(kind="permutation"))
     root = _extra_root(component)
 
-    diagnostics = _diagnostics_for(root, problem, "incompatible_representation")
+    diagnostics = diagnostics_for_code(root, problem, "incompatible_representation")
 
     assert len(diagnostics) == 1
     assert component.reads == 1
 
 
 def test_representation_requirement_is_read_once_on_error() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     component = _RaisingRequirement()
     root = _extra_root(component)
 
-    diagnostics = _diagnostics_for(root, problem, "cannot_verify_component_requirement")
+    diagnostics = diagnostics_for_code(
+        root, problem, "cannot_verify_component_requirement"
+    )
 
     assert len(diagnostics) == 1
     assert component.reads == 1
 
 
 def test_wrapped_representation_mismatch_reports_once_at_wrapper() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _extra_root(PostMutation(SwapMutation()))
 
     diagnostics = _representation_diagnostics(root, problem)
@@ -366,11 +368,11 @@ def test_missing_or_unreadable_problem_space_is_ignored_without_requirement(
 
 
 def test_representation_check_does_not_change_tree_or_bindings() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _extra_root(SwapMutation())
     before_tree = build_tree(root)
     before_fingerprint = capture_configuration(before_tree).fingerprint()
-    before_state = _tree_state(before_tree)
+    before_state = tree_state(before_tree)
     assert all(_binding_of(component) is None for component in before_tree.values())
 
     diagnostics = _representation_diagnostics(root, problem)
@@ -378,5 +380,5 @@ def test_representation_check_does_not_change_tree_or_bindings() -> None:
     assert [item.code for item in diagnostics] == ["incompatible_representation"]
     after_tree = build_tree(root)
     assert capture_configuration(after_tree).fingerprint() == before_fingerprint
-    assert _tree_state(after_tree) == before_state
+    assert tree_state(after_tree) == before_state
     assert all(_binding_of(component) is None for component in after_tree.values())

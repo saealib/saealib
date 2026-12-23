@@ -6,15 +6,21 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.component_fixtures import (
+    ChildContainerComponent,
+    DerivedParameterComponent,
+    NamedChildComponent,
+    ScoreColumns,
+    SeededComponent,
+)
+from _support.driven_runtimes import commit_runtime
 from _support.narrowing import root_strategy
-from test_commit import Node, Tuned, _make
-from test_commit_structure import Box, Leaf, Seed
-from test_driver import ScoreColumns
+from _support.runtime_control import settle_runtime as _settled
+from _support.strategy_nodes import ScaledStrategy
 
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.component.position import Position
 from saealib.exceptions import ReplacementRejectedError, ValidationError
-from saealib.execution._driver import _Runtime
 from saealib.execution._random_streams import (
     _derive_stream,
     _normalize_seed,
@@ -70,21 +76,14 @@ class Names(Transition):
         yield from ()
 
 
-def _settled(runtime: _Runtime) -> StepStatus:
-    """Drive the run until it publishes the next step."""
-    for _ in range(20):
-        status = runtime.step()
-        if status is not StepStatus.WAITING:
-            return status
-    raise AssertionError("the trial stayed open")
-
-
 def test_a_transition_runs_once_after_the_values_and_sees_the_new_tree() -> None:
-    runtime = _make(first=Box(first=Tuned()))
-    box = root_strategy(runtime, Node).first
+    runtime = commit_runtime(
+        first=ChildContainerComponent(first=DerivedParameterComponent())
+    )
+    box = root_strategy(runtime, ScaledStrategy).first
     published = runtime.optimization.observation
     transition = Recorder()
-    replacement = Leaf("new")
+    replacement = NamedChildComponent("new")
     scale = box.first
     original = box.second
     try:
@@ -109,7 +108,7 @@ def test_a_transition_runs_once_after_the_values_and_sees_the_new_tree() -> None
 
 
 def test_a_transition_stages_a_column_into_the_three_collections() -> None:
-    runtime = _make(first=Box())
+    runtime = commit_runtime(first=ChildContainerComponent())
     transition = Recorder(
         columns=("population", "archive", "pareto_archive"),
         add=(PopulationAttribute("transition_score", np.float64, (), 0.0),),
@@ -117,7 +116,9 @@ def test_a_transition_stages_a_column_into_the_three_collections() -> None:
     try:
         runtime.step()
         runtime.request(
-            ReplaceComponent("strategy.first.second", Leaf("new"), transition)
+            ReplaceComponent(
+                "strategy.first.second", NamedChildComponent("new"), transition
+            )
         )
         assert _settled(runtime) is StepStatus.ADVANCED
         for collection in (
@@ -138,12 +139,14 @@ def test_a_transition_on_a_controller_command_runs() -> None:
         def decide(self, observation: Any) -> list[Any]:
             return [
                 ReplaceComponent(
-                    "strategy.first.second", Leaf("new"), transition=transition
+                    "strategy.first.second",
+                    NamedChildComponent("new"),
+                    transition=transition,
                 )
             ]
 
-    runtime = _make(first=Box())
-    box = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=ChildContainerComponent())
+    box = root_strategy(runtime, ScaledStrategy).first
     runtime.add_controller(Controller())
     try:
         runtime.step()
@@ -157,24 +160,28 @@ def test_a_transition_on_a_controller_command_runs() -> None:
 def test_a_same_key_later_record_without_a_transition_replaces_the_earlier_one() -> (
     None
 ):
-    runtime = _make(first=Box())
+    runtime = commit_runtime(first=ChildContainerComponent())
     transition = Recorder()
     try:
         runtime.step()
         runtime.request(
-            ReplaceComponent("strategy.first.second", Leaf("first"), transition)
+            ReplaceComponent(
+                "strategy.first.second", NamedChildComponent("first"), transition
+            )
         )
-        runtime.request(ReplaceComponent("strategy.first.second", Leaf("second")))
+        runtime.request(
+            ReplaceComponent("strategy.first.second", NamedChildComponent("second"))
+        )
         assert runtime.step() is StepStatus.ADVANCED
         assert transition.contexts == []
-        assert root_strategy(runtime, Node).first.second.name == "second"
+        assert root_strategy(runtime, ScaledStrategy).first.second.name == "second"
     finally:
         runtime.close()
 
 
 def test_a_record_skipped_as_a_no_op_does_not_run_its_transition() -> None:
-    runtime = _make(first=Box())
-    box = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=ChildContainerComponent())
+    box = root_strategy(runtime, ScaledStrategy).first
     transition = Recorder()
     try:
         runtime.step()
@@ -194,13 +201,13 @@ def test_a_transition_wrapped_from_a_function_runs_its_requests() -> None:
         outcome = yield EvaluateRequest(np.empty(0, dtype=np.int64))
         outcomes.append(outcome)
 
-    runtime = _make(first=Box())
+    runtime = commit_runtime(first=ChildContainerComponent())
     try:
         runtime.step()
         runtime.request(
             ReplaceComponent(
                 "strategy.first.second",
-                Leaf("new"),
+                NamedChildComponent("new"),
                 Transition.from_function(body),
             )
         )
@@ -213,12 +220,14 @@ def test_a_transition_wrapped_from_a_function_runs_its_requests() -> None:
 
 def test_a_chain_runs_its_parts_in_order() -> None:
     log: list[str] = []
-    runtime = _make(first=Box())
+    runtime = commit_runtime(first=ChildContainerComponent())
     transition = Chain(Names(log, "first"), Names(log, "second"))
     try:
         runtime.step()
         runtime.request(
-            ReplaceComponent("strategy.first.second", Leaf("new"), transition)
+            ReplaceComponent(
+                "strategy.first.second", NamedChildComponent("new"), transition
+            )
         )
         assert runtime.step() is StepStatus.ADVANCED
         assert log == ["first", "second"]
@@ -252,11 +261,13 @@ class Held(Transition):
 
 def test_interrupting_a_chain_closes_the_inner_generator_it_holds() -> None:
     held = Held()
-    runtime = _make(first=Box())
+    runtime = commit_runtime(first=ChildContainerComponent())
     try:
         runtime.step()
         runtime.request(
-            ReplaceComponent("strategy.first.second", Leaf("new"), Chain(held))
+            ReplaceComponent(
+                "strategy.first.second", NamedChildComponent("new"), Chain(held)
+            )
         )
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
@@ -276,10 +287,14 @@ def test_an_empty_request_receives_an_empty_outcome() -> None:
             outcome = yield EvaluateRequest(np.empty(0, np.int64))
             outcomes.append(outcome)
 
-    runtime = _make(first=Box())
+    runtime = commit_runtime(first=ChildContainerComponent())
     try:
         runtime.step()
-        runtime.request(ReplaceComponent("strategy.first.second", Leaf("new"), Empty()))
+        runtime.request(
+            ReplaceComponent(
+                "strategy.first.second", NamedChildComponent("new"), Empty()
+            )
+        )
         assert runtime.step() is StepStatus.ADVANCED
         assert len(outcomes) == 1
         assert outcomes[0].candidate_ids.tolist() == []
@@ -293,12 +308,14 @@ def test_a_yielded_value_that_is_not_an_evaluation_request_is_rejected() -> None
         def apply(self, tctx: TransitionContext) -> Any:
             yield 3
 
-    runtime = _make(first=Box())
+    runtime = commit_runtime(first=ChildContainerComponent())
     version = runtime.configuration_version
     try:
         runtime.step()
         published = runtime.optimization.published
-        runtime.request(ReplaceComponent("strategy.first.second", Leaf("new"), Bad()))
+        runtime.request(
+            ReplaceComponent("strategy.first.second", NamedChildComponent("new"), Bad())
+        )
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is False
@@ -313,12 +330,16 @@ def test_a_transition_that_raises_before_any_request_stops_the_run() -> None:
         def apply(self, tctx: TransitionContext) -> Any:
             raise RuntimeError("the transition refused")
 
-    runtime = _make(first=Box())
+    runtime = commit_runtime(first=ChildContainerComponent())
     version = runtime.configuration_version
     try:
         runtime.step()
         published = runtime.optimization.published
-        runtime.request(ReplaceComponent("strategy.first.second", Leaf("new"), Boom()))
+        runtime.request(
+            ReplaceComponent(
+                "strategy.first.second", NamedChildComponent("new"), Boom()
+            )
+        )
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         error = raised.value
@@ -343,10 +364,14 @@ def test_a_transition_that_ends_normally_runs_its_cleanup_once() -> None:
             finally:
                 closed.append("done")
 
-    runtime = _make(first=Box())
+    runtime = commit_runtime(first=ChildContainerComponent())
     try:
         runtime.step()
-        runtime.request(ReplaceComponent("strategy.first.second", Leaf("new"), Fine()))
+        runtime.request(
+            ReplaceComponent(
+                "strategy.first.second", NamedChildComponent("new"), Fine()
+            )
+        )
         assert runtime.step() is StepStatus.ADVANCED
         assert closed == ["done"]
     finally:
@@ -354,13 +379,17 @@ def test_a_transition_that_ends_normally_runs_its_cleanup_once() -> None:
 
 
 def test_outgoing_is_missing_for_a_child_an_earlier_record_opened() -> None:
-    runtime = _make(first=Box())
+    runtime = commit_runtime(first=ChildContainerComponent())
     transition = Recorder()
     try:
         runtime.step()
-        runtime.request(ReplaceComponent("strategy.first.first", Box()))
         runtime.request(
-            ReplaceComponent("strategy.first.first.first", Leaf("deep"), transition)
+            ReplaceComponent("strategy.first.first", ChildContainerComponent())
+        )
+        runtime.request(
+            ReplaceComponent(
+                "strategy.first.first.first", NamedChildComponent("deep"), transition
+            )
         )
         assert runtime.step() is StepStatus.ADVANCED
         assert transition.contexts[0].outgoing is MISSING
@@ -369,16 +398,20 @@ def test_outgoing_is_missing_for_a_child_an_earlier_record_opened() -> None:
 
 
 def test_outgoing_is_missing_for_a_grown_tuple_element() -> None:
-    runtime = _make(first=Box())
-    box = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=ChildContainerComponent())
+    box = root_strategy(runtime, ScaledStrategy).first
     transition = Recorder()
     try:
         runtime.step()
         runtime.request(
-            ReplaceComponent("strategy.first.parts", (*box.parts, Leaf("t")))
+            ReplaceComponent(
+                "strategy.first.parts", (*box.parts, NamedChildComponent("t"))
+            )
         )
         runtime.request(
-            ReplaceComponent("strategy.first.parts[2]", Leaf("new"), transition)
+            ReplaceComponent(
+                "strategy.first.parts[2]", NamedChildComponent("new"), transition
+            )
         )
         assert runtime.step() is StepStatus.ADVANCED
         assert transition.contexts[0].outgoing is MISSING
@@ -388,16 +421,20 @@ def test_outgoing_is_missing_for_a_grown_tuple_element() -> None:
 
 
 def test_outgoing_is_missing_for_a_new_dict_key() -> None:
-    runtime = _make(first=Box())
-    box = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=ChildContainerComponent())
+    box = root_strategy(runtime, ScaledStrategy).first
     transition = Recorder()
     try:
         runtime.step()
         mapping = dict(box.mapping)
-        mapping["fresh"] = Leaf("fresh")
+        mapping["fresh"] = NamedChildComponent("fresh")
         runtime.request(ReplaceComponent("strategy.first.mapping", mapping))
         runtime.request(
-            ReplaceComponent('strategy.first.mapping["fresh"]', Leaf("new"), transition)
+            ReplaceComponent(
+                'strategy.first.mapping["fresh"]',
+                NamedChildComponent("new"),
+                transition,
+            )
         )
         assert runtime.step() is StepStatus.ADVANCED
         assert transition.contexts[0].outgoing is MISSING
@@ -407,12 +444,16 @@ def test_outgoing_is_missing_for_a_new_dict_key() -> None:
 
 
 def test_outgoing_is_none_for_an_existing_none_element() -> None:
-    runtime = _make(first=Box(parts=[Leaf("kept"), None]))
+    runtime = commit_runtime(
+        first=ChildContainerComponent(parts=[NamedChildComponent("kept"), None])
+    )
     transition = Recorder()
     try:
         runtime.step()
         runtime.request(
-            ReplaceComponent("strategy.first.parts[1]", Leaf("new"), transition)
+            ReplaceComponent(
+                "strategy.first.parts[1]", NamedChildComponent("new"), transition
+            )
         )
         assert runtime.step() is StepStatus.ADVANCED
         assert transition.contexts[0].outgoing is None
@@ -421,35 +462,41 @@ def test_outgoing_is_none_for_an_existing_none_element() -> None:
 
 
 def test_outgoing_is_captured_before_a_parent_replacement() -> None:
-    original = Leaf("O")
-    runtime = _make(first=Box(first=original))
+    original = NamedChildComponent("O")
+    runtime = commit_runtime(first=ChildContainerComponent(first=original))
     published_child = original
-    incoming_child = Leaf("C")
-    incoming_parent = Box(first=incoming_child)
+    incoming_child = NamedChildComponent("C")
+    incoming_parent = ChildContainerComponent(first=incoming_child)
     transition = Recorder()
     seen: list[Any] = []
     runtime.callbacks.register(ConfigurationCommittedEvent, seen.append)
     try:
         runtime.step()
         runtime.request(ReplaceComponent("strategy.first", incoming_parent))
-        runtime.request(ReplaceComponent("strategy.first.first", Leaf("D"), transition))
+        runtime.request(
+            ReplaceComponent(
+                "strategy.first.first", NamedChildComponent("D"), transition
+            )
+        )
         assert runtime.step() is StepStatus.ADVANCED
         assert transition.contexts[0].outgoing is published_child
         changes = {str(change.position): change for change in seen[-1].changes}
         child_change = changes["strategy.first.first"]
         assert child_change.previous is incoming_child
-        assert root_strategy(runtime, Node).first.first.name == "D"
+        assert root_strategy(runtime, ScaledStrategy).first.first.name == "D"
     finally:
         runtime.close()
 
 
 def test_the_context_generator_is_the_one_bound_at_publication() -> None:
-    runtime = _make(first=Box())
+    runtime = commit_runtime(first=ChildContainerComponent())
     transition = Recorder()
     position = Position.parse("strategy.first.second")
     try:
         runtime.step()
-        runtime.request(ReplaceComponent(position, Leaf("new"), transition))
+        runtime.request(
+            ReplaceComponent(position, NamedChildComponent("new"), transition)
+        )
         assert runtime.step() is StepStatus.ADVANCED
         generator = transition.contexts[0].rng
         assert generator is not None
@@ -468,11 +515,11 @@ def test_a_draw_of_the_context_generator_advances_the_bound_one() -> None:
             states.append(dict(tctx.rng.bit_generator.state))
             yield from ()
 
-    runtime = _make(first=Box())
+    runtime = commit_runtime(first=ChildContainerComponent())
     position = Position.parse("strategy.first.second")
     try:
         runtime.step()
-        runtime.request(ReplaceComponent(position, Leaf("new"), Draws()))
+        runtime.request(ReplaceComponent(position, NamedChildComponent("new"), Draws()))
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.streams.stream(position).bit_generator.state == states[0]
     finally:
@@ -480,7 +527,7 @@ def test_a_draw_of_the_context_generator_advances_the_bound_one() -> None:
 
 
 def test_the_context_generator_is_none_for_a_non_component_value() -> None:
-    runtime = _make(first=Box())
+    runtime = commit_runtime(first=ChildContainerComponent())
     transition = Recorder()
     try:
         runtime.step()
@@ -492,12 +539,14 @@ def test_the_context_generator_is_none_for_a_non_component_value() -> None:
 
 
 def test_the_entering_generators_match_the_derived_numbers() -> None:
-    runtime = _make(first=Box(first=Seed(7)))
+    runtime = commit_runtime(first=ChildContainerComponent(first=SeededComponent(7)))
     try:
         runtime.step()
         before = dict(runtime.tree)
         numbers = dict(runtime.streams._numbers)
-        replacement = Box(first=Seed(), second=Seed(4))
+        replacement = ChildContainerComponent(
+            first=SeededComponent(), second=SeededComponent(4)
+        )
         runtime.request(ReplaceComponent("strategy.first", replacement))
         assert runtime.step() is StepStatus.ADVANCED
         entering = [
@@ -527,14 +576,18 @@ def test_the_entering_generators_match_the_derived_numbers() -> None:
 
 
 def test_a_staged_drop_of_a_declared_column_is_rejected_at_the_record() -> None:
-    runtime = _make(first=Box(second=ScoreColumns()), on_rejection="stop")
+    runtime = commit_runtime(
+        first=ChildContainerComponent(second=ScoreColumns()), on_rejection="stop"
+    )
     transition = Recorder(columns=("population",), drop=("score",))
     version = runtime.configuration_version
     try:
         runtime.step()
         assert "score" in runtime.optimization.published.population.schema
         runtime.request(
-            ReplaceComponent("strategy.first.first", Leaf("new"), transition)
+            ReplaceComponent(
+                "strategy.first.first", NamedChildComponent("new"), transition
+            )
         )
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
@@ -549,12 +602,14 @@ def test_a_staged_drop_of_a_declared_column_is_rejected_at_the_record() -> None:
 
 
 def test_a_staged_drop_of_the_last_declarer_column_removes_it() -> None:
-    runtime = _make(first=Box(second=ScoreColumns()))
+    runtime = commit_runtime(first=ChildContainerComponent(second=ScoreColumns()))
     transition = Recorder(columns=("population",), drop=("score",))
     try:
         runtime.step()
         runtime.request(
-            ReplaceComponent("strategy.first.second", Leaf("plain"), transition)
+            ReplaceComponent(
+                "strategy.first.second", NamedChildComponent("plain"), transition
+            )
         )
         assert runtime.step() is StepStatus.ADVANCED
         assert "score" not in runtime.optimization.published.population.schema
@@ -565,12 +620,14 @@ def test_a_staged_drop_of_the_last_declarer_column_removes_it() -> None:
 
 def test_a_staged_add_keeps_the_column_of_a_leaving_declarer() -> None:
     spec = PopulationAttribute("score", np.float64, (), np.nan)
-    runtime = _make(first=Box(second=ScoreColumns()))
+    runtime = commit_runtime(first=ChildContainerComponent(second=ScoreColumns()))
     transition = Recorder(columns=("population",), add=(spec,))
     try:
         runtime.step()
         runtime.request(
-            ReplaceComponent("strategy.first.second", Leaf("plain"), transition)
+            ReplaceComponent(
+                "strategy.first.second", NamedChildComponent("plain"), transition
+            )
         )
         assert runtime.step() is StepStatus.ADVANCED
         assert "score" in runtime.optimization.published.population.schema
@@ -580,13 +637,19 @@ def test_a_staged_add_keeps_the_column_of_a_leaving_declarer() -> None:
 
 def test_an_add_in_one_record_and_a_drop_in_another_share_the_operation_list() -> None:
     spec = PopulationAttribute("extra", np.float64, (), 1.0)
-    runtime = _make(first=Box())
+    runtime = commit_runtime(first=ChildContainerComponent())
     adding = Recorder(columns=("population",), add=(spec,))
     dropping = Recorder(columns=("population",), drop=("extra",))
     try:
         runtime.step()
-        runtime.request(ReplaceComponent("strategy.first.first", Leaf("a"), adding))
-        runtime.request(ReplaceComponent("strategy.first.second", Leaf("b"), dropping))
+        runtime.request(
+            ReplaceComponent("strategy.first.first", NamedChildComponent("a"), adding)
+        )
+        runtime.request(
+            ReplaceComponent(
+                "strategy.first.second", NamedChildComponent("b"), dropping
+            )
+        )
         assert runtime.step() is StepStatus.ADVANCED
         assert "extra" not in runtime.optimization.published.population.schema
     finally:
@@ -594,7 +657,7 @@ def test_an_add_in_one_record_and_a_drop_in_another_share_the_operation_list() -
 
 
 def test_an_incompatible_double_add_is_rejected_at_the_second_record() -> None:
-    runtime = _make(first=Box(), on_rejection="stop")
+    runtime = commit_runtime(first=ChildContainerComponent(), on_rejection="stop")
     first = Recorder(
         columns=("population",),
         add=(PopulationAttribute("extra", np.float64, (), 1.0),),
@@ -605,8 +668,12 @@ def test_an_incompatible_double_add_is_rejected_at_the_second_record() -> None:
     )
     try:
         runtime.step()
-        runtime.request(ReplaceComponent("strategy.first.first", Leaf("a"), first))
-        runtime.request(ReplaceComponent("strategy.first.second", Leaf("b"), second))
+        runtime.request(
+            ReplaceComponent("strategy.first.first", NamedChildComponent("a"), first)
+        )
+        runtime.request(
+            ReplaceComponent("strategy.first.second", NamedChildComponent("b"), second)
+        )
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is False
@@ -619,12 +686,14 @@ def test_an_incompatible_double_add_is_rejected_at_the_second_record() -> None:
 
 
 def test_a_staged_drop_of_an_unknown_column_is_rejected() -> None:
-    runtime = _make(first=Box(), on_rejection="stop")
+    runtime = commit_runtime(first=ChildContainerComponent(), on_rejection="stop")
     transition = Recorder(columns=("population",), drop=("absent",))
     try:
         runtime.step()
         runtime.request(
-            ReplaceComponent("strategy.first.second", Leaf("new"), transition)
+            ReplaceComponent(
+                "strategy.first.second", NamedChildComponent("new"), transition
+            )
         )
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
@@ -635,12 +704,14 @@ def test_a_staged_drop_of_an_unknown_column_is_rejected() -> None:
 
 
 def test_a_staged_drop_of_a_reserved_column_is_rejected() -> None:
-    runtime = _make(first=Box(), on_rejection="stop")
+    runtime = commit_runtime(first=ChildContainerComponent(), on_rejection="stop")
     transition = Recorder(columns=("population",), drop=("f",))
     try:
         runtime.step()
         runtime.request(
-            ReplaceComponent("strategy.first.second", Leaf("new"), transition)
+            ReplaceComponent(
+                "strategy.first.second", NamedChildComponent("new"), transition
+            )
         )
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
@@ -652,7 +723,9 @@ def test_a_staged_drop_of_a_reserved_column_is_rejected() -> None:
 
 def test_a_transition_argument_must_be_a_transition() -> None:
     with pytest.raises(ValidationError):
-        ReplaceComponent("strategy.first.second", Leaf("new"), transition=object())
+        ReplaceComponent(
+            "strategy.first.second", NamedChildComponent("new"), transition=object()
+        )
 
 
 def test_a_staged_change_that_leaves_the_schema_swaps_nothing() -> None:
@@ -662,14 +735,14 @@ def test_a_staged_change_that_leaves_the_schema_swaps_nothing() -> None:
         "add_drop": (spec, ("scratch_col",)),
     }
     for name, (attribute, drop) in cases.items():
-        runtime = _make(first=Box())
+        runtime = commit_runtime(first=ChildContainerComponent())
         try:
             runtime.step()
             base = runtime.optimization.published.population
             runtime.request(
                 ReplaceComponent(
                     "strategy.first.second",
-                    Leaf(name),
+                    NamedChildComponent(name),
                     _stage(add=(attribute,) if name == "add_drop" else (), drop=drop),
                 )
             )
@@ -701,7 +774,7 @@ class Roundtrip(Transition):
 def test_a_dropped_and_re_added_column_publishes_its_spec_and_default(
     slot: str, dtype: Any
 ) -> None:
-    runtime = _make(first=Box())
+    runtime = commit_runtime(first=ChildContainerComponent())
     try:
         runtime.step()
         base = getattr(runtime.optimization.published, slot)
@@ -710,7 +783,9 @@ def test_a_dropped_and_re_added_column_publishes_its_spec_and_default(
         spec = PopulationAttribute("retained", dtype, (), 0)
         runtime.request(
             ReplaceComponent(
-                "strategy.first.second", Leaf("roundtrip"), Roundtrip(slot, spec)
+                "strategy.first.second",
+                NamedChildComponent("roundtrip"),
+                Roundtrip(slot, spec),
             )
         )
         runtime._commit_point()
@@ -735,12 +810,14 @@ def _stage(*, add: Any = (), drop: Any = ()) -> Transition:
 
 
 def test_the_staged_view_reports_the_published_schema() -> None:
-    runtime = _make(first=Box())
+    runtime = commit_runtime(first=ChildContainerComponent())
     transition = Recorder(columns=("population",))
     try:
         runtime.step()
         runtime.request(
-            ReplaceComponent("strategy.first.second", Leaf("new"), transition)
+            ReplaceComponent(
+                "strategy.first.second", NamedChildComponent("new"), transition
+            )
         )
         assert runtime.step() is StepStatus.ADVANCED
         view = transition.contexts[0].population

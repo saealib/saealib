@@ -7,10 +7,13 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
-from test_branch_solve import Caller, _template
-from test_driver import ScriptedEvaluator, ScriptedOptimizer, Strategy, _problem
-from test_driver_refill import Node, PollEvaluator
-from test_driver_refill import _make as _make_refill
+from _support.branch_templates import Caller, branch_template
+from _support.driven_runtimes import ScriptedOptimizer
+from _support.driven_runtimes import polling_runtime as _make_refill
+from _support.polling_evaluators import PollEvaluator
+from _support.problems import sphere_problem_bounded_by_five
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_nodes import RefillingStrategy, ScriptedStrategy
 
 from saealib import RandomInitializer, SerialEvaluator, max_fe, max_gen
 from saealib.callback import InitialEvaluationStartEvent, PostEvaluationRequestEvent
@@ -70,7 +73,7 @@ def test_an_unused_template_does_not_change_an_empty_proposal_finish() -> None:
         )
         caller = Caller(lambda strategy, progress: None)
         if with_template:
-            caller.inner = _template(1, 2)
+            caller.inner = branch_template(1, 2)
         root = Optimizer(
             strategy=caller, initializer=RandomInitializer(2, 2), termination=max_fe(50)
         )
@@ -92,7 +95,7 @@ def test_an_unused_template_does_not_change_an_empty_proposal_finish() -> None:
 
 
 def test_an_empty_refill_proposal_ignores_an_unused_template() -> None:
-    class EmptyAfterStart(Node):
+    class EmptyAfterStart(RefillingStrategy):
         def propose(
             self, population, archive, *, progress, limit, comparator=None
         ) -> Proposal:
@@ -110,7 +113,7 @@ def test_an_empty_refill_proposal_ignores_an_unused_template() -> None:
     for with_template in (False, True):
         node = EmptyAfterStart(n=1)
         if with_template:
-            node.inner = _template(1, 2)
+            node.inner = branch_template(1, 2)
         runtime = _make_refill(node, PollEvaluator(delay=0), max_pending=2, seed=3)
         try:
             assert runtime.step() is StepStatus.ADVANCED
@@ -124,8 +127,8 @@ def test_an_empty_refill_proposal_ignores_an_unused_template() -> None:
 
 
 def test_an_empty_proposal_after_a_branch_call_advances() -> None:
-    template = _template(1, 2)
-    problem = _problem()
+    template = branch_template(1, 2)
+    problem = sphere_problem_bounded_by_five()
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
@@ -148,7 +151,7 @@ def test_an_empty_proposal_after_a_branch_call_advances() -> None:
 def test_a_retry_that_proposes_other_rows_ends_at_the_shortfall() -> None:
     plans = {"n": 0}
 
-    def plan_factory(strategy: Strategy, offspring: Any) -> EvaluationPlan:
+    def plan_factory(strategy: ScriptedStrategy, offspring: Any) -> EvaluationPlan:
         ids = np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
         plans["n"] += 1
         if plans["n"] == 1:
@@ -162,7 +165,7 @@ def test_a_retry_that_proposes_other_rows_ends_at_the_shortfall() -> None:
             )
         return EvaluationPlan.of(ids)
 
-    node = Strategy(n=4, plan_factory=plan_factory)
+    node = ScriptedStrategy(n=4, plan_factory=plan_factory)
     node.fail_apply_on[2] = RuntimeError("the delivery refused")
     problem, calls = _counted_problem(
         lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
@@ -191,7 +194,7 @@ def test_a_child_initialization_shortfall_finishes_without_evaluating() -> None:
         lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
         hard_max_fe=10,
     )
-    inner = _template(4, 4, vary=False)
+    inner = branch_template(4, 4, vary=False)
     outcomes: list[Any] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -230,7 +233,7 @@ def test_a_user_initializer_shortfall_finishes_without_evaluating() -> None:
         hard_max_fe=2,
     )
     root = Optimizer(
-        strategy=Strategy(n=1), initializer=ThreeRows(), termination=max_gen(2)
+        strategy=ScriptedStrategy(n=1), initializer=ThreeRows(), termination=max_gen(2)
     )
     runtime = _runtime_configured(
         root, problem, SerialEvaluator(), seed=5, history_channels=("summary",)
@@ -258,7 +261,7 @@ def test_a_user_initializer_shortfall_finishes_without_evaluating() -> None:
 def test_a_built_run_refuses_an_optimization_short_of_its_initial_rows() -> None:
     def plain() -> Any:
         return Optimizer(
-            strategy=Strategy(n=2),
+            strategy=ScriptedStrategy(n=2),
             initializer=RandomInitializer(4, 4),
             termination=max_gen(2),
         )
@@ -285,19 +288,19 @@ def test_a_built_run_refuses_an_optimization_short_of_its_initial_rows() -> None
                 pass
 
         inner = Optimizer(
-            strategy=Strategy(n=2),
+            strategy=ScriptedStrategy(n=2),
             initializer=RandomInitializer(4, 4),
             termination=max_gen(2),
-            problem=_problem().derive(hard_max_fe=3),
+            problem=sphere_problem_bounded_by_five().derive(hard_max_fe=3),
         )
         return Holder(inner)
 
     def island() -> Any:
         inner = Optimizer(
-            strategy=Strategy(n=2),
+            strategy=ScriptedStrategy(n=2),
             initializer=RandomInitializer(4, 4),
             termination=max_gen(2),
-            problem=_problem().derive(hard_max_fe=3),
+            problem=sphere_problem_bounded_by_five().derive(hard_max_fe=3),
         )
         return Islands([inner], migration_interval=0)
 
@@ -307,7 +310,7 @@ def test_a_built_run_refuses_an_optimization_short_of_its_initial_rows() -> None
         (island, "islands[0]", None),
     ]
     for build, position, budget in cases:
-        problem = _problem()
+        problem = sphere_problem_bounded_by_five()
         if budget is not None:
             problem = problem.derive(hard_max_fe=budget)
         if position == "root":
@@ -338,7 +341,7 @@ def test_a_declared_initial_population_shortfall_skips_the_initializer() -> None
         hard_max_fe=3,
     )
     inner = Optimizer(
-        strategy=Strategy(n=1), initializer=Declared(), termination=max_gen(1)
+        strategy=ScriptedStrategy(n=1), initializer=Declared(), termination=max_gen(1)
     )
     outcomes: list[Any] = []
 
@@ -380,7 +383,7 @@ def test_a_strategy_plan_refused_by_the_budget_finishes_the_run() -> None:
         lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
         hard_max_fe=2,
     )
-    node = Strategy(n=4)
+    node = ScriptedStrategy(n=4)
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=node), problem, ScriptedEvaluator(), seed=7
     )
@@ -394,7 +397,9 @@ def test_a_strategy_plan_refused_by_the_budget_finishes_the_run() -> None:
 
 
 def test_empty_islands_initialization_advances_to_the_stop_check() -> None:
-    runtime = _runtime_configured(Islands([]), _problem(), ScriptedEvaluator(), seed=8)
+    runtime = _runtime_configured(
+        Islands([]), sphere_problem_bounded_by_five(), ScriptedEvaluator(), seed=8
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.optimization.observation.step == 0
@@ -406,7 +411,7 @@ def test_empty_islands_initialization_advances_to_the_stop_check() -> None:
 
 
 def test_taking_rows_in_a_later_step_keeps_the_run_alive() -> None:
-    problem = _problem()
+    problem = sphere_problem_bounded_by_five()
     solved: list[Any] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -416,7 +421,7 @@ def test_taking_rows_in_a_later_step_keeps_the_run_alive() -> None:
             strategy.take(solved[0])
 
     caller = Caller(action)
-    caller.inner = _template(1, 1, vary=False)
+    caller.inner = branch_template(1, 1, vary=False)
     root = Optimizer(
         strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(10)
     )
@@ -440,7 +445,7 @@ def test_taking_rows_in_a_later_step_keeps_the_run_alive() -> None:
 
 
 def test_refill_results_arriving_do_not_make_an_empty_proposal_advance() -> None:
-    class EmptyNext(Node):
+    class EmptyNext(RefillingStrategy):
         def __init__(self, **options: Any) -> None:
             super().__init__(**options)
             self.calls = 0
@@ -473,7 +478,7 @@ def test_refill_results_arriving_do_not_make_an_empty_proposal_advance() -> None
 
 @pytest.mark.parametrize("fails", [False, True], ids=["returns", "raises"])
 def test_a_refill_propose_delivers_its_initial_evaluation_start(fails: bool) -> None:
-    class CallingInitial(Strategy):
+    class CallingInitial(ScriptedStrategy):
         supports_async_refill = True
 
         def __init__(self) -> None:
@@ -504,7 +509,11 @@ def test_a_refill_propose_delivers_its_initial_evaluation_start(fails: bool) -> 
         termination=max_gen(5),
     )
     runtime = _runtime_configured(
-        root, _problem(), SerialEvaluator(), seed=11, max_pending=4
+        root,
+        sphere_problem_bounded_by_five(),
+        SerialEvaluator(),
+        seed=11,
+        max_pending=4,
     )
     events: list[Any] = []
     runtime.callbacks.register(InitialEvaluationStartEvent, events.append)
@@ -549,14 +558,16 @@ def test_a_child_waiting_for_results_finishes_its_step_in_the_parent() -> None:
             pass
 
     child = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(5),
-        problem=_problem(),
+        problem=sphere_problem_bounded_by_five(),
     )
     evaluator = ScriptedEvaluator()
     evaluator.delays[1] = 3
-    runtime = _runtime_configured(Parent(child), _problem(), evaluator, seed=12)
+    runtime = _runtime_configured(
+        Parent(child), sphere_problem_bounded_by_five(), evaluator, seed=12
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -576,7 +587,7 @@ def test_an_island_initialization_shortfall_finishes_that_island_only() -> None:
     shared = base.derive(hard_max_fe=3)
     islands = [
         Optimizer(
-            strategy=Strategy(n=1),
+            strategy=ScriptedStrategy(n=1),
             initializer=RandomInitializer(2, 2),
             termination=max_gen(1),
             problem=shared.derive(),

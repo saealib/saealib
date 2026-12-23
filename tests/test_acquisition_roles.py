@@ -16,6 +16,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.component_fakes import first_score as _first_score
 
 from saealib.acquisition.archive_based import (
     InverseDensityAcquisition,
@@ -90,10 +91,6 @@ def _progress(decision_count: int = 0) -> Progress:
 def _state(generator: np.random.Generator) -> dict:
     """Return the generator state, so an assertion cannot compare objects."""
     return dict(copy.deepcopy(generator.bit_generator.state))
-
-
-def _first_score(scores: list[np.ndarray]) -> np.ndarray:
-    return scores[0]
 
 
 def _concrete_acquisitions() -> list:

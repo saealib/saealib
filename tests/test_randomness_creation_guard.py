@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import ast
 import inspect
+import json
 import os
 import pickle
 import random
+import subprocess
 import sys
 from types import SimpleNamespace
 
@@ -141,6 +143,83 @@ def test_record_counts_library_frames_and_ignores_dependencies():
         }
     finally:
         _restore_records(before)
+
+
+def test_node_payloads_merge_and_judge_without_local_installation(monkeypatch):
+    unknown = ("unknown/unknown.py", "Unknown.cross", "unseeded-generator")
+    hit = ("probe/sample.py", "build", "runtime-creation")
+    unhit = ("probe/sample.py", "seed", "runtime-creation")
+    scan_site = ("probe/sample.py", "build", "literal-seed")
+    monkeypatch.setattr(
+        guard,
+        "_allowlist",
+        lambda: {
+            scan_site: SimpleNamespace(runtime_only=False),
+            hit: SimpleNamespace(runtime_only=True),
+            unhit: SimpleNamespace(runtime_only=True),
+        },
+    )
+    before = _records_scope()
+    try:
+        guard._records[unknown] = 1
+        guard._records[hit] = 2
+        first = guard.export_payload()
+        guard._records.clear()
+        guard._records[unknown] = 2
+        second = guard.export_payload()
+        assert json.loads(json.dumps(first)) == first
+        assert json.loads(json.dumps(second)) == second
+        guard._records.clear()
+        monkeypatch.setattr(guard, "_installed", False)
+        guard.merge_payload(first)
+        guard.merge_payload(second)
+        assert guard.recorded() == {unknown: 3, hit: 2}
+        assert guard.unexpected() == [
+            "unknown/unknown.py::Unknown.cross unseeded-generator (count=3)"
+        ]
+        assert guard.unhit_runtime_sites() == ["probe/sample.py::seed runtime-creation"]
+    finally:
+        _restore_records(before)
+
+
+def test_a_violating_run_under_xdist_reports_the_site_and_fails(tmp_path):
+    probe = guard.ROOT / "_probe_unseeded.py"
+    plugin = tmp_path / "_inject_randomness.py"
+    plugin.write_text(
+        "import numpy as np\n"
+        "def pytest_runtest_call(item):\n"
+        "    exec(\n"
+        f"        compile('np.random.default_rng()', {str(probe)!r}, 'exec'),\n"
+        "        {'np': np},\n"
+        "    )\n",
+        encoding="utf-8",
+    )
+    env = os.environ.copy()
+    existing = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = (
+        f"{tmp_path}{os.pathsep}{existing}" if existing else str(tmp_path)
+    )
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-p",
+            "no:cacheprovider",
+            "-p",
+            "_inject_randomness",
+            "-n",
+            "2",
+            "-q",
+            "tests/architecture/test_test_import_policy.py::test_test_files_do_not_import_other_test_files",
+        ],
+        cwd=guard.ROOT.parents[1],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0, result.stdout + result.stderr
+    assert "_probe_unseeded.py::<module> unseeded-generator (count=1)" in result.stdout
 
 
 def test_calls_from_test_frames_are_not_recorded():

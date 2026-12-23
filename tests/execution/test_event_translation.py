@@ -9,19 +9,36 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.component_fakes import (
+    CompositeAcquisitionStrategy,
+    PointwiseAcquisitionStrategy,
+    WrappedComponentStrategy,
+)
+from _support.driven_runtimes import (
+    algorithm_runtime,
+    recording_initializer_runtime,
+    scripted_runtime,
+)
+from _support.driven_runtimes import strategy_runtime_context as _ib_runtime
 from _support.narrowing import event_context, require
-from test_acquisition_roles_runtime import Composite, Pointwise
-from test_direct_runtime import _driven_runtime, _driven_strategy, _ga_for
-from test_direct_runtime import _problem as _direct_problem
-from test_driver import ScriptedEvaluator, Strategy, _make, _problem, _settle
-from test_driver_events import _assert_unwritable_chain
-from test_genome_ga_pso_runtime import _genome_algorithm
-from test_individual_based_runtime import _ib, _permutation_problem
-from test_individual_based_runtime import _problem as _ib_problem
-from test_individual_based_runtime import _runtime as _ib_runtime
-from test_initializer_comparator_runtime import _permutation, _run
-from test_steady_state_runtime import _MeanCrossover, _ShiftMutation
-from test_wrapper_runtime import WrapperStrategy
+from _support.operator_fixtures import MeanCrossover, ShiftMutation
+from _support.problems import (
+    linear_permutation_problem,
+    sphere_problem_bounded_by_five,
+    unweighted_permutation_problem,
+)
+from _support.problems import optional_constraint_sphere_problem as _ib_problem
+from _support.problems import sphere_problem_bounded_by_five as _direct_problem
+from _support.runtime_control import settle_runtime
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.state_checks import assert_unwritable_chain
+from _support.strategy_builders import (
+    direct_ga,
+    driven_direct_strategy,
+    genome_algorithm,
+    individual_strategy,
+)
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib.callback import (
     AcquisitionEndEvent,
@@ -73,11 +90,13 @@ class CustomEvent(Event):
 
 def _initialized_runtime() -> _Runtime:
     root = Optimizer(
-        strategy=Strategy(),
+        strategy=ScriptedStrategy(),
         initializer=RandomInitializer(6, 4, seed=5),
         termination=max_gen(2),
     )
-    return _runtime_configured(root, _problem(), ScriptedEvaluator(), seed=11)
+    return _runtime_configured(
+        root, sphere_problem_bounded_by_five(), ScriptedEvaluator(), seed=11
+    )
 
 
 def test_step_zero_translated_events_and_run_start_order() -> None:
@@ -91,7 +110,7 @@ def test_step_zero_translated_events_and_run_start_order() -> None:
     ):
         runtime.callbacks.register(event_type, log.append)
     with closing(runtime):
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
 
         assert [type(event) for event in log] == [
             InitialEvaluationStartEvent,
@@ -108,14 +127,16 @@ def test_step_zero_translated_events_and_run_start_order() -> None:
         assert request.size == 6
         assert run.ctx.step == 0
 
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert sum(isinstance(event, InitialEvaluationStartEvent) for event in log) == 1
         assert sum(isinstance(event, InitialEvaluationEndEvent) for event in log) == 1
         assert sum(isinstance(event, RunStartEvent) for event in log) == 1
 
 
 def test_initial_evaluation_start_is_skipped_without_an_x_column() -> None:
-    _, runtime = _run(GenomeInitializer(6, 3, seed=5), _permutation())
+    _, runtime = recording_initializer_runtime(
+        GenomeInitializer(6, 3, seed=5), unweighted_permutation_problem()
+    )
     starts: list[InitialEvaluationStartEvent] = []
     ends: list[InitialEvaluationEndEvent] = []
     runtime.callbacks.register(InitialEvaluationStartEvent, starts.append)
@@ -129,10 +150,10 @@ def test_initial_evaluation_start_is_skipped_without_an_x_column() -> None:
 
 def test_root_comparator_rank_emits_initial_end_only_at_step_zero() -> None:
     problem = _direct_problem()
-    runtime = _driven_runtime(
+    runtime = algorithm_runtime(
         problem,
         ScriptedEvaluator(),
-        _driven_strategy(problem),
+        driven_direct_strategy(problem),
         trace=True,
     )
     ends: list[InitialEvaluationEndEvent] = []
@@ -187,7 +208,7 @@ def test_initial_evaluation_context_is_a_read_only_pre_rank_snapshot() -> None:
     runtime.callbacks.register(PostEvaluationRequestEvent, handle_request)
     runtime.callbacks.register(InitialEvaluationEndEvent, handle_end)
     with closing(runtime):
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert len(captured) == 2
         assert len(captured[0].ctx.population) == 0
         assert len(captured[0].ctx.archive) == 6
@@ -202,7 +223,7 @@ def test_surrogate_and_acquisition_events_carry_expected_fields() -> None:
     fitted: list[Any] = []
     scored: list[Any] = []
     events: list[Any] = []
-    with _ib_runtime(problem, _ib(problem)) as runtime:
+    with _ib_runtime(problem, individual_strategy(problem)) as runtime:
         for event_type in (
             SurrogateStartEvent,
             PostSurrogateFitEvent,
@@ -263,7 +284,7 @@ def test_surrogate_and_acquisition_events_carry_expected_fields() -> None:
 
 
 def test_nested_acquisition_calls_emit_one_translated_event() -> None:
-    runtime = _make(Composite(), trace=True)
+    runtime = scripted_runtime(CompositeAcquisitionStrategy(), trace=True)
     starts: list[AcquisitionStartEvent] = []
     ends: list[AcquisitionEndEvent] = []
     runtime.callbacks.register(AcquisitionStartEvent, starts.append)
@@ -275,7 +296,7 @@ def test_nested_acquisition_calls_emit_one_translated_event() -> None:
 
 
 def test_role_event_handler_failure_fails_and_rolls_back_the_trial() -> None:
-    runtime = _make(Pointwise())
+    runtime = scripted_runtime(PointwiseAcquisitionStrategy())
     error = RuntimeError("acquisition observer")
 
     def fail(event: AcquisitionStartEvent) -> None:
@@ -331,7 +352,7 @@ def test_a_registered_builder_wins_and_keeps_the_permanent_translation(
     if register_before:
         register_role_event("acquisition", "evaluate", "after", build)
     try:
-        runtime = _make(Composite())
+        runtime = scripted_runtime(CompositeAcquisitionStrategy())
         if not register_before:
             register_role_event("acquisition", "evaluate", "after", build)
         runtime.callbacks.register(CustomEvent, custom.append)
@@ -341,7 +362,7 @@ def test_a_registered_builder_wins_and_keeps_the_permanent_translation(
         assert [event.value for event in custom] == [7, 7, 7]
         assert ends == []
         unregister_role_event("acquisition", "evaluate", "after")
-        fresh = _make(Composite())
+        fresh = scripted_runtime(CompositeAcquisitionStrategy())
         fresh_ends: list[AcquisitionEndEvent] = []
         fresh.callbacks.register(AcquisitionEndEvent, fresh_ends.append)
         with closing(fresh):
@@ -362,7 +383,7 @@ def test_a_request_handler_registered_late_gets_no_stale_initial_request() -> No
 
     runtime.callbacks.register(InitialEvaluationEndEvent, register_late)
     with closing(runtime):
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert late == []
 
 
@@ -370,7 +391,7 @@ def test_local_manager_translates_one_fit_event_per_step() -> None:
     problem = _ib_problem()
     manager = LocalSurrogateManager(RBFSurrogate(GaussianKernel()))
     events: list[Any] = []
-    with _ib_runtime(problem, _ib(problem, manager=manager)) as runtime:
+    with _ib_runtime(problem, individual_strategy(problem, manager=manager)) as runtime:
         for event_type in (
             SurrogateStartEvent,
             PostSurrogateFitEvent,
@@ -405,7 +426,9 @@ def test_local_manager_fit_event_fires_after_the_surrogate_is_fitted() -> None:
         assert event.surrogate is not None
         predictions.append(event.surrogate.predict(np.zeros((1, 2))))
 
-    with _ib_runtime(problem, _ib(problem, manager=manager), trace=True) as runtime:
+    with _ib_runtime(
+        problem, individual_strategy(problem, manager=manager), trace=True
+    ) as runtime:
         runtime.hooks.subscribe(
             lambda event: fit_calls.append(sorted(event.inputs))
             if event.method == "fit"
@@ -434,7 +457,7 @@ def test_composite_manager_emits_one_fit_event() -> None:
         }
     )
     events: list[Any] = []
-    with _ib_runtime(problem, _ib(problem, manager=manager)) as runtime:
+    with _ib_runtime(problem, individual_strategy(problem, manager=manager)) as runtime:
         for event_type in (
             SurrogateStartEvent,
             PostSurrogateFitEvent,
@@ -466,7 +489,7 @@ def test_custom_ask_builder_keeps_generation_and_candidates(phase: str) -> None:
 
     register_role_event("algorithm", "ask", phase, build)
     try:
-        with _ib_runtime(problem, _ib(problem)) as runtime:
+        with _ib_runtime(problem, individual_strategy(problem)) as runtime:
             for event_type in (
                 PostCrossoverEvent,
                 SurrogateStartEvent,
@@ -515,13 +538,13 @@ def test_caught_crossover_failure_emits_variation_events() -> None:
             return parent.copy()
 
     problem = _direct_problem()
-    strategy = _driven_strategy(
+    strategy = driven_direct_strategy(
         problem,
         n_offspring=2,
-        crossover=_Fallback(_Failing(), _MeanCrossover()),
-        mutation=_ShiftMutation(),
+        crossover=_Fallback(_Failing(), MeanCrossover()),
+        mutation=ShiftMutation(),
     )
-    runtime = _driven_runtime(problem, ScriptedEvaluator(), strategy)
+    runtime = algorithm_runtime(problem, ScriptedEvaluator(), strategy)
     events: list[Any] = []
     for event_type in (PostCrossoverEvent, PostMutationEvent):
         runtime.callbacks.register(event_type, events.append)
@@ -551,13 +574,13 @@ def test_crossover_invoking_mutation_emits_both_mutation_events() -> None:
             return parent.copy()
 
     problem = _direct_problem()
-    strategy = _driven_strategy(
+    strategy = driven_direct_strategy(
         problem,
         n_offspring=2,
-        crossover=_CrossoverCallingMutation(_ShiftMutation()),
-        mutation=_ShiftMutation(),
+        crossover=_CrossoverCallingMutation(ShiftMutation()),
+        mutation=ShiftMutation(),
     )
-    runtime = _driven_runtime(problem, ScriptedEvaluator(), strategy)
+    runtime = algorithm_runtime(problem, ScriptedEvaluator(), strategy)
     events: list[Any] = []
     for event_type in (PostCrossoverEvent, PostMutationEvent):
         runtime.callbacks.register(event_type, events.append)
@@ -572,14 +595,14 @@ def test_crossover_invoking_mutation_emits_both_mutation_events() -> None:
 def _variation_runtime(*, n_offspring: int = 3, sequential: bool = False) -> _Runtime:
     problem = _direct_problem()
     if sequential:
-        component = _ga_for()
+        component = direct_ga()
         component.variation_execution = "sequential"
-        strategy = _driven_strategy(
+        strategy = driven_direct_strategy(
             problem, n_offspring=n_offspring, algorithm=component
         )
     else:
-        strategy = _driven_strategy(problem, n_offspring=n_offspring)
-    return _driven_runtime(problem, ScriptedEvaluator(), strategy)
+        strategy = driven_direct_strategy(problem, n_offspring=n_offspring)
+    return algorithm_runtime(problem, ScriptedEvaluator(), strategy)
 
 
 def test_crossover_mutation_and_ask_events_carry_output_arrays() -> None:
@@ -636,7 +659,7 @@ def test_crossover_mutation_and_ask_events_carry_output_arrays() -> None:
             assert (
                 event_context(event).comparator is runtime.optimization.root.comparator
             )
-            _assert_unwritable_chain(event.candidates)
+            assert_unwritable_chain(event.candidates)
 
 
 def test_sequential_crossover_and_mutation_emit_one_event_per_call() -> None:
@@ -653,10 +676,10 @@ def test_sequential_crossover_and_mutation_emit_one_event_per_call() -> None:
     assert [len(crossovers), len(mutations), len(asks)] == [2, 4, 1]
     for event in crossovers:
         assert event.candidates.shape == (2, 2)
-        _assert_unwritable_chain(event.candidates)
+        assert_unwritable_chain(event.candidates)
     for event in mutations:
         assert event.candidates.shape == (2,)
-        _assert_unwritable_chain(event.candidates)
+        assert_unwritable_chain(event.candidates)
     assert asks[0].candidates.shape == (3, 2)
 
 
@@ -725,12 +748,12 @@ def test_single_crossover_and_mutation_emit_their_own_outputs() -> None:
             return np.asarray(p) + 2.0
 
     problem = _direct_problem()
-    component = _ga_for(crossover=SingleCrossover(), mutation=SingleMutation())
+    component = direct_ga(crossover=SingleCrossover(), mutation=SingleMutation())
     component.variation_execution = "sequential"
-    runtime = _driven_runtime(
+    runtime = algorithm_runtime(
         problem,
         ScriptedEvaluator(),
-        _driven_strategy(problem, n_offspring=2, algorithm=component),
+        driven_direct_strategy(problem, n_offspring=2, algorithm=component),
     )
     events: list[Any] = []
     crossed: list[Any] = []
@@ -768,19 +791,19 @@ def test_single_crossover_and_mutation_emit_their_own_outputs() -> None:
     assert first_mutation.candidates.shape == (2,)
     assert second_mutation.candidates.shape == (2,)
     for event in events:
-        _assert_unwritable_chain(event.candidates)
+        assert_unwritable_chain(event.candidates)
     assert ask.candidates.shape == (2, 2)
 
 
 def test_genome_ga_ask_emits_no_post_ask_event() -> None:
-    problem = _permutation_problem()
-    runtime = _driven_runtime(
+    problem = linear_permutation_problem()
+    runtime = algorithm_runtime(
         problem,
         ScriptedEvaluator(),
-        _driven_strategy(
+        driven_direct_strategy(
             problem,
             n_offspring=2,
-            algorithm=_genome_algorithm(problem),
+            algorithm=genome_algorithm(problem),
         ),
         initializer=GenomeInitializer(6, 3, seed=5),
     )
@@ -802,12 +825,12 @@ def test_genome_ga_ask_emits_no_post_ask_event() -> None:
 
 
 def test_wrapped_crossover_and_mutation_emit_one_event_each() -> None:
-    node = WrapperStrategy(
+    node = WrappedComponentStrategy(
         lambda offspring, parents, rng: offspring,
         lambda offspring, mutate_range, rng: offspring,
         lambda train_x, train_y, rng: None,
     )
-    runtime = _make(node)
+    runtime = scripted_runtime(node)
     events: list[Any] = []
     crossed: list[tuple[bool, Any]] = []
     mutated: list[tuple[bool, Any]] = []
@@ -840,5 +863,5 @@ def test_wrapped_crossover_and_mutation_emit_one_event_each() -> None:
         crossover.candidates, np.asarray(outer_crossover[0]).reshape(-1, 2)
     )
     np.testing.assert_array_equal(mutation.candidates, np.asarray(outer_mutation[0]))
-    _assert_unwritable_chain(crossover.candidates)
-    _assert_unwritable_chain(mutation.candidates)
+    assert_unwritable_chain(crossover.candidates)
+    assert_unwritable_chain(mutation.candidates)

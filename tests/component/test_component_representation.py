@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from _support.component_fixtures import SlotComponent as _Undeclared
 
 from saealib.algorithms import (
     GA,
@@ -60,10 +61,6 @@ from saealib.space.representation import (
 from saealib.surrogate import PostFitComparisonSurrogate, PostFitSurrogate
 from saealib.surrogate.base import ComparisonSurrogate
 from saealib.surrogate.prediction import SurrogatePrediction
-
-
-class _Undeclared(Component):
-    pass
 
 
 class _NoneRequirement(Component):

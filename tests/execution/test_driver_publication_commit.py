@@ -10,33 +10,27 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.collection_helpers import collection_rows
+from _support.driven_runtimes import scripted_runtime
+from _support.evaluation_plans import (
+    grouped_plan,
+    promotion_request_plan,
+    replicated_request_plan,
+    two_request_plan,
+)
+from _support.ledger_evaluators import LedgerScriptedEvaluator as LedgerEvaluator
+from _support.ledger_evaluators import RepeatingEvaluator, SilentEvaluator
+from _support.ledger_helpers import (
+    CandidateRows,
+    RefusingCandidateIdsEvaluator,
+    checked_ledger,
+    failed_update,
+    ledger_owner,
+)
 from _support.narrowing import plan_ticket, require, root_strategy
-from test_driver import (
-    RefusingEvaluator,
-    ScriptedEvaluator,
-    Strategy,
-    _fail_step,
-    _make,
-    _promotion_requests,
-    _replicate_requests,
-    _rows,
-    _run,
-    _settle,
-    _two_requests,
-)
-from test_ledger import (
-    _Candidates,
-    _failed_update,
-    _ids,
-    _ledger,
-    _owner,
-    _RefusingSecondSubmit,
-    _RepeatingEvaluator,
-    _SilentEvaluator,
-)
-from test_ledger import (
-    _ScriptedEvaluator as LedgerEvaluator,
-)
+from _support.runtime_control import fail_step, run_steps, settle_runtime
+from _support.scripted_evaluators import RefusingEvaluator, ScriptedEvaluator
+from _support.strategy_nodes import ScriptedStrategy
 
 import saealib.execution._driver as driver_module
 from saealib.callback import (
@@ -65,7 +59,7 @@ from saealib.execution._ledger import (
 from saealib.execution.driving import StepStatus
 
 
-class DistinctPlans(Strategy):
+class DistinctPlans(ScriptedStrategy):
     """Shift the proposal of each attempt so every attempt is a new plan."""
 
     def _candidates(self, population: Any, attempt: int) -> Any:
@@ -77,7 +71,7 @@ class DistinctPlans(Strategy):
         return offspring
 
 
-class RepeatingPlan(Strategy):
+class RepeatingPlan(ScriptedStrategy):
     """Propose the first attempt's plan again on the third attempt."""
 
     def _candidates(self, population: Any, attempt: int) -> Any:
@@ -89,7 +83,7 @@ class RepeatingPlan(Strategy):
         return offspring
 
 
-class PlanAThenB(Strategy):
+class PlanAThenB(ScriptedStrategy):
     """Propose one plan, a different plan, then a third different plan."""
 
     def _candidates(self, population: Any, attempt: int) -> Any:
@@ -101,7 +95,7 @@ class PlanAThenB(Strategy):
         return offspring
 
 
-def _empty_plan(strategy: Strategy, offspring: Any) -> EvaluationPlan:
+def _empty_plan(strategy: ScriptedStrategy, offspring: Any) -> EvaluationPlan:
     return EvaluationPlan()
 
 
@@ -169,13 +163,13 @@ def _prepare_failure(runtime: _Runtime, name: str, failure: str) -> None:
     setattr(optimization, name, failing)
 
 
-def _node(runtime: _Runtime) -> Strategy:
-    strategy = root_strategy(runtime, Strategy)
-    assert isinstance(strategy, Strategy)
+def _node(runtime: _Runtime) -> ScriptedStrategy:
+    strategy = root_strategy(runtime, ScriptedStrategy)
+    assert isinstance(strategy, ScriptedStrategy)
     return strategy
 
 
-def _closing_node(node: Strategy) -> Strategy:
+def _closing_node(node: ScriptedStrategy) -> ScriptedStrategy:
     """Make the next proposal empty, so the run publishes a closing step."""
     object.__setattr__(node, "n", 0)
     object.__setattr__(node, "plan_factory", _empty_plan)
@@ -183,14 +177,14 @@ def _closing_node(node: Strategy) -> Strategy:
 
 
 def _publish_closing_runtime() -> _Runtime:
-    runtime = _make(Strategy(n=2, completion="partial_allowed"))
+    runtime = scripted_runtime(ScriptedStrategy(n=2, completion="partial_allowed"))
     assert runtime.step() is StepStatus.ADVANCED
     _closing_node(_node(runtime))
     return runtime
 
 
-def _refill_node() -> Strategy:
-    node = Strategy(n=2)
+def _refill_node() -> ScriptedStrategy:
+    node = ScriptedStrategy(n=2)
     node.supports_async_refill = True
     return node
 
@@ -198,19 +192,19 @@ def _refill_node() -> Strategy:
 def _first_stage_entry(name: str) -> tuple[_Runtime, str, dict[str, int]]:
     """Return a runtime positioned to reach one publication entry point."""
     if name == "advance":
-        runtime = _make(Strategy(n=2))
+        runtime = scripted_runtime(ScriptedStrategy(n=2))
     elif name == "empty":
-        runtime = _make(Strategy(n=0, plan_factory=_empty_plan))
+        runtime = scripted_runtime(ScriptedStrategy(n=0, plan_factory=_empty_plan))
     elif name == "refill-advance":
-        runtime = _make(_refill_node(), max_pending=2)
+        runtime = scripted_runtime(_refill_node(), max_pending=2)
         assert runtime.step() is StepStatus.ADVANCED
     elif name == "refill-release":
-        runtime = _make(_refill_node(), max_pending=2)
+        runtime = scripted_runtime(_refill_node(), max_pending=2)
         assert runtime.step() is StepStatus.ADVANCED
         _closing_node(_node(runtime))
     elif name == "refill-wait":
         evaluator = ScriptedEvaluator()
-        runtime = _make(_refill_node(), evaluator, max_pending=2)
+        runtime = scripted_runtime(_refill_node(), evaluator, max_pending=2)
         assert runtime.step() is StepStatus.ADVANCED
         evaluator.delays[2] = 20
         assert runtime.step() is StepStatus.ADVANCED
@@ -220,7 +214,7 @@ def _first_stage_entry(name: str) -> tuple[_Runtime, str, dict[str, int]]:
         evaluator.delays[3] = 20
     elif name == "refill-close":
         evaluator = ScriptedEvaluator()
-        runtime = _make(_refill_node(), evaluator, max_pending=2)
+        runtime = scripted_runtime(_refill_node(), evaluator, max_pending=2)
         assert runtime.step() is StepStatus.ADVANCED
         evaluator.delays[2] = 20
         assert runtime.step() is StepStatus.ADVANCED
@@ -260,7 +254,7 @@ def test_a_first_stage_failure_makes_no_irreversible_call(
 
 
 def test_a_budget_publication_failure_before_keeping_rows_calls_nothing() -> None:
-    runtime = _make(Strategy(n=2), failed_trial_results="budget")
+    runtime = scripted_runtime(ScriptedStrategy(n=2), failed_trial_results="budget")
     counts = _count_calls(runtime)
     _prepare_failure(runtime, "_prepare_publish", "keep")
     try:
@@ -278,7 +272,7 @@ def test_a_trial_suspends_the_unadopted_tickets_instead_of_closing_them() -> Non
     error = RuntimeError("the node refused")
     node.fail_apply_on[1] = error
     node.fail_apply_on[2] = error
-    runtime = _make(node, evaluator, failed_trial_results="budget")
+    runtime = scripted_runtime(node, evaluator, failed_trial_results="budget")
     counts = _count_calls(runtime)
     try:
         with pytest.raises(RuntimeError):
@@ -293,7 +287,7 @@ def test_a_trial_suspends_the_unadopted_tickets_instead_of_closing_them() -> Non
         assert old.ticket.closed is False
         assert old.orphan is False
         node.fail_apply_on.clear()
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert old.ticket.closed is True
     finally:
         runtime.close()
@@ -306,12 +300,14 @@ def test_a_suspended_retry_is_not_submitted_by_a_later_plan() -> None:
     error = RuntimeError("the node refused")
     node.fail_apply_on[1] = error
     node.fail_apply_on[2] = error
-    runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
+    runtime = scripted_runtime(
+        node, evaluator, retry_limit=1, failed_trial_results="budget"
+    )
     try:
         with pytest.raises(RuntimeError):
             runtime.step()
         evaluator.delays[1] = 2
-        _fail_step(runtime, error)
+        fail_step(runtime, error)
         old = runtime.optimization.plans[0]
         assert old.ticket is not None and old.ticket.state is _TicketState.SUSPENDED
         record = old.ticket.requests[0]
@@ -321,7 +317,7 @@ def test_a_suspended_retry_is_not_submitted_by_a_later_plan() -> None:
         submitted = len(evaluator.submitted)
         request_id = int(record.request_id)
         node.fail_apply_on.clear()
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert not [
             request
             for request in evaluator.submitted[submitted:]
@@ -340,19 +336,21 @@ def test_a_later_plan_adopts_a_suspended_retry_and_submits_only_its_rest() -> No
     error = RuntimeError("the node refused")
     node.fail_apply_on[1] = error
     node.fail_apply_on[2] = error
-    runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
+    runtime = scripted_runtime(
+        node, evaluator, retry_limit=1, failed_trial_results="budget"
+    )
     try:
         with pytest.raises(RuntimeError):
             runtime.step()
         evaluator.delays[1] = 2
-        _fail_step(runtime, error)
+        fail_step(runtime, error)
         old = runtime.optimization.plans[0]
         assert old.ticket is not None and old.ticket.state is _TicketState.SUSPENDED
         request_id = int(old.ticket.requests[0].request_id)
         submitted = len(evaluator.submitted)
         charged = runtime.ledger.charged
         node.fail_apply_on.clear()
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         retried = [
             request
             for request in evaluator.submitted[submitted:]
@@ -377,18 +375,20 @@ def test_a_suspended_failed_record_closes_last() -> None:
     error = RuntimeError("the node refused")
     node.fail_apply_on[1] = error
     node.fail_apply_on[2] = error
-    runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
+    runtime = scripted_runtime(
+        node, evaluator, retry_limit=1, failed_trial_results="budget"
+    )
     seen: list[PostEvaluationRequestEvent] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
     try:
         with pytest.raises(RuntimeError):
             runtime.step()
         evaluator.delays[1] = 2
-        _fail_step(runtime, error)
+        fail_step(runtime, error)
         failed = runtime.ledger._records[0]
         seen.clear()
         node.fail_apply_on.clear()
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         arrival = failed.arrivals[-1]
         closing = [event for event in seen if event.status is EvaluationStatus.FAILED]
         assert closing
@@ -438,7 +438,9 @@ def test_a_suspended_settled_retry_closes_when_the_evaluator_refuses() -> None:
     error = RuntimeError("the node refused")
     node.fail_apply_on[1] = error
     node.fail_apply_on[2] = error
-    runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
+    runtime = scripted_runtime(
+        node, evaluator, retry_limit=1, failed_trial_results="budget"
+    )
     try:
         with pytest.raises(RuntimeError):
             runtime.step()
@@ -455,7 +457,7 @@ def test_a_suspended_settled_retry_closes_when_the_evaluator_refuses() -> None:
         assert record.state.name == "SETTLED_OPEN"
         assert not record.final_produced
         node.fail_apply_on.clear()
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert record.closing_reason is not None
         assert record.arrivals[-1].status[0] is EvaluationStatus.FAILED
         assert runtime.ledger.outstanding() == 0
@@ -470,7 +472,9 @@ def test_closing_cancels_a_suspended_failed_record_with_its_attempt_values() -> 
     evaluator.script[2] = [("partial", 1), ("silent", 0), ("silent", 0), ("fail", 0)]
     node = DistinctPlans(n=2, completion="partial_allowed")
     error = RuntimeError("the node refused")
-    runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
+    runtime = scripted_runtime(
+        node, evaluator, retry_limit=1, failed_trial_results="budget"
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         node.fail_apply_on[len(node.applied) + 1] = error
@@ -478,7 +482,7 @@ def test_closing_cancels_a_suspended_failed_record_with_its_attempt_values() -> 
         with pytest.raises(RuntimeError):
             runtime.step()
         evaluator.delays[2] = 2
-        _fail_step(runtime, error)
+        fail_step(runtime, error)
         first_entry = runtime.optimization.plans[0]
         assert first_entry.ticket is not None
         record = first_entry.ticket.requests[0]
@@ -499,7 +503,7 @@ def test_closing_cancels_a_suspended_failed_record_with_its_attempt_values() -> 
 
 
 def test_a_suspended_replicate_record_projects_a_status_without_rows() -> None:
-    runtime = _make(Strategy(n=2))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
     try:
         ticket = plan_ticket([(1, [1])])
         ticket.state = _TicketState.SUSPENDED
@@ -541,9 +545,9 @@ def test_a_suspended_replicate_record_projects_a_status_without_rows() -> None:
 
 def test_a_suspended_continuation_ticket_is_marked_and_closed() -> None:
     evaluator = ScriptedEvaluator()
-    node = Strategy(n=2, plan_factory=_promotion_requests)
+    node = ScriptedStrategy(n=2, plan_factory=promotion_request_plan)
     node.fail_apply_on[1] = RuntimeError("the node refused")
-    runtime = _make(node, evaluator, failed_trial_results="budget")
+    runtime = scripted_runtime(node, evaluator, failed_trial_results="budget")
     try:
         with pytest.raises(RuntimeError, match="node refused"):
             runtime.step()
@@ -569,8 +573,8 @@ def test_a_suspended_continuation_ticket_is_marked_and_closed() -> None:
 def test_a_suspended_record_at_the_head_does_not_block_later_records() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.script[2] = [("silent", 0)] * 20
-    node = DistinctPlans(n=2, plan_factory=_two_requests)
-    runtime = _make(
+    node = DistinctPlans(n=2, plan_factory=two_request_plan)
+    runtime = scripted_runtime(
         node, evaluator, max_pending=1, retry_limit=1, failed_trial_results="budget"
     )
     real_receive = runtime.optimization._receive
@@ -610,7 +614,7 @@ def test_a_suspended_record_at_the_head_does_not_block_later_records() -> None:
 
         runtime.ledger.release_ticket = counting_release
         with pytest.raises(RuntimeError, match="node refused"):
-            _settle(runtime)
+            settle_runtime(runtime)
         runtime.ledger.release_ticket = original_release
         assert releases == 0
         later = [
@@ -625,12 +629,12 @@ def test_a_suspended_record_at_the_head_does_not_block_later_records() -> None:
         runtime.close()
 
 
-def _failed_attempts(node: Strategy, runtime: _Runtime, count: int) -> None:
+def _failed_attempts(node: ScriptedStrategy, runtime: _Runtime, count: int) -> None:
     error = RuntimeError("the node refused")
     for index in range(1, count + 1):
         node.fail_apply_on[index] = error
         with pytest.raises(RuntimeError):
-            _settle(runtime)
+            settle_runtime(runtime)
 
 
 def _signal_inside(runtime: _Runtime, attribute: str, *, times: int = 1) -> None:
@@ -671,7 +675,7 @@ def test_a_sigint_at_each_commit_stage_finishes_the_publication(
     evaluator = ScriptedEvaluator()
     if position == "cancel":
         node = DistinctPlans(n=2)
-        runtime = _make(node, evaluator)
+        runtime = scripted_runtime(node, evaluator)
         _failed_attempts(node, runtime, 1)
         _closing_node(node)
         node.fail_apply_on.clear()
@@ -685,16 +689,18 @@ def test_a_sigint_at_each_commit_stage_finishes_the_publication(
             ("silent", 0),
             ("fail", 0),
         ]
-        runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
+        runtime = scripted_runtime(
+            node, evaluator, retry_limit=1, failed_trial_results="budget"
+        )
         with pytest.raises(RuntimeError):
             runtime.step()
         evaluator.delays[1] = 2
-        _fail_step(runtime, node.fail_apply_on[2])
+        fail_step(runtime, node.fail_apply_on[2])
         node.fail_apply_on.clear()
     elif position == "finish":
         runtime = _publish_closing_runtime()
     else:
-        runtime = _make(Strategy(n=2))
+        runtime = scripted_runtime(ScriptedStrategy(n=2))
     events: list[Any] = []
     for event_type in (
         PostEvaluationRequestEvent,
@@ -747,7 +753,7 @@ def test_a_sigint_at_each_commit_stage_finishes_the_publication(
 def test_a_sigint_inside_a_handler_keeps_its_arrival_before_the_handler_failure() -> (
     None
 ):
-    runtime = _make(Strategy(n=2))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
     saved = signal.getsignal(signal.SIGINT)
     failure = RuntimeError("handler failed")
     seen: list[str] = []
@@ -780,7 +786,7 @@ def test_a_sigint_inside_a_handler_keeps_its_arrival_before_the_handler_failure(
 
 
 def test_a_sigint_between_publication_events_joins_the_failure_order() -> None:
-    runtime = _make(Strategy(n=2))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
     saved = signal.getsignal(signal.SIGINT)
     first = ValueError("plan observer")
     later = LookupError("request observer")
@@ -839,7 +845,7 @@ def test_a_sigint_between_publication_events_joins_the_failure_order() -> None:
 
 
 def test_a_tail_sigint_after_the_last_event_without_handlers_is_raised() -> None:
-    runtime = _make(Strategy(n=2))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
     saved = signal.getsignal(signal.SIGINT)
 
     def events() -> Any:
@@ -863,7 +869,7 @@ def test_a_tail_sigint_after_the_last_event_without_handlers_is_raised() -> None
 
 
 def test_a_second_sigint_during_delivery_bypasses_failure_collection() -> None:
-    runtime = _make(Strategy(n=2))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
     saved = signal.getsignal(signal.SIGINT)
     seen: list[str] = []
     assert runtime.step() is StepStatus.ADVANCED
@@ -888,7 +894,7 @@ def test_a_second_sigint_during_delivery_bypasses_failure_collection() -> None:
 
 
 def test_a_custom_sigint_handler_is_left_in_place_during_delivery() -> None:
-    runtime = _make(Strategy(n=2))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
     saved = signal.getsignal(signal.SIGINT)
     calls: list[int] = []
     seen: list[str] = []
@@ -919,7 +925,7 @@ def test_a_custom_sigint_handler_is_left_in_place_during_delivery() -> None:
 
 
 def test_a_stop_iteration_from_a_handler_is_raised_unchanged() -> None:
-    runtime = _make(Strategy(n=2))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
     first = StopIteration("exhausted")
     seen: list[str] = []
     assert runtime.step() is StepStatus.ADVANCED
@@ -941,7 +947,7 @@ def test_a_stop_iteration_from_a_handler_is_raised_unchanged() -> None:
 
 
 def test_a_handler_that_installs_another_sigint_handler_keeps_it() -> None:
-    runtime = _make(Strategy(n=2))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
     saved = signal.getsignal(signal.SIGINT)
     calls: list[int] = []
 
@@ -967,8 +973,8 @@ def test_a_handler_that_installs_another_sigint_handler_keeps_it() -> None:
 
 
 def test_a_second_sigint_stops_a_nested_delivery_immediately() -> None:
-    runtime = _make(Strategy(n=2))
-    child = _make(Strategy(n=2))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
+    child = scripted_runtime(ScriptedStrategy(n=2))
     saved = signal.getsignal(signal.SIGINT)
     seen: list[str] = []
     assert runtime.step() is StepStatus.ADVANCED
@@ -1004,7 +1010,7 @@ def test_a_second_sigint_stops_a_nested_delivery_immediately() -> None:
 
 
 def test_a_deferred_sigint_and_close_keep_interrupt_priority() -> None:
-    runtime = _make(Strategy(n=2))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
     saved = signal.getsignal(signal.SIGINT)
     log: list[str] = []
     assert runtime.step() is StepStatus.ADVANCED
@@ -1035,7 +1041,7 @@ def test_a_deferred_sigint_and_close_keep_interrupt_priority() -> None:
 
 
 def test_a_sigint_during_a_standalone_finish_joins_its_failure_order() -> None:
-    runtime = _make(Strategy(n=2), hard_max_fe=0)
+    runtime = scripted_runtime(ScriptedStrategy(n=2), hard_max_fe=0)
     saved = signal.getsignal(signal.SIGINT)
     failure = RuntimeError("run start failed")
     events: list[str] = []
@@ -1061,7 +1067,7 @@ def test_a_sigint_during_a_standalone_finish_joins_its_failure_order() -> None:
 
 
 def test_a_deferred_sigint_delivers_publication_events_before_reraising() -> None:
-    runtime = _make(Strategy(n=2))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
     events: list[Any] = []
     runtime.callbacks.register(GenerationEndEvent, events.append)
     try:
@@ -1081,7 +1087,7 @@ def test_a_deferred_sigint_delivers_publication_events_before_reraising() -> Non
 def test_a_second_sigint_while_stopping_handles_makes_the_run_fatal() -> None:
     evaluator = ScriptedEvaluator()
     node = DistinctPlans(n=2)
-    runtime = _make(node, evaluator)
+    runtime = scripted_runtime(node, evaluator)
     _failed_attempts(node, runtime, 2)
     _closing_node(node)
     node.fail_apply_on.clear()
@@ -1099,7 +1105,7 @@ def test_a_second_sigint_while_stopping_handles_makes_the_run_fatal() -> None:
 def test_a_custom_handler_interrupt_makes_the_run_fatal() -> None:
     evaluator = ScriptedEvaluator()
     node = DistinctPlans(n=2)
-    runtime = _make(node, evaluator)
+    runtime = scripted_runtime(node, evaluator)
     _failed_attempts(node, runtime, 3)
     _closing_node(node)
     node.fail_apply_on.clear()
@@ -1130,7 +1136,7 @@ def test_a_custom_handler_interrupt_makes_the_run_fatal() -> None:
 
 
 def test_a_sigint_ignored_handler_is_left_in_place() -> None:
-    runtime = _make(Strategy(n=2))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
     saved = signal.getsignal(signal.SIGINT)
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     try:
@@ -1145,7 +1151,7 @@ def test_a_sigint_ignored_handler_is_left_in_place() -> None:
 def test_a_base_exception_from_a_closing_call_makes_the_run_fatal() -> None:
     evaluator = ScriptedEvaluator()
     node = DistinctPlans(n=2)
-    runtime = _make(node, evaluator)
+    runtime = scripted_runtime(node, evaluator)
     _failed_attempts(node, runtime, 1)
     _closing_node(node)
     node.fail_apply_on.clear()
@@ -1183,12 +1189,14 @@ def test_a_publication_takes_the_arrivals_its_closing_produced() -> None:
     node = DistinctPlans(n=2, completion="partial_allowed")
     node.fail_apply_on[1] = RuntimeError("the node refused")
     node.fail_apply_on[2] = RuntimeError("the node refused")
-    runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
+    runtime = scripted_runtime(
+        node, evaluator, retry_limit=1, failed_trial_results="budget"
+    )
     try:
         with pytest.raises(RuntimeError):
             runtime.step()
         evaluator.delays[1] = 2
-        _fail_step(runtime, node.fail_apply_on[2])
+        fail_step(runtime, node.fail_apply_on[2])
         node.fail_apply_on.clear()
         calls: list[int] = []
         original = runtime.ledger.deliver_pending
@@ -1198,7 +1206,7 @@ def test_a_publication_takes_the_arrivals_its_closing_produced() -> None:
             return original()
 
         runtime.ledger.deliver_pending = counting_deliver_pending
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert calls
         state = runtime.ledger.export_state()
         assert state["version"] == 5
@@ -1214,7 +1222,7 @@ def test_a_publication_takes_the_arrivals_its_closing_produced() -> None:
 def test_a_refill_delivery_failure_makes_no_irreversible_call(
     failure: str,
 ) -> None:
-    runtime = _make(_refill_node(), max_pending=2)
+    runtime = scripted_runtime(_refill_node(), max_pending=2)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         step = runtime.optimization.step_index
@@ -1237,14 +1245,16 @@ def test_a_suspended_replicate_orphan_keeps_no_kept_row(
     evaluator = FailsFailureAck()
     evaluator.script[1] = [("complete", 0)]
     evaluator.script[2] = [("complete", 0)]
-    node = DistinctPlans(n=2, plan_factory=_replicate_requests)
-    runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
+    node = DistinctPlans(n=2, plan_factory=replicated_request_plan)
+    runtime = scripted_runtime(
+        node, evaluator, retry_limit=1, failed_trial_results="budget"
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         evaluator.script[3] = [("complete", 0)]
         evaluator.script[4] = [("fail", 0)]
-        archive_before = _rows(runtime.optimization.published.archive)
-        population_before = _rows(runtime.optimization.published.population)
+        archive_before = collection_rows(runtime.optimization.published.archive)
+        population_before = collection_rows(runtime.optimization.published.population)
         with pytest.raises(RuntimeError, match="acknowledgement failed"):
             runtime.step()
         entry = runtime.optimization.plans[0]
@@ -1289,8 +1299,11 @@ def test_a_suspended_replicate_orphan_keeps_no_kept_row(
         assert entry.ticket is not None
         assert entry.ticket.state is _TicketState.CANCELLED
         assert runtime.optimization.orphan_ids(1) == {}
-        assert _rows(runtime.optimization.published.archive) == archive_before
-        assert _rows(runtime.optimization.published.population) == population_before
+        assert collection_rows(runtime.optimization.published.archive) == archive_before
+        assert (
+            collection_rows(runtime.optimization.published.population)
+            == population_before
+        )
     finally:
         runtime.close()
 
@@ -1300,7 +1313,7 @@ def test_a_second_interrupt_mid_bookkeeping_is_fatal_and_close_returns_handles()
 ):
     evaluator = ScriptedEvaluator()
     node = DistinctPlans(n=2)
-    runtime = _make(node, evaluator)
+    runtime = scripted_runtime(node, evaluator)
     _failed_attempts(node, runtime, 1)
     _closing_node(node)
     node.fail_apply_on.clear()
@@ -1325,7 +1338,7 @@ def test_a_second_interrupt_mid_bookkeeping_is_fatal_and_close_returns_handles()
 def test_a_sigint_right_after_the_handler_install_is_kept(
     twice: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    runtime = _make(Strategy(n=2))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
     saved = signal.getsignal(signal.SIGINT)
     install = signal.signal
     fired: list[bool] = []
@@ -1348,7 +1361,7 @@ def test_a_sigint_right_after_the_handler_install_is_kept(
     monkeypatch.setattr(signal, "signal", install_and_deliver)
     try:
         with pytest.raises(KeyboardInterrupt):
-            _settle(runtime)
+            settle_runtime(runtime)
         assert runtime.fatal is False
         assert signal.getsignal(signal.SIGINT) is saved
     finally:
@@ -1383,7 +1396,7 @@ class AckFailsOnce(ScriptedEvaluator):
         super().acknowledge(handle, sequence)
 
 
-class NamesPlans(Strategy):
+class NamesPlans(ScriptedStrategy):
     """Shift every proposal so each attempt is its own plan."""
 
     def _candidates(self, population: Any, attempt: int) -> Any:
@@ -1396,16 +1409,18 @@ class NamesPlans(Strategy):
 def test_closing_request_events_come_after_the_real_arrivals() -> None:
     evaluator = AckFailsOnce()
     node = NamesPlans(n=2, completion="partial_allowed")
-    runtime = _make(node, evaluator, failed_trial_results="budget", retry_limit=1)
+    runtime = scripted_runtime(
+        node, evaluator, failed_trial_results="budget", retry_limit=1
+    )
     events: list[PostEvaluationRequestEvent] = []
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
         for request_id in (2, 3):
             evaluator.script[request_id] = [("partial", 1)] + [("silent", 0)] * 100
             node.fail_apply_on[request_id] = RuntimeError(f"reject {request_id}")
             with pytest.raises(RuntimeError):
-                _settle(runtime)
+                settle_runtime(runtime)
         evaluator.script[2] = [("fail", 0)]
         error = evaluator.ack_error
         with pytest.raises(RuntimeError) as raised:
@@ -1413,7 +1428,7 @@ def test_closing_request_events_come_after_the_real_arrivals() -> None:
         assert raised.value is error
         assert runtime.step() is StepStatus.WAITING
         evaluator.script[3] = [("complete", 0)]
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         seen = [
             (int(require(event.request_id)), require(event.status).value)
             for event in events
@@ -1442,19 +1457,19 @@ def test_a_handler_registered_during_cancel_receives_the_next_step() -> None:
             return super().cancel(handle)
 
     evaluator = RegisterOnCancel()
-    node = Strategy(n=2, completion="partial_allowed", vary=True)
-    runtime = _make(node, evaluator)
+    node = ScriptedStrategy(n=2, completion="partial_allowed", vary=True)
+    runtime = scripted_runtime(node, evaluator)
     evaluator.runtime = runtime
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         evaluator.script[2] = [("partial", 1)] + [("silent", 0)] * 30
         node.fail_apply_on[2] = RuntimeError("reject first attempt")
         with pytest.raises(RuntimeError):
-            _settle(runtime)
-        assert _settle(runtime) is StepStatus.ADVANCED
+            settle_runtime(runtime)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert evaluator.request_events == []
         assert evaluator.plan_events == []
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert [
             int(require(event.request_id)) for event in evaluator.request_events
         ] == [4]
@@ -1477,23 +1492,23 @@ def test_a_late_handler_receives_this_step_with_another_subscriber() -> None:
             return super().cancel(handle)
 
     evaluator = RegisterOnCancel()
-    node = Strategy(n=2, completion="partial_allowed", vary=True)
-    runtime = _make(node, evaluator)
+    node = ScriptedStrategy(n=2, completion="partial_allowed", vary=True)
+    runtime = scripted_runtime(node, evaluator)
     evaluator.runtime = runtime
     runtime.callbacks.register(PostEvaluationRequestEvent, lambda event: None)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         evaluator.script[2] = [("partial", 1)] + [("silent", 0)] * 30
         node.fail_apply_on[2] = RuntimeError("reject first attempt")
         with pytest.raises(RuntimeError):
-            _settle(runtime)
-        assert _settle(runtime) is StepStatus.ADVANCED
+            settle_runtime(runtime)
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert evaluator.request_events
     finally:
         runtime.close()
 
 
-class RetainsProposal(Strategy):
+class RetainsProposal(ScriptedStrategy):
     """Keep the proposed population and mutate it after results arrive."""
 
     def __init__(self, mutation: str, **options: Any) -> None:
@@ -1549,14 +1564,14 @@ def test_the_proposal_snapshot_keeps_events_stable_under_strategy_writes(
 ) -> None:
     for handlers in ("none", "request", "plan"):
         node = RetainsProposal(mutation, n=3)
-        runtime = _make(node, seed=401)
+        runtime = scripted_runtime(node, seed=401)
         events: list[PostEvaluationEvent] = []
         if handlers == "request":
             runtime.callbacks.register(PostEvaluationRequestEvent, lambda event: None)
         elif handlers == "plan":
             runtime.callbacks.register(PostEvaluationEvent, events.append)
         try:
-            assert _run(runtime, 3) == [StepStatus.ADVANCED] * 3
+            assert run_steps(runtime, 3) == [StepStatus.ADVANCED] * 3
             assert runtime.optimization.step_index == 3
             population = runtime.optimization.published.population
             for event in events:
@@ -1610,7 +1625,7 @@ def test_the_proposal_snapshot_keeps_events_stable_under_strategy_writes(
 def test_the_commit_stage_reraises_an_interrupt_with_its_own_type(
     error: BaseException,
 ) -> None:
-    runtime = _make(Strategy(n=2))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
 
     def failing_publish(*args: Any, **kwargs: Any) -> None:
         raise error
@@ -1633,8 +1648,10 @@ def test_arrivals_and_suspended_failures_serialize_error_details_the_same() -> N
     )
 
     evaluator = LedgerEvaluator()
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     ledger.suspend_ticket(ticket)
     record = ticket.requests[0]
     evaluator.steps[int(record.request_id)] = [("fail", 0)]
@@ -1658,9 +1675,13 @@ def test_arrivals_and_suspended_failures_serialize_error_details_the_same() -> N
 
 def test_a_released_suspended_waiting_record_closes_on_the_next_poll() -> None:
     evaluator = LedgerEvaluator()
-    ledger = _ledger(evaluator, max_pending=1)
-    first = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
-    second = ledger.issue(_ids([2]), _Candidates([2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, max_pending=1)
+    first = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
+    second = ledger.issue(
+        grouped_plan([2]), CandidateRows([2]), owner=ledger_owner(), step=0
+    )
     ledger.suspend_ticket(second)
     evaluator.available = 1
     assert ledger.poll()[0].final
@@ -1702,14 +1723,18 @@ def test_every_generated_final_arrival_keeps_its_fields() -> None:
     facts: list[tuple[Any, ...]] = []
 
     evaluator = LedgerEvaluator()
-    ledger = _ledger(evaluator)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     ledger.cancel(ticket)
     facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
 
     evaluator = LedgerEvaluator()
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     ledger.suspend_ticket(ticket)
     record = ticket.requests[0]
     evaluator.steps[int(record.request_id)] = [("fail", 0)]
@@ -1718,10 +1743,12 @@ def test_every_generated_final_arrival_keeps_its_fields() -> None:
     ledger.cancel(ticket)
     facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
 
-    evaluator = _RepeatingEvaluator(_failed_update)
+    evaluator = RepeatingEvaluator(failed_update)
     evaluator.ack_failures[1] = 1
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     with pytest.raises(RuntimeError):
         ledger.poll()
     ledger.poll()
@@ -1729,29 +1756,31 @@ def test_every_generated_final_arrival_keeps_its_fields() -> None:
     facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
 
     evaluator = LedgerEvaluator()
-    ledger = _ledger(evaluator, max_pending=1)
-    ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, max_pending=1)
+    ledger.issue(
+        grouped_plan([1], [2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     ticket = ledger._tickets[0]
     ledger.cancel(ticket)
     facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
 
     evaluator = LedgerEvaluator()
-    ledger = _ledger(evaluator)
+    ledger = checked_ledger(evaluator)
     ledger.issue(
         EvaluationPlan.of(np.empty(0, dtype=np.int64)),
-        _Candidates([]),
-        owner=_owner(),
+        CandidateRows([]),
+        owner=ledger_owner(),
         step=0,
     )
     facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
 
     evaluator = LedgerEvaluator()
-    ledger = _ledger(evaluator, hard_max_fe=0)
-    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, hard_max_fe=0)
+    ledger.issue(grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0)
     facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
 
-    evaluator = _RefusingSecondSubmit({2})
-    ledger = _ledger(evaluator, max_pending=3)
+    evaluator = RefusingCandidateIdsEvaluator({2})
+    ledger = checked_ledger(evaluator, max_pending=3)
     plan = EvaluationPlan(
         requests=tuple(
             PlannedEvaluation(candidate_ids=np.array([value], dtype=np.int64))
@@ -1759,13 +1788,15 @@ def test_every_generated_final_arrival_keeps_its_fields() -> None:
         )
     )
     with contextlib.suppress(RuntimeError):
-        ledger.issue(plan, _Candidates([1, 2, 3]), owner=_owner(), step=0)
+        ledger.issue(plan, CandidateRows([1, 2, 3]), owner=ledger_owner(), step=0)
     facts.extend(_arrival_facts(arrival) for arrival in _final_arrivals(ledger))
 
-    evaluator = _RepeatingEvaluator(_failed_update)
+    evaluator = RepeatingEvaluator(failed_update)
     evaluator.ack_failures[1] = 1
-    ledger = _ledger(evaluator, retry_limit=1, timeout=1.0)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1, timeout=1.0)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     ledger.suspend_ticket(ticket)
     with pytest.raises(RuntimeError):
         ledger.poll()
@@ -1776,9 +1807,11 @@ def test_every_generated_final_arrival_keeps_its_fields() -> None:
     evaluator.silent = True
     facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
 
-    evaluator = _SilentEvaluator()
-    ledger = _ledger(evaluator, timeout=0.0)
-    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator = SilentEvaluator()
+    ledger = checked_ledger(evaluator, timeout=0.0)
+    ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
 
     assert facts == [
@@ -1886,9 +1919,11 @@ def test_every_generated_final_arrival_keeps_its_fields() -> None:
 
 def test_a_waiting_retry_closes_uncharged_with_the_current_ledger_charge() -> None:
     evaluator = LedgerEvaluator()
-    ledger = _ledger(evaluator, retry_limit=1, max_pending=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
-    ledger.issue(_ids([9]), _Candidates([9]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1, max_pending=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
+    ledger.issue(grouped_plan([9]), CandidateRows([9]), owner=ledger_owner(), step=0)
     evaluator.steps[1] = [("fail", 0)]
     evaluator.steps[2] = [("silent", 0)] * 50
     evaluator.available = 1
@@ -1914,8 +1949,10 @@ def test_a_waiting_retry_closes_uncharged_with_the_current_ledger_charge() -> No
 
 def test_a_budget_refused_waiting_retry_is_uncharged_at_the_current_charge() -> None:
     evaluator = LedgerEvaluator()
-    ledger = _ledger(evaluator, retry_limit=1, hard_max_fe=3)
-    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1, hard_max_fe=3)
+    ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     evaluator.steps[1] = [("fail", 0)]
     evaluator.available = 5
     arrivals = _final_arrivals(ledger)
@@ -1936,10 +1973,12 @@ def test_a_budget_refused_waiting_retry_is_uncharged_at_the_current_charge() -> 
 
 
 def test_a_closed_retry_pending_handle_is_returned_to_the_evaluator() -> None:
-    evaluator = _RepeatingEvaluator(_failed_update)
+    evaluator = RepeatingEvaluator(failed_update)
     evaluator.ack_failures[1] = 1
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(
+        grouped_plan([1, 2]), CandidateRows([1, 2]), owner=ledger_owner(), step=0
+    )
     ledger.suspend_ticket(ticket)
     with pytest.raises(RuntimeError):
         ledger.poll()
@@ -1964,8 +2003,10 @@ def test_release_handles_returns_a_handle_left_by_an_interrupted_stop() -> None:
             return True
 
     evaluator = CancelThenInterrupt()
-    ledger = _ledger(evaluator)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
     record = ticket.requests[0]
     with pytest.raises(KeyboardInterrupt):
         ledger.cancel(ticket)
@@ -1988,8 +2029,10 @@ def test_release_handles_detaches_when_cancel_raises() -> None:
             return True
 
     evaluator = CancelRaisesDetachSucceeds()
-    ledger = _ledger(evaluator)
-    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    ledger = checked_ledger(evaluator)
+    ticket = ledger.issue(
+        grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
+    )
     record = ticket.requests[0]
     ledger.release_handles()
     assert evaluator.detach_calls == 1
@@ -2011,9 +2054,12 @@ def test_cancel_stops_calling_the_evaluator_after_an_interrupt() -> None:
             return super().cancel(handle)
 
     evaluator = InterruptFirstCancel()
-    ledger = _ledger(evaluator, max_pending=3)
+    ledger = checked_ledger(evaluator, max_pending=3)
     ticket = ledger.issue(
-        _ids([1], [2], [3]), _Candidates([1, 2, 3]), owner=_owner(), step=0
+        grouped_plan([1], [2], [3]),
+        CandidateRows([1, 2, 3]),
+        owner=ledger_owner(),
+        step=0,
     )
     with pytest.raises(KeyboardInterrupt):
         ledger.cancel(ticket)
@@ -2046,10 +2092,13 @@ def test_a_submission_wave_stops_cancelling_after_an_interrupt() -> None:
             return super().cancel(handle)
 
     evaluator = RejectThird()
-    ledger = _ledger(evaluator, max_pending=3)
+    ledger = checked_ledger(evaluator, max_pending=3)
     with pytest.raises(KeyboardInterrupt):
         ledger.issue(
-            _ids([1], [2], [3]), _Candidates([1, 2, 3]), owner=_owner(), step=0
+            grouped_plan([1], [2], [3]),
+            CandidateRows([1, 2, 3]),
+            owner=ledger_owner(),
+            step=0,
         )
     assert evaluator.calls == [1]
     assert [
@@ -2071,9 +2120,12 @@ def test_a_falsy_interrupt_outlives_a_later_handle_that_returns() -> None:
             return super().cancel(handle)
 
     evaluator = InterruptFirstCancel()
-    ledger = _ledger(evaluator, max_pending=3)
+    ledger = checked_ledger(evaluator, max_pending=3)
     ticket = ledger.issue(
-        _ids([1], [2], [3]), _Candidates([1, 2, 3]), owner=_owner(), step=0
+        grouped_plan([1], [2], [3]),
+        CandidateRows([1, 2, 3]),
+        owner=ledger_owner(),
+        step=0,
     )
     with pytest.raises(FalseInterrupt) as raised:
         ledger.release_handles()
@@ -2083,11 +2135,11 @@ def test_a_falsy_interrupt_outlives_a_later_handle_that_returns() -> None:
 
 
 def test_a_zero_candidate_record_closes_through_the_generated_arrival_rule() -> None:
-    ledger = _ledger(LedgerEvaluator())
+    ledger = checked_ledger(LedgerEvaluator())
     ticket = ledger.issue(
         EvaluationPlan.of(np.empty(0, dtype=np.int64)),
-        _Candidates([]),
-        owner=_owner(),
+        CandidateRows([]),
+        owner=ledger_owner(),
         step=0,
     )
     record = ticket.requests[0]
@@ -2104,7 +2156,7 @@ def test_a_zero_candidate_record_closes_through_the_generated_arrival_rule() -> 
 def test_an_interrupt_during_the_handler_restore_keeps_the_in_progress_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    runtime = _make(Strategy(n=2))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
     error = SystemExit("stop")
     marker = KeyboardInterrupt("interrupted restore")
 
@@ -2139,7 +2191,7 @@ def test_an_interrupt_during_the_handler_restore_keeps_the_in_progress_failure(
 def test_an_interrupted_restore_is_completed_by_close(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    runtime = _make(Strategy(n=2))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
     saved = signal.getsignal(signal.SIGINT)
     real_signal = signal.signal
     error = SystemExit("restore interrupted")
@@ -2186,9 +2238,12 @@ def test_a_collect_interrupt_stops_the_poll() -> None:
             raise KeyboardInterrupt("interrupted collect")
 
     evaluator = InterruptFirstCollect()
-    ledger = _ledger(evaluator, max_pending=3)
+    ledger = checked_ledger(evaluator, max_pending=3)
     ticket = ledger.issue(
-        _ids([1], [2], [3]), _Candidates([1, 2, 3]), owner=_owner(), step=0
+        grouped_plan([1], [2], [3]),
+        CandidateRows([1, 2, 3]),
+        owner=ledger_owner(),
+        step=0,
     )
     evaluator.calls.clear()
     with pytest.raises(KeyboardInterrupt):
@@ -2221,11 +2276,14 @@ def test_a_submit_interrupt_keeps_the_handles_the_wave_started() -> None:
             return super().cancel(handle)
 
     evaluator = InterruptSecondSubmit()
-    ledger = _ledger(evaluator, max_pending=3)
+    ledger = checked_ledger(evaluator, max_pending=3)
     caught: BaseException | None = None
     try:
         ledger.issue(
-            _ids([1], [2], [3]), _Candidates([1, 2, 3]), owner=_owner(), step=0
+            grouped_plan([1], [2], [3]),
+            CandidateRows([1, 2, 3]),
+            owner=ledger_owner(),
+            step=0,
         )
     except BaseException as raised:
         caught = raised
@@ -2247,11 +2305,11 @@ def test_an_interrupted_first_issue_keeps_its_records_in_the_published_plan() ->
 
     def plan(node: Any, offspring: Any) -> Any:
         first, second, third = offspring.get_array("id")[:3]
-        return _ids([first], [second], [third])
+        return grouped_plan([first], [second], [third])
 
     evaluator = InterruptSecondSubmit()
-    runtime = _make(
-        Strategy(n=3, plan_factory=plan, vary=True),
+    runtime = scripted_runtime(
+        ScriptedStrategy(n=3, plan_factory=plan, vary=True),
         evaluator,
         failed_trial_results="budget",
         max_pending=3,
@@ -2277,7 +2335,7 @@ def test_an_interrupted_first_issue_keeps_its_records_in_the_published_plan() ->
         assert getattr(caught, "ticket", None) is not None
         assert [len(entry.records) for entry in runtime.optimization.plans] == [3]
 
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
 
         assert [(ident, status) for ident, status, _ in events] == [
             (2, "failed"),
@@ -2295,7 +2353,12 @@ def test_an_interrupted_first_issue_keeps_its_records_in_the_published_plan() ->
             6,
         ]
         assert runtime.ledger.charged == 5
-        assert _rows(runtime.optimization.published.archive)["id"] == [0, 1, 2, 3]
+        assert collection_rows(runtime.optimization.published.archive)["id"] == [
+            0,
+            1,
+            2,
+            3,
+        ]
     finally:
         runtime.close()
 
@@ -2303,7 +2366,7 @@ def test_an_interrupted_first_issue_keeps_its_records_in_the_published_plan() ->
 def test_an_interrupt_while_installing_the_handler_keeps_the_in_progress_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    runtime = _make(Strategy(n=2))
+    runtime = scripted_runtime(ScriptedStrategy(n=2))
     error = SystemExit("SIGTERM after installing the temporary handler")
     real_signal = signal.signal
     saved_sigint = signal.getsignal(signal.SIGINT)
@@ -2365,13 +2428,13 @@ def test_a_terminal_wave_raises_the_cancellation_interrupt() -> None:
             return super().cancel(handle)
 
     evaluator = RejectThird()
-    ledger = _ledger(evaluator, max_pending=3)
+    ledger = checked_ledger(evaluator, max_pending=3)
     caught: BaseException | None = None
     try:
         ledger.issue(
-            _ids([1], [2], [3]),
-            _Candidates([1, 2, 3]),
-            owner=_owner(),
+            grouped_plan([1], [2], [3]),
+            CandidateRows([1, 2, 3]),
+            owner=ledger_owner(),
             step=0,
             terminal_on_failure=True,
         )

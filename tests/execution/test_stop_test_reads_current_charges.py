@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-import numpy as np
 from _evaluator_limits import _runtime_configured
-from test_driver import Strategy
+from _support.problems import sphere_problem_bounded_by_five as _problem
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import RandomInitializer, SerialEvaluator, max_fe
 from saealib.execution.driving import (
@@ -15,18 +15,6 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.execution.islands import Islands
-from saealib.problem import Problem
-
-
-def _problem() -> Problem:
-    return Problem(
-        func=lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[-5.0, -5.0],
-        ub=[5.0, 5.0],
-    )
 
 
 def test_two_islands_on_one_problem_share_their_stop_count() -> None:
@@ -34,7 +22,7 @@ def test_two_islands_on_one_problem_share_their_stop_count() -> None:
     shared = base.derive()
     islands = [
         Optimizer(
-            strategy=Strategy(n=1),
+            strategy=ScriptedStrategy(n=1),
             initializer=RandomInitializer(2, 2),
             termination=max_fe(6),
             problem=shared,
@@ -72,7 +60,7 @@ def test_a_shared_problem_stop_condition_sees_a_siblings_charges() -> None:
 
     islands = [
         Optimizer(
-            strategy=Strategy(n=1),
+            strategy=ScriptedStrategy(n=1),
             initializer=RandomInitializer(2, 2),
             termination=condition(index),
             problem=shared,
@@ -157,13 +145,13 @@ def test_a_stop_decision_is_reused_only_while_observation_and_count_are_unchange
     base = _problem()
     shared = base.derive()
     first = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(2, 2),
         termination=condition,
         problem=shared,
     )
     second = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(2, 2),
         termination=max_fe(100),
         problem=shared,

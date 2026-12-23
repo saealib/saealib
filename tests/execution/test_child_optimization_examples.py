@@ -6,7 +6,8 @@ from typing import Any
 
 import numpy as np
 from _evaluator_limits import _runtime_configured
-from test_driver import ScriptedEvaluator, Strategy
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import Problem, RandomInitializer, max_gen
 from saealib.execution.driving import (
@@ -54,13 +55,13 @@ def _problem(dim: int, func: Any | None = None) -> Problem:
 
 def test_two_children_of_different_dimensions_advance_alternately() -> None:
     first = Optimizer(
-        strategy=Strategy(n=2),
+        strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(1),
         problem=_problem(2),
     )
     second = Optimizer(
-        strategy=Strategy(n=2),
+        strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(1),
         problem=_problem(3),
@@ -143,13 +144,13 @@ def _cooperative_run(fail_once: bool) -> tuple[Any, ...]:
         return objective
 
     first = Optimizer(
-        strategy=Strategy(n=2),
+        strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(1),
         problem=_problem(2, block(0)),
     )
     second = Optimizer(
-        strategy=Strategy(n=2),
+        strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(1),
         problem=_problem(2, block(2)),

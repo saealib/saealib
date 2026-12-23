@@ -7,13 +7,21 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.component_fixtures import (
+    ChildContainerComponent,
+    DeclaringActionComponent,
+    DerivedParameterComponent,
+    FailingHandlerComponent,
+    NamedChildComponent,
+    ScoreColumns,
+)
+from _support.driven_runtimes import ScriptedOptimizer, commit_runtime
+from _support.driven_runtimes import polling_runtime as _refill_make
 from _support.narrowing import root_strategy
-from test_commit import Breaks, Node, ScriptedOptimizer, Tuned, _make, _problem
-from test_commit_structure import Box, Leaf
-from test_driver import ScoreColumns
-from test_driver_refill import Node as RefillNode
-from test_driver_refill import PollEvaluator
-from test_driver_refill import _make as _refill_make
+from _support.polling_evaluators import PollEvaluator
+from _support.problems import sphere_problem_bounded_by_five
+from _support.strategy_nodes import RefillingStrategy as RefillNode
+from _support.strategy_nodes import ScaledStrategy
 
 from saealib import InequalityConstraint, Problem, ViolationAggregator
 from saealib.component import Component
@@ -39,7 +47,7 @@ class Broken(Component):
     def __init__(self, error: BaseException) -> None:
         self._value = 0
         self.error = error
-        self.child = Leaf("child")
+        self.child = NamedChildComponent("child")
 
     @property
     def value(self) -> int:
@@ -48,7 +56,7 @@ class Broken(Component):
     @value.setter
     def value(self, value: int) -> None:
         self._value = int(value)
-        self.child = Leaf("other")
+        self.child = NamedChildComponent("other")
         raise self.error
 
 
@@ -106,18 +114,6 @@ class Nested(Component):
                 raise
 
 
-class Declares(ScoreColumns):
-    """Run one prepared action while its declaration is read."""
-
-    def __init__(self, action: Any = None) -> None:
-        self.action = action
-
-    def get_required_attrs(self, problem: Any) -> list[Any]:
-        if self.action is not None:
-            self.action()
-        return []
-
-
 class Iterating(ScoreColumns):
     """Close the run while its declaration is iterated."""
 
@@ -143,8 +139,8 @@ class Iterating(ScoreColumns):
 
 
 def test_a_structural_rejection_is_recoverable_and_undoes_its_writes() -> None:
-    runtime = _make(first=Box(), on_rejection="stop")
-    box = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=ChildContainerComponent(), on_rejection="stop")
+    box = root_strategy(runtime, ScaledStrategy).first
     original = box.parts
     try:
         runtime.request(ReplaceComponent("strategy.first.parts[1]", box.parts[0]))
@@ -162,8 +158,8 @@ def test_a_seed_failure_is_recoverable_and_undoes_the_placement() -> None:
         def __init__(self) -> None:
             self.seed = -1
 
-    runtime = _make(first=Box(), on_rejection="stop")
-    box = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=ChildContainerComponent(), on_rejection="stop")
+    box = root_strategy(runtime, ScaledStrategy).first
     original = box.first
     try:
         runtime.request(ReplaceComponent("strategy.first.first", BadSeed()))
@@ -177,8 +173,8 @@ def test_a_seed_failure_is_recoverable_and_undoes_the_placement() -> None:
 
 
 def test_a_declaration_that_replaces_a_child_then_raises_is_not_recoverable() -> None:
-    box = Box()
-    other = Leaf("other")
+    box = ChildContainerComponent()
+    other = NamedChildComponent("other")
     armed: list[int] = []
 
     def action() -> None:
@@ -186,11 +182,13 @@ def test_a_declaration_that_replaces_a_child_then_raises_is_not_recoverable() ->
             vars(box)["first"] = other
             raise RuntimeError("declaration failed")
 
-    box.second = Declares(action)
-    runtime = _make(first=box)
+    box.second = DeclaringActionComponent(action)
+    runtime = commit_runtime(first=box)
     armed.append(1)
     try:
-        runtime.request(ReplaceComponent("strategy.generator", Leaf("generator")))
+        runtime.request(
+            ReplaceComponent("strategy.generator", NamedChildComponent("generator"))
+        )
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is False
@@ -203,18 +201,20 @@ def test_a_declaration_that_replaces_a_child_then_raises_is_not_recoverable() ->
 
 
 def test_a_declaration_that_raises_without_replacing_is_recoverable() -> None:
-    box = Box()
+    box = ChildContainerComponent()
     armed: list[int] = []
 
     def action() -> None:
         if armed:
             raise RuntimeError("declaration failed")
 
-    box.second = Declares(action)
-    runtime = _make(first=box, on_rejection="stop")
+    box.second = DeclaringActionComponent(action)
+    runtime = commit_runtime(first=box, on_rejection="stop")
     armed.append(1)
     try:
-        runtime.request(ReplaceComponent("strategy.generator", Leaf("generator")))
+        runtime.request(
+            ReplaceComponent("strategy.generator", NamedChildComponent("generator"))
+        )
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is True
@@ -226,19 +226,21 @@ def test_a_declaration_that_raises_without_replacing_is_recoverable() -> None:
 def test_a_declaration_returning_after_an_invalid_placement_is_not_recoverable() -> (
     None
 ):
-    box = Box()
-    other = Leaf("other")
+    box = ChildContainerComponent()
+    other = NamedChildComponent("other")
     armed: list[int] = []
 
     def action() -> None:
         if armed:
             vars(box)["first"] = other
 
-    box.second = Declares(action)
-    runtime = _make(first=box)
+    box.second = DeclaringActionComponent(action)
+    runtime = commit_runtime(first=box)
     armed.append(1)
     try:
-        runtime.request(ReplaceComponent("strategy.generator", Leaf("generator")))
+        runtime.request(
+            ReplaceComponent("strategy.generator", NamedChildComponent("generator"))
+        )
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is False
@@ -249,8 +251,8 @@ def test_a_declaration_returning_after_an_invalid_placement_is_not_recoverable()
 
 def test_a_setter_failure_is_not_recoverable_and_keeps_the_values() -> None:
     error = RuntimeError("setter refused")
-    runtime = _make(first=Broken(error))
-    target = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=Broken(error))
+    target = root_strategy(runtime, ScaledStrategy).first
     try:
         runtime.request(SetParameter("strategy.first", "value", 3))
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -270,8 +272,8 @@ def test_validation_error_restores_values_and_follows_the_rejection_policy(
 ) -> None:
     log: list[str] = []
     target = Rejecting(log)
-    runtime = _make(first=target, on_rejection=policy)
-    node = root_strategy(runtime, Node)
+    runtime = commit_runtime(first=target, on_rejection=policy)
+    node = root_strategy(runtime, ScaledStrategy)
     version = runtime.configuration_version
     try:
         runtime.request(SetParameter("strategy.first", "first", 5))
@@ -309,9 +311,9 @@ def test_validation_error_restores_earlier_components_and_construction_records()
     None
 ):
     log: list[str] = []
-    tuned = Tuned()
+    tuned = DerivedParameterComponent()
     target = Rejecting(log)
-    runtime = _make(first=tuned, second=target, on_rejection="stop")
+    runtime = commit_runtime(first=tuned, second=target, on_rejection="stop")
     record = _construction_argument_value(tuned, "scale")
     try:
         runtime.request(SetParameter("strategy.first", "scale", 4.0))
@@ -342,9 +344,9 @@ def test_validation_error_restores_a_replacement_with_values_before_publication(
             self.scale = scale
 
     log: list[str] = []
-    tuned = Tuned()
+    tuned = DerivedParameterComponent()
     target = Rejecting(log)
-    runtime = _make(first=tuned, second=target, on_rejection="stop")
+    runtime = commit_runtime(first=tuned, second=target, on_rejection="stop")
     try:
         assert runtime.step() is StepStatus.ADVANCED
         version = runtime.configuration_version
@@ -364,7 +366,7 @@ def test_validation_error_restores_a_replacement_with_values_before_publication(
         assert list(runtime.optimization.published.population.schema) == schema
         assert "score" not in schema
         assert runtime.ledger.charged == charged
-        assert root_strategy(runtime, Node).first is tuned
+        assert root_strategy(runtime, ScaledStrategy).first is tuned
         assert replacement.scale == 3.0
         assert _construction_argument_value(replacement, "scale") == (True, 3.0)
         assert not hasattr(target, "extra")
@@ -394,7 +396,7 @@ def test_validation_error_restores_written_and_cleared_slot_parameters() -> None
             raise ValidationError("slot refused")
 
     target = Slotted(log)
-    runtime = _make(first=target, on_rejection="stop")
+    runtime = commit_runtime(first=target, on_rejection="stop")
     try:
         runtime.request(SetParameter("strategy.first", "value", 5))
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -425,7 +427,7 @@ def test_validation_error_restores_a_replaced_instance_dictionary(policy: str) -
 
     target = ReplacingDictionary()
     original = target.__dict__
-    runtime = _make(first=target, on_rejection=policy)
+    runtime = commit_runtime(first=target, on_rejection=policy)
     try:
         runtime.request(SetParameter("strategy.first", "gain", 5))
         if policy == "continue":
@@ -443,8 +445,8 @@ def test_validation_error_restores_a_replaced_instance_dictionary(policy: str) -
 
 
 def test_a_nested_set_params_that_is_caught_leaves_the_outer_change() -> None:
-    runtime = _make(first=Nested(swallow=True))
-    target = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=Nested(swallow=True))
+    target = root_strategy(runtime, ScaledStrategy).first
     try:
         runtime.request(SetParameter("strategy.first", "a", 2))
         assert runtime.step() is StepStatus.ADVANCED
@@ -454,8 +456,8 @@ def test_a_nested_set_params_that_is_caught_leaves_the_outer_change() -> None:
 
 
 def test_a_nested_set_params_that_propagates_is_a_rejection() -> None:
-    runtime = _make(first=Nested(swallow=False))
-    target = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=Nested(swallow=False))
+    target = root_strategy(runtime, ScaledStrategy).first
     try:
         runtime.request(SetParameter("strategy.first", "a", 2))
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -468,8 +470,8 @@ def test_a_nested_set_params_that_propagates_is_a_rejection() -> None:
 
 
 def test_a_configuration_error_from_the_commit_point_propagates() -> None:
-    runtime = _make(first=Box(), on_rejection="stop")
-    box = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=ChildContainerComponent(), on_rejection="stop")
+    box = root_strategy(runtime, ScaledStrategy).first
     original = box.second
     error = ConfigurationError("the copy failed")
     try:
@@ -496,8 +498,8 @@ def _raiser(error: BaseException) -> Any:
 
 
 def test_continue_warns_and_consumes_the_records_it_took() -> None:
-    runtime = _make(first=Box())
-    box = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=ChildContainerComponent())
+    box = root_strategy(runtime, ScaledStrategy).first
     version = runtime.configuration_version
     original = box.parts
     try:
@@ -513,7 +515,7 @@ def test_continue_warns_and_consumes_the_records_it_took() -> None:
 
 def test_a_non_recoverable_stop_keeps_the_error_and_close_clears_the_records() -> None:
     error = RuntimeError("setter refused")
-    runtime = _make(first=Breaks(error))
+    runtime = commit_runtime(first=FailingHandlerComponent(error))
     try:
         runtime.request(SetParameter("strategy.first", "level", 3))
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -542,8 +544,8 @@ def test_a_keyboard_interrupt_before_the_change_is_undone() -> None:
         def seed(self, value: int) -> None:
             raise AttributeError("seed is read-only")
 
-    runtime = _make(first=Box())
-    box = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=ChildContainerComponent())
+    box = root_strategy(runtime, ScaledStrategy).first
     original = box.first
     try:
         runtime.request(ReplaceComponent("strategy.first.first", InterruptingSeed()))
@@ -557,8 +559,8 @@ def test_a_keyboard_interrupt_before_the_change_is_undone() -> None:
 
 
 def test_a_keyboard_interrupt_after_the_change_is_fatal() -> None:
-    runtime = _make(first=Broken(KeyboardInterrupt()))
-    target = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=Broken(KeyboardInterrupt()))
+    target = root_strategy(runtime, ScaledStrategy).first
     try:
         runtime.request(SetParameter("strategy.first", "value", 3))
         with pytest.raises(KeyboardInterrupt):
@@ -570,7 +572,7 @@ def test_a_keyboard_interrupt_after_the_change_is_fatal() -> None:
 
 
 def test_a_keyboard_interrupt_inside_the_publication_is_fatal_without_event() -> None:
-    runtime = _make(first=Box())
+    runtime = commit_runtime(first=ChildContainerComponent())
     seen: list[Any] = []
     from saealib.callback import ConfigurationCommittedEvent
 
@@ -580,7 +582,9 @@ def test_a_keyboard_interrupt_inside_the_publication_is_fatal_without_event() ->
         raise KeyboardInterrupt
 
     try:
-        runtime.request(ReplaceComponent("strategy.first.first", Leaf("new")))
+        runtime.request(
+            ReplaceComponent("strategy.first.first", NamedChildComponent("new"))
+        )
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(runtime.streams, "_commit_entering", interrupt)
             with pytest.raises(KeyboardInterrupt):
@@ -592,8 +596,8 @@ def test_a_keyboard_interrupt_inside_the_publication_is_fatal_without_event() ->
 
 
 def test_a_keyboard_interrupt_between_two_raw_writes_is_undone() -> None:
-    runtime = _make(first=Box())
-    box = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=ChildContainerComponent())
+    box = root_strategy(runtime, ScaledStrategy).first
     original = box.parts
     calls: list[int] = []
     rebuild = commit_module._rebuild
@@ -605,8 +609,12 @@ def test_a_keyboard_interrupt_between_two_raw_writes_is_undone() -> None:
         return rebuild(*args, **kwargs)
 
     try:
-        runtime.request(ReplaceComponent("strategy.first.parts[0]", Leaf("a")))
-        runtime.request(ReplaceComponent("strategy.first.parts[1]", Leaf("b")))
+        runtime.request(
+            ReplaceComponent("strategy.first.parts[0]", NamedChildComponent("a"))
+        )
+        runtime.request(
+            ReplaceComponent("strategy.first.parts[1]", NamedChildComponent("b"))
+        )
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(commit_module, "_rebuild", interrupting)
             with pytest.raises(KeyboardInterrupt):
@@ -619,8 +627,8 @@ def test_a_keyboard_interrupt_between_two_raw_writes_is_undone() -> None:
 
 
 def test_an_exit_check_failure_is_not_recoverable() -> None:
-    box = Box()
-    other = Leaf("other")
+    box = ChildContainerComponent()
+    other = NamedChildComponent("other")
     armed: list[int] = []
 
     def action() -> None:
@@ -628,11 +636,13 @@ def test_an_exit_check_failure_is_not_recoverable() -> None:
             vars(box)["first"] = other
             raise RuntimeError("declaration failed")
 
-    box.second = Declares(action)
-    runtime = _make(first=box)
+    box.second = DeclaringActionComponent(action)
+    runtime = commit_runtime(first=box)
     armed.append(1)
     try:
-        runtime.request(ReplaceComponent("strategy.generator", Leaf("generator")))
+        runtime.request(
+            ReplaceComponent("strategy.generator", NamedChildComponent("generator"))
+        )
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is False
@@ -640,14 +650,14 @@ def test_an_exit_check_failure_is_not_recoverable() -> None:
         assert box.first is other
         assert runtime.fatal
         assert runtime._records
-        assert root_strategy(runtime, Node).generator.name == "generator"
+        assert root_strategy(runtime, ScaledStrategy).generator.name == "generator"
     finally:
         runtime.close()
 
 
 def test_a_seed_getter_that_replaces_the_written_attribute_is_not_recoverable() -> None:
-    box = Box()
-    other = Leaf("other")
+    box = ChildContainerComponent()
+    other = NamedChildComponent("other")
 
     class Replacing(Component):
         @property
@@ -659,7 +669,7 @@ def test_a_seed_getter_that_replaces_the_written_attribute_is_not_recoverable() 
         def seed(self, value: int) -> None:
             raise AttributeError("seed is read-only")
 
-    runtime = _make(first=box)
+    runtime = commit_runtime(first=box)
     try:
         runtime.request(ReplaceComponent("strategy.first.first", Replacing()))
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -692,12 +702,17 @@ def test_a_root_getter_close_stops_before_the_next_getter() -> None:
     holder: list[Any] = []
     armed: list[int] = []
     runtime = _runtime_configured(
-        ClosingRoot(strategy=Node()), _problem(), SerialEvaluator(), seed=11
+        ClosingRoot(strategy=ScaledStrategy()),
+        sphere_problem_bounded_by_five(),
+        SerialEvaluator(),
+        seed=11,
     )
     holder.append(runtime)
     armed.append(1)
     try:
-        runtime.request(ReplaceComponent("strategy.second", Tuned()))
+        runtime.request(
+            ReplaceComponent("strategy.second", DerivedParameterComponent())
+        )
         with pytest.raises(ConfigurationError) as raised:
             runtime.step()
         assert raised.value.code == "runtime_closed"
@@ -710,11 +725,13 @@ def test_a_root_getter_close_stops_before_the_next_getter() -> None:
 def test_a_declaration_iterator_close_stops_before_the_next_element() -> None:
     holder: list[Any] = []
     log: list[str] = []
-    box = Box(second=Iterating(holder, log))
-    runtime = _make(first=box)
+    box = ChildContainerComponent(second=Iterating(holder, log))
+    runtime = commit_runtime(first=box)
     holder.append(runtime)
     try:
-        runtime.request(ReplaceComponent("strategy.generator", Leaf("generator")))
+        runtime.request(
+            ReplaceComponent("strategy.generator", NamedChildComponent("generator"))
+        )
         with pytest.raises(ConfigurationError) as raised:
             runtime.step()
         assert raised.value.code == "runtime_closed"
@@ -724,11 +741,13 @@ def test_a_declaration_iterator_close_stops_before_the_next_element() -> None:
 
 
 def test_the_payload_reports_a_missing_previous_value() -> None:
-    runtime = _make(first=Box(), on_rejection="stop")
-    box = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=ChildContainerComponent(), on_rejection="stop")
+    box = root_strategy(runtime, ScaledStrategy).first
     try:
-        box.pending.parts = (*box.parts, Leaf("third"))
-        runtime.request(ReplaceComponent("strategy.first.parts[2]", Leaf("new")))
+        box.pending.parts = (*box.parts, NamedChildComponent("third"))
+        runtime.request(
+            ReplaceComponent("strategy.first.parts[2]", NamedChildComponent("new"))
+        )
         del box.pending.parts
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
@@ -744,11 +763,15 @@ def test_the_payload_reports_a_missing_previous_value() -> None:
 
 
 def test_the_payload_reports_an_existing_none_element() -> None:
-    box = Box()
-    vars(box)["parts"] = (Leaf("p0"), None)
-    runtime = _make(first=box, second=Breaks(RuntimeError("refused")))
+    box = ChildContainerComponent()
+    vars(box)["parts"] = (NamedChildComponent("p0"), None)
+    runtime = commit_runtime(
+        first=box, second=FailingHandlerComponent(RuntimeError("refused"))
+    )
     try:
-        runtime.request(ReplaceComponent("strategy.first.parts[1]", Leaf("new")))
+        runtime.request(
+            ReplaceComponent("strategy.first.parts[1]", NamedChildComponent("new"))
+        )
         runtime.request(SetParameter("strategy.second", "level", 3))
         runtime = runtime
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -762,13 +785,17 @@ def test_the_payload_reports_an_existing_none_element() -> None:
 
 
 def test_the_payload_reports_a_child_written_after_its_parent() -> None:
-    box = Box()
-    parent = Leaf("parent")
+    box = ChildContainerComponent()
+    parent = NamedChildComponent("parent")
     old_child = parent.child
-    runtime = _make(first=box, second=Breaks(RuntimeError("refused")))
+    runtime = commit_runtime(
+        first=box, second=FailingHandlerComponent(RuntimeError("refused"))
+    )
     try:
         runtime.request(ReplaceComponent("strategy.first.first", parent))
-        runtime.request(ReplaceComponent("strategy.first.first.child", Leaf("final")))
+        runtime.request(
+            ReplaceComponent("strategy.first.first.child", NamedChildComponent("final"))
+        )
         runtime.request(SetParameter("strategy.second", "level", 3))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
@@ -782,21 +809,25 @@ def test_the_payload_reports_a_child_written_after_its_parent() -> None:
 def test_an_invalid_on_rejection_does_not_preempt_an_existing_failure() -> None:
     from saealib.component._bindings import _binding_of
 
-    root = ScriptedOptimizer(strategy=Node())
+    root = ScriptedOptimizer(strategy=ScaledStrategy())
     with pytest.raises(ValidationError, match="failed_trial_results"):
         _runtime_configured(
             root,
-            _problem(),
+            sphere_problem_bounded_by_five(),
             SerialEvaluator(),
             seed=11,
             failed_trial_results="bad",
             on_rejection="bad",
         )
     assert _binding_of(root) is None
-    root = ScriptedOptimizer(strategy=Node())
+    root = ScriptedOptimizer(strategy=ScaledStrategy())
     with pytest.raises(ValidationError, match="on_rejection"):
         _runtime_configured(
-            root, _problem(), SerialEvaluator(), seed=11, on_rejection="bad"
+            root,
+            sphere_problem_bounded_by_five(),
+            SerialEvaluator(),
+            seed=11,
+            on_rejection="bad",
         )
     assert _binding_of(root) is None
 
@@ -807,7 +838,7 @@ class Refilling(RefillNode):
 
 
 @runtime_parameters("supports_async_refill")
-class Planner(Node):
+class Planner(ScaledStrategy):
     """Declare the refill capability and carry a promotion planner."""
 
     def __init__(self) -> None:
@@ -845,7 +876,7 @@ def test_a_value_change_that_newly_refills_with_a_planner_is_refused() -> None:
     node = Planner()
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=node),
-        _problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         seed=11,
         max_pending=1,
@@ -863,7 +894,7 @@ def test_a_value_change_that_newly_refills_with_a_planner_is_refused() -> None:
 
 
 def test_a_held_place_record_suppresses_a_fresh_proposal() -> None:
-    from test_driver import Recorder
+    from _support.component_fixtures import WriteRecordingComponent
 
     node = Refilling(n=1)
     runtime = _refill_make(node, PollEvaluator(delay=2), max_pending=4)
@@ -874,7 +905,9 @@ def test_a_held_place_record_suppresses_a_fresh_proposal() -> None:
                 break
         assert runtime.optimization._outstanding(None)
         proposed = len(node.proposed)
-        runtime.request(ReplaceComponent("strategy.recorder", Recorder()))
+        runtime.request(
+            ReplaceComponent("strategy.recorder", WriteRecordingComponent())
+        )
         assert runtime._records.holds_waiting()
         for _ in range(20):
             if not runtime.optimization._outstanding(None):
@@ -993,7 +1026,7 @@ def test_a_user_exception_with_a_diagnostics_property_is_not_read() -> None:
         def diagnostics(self) -> Any:
             raise AssertionError("diagnostics accessed")
 
-    runtime = _make(first=Broken(DiagnosticError()))
+    runtime = commit_runtime(first=Broken(DiagnosticError()))
     try:
         runtime.request(SetParameter("strategy.first", "value", 31))
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -1007,9 +1040,9 @@ def test_a_user_exception_with_a_diagnostics_property_is_not_read() -> None:
 
 
 def test_a_tree_check_rejection_carries_the_source_of_its_single_cause() -> None:
-    shared = Leaf("foreign")
-    first_run = _make(first=shared)
-    runtime = _make(first=Box(), on_rejection="stop")
+    shared = NamedChildComponent("foreign")
+    first_run = commit_runtime(first=shared)
+    runtime = commit_runtime(first=ChildContainerComponent(), on_rejection="stop")
 
     class FromController:
         def decide(self, observation: Any) -> list[Any]:
@@ -1036,7 +1069,7 @@ def test_a_user_library_exception_subclass_is_not_read() -> None:
             return super().__getattribute__(name)
 
     error = SubclassError("nope")
-    runtime = _make(first=Broken(error))
+    runtime = commit_runtime(first=Broken(error))
     try:
         runtime.request(SetParameter("strategy.first", "value", 31))
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -1045,7 +1078,7 @@ def test_a_user_library_exception_subclass_is_not_read() -> None:
         assert raised.value.diagnostics[0].path == Position.parse("strategy.first")
         assert raised.value.diagnostics[0].code == "parameter_change_refused"
         assert runtime._fatal is raised.value
-        assert root_strategy(runtime, Node).first.value == 31
+        assert root_strategy(runtime, ScaledStrategy).first.value == 31
     finally:
         runtime.close()
 
@@ -1064,7 +1097,7 @@ def test_a_library_diagnostic_above_the_call_position_is_not_reused() -> None:
             ),
         ),
     )
-    runtime = _make(first=Broken(error))
+    runtime = commit_runtime(first=Broken(error))
     try:
         runtime.request(SetParameter("strategy.first", "value", 31))
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -1077,8 +1110,8 @@ def test_a_library_diagnostic_above_the_call_position_is_not_reused() -> None:
 
 
 def test_a_duplicate_placement_rejection_carries_the_source_of_its_cause() -> None:
-    box = Box()
-    runtime = _make(first=box, on_rejection="stop")
+    box = ChildContainerComponent()
+    runtime = commit_runtime(first=box, on_rejection="stop")
 
     class GiveDuplicate:
         def decide(self, observation: Any) -> list[Any]:
@@ -1118,7 +1151,7 @@ def test_a_setter_that_closes_and_raises_reports_the_close() -> None:
             holder[0].close()
             raise LookupError("after close")
 
-    runtime = _make(first=Closer())
+    runtime = commit_runtime(first=Closer())
     holder.append(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "value", 5))
@@ -1136,19 +1169,19 @@ def test_a_setter_that_closes_and_raises_reports_the_close() -> None:
 
 
 def test_a_continue_rejection_keeps_a_held_structural_record() -> None:
-    from test_driver_refill import _to_step
+    from _support.runtime_control import advance_to_step
 
     strategy = RefillNode(n=2)
-    strategy.first = Box()
-    strategy.extra = Tuned()
+    strategy.first = ChildContainerComponent()
+    strategy.extra = DerivedParameterComponent()
     runtime = _refill_make(strategy, PollEvaluator(delay=3), max_pending=2)
     try:
-        _to_step(runtime, 1)
+        advance_to_step(runtime, 1)
         runtime.step()
         assert runtime.optimization._outstanding(None)
-        strategy.first.pending.second = Leaf("held")
+        strategy.first.pending.second = NamedChildComponent("held")
         strategy.extra.pending.scale = 99.0
-        vars(strategy)["extra"] = Leaf("detached")
+        vars(strategy)["extra"] = NamedChildComponent("detached")
         with pytest.warns(RuntimeWarning):
             runtime.step()
         records = runtime._records.take()
@@ -1159,18 +1192,18 @@ def test_a_continue_rejection_keeps_a_held_structural_record() -> None:
 
 
 def test_a_setter_override_exception_gets_the_call_position_and_type_name() -> None:
-    from test_commit import Range
+    from _support.component_fixtures import PairedRangeComponent
 
     error = LookupError("business error")
 
-    class Override(Range):
+    class Override(PairedRangeComponent):
         def set_params(self, **changes):
             del changes
             raise error
 
-    runtime = _make(first=Override())
+    runtime = commit_runtime(first=Override())
     try:
-        root_strategy(runtime, Node).first.pending.lo = 0
+        root_strategy(runtime, ScaledStrategy).first.pending.lo = 0
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.__cause__ is error
@@ -1185,8 +1218,8 @@ def test_a_continue_rejection_builds_no_payload(
 ) -> None:
     from saealib.execution.commit import _CommitPoint
 
-    runtime = _make(first=Box())
-    box = root_strategy(runtime, Node).first
+    runtime = commit_runtime(first=ChildContainerComponent())
+    box = root_strategy(runtime, ScaledStrategy).first
     box.pending.first = box.second
     calls: list[int] = []
     original = _CommitPoint._changes

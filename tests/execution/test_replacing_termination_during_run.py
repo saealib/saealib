@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
-import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
-from test_driver import Drawing, Strategy
+from _support.component_fixtures import DrawingInitializer
+from _support.problems import sphere_problem_bounded_by_five as _problem
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import SerialEvaluator
 from saealib.component import Component
@@ -19,26 +20,16 @@ from saealib.execution.driving import (
     Proposal,
     StepStatus,
 )
-from saealib.problem import Problem
 from saealib.registry import build, to_spec
 from saealib.strategies import OptimizationStrategy
 from saealib.termination import Termination, max_gen
 
 
-def _problem() -> Problem:
-    return Problem(
-        func=lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[-5.0, -5.0],
-        ub=[5.0, 5.0],
-    )
-
-
 def _optimizer(*, termination: Any = max_gen(5)) -> Optimizer:
     return Optimizer(
-        strategy=Strategy(n=1), initializer=Drawing(1), termination=termination
+        strategy=ScriptedStrategy(n=1),
+        initializer=DrawingInitializer(1),
+        termination=termination,
     )
 
 
@@ -85,7 +76,11 @@ def test_a_plain_callable_at_construction_occupies_the_termination_slot() -> Non
         calls.append(observation.step)
         return observation.step >= 0
 
-    root = Optimizer(strategy=Strategy(n=1), initializer=Drawing(1), termination=stop)
+    root = Optimizer(
+        strategy=ScriptedStrategy(n=1),
+        initializer=DrawingInitializer(1),
+        termination=stop,
+    )
     runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=1)
     try:
         assert isinstance(root.termination, Termination)
@@ -112,7 +107,11 @@ def test_replacing_a_termination_component_changes_the_next_stop_test() -> None:
         new_calls.append(observation.step)
         return True
 
-    root = Optimizer(strategy=Strategy(n=1), initializer=Drawing(1), termination=old)
+    root = Optimizer(
+        strategy=ScriptedStrategy(n=1),
+        initializer=DrawingInitializer(1),
+        termination=old,
+    )
     replacement = Termination(new)
     runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=1)
     try:
@@ -139,7 +138,9 @@ def test_a_pending_write_to_the_termination_slot_replaces_it_at_the_commit() -> 
         return True
 
     root = Optimizer(
-        strategy=Strategy(n=1), initializer=Drawing(1), termination=max_gen(5)
+        strategy=ScriptedStrategy(n=1),
+        initializer=DrawingInitializer(1),
+        termination=max_gen(5),
     )
     runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=2)
     try:
@@ -160,7 +161,9 @@ def test_a_plain_callable_replacement_is_refused_and_points_to_the_wrapper() -> 
         return True
 
     root = Optimizer(
-        strategy=Strategy(n=1), initializer=Drawing(1), termination=max_gen(5)
+        strategy=ScriptedStrategy(n=1),
+        initializer=DrawingInitializer(1),
+        termination=max_gen(5),
     )
     original = root.termination
     runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=3)
@@ -195,7 +198,11 @@ def test_a_plain_callable_replacement_is_refused_and_points_to_the_wrapper() -> 
 
 
 def test_a_run_without_termination_can_get_one_through_pending() -> None:
-    root = Optimizer(strategy=Strategy(n=1), initializer=Drawing(1), termination=None)
+    root = Optimizer(
+        strategy=ScriptedStrategy(n=1),
+        initializer=DrawingInitializer(1),
+        termination=None,
+    )
     runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=5)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -211,7 +218,11 @@ def test_a_run_without_termination_can_get_one_through_pending() -> None:
 
 
 def test_an_empty_termination_slot_refills_after_removal() -> None:
-    root = Optimizer(strategy=Strategy(n=1), initializer=Drawing(1), termination=None)
+    root = Optimizer(
+        strategy=ScriptedStrategy(n=1),
+        initializer=DrawingInitializer(1),
+        termination=None,
+    )
     runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=6)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -261,7 +272,9 @@ def test_an_invalid_component_replacement_is_rejected_and_keeps_the_configuratio
     None
 ):
     root = Optimizer(
-        strategy=Strategy(n=1), initializer=Drawing(1), termination=max_gen(5)
+        strategy=ScriptedStrategy(n=1),
+        initializer=DrawingInitializer(1),
+        termination=max_gen(5),
     )
     runtime = _runtime_configured(
         root, _problem(), SerialEvaluator(), seed=4, on_rejection="stop"

@@ -8,10 +8,31 @@ from typing import Any
 
 import numpy as np
 import pytest
-from _evaluator_limits import _runtime_configured
+from _support.component_fixtures import SlotComponent as _BareComponent
+from _support.driven_runtimes import algorithm_runtime
+from _support.evaluation_plans import ContractPlanner as _ContractPlanner
+from _support.feedback_fixtures import TransformingFeedback, slice_feedback
 from _support.narrowing import root_strategy
+from _support.operator_fixtures import ClampRepair
+from _support.problems import (
+    long_sequence_problem,
+    mixed_variable_problem,
+    repeated_sphere_problem,
+    sequence_sum_value,
+    sphere_value,
+    weighted_permutation_problem,
+    weighted_permutation_value,
+)
+from _support.runtime_control import settle_runtime as _settle
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_builders import (
+    configured_swarm,
+    direct_strategy_for_algorithm,
+    genome_algorithm,
+    genome_ga,
+    sequence_genome_algorithm,
+)
 from _support.warnings import allows_skipped_evaluation
-from test_driver import ScriptedEvaluator
 
 from saealib import (
     GA,
@@ -25,7 +46,6 @@ from saealib._observations import TRUE
 from saealib.algorithms.base import Algorithm
 from saealib.algorithms.genome_ga import GenomeGA
 from saealib.algorithms.pso import PSO, _particle_columns
-from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.crossover import OrderCrossover
 from saealib.evaluators import EvaluationResult, SerialEvaluator
@@ -35,13 +55,11 @@ from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import (
-    Optimizer,
     StepStatus,
 )
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     NoFeedback,
-    TrueOnlyFeedback,
 )
 from saealib.initializers import (
     GenomeInitializer,
@@ -65,12 +83,11 @@ from saealib.problem import Problem
 from saealib.problem.constraint import (
     InequalityConstraint,
 )
-from saealib.repair import Repair
-from saealib.space import ObjectSpace, PermutationSpace, SequenceSpace
+from saealib.space import ObjectSpace, PermutationSpace
 from saealib.space.space import RepresentationSpec
 from saealib.strategies.direct import DirectStrategy
 from saealib.termination import max_gen
-from saealib.variables import CategoricalVariable, IntegerVariable
+from saealib.variables import CategoricalVariable
 
 DIM = 2
 LOWER = [-5.0, -5.0]
@@ -79,28 +96,9 @@ UPPER = [5.0, 5.0]
 # ------------------------------------------------------------------ problems
 
 
-def _sphere(x: Any) -> np.ndarray:
-    return np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))])
-
-
-def _tour(values: Any) -> np.ndarray:
-    return np.asarray([sum((index + 1) * value for index, value in enumerate(values))])
-
-
-def _sphere_problem(n_obj: int = 1) -> Problem:
-    return Problem(
-        func=lambda x: np.repeat(_sphere(x), n_obj),
-        dim=DIM,
-        n_obj=n_obj,
-        direction=np.array([-1.0] * n_obj),
-        lb=LOWER,
-        ub=UPPER,
-    )
-
-
 def _categorical_problem() -> Problem:
     return Problem(
-        func=_sphere,
+        func=sphere_value,
         dim=2,
         n_obj=1,
         direction=np.array([-1.0]),
@@ -108,27 +106,6 @@ def _categorical_problem() -> Problem:
             CategoricalVariable(["red", "green"]),
             CategoricalVariable(["red", "green"]),
         ],
-    )
-
-
-def _mixed_problem() -> Problem:
-    return Problem(
-        func=_sphere,
-        dim=3,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        variables=[
-            IntegerVariable(-3, 3),
-            IntegerVariable(-3, 3),
-            IntegerVariable(-3, 3),
-        ],
-    )
-
-
-def _permutation_problem() -> Problem:
-    space = PermutationSpace(7)
-    return Problem(
-        func=_tour, dim=space.dim, n_obj=1, direction=np.array([-1.0]), space=space
     )
 
 
@@ -154,24 +131,9 @@ def _object_problem() -> Problem:
     )
 
 
-def _sequence_value(genome: Any) -> np.ndarray:
-    return np.asarray([float(sum(genome))])
-
-
-def _sequence_problem() -> Problem:
-    space = SequenceSpace(tuple(range(8)), 2, 6)
-    return Problem(
-        func=_sequence_value,
-        dim=space.dim,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        space=space,
-    )
-
-
 def _constrained_problem() -> Problem:
     return Problem(
-        func=_sphere,
+        func=sphere_value,
         dim=DIM,
         n_obj=1,
         direction=np.array([-1.0]),
@@ -197,22 +159,9 @@ def _particle_attributes(problem: Problem) -> list[Any]:
 # ---------------------------------------------------------------- components
 
 
-def _genome_ga(crossover: Any = None, mutation: Any = None) -> GenomeGA:
-    return GenomeGA(
-        OrderCrossover() if crossover is None else crossover,
-        SwapMutation() if mutation is None else mutation,
-        SequentialSelection(),
-        TruncationSelection(),
-    )
-
-
-def _genome_algorithm(problem: Problem, mutation: Any = None) -> Any:
-    return _genome_ga(mutation=mutation)
-
-
 def _failing_genome(problem: Problem) -> Any:
     """Return a driven genome algorithm component that can fail on request."""
-    component = _genome_algorithm(problem)
+    component = genome_algorithm(problem)
     return _FailingGenomeGA(
         crossover=component.crossover,
         mutation=component.mutation,
@@ -221,78 +170,13 @@ def _failing_genome(problem: Problem) -> Any:
     )
 
 
-def _sequence_algorithm(problem: Problem) -> Any:
-    return GenomeGA(
-        _PairSwapCrossover(),
-        SequenceMutation(alphabet=tuple(range(8)), min_length=2, max_length=6),
-        SequentialSelection(),
-        TruncationSelection(),
-    )
-
-
-def _swarm(problem: Problem, cls: type = PSO, **options: Any) -> Any:
-    """Return a driven swarm of ``cls`` with the settings given to ``PSO``."""
-    component = PSO(**options)
-    if cls is PSO:
-        return component
-    return cls(
-        w=component.w,
-        c1=component.c1,
-        c2=component.c2,
-        v_max=component.v_max,
-    )
-
-
-def _strategy(algorithm: Any, n_offspring: int | None = 3, **options: Any) -> Any:
-    return DirectStrategy(n_offspring=n_offspring, algorithm=algorithm, **options)
-
-
-def _runtime(
-    problem: Problem,
-    evaluator: Any,
-    strategy: Any,
-    *,
-    initializer: Any = None,
-    termination: Any = None,
-    **options: Any,
-) -> _Runtime:
-    repair = options.pop("repair", None)
-    root = Optimizer(
-        strategy=strategy,
-        initializer=RandomInitializer(8, 5) if initializer is None else initializer,
-        termination=max_gen(2) if termination is None else termination,
-        repair=repair,
-    )
-    hard_max_fe = options.pop("hard_max_fe", None)
-    if hard_max_fe is not None:
-        problem = problem.derive(hard_max_fe=hard_max_fe)
-    return _runtime_configured(root, problem, evaluator, seed=5, **options)
-
-
-def _settle(runtime: _Runtime) -> StepStatus:
-    for _ in range(20):
-        status = runtime.step()
-        if status is not StepStatus.WAITING:
-            return status
-    raise AssertionError("the trial stayed open")
-
-
 def _assert_problem_refused(
     problem: Problem, algorithm: Any, exception: type[BaseException], match: str
 ) -> None:
     evaluator = ScriptedEvaluator()
     with pytest.raises(exception, match=match):
-        _runtime(problem, evaluator, _strategy(algorithm))
+        algorithm_runtime(problem, evaluator, direct_strategy_for_algorithm(algorithm))
     assert evaluator.submitted == []
-
-
-class _PairSwapCrossover(OrderCrossover):
-    """Return the parents of each group in swapped order."""
-
-    def apply(self, parents: Any, rng: Any = None) -> Any:
-        del rng
-        swapped = np.arange(len(parents)).reshape(-1, 2)[:, ::-1]
-        return parents.take(swapped.reshape(-1))
 
 
 class _RepeatedGenomes(SwapMutation):
@@ -384,10 +268,6 @@ class _DuckCrossover:
         return parents
 
 
-class _BareComponent(Component):
-    """Carry no role of its own."""
-
-
 class _LongCrossover(OrderCrossover):
     """Return sequences longer than the space allows."""
 
@@ -414,18 +294,6 @@ class _OneShort(Algorithm):
         del population, offspring, feedback, comparator
 
 
-class _ClampRepair(Repair):
-    """Clamp every design vector to 0.5 and count the repairs."""
-
-    def __init__(self) -> None:
-        self.repairs = 0
-
-    def repair(self, x, *, constraints, lb, ub):
-        del constraints, lb, ub
-        self.repairs += 1
-        return np.minimum(np.asarray(x, dtype=float), 0.5)
-
-
 class _SplitPlanner(EvaluationPlanner):
     """Ask for the candidates in two requests."""
 
@@ -439,60 +307,6 @@ class _SplitPlanner(EvaluationPlanner):
                 PlannedEvaluation(candidate_ids=ids[split:]),
             )
         )
-
-
-class _ContractPlanner(EvaluationPlanner):
-    """Return the plan a test builds from the candidate ids."""
-
-    def __init__(self, build: Any) -> None:
-        self.build = build
-
-    def plan(self, candidates, acquisition):
-        del acquisition
-        return self.build(np.asarray(candidates.get_array("id"), dtype=np.int64))
-
-
-def _slice_feedback(result: Any, index: slice) -> Any:
-    """Return ``result`` with every aligned channel selected by ``index``."""
-    return replace(
-        result,
-        candidate_ids=result.candidate_ids[index],
-        f=result.f[index],
-        g=None if result.g is None else result.g[index],
-        cv=None if result.cv is None else result.cv[index],
-        evaluated_mask=result.evaluated_mask[index],
-        source=result.source[index],
-    )
-
-
-class _TransformingFeedback(TrueOnlyFeedback):
-    """Return the feedback a test builds from the successful rows and candidates."""
-
-    def __init__(self, transform: Any) -> None:
-        super().__init__()
-        self.transform = transform
-
-    def build(
-        self,
-        candidates,
-        prediction,
-        evaluation,
-        evaluated_indices,
-        problem=None,
-        *,
-        population,
-        comparator,
-    ):
-        result = super().build(
-            candidates,
-            prediction,
-            evaluation,
-            evaluated_indices,
-            problem,
-            population=population,
-            comparator=comparator,
-        )
-        return self.transform(result, candidates)
 
 
 class _RecordingSwarm(PSO):
@@ -666,11 +480,11 @@ def _request_rows(evaluator: Any) -> list[list[list[float]]]:
 
 
 def test_a_permutation_run_generates_three_children_for_two_generations() -> None:
-    problem = _permutation_problem()
-    runtime = _runtime(
+    problem = weighted_permutation_problem()
+    runtime = algorithm_runtime(
         problem,
         SerialEvaluator(),
-        _strategy(_genome_algorithm(problem)),
+        direct_strategy_for_algorithm(genome_algorithm(problem)),
         initializer=GenomeInitializer(8, 5),
     )
     records: list[dict[str, Any]] = []
@@ -705,7 +519,9 @@ def test_a_permutation_run_generates_three_children_for_two_generations() -> Non
                 genome_rows = genomes.items
             else:
                 raise AssertionError(type(genomes).__name__)
-            values = np.asarray([_tour(row) for row in genome_rows])
+            values = np.asarray(
+                [weighted_permutation_value(row) for row in genome_rows]
+            )
             np.testing.assert_array_equal(collection.get_array("f"), values)
         assert problem.space.services.get("FeatureEncoder") is None
     finally:
@@ -713,12 +529,12 @@ def test_a_permutation_run_generates_three_children_for_two_generations() -> Non
 
 
 def test_a_variable_length_sequence_run_generates_two_generations() -> None:
-    problem = _sequence_problem()
-    algorithm = _sequence_algorithm(problem)
-    runtime = _runtime(
+    problem = long_sequence_problem()
+    algorithm = sequence_genome_algorithm(problem)
+    runtime = algorithm_runtime(
         problem,
         SerialEvaluator(),
-        _strategy(algorithm),
+        direct_strategy_for_algorithm(algorithm),
         initializer=GenomeInitializer(8, 5),
     )
     seen: list[tuple[int, int, int]] = []
@@ -762,23 +578,23 @@ def test_every_published_row_maps_a_genome_to_its_value_and_its_id(
     space_kind: str,
 ) -> None:
     if space_kind == "permutation":
-        problem = _permutation_problem()
-        algorithm = _genome_algorithm(problem)
+        problem = weighted_permutation_problem()
+        algorithm = genome_algorithm(problem)
 
         def value_of(genome: Any) -> list[float]:
-            return _tour(genome).tolist()
+            return weighted_permutation_value(genome).tolist()
 
     else:
-        problem = _sequence_problem()
-        algorithm = _sequence_algorithm(problem)
+        problem = long_sequence_problem()
+        algorithm = sequence_genome_algorithm(problem)
 
         def value_of(genome: Any) -> list[float]:
-            return _sequence_value(genome).tolist()
+            return sequence_sum_value(genome).tolist()
 
-    runtime = _runtime(
+    runtime = algorithm_runtime(
         problem,
         SerialEvaluator(),
-        _strategy(algorithm),
+        direct_strategy_for_algorithm(algorithm),
         initializer=GenomeInitializer(8, 5),
     )
     try:
@@ -804,12 +620,14 @@ def test_every_published_row_maps_a_genome_to_its_value_and_its_id(
 
 
 def test_repeated_genomes_are_billed_under_separate_ids_and_kept_once() -> None:
-    problem = _permutation_problem()
+    problem = weighted_permutation_problem()
     evaluator = ScriptedEvaluator()
-    runtime = _runtime(
+    runtime = algorithm_runtime(
         problem,
         evaluator,
-        _strategy(_genome_algorithm(problem, mutation=_RepeatedGenomes())),
+        direct_strategy_for_algorithm(
+            genome_algorithm(problem, mutation=_RepeatedGenomes())
+        ),
         initializer=GenomeInitializer(8, 5),
     )
     try:
@@ -834,12 +652,12 @@ def test_repeated_genomes_are_billed_under_separate_ids_and_kept_once() -> None:
 
 
 def test_a_remaining_budget_of_one_evaluates_one_child() -> None:
-    problem = _permutation_problem()
+    problem = weighted_permutation_problem()
     evaluator = ScriptedEvaluator()
-    runtime = _runtime(
+    runtime = algorithm_runtime(
         problem,
         evaluator,
-        _strategy(_genome_algorithm(problem)),
+        direct_strategy_for_algorithm(genome_algorithm(problem)),
         initializer=GenomeInitializer(8, 5),
         hard_max_fe=9,
     )
@@ -856,13 +674,13 @@ def test_a_remaining_budget_of_one_evaluates_one_child() -> None:
 
 def test_operators_a_driven_genome_algorithm_cannot_vary_with_are_refused() -> None:
     with pytest.raises(ConfigurationError, match="'crossover' position"):
-        _genome_ga(crossover=_DuckCrossover())
+        genome_ga(crossover=_DuckCrossover())
     with pytest.raises(ConfigurationError, match="'crossover' position"):
-        _genome_ga(crossover=_BareComponent())
+        genome_ga(crossover=_BareComponent())
     with pytest.raises(ConfigurationError, match="offers neither"):
-        _genome_ga(crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4))
+        genome_ga(crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4))
     with pytest.raises(ConfigurationError, match="'mutation' position"):
-        _genome_ga(mutation=_BareComponent())
+        genome_ga(mutation=_BareComponent())
     with pytest.raises(ConfigurationError, match="offers neither"):
         GenomeGA(
             OrderCrossover(),
@@ -889,26 +707,30 @@ def test_operators_a_driven_genome_algorithm_cannot_vary_with_are_refused() -> N
 def test_a_space_without_a_genome_codec_is_refused_before_initial_evaluation() -> None:
     _assert_problem_refused(
         _object_problem(),
-        _genome_ga(),
+        genome_ga(),
         ConfigurationError,
         "GenomeCodec",
     )
     space = PermutationSpace(4)
     space.services.register("GenomeCodec", object())
     problem = Problem(
-        func=_tour, dim=space.dim, n_obj=1, direction=np.array([-1.0]), space=space
+        func=weighted_permutation_value,
+        dim=space.dim,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=space,
     )
     _assert_problem_refused(
         problem,
-        _genome_ga(),
+        genome_ga(),
         ConfigurationError,
         "no encode method",
     )
-    problem = _permutation_problem()
+    problem = weighted_permutation_problem()
     problem.space.services.register("GenomeCodec", None)
     _assert_problem_refused(
         problem,
-        _genome_algorithm(problem),
+        genome_algorithm(problem),
         ConfigurationError,
         "no encode method",
     )
@@ -918,12 +740,12 @@ def test_a_space_without_a_genome_codec_is_refused_before_initial_evaluation() -
 
 
 def test_a_swarm_generates_one_generation_of_five_particles_per_step() -> None:
-    problem = _sphere_problem()
+    problem = repeated_sphere_problem()
     evaluator = SerialEvaluator()
-    runtime = _runtime(
+    runtime = algorithm_runtime(
         problem,
         evaluator,
-        _strategy(_swarm(problem), n_offspring=3),
+        direct_strategy_for_algorithm(configured_swarm(problem), n_offspring=3),
     )
     records: list[dict[str, Any]] = []
     try:
@@ -951,8 +773,8 @@ def test_a_swarm_generates_one_generation_of_five_particles_per_step() -> None:
 
 
 def test_a_remaining_budget_below_the_swarm_size_ends_with_an_empty_proposal() -> None:
-    problem = _sphere_problem()
-    swarm = _swarm(problem, cls=_FailingSwarm)
+    problem = repeated_sphere_problem()
+    swarm = configured_swarm(problem, cls=_FailingSwarm)
     evaluated: list[list[int]] = []
 
     def plan(ids: np.ndarray) -> Any:
@@ -960,10 +782,12 @@ def test_a_remaining_budget_below_the_swarm_size_ends_with_an_empty_proposal() -
         return LedgerEvaluationPlan.of(ids)
 
     evaluator = ScriptedEvaluator()
-    runtime = _runtime(
+    runtime = algorithm_runtime(
         problem,
         evaluator,
-        _strategy(swarm, n_offspring=3, evaluation_planner=_ContractPlanner(plan)),
+        direct_strategy_for_algorithm(
+            swarm, n_offspring=3, evaluation_planner=_ContractPlanner(plan)
+        ),
         hard_max_fe=12,
     )
     try:
@@ -984,12 +808,12 @@ def test_a_remaining_budget_below_the_swarm_size_ends_with_an_empty_proposal() -
 
 
 def test_a_remaining_budget_of_the_swarm_size_completes_a_generation() -> None:
-    problem = _sphere_problem()
+    problem = repeated_sphere_problem()
     evaluator = ScriptedEvaluator()
-    runtime = _runtime(
+    runtime = algorithm_runtime(
         problem,
         evaluator,
-        _strategy(_swarm(problem), n_offspring=3),
+        direct_strategy_for_algorithm(configured_swarm(problem), n_offspring=3),
         hard_max_fe=13,
     )
     try:
@@ -1014,7 +838,7 @@ def test_a_plan_that_does_not_cover_the_swarm_is_refused_before_issuing(
     A plan that repeats a candidate is refused by ``PlannedEvaluation`` and
     ``EvaluationPlan`` themselves, before a strategy sees it.
     """
-    problem = _sphere_problem()
+    problem = repeated_sphere_problem()
     evaluator = ScriptedEvaluator()
 
     def build(ids: np.ndarray) -> Any:
@@ -1024,10 +848,12 @@ def test_a_plan_that_does_not_cover_the_swarm_is_refused_before_issuing(
             return LedgerEvaluationPlan()
         return LedgerEvaluationPlan.of(np.append(ids[:-1], ids.max() + 1))
 
-    runtime = _runtime(
+    runtime = algorithm_runtime(
         problem,
         evaluator,
-        _strategy(_swarm(problem), evaluation_planner=_ContractPlanner(build)),
+        direct_strategy_for_algorithm(
+            configured_swarm(problem), evaluation_planner=_ContractPlanner(build)
+        ),
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1040,28 +866,32 @@ def test_a_plan_that_does_not_cover_the_swarm_is_refused_before_issuing(
 
 
 def test_a_split_plan_with_a_reversed_builder_keeps_the_particle_order() -> None:
-    problem = _sphere_problem()
+    problem = repeated_sphere_problem()
     returned: list[list[int]] = []
 
     def reverse(result: Any, _candidates: Any) -> Any:
-        reversed_result = _slice_feedback(result, slice(None, None, -1))
+        reversed_result = slice_feedback(result, slice(None, None, -1))
         returned.append(
             np.asarray(reversed_result.candidate_ids, dtype=np.int64).tolist()
         )
         return reversed_result
 
-    builder = _TransformingFeedback(reverse)
+    builder = TransformingFeedback(reverse)
     evaluator = _ReversedDelivery()
-    runtime = _runtime(
+    runtime = algorithm_runtime(
         problem,
         evaluator,
-        _strategy(
-            _swarm(problem),
+        direct_strategy_for_algorithm(
+            configured_swarm(problem),
             evaluation_planner=_SplitPlanner(),
             feedback_builder=builder,
         ),
     )
-    plain = _runtime(problem, ScriptedEvaluator(), _strategy(_swarm(problem)))
+    plain = algorithm_runtime(
+        problem,
+        ScriptedEvaluator(),
+        direct_strategy_for_algorithm(configured_swarm(problem)),
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert plain.step() is StepStatus.ADVANCED
@@ -1176,12 +1006,14 @@ def _expected_positions(
 
 @allows_skipped_evaluation
 def test_a_failed_terminal_row_leaves_the_swarm_and_keeps_the_true_values() -> None:
-    problem = _sphere_problem()
+    problem = repeated_sphere_problem()
     evaluator = ScriptedEvaluator()
-    runtime = _runtime(
+    runtime = algorithm_runtime(
         problem,
         evaluator,
-        _strategy(_swarm(problem), evaluation_planner=_SplitPlanner()),
+        direct_strategy_for_algorithm(
+            configured_swarm(problem), evaluation_planner=_SplitPlanner()
+        ),
         hard_max_fe=13,
         on_failure="skip",
     )
@@ -1213,19 +1045,21 @@ def test_a_failed_terminal_row_leaves_the_swarm_and_keeps_the_true_values() -> N
 def test_a_builder_that_returns_less_than_the_swarm_leaves_it_unchanged(
     builder: str,
 ) -> None:
-    problem = _sphere_problem()
+    problem = repeated_sphere_problem()
     feedback = (
-        _TransformingFeedback(
-            lambda result, _candidates: _slice_feedback(result, slice(0, -1))
+        TransformingFeedback(
+            lambda result, _candidates: slice_feedback(result, slice(0, -1))
         )
         if builder == "subset"
         else NoFeedback()
     )
     evaluator = ScriptedEvaluator()
-    runtime = _runtime(
+    runtime = algorithm_runtime(
         problem,
         evaluator,
-        _strategy(_swarm(problem), feedback_builder=feedback),
+        direct_strategy_for_algorithm(
+            configured_swarm(problem), feedback_builder=feedback
+        ),
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1244,23 +1078,23 @@ def test_a_builder_that_returns_less_than_the_swarm_leaves_it_unchanged(
 @pytest.mark.parametrize("wrong_id", ["unknown", "failed_row"])
 @allows_skipped_evaluation
 def test_a_short_feedback_with_an_unevaluated_id_is_refused(wrong_id: str) -> None:
-    problem = _sphere_problem()
-    swarm = _swarm(problem, cls=_FailingSwarm)
+    problem = repeated_sphere_problem()
+    swarm = configured_swarm(problem, cls=_FailingSwarm)
     evaluator = ScriptedEvaluator()
 
     def build(result: Any, candidates: Any) -> Any:
-        row = _slice_feedback(result, slice(0, 1))
+        row = slice_feedback(result, slice(0, 1))
         if wrong_id == "unknown":
             return replace(row, candidate_ids=np.asarray([999]))
         return replace(row, candidate_ids=np.asarray(candidates.get_array("id")[-1:]))
 
-    runtime = _runtime(
+    runtime = algorithm_runtime(
         problem,
         evaluator,
-        _strategy(
+        direct_strategy_for_algorithm(
             swarm,
             evaluation_planner=_SplitPlanner() if wrong_id == "failed_row" else None,
-            feedback_builder=_TransformingFeedback(build),
+            feedback_builder=TransformingFeedback(build),
         ),
         hard_max_fe=13,
         on_failure="skip",
@@ -1279,10 +1113,12 @@ def test_a_short_feedback_with_an_unevaluated_id_is_refused(wrong_id: str) -> No
 
 
 def test_a_nan_row_fails_the_step_and_leaves_the_swarm() -> None:
-    problem = _sphere_problem()
+    problem = repeated_sphere_problem()
     evaluator = _NanRowEvaluator()
-    swarm = _swarm(problem, cls=_FailingSwarm)
-    runtime = _runtime(problem, evaluator, _strategy(swarm))
+    swarm = configured_swarm(problem, cls=_FailingSwarm)
+    runtime = algorithm_runtime(
+        problem, evaluator, direct_strategy_for_algorithm(swarm)
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         before = _swarm_population(runtime)
@@ -1307,12 +1143,18 @@ def test_a_nan_row_fails_the_step_and_leaves_the_swarm() -> None:
 def test_an_ask_failure_after_drawing_restores_the_swarm_and_retries_identically() -> (
     None
 ):
-    problem = _sphere_problem()
-    failing = _swarm(problem, cls=_FailingSwarm)
+    problem = repeated_sphere_problem()
+    failing = configured_swarm(problem, cls=_FailingSwarm)
     failing_evaluator = ScriptedEvaluator()
-    failing_runtime = _runtime(problem, failing_evaluator, _strategy(failing))
+    failing_runtime = algorithm_runtime(
+        problem, failing_evaluator, direct_strategy_for_algorithm(failing)
+    )
     plain_evaluator = ScriptedEvaluator()
-    plain_runtime = _runtime(problem, plain_evaluator, _strategy(_swarm(problem)))
+    plain_runtime = algorithm_runtime(
+        problem,
+        plain_evaluator,
+        direct_strategy_for_algorithm(configured_swarm(problem)),
+    )
     try:
         assert failing_runtime.step() is StepStatus.ADVANCED
         assert plain_runtime.step() is StepStatus.ADVANCED
@@ -1333,13 +1175,21 @@ def test_an_ask_failure_after_drawing_restores_the_swarm_and_retries_identically
 
 
 def test_a_tell_failure_after_updating_restores_the_swarm_and_reuses_the_plan() -> None:
-    problem = _sphere_problem()
-    failing = _swarm(problem, cls=_FailingSwarm)
+    problem = repeated_sphere_problem()
+    failing = configured_swarm(problem, cls=_FailingSwarm)
     failing_evaluator = ScriptedEvaluator()
-    runtime = _runtime(problem, failing_evaluator, _strategy(failing), hard_max_fe=13)
+    runtime = algorithm_runtime(
+        problem,
+        failing_evaluator,
+        direct_strategy_for_algorithm(failing),
+        hard_max_fe=13,
+    )
     plain_evaluator = ScriptedEvaluator()
-    plain_runtime = _runtime(
-        problem, plain_evaluator, _strategy(_swarm(problem)), hard_max_fe=13
+    plain_runtime = algorithm_runtime(
+        problem,
+        plain_evaluator,
+        direct_strategy_for_algorithm(configured_swarm(problem)),
+        hard_max_fe=13,
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1366,21 +1216,21 @@ def test_a_tell_failure_after_updating_restores_the_swarm_and_reuses_the_plan() 
 
 
 def test_a_genome_tell_failure_retries_the_same_request_with_one_billing() -> None:
-    problem = _permutation_problem()
+    problem = weighted_permutation_problem()
     failing = _failing_genome(problem)
     evaluator = ScriptedEvaluator()
-    runtime = _runtime(
+    runtime = algorithm_runtime(
         problem,
         evaluator,
-        _strategy(failing),
+        direct_strategy_for_algorithm(failing),
         initializer=GenomeInitializer(8, 5),
         hard_max_fe=11,
     )
     plain_evaluator = ScriptedEvaluator()
-    plain = _runtime(
+    plain = algorithm_runtime(
         problem,
         plain_evaluator,
-        _strategy(_genome_algorithm(problem)),
+        direct_strategy_for_algorithm(genome_algorithm(problem)),
         initializer=GenomeInitializer(8, 5),
         hard_max_fe=11,
     )
@@ -1413,12 +1263,12 @@ def test_a_genome_tell_failure_retries_the_same_request_with_one_billing() -> No
 
 
 def test_replacing_the_swarm_while_waiting_lands_after_the_open_plan() -> None:
-    problem = _sphere_problem()
+    problem = repeated_sphere_problem()
     evaluator = _HeldDelivery()
-    first = _swarm(problem, cls=_FailingSwarm)
-    strategy = _strategy(first)
-    runtime = _runtime(problem, evaluator, strategy)
-    second = _swarm(problem, cls=_FailingSwarm, w=0.0)
+    first = configured_swarm(problem, cls=_FailingSwarm)
+    strategy = direct_strategy_for_algorithm(first)
+    runtime = algorithm_runtime(problem, evaluator, strategy)
+    second = configured_swarm(problem, cls=_FailingSwarm, w=0.0)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         version = runtime.configuration_version
@@ -1441,8 +1291,10 @@ def test_replacing_the_swarm_while_waiting_lands_after_the_open_plan() -> None:
 def _staged_swarm_run(problem: Problem, change: Any) -> _Runtime:
     """Return a run whose swarm is changed while the first generation waits."""
     evaluator = _HeldDelivery()
-    runtime = _runtime(
-        problem, evaluator, _strategy(_swarm(problem, cls=_RecordingSwarm))
+    runtime = algorithm_runtime(
+        problem,
+        evaluator,
+        direct_strategy_for_algorithm(configured_swarm(problem, cls=_RecordingSwarm)),
     )
     assert runtime.step() is StepStatus.ADVANCED
     evaluator.hold = True
@@ -1455,8 +1307,8 @@ def _staged_swarm_run(problem: Problem, change: Any) -> _Runtime:
 
 
 def test_a_swarm_of_the_same_schema_keeps_the_particle_state() -> None:
-    problem = _sphere_problem()
-    replacement = _swarm(problem, cls=_RecordingSwarm, w=0.0)
+    problem = repeated_sphere_problem()
+    replacement = configured_swarm(problem, cls=_RecordingSwarm, w=0.0)
 
     def replace_swarm(runtime: _Runtime) -> None:
         root_strategy(runtime, DirectStrategy).pending.algorithm = replacement
@@ -1485,7 +1337,7 @@ def test_a_swarm_of_the_same_schema_keeps_the_particle_state() -> None:
 
 
 def test_an_inertia_weight_set_while_waiting_takes_effect_at_the_next_ask() -> None:
-    problem = _sphere_problem()
+    problem = repeated_sphere_problem()
     position = Position.parse("strategy.algorithm")
     changed = _staged_swarm_run(
         problem, lambda runtime: runtime.request(SetParameter(position, "w", 0.0))
@@ -1524,16 +1376,16 @@ def test_an_inertia_weight_set_while_waiting_takes_effect_at_the_next_ask() -> N
 
 
 def test_the_particle_columns_migrate_across_replacements() -> None:
-    problem = _sphere_problem()
+    problem = repeated_sphere_problem()
     genome = GA(
         crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4),
         mutation=MutationUniform(prob_var=0.5),
         parent_selection=SequentialSelection(),
         survivor_selection=TruncationSelection(),
     )
-    strategy = _strategy(genome)
+    strategy = direct_strategy_for_algorithm(genome)
     evaluator = ScriptedEvaluator()
-    runtime = _runtime(
+    runtime = algorithm_runtime(
         problem,
         evaluator,
         strategy,
@@ -1555,7 +1407,7 @@ def test_the_particle_columns_migrate_across_replacements() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert declared(runtime) == absent
-        strategy.pending.algorithm = _swarm(problem)
+        strategy.pending.algorithm = configured_swarm(problem)
         assert runtime.step() is StepStatus.ADVANCED
         assert declared(runtime) == present
         assert np.all(
@@ -1565,7 +1417,7 @@ def test_the_particle_columns_migrate_across_replacements() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert declared(runtime) == absent
         before = np.asarray(runtime.optimization.published.population.get_array("x"))
-        strategy.pending.algorithm = _swarm(problem)
+        strategy.pending.algorithm = configured_swarm(problem)
         assert runtime.step() is StepStatus.ADVANCED
         assert declared(runtime) == present
         published = runtime.optimization.published.population
@@ -1590,12 +1442,12 @@ def test_the_particle_columns_migrate_across_replacements() -> None:
 
 
 def test_a_crossover_replaced_mid_run_is_read_at_the_next_ask() -> None:
-    problem = _permutation_problem()
+    problem = weighted_permutation_problem()
     evaluator = ScriptedEvaluator()
-    runtime = _runtime(
+    runtime = algorithm_runtime(
         problem,
         evaluator,
-        _strategy(_genome_algorithm(problem)),
+        direct_strategy_for_algorithm(genome_algorithm(problem)),
         initializer=GenomeInitializer(8, 8),
     )
     try:
@@ -1629,23 +1481,26 @@ def test_a_problem_the_swarm_does_not_drive_is_refused_before_initial_evaluation
     None
 ):
     _assert_problem_refused(
-        _sphere_problem(n_obj=2),
-        _swarm(_sphere_problem()),
+        repeated_sphere_problem(n_obj=2),
+        configured_swarm(repeated_sphere_problem()),
         ConfigurationError,
         "one objective",
     )
     _assert_problem_refused(
-        _mixed_problem(), _swarm(_sphere_problem()), ConfigurationError, "continuous"
-    )
-    _assert_problem_refused(
-        _categorical_problem(),
-        _swarm(_sphere_problem()),
+        mixed_variable_problem(),
+        configured_swarm(repeated_sphere_problem()),
         ConfigurationError,
         "continuous",
     )
     _assert_problem_refused(
-        _permutation_problem(),
-        _swarm(_sphere_problem()),
+        _categorical_problem(),
+        configured_swarm(repeated_sphere_problem()),
+        ConfigurationError,
+        "continuous",
+    )
+    _assert_problem_refused(
+        weighted_permutation_problem(),
+        configured_swarm(repeated_sphere_problem()),
         ConfigurationError,
         "BoundsService",
     )
@@ -1655,10 +1510,12 @@ def test_a_problem_the_swarm_does_not_drive_is_refused_before_initial_evaluation
 
 
 def test_velocity_clipping_keeps_the_clipped_value() -> None:
-    problem = _sphere_problem()
+    problem = repeated_sphere_problem()
     evaluator = ScriptedEvaluator()
-    swarm = _swarm(problem, cls=_RecordingSwarm, v_max=0.05)
-    runtime = _runtime(problem, evaluator, _strategy(swarm))
+    swarm = configured_swarm(problem, cls=_RecordingSwarm, v_max=0.05)
+    runtime = algorithm_runtime(
+        problem, evaluator, direct_strategy_for_algorithm(swarm)
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         start = runtime.optimization.published.population
@@ -1681,12 +1538,16 @@ def test_velocity_clipping_keeps_the_clipped_value() -> None:
 
 
 def test_a_repair_part_repairs_the_positions_it_evaluates() -> None:
-    handler = _ClampRepair()
+    handler = ClampRepair()
     problem = _constrained_problem()
     evaluator = ScriptedEvaluator()
-    swarm = _swarm(problem, cls=_RecordingSwarm)
-    runtime = _runtime(
-        problem, evaluator, _strategy(swarm), hard_max_fe=13, repair=handler
+    swarm = configured_swarm(problem, cls=_RecordingSwarm)
+    runtime = algorithm_runtime(
+        problem,
+        evaluator,
+        direct_strategy_for_algorithm(swarm),
+        hard_max_fe=13,
+        repair=handler,
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1720,16 +1581,16 @@ def test_a_repair_part_repairs_the_positions_it_evaluates() -> None:
 
 
 def test_the_swarm_tell_refuses_a_short_or_a_repeated_offspring() -> None:
-    problem = _sphere_problem()
-    component = _swarm(problem)
+    problem = repeated_sphere_problem()
+    component = configured_swarm(problem)
     x = np.asarray([[0.1, 0.2], [0.3, -0.4], [0.5, 0.6], [-0.7, 0.8], [0.9, -1.0]])
     population = Population(_particle_attributes(problem), len(x), space=problem.space)
     values = {
         "x": x,
-        "f": np.asarray([_sphere(row) for row in x]),
+        "f": np.asarray([sphere_value(row) for row in x]),
         "velocity": np.zeros_like(x),
         "pbest_x": x,
-        "pbest_f": np.asarray([_sphere(row) for row in x]),
+        "pbest_f": np.asarray([sphere_value(row) for row in x]),
         "pbest_cv": np.zeros(len(x)),
         "pbest_g": np.asarray([problem.evaluate_constraints(row) for row in x]),
     }
@@ -1781,10 +1642,10 @@ def test_each_selection_and_operator_draws_from_the_stream_of_its_own_position()
         algorithm = GenomeGA(crossover, mutation, parent_selection, survivor_selection)
         algorithm.seed = seeds["algorithm"]
         evaluator = ScriptedEvaluator()
-        runtime = _runtime(
+        runtime = algorithm_runtime(
             problem,
             evaluator,
-            _strategy(algorithm),
+            direct_strategy_for_algorithm(algorithm),
             initializer=GenomeInitializer(8, 5),
         )
         try:
@@ -1813,15 +1674,15 @@ def test_each_selection_and_operator_draws_from_the_stream_of_its_own_position()
 
 
 def test_the_genome_methods_win_and_receive_their_own_streams() -> None:
-    problem = _permutation_problem()
+    problem = weighted_permutation_problem()
     crossover, mutation = _SelfRngCrossover(), _SelfRngMutation()
     algorithm = GenomeGA(
         crossover, mutation, SequentialSelection(), TruncationSelection()
     )
-    runtime = _runtime(
+    runtime = algorithm_runtime(
         problem,
         ScriptedEvaluator(),
-        _strategy(algorithm),
+        direct_strategy_for_algorithm(algorithm),
         initializer=GenomeInitializer(8, 5),
     )
     try:
@@ -1835,7 +1696,7 @@ def test_the_genome_methods_win_and_receive_their_own_streams() -> None:
 
 
 def test_operator_genomes_are_checked_before_they_are_evaluated() -> None:
-    problem = _sequence_problem()
+    problem = long_sequence_problem()
     algorithm = GenomeGA(
         _LongCrossover(),
         SequenceMutation(alphabet=tuple(range(8)), min_length=2, max_length=6),
@@ -1843,10 +1704,10 @@ def test_operator_genomes_are_checked_before_they_are_evaluated() -> None:
         TruncationSelection(),
     )
     evaluator = ScriptedEvaluator()
-    runtime = _runtime(
+    runtime = algorithm_runtime(
         problem,
         evaluator,
-        _strategy(algorithm),
+        direct_strategy_for_algorithm(algorithm),
         initializer=GenomeInitializer(8, 5),
     )
     try:
@@ -1860,12 +1721,12 @@ def test_operator_genomes_are_checked_before_they_are_evaluated() -> None:
 
 
 def test_a_component_that_updates_every_row_needs_one_candidate_per_row() -> None:
-    problem = _sphere_problem()
+    problem = repeated_sphere_problem()
     evaluator = ScriptedEvaluator()
-    runtime = _runtime(
+    runtime = algorithm_runtime(
         problem,
         evaluator,
-        _strategy(_OneShort()),
+        direct_strategy_for_algorithm(_OneShort()),
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1881,15 +1742,22 @@ def test_a_component_that_updates_every_row_needs_one_candidate_per_row() -> Non
 
 def test_the_true_objective_source_reaches_the_population_and_the_archive() -> None:
     for problem, algorithm, initializer in (
-        (_sphere_problem(), _swarm(_sphere_problem()), RandomInitializer(8, 5)),
         (
-            _permutation_problem(),
-            _genome_algorithm(_permutation_problem()),
+            repeated_sphere_problem(),
+            configured_swarm(repeated_sphere_problem()),
+            RandomInitializer(8, 5),
+        ),
+        (
+            weighted_permutation_problem(),
+            genome_algorithm(weighted_permutation_problem()),
             GenomeInitializer(8, 5),
         ),
     ):
-        runtime = _runtime(
-            problem, SerialEvaluator(), _strategy(algorithm), initializer=initializer
+        runtime = algorithm_runtime(
+            problem,
+            SerialEvaluator(),
+            direct_strategy_for_algorithm(algorithm),
+            initializer=initializer,
         )
         try:
             assert runtime.step() is StepStatus.ADVANCED
@@ -1913,11 +1781,11 @@ def test_replacing_repair_on_a_permutation_is_refused_at_commit() -> None:
     from saealib import BoundReflect, ReplaceComponent
     from saealib.exceptions import ReplacementRejectedError
 
-    problem = _permutation_problem()
-    runtime = _runtime(
+    problem = weighted_permutation_problem()
+    runtime = algorithm_runtime(
         problem,
         SerialEvaluator(),
-        _strategy(_genome_algorithm(problem)),
+        direct_strategy_for_algorithm(genome_algorithm(problem)),
         initializer=GenomeInitializer(8, 5),
         on_rejection="stop",
     )

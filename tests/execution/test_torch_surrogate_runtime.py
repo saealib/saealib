@@ -7,11 +7,18 @@ import copy
 import numpy as np
 import pytest
 import torch.nn as nn
-from test_direct_runtime import FixedRows
-from test_driver import ScriptedEvaluator
-from test_individual_based_runtime import _X, _ib, _problem
-from test_individual_based_runtime import _runtime as _ib_runtime
-from test_surrogate_manager_runtime import _F4, _X4, _arch, _ctx
+from _support.collection_helpers import (
+    FOUR_POINT_GENOMES,
+    FOUR_POINT_VALUES,
+    SAMPLE_GENOMES,
+)
+from _support.component_fakes import archive_from_rows
+from _support.component_fixtures import FixedRows
+from _support.driven_runtimes import probe_context
+from _support.driven_runtimes import strategy_runtime_context as _ib_runtime
+from _support.problems import optional_constraint_sphere_problem
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_builders import individual_strategy
 
 from saealib import max_gen
 from saealib.component import Position
@@ -29,7 +36,7 @@ def _dropout_model() -> nn.Module:
 def _run(template: nn.Module, *, fail_second: bool):
     surrogate = TorchSurrogate(copy.deepcopy(template), epochs=5)
     manager = GlobalSurrogateManager(surrogate)
-    archive = _arch(_X4, f=_F4)
+    archive = archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES)
     candidates = np.array([[0.25, 0.25], [1.5, 0.5]])
     predictions: list[np.ndarray] = []
     working: list[object] = []
@@ -44,7 +51,7 @@ def _run(template: nn.Module, *, fail_second: bool):
         if fail_second and len(attempts) == 2:
             raise RuntimeError("trial failed")
 
-    with _ctx(action, manager=manager, seed=17, on_rejection="stop") as (
+    with probe_context(action, manager=manager, seed=17, on_rejection="stop") as (
         runtime,
         probe,
     ):
@@ -75,9 +82,9 @@ def test_failed_trial_and_retry_match_a_clean_run_and_restore_working_model() ->
 
 
 def test_portable_checkpointing_refuses_a_torch_surrogate_at_construction() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     manager = GlobalSurrogateManager(TorchSurrogate(_dropout_model(), epochs=5))
-    strategy = _ib(problem, manager=manager)
+    strategy = individual_strategy(problem, manager=manager)
     evaluator = ScriptedEvaluator()
     with (
         pytest.raises(ConfigurationError) as raised,
@@ -85,7 +92,7 @@ def test_portable_checkpointing_refuses_a_torch_surrogate_at_construction() -> N
             problem,
             strategy,
             evaluator,
-            initializer=FixedRows(_X[:4].tolist()),
+            initializer=FixedRows(SAMPLE_GENOMES[:4].tolist()),
             termination=max_gen(2),
             seed=17,
             portable_checkpointing=True,
@@ -102,14 +109,14 @@ def test_portable_checkpointing_refuses_a_torch_surrogate_at_construction() -> N
 
 
 def test_portable_checkpointing_refuses_a_torch_surrogate_as_a_replacement() -> None:
-    problem = _problem()
-    strategy = _ib(problem)
+    problem = optional_constraint_sphere_problem()
+    strategy = individual_strategy(problem)
     replacement = GlobalSurrogateManager(TorchSurrogate(_dropout_model(), epochs=5))
     with _ib_runtime(
         problem,
         strategy,
         ScriptedEvaluator(),
-        initializer=FixedRows(_X[:4].tolist()),
+        initializer=FixedRows(SAMPLE_GENOMES[:4].tolist()),
         termination=max_gen(4),
         seed=17,
         on_rejection="stop",

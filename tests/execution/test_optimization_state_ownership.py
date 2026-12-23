@@ -8,7 +8,8 @@ from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
-from test_driver import Strategy, _make
+from _support.driven_runtimes import scripted_runtime
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib.execution._driver import _Optimization
 
@@ -88,7 +89,7 @@ def _state_containers(
 
 
 def test_two_optimization_objects_on_one_run_share_no_optimization_state() -> None:
-    runtime = _make(Strategy(n=1), history_channels=("summary",))
+    runtime = scripted_runtime(ScriptedStrategy(n=1), history_channels=("summary",))
     first = runtime.optimization
     try:
         second = _Optimization(

@@ -6,10 +6,18 @@ from typing import Any
 
 import numpy as np
 import pytest
-from test_generation_based_runtime import _gb
-from test_individual_based_runtime import _ga, _ib, _problem
-from test_pre_selection_runtime import _ps
-from test_preparation_diagnostics import _root
+from _support.component_fakes import IndependentEvaluator
+from _support.problems import (
+    identical_objective_sphere_problem,
+    optional_constraint_sphere_problem,
+)
+from _support.strategy_builders import (
+    baseline_ga,
+    diagnostics_for_code,
+    diagnostics_root,
+    individual_strategy,
+    strategy_of_kind,
+)
 
 from saealib import Problem, max_gen
 from saealib.acquisition import CompositeAcquisition, MeanPrediction
@@ -26,12 +34,10 @@ from saealib.evaluators import (
 )
 from saealib.execution.driving import Optimizer
 from saealib.execution.preparation import (
-    preparation_diagnostics,
     validate_preparation,
 )
 from saealib.initializers import RandomInitializer as DrivenRandom
 from saealib.strategies import OptimizationStrategy
-from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate.manager import product_combine
 
 
@@ -49,17 +55,6 @@ class _CompleteEvaluator(_PartialEvaluator):
 
     def acknowledge(self, handle, sequence: int) -> None:
         super().acknowledge(handle, sequence)
-
-
-class _IndependentEvaluator:
-    def submit(self, request, problem):
-        raise NotImplementedError
-
-    def collect(self, handle, *, wait: bool = True):
-        raise NotImplementedError
-
-    def acknowledge(self, handle, sequence: int) -> None:
-        raise NotImplementedError
 
 
 class _UnmeasurableDirection:
@@ -93,17 +88,6 @@ class _BadWeightsComparator(SingleObjectiveComparator):
         self.weights = np.array([-1.0, -1.0])
 
 
-def _strategy(kind: str, problem: Problem) -> Any:
-    if kind == "direct":
-        return DirectStrategy(n_offspring=3, algorithm=_ga(problem))
-    if kind == "ib":
-        return _ib(problem)
-    if kind == "ps":
-        return _ps(problem, algorithm=_ga(problem))
-    assert kind == "gb"
-    return _gb(problem, gen_ctrl=0, manager=None, acquisition=None)
-
-
 def _root_with_comparator(
     strategy: Any, problem: Problem, comparator: Any
 ) -> Optimizer:
@@ -119,33 +103,6 @@ def _root_with_comparator(
     return root
 
 
-def _two_objective_problem() -> Problem:
-    return Problem(
-        func=lambda x: np.asarray(
-            [
-                float(np.sum(np.asarray(x, dtype=float) ** 2)),
-                float(np.sum(np.asarray(x, dtype=float) ** 2)),
-            ]
-        ),
-        dim=2,
-        n_obj=2,
-        direction=np.array([-1.0, -1.0]),
-        lb=[-5.0, -5.0],
-        ub=[5.0, 5.0],
-    )
-
-
-def _diagnostics_for(
-    root: Optimizer,
-    problem: Problem,
-    code: str,
-    *,
-    evaluator: object | None = None,
-) -> list[Any]:
-    _, diagnostics = preparation_diagnostics(root, problem, evaluator=evaluator)
-    return [item for item in diagnostics if item.code == code]
-
-
 def _assert_valid(
     root: Optimizer,
     problem: Problem,
@@ -153,7 +110,7 @@ def _assert_valid(
     *,
     evaluator: object | None = None,
 ) -> None:
-    assert _diagnostics_for(root, problem, code, evaluator=evaluator) == []
+    assert diagnostics_for_code(root, problem, code, evaluator=evaluator) == []
     assert validate_preparation(root, problem, evaluator=evaluator) == []
 
 
@@ -179,13 +136,13 @@ def _assert_valid(
     ),
 )
 def test_missing_declared_strategy_child_is_reported(kind: str, name: str) -> None:
-    problem = _problem()
-    strategy = _strategy(kind, problem)
-    root = _root(strategy)
+    problem = optional_constraint_sphere_problem()
+    strategy = strategy_of_kind(kind, problem)
+    root = diagnostics_root(strategy)
     _assert_valid(root, problem, "missing_required_component")
 
     setattr(strategy, name, None)
-    missing = _diagnostics_for(root, problem, "missing_required_component")
+    missing = diagnostics_for_code(root, problem, "missing_required_component")
     assert len(missing) == 1
     diagnostic = missing[0]
     assert diagnostic.severity is Severity.ERROR
@@ -195,11 +152,11 @@ def test_missing_declared_strategy_child_is_reported(kind: str, name: str) -> No
 
 
 def test_missing_root_strategy_is_reported() -> None:
-    problem = _problem()
-    root = _root(_strategy("direct", problem))
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(strategy_of_kind("direct", problem))
     root.strategy = None
 
-    missing = _diagnostics_for(root, problem, "missing_required_component")
+    missing = diagnostics_for_code(root, problem, "missing_required_component")
     assert len(missing) == 1
     diagnostic = missing[0]
     assert diagnostic.severity is Severity.ERROR
@@ -209,22 +166,22 @@ def test_missing_root_strategy_is_reported() -> None:
 
 
 def test_custom_strategy_with_optional_initializer_and_termination_is_valid() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = Optimizer(
         strategy=OptimizationStrategy(), initializer=None, termination=None
     )
 
-    assert _diagnostics_for(root, problem, "missing_required_component") == []
-    assert _diagnostics_for(root, problem, "component_protocol_mismatch") == []
+    assert diagnostics_for_code(root, problem, "missing_required_component") == []
+    assert diagnostics_for_code(root, problem, "component_protocol_mismatch") == []
     assert validate_preparation(root, problem) == []
 
 
 def test_inconsistent_evaluator_lifecycle_is_reported() -> None:
-    problem = _problem()
-    root = _root(_strategy("direct", problem))
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(strategy_of_kind("direct", problem))
     partial = _PartialEvaluator()
 
-    lifecycle = _diagnostics_for(
+    lifecycle = diagnostics_for_code(
         root, problem, "inconsistent_evaluator_lifecycle", evaluator=partial
     )
     assert len(lifecycle) == 1
@@ -237,7 +194,7 @@ def test_inconsistent_evaluator_lifecycle_is_reported() -> None:
         None,
         SerialEvaluator(),
         _CompleteEvaluator(),
-        _IndependentEvaluator(),
+        IndependentEvaluator(),
     ):
         _assert_valid(
             root, problem, "inconsistent_evaluator_lifecycle", evaluator=evaluator
@@ -260,22 +217,26 @@ def test_inconsistent_evaluator_lifecycle_is_reported() -> None:
 def test_component_protocol_mismatch_is_reported_for_wrong_role_slot(
     slot: str, expected_role: str, wrong_role: str
 ) -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     kind = "ib" if slot in ("surrogate_manager", "acquisition") else "direct"
-    strategy = _strategy(kind, problem)
-    root = _root(strategy)
+    strategy = strategy_of_kind(kind, problem)
+    root = diagnostics_root(strategy)
     _assert_valid(root, problem, "component_protocol_mismatch")
 
     if slot in ("strategy", "initializer", "comparator"):
-        wrong = _ga(problem) if wrong_role == "algorithm" else MeanPrediction()
+        wrong = baseline_ga(problem) if wrong_role == "algorithm" else MeanPrediction()
         setattr(root, slot, wrong)
         path = Position.parse(slot)
     else:
-        wrong = MeanPrediction() if wrong_role == "acquisition" else _ga(problem)
+        wrong = (
+            MeanPrediction() if wrong_role == "acquisition" else baseline_ga(problem)
+        )
         setattr(strategy, slot, wrong)
         path = Position.parse(f"strategy.{slot}")
 
-    missing_protocol = _diagnostics_for(root, problem, "component_protocol_mismatch")
+    missing_protocol = diagnostics_for_code(
+        root, problem, "component_protocol_mismatch"
+    )
     assert len(missing_protocol) == 1
     diagnostic = missing_protocol[0]
     assert diagnostic.severity is Severity.ERROR
@@ -288,14 +249,14 @@ def test_component_protocol_mismatch_is_reported_for_wrong_role_slot(
 
 
 def test_direction_length_mismatch_is_reported_for_comparator() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _root_with_comparator(
-        _strategy("direct", problem),
+        strategy_of_kind("direct", problem),
         problem,
         ParetoComparator(direction=np.array([-1.0, -1.0])),
     )
 
-    mismatches = _diagnostics_for(root, problem, "direction_length_mismatch")
+    mismatches = diagnostics_for_code(root, problem, "direction_length_mismatch")
     assert len(mismatches) == 1
     diagnostic = mismatches[0]
     assert diagnostic.severity is Severity.ERROR
@@ -304,7 +265,7 @@ def test_direction_length_mismatch_is_reported_for_comparator() -> None:
     assert "problem.n_obj (1)" in diagnostic.message
     assert validate_preparation(root, problem) == [str(diagnostic)]
     valid_root = _root_with_comparator(
-        _strategy("direct", problem),
+        strategy_of_kind("direct", problem),
         problem,
         ParetoComparator(direction=np.array([-1.0])),
     )
@@ -312,27 +273,31 @@ def test_direction_length_mismatch_is_reported_for_comparator() -> None:
 
 
 def test_direction_length_mismatch_is_reported_for_acquisition() -> None:
-    problem = _problem()
-    root = _root(
-        _ib(problem, acquisition=MeanPrediction(direction=np.array([1.0, 1.0])))
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(
+        individual_strategy(
+            problem, acquisition=MeanPrediction(direction=np.array([1.0, 1.0]))
+        )
     )
 
-    mismatches = _diagnostics_for(root, problem, "direction_length_mismatch")
+    mismatches = diagnostics_for_code(root, problem, "direction_length_mismatch")
     assert len(mismatches) == 1
     diagnostic = mismatches[0]
     assert diagnostic.severity is Severity.ERROR
     assert diagnostic.path == Position.parse("strategy.acquisition")
     assert "MeanPrediction direction length (2)" in diagnostic.message
     assert validate_preparation(root, problem) == [str(diagnostic)]
-    valid_problem = _problem()
-    valid_root = _root(
-        _ib(valid_problem, acquisition=MeanPrediction(direction=np.array([1.0])))
+    valid_problem = optional_constraint_sphere_problem()
+    valid_root = diagnostics_root(
+        individual_strategy(
+            valid_problem, acquisition=MeanPrediction(direction=np.array([1.0]))
+        )
     )
     _assert_valid(valid_root, valid_problem, "direction_length_mismatch")
 
 
 def test_composite_acquisition_children_are_checked_at_their_positions() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     composite = CompositeAcquisition(
         {
             "good": MeanPrediction(direction=np.array([-1.0])),
@@ -340,15 +305,15 @@ def test_composite_acquisition_children_are_checked_at_their_positions() -> None
         },
         combine_fn=product_combine,
     )
-    root = _root(_ib(problem, acquisition=composite))
+    root = diagnostics_root(individual_strategy(problem, acquisition=composite))
 
-    diagnostics = _diagnostics_for(root, problem, "direction_length_mismatch")
+    diagnostics = diagnostics_for_code(root, problem, "direction_length_mismatch")
     assert len(diagnostics) == 1
     diagnostic = diagnostics[0]
     assert diagnostic.severity is Severity.ERROR
     assert diagnostic.path == Position.parse('strategy.acquisition.acquisitions["bad"]')
     assert "direction length (2)" in diagnostic.message
-    valid_problem = _problem()
+    valid_problem = optional_constraint_sphere_problem()
     valid_composite = CompositeAcquisition(
         {
             "good": MeanPrediction(direction=np.array([-1.0])),
@@ -356,16 +321,24 @@ def test_composite_acquisition_children_are_checked_at_their_positions() -> None
         },
         combine_fn=product_combine,
     )
-    valid_root = _root(_ib(valid_problem, acquisition=valid_composite))
+    valid_root = diagnostics_root(
+        individual_strategy(valid_problem, acquisition=valid_composite)
+    )
     _assert_valid(valid_root, valid_problem, "direction_length_mismatch")
 
 
 def test_cannot_verify_direction_length_is_a_warning() -> None:
     for direction in (_UnmeasurableDirection(), object()):
-        problem = _problem()
-        root = _root(_ib(problem, acquisition=MeanPrediction(direction=direction)))
+        problem = optional_constraint_sphere_problem()
+        root = diagnostics_root(
+            individual_strategy(
+                problem, acquisition=MeanPrediction(direction=direction)
+            )
+        )
 
-        diagnostics = _diagnostics_for(root, problem, "cannot_verify_direction_length")
+        diagnostics = diagnostics_for_code(
+            root, problem, "cannot_verify_direction_length"
+        )
         assert len(diagnostics) == 1
         diagnostic = diagnostics[0]
         assert diagnostic.severity is Severity.WARNING
@@ -373,13 +346,13 @@ def test_cannot_verify_direction_length_is_a_warning() -> None:
         assert "cannot be determined" in diagnostic.message
         assert validate_preparation(root, problem) == []
 
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _root_with_comparator(
-        _strategy("direct", problem),
+        strategy_of_kind("direct", problem),
         problem,
         _UnmeasurableComparator(),
     )
-    diagnostics = _diagnostics_for(root, problem, "cannot_verify_direction_length")
+    diagnostics = diagnostics_for_code(root, problem, "cannot_verify_direction_length")
     assert len(diagnostics) == 1
     diagnostic = diagnostics[0]
     assert diagnostic.severity is Severity.WARNING
@@ -387,7 +360,7 @@ def test_cannot_verify_direction_length_is_a_warning() -> None:
     assert "cannot be determined" in diagnostic.message
     assert validate_preparation(root, problem) == []
     valid_root = _root_with_comparator(
-        _strategy("direct", problem),
+        strategy_of_kind("direct", problem),
         problem,
         SingleObjectiveComparator(direction=-1.0),
     )
@@ -405,12 +378,12 @@ def test_cannot_verify_direction_length_is_a_warning() -> None:
 def test_cannot_verify_direction_length_when_direction_raises(
     error: Exception,
 ) -> None:
-    problem = _problem()
-    strategy = _ib(problem)
+    problem = optional_constraint_sphere_problem()
+    strategy = individual_strategy(problem)
     strategy.acquisition = _RaisingDirectionAcquisition(error)
-    root = _root(strategy)
+    root = diagnostics_root(strategy)
 
-    diagnostics = _diagnostics_for(root, problem, "cannot_verify_direction_length")
+    diagnostics = diagnostics_for_code(root, problem, "cannot_verify_direction_length")
     assert len(diagnostics) == 1
     diagnostic = diagnostics[0]
     assert diagnostic.severity is Severity.WARNING
@@ -420,14 +393,14 @@ def test_cannot_verify_direction_length_when_direction_raises(
 
 
 def test_objective_count_mismatch_is_reported_for_comparator_weights() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     root = _root_with_comparator(
-        _strategy("direct", problem),
+        strategy_of_kind("direct", problem),
         problem,
         _BadWeightsComparator(),
     )
 
-    diagnostics = _diagnostics_for(root, problem, "objective_count_mismatch")
+    diagnostics = diagnostics_for_code(root, problem, "objective_count_mismatch")
     assert len(diagnostics) == 1
     diagnostic = diagnostics[0]
     assert diagnostic.severity is Severity.ERROR
@@ -436,7 +409,7 @@ def test_objective_count_mismatch_is_reported_for_comparator_weights() -> None:
     assert "problem.n_obj (1)" in diagnostic.message
     assert validate_preparation(root, problem) == [str(diagnostic)]
     valid_root = _root_with_comparator(
-        _strategy("direct", problem),
+        strategy_of_kind("direct", problem),
         problem,
         SingleObjectiveComparator(direction=-1.0),
     )
@@ -444,14 +417,16 @@ def test_objective_count_mismatch_is_reported_for_comparator_weights() -> None:
 
 
 def test_reference_points_dimension_mismatch_is_reported() -> None:
-    problem = _two_objective_problem()
+    problem = identical_objective_sphere_problem()
     root = _root_with_comparator(
-        _strategy("direct", problem),
+        strategy_of_kind("direct", problem),
         problem,
         NSGA3Comparator(reference_points=np.full((4, 3), 1.0 / 3.0)),
     )
 
-    diagnostics = _diagnostics_for(root, problem, "reference_points_dimension_mismatch")
+    diagnostics = diagnostics_for_code(
+        root, problem, "reference_points_dimension_mismatch"
+    )
     assert len(diagnostics) == 1
     diagnostic = diagnostics[0]
     assert diagnostic.severity is Severity.ERROR
@@ -460,7 +435,7 @@ def test_reference_points_dimension_mismatch_is_reported() -> None:
     assert "problem.n_obj (2)" in diagnostic.message
     assert validate_preparation(root, problem) == [str(diagnostic)]
     valid_root = _root_with_comparator(
-        _strategy("direct", problem),
+        strategy_of_kind("direct", problem),
         problem,
         NSGA3Comparator(reference_points=np.full((4, 2), 0.5)),
     )

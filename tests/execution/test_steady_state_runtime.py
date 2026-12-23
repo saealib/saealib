@@ -2,16 +2,25 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import Any
 
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.collection_helpers import collection_ids
+from _support.driven_runtimes import strategy_runtime
+from _support.evaluation_plans import ContractPlanner, PromotionHolder
+from _support.feedback_fixtures import UnknownCandidateFeedback
 from _support.invariants import assert_published
 from _support.narrowing import root_strategy
+from _support.operator_fixtures import MeanCrossover, ShiftMutation
+from _support.problems import sphere_problem_bounded_by_five, sphere_value
+from _support.problems import weighted_permutation_value as _tour
+from _support.recording_strategies import CountingSwarm, RecordingGA, recording_ga
+from _support.runtime_control import drive_bounded, settle_runtime
+from _support.scripted_evaluators import HeldEvaluator, ScriptedEvaluator
+from _support.strategy_builders import GA_OPERATOR_FIELDS, plain_ga
 from _support.warnings import allows_skipped_evaluation
-from test_driver import ScriptedEvaluator
 
 from saealib import (
     GA,
@@ -27,9 +36,7 @@ from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
 from saealib.crossover import OrderCrossover
-from saealib.crossover.crossover import Crossover
 from saealib.evaluators import (
-    EvaluationStatus,
     SerialEvaluator,
 )
 from saealib.exceptions import (
@@ -57,10 +64,8 @@ from saealib.initializers import (
     RandomInitializer,
 )
 from saealib.mutation import SwapMutation
-from saealib.mutation.mutation import Mutation
 from saealib.planning import (
     EvaluateAll,
-    EvaluationPlanner,
     FidelityPromotion,
 )
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
@@ -76,39 +81,7 @@ DIM = 2
 LOWER = [-5.0, -5.0]
 UPPER = [5.0, 5.0]
 
-_GA_FIELDS = (
-    "crossover",
-    "mutation",
-    "parent_selection",
-    "survivor_selection",
-    "integer_crossover",
-    "integer_mutation",
-    "categorical_crossover",
-    "categorical_mutation",
-    "duplicate_elimination",
-    "variation_execution",
-)
-
 # ------------------------------------------------------------------ problems
-
-
-def _sphere(x: Any) -> np.ndarray:
-    return np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))])
-
-
-def _sphere_problem() -> Problem:
-    return Problem(
-        func=_sphere,
-        dim=DIM,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=LOWER,
-        ub=UPPER,
-    )
-
-
-def _tour(values: Any) -> np.ndarray:
-    return np.asarray([sum((index + 1) * value for index, value in enumerate(values))])
 
 
 def _permutation_problem() -> Problem:
@@ -119,66 +92,6 @@ def _permutation_problem() -> Problem:
 
 
 # ---------------------------------------------------------------- components
-
-
-def _ga(*, crossover: Any = None, mutation: Any = None) -> GA:
-    return GA(
-        crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4)
-        if crossover is None
-        else crossover,
-        mutation=MutationUniform(prob_var=0.5) if mutation is None else mutation,
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
-    )
-
-
-def _recording_ga(
-    problem: Problem, *, fail_ask_at: Any = (), fail_tell_at: Any = ()
-) -> _RecordingGA:
-    """Return a recording driven algorithm of the standard settings."""
-    settings = _ga()
-    return _RecordingGA(
-        **{name: getattr(settings, name) for name in _GA_FIELDS},
-        fail_ask_at=fail_ask_at,
-        fail_tell_at=fail_tell_at,
-    )
-
-
-class _RecordingGA(GA):
-    """Record the asks and tells of a driven algorithm and fail on request.
-
-    Both records are lists and a failure is queued by the ordinal of the call:
-    a run journals attribute writes, so a counter would be rolled back with the
-    failed trial the test counts.
-    """
-
-    def __init__(
-        self, *, fail_ask_at: Any = (), fail_tell_at: Any = (), **options: Any
-    ) -> None:
-        super().__init__(**options)
-        self.fail_ask_at = list(fail_ask_at)
-        self.fail_tell_at = list(fail_tell_at)
-        self.asks: list[int] = []
-        self.probs: list[float] = []
-        self.tells: list[list[int]] = []
-
-    def ask(self, population, archive, *, n_offspring, comparator):
-        self.asks.append(int(n_offspring))
-        self.probs.append(float(self.crossover.prob))
-        candidates = super().ask(
-            population, archive, n_offspring=n_offspring, comparator=comparator
-        )
-        if self.fail_ask_at and self.fail_ask_at[0] == len(self.asks):
-            self.fail_ask_at.pop(0)
-            raise RuntimeError("the generation refused")
-        return candidates
-
-    def tell(self, population, offspring, feedback, *, comparator):
-        super().tell(population, offspring, feedback, comparator=comparator)
-        self.tells.append(_ids(offspring))
-        if self.fail_tell_at and self.fail_tell_at[0] == len(self.tells):
-            self.fail_tell_at.pop(0)
-            raise RuntimeError("the feedback was refused")
 
 
 class _WholePopulationGA(GA):
@@ -193,23 +106,9 @@ class _RefillingDirect(DirectStrategy):
     supports_async_refill = True
 
 
-class _CountingSwarm(PSO):
-    """Record the asks of a driven swarm."""
-
-    def __init__(self, **options: Any) -> None:
-        super().__init__(**options)
-        self.asks: list[int] = []
-
-    def ask(self, population, archive, *, n_offspring, comparator):
-        self.asks.append(1)
-        return super().ask(
-            population, archive, n_offspring=n_offspring, comparator=comparator
-        )
-
-
-def _swarm(problem: Problem) -> _CountingSwarm:
+def _swarm(problem: Problem) -> CountingSwarm:
     component = PSO()
-    return _CountingSwarm(
+    return CountingSwarm(
         w=component.w,
         c1=component.c1,
         c2=component.c2,
@@ -223,157 +122,7 @@ def _genome_component(problem: Problem) -> GenomeGA:
     )
 
 
-class _MeanCrossover(Crossover):
-    """Cross each parent group into the mean of its parents without drawing."""
-
-    def crossover_batch(self, parents_batch, bounds=None, rng=None):
-        del bounds, rng
-        mean = parents_batch.mean(axis=1, keepdims=True)
-        return np.repeat(mean, self.n_children, axis=1)
-
-
-class _ShiftMutation(Mutation):
-    """Shift every candidate by a fixed offset without drawing."""
-
-    def mutate_batch(self, candidates_batch, mutate_range, rng=None):
-        del mutate_range, rng
-        return candidates_batch + 0.25
-
-
-class _PromotionHolder(EvaluationPlanner):
-    """Hold the promotion planner a test hands it and plan nothing."""
-
-    def __init__(self, planner: Any) -> None:
-        self.planner = planner
-
-    def plan(self, candidates, acquisition):
-        del candidates, acquisition
-        return EvaluationPlan()
-
-
-class _ContractPlanner(EvaluationPlanner):
-    """Return the plan a test builds from the candidate ids."""
-
-    def __init__(self, build: Any) -> None:
-        self.build = build
-
-    def plan(self, candidates, acquisition):
-        del acquisition
-        return self.build(np.asarray(candidates.get_array("id"), dtype=np.int64))
-
-
-class _UnknownCandidateFeedback(TrueOnlyFeedback):
-    """Name a candidate the delivery did not evaluate in every feedback."""
-
-    def build(
-        self,
-        candidates,
-        prediction,
-        evaluation,
-        evaluated_indices,
-        problem=None,
-        *,
-        population,
-        comparator,
-    ):
-        result = super().build(
-            candidates,
-            prediction,
-            evaluation,
-            evaluated_indices,
-            problem,
-            population=population,
-            comparator=comparator,
-        )
-        candidates_named = np.array(result.candidate_ids, dtype=np.int64, copy=True)
-        candidates_named[-1] = 999
-        return replace(result, candidate_ids=candidates_named)
-
-
-class _HeldEvaluator(ScriptedEvaluator):
-    """Delay every request and hold the ones a test keeps from arriving."""
-
-    def __init__(self, *, delay: int = 0) -> None:
-        super().__init__()
-        self.delay = delay
-        self.hold_new = False
-        self.held: list[int] = []
-        self.active = 0
-        self.max_active = 0
-        self.closed: set[int] = set()
-
-    def submit(self, request, problem):
-        handle = super().submit(request, problem)
-        request_id = int(request.request_id)
-        self.active += 1
-        self.max_active = max(self.max_active, self.active)
-        self.delays[request_id] = 100_000 if self.hold_new else self.delay
-        if self.hold_new:
-            self.held.append(request_id)
-        return handle
-
-    def release(self, request_id: int) -> None:
-        """Let a held request complete on the next poll."""
-        self.delays[request_id] = 0
-
-    def collect(self, handle, *, wait=True):
-        updates = super().collect(handle, wait=wait)
-        for update in updates:
-            request_id = int(update.request_id)
-            if (
-                update.status in (EvaluationStatus.COMPLETED, EvaluationStatus.FAILED)
-                and request_id not in self.closed
-            ):
-                self.closed.add(request_id)
-                self.active -= 1
-        return updates
-
-
 # ------------------------------------------------------------------- helpers
-
-
-def _runtime(
-    problem: Problem,
-    evaluator: Any,
-    strategy: Any,
-    *,
-    initializer: Any = None,
-    termination: Any = None,
-    **options: Any,
-) -> _Runtime:
-    root = Optimizer(
-        strategy=strategy,
-        initializer=RandomInitializer(8, 5) if initializer is None else initializer,
-        termination=max_gen(2) if termination is None else termination,
-    )
-    hard_max_fe = options.pop("hard_max_fe", None)
-    if hard_max_fe is not None:
-        problem = problem.derive(hard_max_fe=hard_max_fe)
-    return _runtime_configured(root, problem, evaluator, seed=7, **options)
-
-
-def _settle(runtime: _Runtime) -> StepStatus:
-    """Step until the run leaves the waiting state."""
-    for _ in range(20):
-        status = runtime.step()
-        if status is not StepStatus.WAITING:
-            return status
-    raise AssertionError("the trial stayed open")
-
-
-def _drive(runtime: _Runtime) -> list[StepStatus]:
-    """Step the run to its end and return the statuses it published."""
-    statuses: list[StepStatus] = []
-    for _ in range(40):
-        status = runtime.step()
-        statuses.append(status)
-        if status is StepStatus.FINISHED:
-            return statuses
-    raise AssertionError("the run stayed open")
-
-
-def _ids(collection: Any) -> list[int]:
-    return np.asarray(collection.get_array("id"), dtype=np.int64).tolist()
 
 
 def _rows(collection: Any, *names: str) -> dict[str, Any]:
@@ -387,11 +136,11 @@ def _assert_true_values(state: Any) -> None:
     """Check every published row against the true value of its genome."""
     seen: dict[int, tuple[list[float], float]] = {}
     for collection in (state.population, state.archive, state.pareto_archive):
-        candidates = _ids(collection)
+        candidates = collection_ids(collection)
         assert len(set(candidates)) == len(candidates)
         genomes = np.asarray(collection.get_array("x"), dtype=float)
         values = np.asarray(collection.get_array("f"), dtype=float)[:, 0]
-        np.testing.assert_allclose(values, [_sphere(row)[0] for row in genomes])
+        np.testing.assert_allclose(values, [sphere_value(row)[0] for row in genomes])
         np.testing.assert_array_equal(
             np.asarray(collection.get_array(OBJECTIVE_SOURCE_COLUMN)),
             np.full(len(collection), OBJECTIVE_SOURCE_CODES[TRUE]),
@@ -407,10 +156,10 @@ def _assert_true_values(state: Any) -> None:
 
 
 def test_a_steady_state_refill_tells_each_candidate_on_arrival() -> None:
-    problem = _sphere_problem()
-    evaluator = _HeldEvaluator()
-    algorithm = _recording_ga(problem)
-    runtime = _runtime(
+    problem = sphere_problem_bounded_by_five()
+    evaluator = HeldEvaluator()
+    algorithm = recording_ga(problem)
+    runtime = strategy_runtime(
         problem,
         evaluator,
         SteadyStateStrategy(algorithm=algorithm),
@@ -418,7 +167,7 @@ def test_a_steady_state_refill_tells_each_candidate_on_arrival() -> None:
         max_pending=3,
     )
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert (
             runtime.optimization.gen,
             runtime.optimization.decision_count,
@@ -505,10 +254,10 @@ def test_a_stop_cause_drains_the_open_plans(
     expected: tuple[Any, ...],
     holds: bool,
 ) -> None:
-    problem = _sphere_problem()
-    evaluator = _HeldEvaluator(delay=2)
-    algorithm = _recording_ga(problem)
-    runtime = _runtime(
+    problem = sphere_problem_bounded_by_five()
+    evaluator = HeldEvaluator(delay=2)
+    algorithm = recording_ga(problem)
+    runtime = strategy_runtime(
         problem,
         evaluator,
         SteadyStateStrategy(algorithm=algorithm),
@@ -518,7 +267,7 @@ def test_a_stop_cause_drains_the_open_plans(
     )
     gen, decision_count, charged, reason, tells = expected
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert runtime.optimization.refill is True
         evaluator.max_active = 0
         if holds:
@@ -532,7 +281,7 @@ def test_a_stop_cause_drains_the_open_plans(
             evaluator.hold_new = False
             for request_id in evaluator.held:
                 evaluator.release(request_id)
-        assert _drive(runtime)[-1] is StepStatus.FINISHED
+        assert drive_bounded(runtime)[-1] is StepStatus.FINISHED
         assert evaluator.max_active >= 2
         assert (
             runtime.optimization.gen,
@@ -553,9 +302,9 @@ def test_a_stop_cause_drains_the_open_plans(
 
 def test_delivery_order_changes_same_seed_result_and_fixed_order_reproduces() -> None:
     def run(forward: bool) -> tuple[list[list[int]], list[list[float]]]:
-        problem = _sphere_problem()
-        evaluator = _HeldEvaluator()
-        algorithm = _RecordingGA(
+        problem = sphere_problem_bounded_by_five()
+        evaluator = HeldEvaluator()
+        algorithm = RecordingGA(
             crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4),
             mutation=MutationUniform(prob=0.0),
             parent_selection=SequentialSelection(),
@@ -573,7 +322,7 @@ def test_delivery_order_changes_same_seed_result_and_fixed_order_reproduces() ->
             max_pending=2,
         )
         try:
-            assert _settle(runtime) is StepStatus.ADVANCED
+            assert settle_runtime(runtime) is StepStatus.ADVANCED
             evaluator.hold_new = True
             for _ in range(2):
                 assert runtime.step() is StepStatus.ADVANCED
@@ -588,7 +337,7 @@ def test_delivery_order_changes_same_seed_result_and_fixed_order_reproduces() ->
             evaluator.hold_new = False
             for request_id in evaluator.held[2:]:
                 evaluator.release(request_id)
-            assert _drive(runtime)[-1] is StepStatus.FINISHED
+            assert drive_bounded(runtime)[-1] is StepStatus.FINISHED
             final = runtime.optimization.observation.population
             rows = np.asarray(final.get_array("x")[: len(final)], dtype=float)
             return [list(ids) for ids in algorithm.tells], rows.tolist()
@@ -606,8 +355,8 @@ def test_delivery_order_changes_same_seed_result_and_fixed_order_reproduces() ->
 
 def test_a_driven_genome_ga_run_on_a_permutation_space_refills_and_drains() -> None:
     problem = _permutation_problem()
-    evaluator = _HeldEvaluator(delay=2)
-    runtime = _runtime(
+    evaluator = HeldEvaluator(delay=2)
+    runtime = strategy_runtime(
         problem,
         evaluator,
         SteadyStateStrategy(algorithm=_genome_component(_permutation_problem())),
@@ -616,10 +365,10 @@ def test_a_driven_genome_ga_run_on_a_permutation_space_refills_and_drains() -> N
         max_pending=3,
     )
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert runtime.optimization.refill is True
         evaluator.max_active = 0
-        assert _drive(runtime)[-1] is StepStatus.FINISHED
+        assert drive_bounded(runtime)[-1] is StepStatus.FINISHED
         assert evaluator.max_active >= 2
         assert (
             runtime.optimization.gen,
@@ -652,19 +401,19 @@ def test_a_driven_genome_ga_run_on_a_permutation_space_refills_and_drains() -> N
 def test_a_driven_steady_state_refill_progresses_and_finishes(
     max_pending: int | None,
 ) -> None:
-    problem = _sphere_problem()
-    evaluator = SerialEvaluator() if max_pending is None else _HeldEvaluator(delay=1)
-    runtime = _runtime(
+    problem = sphere_problem_bounded_by_five()
+    evaluator = SerialEvaluator() if max_pending is None else HeldEvaluator(delay=1)
+    runtime = strategy_runtime(
         problem,
         evaluator,
         SteadyStateStrategy(
-            algorithm=_ga(crossover=_MeanCrossover(), mutation=_ShiftMutation())
+            algorithm=plain_ga(crossover=MeanCrossover(), mutation=ShiftMutation())
         ),
         termination=max_gen(4),
         max_pending=max_pending,
     )
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         initial_archive_size = len(runtime.optimization.observation.archive)
         archive_sizes = [initial_archive_size]
         while True:
@@ -686,9 +435,9 @@ def test_a_driven_steady_state_refill_progresses_and_finishes(
 
 
 def test_the_steady_state_strategy_forces_one_candidate_and_refill() -> None:
-    problem = _sphere_problem()
-    evaluator = _HeldEvaluator()
-    algorithm = _recording_ga(problem)
+    problem = sphere_problem_bounded_by_five()
+    evaluator = HeldEvaluator()
+    algorithm = recording_ga(problem)
     strategy = SteadyStateStrategy(algorithm=algorithm)
     root = Optimizer(
         strategy=strategy,
@@ -699,7 +448,7 @@ def test_the_steady_state_strategy_forces_one_candidate_and_refill() -> None:
     assert strategy.supports_async_refill is True
     runtime = _runtime_configured(root, problem, evaluator, seed=7, max_pending=2)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         evaluator.hold_new = True
         for _ in range(2):
             assert runtime.step() is StepStatus.ADVANCED
@@ -711,9 +460,9 @@ def test_the_steady_state_strategy_forces_one_candidate_and_refill() -> None:
 
 
 def test_a_direct_subclass_that_declares_refill_refills() -> None:
-    problem = _sphere_problem()
-    evaluator = _HeldEvaluator(delay=1)
-    algorithm = _recording_ga(problem)
+    problem = sphere_problem_bounded_by_five()
+    evaluator = HeldEvaluator(delay=1)
+    algorithm = recording_ga(problem)
     component = _RefillingDirect(2, algorithm=algorithm)
     assert component.supports_async_refill is True
     runtime = _runtime_configured(
@@ -728,7 +477,7 @@ def test_a_direct_subclass_that_declares_refill_refills() -> None:
         max_pending=4,
     )
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         evaluator.max_active = 0
         evaluator.hold_new = True
         for _ in range(2):
@@ -740,7 +489,7 @@ def test_a_direct_subclass_that_declares_refill_refills() -> None:
         evaluator.hold_new = False
         for request_id in evaluator.held:
             evaluator.release(request_id)
-        assert _drive(runtime)[-1] is StepStatus.FINISHED
+        assert drive_bounded(runtime)[-1] is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "termination"
     finally:
         runtime.close()
@@ -748,8 +497,8 @@ def test_a_direct_subclass_that_declares_refill_refills() -> None:
 
 def test_the_direct_strategy_forwards_its_offspring_count() -> None:
     for n_offspring in (2, 1):
-        evaluator = _HeldEvaluator(delay=1)
-        algorithm = _recording_ga(_sphere_problem())
+        evaluator = HeldEvaluator(delay=1)
+        algorithm = recording_ga(sphere_problem_bounded_by_five())
         strategy = DirectStrategy(n_offspring, algorithm=algorithm)
         root = Optimizer(
             strategy=strategy,
@@ -764,10 +513,10 @@ def test_the_direct_strategy_forwards_its_offspring_count() -> None:
         assert parameters["n_offspring"] == n_offspring
         assert strategy.supports_async_refill is False
         runtime = _runtime_configured(
-            root, _sphere_problem(), evaluator, seed=7, max_pending=2
+            root, sphere_problem_bounded_by_five(), evaluator, seed=7, max_pending=2
         )
         try:
-            assert _settle(runtime) is StepStatus.ADVANCED
+            assert settle_runtime(runtime) is StepStatus.ADVANCED
             charged = runtime.ledger.charged
             advanced = 0
             while advanced < 2:
@@ -788,17 +537,19 @@ def test_the_direct_strategy_forwards_its_offspring_count() -> None:
 def test_a_full_population_algorithm_is_refused_with_async_refill() -> None:
     with pytest.raises(ConfigurationError, match="updates every row"):
         SteadyStateStrategy(algorithm=PSO())
-    whole = _WholePopulationGA(**{name: getattr(_ga(), name) for name in _GA_FIELDS})
+    whole = _WholePopulationGA(
+        **{name: getattr(plain_ga(), name) for name in GA_OPERATOR_FIELDS}
+    )
     with pytest.raises(ConfigurationError, match="updates every row"):
         SteadyStateStrategy(algorithm=whole)
     assert DirectStrategy(1, algorithm=whole).supports_async_refill is False
-    runtime = _runtime(
-        _sphere_problem(),
+    runtime = strategy_runtime(
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         DirectStrategy(1, algorithm=PSO()),
     )
     try:
-        assert _drive(runtime)[-1] is StepStatus.FINISHED
+        assert drive_bounded(runtime)[-1] is StepStatus.FINISHED
         assert (runtime.optimization.gen, runtime.ledger.charged) == (2, 18)
         assert runtime.optimization.finish_reason == "termination"
     finally:
@@ -806,10 +557,10 @@ def test_a_full_population_algorithm_is_refused_with_async_refill() -> None:
 
 
 def test_a_full_population_replacement_is_rejected_at_the_commit_point() -> None:
-    problem = _sphere_problem()
-    algorithm = _recording_ga(problem)
-    swarm = _swarm(_sphere_problem())
-    runtime = _runtime(
+    problem = sphere_problem_bounded_by_five()
+    algorithm = recording_ga(problem)
+    swarm = _swarm(sphere_problem_bounded_by_five())
+    runtime = strategy_runtime(
         problem,
         SerialEvaluator(),
         SteadyStateStrategy(algorithm=algorithm),
@@ -817,7 +568,7 @@ def test_a_full_population_replacement_is_rejected_at_the_commit_point() -> None
         max_pending=None,
     )
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         runtime.request(ReplaceComponent(Position.parse("strategy.algorithm"), swarm))
         assert len(algorithm.asks) == 1
@@ -830,19 +581,19 @@ def test_a_full_population_replacement_is_rejected_at_the_commit_point() -> None
 
 
 def test_a_rejected_full_population_replacement_keeps_the_published_algorithm() -> None:
-    problem = _sphere_problem()
-    algorithm = _recording_ga(problem)
-    runtime = _runtime(
+    problem = sphere_problem_bounded_by_five()
+    algorithm = recording_ga(problem)
+    runtime = strategy_runtime(
         problem,
         ScriptedEvaluator(),
         SteadyStateStrategy(algorithm=algorithm),
         termination=max_gen(4),
         max_pending=2,
     )
-    swarm = _swarm(_sphere_problem())
-    recovery = _recording_ga(_sphere_problem())
+    swarm = _swarm(sphere_problem_bounded_by_five())
+    recovery = recording_ga(sphere_problem_bounded_by_five())
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         version = runtime.configuration_version
         runtime.request(ReplaceComponent(Position.parse("strategy.algorithm"), swarm))
         assert _check_rejected(runtime, StepStatus.ADVANCED) == "updates every row"
@@ -851,7 +602,7 @@ def test_a_rejected_full_population_replacement_keeps_the_published_algorithm() 
         runtime.request(
             ReplaceComponent(Position.parse("strategy.algorithm"), recovery)
         )
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert root_strategy(runtime, SteadyStateStrategy).algorithm is recovery
         assert runtime.configuration_version == version + 1
         assert swarm.asks == []
@@ -871,20 +622,20 @@ def _check_rejected(runtime: Any, expected: StepStatus) -> str:
 
 def test_a_full_population_replacement_is_refused_before_an_empty_proposal() -> None:
     """The refusal outranks the empty proposal of a short remaining budget."""
-    problem = _sphere_problem()
-    runtime = _runtime(
+    problem = sphere_problem_bounded_by_five()
+    runtime = strategy_runtime(
         problem,
         ScriptedEvaluator(),
-        SteadyStateStrategy(algorithm=_recording_ga(problem)),
+        SteadyStateStrategy(algorithm=recording_ga(problem)),
         termination=max_gen(4),
         max_pending=2,
         hard_max_fe=10,
     )
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert len(runtime.optimization.published.population) == 5
         assert runtime.ledger.charged == 8
-        swarm = _swarm(_sphere_problem())
+        swarm = _swarm(sphere_problem_bounded_by_five())
         runtime.request(ReplaceComponent(Position.parse("strategy.algorithm"), swarm))
         with pytest.warns(RuntimeWarning, match="refused a change"):
             runtime.step()
@@ -896,18 +647,18 @@ def test_a_full_population_replacement_is_refused_before_an_empty_proposal() -> 
 
 def test_a_full_population_replacement_is_refused_with_an_empty_population() -> None:
     """The refusal precedes the empty proposal an empty population returns."""
-    problem = _sphere_problem()
-    runtime = _runtime(
+    problem = sphere_problem_bounded_by_five()
+    runtime = strategy_runtime(
         problem,
         ScriptedEvaluator(),
-        SteadyStateStrategy(algorithm=_recording_ga(problem)),
+        SteadyStateStrategy(algorithm=recording_ga(problem)),
         initializer=RandomInitializer(8, 0),
         termination=max_gen(4),
         max_pending=2,
     )
-    swarm = _swarm(_sphere_problem())
+    swarm = _swarm(sphere_problem_bounded_by_five())
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert len(runtime.optimization.published.population) == 0
         assert len(runtime.optimization.published.archive) == 8
         runtime.request(ReplaceComponent(Position.parse("strategy.algorithm"), swarm))
@@ -921,7 +672,7 @@ def test_a_full_population_replacement_is_refused_with_an_empty_population() -> 
 
 def _steady_component() -> Any:
     """Return the steady-state component over a recording algorithm."""
-    return SteadyStateStrategy(algorithm=_recording_ga(_sphere_problem()))
+    return SteadyStateStrategy(algorithm=recording_ga(sphere_problem_bounded_by_five()))
 
 
 def _partial_delivery_steady() -> Any:
@@ -934,8 +685,8 @@ def _partial_delivery_steady() -> Any:
 def _promotion_steady(next_fidelity: int | None = 1) -> Any:
     """Return the steady-state component that holds a promotion planner."""
     return SteadyStateStrategy(
-        algorithm=_recording_ga(_sphere_problem()),
-        evaluation_planner=_PromotionHolder(
+        algorithm=recording_ga(sphere_problem_bounded_by_five()),
+        evaluation_planner=PromotionHolder(
             FidelityPromotion(next_fidelity=next_fidelity)
         ),
     )
@@ -986,7 +737,7 @@ def test_a_refilling_root_refuses_a_combination_it_cannot_hold(
                 initializer=RandomInitializer(8, 5),
                 termination=max_gen(2),
             ),
-            _sphere_problem(),
+            sphere_problem_bounded_by_five(),
             SerialEvaluator(),
             **options,
         )
@@ -996,7 +747,7 @@ def test_a_refilling_root_refuses_a_combination_it_cannot_hold(
             initializer=RandomInitializer(8, 5),
             termination=max_gen(2),
         ),
-        _sphere_problem(),
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         **accepted_options,
     )
@@ -1004,7 +755,7 @@ def test_a_refilling_root_refuses_a_combination_it_cannot_hold(
         assert runtime.optimization.refill is True
         if finishes:
             assert runtime.optimization._refilling_run is False
-            assert _drive(runtime)[-1] is StepStatus.FINISHED
+            assert drive_bounded(runtime)[-1] is StepStatus.FINISHED
             assert (runtime.optimization.gen, runtime.ledger.charged) == (2, 10)
             assert runtime.optimization.finish_reason == "termination"
     finally:
@@ -1012,8 +763,8 @@ def test_a_refilling_root_refuses_a_combination_it_cannot_hold(
 
 
 def test_a_promotion_plan_returned_by_a_planner_is_refused_before_issuing() -> None:
-    problem = _sphere_problem()
-    planner = _ContractPlanner(
+    problem = sphere_problem_bounded_by_five()
+    planner = ContractPlanner(
         lambda ids: EvaluationPlan(
             requests=(
                 PlannedEvaluation(
@@ -1024,16 +775,16 @@ def test_a_promotion_plan_returned_by_a_planner_is_refused_before_issuing() -> N
         )
     )
     evaluator = ScriptedEvaluator()
-    runtime = _runtime(
+    runtime = strategy_runtime(
         problem,
         evaluator,
         SteadyStateStrategy(
-            algorithm=_recording_ga(problem), evaluation_planner=planner
+            algorithm=recording_ga(problem), evaluation_planner=planner
         ),
         max_pending=2,
     )
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert runtime.ledger.charged == 8
         submitted = len(evaluator.submitted)
         with pytest.raises(ConfigurationError, match="fidelity_promotion"):
@@ -1049,28 +800,28 @@ def test_a_promotion_plan_returned_by_a_planner_is_refused_before_issuing() -> N
 
 def _held_pair(
     failure: dict[str, Any],
-) -> tuple[tuple[Any, _HeldEvaluator, _Runtime], tuple[Any, _HeldEvaluator, _Runtime]]:
+) -> tuple[tuple[Any, HeldEvaluator, _Runtime], tuple[Any, HeldEvaluator, _Runtime]]:
     """Return a failing and a reference refill run, each with two plans in flight."""
-    failing = _recording_ga(_sphere_problem(), **failure)
-    failing_evaluator = _HeldEvaluator()
-    failing_runtime = _runtime(
-        _sphere_problem(),
+    failing = recording_ga(sphere_problem_bounded_by_five(), **failure)
+    failing_evaluator = HeldEvaluator()
+    failing_runtime = strategy_runtime(
+        sphere_problem_bounded_by_five(),
         failing_evaluator,
         SteadyStateStrategy(algorithm=failing),
         termination=max_gen(3),
         max_pending=3,
     )
-    reference = _recording_ga(_sphere_problem())
-    reference_evaluator = _HeldEvaluator()
-    reference_runtime = _runtime(
-        _sphere_problem(),
+    reference = recording_ga(sphere_problem_bounded_by_five())
+    reference_evaluator = HeldEvaluator()
+    reference_runtime = strategy_runtime(
+        sphere_problem_bounded_by_five(),
         reference_evaluator,
         SteadyStateStrategy(algorithm=reference),
         termination=max_gen(3),
         max_pending=3,
     )
     for runtime in (failing_runtime, reference_runtime):
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
     for evaluator in (failing_evaluator, reference_evaluator):
         evaluator.hold_new = True
     for _ in range(2):
@@ -1084,8 +835,8 @@ def _held_pair(
 
 
 def _assert_retried_identically(
-    failing_pair: tuple[Any, _HeldEvaluator, _Runtime],
-    reference_pair: tuple[Any, _HeldEvaluator, _Runtime],
+    failing_pair: tuple[Any, HeldEvaluator, _Runtime],
+    reference_pair: tuple[Any, HeldEvaluator, _Runtime],
 ) -> None:
     """Release the remaining holds and assert both runs end in the same state."""
     _, failing_evaluator, failing_runtime = failing_pair
@@ -1094,8 +845,8 @@ def _assert_retried_identically(
         evaluator.hold_new = False
         for request_id in evaluator.held:
             evaluator.release(request_id)
-    assert _drive(failing_runtime)[-1] is StepStatus.FINISHED
-    assert _drive(reference_runtime)[-1] is StepStatus.FINISHED
+    assert drive_bounded(failing_runtime)[-1] is StepStatus.FINISHED
+    assert drive_bounded(reference_runtime)[-1] is StepStatus.FINISHED
     for name in ("population", "archive"):
         assert _rows(
             getattr(failing_runtime.optimization.observation, name), "id", "x", "f"
@@ -1163,10 +914,10 @@ def test_a_tell_failure_in_a_trial_that_delivered_two_plans_is_retried_unchanged
 
 @allows_skipped_evaluation
 def test_a_failed_request_releases_its_slot_without_a_tell_or_an_archive_row() -> None:
-    problem = _sphere_problem()
-    evaluator = _HeldEvaluator(delay=1)
-    algorithm = _recording_ga(problem)
-    runtime = _runtime(
+    problem = sphere_problem_bounded_by_five()
+    evaluator = HeldEvaluator(delay=1)
+    algorithm = recording_ga(problem)
+    runtime = strategy_runtime(
         problem,
         evaluator,
         SteadyStateStrategy(algorithm=algorithm),
@@ -1175,17 +926,17 @@ def test_a_failed_request_releases_its_slot_without_a_tell_or_an_archive_row() -
         on_failure="skip",
     )
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         evaluator.script[int(evaluator.submitted[-1].request_id)] = [("fail", 0)]
         assert runtime.step() is StepStatus.ADVANCED
         assert algorithm.tells == []
-        assert 8 not in _ids(runtime.optimization.observation.archive)
+        assert 8 not in collection_ids(runtime.optimization.observation.archive)
         assert runtime.ledger.charged == 10
         assert algorithm.asks == [1, 1]
-        assert _drive(runtime)[-1] is StepStatus.FINISHED
+        assert drive_bounded(runtime)[-1] is StepStatus.FINISHED
         assert algorithm.tells == [[9], [10]]
-        assert 8 not in _ids(runtime.optimization.observation.archive)
+        assert 8 not in collection_ids(runtime.optimization.observation.archive)
         assert runtime.ledger.outstanding() == 0
         assert runtime.optimization.finish_reason == "termination"
     finally:
@@ -1195,33 +946,33 @@ def test_a_failed_request_releases_its_slot_without_a_tell_or_an_archive_row() -
 def test_a_builder_without_feedback_and_a_builder_naming_an_unevaluated_candidate() -> (
     None
 ):
-    algorithm = _recording_ga(_sphere_problem())
-    silent = _runtime(
-        _sphere_problem(),
+    algorithm = recording_ga(sphere_problem_bounded_by_five())
+    silent = strategy_runtime(
+        sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         SteadyStateStrategy(algorithm=algorithm, feedback_builder=NoFeedback()),
         max_pending=2,
     )
     try:
-        assert _drive(silent)[-1] is StepStatus.FINISHED
+        assert drive_bounded(silent)[-1] is StepStatus.FINISHED
         assert algorithm.tells == []
         assert silent.optimization.gen == 2
         assert silent.ledger.charged == 10
-        assert 8 in _ids(silent.optimization.observation.archive)
+        assert 8 in collection_ids(silent.optimization.observation.archive)
     finally:
         silent.close()
-    refusing = _recording_ga(_sphere_problem())
+    refusing = recording_ga(sphere_problem_bounded_by_five())
     evaluator = ScriptedEvaluator()
-    runtime = _runtime(
-        _sphere_problem(),
+    runtime = strategy_runtime(
+        sphere_problem_bounded_by_five(),
         evaluator,
         SteadyStateStrategy(
-            algorithm=refusing, feedback_builder=_UnknownCandidateFeedback()
+            algorithm=refusing, feedback_builder=UnknownCandidateFeedback()
         ),
         max_pending=2,
     )
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         charged = runtime.ledger.charged
         submitted = len(evaluator.submitted)
@@ -1238,20 +989,20 @@ def test_a_builder_without_feedback_and_a_builder_naming_an_unevaluated_candidat
 
 
 def test_replacing_the_strategy_drains_the_open_plans_before_switching() -> None:
-    problem = _sphere_problem()
-    evaluator = _HeldEvaluator()
-    first = _recording_ga(problem)
-    runtime = _runtime(
+    problem = sphere_problem_bounded_by_five()
+    evaluator = HeldEvaluator()
+    first = recording_ga(problem)
+    runtime = strategy_runtime(
         problem,
         evaluator,
         SteadyStateStrategy(algorithm=first),
         termination=max_gen(4),
         max_pending=3,
     )
-    second = _recording_ga(_sphere_problem())
+    second = recording_ga(sphere_problem_bounded_by_five())
     replacement = DirectStrategy(2, algorithm=second)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         evaluator.hold_new = True
         for _ in range(2):
             assert runtime.step() is StepStatus.ADVANCED
@@ -1269,7 +1020,7 @@ def test_replacing_the_strategy_drains_the_open_plans_before_switching() -> None
         assert runtime.optimization.refill is False
         assert second.asks == [2]
         assert runtime.configuration_version == 1
-        assert _drive(runtime)[-1] is StepStatus.FINISHED
+        assert drive_bounded(runtime)[-1] is StepStatus.FINISHED
         assert (runtime.optimization.gen, runtime.ledger.charged) == (4, 14)
         assert second.tells == [[10, 11], [12, 13]]
         assert runtime.optimization.finish_reason == "termination"
@@ -1278,19 +1029,19 @@ def test_replacing_the_strategy_drains_the_open_plans_before_switching() -> None
 
 
 def test_replacing_the_algorithm_drains_the_open_plans_before_switching() -> None:
-    problem = _sphere_problem()
-    evaluator = _HeldEvaluator()
-    first = _recording_ga(problem)
-    runtime = _runtime(
+    problem = sphere_problem_bounded_by_five()
+    evaluator = HeldEvaluator()
+    first = recording_ga(problem)
+    runtime = strategy_runtime(
         problem,
         evaluator,
         SteadyStateStrategy(algorithm=first),
         termination=max_gen(4),
         max_pending=3,
     )
-    second = _recording_ga(_sphere_problem())
+    second = recording_ga(sphere_problem_bounded_by_five())
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         evaluator.hold_new = True
         for _ in range(2):
             assert runtime.step() is StepStatus.ADVANCED
@@ -1315,27 +1066,27 @@ def test_replacing_the_algorithm_drains_the_open_plans_before_switching() -> Non
         assert runtime.configuration_version == 1
         assert runtime.optimization.refill is True
         assert second.asks == [1]
-        assert _drive(runtime)[-1] is StepStatus.FINISHED
+        assert drive_bounded(runtime)[-1] is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "termination"
     finally:
         runtime.close()
 
 
 def test_a_full_population_switch_adds_the_particle_columns() -> None:
-    problem = _sphere_problem()
-    evaluator = _HeldEvaluator()
-    first = _recording_ga(problem)
-    runtime = _runtime(
+    problem = sphere_problem_bounded_by_five()
+    evaluator = HeldEvaluator()
+    first = recording_ga(problem)
+    runtime = strategy_runtime(
         problem,
         evaluator,
         SteadyStateStrategy(algorithm=first),
         termination=max_gen(3),
         max_pending=3,
     )
-    swarm = _swarm(_sphere_problem())
+    swarm = _swarm(sphere_problem_bounded_by_five())
     replacement = DirectStrategy(2, algorithm=swarm)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         evaluator.hold_new = True
         for _ in range(2):
             assert runtime.step() is StepStatus.ADVANCED
@@ -1348,7 +1099,7 @@ def test_a_full_population_switch_adds_the_particle_columns() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.optimization.refill is False
         assert swarm.asks == [1]
-        assert _drive(runtime)[-1] is StepStatus.FINISHED
+        assert drive_bounded(runtime)[-1] is StepStatus.FINISHED
         assert runtime.ledger.charged == 15
         assert runtime.optimization.finish_reason == "termination"
         for collection in (
@@ -1364,18 +1115,18 @@ def test_a_full_population_switch_adds_the_particle_columns() -> None:
 
 
 def test_switching_to_steady_state_turns_refill_on() -> None:
-    problem = _sphere_problem()
-    evaluator = _HeldEvaluator(delay=1)
-    runtime = _runtime(
+    problem = sphere_problem_bounded_by_five()
+    evaluator = HeldEvaluator(delay=1)
+    runtime = strategy_runtime(
         problem,
         evaluator,
-        DirectStrategy(2, algorithm=_swarm(_sphere_problem())),
+        DirectStrategy(2, algorithm=_swarm(sphere_problem_bounded_by_five())),
         termination=max_gen(4),
         max_pending=2,
     )
-    steady = _recording_ga(_sphere_problem())
+    steady = recording_ga(sphere_problem_bounded_by_five())
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert runtime.optimization.refill is False
         evaluator.max_active = 0
         runtime.request(
@@ -1403,7 +1154,7 @@ def test_switching_to_steady_state_turns_refill_on() -> None:
             assert not {"velocity", "pbest_x", "pbest_f", "pbest_cv"} & set(
                 collection.schema
             )
-        assert _drive(runtime)[-1] is StepStatus.FINISHED
+        assert drive_bounded(runtime)[-1] is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "termination"
     finally:
         runtime.close()
@@ -1413,24 +1164,28 @@ def test_switching_to_steady_state_refuses_budget_and_promotion() -> None:
     cases = (
         (
             {"failed_trial_results": "budget"},
-            lambda: SteadyStateStrategy(algorithm=_recording_ga(_sphere_problem())),
+            lambda: SteadyStateStrategy(
+                algorithm=recording_ga(sphere_problem_bounded_by_five())
+            ),
         ),
         (
             {},
             lambda: SteadyStateStrategy(
-                algorithm=_recording_ga(_sphere_problem()),
-                evaluation_planner=_PromotionHolder(FidelityPromotion(next_fidelity=1)),
+                algorithm=recording_ga(sphere_problem_bounded_by_five()),
+                evaluation_planner=PromotionHolder(FidelityPromotion(next_fidelity=1)),
             ),
         ),
     )
     for options, build in cases:
         runtime = _runtime_configured(
             Optimizer(
-                strategy=DirectStrategy(2, algorithm=_recording_ga(_sphere_problem())),
+                strategy=DirectStrategy(
+                    2, algorithm=recording_ga(sphere_problem_bounded_by_five())
+                ),
                 initializer=RandomInitializer(8, 5),
                 termination=max_gen(3),
             ),
-            _sphere_problem(),
+            sphere_problem_bounded_by_five(),
             ScriptedEvaluator(),
             max_pending=2,
             on_rejection="stop",
@@ -1449,15 +1204,15 @@ def test_switching_to_steady_state_refuses_budget_and_promotion() -> None:
 
 
 def test_a_settable_parameter_lands_and_the_refill_declaration_does_not() -> None:
-    problem = _sphere_problem()
-    evaluator = _HeldEvaluator()
-    algorithm = _recording_ga(problem)
+    problem = sphere_problem_bounded_by_five()
+    evaluator = HeldEvaluator()
+    algorithm = recording_ga(problem)
     strategy = SteadyStateStrategy(algorithm=algorithm)
-    runtime = _runtime(
+    runtime = strategy_runtime(
         problem, evaluator, strategy, termination=max_gen(3), max_pending=2
     )
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert algorithm.probs == []
         evaluator.hold_new = True
         assert runtime.step() is StepStatus.ADVANCED
@@ -1494,11 +1249,11 @@ def test_a_settable_parameter_lands_and_the_refill_declaration_does_not() -> Non
 def test_the_driver_entry_places_given_components_and_records_refill() -> None:
     from saealib.execution.runtime import _prepared_copy
 
-    problem = _sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     planner = EvaluateAll()
     builder = TrueOnlyFeedback()
     explicit = SteadyStateStrategy(
-        algorithm=_recording_ga(problem),
+        algorithm=recording_ga(problem),
         evaluation_planner=planner,
         feedback_builder=builder,
     )
@@ -1506,7 +1261,7 @@ def test_the_driver_entry_places_given_components_and_records_refill() -> None:
     assert explicit.feedback_builder is builder
     first = _prepared_copy(
         Optimizer(
-            strategy=SteadyStateStrategy(algorithm=_recording_ga(problem)),
+            strategy=SteadyStateStrategy(algorithm=recording_ga(problem)),
             initializer=RandomInitializer(8, 5),
             termination=max_gen(2),
         ),
@@ -1514,7 +1269,7 @@ def test_the_driver_entry_places_given_components_and_records_refill() -> None:
     ).strategy
     second = _prepared_copy(
         Optimizer(
-            strategy=SteadyStateStrategy(algorithm=_recording_ga(problem)),
+            strategy=SteadyStateStrategy(algorithm=recording_ga(problem)),
             initializer=RandomInitializer(8, 5),
             termination=max_gen(2),
         ),
@@ -1522,7 +1277,7 @@ def test_the_driver_entry_places_given_components_and_records_refill() -> None:
     ).strategy
     assert first.evaluation_planner is not second.evaluation_planner
     assert first.feedback_builder is not second.feedback_builder
-    direct = DirectStrategy(1, algorithm=_recording_ga(problem))
+    direct = DirectStrategy(1, algorithm=recording_ga(problem))
     assert direct.supports_async_refill is False
     assert first.supports_async_refill is True
     records = []

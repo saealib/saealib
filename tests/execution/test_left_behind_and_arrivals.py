@@ -7,9 +7,13 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.driven_runtimes import scripted_runtime
+from _support.evaluation_plans import grouped_plan
+from _support.ledger_helpers import CandidateRows, ledger_owner, restore_ledger
 from _support.narrowing import event_context
-from test_driver import ScriptedEvaluator, Strategy, _make, _problem
-from test_ledger import _Candidates, _ids, _owner, _restore
+from _support.problems import sphere_problem_bounded_by_five
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import RandomInitializer, max_gen
 from saealib.callback import InitialEvaluationStartEvent
@@ -55,9 +59,11 @@ def test_left_behind_rows_are_hidden_per_problem_and_its_sources() -> None:
     ledger = _ledger(evaluator, derived)
 
     mark = ledger.ticket_mark
-    plan = _ids([1, 2])
-    candidates = _Candidates([1, 2])
-    ticket = ledger.issue(plan, candidates, owner=_owner(), step=0, problem=derived)
+    plan = grouped_plan([1, 2])
+    candidates = CandidateRows([1, 2])
+    ticket = ledger.issue(
+        plan, candidates, owner=ledger_owner(), step=0, problem=derived
+    )
     assert ledger.charged_for(derived) == 2
     assert ledger.charged_for(base) == 2
     assert ledger.attempt_charged(derived) == 2
@@ -77,7 +83,7 @@ def test_left_behind_rows_are_hidden_per_problem_and_its_sources() -> None:
     adopted = ledger.issue(
         plan,
         candidates,
-        owner=_owner(),
+        owner=ledger_owner(),
         step=0,
         problem=derived,
         adopt=record,
@@ -98,11 +104,15 @@ def test_a_second_request_in_one_attempt_is_not_answered_by_the_first_record() -
     evaluator = ScriptedEvaluator()
     problem = _vector_problem()
     ledger = _ledger(evaluator, problem)
-    plan = _ids([1, 2])
-    candidates = _Candidates([1, 2])
+    plan = grouped_plan([1, 2])
+    candidates = CandidateRows([1, 2])
 
-    first = ledger.issue(plan, candidates, owner=_owner(), step=0, problem=problem)
-    second = ledger.issue(plan, candidates, owner=_owner(), step=0, problem=problem)
+    first = ledger.issue(
+        plan, candidates, owner=ledger_owner(), step=0, problem=problem
+    )
+    second = ledger.issue(
+        plan, candidates, owner=ledger_owner(), step=0, problem=problem
+    )
 
     assert first.requests[0] is not second.requests[0]
     assert first.requests[0].request_id != second.requests[0].request_id
@@ -112,7 +122,7 @@ def test_a_second_request_in_one_attempt_is_not_answered_by_the_first_record() -
         ledger.issue(
             plan,
             candidates,
-            owner=_owner(),
+            owner=ledger_owner(),
             step=0,
             problem=problem,
             adopt=first.requests[0],
@@ -122,7 +132,7 @@ def test_a_second_request_in_one_attempt_is_not_answered_by_the_first_record() -
 
 def test_adoption_takes_left_behind_records_only_earliest_first() -> None:
     evaluator = ScriptedEvaluator()
-    runtime = _make(Strategy(n=2), evaluator, seed=179)
+    runtime = scripted_runtime(ScriptedStrategy(n=2), evaluator, seed=179)
     try:
         trial = runtime.optimization._begin(0, None, None)
         candidates = trial.population.empty_like(capacity=2)
@@ -163,7 +173,7 @@ def test_adoption_takes_left_behind_records_only_earliest_first() -> None:
 
 
 def test_retry_sees_first_attempt_counts_at_initializer_and_role_event() -> None:
-    problem = _problem().derive(hard_max_fe=4)
+    problem = sphere_problem_bounded_by_five().derive(hard_max_fe=4)
     attempts: list[tuple[int, int, int | None]] = []
     events: list[tuple[int, int, int | None]] = []
     state = {"fail": True}
@@ -187,7 +197,7 @@ def test_retry_sees_first_attempt_counts_at_initializer_and_role_event() -> None
                 raise RuntimeError("the application failed")
 
     root = FailingApply(
-        strategy=Strategy(n=2),
+        strategy=ScriptedStrategy(n=2),
         initializer=RecordingInitializer(2, 2),
         termination=max_gen(2),
     )
@@ -226,7 +236,7 @@ def test_retry_that_proposes_other_rows_still_sees_the_first_attempt_limit() -> 
             return EvaluationPlan.of(ids)
         return EvaluationPlan.of(ids[:1])
 
-    class RecordingStrategy(Strategy):
+    class RecordingStrategy(ScriptedStrategy):
         def _propose(self, population, progress, limit):
             calls.append((progress.fe, limit))
             return super()._propose(population, progress, limit)
@@ -234,7 +244,7 @@ def test_retry_that_proposes_other_rows_still_sees_the_first_attempt_limit() -> 
     evaluator = ScriptedEvaluator()
     node = RecordingStrategy(n=2, plan_factory=plan_factory)
     node.fail_apply_on[1] = RuntimeError("the application failed")
-    runtime = _make(node, evaluator, hard_max_fe=5, seed=31)
+    runtime = scripted_runtime(node, evaluator, hard_max_fe=5, seed=31)
     try:
         with pytest.raises(RuntimeError, match="application failed"):
             runtime.step()
@@ -270,9 +280,9 @@ def test_retry_that_fails_again_keeps_the_records_adoptable_and_unpaid() -> None
                 raise RuntimeError("the application failed")
 
     evaluator = ScriptedEvaluator()
-    problem = _problem().derive(hard_max_fe=4)
+    problem = sphere_problem_bounded_by_five().derive(hard_max_fe=4)
     root = FailingApply(
-        strategy=Strategy(n=2),
+        strategy=ScriptedStrategy(n=2),
         initializer=RecordingInitializer(2, 2),
         termination=max_gen(2),
     )
@@ -292,9 +302,9 @@ def test_retry_that_fails_again_keeps_the_records_adoptable_and_unpaid() -> None
 
 
 def test_commit_point_rows_are_not_left_behind_by_a_trial_rollback() -> None:
-    node = Strategy(n=2)
+    node = ScriptedStrategy(n=2)
     node.fail_apply_on[1] = RuntimeError("the application failed")
-    runtime = _make(node, hard_max_fe=10, seed=41)
+    runtime = scripted_runtime(node, hard_max_fe=10, seed=41)
     try:
         runtime.request(
             _AppendUnevaluatedRows(
@@ -333,9 +343,9 @@ def test_arrivals_are_picked_in_poll_groups_and_replayed_after_rollback() -> Non
         ("silent", 0),
         ("complete", 0),
     ]
-    node = Strategy(n=3, completion="partial_allowed")
+    node = ScriptedStrategy(n=3, completion="partial_allowed")
     node.fail_apply_on[3] = RuntimeError("the node refused")
-    runtime = _make(node, evaluator, seed=71)
+    runtime = scripted_runtime(node, evaluator, seed=71)
     try:
         with pytest.raises(RuntimeError, match="refused"):
             runtime.step()
@@ -358,10 +368,10 @@ def test_exported_state_keeps_left_behind_and_restores_adoption() -> None:
     evaluator = ScriptedEvaluator()
     problem = _vector_problem()
     ledger = _ledger(evaluator, problem)
-    plan = _ids([1, 2])
-    candidates = _Candidates([1, 2])
+    plan = grouped_plan([1, 2])
+    candidates = CandidateRows([1, 2])
     mark = ledger.ticket_mark
-    ledger.issue(plan, candidates, owner=_owner(), step=0, problem=problem)
+    ledger.issue(plan, candidates, owner=ledger_owner(), step=0, problem=problem)
     ledger.mark_left_behind(mark)
     ledger.poll()
     state = ledger.export_state()
@@ -369,7 +379,7 @@ def test_exported_state_keeps_left_behind_and_restores_adoption() -> None:
     assert state["tickets"][0]["left_behind"] is True
     assert state["records"][0]["charged_rows"] == 2
 
-    restored = _restore(state, evaluator, problem)
+    restored = restore_ledger(state, evaluator, problem)
     restored_ticket = restored._tickets[0]
     assert restored_ticket.left_behind
     assert restored.attempt_charged(problem) == 0
@@ -377,7 +387,7 @@ def test_exported_state_keeps_left_behind_and_restores_adoption() -> None:
     adopted = restored.issue(
         plan,
         candidates,
-        owner=_owner(),
+        owner=ledger_owner(),
         step=0,
         problem=problem,
         adopt=record,

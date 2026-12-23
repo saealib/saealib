@@ -7,28 +7,32 @@ from typing import Any
 
 import numpy as np
 import pytest
-from test_commit_transition_evaluation import Asker, _predicted, _replace
-from test_direct_runtime import _driven_runtime, _driven_strategy
-from test_driver import ScriptedEvaluator, Strategy, _make, _rows, _run, _settle
-from test_individual_based_runtime import (
-    _drive,
-    _ga,
-    _ib,
-    _manager,
-    _problem,
+from _support.collection_helpers import collection_rows
+from _support.collection_helpers import unevaluated_rows_request as _append_request
+from _support.driven_runtimes import algorithm_runtime, scripted_runtime
+from _support.driven_runtimes import strategy_runtime as _steady_runtime
+from _support.driven_runtimes import strategy_runtime_context as _ib_runtime
+from _support.problems import (
+    optional_constraint_sphere_problem,
+    sphere_problem_bounded_by_five,
 )
-from test_individual_based_runtime import (
-    _runtime as _ib_runtime,
+from _support.recording_strategies import recording_ga
+from _support.runtime_control import (
+    MetadataAskingTransition,
+    drive_limited,
+    request_transition_replacement,
+    run_steps,
+    settle_runtime,
 )
-from test_injection_evaluation import _request as _append_request
-from test_steady_state_runtime import (
-    _HeldEvaluator,
-    _recording_ga,
-    _sphere_problem,
+from _support.scripted_evaluators import HeldEvaluator, ScriptedEvaluator
+from _support.state_checks import mark_predicted_rows
+from _support.strategy_builders import (
+    baseline_ga,
+    driven_direct_strategy,
+    individual_strategy,
+    rbf_surrogate_manager,
 )
-from test_steady_state_runtime import (
-    _runtime as _steady_runtime,
-)
+from _support.strategy_nodes import ScriptedStrategy
 
 import saealib.execution._driver as driver_module
 from saealib import GenerationBasedStrategy, MeanPrediction, RandomInitializer
@@ -59,7 +63,7 @@ _ALL_CHANNELS = (
 )
 
 
-class HistoryStrategy(Strategy):
+class HistoryStrategy(ScriptedStrategy):
     """Test strategy whose proposal prediction value is None."""
 
     def _propose(self, population, progress, limit):
@@ -81,11 +85,11 @@ class RaisesAfterEvaluation(Transition):
 
 
 def test_direct_run_records_all_channels_and_result_history() -> None:
-    problem = _problem()
-    runtime = _driven_runtime(
+    problem = optional_constraint_sphere_problem()
+    runtime = algorithm_runtime(
         problem,
         SerialEvaluator(),
-        _driven_strategy(problem, n_offspring=2),
+        driven_direct_strategy(problem, n_offspring=2),
         initializer=RandomInitializer(8, 5),
         history_channels=_ALL_CHANNELS,
     )
@@ -198,11 +202,11 @@ def test_refill_delivery_records_arrivals_without_generation_rows(
         )
 
     monkeypatch.setattr(driver_module, "record_publication", recording)
-    problem = _sphere_problem()
+    problem = sphere_problem_bounded_by_five()
     runtime = _steady_runtime(
         problem,
-        _HeldEvaluator(delay=1),
-        SteadyStateStrategy(algorithm=_recording_ga(problem)),
+        HeldEvaluator(delay=1),
+        SteadyStateStrategy(algorithm=recording_ga(problem)),
         initializer=RandomInitializer(8, 5),
         termination=max_gen(2),
         max_pending=2,
@@ -231,12 +235,12 @@ def test_refill_delivery_records_arrivals_without_generation_rows(
 
 
 def test_transition_commit_point_records_evaluation_immediately_and_once() -> None:
-    runtime = _make(HistoryStrategy(n=6), history_channels=_ALL_CHANNELS)
+    runtime = scripted_runtime(HistoryStrategy(n=6), history_channels=_ALL_CHANNELS)
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert runtime.optimization.history is not None
-        ids = _predicted(runtime)
-        _replace(runtime, Asker(ids))
+        ids = mark_predicted_rows(runtime)
+        request_transition_replacement(runtime, MetadataAskingTransition(ids))
         runtime._commit_point()
         history = runtime.optimization.history
         evaluation = history.channel("evaluation")
@@ -252,7 +256,7 @@ def test_transition_commit_point_records_evaluation_immediately_and_once() -> No
         assert int(evaluation["origin_gen"][rows[0]]) == -1
         assert int(evaluation["fe_after"][rows[0]]) == runtime.ledger.charged
         assert len(history.channel("summary")["gen"]) == 1
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert (
             int(
                 np.count_nonzero(
@@ -267,12 +271,12 @@ def test_transition_commit_point_records_evaluation_immediately_and_once() -> No
 
 
 def test_append_row_commit_point_records_origin_two_and_deduplicates() -> None:
-    runtime = _make(
+    runtime = scripted_runtime(
         HistoryStrategy(n=2),
         history_channels=["summary", "evaluation", "surrogate_accuracy"],
     )
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         runtime.request(_append_request([1.0, 1.0]))
         runtime._commit_point()
         history = runtime.optimization.history
@@ -292,7 +296,7 @@ def test_append_row_commit_point_records_origin_two_and_deduplicates() -> None:
         accuracy_row = np.flatnonzero(accuracy["request_id"] == request_id)
         assert accuracy_row.tolist() == [0]
         assert int(accuracy["size"][accuracy_row[0]]) == 0
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert int(np.count_nonzero(evaluation["request_id"] == request_id)) == 1
         assert len(history.channel("summary")["gen"]) == 2
     finally:
@@ -302,7 +306,7 @@ def test_append_row_commit_point_records_origin_two_and_deduplicates() -> None:
 def test_failed_attempt_and_retry_record_both_arrivals_once() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.script[1] = [("fail", 0), ("complete", 0)]
-    runtime = _make(
+    runtime = scripted_runtime(
         HistoryStrategy(n=2),
         evaluator=evaluator,
         retry_limit=1,
@@ -333,11 +337,11 @@ def test_failed_attempt_and_retry_record_both_arrivals_once() -> None:
 
 
 def test_repeated_requests_each_record_their_own_evaluation_and_prediction() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
-    strategy = _ib(
+    strategy = individual_strategy(
         problem,
-        algorithm=_ga(problem, deterministic=True),
+        algorithm=baseline_ga(problem, deterministic=True),
         evaluation_planner=RepeatedEvaluation(2),
     )
     with _ib_runtime(
@@ -348,7 +352,7 @@ def test_repeated_requests_each_record_their_own_evaluation_and_prediction() -> 
         seed=11,
         history_channels=["decision_candidates", "evaluation", "surrogate_accuracy"],
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         history = run.optimization.history
         assert history is not None
         evaluation = history.channel("evaluation")
@@ -374,11 +378,11 @@ def test_repeated_requests_each_record_their_own_evaluation_and_prediction() -> 
 
 
 def test_promotion_low_and_high_arrivals_are_both_recorded() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
-    strategy = _ib(
+    strategy = individual_strategy(
         problem,
-        algorithm=_ga(problem, deterministic=True),
+        algorithm=baseline_ga(problem, deterministic=True),
         evaluation_planner=FidelityPromotion(0, 1, promotion_count=1),
     )
     with _ib_runtime(
@@ -389,7 +393,7 @@ def test_promotion_low_and_high_arrivals_are_both_recorded() -> None:
         seed=11,
         history_channels=["decision_candidates", "evaluation", "surrogate_accuracy"],
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         history = run.optimization.history
         assert history is not None
         evaluation = history.channel("evaluation")
@@ -427,11 +431,11 @@ def test_promotion_low_and_high_arrivals_are_both_recorded() -> None:
 
 
 def test_generation_based_decision_has_no_surrogate_prediction() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     strategy = GenerationBasedStrategy(
         1,
-        algorithm=_ga(problem, deterministic=True),
-        surrogate_manager=_manager(),
+        algorithm=baseline_ga(problem, deterministic=True),
+        surrogate_manager=rbf_surrogate_manager(),
         acquisition=MeanPrediction(),
     )
     with _ib_runtime(
@@ -442,7 +446,7 @@ def test_generation_based_decision_has_no_surrogate_prediction() -> None:
         seed=11,
         history_channels=["decision_candidates"],
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         history = run.optimization.history
         assert history is not None
         prediction = history.blocks("decision_candidates", "prediction_mean")[0]
@@ -455,21 +459,21 @@ def test_generation_based_decision_has_no_surrogate_prediction() -> None:
 
 
 def test_commit_cleanup_records_confirmed_values_and_rejection_keeps_history() -> None:
-    runtime = _make(
+    runtime = scripted_runtime(
         HistoryStrategy(n=6),
         on_rejection="stop",
         history_channels=["summary", "evaluation", "surrogate_accuracy"],
     )
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
         history = runtime.optimization.history
         assert history is not None
         assert len(history.channel("summary")["gen"]) == 1
-        ids = _predicted(runtime)
+        ids = mark_predicted_rows(runtime)
         transition = RaisesAfterEvaluation(ids)
-        _replace(runtime, transition)
+        request_transition_replacement(runtime, transition)
         with pytest.raises(ReplacementRejectedError):
-            _settle(runtime)
+            settle_runtime(runtime)
         evaluation = history.channel("evaluation")
         rows = np.flatnonzero(evaluation["origin_kind"] == 1)
         assert len(rows) == 1
@@ -482,20 +486,22 @@ def test_commit_cleanup_records_confirmed_values_and_rejection_keeps_history() -
     finally:
         runtime.close()
 
-    rejected = _make(
+    rejected = scripted_runtime(
         HistoryStrategy(n=2),
         on_rejection="stop",
         history_channels=["summary", "evaluation", "surrogate_accuracy"],
     )
     try:
-        assert _settle(rejected) is StepStatus.ADVANCED
+        assert settle_runtime(rejected) is StepStatus.ADVANCED
         history = rejected.optimization.history
         assert history is not None
         evaluation_before = len(history.channel("evaluation")["request_id"])
         summary_before = history.channel("summary")["gen"].tolist()
-        _replace(rejected, Asker(np.asarray([999], dtype=np.int64)))
+        request_transition_replacement(
+            rejected, MetadataAskingTransition(np.asarray([999], dtype=np.int64))
+        )
         with pytest.raises(ReplacementRejectedError):
-            _settle(rejected)
+            settle_runtime(rejected)
         assert len(history.channel("evaluation")["request_id"]) == evaluation_before
         assert history.channel("summary")["gen"].tolist() == summary_before
     finally:
@@ -505,7 +511,7 @@ def test_commit_cleanup_records_confirmed_values_and_rejection_keeps_history() -
 def test_publication_failures_before_commit_leave_history_unchanged(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    prepared = _make(HistoryStrategy(n=2), history_channels=_ALL_CHANNELS)
+    prepared = scripted_runtime(HistoryStrategy(n=2), history_channels=_ALL_CHANNELS)
     try:
 
         def fail_prepare(*args: Any, **kwargs: Any) -> Any:
@@ -520,7 +526,7 @@ def test_publication_failures_before_commit_leave_history_unchanged(
     finally:
         prepared.close()
 
-    applied = _make(HistoryStrategy(n=2), history_channels=_ALL_CHANNELS)
+    applied = scripted_runtime(HistoryStrategy(n=2), history_channels=_ALL_CHANNELS)
     try:
 
         def fail_apply(*args: Any, **kwargs: Any) -> Any:
@@ -537,22 +543,22 @@ def test_publication_failures_before_commit_leave_history_unchanged(
 
 
 def test_history_off_keeps_runtime_values_equal_to_a_recorded_run() -> None:
-    off = _make(HistoryStrategy(n=2), history_channels=None)
-    default = _make(HistoryStrategy(n=2))
-    recording = _make(HistoryStrategy(n=2), history_channels=_ALL_CHANNELS)
+    off = scripted_runtime(HistoryStrategy(n=2), history_channels=None)
+    default = scripted_runtime(HistoryStrategy(n=2))
+    recording = scripted_runtime(HistoryStrategy(n=2), history_channels=_ALL_CHANNELS)
     try:
         assert off.optimization.history is None
         assert default.optimization.history is None
-        _run(off, 2)
-        _run(default, 2)
-        _run(recording, 2)
-        assert _rows(off.optimization.published.population) == _rows(
-            default.optimization.published.population
-        )
-        assert _rows(off.optimization.published.population) == _rows(
-            recording.optimization.published.population
-        )
-        assert _rows(off.optimization.published.archive) == _rows(
+        run_steps(off, 2)
+        run_steps(default, 2)
+        run_steps(recording, 2)
+        assert collection_rows(
+            off.optimization.published.population
+        ) == collection_rows(default.optimization.published.population)
+        assert collection_rows(
+            off.optimization.published.population
+        ) == collection_rows(recording.optimization.published.population)
+        assert collection_rows(off.optimization.published.archive) == collection_rows(
             recording.optimization.published.archive
         )
         assert off.ledger.charged == default.ledger.charged == recording.ledger.charged

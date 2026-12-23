@@ -9,8 +9,10 @@ from typing import Any
 import pytest
 from _evaluator_limits import _runtime_configured
 from _support.invariants import assert_published
-from test_driver import ScriptedEvaluator
-from test_individual_based_runtime import _drive, _ga, _problem
+from _support.problems import optional_constraint_sphere_problem
+from _support.runtime_control import drive_limited
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_builders import baseline_ga
 
 from saealib import (
     DirectStrategy,
@@ -96,15 +98,17 @@ def _driven_events(
     build: Callable[[Any, Any, Any], Any],
     strategy_factory: Callable[[], Any],
 ) -> list[str]:
-    problem = _problem()
-    component = build(strategy_factory(), problem, _ga(problem, deterministic=True))
+    problem = optional_constraint_sphere_problem()
+    component = build(
+        strategy_factory(), problem, baseline_ga(problem, deterministic=True)
+    )
     root = DrivenOptimizer(
         strategy=component, initializer=DrivenRandom(8, 5), termination=max_gen(2)
     )
     runtime = _runtime_configured(root, problem, ScriptedEvaluator(), seed=11)
     events = _record(runtime.callbacks)
     with closing(runtime):
-        _drive(runtime)
+        drive_limited(runtime)
         assert_published(runtime.optimization.observation)
     return events
 

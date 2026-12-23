@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import numpy as np
 from _evaluator_limits import _runtime_configured
-from test_individual_based_runtime import _drive, _ga, _ib, _problem
-from test_surrogate_manager_runtime import RecordingComparison
+from _support.component_fakes import RecordingComparison
+from _support.problems import optional_constraint_sphere_problem
+from _support.runtime_control import drive_limited
+from _support.strategy_builders import baseline_ga, individual_strategy
 
 from saealib.acquisition import MeanPrediction, WinRateAcquisition
 from saealib.comparators import SingleObjectiveComparator
@@ -40,8 +42,8 @@ class _CustomPairwiseManager(PairwiseSurrogateManager):
 
 
 def _filled_optimizer(manager, *, acquisition=None):
-    problem = _problem()
-    children = {"algorithm": _ga(problem), "surrogate_manager": manager}
+    problem = optional_constraint_sphere_problem()
+    children = {"algorithm": baseline_ga(problem), "surrogate_manager": manager}
     if acquisition is not None:
         children["acquisition"] = acquisition
     strategy = IndividualBasedStrategy(0.5, **children)
@@ -72,7 +74,7 @@ def test_explicit_acquisition_precedes_pairwise_manager_default() -> None:
 
 
 def test_pairwise_comparator_training_set_and_surrogate_run_on_driven_runtime() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     calls: list[int] = []
     comparator = _CountingComparator(calls)
     events: list[tuple] = []
@@ -81,7 +83,9 @@ def test_pairwise_comparator_training_set_and_surrogate_run_on_driven_runtime() 
         training_set=PairwiseComparisonSet(source="archive", n_pairs=3),
         n_ref=2,
     )
-    strategy = _ib(problem, manager=manager, acquisition=WinRateAcquisition())
+    strategy = individual_strategy(
+        problem, manager=manager, acquisition=WinRateAcquisition()
+    )
     root = Optimizer(
         strategy=strategy,
         initializer=RandomInitializer(8, 5),
@@ -90,7 +94,7 @@ def test_pairwise_comparator_training_set_and_surrogate_run_on_driven_runtime() 
     )
     runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=11)
     try:
-        statuses = _drive(runtime)
+        statuses = drive_limited(runtime)
         assert statuses[-1] is StepStatus.FINISHED
         archive = runtime.optimization.observation.archive
         np.testing.assert_array_equal(

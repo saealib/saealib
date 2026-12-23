@@ -13,11 +13,22 @@ import _randomness_guard
 
 _randomness_guard.install()
 
+_PAYLOAD_KEY = "randomness_guard"
+_missing_record = False
+
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    config = session.config
+    if hasattr(config, "workerinput"):
+        config.workeroutput[_PAYLOAD_KEY] = _randomness_guard.export_payload()
+        return
+    if _randomness_guard.opted_out():
+        return
     problems = _randomness_guard.unexpected()
+    if config.pluginmanager.hasplugin("dsession") and _missing_record:
+        problems.append("a test process returned no randomness guard record")
     unhit = _randomness_guard.unhit_runtime_sites()
-    reporter = session.config.pluginmanager.get_plugin("terminalreporter")
+    reporter = config.pluginmanager.get_plugin("terminalreporter")
     if reporter is not None:
         if unhit:
             reporter.write_line(
@@ -29,6 +40,20 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
                 reporter.write_line("  " + problem)
     if problems and exitstatus == 0:
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_testnodedown(node: object, error: object | None) -> None:
+    global _missing_record
+    output = getattr(node, "workeroutput", None)
+    payload = (
+        output.get(_PAYLOAD_KEY) if error is None and isinstance(output, dict) else None
+    )
+    if payload is None:
+        if not _randomness_guard.opted_out():
+            _missing_record = True
+        return
+    _randomness_guard.merge_payload(payload)
 
 
 @pytest.fixture

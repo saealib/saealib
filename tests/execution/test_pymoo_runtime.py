@@ -10,32 +10,39 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.collection_helpers import (
+    SAMPLE_GENOMES,
+    SURROGATE_SOURCE_CODE,
+    TRUE_SOURCE_CODE,
+    assert_same_collections,
+    collection_ids,
+    objective_source_codes,
+)
+from _support.component_fixtures import FixedRows
+from _support.driven_runtimes import strategy_runtime_context
+from _support.evaluation_plans import SplitPlanner
 from _support.narrowing import random_state_tuple, root_strategy
+from _support.operator_fixtures import ClampRepair
+from _support.problems import (
+    linear_permutation_problem,
+    optional_constraint_sphere_problem,
+)
+from _support.runtime_control import drive_limited, settle_runtime
+from _support.scripted_evaluators import (
+    PartialScriptedEvaluator,
+    ReversedDelivery,
+    ScriptedEvaluator,
+)
+from _support.strategy_builders import (
+    baseline_ga,
+    generation_strategy,
+    rbf_surrogate_manager,
+)
 from pymoo.algorithms.moo.gde3 import GDE3
 from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 from pymoo.operators.crossover.sbx import SBX
 from pymoo.operators.mutation.pm import PM
-from test_direct_runtime import FixedRows, ReversedDelivery, SplitPlanner
-from test_driver import ScriptedEvaluator
-from test_generation_based_runtime import _gb
-from test_genome_ga_pso_runtime import _ClampRepair
-from test_individual_based_runtime import (
-    _SURROGATE,
-    _TRUE,
-    _X,
-    _drive,
-    _ga,
-    _ids,
-    _manager,
-    _PartialEvaluator,
-    _permutation_problem,
-    _problem,
-    _runtime,
-    _same,
-    _sources,
-)
-from test_steady_state_runtime import _settle
 
 from saealib import (
     GA,
@@ -216,7 +223,7 @@ def _ps(
         n_candidates,
         n_select,
         algorithm=algorithm,
-        surrogate_manager=_manager() if manager is None else manager,
+        surrogate_manager=rbf_surrogate_manager() if manager is None else manager,
         acquisition=MeanPrediction(),
         feedback_builder=feedback_builder,
     )
@@ -258,7 +265,7 @@ def _assert_rows(problem: Problem, collection: Any) -> None:
 def _assert_mirrored(population: Any, component: Any) -> None:
     engine = component._working_engine
     assert engine is not None
-    ids = _ids(population)
+    ids = collection_ids(population)
     assert len(ids) == len(set(ids))
     assert (
         ids
@@ -364,7 +371,7 @@ def _pymoo_pop_state(population: Any) -> dict[str, Any]:
 
 
 def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     engine = PymooGA(pop_size=4)
     public = PymooAlgorithm(engine, allow_partial_tell=True)
     component = public
@@ -390,8 +397,8 @@ def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> N
     evaluator = ScriptedEvaluator()
     with (
         pytest.raises(ConfigurationError, match="BoundsService"),
-        _runtime(
-            _permutation_problem(),
+        strategy_runtime_context(
+            linear_permutation_problem(),
             DirectStrategy(
                 n_offspring=4,
                 algorithm=PymooAlgorithm(PymooGA(pop_size=4)),
@@ -407,17 +414,17 @@ def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> N
 
 
 def test_builtin_pymoo_ga_direct_run_completes_on_sphere() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     engine = PymooGA(pop_size=4)
     component = _pymoo(problem, engine)
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         DirectStrategy(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(3),
         seed=17,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         assert run.optimization.finish_reason == "termination"
         obs = run.optimization.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (3, 16, 3)
@@ -426,19 +433,27 @@ def test_builtin_pymoo_ga_direct_run_completes_on_sphere() -> None:
         _assert_mirrored(obs.population, component)
         _assert_rows(problem, obs.population)
         _assert_rows(problem, obs.archive)
-        assert all(source == _TRUE for source in _sources(obs.population))
-        assert all(source == _TRUE for source in _sources(obs.archive))
-        assert all(source == _TRUE for source in _sources(obs.pareto_archive))
+        assert all(
+            source == TRUE_SOURCE_CODE
+            for source in objective_source_codes(obs.population)
+        )
+        assert all(
+            source == TRUE_SOURCE_CODE for source in objective_source_codes(obs.archive)
+        )
+        assert all(
+            source == TRUE_SOURCE_CODE
+            for source in objective_source_codes(obs.pareto_archive)
+        )
 
 
 def test_refill_refuses_pymoo_algorithm_at_construction_and_replacement() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     with pytest.raises(ConfigurationError, match="single pending ask"):
         SteadyStateStrategy(algorithm=_pymoo(problem))
-    first = _ga(problem)
+    first = baseline_ga(problem)
     strategy = SteadyStateStrategy(algorithm=first)
     evaluator = ScriptedEvaluator()
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         evaluator,
@@ -446,13 +461,13 @@ def test_refill_refuses_pymoo_algorithm_at_construction_and_replacement() -> Non
         termination=max_gen(3),
         seed=7,
     ) as run:
-        assert _settle(run) is StepStatus.ADVANCED
+        assert settle_runtime(run) is StepStatus.ADVANCED
         replacement = _pymoo(problem)
         charged = run.ledger.charged
         submitted = len(evaluator.submitted)
         run.request(ReplaceComponent(run.tree.position_of(first), replacement))
         with pytest.warns(RuntimeWarning, match="refused a change"):
-            assert _settle(run) is StepStatus.ADVANCED
+            assert settle_runtime(run) is StepStatus.ADVANCED
         assert root_strategy(run, SteadyStateStrategy).algorithm is first
         assert root_strategy(run, SteadyStateStrategy).algorithm is not replacement
         assert (run.ledger.charged, len(evaluator.submitted)) == (
@@ -462,24 +477,30 @@ def test_refill_refuses_pymoo_algorithm_at_construction_and_replacement() -> Non
 
 
 def test_generation_based_pymoo_run_completes() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     engine = PymooGA(pop_size=4)
     strategy = _pymoo(problem, engine)
-    with _runtime(
+    with strategy_runtime_context(
         problem,
-        _gb(problem, gen_ctrl=2, algorithm=strategy),
+        generation_strategy(problem, gen_ctrl=2, algorithm=strategy),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
         seed=23,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         observation = run.optimization.observation
         assert (observation.gen, run.optimization.decision_count) == (3, 1)
         assert len(observation.population) == 4
         _assert_mirrored(observation.population, strategy)
-        assert set(_sources(observation.population)) <= {_TRUE, _SURROGATE}
+        assert set(objective_source_codes(observation.population)) <= {
+            TRUE_SOURCE_CODE,
+            SURROGATE_SOURCE_CODE,
+        }
         _assert_rows(problem, observation.archive)
-        assert all(source == _TRUE for source in _sources(observation.archive))
+        assert all(
+            source == TRUE_SOURCE_CODE
+            for source in objective_source_codes(observation.archive)
+        )
 
 
 @pytest.mark.parametrize("engine_type", [PymooGA, GDE3])
@@ -488,14 +509,14 @@ def test_constrained_pymoo_engine_receives_receiver_cv_for_threshold_and_toleran
 ) -> None:
     problem = _threshold_constrained_problem()
     component = _pymoo(problem, engine_type(pop_size=4))
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         DirectStrategy(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(3),
         seed=19,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         engine_pop = component._working_engine.pop
         assert engine_pop is not None
@@ -530,14 +551,14 @@ def test_builtin_pymoo_nsga2_multiobjective_run_completes() -> None:
     problem = _multiobjective_problem()
     engine = NSGA2(pop_size=4)
     component = _pymoo(problem, engine)
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         DirectStrategy(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
         seed=13,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (2, 12, 2)
         assert len(obs.archive) == 12 and len(obs.pareto_archive) > 0
@@ -545,22 +566,27 @@ def test_builtin_pymoo_nsga2_multiobjective_run_completes() -> None:
         _assert_rows(problem, obs.population)
         _assert_rows(problem, obs.archive)
         _assert_rows(problem, obs.pareto_archive)
-        assert all(source == _TRUE for source in _sources(obs.population))
-        assert all(source == _TRUE for source in _sources(obs.archive))
+        assert all(
+            source == TRUE_SOURCE_CODE
+            for source in objective_source_codes(obs.population)
+        )
+        assert all(
+            source == TRUE_SOURCE_CODE for source in objective_source_codes(obs.archive)
+        )
 
 
 def test_builtin_pymoo_constrained_run_round_trips_g_and_cv() -> None:
     problem = _constrained_problem()
     engine = PymooGA(pop_size=4)
     component = _pymoo(problem, engine)
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         DirectStrategy(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(1),
         seed=19,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (1, 8, 1)
         _assert_mirrored(obs.population, component)
@@ -584,11 +610,11 @@ def test_builtin_pymoo_constrained_run_round_trips_g_and_cv() -> None:
 def test_direct_uses_engine_count_and_refuses_initial_size_mismatch_at_first_ask() -> (
     None
 ):
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     engine = PymooGA(pop_size=4)
     component = _pymoo(problem, engine)
     evaluator = ScriptedEvaluator()
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         DirectStrategy(n_offspring=2, algorithm=component),
         evaluator,
@@ -596,7 +622,7 @@ def test_direct_uses_engine_count_and_refuses_initial_size_mismatch_at_first_ask
         termination=max_gen(2),
         seed=7,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (2, 12, 2)
         assert [len(request.candidate_ids) for request in evaluator.submitted] == [
@@ -607,7 +633,7 @@ def test_direct_uses_engine_count_and_refuses_initial_size_mismatch_at_first_ask
         _assert_mirrored(obs.population, component)
     mismatch_engine = _RecordingPymooGA(pop_size=6)
     mismatch = _pymoo(problem, mismatch_engine)
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         DirectStrategy(n_offspring=4, algorithm=mismatch),
         initializer=DrivenRandom(4, 4),
@@ -629,10 +655,10 @@ def test_direct_uses_engine_count_and_refuses_initial_size_mismatch_at_first_ask
 
 
 def test_driven_component_rejects_tell_before_ask_and_invalid_indices() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     engine = PymooGA(pop_size=4)
     component = _pymoo(problem, engine)
-    population = _initial_population(problem, _X[:4])
+    population = _initial_population(problem, SAMPLE_GENOMES[:4])
     with _standalone(component, problem, seed=5):
         with pytest.raises(ConfigurationError, match="called before ask"):
             component.tell(
@@ -669,10 +695,10 @@ def test_driven_component_rejects_tell_before_ask_and_invalid_indices() -> None:
 
 
 def test_driven_full_tell_scatters_reordered_offspring_and_ids() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     engine = PymooGA(pop_size=4)
     component = _pymoo(problem, engine)
-    population = _initial_population(problem, _X[:4])
+    population = _initial_population(problem, SAMPLE_GENOMES[:4])
     with _standalone(component, problem, seed=5):
         candidates = component.ask(
             population,
@@ -708,7 +734,7 @@ def test_driven_full_tell_scatters_reordered_offspring_and_ids() -> None:
 
 
 def test_driven_ask_repairs_candidates_with_repair_part_and_problem() -> None:
-    from test_individual_based_runtime import _runtime as _live_runtime
+    from _support.driven_runtimes import strategy_runtime_context as _live_runtime
 
     class _Capture(SerialEvaluator):
         def __init__(self) -> None:
@@ -719,7 +745,7 @@ def test_driven_ask_repairs_candidates_with_repair_part_and_problem() -> None:
             self.rows.append(np.asarray(request.x, dtype=float).copy())
             return super().evaluate_request(request, problem)
 
-    handler = _ClampRepair()
+    handler = ClampRepair()
     problem = Problem(
         func=lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
         dim=2,
@@ -748,10 +774,10 @@ def test_driven_ask_repairs_candidates_with_repair_part_and_problem() -> None:
 
 
 def test_partial_tell_is_refused_by_default_and_allowed_when_opted_in() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
     refused_engine = PymooGA(pop_size=4)
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         _ps(problem, _pymoo(problem, refused_engine), n_candidates=4, n_select=2),
         evaluator,
@@ -768,8 +794,8 @@ def test_partial_tell_is_refused_by_default_and_allowed_when_opted_in() -> None:
     allowed_engine = PymooGA(pop_size=4)
     allowed_component = _pymoo(problem, allowed_engine, allow_partial_tell=True)
     evaluator = ScriptedEvaluator()
-    manager = _manager(recording=True)
-    with _runtime(
+    manager = rbf_surrogate_manager(recording=True)
+    with strategy_runtime_context(
         problem,
         _ps(
             problem,
@@ -783,41 +809,48 @@ def test_partial_tell_is_refused_by_default_and_allowed_when_opted_in() -> None:
         termination=max_gen(1),
         seed=11,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (1, 6, 1)
         initial_ids = evaluator.submitted[0].candidate_ids.tolist()
         selected_ids = evaluator.submitted[1].candidate_ids.tolist()
         assert len(selected_ids) == 2
         assert selected_ids != sorted(selected_ids)
-        assert set(_ids(obs.population)) <= set(initial_ids) | set(selected_ids)
+        assert set(collection_ids(obs.population)) <= set(initial_ids) | set(
+            selected_ids
+        )
         _assert_mirrored(obs.population, allowed_component)
-        assert all(source == _TRUE for source in _sources(obs.population))
+        assert all(
+            source == TRUE_SOURCE_CODE
+            for source in objective_source_codes(obs.population)
+        )
         assert len(obs.archive) == 6
-        assert all(source == _TRUE for source in _sources(obs.archive))
+        assert all(
+            source == TRUE_SOURCE_CODE for source in objective_source_codes(obs.archive)
+        )
         assert manager.ends == [(1, 6)]
         _assert_rows(problem, obs.population)
 
     engine = PymooGA(pop_size=4)
     component = _pymoo(problem, engine)
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         _ps(problem, component, n_candidates=4, n_select=4),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(1),
         seed=11,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (1, 8, 1)
         _assert_mirrored(obs.population, component)
 
 
 def test_mixed_feedback_carries_pymoo_survivor_objective_sources() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     engine = _FixedSeedGA(pop_size=4)
     component = _pymoo(problem, engine)
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         _ps(
             problem,
@@ -830,19 +863,21 @@ def test_mixed_feedback_carries_pymoo_survivor_objective_sources() -> None:
         termination=max_gen(1),
         seed=11,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
-        sources = _sources(obs.population)
-        assert _TRUE in sources and _SURROGATE in sources
-        assert all(source == _TRUE for source in _sources(obs.archive))
+        sources = objective_source_codes(obs.population)
+        assert TRUE_SOURCE_CODE in sources and SURROGATE_SOURCE_CODE in sources
+        assert all(
+            source == TRUE_SOURCE_CODE for source in objective_source_codes(obs.archive)
+        )
         assert len(obs.archive) == 6
         _assert_mirrored(obs.population, component)
 
 
 def test_hard_budget_is_refused_or_partial_told_before_overspending() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         DirectStrategy(n_offspring=4, algorithm=_pymoo(problem)),
         evaluator,
@@ -861,7 +896,7 @@ def test_hard_budget_is_refused_or_partial_told_before_overspending() -> None:
     engine = PymooGA(pop_size=4)
     component = _pymoo(problem, engine, allow_partial_tell=True)
     evaluator = ScriptedEvaluator()
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         _ps(
             problem,
@@ -875,7 +910,7 @@ def test_hard_budget_is_refused_or_partial_told_before_overspending() -> None:
         seed=11,
         hard_max_fe=5,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         assert obs.finish_reason == "hard_max_fe"
         assert (obs.fe, obs.decision_count) == (5, 1)
@@ -886,7 +921,7 @@ def test_hard_budget_is_refused_or_partial_told_before_overspending() -> None:
         _assert_mirrored(obs.population, component)
 
     evaluator = ScriptedEvaluator()
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         _ps(problem, _pymoo(problem), n_candidates=4, n_select=2),
         evaluator,
@@ -902,10 +937,10 @@ def test_hard_budget_is_refused_or_partial_told_before_overspending() -> None:
 
 
 def test_engine_seed_is_drawn_once_into_the_working_engine() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     engine = _RecordingPymooGA(pop_size=4)
     component = _pymoo(problem, engine)
-    population = _initial_population(problem, _X[:4])
+    population = _initial_population(problem, SAMPLE_GENOMES[:4])
     with _standalone(component, problem, seed=5):
         probe = copy.deepcopy(component.rng)
         expected = int(probe.integers(0, 2**31 - 1))
@@ -943,10 +978,10 @@ def test_configured_engine_seed_is_ignored_on_standalone_binding(
         def _evaluate(self, x: Any, out: Any, *args: Any, **kwargs: Any) -> None:
             out["F"] = np.sum(np.asarray(x) ** 2, axis=1, keepdims=True)
 
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     engine = _RecordingPymooGA(pop_size=4, seed=configured_seed)
     component = _pymoo(problem, engine)
-    population = _initial_population(problem, _X[:4])
+    population = _initial_population(problem, SAMPLE_GENOMES[:4])
     with _standalone(component, problem, seed=5):
         probe = copy.deepcopy(component.rng)
         expected = int(probe.integers(0, 2**31 - 1))
@@ -975,17 +1010,17 @@ def test_configured_engine_seed_is_ignored_on_standalone_binding(
 def test_configured_engine_seed_is_ignored_in_runtime() -> None:
     observations = []
     for configured_seed in (1, 999):
-        problem = _problem()
+        problem = optional_constraint_sphere_problem()
         engine = _RecordingPymooGA(pop_size=4, seed=configured_seed)
         component = _pymoo(problem, engine)
-        with _runtime(
+        with strategy_runtime_context(
             problem,
             DirectStrategy(n_offspring=4, algorithm=component),
-            initializer=FixedRows(_X[:4].tolist()),
+            initializer=FixedRows(SAMPLE_GENOMES[:4].tolist()),
             termination=max_gen(2),
             seed=11,
         ) as run:
-            assert _drive(run)[-1] is StepStatus.FINISHED
+            assert drive_limited(run)[-1] is StepStatus.FINISHED
             observation = run.optimization.observation
             population = observation.population
             working = component._working_engine
@@ -1006,9 +1041,9 @@ def test_configured_engine_seed_is_ignored_in_runtime() -> None:
 
 
 def test_columns_follow_pymoo_replacement_and_reinsertion_rebuilds_engine() -> None:
-    problem = _problem()
-    strategy = DirectStrategy(n_offspring=4, algorithm=_ga(problem))
-    with _runtime(
+    problem = optional_constraint_sphere_problem()
+    strategy = DirectStrategy(n_offspring=4, algorithm=baseline_ga(problem))
+    with strategy_runtime_context(
         problem,
         strategy,
         initializer=DrivenRandom(4, 4),
@@ -1026,7 +1061,7 @@ def test_columns_follow_pymoo_replacement_and_reinsertion_rebuilds_engine() -> N
         assert "pymoo_idx" in run.optimization.published.archive.schema
         _assert_mirrored(run.optimization.observation.population, pymoo)
         assert engine.setup_seeds == []
-        run.request(ReplaceComponent(position, _ga(problem)))
+        run.request(ReplaceComponent(position, baseline_ga(problem)))
         assert run.step() is StepStatus.ADVANCED
         assert "pymoo_idx" not in run.optimization.published.population.schema
         assert "pymoo_idx" not in run.optimization.published.archive.schema
@@ -1047,9 +1082,9 @@ def test_columns_follow_pymoo_replacement_and_reinsertion_rebuilds_engine() -> N
 
 
 def test_mismatched_replacement_is_rejected_before_publication() -> None:
-    problem = _problem()
-    strategy = DirectStrategy(n_offspring=4, algorithm=_ga(problem))
-    with _runtime(
+    problem = optional_constraint_sphere_problem()
+    strategy = DirectStrategy(n_offspring=4, algorithm=baseline_ga(problem))
+    with strategy_runtime_context(
         problem,
         strategy,
         initializer=DrivenRandom(4, 4),
@@ -1086,12 +1121,12 @@ def test_mismatched_replacement_is_rejected_before_publication() -> None:
 
 
 def test_non_final_delivery_does_not_initialize_pymoo_engine() -> None:
-    problem = _problem()
-    manager = _manager(recording=True)
+    problem = optional_constraint_sphere_problem()
+    manager = rbf_surrogate_manager(recording=True)
     component = _pymoo(problem)
     strategy = _ps(problem, component, manager=manager, n_candidates=4, n_select=2)
     results = ProposalResults(
-        candidates=_initial_population(problem, _X[:4]),
+        candidates=_initial_population(problem, SAMPLE_GENOMES[:4]),
         predictions=None,
         plan_state=None,
         evaluated=None,
@@ -1108,14 +1143,14 @@ def test_non_final_delivery_does_not_initialize_pymoo_engine() -> None:
 def test_pymoo_partial_tell_matches_across_sync_reversed_and_partial_arrivals() -> None:
     observations = []
     for mode in ("sync", "reversed", "partial"):
-        problem = _problem()
+        problem = optional_constraint_sphere_problem()
         engine = PymooGA(pop_size=4)
         evaluator = {
             "sync": SerialEvaluator(),
             "reversed": ReversedDelivery(),
-            "partial": _PartialEvaluator(),
+            "partial": PartialScriptedEvaluator(),
         }[mode]
-        with _runtime(
+        with strategy_runtime_context(
             problem,
             _ps(
                 problem,
@@ -1133,16 +1168,16 @@ def test_pymoo_partial_tell_matches_across_sync_reversed_and_partial_arrivals() 
                 assert isinstance(evaluator, ReversedDelivery)
                 assert run.step() is StepStatus.ADVANCED
                 evaluator.reverse = True
-                assert _drive(run)[-1] is StepStatus.FINISHED
+                assert drive_limited(run)[-1] is StepStatus.FINISHED
                 assert evaluator.delivered == [1, 2, 4, 3]
             else:
-                assert _drive(run)[-1] is StepStatus.FINISHED
+                assert drive_limited(run)[-1] is StepStatus.FINISHED
             obs = run.optimization.observation
             assert (obs.fe, obs.decision_count) == (6, 1)
             observations.append(obs)
     for other in observations[1:]:
         for name in ("population", "archive", "pareto_archive"):
-            _same(
+            assert_same_collections(
                 getattr(observations[0], name),
                 getattr(other, name),
                 ("x", "f", "g", "cv", "objective_source", "id", "pymoo_idx"),
@@ -1150,7 +1185,7 @@ def test_pymoo_partial_tell_matches_across_sync_reversed_and_partial_arrivals() 
 
 
 def test_pymoo_operators_run_in_driven_ga_and_crossover_prob_is_settable() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     crossover = PymooCrossover(SBX(eta=15))
     mutation = PymooMutation(PM(eta=20))
     algorithm = GA(
@@ -1160,7 +1195,7 @@ def test_pymoo_operators_run_in_driven_ga_and_crossover_prob_is_settable() -> No
         survivor_selection=TruncationSelection(),
     )
     strategy = DirectStrategy(n_offspring=4, algorithm=algorithm)
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         initializer=DrivenRandom(4, 4),
@@ -1178,7 +1213,7 @@ def test_pymoo_operators_run_in_driven_ga_and_crossover_prob_is_settable() -> No
         assert algorithm.mutation.prob == 0.5
         assert algorithm.mutation.prob_var is None
         assert old_mutation.prob == 1.0
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         assert (obs.gen, obs.fe) == (2, 12)
         _assert_rows(problem, obs.population)
@@ -1186,15 +1221,15 @@ def test_pymoo_operators_run_in_driven_ga_and_crossover_prob_is_settable() -> No
 
 def test_failed_trial_after_tell_and_retry_match_a_clean_run() -> None:
     def run(failing: bool) -> Any:
-        problem = _problem()
+        problem = optional_constraint_sphere_problem()
         engine = _FailTellGA(pop_size=4)
         component = _pymoo(problem, engine)
         _FAIL_TELL["remaining"] = 0
         try:
-            with _runtime(
+            with strategy_runtime_context(
                 problem,
                 DirectStrategy(n_offspring=4, algorithm=component),
-                initializer=FixedRows(_X[:4].tolist()),
+                initializer=FixedRows(SAMPLE_GENOMES[:4].tolist()),
                 termination=max_gen(3),
                 seed=5,
             ) as runtime:
@@ -1208,7 +1243,7 @@ def test_failed_trial_after_tell_and_retry_match_a_clean_run() -> None:
                     except RuntimeError as error:
                         assert "tell failed" in str(error)
                 assert status is StepStatus.ADVANCED
-                assert _drive(runtime)[-1] is StepStatus.FINISHED
+                assert drive_limited(runtime)[-1] is StepStatus.FINISHED
                 observation = runtime.optimization.observation
                 return (
                     observation,
@@ -1227,12 +1262,12 @@ def test_failed_trial_after_tell_and_retry_match_a_clean_run() -> None:
         clean.fe,
         clean.decision_count,
     )
-    _same(
+    assert_same_collections(
         clean_population,
         retried_population,
         ("x", "f", "g", "cv", "id"),
     )
-    _same(
+    assert_same_collections(
         clean_archive,
         retried_archive,
         ("x", "f", "g", "cv", "id"),
@@ -1242,7 +1277,7 @@ def test_failed_trial_after_tell_and_retry_match_a_clean_run() -> None:
 def _drive_pymoo_tell_in_later_trial(
     failing: bool,
 ) -> tuple[tuple[int, int, int, int], dict[str, np.ndarray]]:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     public = PymooAlgorithm(_StoringFailTellGA(pop_size=4))
     component = _RefillablePymooComponent(
         pymoo_algorithm=public.pymoo_algorithm,
@@ -1250,11 +1285,11 @@ def _drive_pymoo_tell_in_later_trial(
     )
     _FAIL_TELL["remaining"] = 0
     try:
-        with _runtime(
+        with strategy_runtime_context(
             problem,
             SteadyStateStrategy(algorithm=component, evaluation_planner=SplitPlanner()),
             ScriptedEvaluator(),
-            initializer=FixedRows(_X[:4].tolist()),
+            initializer=FixedRows(SAMPLE_GENOMES[:4].tolist()),
             termination=max_gen(3),
             seed=5,
             max_pending=2,
@@ -1297,7 +1332,7 @@ def _drive_pymoo_tell_in_later_trial(
                     np.testing.assert_array_equal(
                         after.population.get_array(name), expected
                     )
-            assert _drive(run)[-1] is StepStatus.FINISHED
+            assert drive_limited(run)[-1] is StepStatus.FINISHED
             assert component._working_engine is not None
             assert all(component._working_engine.told_asked)
             observation = run.optimization.observation
@@ -1333,17 +1368,17 @@ def test_tell_failure_after_published_pymoo_ask_retries_like_a_clean_run() -> No
 
 
 def test_user_engine_is_unchanged_after_a_driven_run() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     engine = _RecordingPymooGA(pop_size=4)
     component = _pymoo(problem, engine)
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         DirectStrategy(n_offspring=4, algorithm=component),
-        initializer=FixedRows(_X[:4].tolist()),
+        initializer=FixedRows(SAMPLE_GENOMES[:4].tolist()),
         termination=max_gen(2),
         seed=5,
     ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
     assert component.pymoo_algorithm is engine
     assert component._working_engine is not None
     assert component._working_engine is not engine
@@ -1356,7 +1391,7 @@ def test_user_engine_is_unchanged_after_a_driven_run() -> None:
 
 
 def test_restoring_a_never_used_component_leaves_it_untouched() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     engine = _RecordingPymooGA(pop_size=4)
     component = _pymoo(problem, engine)
     component._restore_construction_state()
@@ -1369,12 +1404,12 @@ def test_restoring_a_never_used_component_leaves_it_untouched() -> None:
 
 
 def test_noncopyable_engine_is_refused_at_construction_with_position() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     component = _pymoo(problem, _NonCopyableGA(pop_size=4))
     evaluator = ScriptedEvaluator()
     with (
         pytest.raises(ConfigurationError) as raised,
-        _runtime(
+        strategy_runtime_context(
             problem,
             DirectStrategy(n_offspring=4, algorithm=component),
             evaluator,
@@ -1398,7 +1433,7 @@ def test_noncopyable_engine_is_refused_at_construction_with_position() -> None:
 
 
 def test_noncopyable_engine_is_reported_by_preparation_with_position() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     component = _pymoo(problem, _NonCopyableGA(pop_size=4))
     root = DrivenOptimizer(
         strategy=DirectStrategy(n_offspring=4, algorithm=component),
@@ -1414,10 +1449,10 @@ def test_noncopyable_engine_is_reported_by_preparation_with_position() -> None:
 
 
 def test_noncopyable_engine_is_refused_as_replacement_before_publication() -> None:
-    problem = _problem()
-    strategy = DirectStrategy(n_offspring=4, algorithm=_ga(problem))
+    problem = optional_constraint_sphere_problem()
+    strategy = DirectStrategy(n_offspring=4, algorithm=baseline_ga(problem))
     replacement = _pymoo(problem, _NonCopyableGA(pop_size=4))
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         initializer=DrivenRandom(4, 4),
@@ -1454,10 +1489,10 @@ def test_noncopyable_engine_is_refused_as_replacement_before_publication() -> No
 
 
 def test_initial_mismatch_is_refused_at_first_ask_before_rng_draw_and_setup() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     engine = _RecordingPymooGA(pop_size=6)
     component = _pymoo(problem, engine)
-    population = _initial_population(problem, _X[:4])
+    population = _initial_population(problem, SAMPLE_GENOMES[:4])
     with _standalone(component, problem, seed=5):
         before = copy.deepcopy(component.rng.bit_generator.state)
         with pytest.raises(ConfigurationError) as raised:
@@ -1478,7 +1513,7 @@ def test_initial_mismatch_is_refused_at_first_ask_before_rng_draw_and_setup() ->
 def test_unverified_population_size_is_reported_by_preparation_at_engine_position() -> (
     None
 ):
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     component = _pymoo(problem, _UnverifiableEngine())
     root = DrivenOptimizer(
         strategy=DirectStrategy(n_offspring=4, algorithm=component),
@@ -1496,7 +1531,7 @@ def test_unverified_population_size_is_reported_by_preparation_at_engine_positio
 def test_engine_without_pop_size_is_checked_through_the_simulated_size() -> None:
     from pymoo.algorithms.soo.nonconvex.nelder import NelderMead
 
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     component = _pymoo(problem, _SimulatedSizeEngine(4))
     view = ProblemView(problem)
     assert component.check_problem(view, 4) == ()
@@ -1510,8 +1545,8 @@ def test_engine_without_pop_size_is_checked_through_the_simulated_size() -> None
     _, diagnostics = preparation_diagnostics(root, problem)
     assert all(item.code != "pymoo_pop_size_unverified" for item in diagnostics)
 
-    strategy = DirectStrategy(n_offspring=4, algorithm=_ga(problem))
-    with _runtime(
+    strategy = DirectStrategy(n_offspring=4, algorithm=baseline_ga(problem))
+    with strategy_runtime_context(
         problem,
         strategy,
         initializer=DrivenRandom(4, 4),
@@ -1532,12 +1567,12 @@ def test_engine_without_pop_size_is_checked_through_the_simulated_size() -> None
 
 
 def test_initial_mismatch_with_simulated_size_reports_message_and_position() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     component = _pymoo(problem, _SimulatedSizeEngine(2))
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         DirectStrategy(n_offspring=4, algorithm=component),
-        initializer=FixedRows(_X[:4].tolist()),
+        initializer=FixedRows(SAMPLE_GENOMES[:4].tolist()),
         termination=max_gen(2),
         seed=7,
     ) as run:
@@ -1557,7 +1592,7 @@ def test_initial_mismatch_with_simulated_size_reports_message_and_position() -> 
 
 
 def test_size_simulation_leaves_global_random_states_unchanged() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     component = _pymoo(problem, _SimulatedSizeEngine(4))
     root = DrivenOptimizer(
         strategy=DirectStrategy(n_offspring=4, algorithm=component),
@@ -1578,9 +1613,9 @@ def test_size_simulation_leaves_global_random_states_unchanged() -> None:
 
 
 def test_pymoo_population_rows_are_refused_at_acceptance() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     component = _pymoo(problem)
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         DirectStrategy(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
@@ -1621,12 +1656,12 @@ def test_pymoo_population_rows_are_refused_at_acceptance() -> None:
 
 
 def test_pymoo_portable_checkpointing_refuses_initial_and_replacement() -> None:
-    problem = _problem()
+    problem = optional_constraint_sphere_problem()
     initial = DirectStrategy(n_offspring=4, algorithm=_pymoo(problem))
     evaluator = ScriptedEvaluator()
     with (
         pytest.raises(ConfigurationError) as raised,
-        _runtime(
+        strategy_runtime_context(
             problem,
             initial,
             evaluator,
@@ -1642,9 +1677,9 @@ def test_pymoo_portable_checkpointing_refuses_initial_and_replacement() -> None:
     assert raised.value.diagnostics[0].path == Position.parse("strategy.algorithm")
     assert evaluator.submitted == []
 
-    strategy = DirectStrategy(n_offspring=4, algorithm=_ga(problem))
+    strategy = DirectStrategy(n_offspring=4, algorithm=baseline_ga(problem))
     replacement = _pymoo(problem)
-    with _runtime(
+    with strategy_runtime_context(
         problem,
         strategy,
         initializer=DrivenRandom(4, 4),
@@ -1693,7 +1728,7 @@ def test_penalty_run_mirrors_raw_values_not_penalized_channels() -> None:
         ),
     )
     with closing(_runtime_configured(root, problem, SerialEvaluator(), seed=19)) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
         observation = run.optimization.observation
         engine = component._working_engine
         assert engine is not None

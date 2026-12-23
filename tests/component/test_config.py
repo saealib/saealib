@@ -11,6 +11,7 @@ from typing import Any, ClassVar, cast
 
 import numpy as np
 import pytest
+from _support.component_fixtures import SlotComponent as WithoutInit
 
 from saealib.component import (
     Component,
@@ -112,10 +113,6 @@ class Detailed(Component):
         self.choice = choice
         self.kind = kind
         self.ratio = ratio
-
-
-class WithoutInit(Component):
-    pass
 
 
 class KeywordOnlyCls(Component):

@@ -8,12 +8,17 @@ from typing import Any, ClassVar
 
 import pytest
 from _evaluator_limits import _runtime_configured
-from test_branch_solve import Caller, _inner_problem
-from test_branch_solve import _problem as _branch_problem
-from test_branch_solve import _run as _branch_run
-from test_driver import ScriptedEvaluator, Strategy, _problem
-from test_islands_runtime import _island
-from test_islands_runtime import _problem as _island_problem
+from _support.branch_templates import Caller
+from _support.branch_templates import run_branch_template as _branch_run
+from _support.composite_optimizers import island_optimizer
+from _support.problems import branch_sphere_problem as _branch_problem
+from _support.problems import islands_sphere_problem as _island_problem
+from _support.problems import (
+    shifted_maximise_sphere_problem,
+    sphere_problem_bounded_by_five,
+)
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
     Optimizer,
@@ -29,7 +34,7 @@ from saealib.execution.driving import StepStatus
 from saealib.execution.islands import Islands
 
 
-class _Reporting(Strategy):
+class _Reporting(ScriptedStrategy):
     seen_problem: ClassVar[list[Any]] = []
     seen_comparator: ClassVar[list[Any]] = []
     seen_strategy: ClassVar[list[Any]] = []
@@ -54,9 +59,9 @@ class _Reporting(Strategy):
 
 
 def test_root_observation_tree_matches_the_run_tree_and_is_read_only() -> None:
-    problem = _problem()
+    problem = sphere_problem_bounded_by_five()
     root = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(1),
         problem=problem,
@@ -76,10 +81,10 @@ def test_root_observation_tree_matches_the_run_tree_and_is_read_only() -> None:
 def test_observation_tree_is_immutable_and_leaves_the_run_unchanged() -> None:
     def make_root() -> Optimizer:
         return Optimizer(
-            strategy=Strategy(n=2),
+            strategy=ScriptedStrategy(n=2),
             initializer=RandomInitializer(2, 2),
             termination=max_gen(2),
-            problem=_problem(),
+            problem=sphere_problem_bounded_by_five(),
         )
 
     def finish(mutate: bool) -> tuple[Any, ...]:
@@ -126,10 +131,10 @@ def test_observation_tree_is_immutable_and_leaves_the_run_unchanged() -> None:
 
 def test_observation_tree_copies_like_a_plain_object() -> None:
     root = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(1),
-        problem=_problem(),
+        problem=sphere_problem_bounded_by_five(),
     )
     with closing(root.create_runtime(seed=1)) as runtime:
         tree = runtime.run().tree
@@ -147,8 +152,10 @@ def test_observation_tree_copies_like_a_plain_object() -> None:
 def test_island_observation_reports_its_subtree_problem_and_comparator() -> None:
     base = _island_problem()
     explicit = SingleObjectiveComparator(direction=-1.0)
-    island = _island(base.derive(), [[0.0, 0.0]], generations=1, comparator=explicit)
-    other = _island(base.derive(), [[1.0, 1.0]], generations=1)
+    island = island_optimizer(
+        base.derive(), [[0.0, 0.0]], generations=1, comparator=explicit
+    )
+    other = island_optimizer(base.derive(), [[1.0, 1.0]], generations=1)
     root = Islands([island, other], migration_interval=0)
     runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
     try:
@@ -192,7 +199,7 @@ def test_branch_observation_reports_its_subtree_problem_and_comparator() -> None
             child = strategy.branch(
                 getattr(strategy, "inner"),
                 key="tree",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
             for _ in range(8):
@@ -248,7 +255,7 @@ def test_solve_observation_reports_its_subtree_problem_and_comparator() -> None:
             seen["result"] = strategy.solve(
                 getattr(strategy, "inner"),
                 key="tree",
-                problem=_inner_problem(),
+                problem=shifted_maximise_sphere_problem(),
                 evaluator=SerialEvaluator(),
             )
 

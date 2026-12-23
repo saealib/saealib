@@ -7,7 +7,8 @@ from typing import Any
 
 import numpy as np
 import pytest
-from test_driver import ScriptedEvaluator, Strategy
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import RandomInitializer, SetParameter, max_fe, max_gen
 from saealib.comparators import (
@@ -38,7 +39,7 @@ def _problem() -> Problem:
 
 def _runtime(problem: Problem, comparator: Any = None) -> _Runtime:
     root = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(1),
         comparator=comparator,

@@ -49,10 +49,15 @@ _nested = threading.local()
 _depths = threading.local()
 
 
+def opted_out() -> bool:
+    """Return whether SAEALIB_RANDOMNESS_GUARD disables the guard."""
+    return os.environ.get(_OPT_OUT, "1").lower() in {"0", "false", "no"}
+
+
 def install() -> None:
     """Patch the random modules so later library imports are recorded."""
     global _installed
-    if _installed or os.environ.get(_OPT_OUT, "1").lower() in {"0", "false", "no"}:
+    if _installed or opted_out():
         return
     _installed = True
 
@@ -94,6 +99,22 @@ def _numpy_function_names(module) -> set[str]:
     return names
 
 
+def export_payload() -> dict[str, Any]:
+    """Return this process's guard state and records in a serialisable form."""
+    return {
+        "records": [
+            [path, qualname, rule, count]
+            for (path, qualname, rule), count in sorted(_records.items())
+        ],
+    }
+
+
+def merge_payload(payload: dict[str, Any]) -> None:
+    """Merge the records carried in another process's payload."""
+    for path, qualname, rule, count in payload["records"]:
+        _records[(path, qualname, rule)] += count
+
+
 def recorded() -> dict[tuple[str, str, str], int]:
     """Return the recorded creation counts keyed by path, name, and rule."""
     return dict(sorted(_records.items()))
@@ -101,8 +122,6 @@ def recorded() -> dict[tuple[str, str, str], int]:
 
 def unexpected() -> list[str]:
     """Return recorded sites that the shared source allowlist does not cover."""
-    if not _installed:
-        return []
     allowed = _allowlist()
     problems = []
     for (path, qualname, rule), count in sorted(_records.items()):
@@ -118,8 +137,6 @@ def unexpected() -> list[str]:
 
 def unhit_runtime_sites() -> list[str]:
     """Return runtime-only allowlist entries that no call exercised."""
-    if not _installed:
-        return []
     return [
         f"{path}::{qualname} {rule}"
         for (path, qualname, rule), entry in sorted(_allowlist().items())
@@ -128,9 +145,12 @@ def unhit_runtime_sites() -> list[str]:
 
 
 def _allowlist():
-    import test_no_hidden_randomness as scan
+    tests = str(Path(__file__).parent)
+    if tests not in sys.path:
+        sys.path.insert(0, tests)
+    from _support.randomness_allowlist import PENDING, PERMANENT
 
-    return {**scan._PERMANENT, **scan._PENDING}
+    return {**PERMANENT, **PENDING}
 
 
 def _numpy_global_rule(args, kwargs) -> str:

@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
-from test_driver import Strategy
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import RandomInitializer, SerialEvaluator, max_gen
 from saealib.component.position import Position
@@ -48,13 +48,13 @@ def test_a_root_finish_marks_unfinished_islands_enclosing_finished(
     base = _problem(hard_max_fe=8 if reason == "hard_max_fe" else None)
     islands = [
         Optimizer(
-            strategy=Strategy(n=1),
+            strategy=ScriptedStrategy(n=1),
             initializer=RandomInitializer(2, 2),
             termination=max_gen(5 if reason == "hard_max_fe" else 100),
             problem=base.derive(),
         ),
         Optimizer(
-            strategy=Strategy(n=1),
+            strategy=ScriptedStrategy(n=1),
             initializer=RandomInitializer(2, 2),
             termination=max_gen(100),
             problem=base.derive(),
@@ -78,7 +78,7 @@ def test_a_root_finish_marks_unfinished_islands_enclosing_finished(
 def test_a_nested_islands_finish_reaches_every_descendant() -> None:
     base = _problem()
     leaf = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(5),
         problem=base.derive(),
@@ -100,13 +100,13 @@ def test_an_enclosing_budget_finish_keeps_a_finished_island_reason() -> None:
     base = _problem(hard_max_fe=8)
     islands = [
         Optimizer(
-            strategy=Strategy(n=1),
+            strategy=ScriptedStrategy(n=1),
             initializer=RandomInitializer(2, 2),
             termination=max_gen(1),
             problem=base.derive(),
         ),
         Optimizer(
-            strategy=Strategy(n=1),
+            strategy=ScriptedStrategy(n=1),
             initializer=RandomInitializer(2, 2),
             termination=max_gen(100),
             problem=base.derive(),
@@ -188,7 +188,7 @@ class _Holder(Optimizer):
 def test_a_held_child_of_a_root_finish_gets_enclosing_finished(reason: str) -> None:
     base = _problem(hard_max_fe=1 if reason == "hard_max_fe" else None)
     child = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(5),
         problem=base.derive(),
@@ -197,7 +197,7 @@ def test_a_held_child_of_a_root_finish_gets_enclosing_finished(reason: str) -> N
         root = _Holder(child)
         root.termination = lambda observation: observation.step >= 0
     elif reason == "hard_max_fe":
-        root = _Holder(child, Strategy(n=1), RandomInitializer(1, 1))
+        root = _Holder(child, ScriptedStrategy(n=1), RandomInitializer(1, 1))
     else:
         root = _Holder(child)
     runtime = _runtime_configured(root, base, SerialEvaluator(), seed=2)
@@ -261,13 +261,13 @@ class _CollectionHolder(Optimizer):
 def test_children_in_lists_and_dicts_finish_and_keep_their_last_observation() -> None:
     base = _problem()
     first = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(5),
         problem=base.derive(),
     )
     second = Optimizer(
-        strategy=Strategy(n=1),
+        strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(5),
         problem=base.derive(),

@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.state_checks import observation_state
 from _support.warnings import allows_skipped_evaluation
 
 from saealib import (
@@ -66,42 +67,6 @@ def _archive(problem: Problem, rows: dict[str, np.ndarray]) -> Archive:
     archive = Archive(attrs, 1)
     archive.extend(rows)
     return archive
-
-
-def _observation(
-    problem: Problem,
-    population: Any,
-    *,
-    archive: Any = None,
-    pareto_archive: Any = None,
-    gen: int = 3,
-    fe: int = 7,
-    remaining_fe: int | None = None,
-    decision_count: int = 1,
-    entropy: Any = 0,
-    seed: Any = 0,
-    derivation_version: int = 1,
-    explicit_seeds: Any = (),
-):
-    return OptimizationState(
-        step=1,
-        gen=gen,
-        fe=fe,
-        remaining_fe=remaining_fe,
-        decision_count=decision_count,
-        population=population,
-        archive=population if archive is None else archive,
-        pareto_archive=(population if pareto_archive is None else pareto_archive),
-        problem=problem,
-        direction=problem.direction,
-        n_obj=problem.n_obj,
-        entropy=entropy,
-        seed=seed,
-        derivation_version=derivation_version,
-        explicit_seeds=explicit_seeds,
-        data={},
-        position=Position.root(),
-    )
 
 
 def _state(problem: Problem, collection, *, fe: int = 7, gen: int = 3):
@@ -200,7 +165,7 @@ _CASES = [
 
 def test_observation_collection_schema_is_a_read_only_copy() -> None:
     problem, collection, _, _ = _single_objective_equality_tolerance()
-    observation = _observation(problem, collection)
+    observation = observation_state(problem, collection)
 
     schema = observation.archive.schema
 
@@ -217,7 +182,7 @@ def test_observation_collection_schema_is_a_read_only_copy() -> None:
 @pytest.mark.parametrize("case", _CASES)
 def test_result_from_observation_matches_expected_values(case) -> None:
     problem, collection, expected, expected_x = case()
-    observation = _observation(problem, collection)
+    observation = observation_state(problem, collection)
     reference_state = _state(problem, collection)
     reference = Result(
         x=None,
@@ -302,7 +267,7 @@ def test_result_from_observation_rejects_an_empty_archive() -> None:
         PopulationAttribute("f", np.float64, (1,), np.nan),
         PopulationAttribute("cv", np.float64, (), 0.0),
     ]
-    observation = _observation(problem, Archive(attrs, 1))
+    observation = observation_state(problem, Archive(attrs, 1))
 
     expected_message = (
         "Cannot build a result from a state whose archive is empty. "
@@ -387,7 +352,7 @@ def test_runtime_result_keeps_partial_success_after_a_skipped_failure(
 
 def test_result_from_observation_carries_the_given_history() -> None:
     problem, collection, _, _ = _single_objective()
-    observation = _observation(problem, collection)
+    observation = observation_state(problem, collection)
     history = History(["evaluation"])
 
     assert _result_from_observation(observation, history).history is history
@@ -396,7 +361,7 @@ def test_result_from_observation_carries_the_given_history() -> None:
 
 def test_result_from_observation_reads_without_writing_the_observation() -> None:
     problem, collection, _, _ = _single_objective()
-    observation = _observation(problem, collection)
+    observation = observation_state(problem, collection)
     f_before = collection.get_array("f").copy()
     versions_before = (
         collection.structure_version,
@@ -420,7 +385,7 @@ def test_result_from_observation_reads_without_writing_the_observation() -> None
 
 def test_result_exposes_the_observation_random_stream_record() -> None:
     problem, collection, _, _ = _single_objective()
-    observation = _observation(
+    observation = observation_state(
         problem,
         collection,
         entropy=(1, 2),
@@ -446,7 +411,7 @@ def test_result_exposes_the_observation_random_stream_record() -> None:
 
 def test_observation_and_result_keep_the_random_stream_record_read_only() -> None:
     problem, collection, _, _ = _single_objective()
-    observation = _observation(
+    observation = observation_state(
         problem,
         collection,
         entropy=11,

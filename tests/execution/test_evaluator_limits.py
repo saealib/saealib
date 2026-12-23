@@ -12,19 +12,17 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.branch_templates import Caller, branch_template
+from _support.branch_templates import run_branch_template as _branch_run
+from _support.driven_runtimes import scripted_optimizer_root
+from _support.evaluation_plans import two_request_plan
 from _support.narrowing import root_strategy
+from _support.problems import branch_sphere_problem as _branch_problem
+from _support.problems import sphere_problem_bounded_by_five
+from _support.recording_strategies import recording_ga
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_nodes import ScriptedStrategy
 from _support.warnings import allows_skipped_evaluation
-from test_branch_solve import Caller, _template
-from test_branch_solve import _problem as _branch_problem
-from test_branch_solve import _run as _branch_run
-from test_driver import (
-    ScriptedEvaluator,
-    Strategy,
-    _optimizer,
-    _problem,
-    _two_requests,
-)
-from test_steady_state_runtime import _recording_ga, _sphere_problem
 
 from saealib import (
     GA,
@@ -153,10 +151,10 @@ def test_evaluator_limits_are_read_once_and_invalid_values_are_refused() -> None
             self.reads += 1
             return self.current_limits
 
-    problem = _problem()
+    problem = sphere_problem_bounded_by_five()
     evaluator = CountingLimits()
     runtime = _Runtime(
-        _optimizer(Strategy(n=2), max_fe(2)),
+        scripted_optimizer_root(ScriptedStrategy(n=2), max_fe(2)),
         problem,
         evaluator,
         seed=3,
@@ -180,7 +178,7 @@ def test_evaluator_limits_are_read_once_and_invalid_values_are_refused() -> None
 
     user = UserLimits()
     runtime = _Runtime(
-        _optimizer(Strategy(n=2), max_fe(2)),
+        scripted_optimizer_root(ScriptedStrategy(n=2), max_fe(2)),
         problem,
         user,
         seed=3,
@@ -200,7 +198,7 @@ def test_evaluator_limits_are_read_once_and_invalid_values_are_refused() -> None
 
     with pytest.raises(ValidationError, match="EvaluationLimits"):
         _Runtime(
-            _optimizer(Strategy(n=2), max_fe(2)),
+            scripted_optimizer_root(ScriptedStrategy(n=2), max_fe(2)),
             problem,
             NotLimits(),
             seed=3,
@@ -214,7 +212,7 @@ def test_evaluator_limits_are_read_once_and_invalid_values_are_refused() -> None
 
     with pytest.raises(ValidationError, match="cancellation or detach"):
         _Runtime(
-            _optimizer(Strategy(n=2), max_fe(2)),
+            scripted_optimizer_root(ScriptedStrategy(n=2), max_fe(2)),
             problem,
             Timed(),
             seed=3,
@@ -340,7 +338,9 @@ def test_timeout_starts_when_work_starts_and_waiting_work_never_times_out(
         timeout=0.05,
         on_failure="skip",
     )
-    root = _optimizer(Strategy(n=4, plan_factory=_one_row_requests), max_gen(1))
+    root = scripted_optimizer_root(
+        ScriptedStrategy(n=4, plan_factory=_one_row_requests), max_gen(1)
+    )
     runtime = _Runtime(root, problem, evaluator, seed=5)
     try:
         runtime.step()
@@ -366,7 +366,7 @@ def test_timeout_starts_when_work_starts_and_waiting_work_never_times_out(
         evaluator.close()
 
 
-def _one_row_requests(strategy: Strategy, offspring: Any) -> Any:
+def _one_row_requests(strategy: ScriptedStrategy, offspring: Any) -> Any:
     from saealib.execution._ledger import (
         EvaluationPlan,
         PlannedEvaluation,
@@ -419,7 +419,9 @@ def test_one_hung_slot_still_computes_waiting_work(
         timeout=0.05,
         on_failure="skip",
     )
-    root = _optimizer(Strategy(n=8, plan_factory=_one_row_requests), max_gen(1))
+    root = scripted_optimizer_root(
+        ScriptedStrategy(n=8, plan_factory=_one_row_requests), max_gen(1)
+    )
     runtime = _Runtime(root, problem, evaluator, seed=7)
     try:
         runtime.step()
@@ -476,7 +478,9 @@ def test_all_hung_slots_stop_the_run_also_when_skipping(
         timeout=0.05,
         on_failure="skip",
     )
-    root = _optimizer(Strategy(n=8, plan_factory=_one_row_requests), max_gen(1))
+    root = scripted_optimizer_root(
+        ScriptedStrategy(n=8, plan_factory=_one_row_requests), max_gen(1)
+    )
     runtime = _Runtime(root, problem, evaluator, seed=9)
     try:
         runtime.step()
@@ -608,7 +612,7 @@ def test_final_failure_raises_the_original_object_or_evaluation_error() -> None:
         AsyncEvaluator(SerialEvaluator(), max_workers=2),
     ):
         runtime = _Runtime(
-            _optimizer(Strategy(n=2), max_fe(2)),
+            scripted_optimizer_root(ScriptedStrategy(n=2), max_fe(2)),
             problem,
             evaluator,
             seed=13,
@@ -625,8 +629,8 @@ def test_final_failure_raises_the_original_object_or_evaluation_error() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("fail", 0)]
     runtime = _Runtime(
-        _optimizer(Strategy(n=2), max_fe(2)),
-        _problem(),
+        scripted_optimizer_root(ScriptedStrategy(n=2), max_fe(2)),
+        sphere_problem_bounded_by_five(),
         evaluator,
         seed=13,
     )
@@ -662,7 +666,7 @@ def test_timeout_is_retried_then_raises_timeout_error(
         retry_limit=1,
     )
     runtime = _Runtime(
-        _optimizer(Strategy(n=1), max_fe(1)),
+        scripted_optimizer_root(ScriptedStrategy(n=1), max_fe(1)),
         _row_problem(objective),
         evaluator,
         seed=3,
@@ -691,7 +695,7 @@ def test_transient_failure_retries_the_batch_and_partial_failure_retries_the_res
 
     problem = _row_problem(objective)
     runtime = _Runtime(
-        _optimizer(Strategy(n=3), max_fe(3)),
+        scripted_optimizer_root(ScriptedStrategy(n=3), max_fe(3)),
         problem,
         SerialEvaluator(retry_limit=1),
         seed=17,
@@ -706,8 +710,8 @@ def test_transient_failure_retries_the_batch_and_partial_failure_retries_the_res
     evaluator = _LimitedScripted(EvaluationLimits(retry_limit=1))
     evaluator.script[1] = [("partial", 1), ("fail", 0), ("complete", 0)]
     runtime = _Runtime(
-        _optimizer(Strategy(n=2), max_fe(2)),
-        _problem(),
+        scripted_optimizer_root(ScriptedStrategy(n=2), max_fe(2)),
+        sphere_problem_bounded_by_five(),
         evaluator,
         seed=19,
     )
@@ -774,8 +778,10 @@ def test_failed_step_retry_reuses_rows_and_restarts_the_retry_count() -> None:
         return EvaluationErrorInfo("Boom", message)
 
     evaluator = PartialRetry()
-    root = _optimizer(Strategy(n=2, plan_factory=_two_requests), max_fe(2))
-    runtime = _Runtime(root, _problem(), evaluator, seed=23)
+    root = scripted_optimizer_root(
+        ScriptedStrategy(n=2, plan_factory=two_request_plan), max_fe(2)
+    )
+    runtime = _Runtime(root, sphere_problem_bounded_by_five(), evaluator, seed=23)
     try:
         with pytest.raises(EvaluationError, match="again"):
             runtime.step()
@@ -797,8 +803,10 @@ def test_failed_step_retry_reuses_rows_and_restarts_the_retry_count() -> None:
 def test_failed_step_retry_reuses_completed_request_and_recharges_failed() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.script[2] = [("fail", 0)]
-    root = _optimizer(Strategy(n=4, plan_factory=_two_requests), max_fe(4))
-    runtime = _Runtime(root, _problem(), evaluator, seed=29)
+    root = scripted_optimizer_root(
+        ScriptedStrategy(n=4, plan_factory=two_request_plan), max_fe(4)
+    )
+    runtime = _Runtime(root, sphere_problem_bounded_by_five(), evaluator, seed=29)
     try:
         with pytest.raises(EvaluationError, match="Boom"):
             runtime.step()
@@ -820,8 +828,10 @@ def test_failed_step_retry_reuses_completed_request_and_recharges_failed() -> No
 def test_skip_charges_failed_rows_warns_once_and_skips_the_archive() -> None:
     evaluator = _LimitedScripted(EvaluationLimits(on_failure="skip"))
     evaluator.default_script = [("fail", 0)]
-    root = _optimizer(Strategy(n=4, plan_factory=_two_requests), max_gen(1))
-    runtime = _Runtime(root, _problem(), evaluator, seed=31)
+    root = scripted_optimizer_root(
+        ScriptedStrategy(n=4, plan_factory=two_request_plan), max_gen(1)
+    )
+    runtime = _Runtime(root, sphere_problem_bounded_by_five(), evaluator, seed=31)
     try:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
@@ -846,7 +856,7 @@ def test_branch_and_commit_evaluations_follow_their_evaluators_limits() -> None:
         return np.array([-float(np.sum((np.asarray(x, dtype=float) - 0.25) ** 2))])
 
     given = _branch_problem(2, direction=1.0, func=branch_score)
-    inner = _template(generations=2, n=2)
+    inner = branch_template(generations=2, n=2)
     results: list[Any] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -883,7 +893,7 @@ def test_branch_and_commit_evaluations_follow_their_evaluators_limits() -> None:
         return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
 
     receive_problem = _branch_problem(2, func=receive_score)
-    inner_rows = _template(generations=2, n=2)
+    inner_rows = branch_template(generations=2, n=2)
     observations: list[Any] = []
 
     def receive_action(strategy: Caller, progress: Any) -> None:
@@ -925,7 +935,7 @@ def test_branch_and_commit_evaluations_follow_their_evaluators_limits() -> None:
 
     commit_evaluator = SerialEvaluator(retry_limit=1)
     commit_runtime = _Runtime(
-        _optimizer(Strategy(n=2), max_fe(5)),
+        scripted_optimizer_root(ScriptedStrategy(n=2), max_fe(5)),
         _row_problem(commit_score),
         commit_evaluator,
         seed=37,
@@ -950,9 +960,9 @@ def test_branch_and_commit_evaluations_follow_their_evaluators_limits() -> None:
 
 
 def test_single_pending_algorithm_replacement_is_refused_at_the_commit_point() -> None:
-    problem = _sphere_problem()
-    first = _recording_ga(problem)
-    replacement = _recording_ga(problem)
+    problem = sphere_problem_bounded_by_five()
+    first = recording_ga(problem)
+    replacement = recording_ga(problem)
     replacement._allows_concurrent_asks = False
     root = Optimizer(
         strategy=SteadyStateStrategy(algorithm=first),
@@ -982,7 +992,7 @@ def test_single_pending_algorithm_replacement_is_refused_at_the_commit_point() -
         runtime.close()
 
     second_root = Optimizer(
-        strategy=SteadyStateStrategy(algorithm=_recording_ga(problem)),
+        strategy=SteadyStateStrategy(algorithm=recording_ga(problem)),
         initializer=RandomInitializer(8, 5),
         termination=max_gen(3),
     )
@@ -1009,13 +1019,9 @@ def test_single_pending_algorithm_replacement_is_refused_at_the_commit_point() -
 
 
 def test_islands_refuse_an_algorithm_that_takes_no_rows_under_migration() -> None:
-    from test_islands_runtime import (
-        _CannotTakeRows,
-        _island,
-    )
-    from test_islands_runtime import (
-        _problem as _island_problem,
-    )
+    from _support.component_fixtures import NoInjectedRowsAlgorithm
+    from _support.composite_optimizers import island_optimizer
+    from _support.problems import islands_sphere_problem as _island_problem
 
     base = _island_problem()
 
@@ -1026,7 +1032,7 @@ def test_islands_refuse_an_algorithm_that_takes_no_rows_under_migration() -> Non
             parent_selection=_ga_operators()[2],
             survivor_selection=_ga_operators()[3],
         )
-        return _island(
+        return island_optimizer(
             problem,
             rows,
             generations=2,
@@ -1050,7 +1056,7 @@ def test_islands_refuse_an_algorithm_that_takes_no_rows_under_migration() -> Non
     )
     try:
         position = runtime.tree.position_of(first.strategy.algorithm)
-        runtime.request(ReplaceComponent(position, _CannotTakeRows()))
+        runtime.request(ReplaceComponent(position, NoInjectedRowsAlgorithm()))
         with pytest.raises(
             ReplacementRejectedError,
             match=r"population\.accepts_injected_rows=False",
@@ -1213,8 +1219,12 @@ def test_a_failed_evaluation_does_not_hang_batch_or_refilling_runs(
 
 
 def test_a_child_receive_row_failure_retries_on_the_next_step() -> None:
-    from test_receive_rows import _child_strategy, _open, _Relay
-    from test_receive_rows import _problem as _receive_problem
+    from _support.composite_optimizers import (
+        RelayOptimizer,
+        child_optimizer_and_strategy,
+    )
+    from _support.driven_runtimes import open_relay_runtime
+    from _support.problems import callable_sphere_problem as _receive_problem
 
     from saealib.evaluators import (
         ORIGIN_KIND_APPENDED_ROWS,
@@ -1252,7 +1262,7 @@ def test_a_child_receive_row_failure_retries_on_the_next_step() -> None:
                 ]
             return super().collect(handle, wait=wait)
 
-    child, _strategy = _child_strategy(_receive_problem(2))
+    child, _strategy = child_optimizer_and_strategy(_receive_problem(2))
     received = [[1.0, 2.0], [3.0, 4.0]]
 
     def action(target: Any, step: int) -> None:
@@ -1260,8 +1270,8 @@ def test_a_child_receive_row_failure_retries_on_the_next_step() -> None:
             target.receive(received)
 
     evaluator = AppendedFailOnce()
-    root = _Relay(child, action=action)
-    with _open(root, _receive_problem(1), evaluator) as runtime:
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, _receive_problem(1), evaluator) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.raises(EvaluationError, match="appended failed"):
@@ -1295,7 +1305,7 @@ def test_a_branch_receive_row_failure_retries_on_the_next_step(own: bool) -> Non
         return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
 
     given = _branch_problem(2, func=objective)
-    inner = _template(generations=2, n=2)
+    inner = branch_template(generations=2, n=2)
     observations: list[Any] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -1368,7 +1378,7 @@ def test_a_base_exception_from_an_objective_retries(
             SerialEvaluator(), max_workers=2, on_failure=on_failure
         )
     runtime = _Runtime(
-        _optimizer(Strategy(n=2), max_fe(2)),
+        scripted_optimizer_root(ScriptedStrategy(n=2), max_fe(2)),
         _row_problem(objective),
         evaluator,
         seed=1,
@@ -1463,7 +1473,7 @@ def test_a_budget_refusal_of_a_retry_raises_the_budget_failure() -> None:
         return float(np.sum(np.asarray(x, dtype=float) ** 2))
 
     runtime = _Runtime(
-        _optimizer(Strategy(n=2), max_fe(10)),
+        scripted_optimizer_root(ScriptedStrategy(n=2), max_fe(10)),
         Problem(
             func=objective,
             dim=2,
@@ -1540,7 +1550,7 @@ def test_serial_raise_without_retries_stops_at_first_failing_row() -> None:
 
     evaluator = _RecordingSerial()
     runtime = _Runtime(
-        _optimizer(Strategy(n=4), max_fe(4)),
+        scripted_optimizer_root(ScriptedStrategy(n=4), max_fe(4)),
         _row_problem(objective),
         evaluator,
         seed=3,
@@ -1568,7 +1578,7 @@ def test_serial_skip_keeps_computed_ids_and_evaluates_later_rows() -> None:
 
     evaluator = _RecordingSerial(on_failure="skip")
     runtime = _Runtime(
-        _optimizer(Strategy(n=4), max_fe(4)),
+        scripted_optimizer_root(ScriptedStrategy(n=4), max_fe(4)),
         _row_problem(objective),
         evaluator,
         seed=5,
@@ -1625,7 +1635,7 @@ def test_serial_retry_recomputes_only_the_failed_row() -> None:
 
     evaluator = _RecordingSerial(retry_limit=1)
     runtime = _Runtime(
-        _optimizer(Strategy(n=4), max_fe(4)),
+        scripted_optimizer_root(ScriptedStrategy(n=4), max_fe(4)),
         _row_problem(objective),
         evaluator,
         seed=7,
@@ -1685,7 +1695,10 @@ def test_vector_batch_row_failure_keeps_successes_and_retries_only_failed_row() 
     )
     evaluator = SerialEvaluator(on_failure="skip", retry_limit=1)
     runtime = _Runtime(
-        _optimizer(Strategy(n=5), max_fe(15)), problem, evaluator, seed=0
+        scripted_optimizer_root(ScriptedStrategy(n=5), max_fe(15)),
+        problem,
+        evaluator,
+        seed=0,
     )
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
@@ -1718,7 +1731,10 @@ def test_vector_batch_function_failure_fails_the_whole_submission() -> None:
         [1.0, 1.0],
     )
     runtime = _Runtime(
-        _optimizer(Strategy(n=3), max_fe(3)), problem, SerialEvaluator(), seed=1
+        scripted_optimizer_root(ScriptedStrategy(n=3), max_fe(3)),
+        problem,
+        SerialEvaluator(),
+        seed=1,
     )
     try:
         with pytest.raises(RuntimeError, match="batch failed"):
@@ -1747,7 +1763,7 @@ def test_async_serial_skip_runs_later_rows_of_a_multi_row_request() -> None:
         on_failure="skip",
     )
     runtime = _Runtime(
-        _optimizer(Strategy(n=4), max_fe(4)),
+        scripted_optimizer_root(ScriptedStrategy(n=4), max_fe(4)),
         _row_problem(objective),
         evaluator,
         seed=11,
@@ -1781,7 +1797,7 @@ def test_async_serial_retry_last_attempt_stops_at_first_failing_row() -> None:
         retry_limit=1,
     )
     runtime = _Runtime(
-        _optimizer(Strategy(n=3), max_fe(3)),
+        scripted_optimizer_root(ScriptedStrategy(n=3), max_fe(3)),
         _row_problem(objective),
         evaluator,
         seed=13,
@@ -1855,7 +1871,7 @@ def test_nan_row_follows_skip_for_every_evaluator_and_names_its_channel(
     problem, calls = _channel_problem(channel)
     evaluator = _nan_evaluator(kind, mode="skip")
     runtime = _Runtime(
-        _optimizer(Strategy(n=3), max_fe(3)),
+        scripted_optimizer_root(ScriptedStrategy(n=3), max_fe(3)),
         problem,
         evaluator,
         seed=17,
@@ -1929,7 +1945,7 @@ def test_nan_row_follows_retry_and_only_the_failed_row_is_recomputed(
 
     evaluator = _nan_evaluator(kind, mode="raise", retry_limit=1)
     runtime = _Runtime(
-        _optimizer(Strategy(n=3), max_fe(3)),
+        scripted_optimizer_root(ScriptedStrategy(n=3), max_fe(3)),
         _row_problem(objective),
         evaluator,
         seed=19,
@@ -1985,7 +2001,7 @@ def test_infinite_objective_and_constraint_rows_stay_valid(
     )
     evaluator = _nan_evaluator(kind, mode="raise")
     runtime = _Runtime(
-        _optimizer(Strategy(n=3), max_fe(3)),
+        scripted_optimizer_root(ScriptedStrategy(n=3), max_fe(3)),
         problem,
         evaluator,
         seed=23,
@@ -2024,7 +2040,7 @@ def test_runtime_split_requests_preserve_the_submission_failure_policy() -> None
 
     evaluator = _SplitRecordingSerial()
     runtime = _Runtime(
-        _optimizer(Strategy(n=4), max_fe(4)),
+        scripted_optimizer_root(ScriptedStrategy(n=4), max_fe(4)),
         _row_problem(objective),
         evaluator,
         seed=29,

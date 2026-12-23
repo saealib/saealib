@@ -534,3 +534,23 @@ def test_islands_with_different_aggregators_merge_with_default_sum() -> None:
         np.testing.assert_allclose(
             archive.get_array("cv")[: len(g)], expected[: len(g)]
         )
+
+
+def test_replacement_parts_must_carry_their_role() -> None:
+    from saealib import BoundReflect, BoundReinit
+
+    problem = _problem()
+    root = Optimizer(
+        problem,
+        strategy=DirectStrategy(),
+        initializer=LHSInitializer(4, 4),
+        termination=max_gen(2),
+    )
+    with root.create_runtime(seed=1, on_rejection="stop") as runtime:
+        runtime.step()
+        runtime.request(ReplaceComponent("comparator.constraint_rule", BoundReinit()))
+        with pytest.raises(ReplacementRejectedError, match="constraint_rule"):
+            runtime.step()
+        runtime.request(ReplaceComponent("violation_aggregator", BoundReflect()))
+        with pytest.raises(ReplacementRejectedError, match="violation_aggregator"):
+            runtime.step()

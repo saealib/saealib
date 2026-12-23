@@ -362,7 +362,7 @@ class Comparator(Component, ABC):
             if name.startswith("__") or name in excluded:
                 continue
             attributes.append((name, _value_key(value)))
-        return (type(self).__name__, tuple(attributes))
+        return (type(self), tuple(attributes))
 
     def _cache_identity(self) -> tuple:
         """Return the key identifying cached rankings of this comparator."""
@@ -797,7 +797,7 @@ class SingleObjectiveComparator(Comparator):
         else:
             direction_key = float(direction[0])
         return (
-            type(self).__name__,
+            type(self),
             direction_key,
             float(self.eps_obj),
             self.constraint_rule._criterion_key(),
@@ -995,7 +995,7 @@ class ParetoComparator(Comparator):
         ):
             return super()._criterion_key()
         return (
-            type(self).__name__,
+            type(self),
             _direction_key(self.direction),
             _weights_key(self.weights),
             float(self.eps_obj),
@@ -1221,7 +1221,7 @@ class SPEA2Comparator(Comparator):
         if type(self) is not SPEA2Comparator:
             return super()._criterion_key()
         return (
-            type(self).__name__,
+            type(self),
             _direction_key(self.direction),
             _weights_key(self.weights),
             float(self.eps_obj),

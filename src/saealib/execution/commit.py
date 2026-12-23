@@ -1419,27 +1419,15 @@ class _CommitPoint:
         return self._applied_owners[holder]
 
     def _check_pymoo_rule_changes(self) -> None:
-        """Refuse ranking changes while a pymoo or DEAP algorithm runs."""
+        """Refuse ranking changes owned by an external engine optimization."""
         from saealib.algorithms.deap_algorithm import DeapGenerateUpdateAlgorithm
         from saealib.algorithms.pymoo_algorithm import (
             PymooAlgorithm,
             _pymoo_rule_supported,
         )
         from saealib.comparators.rules import ConstraintRule
-        from saealib.component.position import Attribute
+        from saealib.component.base import Component
 
-        old_components = [*self.tables.tree.values(), *self.leaving]
-        new_components = list(self.applied_tree.values())
-        has_pymoo = any(
-            isinstance(component, PymooAlgorithm)
-            for component in (*old_components, *new_components)
-        )
-        has_deap = any(
-            isinstance(component, DeapGenerateUpdateAlgorithm)
-            for component in (*old_components, *new_components)
-        )
-        if not (has_pymoo or has_deap):
-            return
         parts = _optimization_parts(self.applied_tree)
 
         def owner_of(position: Position) -> Position | None:
@@ -1451,116 +1439,139 @@ class _CommitPoint:
             ]
             return max(owners, key=lambda root: len(root.parts)) if owners else None
 
-        def under_aggregator(position: Position) -> bool:
-            owner = owner_of(position)
-            if owner is None:
-                return False
+        def engine_of(owner: Position) -> str | None:
+            part = parts.get(owner)
+            if part is None:
+                return None
+            if any(
+                isinstance(part.tree[position], PymooAlgorithm)
+                for position in part.positions
+            ):
+                return "pymoo"
+            if any(
+                isinstance(part.tree[position], DeapGenerateUpdateAlgorithm)
+                for position in part.positions
+            ):
+                return "deap"
+            return None
+
+        def under(position: Position, owner: Position, name: str) -> bool:
             remainder = position.parts[len(owner.parts) :]
             return (
                 bool(remainder)
                 and type(remainder[0]) is Attribute
-                and (remainder[0].name == "violation_aggregator")
+                and remainder[0].name == name
             )
 
-        if has_pymoo or has_deap:
-            for component, records, effective in self.value_groups.values():
-                if not effective or not isinstance(component, ConstraintRule):
+        def under_rule(position: Position, owner: Position) -> bool:
+            remainder = position.parts[len(owner.parts) :]
+            return any(
+                type(segment) is Attribute and segment.name == "constraint_rule"
+                for segment in remainder
+            )
+
+        def same_change(old: Any, new: Any) -> bool:
+            if old is new:
+                return True
+            if type(old) is type(new) and isinstance(old, Component):
+                old_key = getattr(old, "_criterion_key", None)
+                new_key = getattr(new, "_criterion_key", None)
+                if callable(old_key) and callable(new_key):
+                    try:
+                        return old_key() == new_key()
+                    except Exception:
+                        return False
+            return _unchanged(new, old)
+
+        problems: list[tuple[Position, str, str, tuple[str, ...], Any]] = []
+        for component, _records, effective in self.value_groups.values():
+            for record in effective:
+                position = record.position
+                owner = owner_of(position)
+                if owner is None:
                     continue
-                record = effective[0]
-                engine = "PymooAlgorithm" if has_pymoo else "DEAP algorithm"
-                message = (
-                    f"cannot change {type(component).__name__}."
-                    f"{_record_name(record)} while a {engine} run is active"
-                )
-                error = _config_error(
-                    record.position,
-                    message,
-                    "pymoo_constraint_rule_locked",
-                    (
-                        "Leave the constraint rule and its parameters fixed for an "
-                        "external engine run.",
-                    ),
-                )
-                raise _RejectionError(
-                    record.position,
-                    error,
-                    diagnostic=error.diagnostics[0],
-                    source=record.source,
-                )
-        for component, records, effective in self.value_groups.values():
-            if not effective:
-                continue
-            position = records[0].position
-            if not under_aggregator(position):
-                continue
-            name = _record_name(effective[0])
-            message = (
-                f"a run using an external engine keeps its violation aggregation "
-                f"and cannot change {type(component).__name__}.{name} during a run"
-            )
-            error = _config_error(
-                position,
-                message,
-                "external_engine_ranking_fixed",
-                (
-                    "Leave the violation aggregator and its parameters fixed for a "
-                    "run with a PymooAlgorithm or DEAP algorithm.",
-                ),
-            )
-            raise _RejectionError(
-                position,
-                error,
-                diagnostic=error.diagnostics[0],
-                source=effective[0].source,
-            )
+                engine = engine_of(owner)
+                if engine is None:
+                    continue
+                prior = self.priors.get(record.key(), MISSING)
+                if _unchanged(record.value, prior):
+                    continue
+                if under(position, owner, "violation_aggregator"):
+                    problems.append(
+                        (
+                            position,
+                            "a run using an external engine keeps its violation "
+                            "aggregation and cannot change "
+                            f"{type(component).__name__}."
+                            f"{_record_name(record)} during a run",
+                            "external_engine_ranking_fixed",
+                            (
+                                "Leave the violation aggregator and its parameters "
+                                "fixed for a run with a PymooAlgorithm or DEAP "
+                                "algorithm.",
+                            ),
+                            record.source,
+                        )
+                    )
+                elif under_rule(position, owner) or isinstance(
+                    component, ConstraintRule
+                ):
+                    name = type(component).__name__
+                    problems.append(
+                        (
+                            position,
+                            f"cannot change {name}.{_record_name(record)} while "
+                            f"a {engine} run is active",
+                            "pymoo_constraint_rule_locked",
+                            (
+                                "Leave the constraint rule and its parameters fixed "
+                                "for an external engine run.",
+                            ),
+                            record.source,
+                        )
+                    )
         for record, old_value, new_value in self.events:
-            if under_aggregator(record.position):
-                message = (
-                    "a run using an external engine keeps its violation "
-                    f"aggregation and cannot change {record.position} during a run"
-                )
-                error = _config_error(
-                    record.position,
-                    message,
-                    "external_engine_ranking_fixed",
-                    (
-                        "Leave the violation aggregator fixed for a run with a "
-                        "PymooAlgorithm or DEAP algorithm.",
-                    ),
-                )
-                raise _RejectionError(
-                    record.position,
-                    error,
-                    diagnostic=error.diagnostics[0],
-                    source=record.source,
-                )
-            if isinstance(old_value, ConstraintRule) or isinstance(
-                new_value, ConstraintRule
-            ):
-                if not has_pymoo and not has_deap:
+            position = record.position
+            owner = owner_of(position)
+            if owner is None:
+                continue
+            engine = engine_of(owner)
+            if engine is None:
+                continue
+            if under(position, owner, "violation_aggregator"):
+                if same_change(old_value, new_value):
                     continue
-                message = (
-                    "cannot change the constraint rule while an external engine "
-                    "run is active"
+                problems.append(
+                    (
+                        position,
+                        "a run using an external engine keeps its violation "
+                        f"aggregation and cannot change {position} during a run",
+                        "external_engine_ranking_fixed",
+                        (
+                            "Leave the violation aggregator fixed for a run with a "
+                            "PymooAlgorithm or DEAP algorithm.",
+                        ),
+                        record.source,
+                    )
                 )
-                error = _config_error(
-                    record.position,
-                    message,
-                    "pymoo_constraint_rule_locked",
-                    ("Leave the constraint rule fixed for an external engine run.",),
-                )
-                raise _RejectionError(
-                    record.position,
-                    error,
-                    diagnostic=error.diagnostics[0],
-                    source=record.source,
-                )
-            old_rule = getattr(old_value, "constraint_rule", None)
-            new_rule = getattr(new_value, "constraint_rule", None)
+                continue
+            old_rule = (
+                old_value
+                if isinstance(old_value, ConstraintRule)
+                else getattr(old_value, "constraint_rule", None)
+            )
+            new_rule = (
+                new_value
+                if isinstance(new_value, ConstraintRule)
+                else getattr(new_value, "constraint_rule", None)
+            )
             if old_rule is None and new_rule is None:
+                if not under_rule(position, owner):
+                    continue
+            elif same_change(old_rule, new_rule):
                 continue
             if (
-                has_pymoo
+                engine == "pymoo"
                 and new_rule is not None
                 and not _pymoo_rule_supported(new_rule)
             ):
@@ -1568,25 +1579,30 @@ class _CommitPoint:
                     "PymooAlgorithm supports only FeasibilityFirst and Penalty "
                     f"constraint rules, not {type(new_rule).__name__}"
                 )
-            elif new_rule is not old_rule and (has_pymoo or has_deap):
+            else:
                 message = (
                     "cannot change the constraint rule while an external engine "
                     "run is active"
                 )
-            else:
-                continue
-            error = _config_error(
-                record.position,
-                message,
-                "pymoo_constraint_rule_locked",
-                ("Leave the constraint rule fixed for an external engine run.",),
+            problems.append(
+                (
+                    position,
+                    message,
+                    "pymoo_constraint_rule_locked",
+                    ("Leave the constraint rule fixed for an external engine run.",),
+                    record.source,
+                )
             )
-            raise _RejectionError(
-                record.position,
-                error,
-                diagnostic=error.diagnostics[0],
-                source=record.source,
-            )
+        if not problems:
+            return
+        position, message, code, resolutions, source = problems[0]
+        error = _config_error(position, message, code, resolutions)
+        raise _RejectionError(
+            position,
+            error,
+            diagnostic=error.diagnostics[0],
+            source=source,
+        )
 
     def _check_entering(self) -> None:
         """Check the commit point's restrictions and restore every entry."""
@@ -1646,10 +1662,18 @@ class _CommitPoint:
                     diagnostic=error.diagnostics[0],
                     source=self._source_for(error.diagnostics[0]),
                 )
-        # The check runs for every entering component and every component that
-        # contains it, each with the problem and size of its own optimization.
+        # The check runs for every entering or changed component and every
+        # component that contains it, each with the problem and size of its
+        # own optimization.
+        affected: set[Position] = set(self.entering)
+        for record, _before, _written in self.events:
+            if record.position in self.applied_tree:
+                affected.add(record.position)
+        for _component, _records, effective in self.value_groups.values():
+            if effective and effective[0].position in self.applied_tree:
+                affected.add(effective[0].position)
         by_part: dict[Position, set[Position]] = {}
-        for position in sorted(self.entering):
+        for position in sorted(affected):
             node: Position | None = position
             while node is not None:
                 owner = owners.get(node)
@@ -1669,12 +1693,22 @@ class _CommitPoint:
                     break
                 parts_prefix = parts_prefix[:-1]
         from saealib.execution.preparation._components import (
-            _required_component_diagnostics,
+            _component_checks,
+            _problem_component_checks,
+        )
+        from saealib.execution.preparation._representation import (
+            _check_representation,
         )
 
         for root_position in sorted(changed_parts):
             part = parts[root_position]
-            for diagnostic in _required_component_diagnostics(part):
+            problem = self.position_problems[root_position]
+            diagnostics = (
+                *_component_checks(part),
+                *_problem_component_checks(part, problem),
+                *_check_representation(part, problem),
+            )
+            for diagnostic in diagnostics:
                 if diagnostic.severity is not Severity.ERROR:
                     continue
                 error = ConfigurationError(
@@ -2558,13 +2592,11 @@ class _CommitPoint:
                 and path.parts[: len(position.parts)] == position.parts
             ):
                 return (diagnostic,)
-        return (
-            _diagnostic(
-                position,
-                f"{type(cause).__name__} refused the change",
-                _REFUSED,
-            ),
-        )
+        detail = str(cause)
+        message = f"{type(cause).__name__} refused the change"
+        if detail:
+            message += f": {detail}"
+        return (_diagnostic(position, message, _REFUSED),)
 
     # ------------------------------------------------------------- user calls
 

@@ -91,12 +91,6 @@ def _default_comparator(problem: object) -> object:
     )
 
 
-def _problem_comparator(problem: object) -> object | None:
-    """Return the comparator a problem adopts, which is none."""
-    del problem
-    return None
-
-
 def _clone_default(value: object) -> object:
     try:
         return deepcopy(value)
@@ -325,25 +319,6 @@ def _origin_record(
     return (name, origin.source, origin.reason, id(value))
 
 
-def _copy_written_rule_parameters(published: Any, placed: Any) -> None:
-    """Carry written rule parameters to a newly chosen comparator's rule."""
-    old_rule = getattr(published, "constraint_rule", None)
-    new_rule = getattr(placed, "constraint_rule", None)
-    if old_rule is None or new_rule is None:
-        return
-    written = getattr(old_rule, "_written_parameters", ())
-    if "eps_cv" not in written:
-        return
-    from saealib.component.parameters import settable_parameters
-
-    if "eps_cv" not in settable_parameters(type(new_rule)):
-        raise ConfigurationError(
-            f"{type(old_rule).__name__} wrote eps_cv on the comparator rule, "
-            f"but {type(new_rule).__name__} does not declare eps_cv"
-        )
-    new_rule.set_params(eps_cv=float(old_rule.eps_cv))
-
-
 def _ensure_comparator(component: Any, problem: Any) -> None:
     """Ensure an optimizer component carries a problem-ready Comparator."""
     from saealib.comparators.comparators import (
@@ -375,18 +350,18 @@ def _ensure_comparator(component: Any, problem: Any) -> None:
     if published is None and getattr(component, "strategy", None) is None:
         return
     if published is None or _is_framework_default_comparator(published):
-        explicit = _problem_comparator(problem)
-        selected = _default_comparator(problem) if explicit is None else explicit
+        selected = _default_comparator(problem)
         placed = _with_direction(selected)
         written = _written_comparator_parameters(published)
         if written:
             placed.set_params(**written)
-        _copy_written_rule_parameters(published, placed)
-        if explicit is None:
-            _mark_framework_default_comparator(placed)
+        if published is not None:
+            rule = getattr(published, "constraint_rule", None)
+            if rule is not None and hasattr(placed, "constraint_rule"):
+                object.__setattr__(placed, "constraint_rule", deepcopy(rule))
+        _mark_framework_default_comparator(placed)
         component.comparator = placed
-        if explicit is None:
-            _set_comparator_default_provenance(component, problem, selected)
+        _set_comparator_default_provenance(component, problem, selected)
     elif _binding_of(published) is None:
         component.comparator = _with_direction(published)
     if getattr(component, "comparator", None) is not None:
@@ -529,8 +504,6 @@ def _fill_optimization_defaults(
         nonlocal composition
         if composition is None:
             comparator = _raw_comparator(component)
-            if comparator is None:
-                comparator = _problem_comparator(problem)
             if comparator is None:
                 comparator = _default_comparator(problem)
             composition = _resolve_composition(

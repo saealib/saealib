@@ -341,3 +341,22 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
         assert grandchild.comparator.direction.tolist() == [1.0]
     finally:
         runtime.close()
+
+
+def test_a_branch_copy_keeps_a_replaced_rule_when_rechoosing_default() -> None:
+    from saealib import Penalty
+
+    outer = _problem(2)
+    runtime, caller = _branching_runtime(_template(1, 1), outer, _problem(2))
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        rule_position = runtime.tree.position_of(
+            caller.inner.comparator.constraint_rule
+        )
+        runtime.request(ReplaceComponent(rule_position, Penalty(7.0)))
+        assert runtime.step() is StepStatus.ADVANCED
+        child = caller.children[0]
+        assert isinstance(child.comparator.constraint_rule, Penalty)
+        assert child.comparator.constraint_rule.weight == 7.0
+    finally:
+        runtime.close()

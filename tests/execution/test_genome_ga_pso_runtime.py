@@ -1907,3 +1907,25 @@ def test_the_true_objective_source_reaches_the_population_and_the_archive() -> N
 
 
 # ------------------------------------------------------- replaying the draws
+
+
+def test_replacing_repair_on_a_permutation_is_refused_at_commit() -> None:
+    from saealib import BoundReflect, ReplaceComponent
+    from saealib.exceptions import ReplacementRejectedError
+
+    problem = _permutation_problem()
+    runtime = _runtime(
+        problem,
+        SerialEvaluator(),
+        _strategy(_genome_algorithm(problem)),
+        initializer=GenomeInitializer(8, 5),
+        on_rejection="stop",
+    )
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        runtime.request(ReplaceComponent("repair", BoundReflect()))
+        with pytest.raises(ReplacementRejectedError, match="vector space"):
+            runtime.step()
+        assert runtime.optimization.root.repair is None
+    finally:
+        runtime.close()

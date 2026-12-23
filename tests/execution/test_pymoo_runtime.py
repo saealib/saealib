@@ -1754,3 +1754,77 @@ def test_pymoo_refuses_constraint_rule_or_parameter_change_at_commit() -> None:
         assert raised.value.diagnostics[0].code == "pymoo_constraint_rule_locked"
         assert run.configuration_version == version
         assert rule.eps_cv == pytest.approx(0.0)
+
+
+def test_pymoo_allows_unchanged_rule_and_unrelated_island_changes() -> None:
+    from saealib import FeasibilityFirst, Islands, SingleObjectiveComparator
+
+    problem = _threshold_constrained_problem()
+    component = _pymoo(problem, PymooGA(pop_size=4))
+    root = DrivenOptimizer(
+        strategy=DirectStrategy(n_offspring=4, algorithm=component),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(6),
+    )
+    with closing(_runtime_configured(root, problem, SerialEvaluator(), seed=7)) as run:
+        assert run.step() is StepStatus.ADVANCED
+        comparator = run.optimization.root.comparator
+        comparator_position = run.tree.position_of(comparator)
+        run.request(
+            ReplaceComponent(
+                comparator_position,
+                SingleObjectiveComparator(
+                    direction=problem.direction,
+                    eps_obj=1e-9,
+                    constraint_rule=FeasibilityFirst(),
+                ),
+            )
+        )
+        assert run.step() is StepStatus.ADVANCED
+        rule_position = run.tree.position_of(
+            run.optimization.root.comparator.constraint_rule
+        )
+        run.request(SetParameter(rule_position, "eps_cv", 0.0))
+        run.step()
+
+    from saealib import (
+        GA,
+        CrossoverBLXAlpha,
+        MutationUniform,
+        SequentialSelection,
+        TruncationSelection,
+    )
+
+    def island(algorithm=None):
+        if algorithm is None:
+            algorithm = GA(
+                CrossoverBLXAlpha(prob=0.7, alpha=0.4),
+                MutationUniform(prob=0.3),
+                SequentialSelection(),
+                TruncationSelection(),
+            )
+        return DrivenOptimizer(
+            strategy=DirectStrategy(n_offspring=4, algorithm=algorithm),
+            initializer=DrivenRandom(4, 4),
+            termination=max_gen(2),
+        )
+
+    islands_root = Islands(
+        [island(_pymoo(problem, PymooGA(pop_size=4))), island()],
+        problem=problem,
+        migration_interval=0,
+    )
+    with closing(
+        _runtime_configured(islands_root, problem, SerialEvaluator(), seed=7)
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        run.request(
+            ReplaceComponent("islands[1].comparator.constraint_rule", Penalty(5.0))
+        )
+        run.request(
+            ReplaceComponent(
+                "islands[1].violation_aggregator",
+                lambda violations, x, g: 2.0 * np.sum(violations, axis=1),
+            )
+        )
+        run.step()

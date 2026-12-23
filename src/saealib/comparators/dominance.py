@@ -238,7 +238,7 @@ class ParetoDominator(Dominator):
         return fa_dominates, dominates_fa
 
     def _criterion_key(self) -> tuple:
-        return ("pareto",)
+        return (type(self),)
 
 
 class EpsilonDominator(Dominator):
@@ -331,7 +331,7 @@ class EpsilonDominator(Dominator):
 
     def _criterion_key(self) -> tuple:
         return (
-            "epsilon",
+            type(self),
             self._mode,
             np.ascontiguousarray(self._eps).tobytes(),
         )

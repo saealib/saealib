@@ -156,6 +156,30 @@ def _protocol_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
                 component, _SLOT_ROLES[name]
             ):
                 diagnostics.append(_protocol_diagnostic(component, name, position))
+    from saealib.comparators.rules import ConstraintRule
+
+    for comparator_position in _root_attribute_positions(part, "comparator"):
+        comparator = part.tree[comparator_position]
+        rule = getattr(comparator, "constraint_rule", None)
+        if rule is None:
+            continue
+        try:
+            rule_position = part.tree.position_of(rule)
+        except KeyError:
+            continue
+        if not isinstance(rule, ConstraintRule):
+            diagnostics.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="component_protocol_mismatch",
+                    message=(
+                        f"{type(rule).__name__} in the constraint_rule position "
+                        "does not carry the required 'constraint_rule' role."
+                    ),
+                    path=rule_position,
+                    resolutions=("Place a ConstraintRule at constraint_rule.",),
+                )
+            )
     return tuple(diagnostics)
 
 

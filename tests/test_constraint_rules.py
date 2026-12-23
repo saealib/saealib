@@ -915,3 +915,58 @@ class TestPSOAndPairwiseBatchedRules:
         assert np.isnan(pop.get_array("spea2_fitness")).all()
         SPEA2Comparator().prepare_population(pop)
         assert np.isfinite(pop.get_array("spea2_fitness")).all()
+
+
+def test_rule_keys_distinguish_same_named_classes_and_child_parameters() -> None:
+    class Child:
+        def __init__(self, k: float) -> None:
+            self.k = k
+
+    child = Child(1.0)
+
+    class Scaled(ConstraintRule):
+        def __init__(self, child) -> None:
+            self.child = child
+
+        def apply(self, population):
+            f = np.asarray(population.get_array("f"), dtype=float)
+            return np.zeros(len(f)), f * self.child.k
+
+    def make_rule(sign: float) -> ConstraintRule:
+        class SameName(ConstraintRule):
+            def apply(self, population):
+                f = np.asarray(population.get_array("f"), dtype=float)
+                return np.zeros(len(f)), f * sign
+
+        return SameName()
+
+    pop = _population([1.0, 2.0, 3.0], [0.0, 0.0, 0.0])
+    assert SingleObjectiveComparator(
+        -1.0, constraint_rule=make_rule(1.0)
+    ).sort_population(pop).tolist() == [0, 1, 2]
+    assert SingleObjectiveComparator(
+        -1.0, constraint_rule=make_rule(-1.0)
+    ).sort_population(pop).tolist() == [2, 1, 0]
+    scaled = SingleObjectiveComparator(-1.0, constraint_rule=Scaled(child))
+    assert scaled.sort_population(pop).tolist() == [0, 1, 2]
+    child.k = -1.0
+    assert scaled.sort_population(pop).tolist() == [2, 1, 0]
+
+
+def test_pf_parameter_write_validates_before_publication() -> None:
+    from saealib.exceptions import ReplacementRejectedError
+
+    problem = _problem()
+    root = Optimizer(
+        problem,
+        comparator=SingleObjectiveComparator(
+            direction=-1.0, constraint_rule=StochasticRanking(pf=0.5)
+        ),
+        termination=max_gen(2),
+    )
+    with root.create_runtime(seed=1, on_rejection="stop") as runtime:
+        runtime.step()
+        runtime.request(SetParameter("comparator.constraint_rule", "pf", 2.0))
+        with pytest.raises(ReplacementRejectedError, match="pf"):
+            runtime.step()
+        assert runtime.optimizer.comparator.constraint_rule.pf == pytest.approx(0.5)

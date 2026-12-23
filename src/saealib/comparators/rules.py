@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib.component.base import Component
-from saealib.component.parameters import runtime_parameters
+from saealib.component.parameters import runtime_parameters, updates
 from saealib.exceptions import ConfigurationError
 
 if TYPE_CHECKING:
@@ -67,8 +67,10 @@ def _key_part(value: Any) -> Any:
     return value
 
 
-def _value_key(value: Any) -> Any:
+def _value_key(value: Any, _seen: set[int] | None = None) -> Any:
     """Return a hashable value-based key for a component attribute."""
+    if _seen is None:
+        _seen = set()
     if value is None or isinstance(value, (bool, int, float, str, bytes)):
         return (type(value).__name__, value)
     if isinstance(value, np.ndarray):
@@ -81,16 +83,23 @@ def _value_key(value: Any) -> Any:
             "mapping",
             tuple(
                 sorted(
-                    (_value_key(key), _value_key(item)) for key, item in value.items()
+                    (
+                        (_value_key(key, _seen), _value_key(item, _seen))
+                        for key, item in value.items()
+                    ),
+                    key=repr,
                 )
             ),
         )
     if isinstance(value, (list, tuple)):
-        return (type(value).__name__, tuple(_value_key(item) for item in value))
+        return (
+            type(value).__name__,
+            tuple(_value_key(item, _seen) for item in value),
+        )
     if isinstance(value, (set, frozenset)):
         return (
             type(value).__name__,
-            tuple(sorted((_value_key(item) for item in value), key=repr)),
+            tuple(sorted((_value_key(item, _seen) for item in value), key=repr)),
         )
     if isinstance(value, ConstraintRule):
         return ("constraint_rule", value._criterion_key())
@@ -101,18 +110,45 @@ def _value_key(value: Any) -> Any:
         except Exception:
             part = None
         if isinstance(part, tuple):
-            return (
-                type(value).__name__,
-                _key_part(value),
-                _value_key(part),
-            )
+            return (type(value), _value_key(part, _seen))
     if isinstance(value, Component):
-        return ("component", type(value).__name__, _key_part(value))
+        marker = id(value)
+        if marker in _seen:
+            return ("component_cycle", type(value), _IdentityKey(value))
+        _seen.add(marker)
+        try:
+            attributes = []
+            for name, attribute in sorted(getattr(value, "__dict__", {}).items()):
+                if name.startswith("__") or name in {
+                    "_written_parameters",
+                    "_standalone_rng_state",
+                    "_framework_default_comparator",
+                }:
+                    continue
+                attributes.append((name, _value_key(attribute, _seen)))
+            return ("component", type(value), tuple(attributes))
+        finally:
+            _seen.discard(marker)
+    attributes = getattr(value, "__dict__", None)
+    if isinstance(attributes, dict) and attributes and not isinstance(value, type):
+        marker = id(value)
+        if marker in _seen:
+            return ("object_cycle", type(value), _IdentityKey(value))
+        _seen.add(marker)
+        try:
+            items = []
+            for name, attribute in sorted(attributes.items()):
+                if name.startswith("__"):
+                    continue
+                items.append((name, _value_key(attribute, _seen)))
+            return ("object_attrs", type(value), tuple(items))
+        finally:
+            _seen.discard(marker)
     try:
         hash(value)
     except TypeError:
-        return ("object", type(value).__name__, _IdentityKey(value))
-    return (type(value).__name__, value)
+        return ("object", type(value), _IdentityKey(value))
+    return (type(value), value)
 
 
 class ConstraintRule(Component):
@@ -166,12 +202,12 @@ class ConstraintRule(Component):
         """Return a hashable key of everything that affects this rule's result."""
         kind = type(self)
         if kind is FeasibilityFirst:
-            return (kind.__name__, float(getattr(self, "eps_cv")))
+            return (kind, float(getattr(self, "eps_cv")))
         if kind is Penalty:
-            return (kind.__name__, float(getattr(self, "weight")))
+            return (kind, float(getattr(self, "weight")))
         if kind is StochasticRanking:
             return (
-                kind.__name__,
+                kind,
                 float(getattr(self, "pf")),
                 getattr(self, "seed", None),
             )
@@ -183,7 +219,7 @@ class ConstraintRule(Component):
             }:
                 continue
             parameters.append((name, _value_key(value)))
-        return (kind.__name__, tuple(parameters))
+        return (kind, tuple(parameters))
 
     def set_params(self, /, **changes: Any) -> None:
         """Apply declared changes and remember the names written."""
@@ -295,7 +331,14 @@ class Penalty(ConstraintRule):
         return np.zeros(len(cv), dtype=float), values
 
 
-@runtime_parameters("pf")
+def _checked_pf(value: Any) -> float:
+    """Return a valid stochastic-ranking probability."""
+    pf_value = float(value)
+    if not 0.0 <= pf_value <= 1.0:
+        raise ConfigurationError("StochasticRanking pf must be in [0, 1]")
+    return pf_value
+
+
 class StochasticRanking(ConstraintRule):
     """Stochastic ranking with probability ``pf`` of comparing objectives.
 
@@ -316,12 +359,14 @@ class StochasticRanking(ConstraintRule):
     """
 
     def __init__(self, pf: float = 0.45, *, seed: int | None = None) -> None:
-        pf_value = float(pf)
-        if not 0.0 <= pf_value <= 1.0:
-            raise ConfigurationError("StochasticRanking pf must be in [0, 1]")
-        self.pf = pf_value
+        self.pf = _checked_pf(pf)
         if seed is not None:
             self.seed = seed
+
+    @updates("pf")
+    def _set_pf(self, pf: float) -> None:
+        """Write a checked probability."""
+        self.pf = _checked_pf(pf)
 
     def apply(self, population: Population) -> tuple[np.ndarray, np.ndarray]:
         """Return final stochastic ranks as tiers and objective values."""

@@ -176,7 +176,7 @@ class PymooAlgorithm(Algorithm):
             self._initialized = True
         infills = _ask_engine_infills(engine)
         self._infills = infills
-        x = _repair_candidates(problem, np.asarray(infills.get("X"), dtype=float))
+        x = self.repair_candidate(np.asarray(infills.get("X"), dtype=float))
         candidates = population.empty_like(capacity=len(x))
         candidates.extend({"x": x, "pymoo_idx": np.arange(len(x), dtype=np.int64)})
         return candidates
@@ -345,17 +345,6 @@ def _ask_engine_infills(
             "False). Check its termination/pop_size configuration."
         )
     return infills
-
-
-def _repair_candidates(problem: Problem, x: np.ndarray) -> np.ndarray:
-    """Repair candidate rows with the handler and problem repair."""
-    handler = problem.handler
-    constraints = problem.constraints
-    lb, ub = problem.lb, problem.ub
-    for i in range(len(x)):
-        x[i] = handler.repair(x[i], constraints, lb, ub)
-        x[i] = problem.repair(x[i])
-    return x
 
 
 def _tell_targets(

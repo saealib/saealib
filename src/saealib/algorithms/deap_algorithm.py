@@ -78,7 +78,9 @@ def _ind_init(row: np.ndarray, fitness_class: type) -> _DeapIndividual:
 
 
 def _prepared_individuals(
-    problem: Problem, individuals: list[_DeapIndividual]
+    problem: Problem,
+    individuals: list[_DeapIndividual],
+    repair: Callable[[np.ndarray], np.ndarray],
 ) -> np.ndarray:
     if not individuals:
         raise ConfigurationError("The DEAP strategy generated no individuals")
@@ -92,9 +94,7 @@ def _prepared_individuals(
         raise ConfigurationError(
             f"The DEAP strategy generated shape {x.shape}; expected (n, {problem.dim})"
         )
-    for i in range(len(x)):
-        x[i] = problem.handler.repair(x[i], problem.constraints, problem.lb, problem.ub)
-    x = problem.repair(x)
+    x = repair(x)
     for individual, row in zip(individuals, x, strict=True):
         individual[:] = row
     return x
@@ -265,7 +265,7 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
             self.rng,
         )
         self._last_individuals = individuals
-        x = _prepared_individuals(problem, individuals)
+        x = _prepared_individuals(problem, individuals, self.repair_candidate)
         candidates = population.empty_like(capacity=len(x))
         candidates.extend({"x": x, "deap_idx": np.arange(len(x), dtype=np.int64)})
         return candidates

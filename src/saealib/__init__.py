@@ -119,6 +119,12 @@ from saealib.problem import (
     ProblemView,
     StaticToleranceHandler,
 )
+from saealib.repair import (
+    BoundReflect,
+    BoundReinit,
+    GradientRepair,
+    Repair,
+)
 from saealib.registry import register
 from saealib.result import Result
 from saealib.selection import (
@@ -192,6 +198,8 @@ __all__ = [
     "ArchiveObjectiveSet",
     "AsyncEvaluator",
     "BatchExpectedImprovement",
+    "BoundReflect",
+    "BoundReinit",
     "CORSDistance",
     "CallbackManager",
     "CategoricalVariable",
@@ -268,6 +276,7 @@ __all__ = [
     "GenomeGA",
     "GenomeInitializer",
     "GlobalSurrogateManager",
+    "GradientRepair",
     "GradientRepairHandler",
     "HeldOutAccuracyEvaluator",
     "HypervolumeComparator",
@@ -358,6 +367,7 @@ __all__ = [
     "ReferencePointComparisonSet",
     "RegressionSurrogate",
     "RejectedChange",
+    "Repair",
     "RepeatedEvaluation",
     "ReplaceComponent",
     "ReplaceInPopulation",

@@ -302,6 +302,10 @@ class Optimizer(Component):
         the run's copy.  ``None`` chooses one from the problem's objective
         count, direction, and tolerances, and a run of another problem chooses
         again.
+    repair : Repair, sequence of Repair, or None, optional
+        Repair parts applied in order to each candidate, followed by clipping
+        to the bounds and rounding integer and categorical variables.  ``None``
+        applies the projection alone.
 
     Attributes
     ----------
@@ -339,6 +343,7 @@ class Optimizer(Component):
         "initializer",
         "termination",
         "comparator",
+        "repair",
     )
     _parameter_replacement_advice: ClassVar[Mapping[str, str]] = {
         "termination": (
@@ -358,8 +363,23 @@ class Optimizer(Component):
         initializer: Any = _OMITTED,
         termination: Any = _OMITTED,
         comparator: Comparator | None = None,
+        repair: Any = None,
     ) -> None:
         from saealib.execution._bindings import _place_strategy_children
+        from saealib.repair import Repair
+        from saealib.repair.repair import _repair_parts
+
+        if repair is None:
+            repair_value = None
+        elif isinstance(repair, Repair):
+            repair_value = repair
+        elif isinstance(repair, (list, tuple)):
+            repair_value = _repair_parts(repair)
+        else:
+            raise ValidationError(
+                "repair must be a Repair component or a sequence of them, not "
+                f"{type(repair).__name__}"
+            )
 
         omitted: set[str] = set()
         if strategy is _OMITTED:
@@ -392,6 +412,7 @@ class Optimizer(Component):
         self._omitted_components = omitted
         self._pending_strategy_children = pending_children
         self.comparator: Any = comparator
+        self.repair: Any = repair_value
         self._requested_problem = problem
 
     @property

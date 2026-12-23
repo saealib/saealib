@@ -471,7 +471,12 @@ class Problem:
             Repaired array, same shape as *x*.
         """
         if not self.variables:
-            return x
+            raw_lb = getattr(self._space, "lb", None)
+            raw_ub = getattr(self._space, "ub", None)
+            if raw_lb is None or raw_ub is None:
+                return x
+            values = np.asarray(x, dtype=float)
+            return np.clip(values, raw_lb, raw_ub)
         x = np.asarray(x, dtype=float)
         scalar = x.ndim == 1
         if scalar:

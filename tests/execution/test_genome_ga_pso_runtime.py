@@ -63,10 +63,9 @@ from saealib.population import (
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem
 from saealib.problem.constraint import (
-    ConstraintHandler,
     InequalityConstraint,
-    sum_violation,
 )
+from saealib.repair import Repair
 from saealib.space import ObjectSpace, PermutationSpace, SequenceSpace
 from saealib.space.space import RepresentationSpec
 from saealib.strategies.direct import DirectStrategy
@@ -170,7 +169,7 @@ def _sequence_problem() -> Problem:
     )
 
 
-def _constrained_problem(handler: Any) -> Problem:
+def _constrained_problem() -> Problem:
     return Problem(
         func=_sphere,
         dim=DIM,
@@ -181,7 +180,6 @@ def _constrained_problem(handler: Any) -> Problem:
         constraints=[
             InequalityConstraint(lambda x: float(np.sum(np.asarray(x, dtype=float))))
         ],
-        handler=handler,
     )
 
 
@@ -258,10 +256,12 @@ def _runtime(
     termination: Any = None,
     **options: Any,
 ) -> _Runtime:
+    repair = options.pop("repair", None)
     root = Optimizer(
         strategy=strategy,
         initializer=RandomInitializer(8, 5) if initializer is None else initializer,
         termination=max_gen(2) if termination is None else termination,
+        repair=repair,
     )
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:
@@ -414,16 +414,13 @@ class _OneShort(Algorithm):
         del population, offspring, feedback, comparator
 
 
-class _ClampHandler(ConstraintHandler):
+class _ClampRepair(Repair):
     """Clamp every design vector to 0.5 and count the repairs."""
 
     def __init__(self) -> None:
         self.repairs = 0
 
-    def compute_cv(self, constraints, x, g):
-        return sum_violation(constraints, x, g)
-
-    def repair(self, x, constraints, lb, ub):
+    def repair(self, x, *, constraints, lb, ub):
         del constraints, lb, ub
         self.repairs += 1
         return np.minimum(np.asarray(x, dtype=float), 0.5)
@@ -1685,12 +1682,14 @@ def test_velocity_clipping_keeps_the_clipped_value() -> None:
         runtime.close()
 
 
-def test_a_constraint_handler_repairs_the_positions_it_evaluates() -> None:
-    handler = _ClampHandler()
-    problem = _constrained_problem(handler)
+def test_a_repair_part_repairs_the_positions_it_evaluates() -> None:
+    handler = _ClampRepair()
+    problem = _constrained_problem()
     evaluator = ScriptedEvaluator()
     swarm = _swarm(problem, cls=_RecordingSwarm)
-    runtime = _runtime(problem, evaluator, _strategy(swarm), hard_max_fe=13)
+    runtime = _runtime(
+        problem, evaluator, _strategy(swarm), hard_max_fe=13, repair=handler
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         start = runtime.optimization.published.population

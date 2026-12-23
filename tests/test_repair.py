@@ -1,0 +1,147 @@
+"""Candidate repair parts and the shared repair function."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from saealib import (
+    BoundReflect,
+    BoundReinit,
+    EqualityConstraint,
+    GradientRepair,
+    InequalityConstraint,
+    Problem,
+    Repair,
+)
+from saealib.exceptions import ValidationError
+
+
+def _problem(**overrides):
+    values = dict(
+        func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    values.update(overrides)
+    return Problem(**values)
+
+
+class _AddOne(Repair):
+    def repair(self, x, *, constraints, lb, ub):
+        del constraints, lb, ub
+        return np.asarray(x, dtype=float) + 1.0
+
+
+class _NanRepair(Repair):
+    def repair(self, x, *, constraints, lb, ub):
+        del constraints, lb, ub
+        return np.full_like(np.asarray(x, dtype=float), np.nan)
+
+
+class _WrongShape(Repair):
+    def repair(self, x, *, constraints, lb, ub):
+        del constraints, lb, ub
+        return np.zeros(3)
+
+
+def test_repair_parts_run_in_order_then_clip_and_round() -> None:
+    problem = Problem(
+        func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[
+            __import__("saealib").IntegerVariable(0, 2),
+            __import__("saealib").ContinuousVariable(-2.0, 2.0),
+        ],
+    )
+    result = problem.repair(np.array([5.0, 5.0]))
+    np.testing.assert_array_equal(result, [2.0, 2.0])
+
+    from saealib.repair import repair_candidates
+
+    out = repair_candidates(
+        np.array([[1.4, 0.9]]), problem=problem, repair=[_AddOne(), _AddOne()]
+    )
+    np.testing.assert_array_equal(out, [[2.0, 2.0]])
+
+
+def test_wrong_shape_and_nan_name_the_part() -> None:
+    from saealib.repair import repair_candidates
+
+    problem = _problem()
+    with pytest.raises(ValidationError, match="_WrongShape"):
+        repair_candidates(np.zeros((1, 2)), problem=problem, repair=_WrongShape())
+    with pytest.raises(ValidationError, match="_NanRepair"):
+        repair_candidates(np.zeros((1, 2)), problem=problem, repair=_NanRepair())
+
+
+def test_space_only_problem_repairs_to_the_space_bounds() -> None:
+    from saealib.space import VectorSpace
+
+    problem = Problem(
+        func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=VectorSpace(2, [-1.0, -1.0], [1.0, 1.0]),
+    )
+    np.testing.assert_array_equal(
+        problem.repair(np.array([-3.0, 4.0])), np.array([-1.0, 1.0])
+    )
+
+
+def test_bound_reflect_reflects_into_the_bounds() -> None:
+    part = BoundReflect()
+    result = part.repair(
+        np.array([-3.0, 3.0, 1.5]),
+        constraints=(),
+        lb=np.array([-2.0, -2.0, -2.0]),
+        ub=np.array([2.0, 2.0, 2.0]),
+    )
+    np.testing.assert_allclose(result, [-1.0, 1.0, 1.5])
+
+
+def test_bound_reinit_draws_in_bounds_from_its_rng_and_repeats() -> None:
+    first = BoundReinit()
+    first.seed = 7
+    second = BoundReinit()
+    second.seed = 7
+    args = dict(
+        constraints=(),
+        lb=np.array([-2.0, -2.0]),
+        ub=np.array([2.0, 2.0]),
+    )
+    x = np.array([-5.0, 5.0])
+    a = first.repair(x, **args)
+    b = second.repair(x, **args)
+    np.testing.assert_array_equal(a, b)
+    assert np.all((a >= -2.0) & (a <= 2.0))
+    np.testing.assert_array_equal(first.repair(np.array([1.0, 1.0]), **args), [1.0, 1.0])
+
+
+def test_gradient_repair_moves_a_violated_solution_toward_feasibility() -> None:
+    constraint = InequalityConstraint(lambda x: float(x[0] + x[1] - 0.5))
+    part = GradientRepair(max_iter=1)
+    result = part.repair(
+        np.array([1.0, 1.0]),
+        constraints=[constraint],
+        lb=np.array([-2.0, -2.0]),
+        ub=np.array([2.0, 2.0]),
+    )
+    assert constraint.violation(result) == pytest.approx(0.0, abs=1e-8)
+
+
+def test_gradient_repair_supports_equalities_with_numerical_gradients() -> None:
+    constraint = EqualityConstraint(lambda x: float(x[0] - 1.0), tolerance=0.0)
+    result = GradientRepair(max_iter=2).repair(
+        np.array([0.0, 0.0]),
+        constraints=[constraint],
+        lb=np.array([-2.0, -2.0]),
+        ub=np.array([2.0, 2.0]),
+    )
+    assert abs(float(result[0]) - 1.0) < 1e-5

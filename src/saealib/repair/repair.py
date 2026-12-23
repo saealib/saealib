@@ -1,6 +1,33 @@
-"""Repair operators to clip candidates back into bounds."""
+"""Candidate repair parts and the shared repair function."""
+
+from __future__ import annotations
+
+from abc import abstractmethod
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
+
+from saealib.component.base import Component
+from saealib.component.roles import (
+    ParameterKind,
+    ParameterSpec,
+    Role,
+    RoleMethod,
+    register_role,
+)
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.registry import register
+
+if TYPE_CHECKING:
+    from saealib.problem import Problem
+
+__all__ = [
+    "BoundReflect",
+    "BoundReinit",
+    "GradientRepair",
+    "Repair",
+    "repair_clipping",
+]
 
 
 def repair_clipping(
@@ -24,3 +51,284 @@ def repair_clipping(
     """
     lb, ub = bounds
     return np.clip(candidates, lb, ub)
+
+
+class Repair(Component):
+    """One repair step for a single candidate solution.
+
+    A repair receives one solution and returns the repaired one.  Parts placed
+    on an :class:`~saealib.Optimizer` run in order, and the runtime then always
+    clips the result to the bounds and rounds integer and categorical variables.
+    """
+
+    @abstractmethod
+    def repair(
+        self,
+        x: np.ndarray,
+        *,
+        constraints: Any,
+        lb: np.ndarray,
+        ub: np.ndarray,
+    ) -> np.ndarray:
+        """Return the repaired solution for ``x``.
+
+        Parameters
+        ----------
+        x : np.ndarray
+            One solution, shape ``(dim,)``.
+        constraints : sequence of InequalityConstraint
+            The problem's constraints.
+        lb : np.ndarray
+            Lower bounds, shape ``(dim,)``.
+        ub : np.ndarray
+            Upper bounds, shape ``(dim,)``.
+
+        Returns
+        -------
+        np.ndarray
+            The repaired solution, shape ``(dim,)``.
+        """
+
+
+register_role(
+    Repair,
+    Role(
+        name="repair",
+        methods=(
+            RoleMethod(
+                name="repair",
+                parameters=(
+                    ParameterSpec("x"),
+                    ParameterSpec("constraints", kind=ParameterKind.KEYWORD_ONLY),
+                    ParameterSpec("lb", kind=ParameterKind.KEYWORD_ONLY),
+                    ParameterSpec("ub", kind=ParameterKind.KEYWORD_ONLY),
+                ),
+                returns="the repaired solution",
+            ),
+        ),
+    ),
+)
+
+
+@register()
+class BoundReflect(Repair):
+    """Reflect out-of-bounds values back into the bounds."""
+
+    def repair(
+        self,
+        x: np.ndarray,
+        *,
+        constraints: Any,
+        lb: np.ndarray,
+        ub: np.ndarray,
+    ) -> np.ndarray:
+        """Reflect each out-of-bounds value across its nearest bound."""
+        del constraints
+        values = np.asarray(x, dtype=float)
+        low = np.asarray(lb, dtype=float)
+        high = np.asarray(ub, dtype=float)
+        span = high - low
+        with np.errstate(divide="ignore", invalid="ignore"):
+            folded = np.mod(values - low, 2.0 * span)
+            reflected = low + np.where(folded <= span, folded, 2.0 * span - folded)
+        return np.where(span > 0.0, reflected, low)
+
+
+@register()
+class BoundReinit(Repair):
+    """Replace out-of-bounds values by uniform draws inside the bounds."""
+
+    def __init__(self) -> None:
+        pass
+
+    def _generator(self) -> np.random.Generator:
+        try:
+            return self.rng
+        except ConfigurationError:
+            state = self.__dict__.get("_standalone_generator")
+            seed = getattr(self, "seed", None)
+            if state is None or state[0] != seed:
+                from saealib.execution._random_streams import _standalone_generator
+
+                generator = _standalone_generator(seed)
+                self.__dict__["_standalone_generator"] = (seed, generator)
+                return generator
+            return state[1]
+
+    def repair(
+        self,
+        x: np.ndarray,
+        *,
+        constraints: Any,
+        lb: np.ndarray,
+        ub: np.ndarray,
+    ) -> np.ndarray:
+        """Draw each out-of-bounds coordinate uniformly within its bounds."""
+        del constraints
+        values = np.asarray(x, dtype=float)
+        low = np.asarray(lb, dtype=float)
+        high = np.asarray(ub, dtype=float)
+        draws = self._generator().uniform(low, high, size=values.shape)
+        outside = (values < low) | (values > high)
+        return np.where(outside, draws, values)
+
+
+def _numerical_gradient(
+    constraint: Any, x: np.ndarray, value: float
+) -> np.ndarray:
+    """Return a forward-difference approximation of a constraint gradient."""
+    step_scale = np.sqrt(np.finfo(float).eps)
+    gradient = np.empty_like(x)
+    for index in range(x.shape[0]):
+        step = step_scale * max(1.0, abs(x[index]))
+        perturbed = x.copy()
+        perturbed[index] += step
+        gradient[index] = (constraint.evaluate(perturbed) - value) / step
+    return gradient
+
+
+@register()
+class GradientRepair(Repair):
+    """Repair a solution by simultaneous pseudoinverse updates toward feasibility.
+
+    Implements the repair procedure of Chootinan & Chen (2006): each iteration
+    collects the violated constraints, their raw values, and their gradients
+    into ``ΔV`` and ``J``, and applies ``x <- x + pinv(J) @ ΔV``.  A constraint
+    without an analytical gradient uses a forward-difference approximation.
+
+    Parameters
+    ----------
+    max_iter : int, optional
+        Maximum number of outer iterations per call. Default: 1.
+    epsilon : float, optional
+        Iteration stops early once ``max(abs(Δx)) < epsilon``. Default: 1e-6.
+    """
+
+    def __init__(self, max_iter: int = 1, epsilon: float = 1e-6):
+        self.max_iter = max_iter
+        self.epsilon = epsilon
+
+    def repair(
+        self,
+        x: np.ndarray,
+        *,
+        constraints: Any,
+        lb: np.ndarray,
+        ub: np.ndarray,
+    ) -> np.ndarray:
+        """Apply simultaneous pseudoinverse updates toward feasibility."""
+        del lb, ub
+        from saealib.problem.constraint import EqualityConstraint
+
+        values = np.array(x, dtype=float, copy=True)
+        for _ in range(self.max_iter):
+            rows = []
+            delta_v = []
+            for constraint in constraints:
+                value = constraint.evaluate(values)
+                if isinstance(constraint, EqualityConstraint):
+                    if abs(value) <= constraint.tolerance:
+                        continue
+                    dv = -value
+                else:
+                    if value <= constraint.threshold:
+                        continue
+                    dv = constraint.threshold - value
+                gradient = constraint.gradient(values)
+                if gradient is None:
+                    gradient = _numerical_gradient(constraint, values, value)
+                rows.append(gradient)
+                delta_v.append(dv)
+            if not rows:
+                break
+            jacobian = np.stack(rows)
+            dx = np.linalg.pinv(jacobian) @ np.array(delta_v)
+            values = values + dx
+            if np.max(np.abs(dx)) < self.epsilon:
+                break
+        return values
+
+
+def _part_name(part: Any) -> str:
+    return type(part).__name__
+
+
+def _repair_parts(repair: Any) -> tuple[Any, ...]:
+    if repair is None:
+        return ()
+    if isinstance(repair, Repair):
+        return (repair,)
+    if isinstance(repair, (list, tuple)):
+        parts = tuple(repair)
+        for part in parts:
+            if not isinstance(part, Repair):
+                raise ValidationError(
+                    "repair parts must be Repair components, not "
+                    f"{type(part).__name__}"
+                )
+        return parts
+    raise ValidationError(
+        f"repair must be a Repair component or a sequence of them, not "
+        f"{type(repair).__name__}"
+    )
+
+
+def repair_candidates(
+    x: Any,
+    *,
+    problem: Problem,
+    repair: Any = None,
+) -> np.ndarray:
+    """Run repair parts in order, then clip and round through the problem.
+
+    Parameters
+    ----------
+    x : array-like
+        One solution of shape ``(dim,)`` or a batch of shape ``(n, dim)``.
+    problem : Problem
+        Problem whose constraints, bounds, and variable kinds drive the parts
+        and the final projection.
+    repair : Repair, sequence of Repair, or None, optional
+        Repair parts to apply in order.
+
+    Returns
+    -------
+    np.ndarray
+        Repaired values with the input shape.
+    """
+    parts = _repair_parts(repair)
+    array = np.asarray(x, dtype=float)
+    scalar = array.ndim == 1
+    if not parts:
+        return problem.repair(array)
+    rows = array[np.newaxis, :].copy() if scalar else array.copy()
+    if rows.ndim != 2:
+        raise ValidationError("repair expects one solution or a batch of solutions")
+    constraints = problem.constraints
+    lb = problem.lb
+    ub = problem.ub
+    for row in range(len(rows)):
+        for part in parts:
+            result = part.repair(
+                rows[row].copy(), constraints=constraints, lb=lb, ub=ub
+            )
+            name = _part_name(part)
+            try:
+                repaired = np.asarray(result, dtype=float)
+            except (TypeError, ValueError) as error:
+                raise ValidationError(
+                    f"{name}.repair() must return a numeric array of shape "
+                    f"({rows.shape[1]},)"
+                ) from error
+            if repaired.shape != (rows.shape[1],):
+                raise ValidationError(
+                    f"{name}.repair() returned shape {repaired.shape}; expected "
+                    f"({rows.shape[1]},)"
+                )
+            if np.isnan(repaired).any():
+                raise ValidationError(
+                    f"{name}.repair() returned NaN for one solution"
+                )
+            rows[row] = repaired
+    projected = problem.repair(rows)
+    return projected[0] if scalar else projected

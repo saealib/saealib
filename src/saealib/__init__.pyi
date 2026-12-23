@@ -36,6 +36,8 @@ __all__ = [
     "ArchiveObjectiveSet",
     "AsyncEvaluator",
     "BatchExpectedImprovement",
+    "BoundReflect",
+    "BoundReinit",
     "CORSDistance",
     "CallbackManager",
     "CategoricalVariable",
@@ -112,6 +114,7 @@ __all__ = [
     "GenomeGA",
     "GenomeInitializer",
     "GlobalSurrogateManager",
+    "GradientRepair",
     "GradientRepairHandler",
     "HeldOutAccuracyEvaluator",
     "HypervolumeComparator",
@@ -202,6 +205,7 @@ __all__ = [
     "ReferencePointComparisonSet",
     "RegressionSurrogate",
     "RejectedChange",
+    "Repair",
     "RepeatedEvaluation",
     "ReplaceComponent",
     "ReplaceInPopulation",
@@ -1040,6 +1044,10 @@ from saealib.problem import (
     linear_epsilon_schedule as linear_epsilon_schedule,
 )
 from saealib.registry import register as register
+from saealib.repair import BoundReflect as BoundReflect
+from saealib.repair import BoundReinit as BoundReinit
+from saealib.repair import GradientRepair as GradientRepair
+from saealib.repair import Repair as Repair
 from saealib.repair import repair_clipping as repair_clipping
 from saealib.result import Result as Result
 from saealib.selection import (

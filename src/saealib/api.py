@@ -231,6 +231,7 @@ def _run(
     | None,
     evaluator: Any,
     termination: Termination | TerminationCondition | Callable | None,
+    repair: Any = None,
 ) -> Result:
     dim = problem.dim
 
@@ -332,9 +333,17 @@ def _run(
                 placement["acquisition"] = acquisition
 
         optimizer_kwargs: dict[str, Any] = {}
-        for key in ("strategy", "initializer", "termination", "comparator"):
+        for key in (
+            "strategy",
+            "initializer",
+            "termination",
+            "comparator",
+            "repair",
+        ):
             if key in loaded:
                 optimizer_kwargs[key] = loaded[key]
+        if repair is not None:
+            optimizer_kwargs["repair"] = repair
         if strategy_given or placement:
             optimizer_kwargs["strategy"] = strategy_value
         optimizer_kwargs.update(placement)
@@ -387,6 +396,7 @@ def minimize(
     | None = None,
     evaluator: Any = None,
     termination: Termination | TerminationCondition | Callable | None = _UNSET,  # type: ignore
+    repair: Any = None,
     verbose: bool = True,
 ) -> Result:
     """Run surrogate-assisted minimization.
@@ -451,6 +461,9 @@ def minimize(
         Stopping condition. ``None`` means omitted, so the default stop
         condition applies. Cannot be combined with ``max_fe`` or a preset
         ``termination``.
+    repair : Repair, sequence of Repair, or None
+        Repair parts applied in order to each candidate before clipping and
+        rounding; ``None`` applies the projection alone.
     verbose : bool
         If ``False``, suppress per-generation log output. Default: ``True``.
 
@@ -482,6 +495,7 @@ def minimize(
         history_channels,
         evaluator,
         termination,
+        repair,
     )
 
 
@@ -505,6 +519,7 @@ def maximize(
     | None = None,
     evaluator: Any = None,
     termination: Termination | TerminationCondition | Callable | None = _UNSET,  # type: ignore
+    repair: Any = None,
     verbose: bool = True,
 ) -> Result:
     """Run surrogate-assisted maximization.
@@ -573,6 +588,9 @@ def maximize(
         Stopping condition. ``None`` means omitted, so the default stop
         condition applies. Cannot be combined with ``max_fe`` or a preset
         ``termination``.
+    repair : Repair, sequence of Repair, or None
+        Repair parts applied in order to each candidate before clipping and
+        rounding; ``None`` applies the projection alone.
     verbose : bool
         If ``False``, suppress per-generation log output. Default: ``True``.
 
@@ -604,4 +622,5 @@ def maximize(
         history_channels,
         evaluator,
         termination,
+        repair,
     )

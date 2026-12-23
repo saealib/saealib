@@ -21,7 +21,7 @@ from saealib.execution.preparation._common import (
 __all__ = ["_component_checks"]
 
 # A root termination may be any callable, so it is not required to carry a role.
-_ROOT_SLOTS = ("strategy", "initializer", "comparator")
+_ROOT_SLOTS = ("strategy", "initializer", "comparator", "repair")
 _STRATEGY_SLOTS = (
     "algorithm",
     "evaluation_planner",
@@ -33,6 +33,7 @@ _SLOT_ROLES = {
     "strategy": "strategy",
     "initializer": "initialization",
     "comparator": "comparator",
+    "repair": "repair",
     "algorithm": "algorithm",
     "evaluation_planner": "evaluation_planner",
     "feedback_builder": "feedback",
@@ -111,13 +112,35 @@ def _protocol_diagnostic(
     )
 
 
+def _root_attribute_positions(
+    part: _OptimizationPart, name: str
+) -> list[Position]:
+    """Return direct slot positions below ``part.root`` that name ``name``."""
+    from saealib.component.position import Attribute, Index, Key
+
+    found: list[Position] = []
+    for position in part.positions:
+        if position == part.root:
+            continue
+        remainder = position.parts[len(part.root.parts) :]
+        if not remainder or type(remainder[0]) is not Attribute:
+            continue
+        if remainder[0].name != name:
+            continue
+        if len(remainder) == 1 or (
+            len(remainder) == 2 and type(remainder[1]) in (Index, Key)
+        ):
+            found.append(position)
+    return found
+
+
 def _protocol_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
     diagnostics: list[Diagnostic] = []
     for name in _ROOT_SLOTS:
-        position = part.root.child_attribute(name)
-        component = part.tree.get(position)
-        if component is not None and not _carries_role(component, _SLOT_ROLES[name]):
-            diagnostics.append(_protocol_diagnostic(component, name, position))
+        for position in _root_attribute_positions(part, name):
+            component = part.tree[position]
+            if not _carries_role(component, _SLOT_ROLES[name]):
+                diagnostics.append(_protocol_diagnostic(component, name, position))
     strategy_position = part.root.child_attribute("strategy")
     strategy = part.tree.get(strategy_position)
     if strategy is not None:
@@ -398,6 +421,40 @@ def _component_checks(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
     )
 
 
+def _repair_diagnostics(
+    part: _OptimizationPart, problem: object
+) -> tuple[Diagnostic, ...]:
+    """Refuse repair parts for a problem whose space is not vectors."""
+    positions = _root_attribute_positions(part, "repair")
+    if not positions:
+        return ()
+    space, error = _read_declaration(problem, "space")
+    if error is not None or space is _MISSING or space is None:
+        return ()
+    representation, error = _read_declaration(space, "representation")
+    if error is not None or representation is _MISSING or representation is None:
+        return ()
+    kind = getattr(representation, "kind", "unknown")
+    if kind == "vector":
+        return ()
+    return tuple(
+        Diagnostic(
+            severity=Severity.ERROR,
+            code="repair_requires_vector_space",
+            message=(
+                "repair= requires a vector space; this problem uses the "
+                f"{kind!r} representation, which has no candidate repair."
+            ),
+            path=position,
+            resolutions=(
+                "Drop repair= for this problem, or use a vector space for the "
+                "problem's variables.",
+            ),
+        )
+        for position in positions
+    )
+
+
 def _problem_component_checks(
     part: _OptimizationPart, problem: object
 ) -> tuple[Diagnostic, ...]:
@@ -406,5 +463,6 @@ def _problem_component_checks(
         *_comparator_diagnostics(part, problem),
         *_pymoo_constraint_rule_diagnostics(part),
         *_acquisition_diagnostics(part, problem),
+        *_repair_diagnostics(part, problem),
         *_constraint_handler_diagnostics(problem),
     )

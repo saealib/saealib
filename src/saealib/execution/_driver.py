@@ -118,6 +118,7 @@ from saealib.exceptions import (
     TrialRollbackError,
     ValidationError,
 )
+from saealib.execution._active import _activating
 from saealib.execution._archive_rows import (
     apply_true_rows,
     rows_for,
@@ -3117,7 +3118,8 @@ class _Optimization:
         """Run one parent method with its context and failure propagation."""
         token = _PARENT_OPTIMIZATIONS.set(self)
         try:
-            result = call()
+            with _activating(self):
+                result = call()
         except BaseException as exc:
             failure = self._run.open_attempt.failure
             if failure is not None and exc is not failure:

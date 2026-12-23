@@ -19,7 +19,7 @@ from pymoo.operators.mutation.pm import PM
 from test_direct_runtime import FixedRows, ReversedDelivery, SplitPlanner
 from test_driver import ScriptedEvaluator
 from test_generation_based_runtime import _gb
-from test_genome_ga_pso_runtime import _ClampHandler
+from test_genome_ga_pso_runtime import _ClampRepair
 from test_individual_based_runtime import (
     _SURROGATE,
     _TRUE,
@@ -707,28 +707,40 @@ def test_driven_full_tell_scatters_reordered_offspring_and_ids() -> None:
         _assert_rows(problem, population)
 
 
-def test_driven_ask_repairs_candidates_with_handler_and_problem() -> None:
-    handler = _ClampHandler()
+def test_driven_ask_repairs_candidates_with_repair_part_and_problem() -> None:
+    from test_individual_based_runtime import _runtime as _live_runtime
+
+    class _Capture(SerialEvaluator):
+        def __init__(self) -> None:
+            super().__init__()
+            self.rows: list[np.ndarray] = []
+
+        def evaluate_request(self, request: Any, problem: Any) -> Any:
+            self.rows.append(np.asarray(request.x, dtype=float).copy())
+            return super().evaluate_request(request, problem)
+
+    handler = _ClampRepair()
     problem = Problem(
         func=lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
         dim=2,
         n_obj=1,
         direction=np.array([-1.0]),
         variables=[IntegerVariable(-3, 3), ContinuousVariable(-2.0, 2.0)],
-        handler=handler,
     )
     component = _pymoo(problem)
-    population = _initial_population(
-        problem, np.asarray([[-1.0, 0.0], [1.0, -0.5], [2.0, 0.5], [-2.0, 1.0]])
-    )
-    with _standalone(component, problem, seed=5):
-        candidates = component.ask(
-            population,
-            _unused_archive(),
-            n_offspring=4,
-            comparator=_unused_comparator(),
-        )
-    x = np.asarray(candidates.get_array("x"), dtype=float)
+    evaluator = _Capture()
+    with _live_runtime(
+        problem,
+        DirectStrategy(n_offspring=4, algorithm=component),
+        evaluator=evaluator,
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(2),
+        seed=5,
+        repair=handler,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+    x = evaluator.rows[-1]
     assert handler.repairs == 4
     assert (x <= 0.5).all()
     np.testing.assert_array_equal(x[:, 0], np.round(x[:, 0]))

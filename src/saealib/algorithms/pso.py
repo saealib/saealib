@@ -84,22 +84,20 @@ def _moved_positions(
     v_max: float | None,
     problem: Problem,
     bounds: tuple[np.ndarray, np.ndarray],
+    repair: Any,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return the next velocities of the swarm and its repaired positions.
 
     The velocity is clamped when ``v_max`` is set, and the clamped value is kept
-    even when the repair moves the position further.  Positions are repaired in
-    row order through the problem's constraint handler.
+    even when the repair moves the position further.  Positions are repaired
+    through the algorithm's shared candidate repair.
     """
     v_new = w * v + c1 * r1 * (pbest_x - x) + c2 * r2 * (leader - x)
     if v_max is not None:
         v_new = np.clip(v_new, -v_max, v_max)
     x_new = x + v_new
-    lb, ub = bounds
-    handler = problem.handler
-    constraints = problem.constraints
-    for i in range(len(x_new)):
-        x_new[i] = handler.repair(x_new[i], constraints, lb, ub)
+    del bounds, problem
+    x_new = repair(x_new)
     return v_new, x_new
 
 
@@ -315,6 +313,7 @@ class PSO(Algorithm):
             v_max=self.v_max,
             problem=self.problem,
             bounds=_driver_bounds(self.problem).bounds,
+            repair=self.repair_candidate,
         )
 
         candidates = population.empty_like(capacity=popsize)

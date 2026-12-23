@@ -465,10 +465,12 @@ def _runtime(
     seed: int = 11,
     **options: Any,
 ):
+    repair = options.pop("repair", None)
     root = Optimizer(
         strategy=strategy,
         initializer=DrivenRandom(8, 5) if initializer is None else initializer,
         termination=max_gen(2) if termination is None else termination,
+        repair=repair,
     )
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:

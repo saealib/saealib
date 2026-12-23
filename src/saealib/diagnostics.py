@@ -378,6 +378,16 @@ DIAGNOSTIC_CODES.register(
     ),
 )
 DIAGNOSTIC_CODES.register(
+    "repair_requires_vector_space",
+    VocabularyDescriptor(
+        name="repair_requires_vector_space",
+        description=(
+            "Candidate repair needs a vector space; a permutation or sequence "
+            "space has no candidate repair."
+        ),
+    ),
+)
+DIAGNOSTIC_CODES.register(
     "pymoo_constraint_rule_locked",
     VocabularyDescriptor(
         name="pymoo_constraint_rule_locked",

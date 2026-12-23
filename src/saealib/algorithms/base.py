@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -67,6 +67,22 @@ class Algorithm(Component):
         same candidate IDs.
         """
         raise NotImplementedError
+
+    def repair_candidate(self, x: Any) -> np.ndarray:
+        """Repair one solution or a batch with the run's repair parts.
+
+        The parts configured on the enclosing optimization run in order; the
+        result is then clipped to the bounds and integer and categorical
+        variables are rounded.  Outside a run the projection alone is applied.
+        """
+        from saealib.execution._active import _current_optimization
+        from saealib.repair import repair_candidates
+
+        optimization = _current_optimization()
+        repair = (
+            None if optimization is None else getattr(optimization.root, "repair", None)
+        )
+        return repair_candidates(x, problem=self.problem, repair=repair)
 
 
 register_role(

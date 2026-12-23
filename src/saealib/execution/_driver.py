@@ -4896,11 +4896,20 @@ def _arrival_rows(
     arrival: _Arrival,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Return the valid rows one arrival establishes, in its own order."""
+    ids, f, g, _cv = _arrival_true_rows(arrival)
+    return ids, f, g
+
+
+def _arrival_true_rows(
+    arrival: _Arrival,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Return the valid rows and their derived cv, in arrival order."""
     valid = np.flatnonzero(np.asarray(arrival.valid, dtype=bool))
     return (
         np.asarray(arrival.candidate_ids[valid], dtype=np.int64),
         np.asarray(arrival.f, dtype=np.float64)[valid],
         np.asarray(arrival.g, dtype=np.float64)[valid],
+        np.asarray(arrival.cv, dtype=np.float64)[valid],
     )
 
 
@@ -4987,12 +4996,9 @@ def _plan_rows(
         return [_ReleasedRows(*rows, cv, _first_request_id(entry, arrivals))]
     result: list[_ReleasedRows] = []
     for arrival in arrivals:
-        rows = _arrival_rows(arrival)
-        if len(rows[0]):
-            cv = _cv_for_rows(optimization, rows[2], rows_x(rows[0]))
-            result.append(
-                _ReleasedRows(rows[0], rows[1], rows[2], cv, int(arrival.request_id))
-            )
+        ids, f, g, cv = _arrival_true_rows(arrival)
+        if len(ids):
+            result.append(_ReleasedRows(ids, f, g, cv, int(arrival.request_id)))
     return result
 
 
@@ -5219,14 +5225,9 @@ def _arrival_ticket(arrival: _Arrival) -> _PlanTicket | None:
 
 def _apply_row_arrival(optimization: Any, rows_owner: Any, arrival: _Arrival) -> None:
     """Apply the confirmed rows of one arrival to a row request owner."""
-    from saealib.execution._derivation import collection_x
-
-    rows = _arrival_rows(arrival)
+    rows = _arrival_true_rows(arrival)
     if len(rows[0]):
-        indices = rows_for(rows_owner, rows[0])
-        x = collection_x(rows_owner, indices)
-        cv = _cv_for_rows(optimization, rows[2], x)
-        _apply_true_rows(rows_owner, (rows[0], rows[1], rows[2], cv))
+        _apply_true_rows(rows_owner, rows)
 
 
 def _receive_genomes(optimization: Any, x: Any) -> Any:

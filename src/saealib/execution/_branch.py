@@ -334,18 +334,22 @@ def _create_branch(
         if rows is not None:
             target = branch_tables.optimization.published.population
             _check_start_rows(rows, target.schema, template_position)
-            if (
-                "g" in rows.schema
-                and "cv" in rows.schema
-                and rows.get_array("g").shape[1]
-            ):
-                from saealib.execution._derivation import collection_x
+            if "g" in rows.schema and "cv" in rows.schema:
+                from saealib.execution._derivation import rederive_collection_cv
 
-                rows.update_array(
-                    "cv",
-                    branch_tables.optimization.aggregate_cv(
-                        rows.get_array("g"), collection_x(rows)
-                    ),
+                derived: dict[str, tuple[str, str, str]] = {}
+                for part in _driver._optimization_parts(tree).values():
+                    for position in part.positions:
+                        mapping = getattr(
+                            part.tree[position], "_derived_cv_columns", None
+                        )
+                        if mapping:
+                            derived.update(mapping)
+                rederive_collection_cv(
+                    rows,
+                    constraints=resolved.constraints,
+                    aggregator=getattr(copied, "violation_aggregator", None),
+                    derived_columns=derived,
                 )
             target._extend_internal(rows, preserve_ids=True)
         for part in _driver._optimization_parts(tree).values():

@@ -299,21 +299,36 @@ class ViolationAggregator(Component):
         violations : np.ndarray
             Per-constraint violation amounts, shape ``(n_rows, n_constraints)``.
             Each amount already reflects its constraint's threshold or
-            tolerance and is non-negative.
+            tolerance and is non-negative.  The array is read-only.
         x : Any
             The solutions of these rows.  For vector genomes this is the
             population's ``x`` column; for other representations it is what the
-            population stores for them (its genome batch).
+            population stores for them (its genome batch).  Arrays are
+            read-only.
         g : np.ndarray
-            Raw constraint values, shape ``(n_rows, n_constraints)``.
+            Raw constraint values, shape ``(n_rows, n_constraints)``.  The
+            array is read-only.
 
         Returns
         -------
         np.ndarray
-            One finite non-negative value per row, shape ``(n_rows,)``.
+            One non-negative value per row, shape ``(n_rows,)``.  Positive
+            infinity is allowed.
         """
         values = np.asarray(violations, dtype=float)
         return np.sum(values, axis=1)
+
+    def _criterion_key(self) -> tuple:
+        """Return a hashable key of this aggregator's type and parameters."""
+        from saealib.comparators.rules import _value_key
+
+        kind = type(self)
+        parameters = []
+        for name, value in sorted(self.__dict__.items()):
+            if name.startswith("__") or name in {"_written_parameters"}:
+                continue
+            parameters.append((name, _value_key(value)))
+        return (kind, tuple(parameters))
 
 
 register_role(

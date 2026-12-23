@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 import numpy as np
 
@@ -206,6 +206,10 @@ class PSO(Algorithm):
     Conference on Evolutionary Computation (ICEC)*, 69-73. (Introduces
     the inertia weight ``w`` used here.)
     """
+
+    _derived_cv_columns: ClassVar[dict[str, tuple[str, str, str]]] = {
+        "pbest_cv": ("pbest_g", "pbest_x", "pbest_f")
+    }
 
     # PSO's tell operation updates particle state row-for-row.  A
     # pre-selection strategy may evaluate only a subset, but shrinking the

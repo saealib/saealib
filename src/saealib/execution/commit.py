@@ -565,7 +565,12 @@ class _PreparedOptimization:
         copies = bool(self.values)
         replaced: dict[str, Any] = {}
         for slot in ("population", "archive", "pareto_archive"):
-            base = self.values[slot] if copies else getattr(self.owner.published, slot)
+            if copies:
+                base = self.values[slot]
+            elif slot in self.collections:
+                base = self.collections[slot]
+            else:
+                base = getattr(self.owner.published, slot)
             staged = self.staged.get(slot)
             operations = () if staged is None else staged._operations
             copy = None
@@ -603,6 +608,8 @@ class _PreparedOptimization:
                     copy = None
             if copy is not None:
                 replaced[slot] = copy
+            elif not copies and slot in self.collections:
+                replaced[slot] = base
         if copies:
             for slot in ("population", "archive", "pareto_archive"):
                 replaced.setdefault(slot, self.values[slot])
@@ -902,6 +909,8 @@ class _CommitPoint:
         self.hold: Any = None
         self.position_problems: dict[Position, Any] = {}
         self._applied_owners: dict[Position, Position] = {}
+        self._temporary_bindings: list[Any] = []
+        self._changed_aggregators: dict[Position, Position] = {}
         root_prepared = _PreparedOptimization(
             self,
             optimization,
@@ -936,6 +945,7 @@ class _CommitPoint:
                         self.tables.streams._prepare_entering(self.entering, self.seeds)
                     )
                     self._apply_values()
+                    self._prepare_aggregator_changes()
                     self._run_transitions()
                 else:
                     if not self._row_work():
@@ -948,7 +958,6 @@ class _CommitPoint:
                 self._evaluate_rows()
                 if configured:
                     self._declare_facts()
-                self._recompute_changed_aggregators()
             except BaseException as error:
                 self._abort(error)
                 return
@@ -1907,10 +1916,14 @@ class _CommitPoint:
         for prepared in self.prepared.values():
             prepared.prepare_facts()
 
-    def _recompute_changed_aggregators(self) -> None:
-        """Recompute cv from stored g after aggregator changes, without evaluations."""
+    def _prepare_aggregator_changes(self) -> None:
+        """Re-derive stored cv before any evaluation of an aggregator change."""
         from saealib.component.position import Attribute
-        from saealib.execution._derivation import aggregate_violations
+        from saealib.execution._derivation import (
+            rebuild_pareto_archive,
+            rederive_collection_cv,
+        )
+        from saealib.problem.constraint import ViolationAggregator
 
         parts = _optimization_parts(self.applied_tree)
 
@@ -1943,10 +1956,23 @@ class _CommitPoint:
                 and remainder[0].name == "violation_aggregator"
             ):
                 changed.setdefault(owner, position)
+        self._changed_aggregators = changed
         if not changed:
             return
+        for position in sorted(self.entering):
+            component = self.applied_tree[position]
+            if not isinstance(component, ViolationAggregator):
+                continue
+            self.tables._bind(
+                component,
+                position,
+                self.generators[position],
+                self.position_problems[position],
+            )
+            self._temporary_bindings.append(component)
         from saealib.execution._driver import _copy_collection
 
+        pending: dict[Position, dict[str, Any]] = {}
         for owner_position, source_position in changed.items():
             prepared = self.prepared.get(owner_position)
             if prepared is None:
@@ -1957,32 +1983,48 @@ class _CommitPoint:
                 continue
             aggregator = getattr(root, "violation_aggregator", None)
             constraints = owner.problem.constraints
-            replacements: dict[str, Any] = {}
+            derived: dict[str, tuple[str, str, str]] = {}
+            for position in parts[owner_position].positions:
+                mapping = getattr(
+                    parts[owner_position].tree[position], "_derived_cv_columns", None
+                )
+                if mapping:
+                    derived.update(mapping)
             try:
-                for slot in ("population", "archive", "pareto_archive"):
-                    base = prepared.collections.get(slot)
-                    if base is None:
-                        base = prepared.values.get(slot)
-                    if base is None:
-                        base = getattr(owner.published, slot)
-                    if "g" not in base.schema or "cv" not in base.schema:
-                        continue
-                    g = np.asarray(base.get_array("g"), dtype=float)
-                    if g.ndim != 2 or g.shape[1] == 0 or len(g) == 0:
-                        continue
-                    current = np.asarray(base.get_array("cv"), dtype=float).copy()
-                    from saealib.execution._derivation import collection_x
-
-                    finite = ~np.isnan(g).any(axis=1)
-                    indices = np.flatnonzero(finite)
-                    if len(indices):
-                        x = collection_x(base, indices)
-                        current[finite] = aggregate_violations(
-                            aggregator, constraints, g[finite], x
-                        )
-                    copy = _copy_collection(base)
-                    copy.update_array("cv", current.astype(base.schema["cv"].dtype))
-                    replacements[slot] = copy
+                pop_base = prepared.collections.get("population")
+                if pop_base is None:
+                    pop_base = prepared.values.get("population")
+                if pop_base is None:
+                    pop_base = owner.published.population
+                arch_base = prepared.collections.get("archive")
+                if arch_base is None:
+                    arch_base = prepared.values.get("archive")
+                if arch_base is None:
+                    arch_base = owner.published.archive
+                pareto_base = prepared.collections.get("pareto_archive")
+                if pareto_base is None:
+                    pareto_base = prepared.values.get("pareto_archive")
+                if pareto_base is None:
+                    pareto_base = owner.published.pareto_archive
+                population_copy = _copy_collection(pop_base)
+                archive_copy = _copy_collection(arch_base)
+                rederive_collection_cv(
+                    population_copy,
+                    constraints=constraints,
+                    aggregator=aggregator,
+                    derived_columns=derived,
+                )
+                rederive_collection_cv(
+                    archive_copy,
+                    constraints=constraints,
+                    aggregator=aggregator,
+                )
+                pareto_copy = rebuild_pareto_archive(archive_copy, pareto_base)
+                pending[owner_position] = {
+                    "population": population_copy,
+                    "archive": archive_copy,
+                    "pareto_archive": pareto_copy,
+                }
             except Exception as error:
                 diagnostic = _diagnostic(
                     source_position, str(error), "violation_aggregation_failed"
@@ -1996,8 +2038,15 @@ class _CommitPoint:
                 raise _RejectionError(
                     source_position, wrapped, diagnostic=diagnostic
                 ) from error
-            if replacements:
-                prepared.collections.update(replacements)
+        for owner_position, replacements in pending.items():
+            self.prepared[owner_position].collections.update(replacements)
+
+    def _release_temporary_bindings(self) -> None:
+        """Unbind components bound only for this commit point."""
+        bindings, self._temporary_bindings = self._temporary_bindings, []
+        for component in reversed(bindings):
+            if _binding_of(component) is not None:
+                self.tables.store.unbind(component)
 
     # ------------------------------------------------------- final placement
 
@@ -2065,6 +2114,7 @@ class _CommitPoint:
             prepared.publish_normal()
         if version:
             self._refresh_ancestor_observations()
+        self._temporary_bindings = []
         self._consume()
         for prepared in self.prepared.values():
             prepared.record_history()
@@ -2164,7 +2214,11 @@ class _CommitPoint:
         """Classify the failure, undo the raw writes, and handle the records."""
         runtime = self.runtime
         self._exit_check()
+        self._release_temporary_bindings()
         rejected = error if isinstance(error, _RejectionError) else None
+        if self.after and rejected is not None and self._changed_aggregators:
+            self._recover_aggregator_change(error, rejected)
+            return
         if self.after:
             secondary = self._cleanup(error)
             if rejected is None:
@@ -2190,6 +2244,108 @@ class _CommitPoint:
                 stacklevel=2,
             )
             self._consume()
+            return
+        _raise(self._rejection(rejected), secondary or rejected.cause)
+
+    def _recover_aggregator_change(
+        self, error: BaseException, rejected: _RejectionError
+    ) -> None:
+        """Roll back an aggregator change that failed after evaluations started."""
+        from saealib.execution._derivation import (
+            rebuild_pareto_archive,
+            rederive_collection_cv,
+        )
+        from saealib.execution.transition import _rebuild_values
+
+        runtime = self.runtime
+        ledger = self.tables.ledger
+        self._undo(error)
+        secondary: BaseException | None = None
+
+        def attempt(action: Callable[[], None]) -> None:
+            nonlocal secondary
+            try:
+                action()
+            except BaseException as extra:
+                if extra is error:
+                    return
+                if secondary is None:
+                    secondary = (
+                        extra.cause if isinstance(extra, _RejectionError) else extra
+                    )
+
+        parts = _optimization_parts(self.tables.tree)
+        try:
+            if not ledger.fatal:
+                attempt(self._release_tickets)
+            for prepared in self.prepared.values():
+                if not (
+                    prepared.values
+                    or ledger.charged_for(prepared.problem) > prepared.charged_before
+                ):
+                    continue
+                attempt(
+                    lambda prepared=prepared: setattr(
+                        prepared,
+                        "values",
+                        _rebuild_values(prepared.owner, prepared.tickets),
+                    )
+                )
+                if not prepared.values:
+                    continue
+                part = parts.get(prepared.position)
+                derived: dict[str, tuple[str, str, str]] = {}
+                if part is not None:
+                    for position in part.positions:
+                        mapping = getattr(
+                            self.tables.tree[position], "_derived_cv_columns", None
+                        )
+                        if mapping:
+                            derived.update(mapping)
+                aggregator = getattr(prepared.owner.root, "violation_aggregator", None)
+                constraints = prepared.owner.problem.constraints
+                try:
+                    rederive_collection_cv(
+                        prepared.values["population"],
+                        constraints=constraints,
+                        aggregator=aggregator,
+                        derived_columns=derived,
+                    )
+                    rederive_collection_cv(
+                        prepared.values["archive"],
+                        constraints=constraints,
+                        aggregator=aggregator,
+                    )
+                    prepared.values["pareto_archive"] = rebuild_pareto_archive(
+                        prepared.values["archive"],
+                        prepared.values["pareto_archive"],
+                    )
+                except BaseException as extra:
+                    if secondary is None:
+                        secondary = extra
+            if any(
+                prepared.values
+                or ledger.charged_for(prepared.problem) > prepared.charged_before
+                for prepared in self.prepared.values()
+            ):
+                attempt(self._publish_values)
+        finally:
+            hold = self.hold
+            self.hold = None
+            if hold is not None and not ledger.fatal:
+                attempt(lambda: ledger.release(hold))
+        if not (runtime._close_requested or runtime._closed):
+            attempt(self._warn_requests)
+        self.after = False
+        self._consume()
+        if runtime.on_rejection != "stop":
+            warnings.warn(
+                f"{rejected.position}: {type(rejected.cause).__name__} refused a "
+                "change; the commit point continues with the published "
+                "configuration",
+                RuntimeWarning,
+                stacklevel=2,
+            )
             return
         _raise(self._rejection(rejected), secondary or rejected.cause)
 

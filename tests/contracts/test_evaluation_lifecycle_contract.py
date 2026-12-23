@@ -31,10 +31,10 @@ def test_result_channels_have_exact_shapes_and_owned_arrays():
     result = EvaluationResult(
         np.ones((2, 2)),
         np.empty((2, 0)),
-        np.array([1, 2], dtype=np.int64),
-        np.ones(2),
-        np.ones((2, 2)),
-        {"raw": np.ones((2, 3))},
+        candidate_ids=np.array([1, 2], dtype=np.int64),
+        cost=np.ones(2),
+        noise=np.ones((2, 2)),
+        outputs={"raw": np.ones((2, 3))},
     )
     assert result.noise is not None and result.noise.shape == (2, 2)
     assert result.cost is not None and result.cost.shape == (2,)

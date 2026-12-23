@@ -159,10 +159,10 @@ class EvaluationResult:
 
     f: np.ndarray
     g: np.ndarray
-    candidate_ids: np.ndarray | None = None
-    cost: np.ndarray | None = None
-    noise: np.ndarray | None = None
-    outputs: dict[str, np.ndarray] = field(default_factory=dict)
+    candidate_ids: np.ndarray | None = field(default=None, kw_only=True)
+    cost: np.ndarray | None = field(default=None, kw_only=True)
+    noise: np.ndarray | None = field(default=None, kw_only=True)
+    outputs: dict[str, np.ndarray] = field(default_factory=dict, kw_only=True)
 
     def __post_init__(self) -> None:
         self.f = _owned_array(self.f, dtype=np.dtype(np.float64), ndim=2, name="f")
@@ -363,7 +363,7 @@ class EvaluationRequest:
     request_id: np.int64
     candidate_ids: np.ndarray
     payload: GenomeBatch
-    outputs: tuple[str, ...] = ("f", "g", "cv")
+    outputs: tuple[str, ...] = ("f", "g")
     metadata: Mapping[str, Any] = field(default_factory=dict)
 
     def __init__(
@@ -371,7 +371,7 @@ class EvaluationRequest:
         request_id: np.int64,
         candidate_ids: np.ndarray,
         payload: GenomeBatch | np.ndarray | None = None,
-        outputs: tuple[str, ...] = ("f", "g", "cv"),
+        outputs: tuple[str, ...] = ("f", "g"),
         metadata: Mapping[str, Any] | None = None,
         *,
         x: np.ndarray | None = None,

@@ -321,22 +321,34 @@ def _rows_for(candidates: Any, candidate_ids: np.ndarray) -> np.ndarray:
     if source is None:
         raise EvaluationProtocolError("the candidate population has no candidate IDs")
     source = np.asarray(source, dtype=np.int64)
-    rows = [
-        np.flatnonzero(source == int(candidate_id)) for candidate_id in candidate_ids
-    ]
-    if any(len(row) != 1 for row in rows):
+    index: dict[int, int] = {}
+    duplicate: set[int] = set()
+    for row, value in enumerate(source.tolist()):
+        value = int(value)
+        if value in index:
+            duplicate.add(value)
+        else:
+            index[value] = row
+    try:
+        rows = [index[int(candidate_id)] for candidate_id in candidate_ids]
+    except KeyError:
+        raise EvaluationProtocolError(
+            "an evaluated candidate is not in the candidate population"
+        ) from None
+    if any(int(candidate_id) in duplicate for candidate_id in candidate_ids):
         raise EvaluationProtocolError(
             "an evaluated candidate is not in the candidate population"
         )
-    return np.asarray([int(row[0]) for row in rows], dtype=np.intp)
+    return np.asarray(rows, dtype=np.intp)
 
 
 def _request_x_rows(request: _Request, candidate_ids: list[int]) -> Any:
     """Return the request solutions for ``candidate_ids`` as stored."""
     from saealib.population.genome import DenseVectorBatch, GenomeBatch
 
-    source_ids = [int(value) for value in request.candidate_ids]
-    positions = [source_ids.index(int(value)) for value in candidate_ids]
+    source_ids = np.asarray(request.candidate_ids, dtype=np.int64)
+    index = {int(value): row for row, value in enumerate(source_ids.tolist())}
+    positions = [index[int(value)] for value in candidate_ids]
     payload = request.payload
     if payload is None:
         payload = request.payload_rows

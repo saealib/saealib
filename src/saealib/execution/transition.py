@@ -537,12 +537,20 @@ def _split_request(
     return _split_plan(plan, chunks)
 
 
-def _copy_values(optimization: Any, values: dict[str, Any]) -> None:
-    """Fill *values* with copies of the optimization's published collections."""
+def _copy_values(
+    optimization: Any,
+    values: dict[str, Any],
+    *,
+    overrides: dict[str, Any] | None = None,
+) -> None:
+    """Fill *values* with copies of the optimization's current collections."""
     from saealib.execution._driver import _copy_collection
 
     for slot in _SLOTS:
-        values[slot] = _copy_collection(getattr(optimization.published, slot))
+        base = None if overrides is None else overrides.get(slot)
+        if base is None:
+            base = getattr(optimization.published, slot)
+        values[slot] = _copy_collection(base)
 
 
 def _apply_arrival(values: dict[str, Any], arrival: Any, optimization: Any) -> None:
@@ -553,23 +561,17 @@ def _apply_arrival(values: dict[str, Any], arrival: Any, optimization: Any) -> N
     """
     from saealib.execution._driver import (
         _apply_true_rows,
-        _arrival_rows,
+        _arrival_true_rows,
         _copy_collection,
     )
     from saealib.execution.driving import _intake
 
-    rows = _arrival_rows(arrival)
+    rows = _arrival_true_rows(arrival)
     if not len(rows[0]):
         return
     population = _copy_collection(values["population"])
     archive = _copy_collection(values["archive"])
     pareto_archive = _copy_collection(values["pareto_archive"])
-    from saealib.execution._derivation import collection_x
-
-    row_indices = rows_for(population, rows[0])
-    x = collection_x(population, row_indices)
-    cv = np.asarray(optimization.aggregate_cv(rows[2], x), dtype=np.float64)
-    rows = (rows[0], rows[1], rows[2], cv)
     _apply_true_rows(population, rows)
     _intake(
         population,
@@ -793,7 +795,15 @@ def _evaluate_request(
         return _empty_outcome(optimization.problem, refused=True)
     runtime._commit.hold = hold
     if not values:
-        _copy_values(optimization, values)
+        commit = runtime._commit
+        prepared = (
+            None if commit is None else commit.prepared.get(optimization.position)
+        )
+        _copy_values(
+            optimization,
+            values,
+            overrides=None if prepared is None else prepared.collections,
+        )
 
     def apply(arrival: Any) -> None:
         _apply_arrival(values, arrival, optimization)

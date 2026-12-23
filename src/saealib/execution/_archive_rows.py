@@ -27,10 +27,23 @@ def rows_for(owner: Any, candidate_ids: Any) -> np.ndarray:
     if "id" not in owner.schema:
         raise EvaluationProtocolError("evaluation owner requires candidate IDs")
     source = np.asarray(owner.get_array("id"), dtype=np.int64)
-    rows = [np.flatnonzero(source == value) for value in candidate_ids]
-    if any(len(row) != 1 for row in rows):
+    index: dict[int, int] = {}
+    duplicate: set[int] = set()
+    for row, value in enumerate(source.tolist()):
+        value = int(value)
+        if value in index:
+            duplicate.add(value)
+        else:
+            index[value] = row
+    try:
+        rows = [index[int(value)] for value in candidate_ids]
+    except KeyError:
+        raise EvaluationProtocolError(
+            "evaluated candidate is not in the owner"
+        ) from None
+    if any(int(value) in duplicate for value in candidate_ids):
         raise EvaluationProtocolError("evaluated candidate is not in the owner")
-    return np.asarray([int(row[0]) for row in rows], dtype=np.intp)
+    return np.asarray(rows, dtype=np.intp)
 
 
 def apply_true_rows(
@@ -49,6 +62,28 @@ def apply_true_rows(
     }
     _set_objectives_true(owner, values, len(rows))
     owner.update_rows(rows, values)
+
+
+def add_owner_rows(target: Any, owner: Any, rows: Iterable[int]) -> None:
+    """Add the given rows of ``owner`` to one Pareto archive."""
+    has_id = "id" in owner.schema
+    extras = _extra_columns(target, owner, None)
+    copies_constraints = _copies_constraints(target, owner)
+    has_source = OBJECTIVE_SOURCE_COLUMN in target.schema
+    for row in rows:
+        row = int(row)
+        individual = owner[row]
+        target.add(
+            _row_entry(
+                extras,
+                has_source,
+                owner,
+                row,
+                individual,
+                has_id,
+                copies_constraints,
+            )
+        )
 
 
 def append_archive_rows(

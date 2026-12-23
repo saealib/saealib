@@ -330,3 +330,18 @@ class TestJoblibEvaluator:
         import saealib
 
         assert saealib.JoblibEvaluator is JoblibEvaluator
+
+
+def test_request_defaults_to_raw_outputs_and_result_options_are_keyword_only():
+    request = EvaluationRequest(
+        np.int64(1), np.array([1], dtype=np.int64), np.ones((1, 1))
+    )
+    assert request.outputs == ("f", "g")
+    positional = (
+        np.ones((1, 1)),
+        np.ones((1, 0)),
+        np.array([1], dtype=np.int64),
+    )
+    construct: Any = EvaluationResult
+    with pytest.raises(TypeError):
+        construct(*positional)

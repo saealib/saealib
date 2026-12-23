@@ -208,12 +208,14 @@ class Runtime:
                 None,
             )
             return None, cause
-        non_empty = [archive for archive in archives if len(archive) > 0]
-        total_rows = sum(len(archive) for archive in non_empty)
-        merged = non_empty[0].empty_like(capacity=max(total_rows, 1))
-        merged._extend_internal(non_empty[0], preserve_ids=True)
+        non_empty = [archive for archive in children if len(archive.published.archive)]
+        archives = [child.published.archive for child in non_empty]
+        merged = archives[0].empty_like(
+            capacity=max(sum(len(archive) for archive in archives), 1)
+        )
+        merged._extend_internal(archives[0], preserve_ids=True)
         seen_ids = {int(cid) for cid in merged.get_array("id")}
-        for archive in non_empty[1:]:
+        for archive in archives[1:]:
             archive_ids = np.asarray(archive.get_array("id"), dtype=np.int64)
             keep = np.array(
                 [
@@ -228,6 +230,26 @@ class Runtime:
             subset = archive.extract(keep)
             merged._extend_internal(subset, preserve_ids=True)
             seen_ids.update(int(archive_ids[idx]) for idx in keep)
+        aggregators = [
+            getattr(child.root, "violation_aggregator", None) for child in children
+        ]
+        keys = [
+            (
+                type(aggregator),
+                None if aggregator is None else aggregator._criterion_key(),
+            )
+            for aggregator in aggregators
+        ]
+        if any(key != keys[0] for key in keys[1:]):
+            from saealib.execution._derivation import rederive_collection_cv
+            from saealib.problem.view import _unwrap_problem
+
+            rederive_collection_cv(
+                merged,
+                constraints=_unwrap_problem(first_problem).constraints,
+                aggregator=None,
+                true_only=False,
+            )
         return (
             target.observation._with_merged_archive(
                 merged,

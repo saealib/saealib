@@ -38,9 +38,10 @@ f(violations, x, g) -> cv
 - **`x`**: the solutions of those rows. For vector genomes this is the population's `x` column; for other representations it is what the population stores for them (its genome batch).
 - **`g`**: raw constraint values, shape `(n_rows, n_constraints)`.
 
-It returns one finite value of at least 0 per row, shape `(n_rows,)`.
+The three arrays are read-only views; writing into them raises an error naming the aggregator and never changes stored values.
+It returns one non-negative value per row, shape `(n_rows,)`. Positive infinity is a valid value, and a raw constraint value of `+inf` may therefore produce a `cv` of `+inf`; only NaN, negative values, and a wrong shape are refused.
 The runtime always passes the same three arguments without inspecting the function's signature.
-An invalid return (wrong shape, a negative value, NaN, or infinity) or a raised exception is reported as an error naming the aggregator.
+An invalid return or a raised exception is reported as an error naming the aggregator.
 
 A plain function works:
 
@@ -87,9 +88,11 @@ To write a component, subclass `ViolationAggregator` and override `aggregate(sel
 `self.problem` gives access to the read-only constraints when a function needs a threshold or constraint type.
 
 `EvaluationResult` no longer carries `cv`; custom evaluators return only raw `f` and `g`.
-Replacing an aggregator or changing its parameters at a commit point recomputes `cv` for the population, archive, and Pareto archive from their stored `g` without running evaluations, and rolls the configuration and columns back if recomputation fails.
+Replacing an aggregator or changing its parameters at a commit point recomputes `cv` from stored `g` without running evaluations: true-evaluation rows of the population and archive, the initialized personal bests of PSO, and the Pareto archive, which is rebuilt from the archive by its own insertion rule; predicted rows keep their present `cv`.
+The new aggregator is bound to the problem and random stream before it is called, re-derivation is validated before evaluations of the change are issued, and a failure rolls the configuration and columns back.
 Rows without `g` keep their present treatment.
 Changing the aggregator while pymoo or DEAP is active is refused at the commit point for the same reason a constraint-rule change is.
+When results of several islands are merged, their `cv` values are kept if every island uses the same aggregator type with the same parameters; otherwise the merged rows are re-derived with the default sum.
 
 ### The former epsilon aggregation
 

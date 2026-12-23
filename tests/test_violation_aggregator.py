@@ -6,19 +6,22 @@ import numpy as np
 import pytest
 
 from saealib import (
+    DirectStrategy,
     EqualityConstraint,
     InequalityConstraint,
     LHSInitializer,
     Optimizer,
     Problem,
+    SetParameter,
     ViolationAggregator,
+    max_fe,
     max_gen,
 )
 from saealib.component import runtime_parameters
 from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import ReplacementRejectedError, ValidationError
 from saealib.execution._derivation import aggregate_violations
-from saealib.execution.commit import ReplaceComponent, SetParameter
+from saealib.execution.commit import ReplaceComponent
 
 
 def _problem(*, equality: bool = False, constrained: bool = True) -> Problem:
@@ -284,3 +287,250 @@ def test_replacing_aggregator_with_plain_function_at_runtime() -> None:
             np.testing.assert_allclose(
                 runtime.result().archive.get_array("cv")[: len(expected)], expected
             )
+
+
+def test_each_received_row_is_aggregated_once() -> None:
+    seen: list[int] = []
+
+    def count(violations, x, g):
+        del x, g
+        seen.append(len(violations))
+        return np.sum(violations, axis=1)
+
+    problem = _problem()
+    root = Optimizer(
+        problem,
+        strategy=DirectStrategy(),
+        initializer=LHSInitializer(4, 4),
+        termination=max_fe(12),
+        violation_aggregator=count,
+    )
+    with root.create_runtime(seed=1) as runtime:
+        runtime.run()
+        assert sum(seen) == runtime.result().fe
+
+
+def test_positive_infinity_is_a_valid_aggregate_and_bad_columns_are_refused() -> None:
+    constraints = [InequalityConstraint(lambda x: 1.0)]
+    g = np.array([[np.inf], [-np.inf]])
+    x = np.zeros((2, 1))
+    np.testing.assert_array_equal(
+        aggregate_violations(None, constraints, g, x), [np.inf, 0.0]
+    )
+
+    def returns_infinity(violations, x, g):
+        del x, g
+        return np.full(len(violations), np.inf)
+
+    np.testing.assert_array_equal(
+        aggregate_violations(returns_infinity, constraints, g, x), [np.inf, np.inf]
+    )
+    with pytest.raises(ValidationError, match="column"):
+        aggregate_violations(None, constraints, np.zeros((2, 2)), x)
+
+
+def test_aggregator_arrays_are_read_only_and_errors_name_the_aggregator() -> None:
+    constraints = [InequalityConstraint(lambda x: float(x[0]), threshold=0.5)]
+    g = np.array([[0.2], [0.8]])
+    x = np.array([[0.2], [0.8]])
+
+    class MutatesInputs(ViolationAggregator):
+        def aggregate(self, violations, x, g):
+            violations[0, 0] = 10.0
+            return np.sum(violations, axis=1)
+
+    with pytest.raises(ValidationError, match="MutatesInputs"):
+        aggregate_violations(MutatesInputs(), constraints, g, x)
+    np.testing.assert_array_equal(g, [[0.2], [0.8]])
+    np.testing.assert_array_equal(x, [[0.2], [0.8]])
+
+    class MutatesX(ViolationAggregator):
+        def aggregate(self, violations, x, g):
+            del violations, g
+            x[0, 0] = 99.0
+            return np.zeros(len(x))
+
+    with pytest.raises(ValidationError, match="MutatesX"):
+        aggregate_violations(MutatesX(), constraints, g, x)
+    np.testing.assert_array_equal(x, [[0.2], [0.8]])
+
+
+def test_predicted_rows_keep_cv_when_an_aggregator_is_reapplied() -> None:
+    from saealib import PopulationAttribute
+    from saealib.execution._derivation import rederive_collection_cv
+    from saealib.feedback import OBJECTIVE_SOURCE_CODES, TRUE
+    from saealib.population import Population
+    from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+
+    attrs = [
+        PopulationAttribute("x", np.float64, (1,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("g", np.float64, (1,)),
+        PopulationAttribute("cv", np.float64, (), default=0.0),
+        PopulationAttribute(OBJECTIVE_SOURCE_COLUMN, np.uint8, (), default=255),
+    ]
+    population = Population(attrs, 2)
+    population._extend_internal(
+        {
+            "x": np.array([[0.0], [2.0]]),
+            "f": np.array([[0.0], [4.0]]),
+            "g": np.array([[-1.0], [2.0]]),
+            "cv": np.array([0.0, 99.0]),
+            OBJECTIVE_SOURCE_COLUMN: np.array(
+                [OBJECTIVE_SOURCE_CODES[TRUE], OBJECTIVE_SOURCE_CODES["surrogate"]],
+                dtype=np.uint8,
+            ),
+        },
+        preserve_ids=True,
+    )
+    constraints = [InequalityConstraint(lambda x: 0.0)]
+    rederive_collection_cv(population, constraints=constraints, aggregator=None)
+    np.testing.assert_array_equal(population.get_array("cv"), [0.0, 99.0])
+
+
+def test_replacing_aggregator_binds_problem_and_rng_before_recompute() -> None:
+    problem = _problem()
+    root = Optimizer(
+        problem,
+        strategy=DirectStrategy(),
+        initializer=LHSInitializer(4, 4),
+        termination=max_gen(3),
+    )
+
+    class Bound(ViolationAggregator):
+        def __init__(self) -> None:
+            self.draw = None
+
+        def aggregate(self, violations, x, g):
+            assert self.problem.n_constraints == 1
+            self.draw = float(self.rng.random())
+            return 2.0 * np.sum(violations, axis=1)
+
+    replacement = Bound()
+    with root.create_runtime(seed=1, on_rejection="stop") as runtime:
+        runtime.step()
+        runtime.request(ReplaceComponent("violation_aggregator", replacement))
+        runtime.step()
+        active = runtime.optimizer.violation_aggregator
+        assert active.draw is not None
+        g = runtime.result().archive.get_array("g")
+        np.testing.assert_allclose(
+            runtime.result().archive.get_array("cv")[: len(g)],
+            2.0 * np.maximum(0.0, g[:, 0]),
+        )
+
+
+def test_replacing_aggregator_recomputes_pso_personal_bests() -> None:
+    from saealib import PSO
+
+    def weighted(first: float, second: float):
+        weights = np.array([first, second])
+
+        def aggregate(violations, x, g):
+            del x, g
+            return violations @ weights
+
+        return aggregate
+
+    problem = Problem(
+        func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[
+            InequalityConstraint(lambda x: 5.0 - float(np.sum(x))),
+            InequalityConstraint(lambda x: 5.0 + float(x[0])),
+        ],
+    )
+    root = Optimizer(
+        problem,
+        algorithm=PSO(),
+        strategy=DirectStrategy(),
+        initializer=LHSInitializer(6, 6),
+        termination=max_gen(4),
+        violation_aggregator=weighted(1.0, 1.0),
+    )
+    with root.create_runtime(seed=1) as runtime:
+        runtime.step()
+        runtime.step()
+        runtime.request(ReplaceComponent("violation_aggregator", _Scaled(1.0)))
+        runtime.step()
+        population = runtime.result().population
+        pbest_g = population.get_array("pbest_g")
+        pbest_cv = population.get_array("pbest_cv")
+        expected = np.maximum(0.0, pbest_g).sum(axis=1)
+        initialized = ~np.isnan(pbest_g).any(axis=1)
+        np.testing.assert_allclose(pbest_cv[initialized], expected[initialized])
+
+
+def test_aggregator_change_rebuilds_pareto_archive_from_the_archive() -> None:
+    problem = Problem(
+        func=lambda x: float(x[0]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[
+            InequalityConstraint(lambda x: 3.0 + float(x[0])),
+            InequalityConstraint(lambda x: 3.0 - float(x[0])),
+        ],
+    )
+
+    def old(violations, x, g):
+        del x, g
+        return 10.0 * violations[:, 0] + violations[:, 1]
+
+    def new(violations, x, g):
+        del x, g
+        return violations[:, 0] + 10.0 * violations[:, 1]
+
+    with Optimizer(
+        problem,
+        strategy=DirectStrategy(),
+        initializer=LHSInitializer(8, 8),
+        termination=max_gen(6),
+        violation_aggregator=old,
+    ).create_runtime(seed=1) as runtime:
+        runtime.step()
+        runtime.step()
+        runtime.request(ReplaceComponent("violation_aggregator", new))
+        runtime.step()
+        archive = runtime.result().archive
+        pareto = runtime.result().pareto_archive
+        assert float(pareto.get_array("cv").min()) == pytest.approx(
+            float(archive.get_array("cv").min())
+        )
+
+
+def test_islands_with_different_aggregators_merge_with_default_sum() -> None:
+    from saealib import Islands
+    from saealib.execution._derivation import violation_amounts
+
+    problem = _problem()
+
+    def doubled(violations, x, g):
+        del x, g
+        return 2.0 * np.sum(violations, axis=1)
+
+    def island(aggregator) -> Optimizer:
+        return Optimizer(
+            problem,
+            strategy=DirectStrategy(),
+            initializer=LHSInitializer(4, 4),
+            termination=max_gen(2),
+            violation_aggregator=aggregator,
+        )
+
+    with Islands(
+        [island(None), island(doubled)], problem=problem, migration_interval=1
+    ).create_runtime(seed=1) as runtime:
+        runtime.run()
+        archive = runtime.result().archive
+        g = archive.get_array("g")
+        expected = violation_amounts(problem.constraints, g).sum(axis=1)
+        np.testing.assert_allclose(
+            archive.get_array("cv")[: len(g)], expected[: len(g)]
+        )

@@ -1991,10 +1991,6 @@ def test_infinite_objective_and_constraint_rows_stay_valid(
         seed=23,
     )
     try:
-        if channel == "constraint" and value > 0:
-            with pytest.raises(ValidationError, match="finite"):
-                _settle(runtime)
-            return
         assert _settle(runtime) is StepStatus.ADVANCED
         assert runtime.ledger.charged == 3
         observation = runtime.optimization.observation
@@ -2008,7 +2004,10 @@ def test_infinite_objective_and_constraint_rows_stay_valid(
             g = np.asarray(archived.get_array("g")[:3], dtype=float)
             cv = np.asarray(archived.get_array("cv")[:3], dtype=float)
             assert all(item == value for item in g.reshape(-1))
-            assert (cv == 0.0).all()
+            if value > 0:
+                assert (cv == value).all()
+            else:
+                assert (cv == 0.0).all()
     finally:
         runtime.close()
         _close_evaluator(evaluator)

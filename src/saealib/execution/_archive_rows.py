@@ -24,24 +24,27 @@ _STANDARD_COLUMNS = frozenset(
 
 def rows_for(owner: Any, candidate_ids: Any) -> np.ndarray:
     """Return owner row indices for candidate IDs in the given order."""
-    if "id" not in owner.schema:
+    try:
+        source = owner.get_array("id")
+    except (AttributeError, KeyError, ValueError):
+        source = getattr(owner, "ids", None)
+        if source is None:
+            source = getattr(owner, "candidate_ids", None)
+    if source is None:
         raise EvaluationProtocolError("evaluation owner requires candidate IDs")
-    source = np.asarray(owner.get_array("id"), dtype=np.int64)
     index: dict[int, int] = {}
     duplicate: set[int] = set()
-    for row, value in enumerate(source.tolist()):
-        value = int(value)
+    for row, value in enumerate(np.asarray(source, dtype=np.int64).tolist()):
         if value in index:
             duplicate.add(value)
         else:
             index[value] = row
-    try:
-        rows = [index[int(value)] for value in candidate_ids]
-    except KeyError:
-        raise EvaluationProtocolError(
-            "evaluated candidate is not in the owner"
-        ) from None
-    if any(int(value) in duplicate for value in candidate_ids):
+    rows = [index.get(int(value), -1) for value in candidate_ids]
+    bad = any(
+        row < 0 or int(value) in duplicate
+        for row, value in zip(rows, candidate_ids, strict=True)
+    )
+    if bad:
         raise EvaluationProtocolError("evaluated candidate is not in the owner")
     return np.asarray(rows, dtype=np.intp)
 

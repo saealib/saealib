@@ -1216,6 +1216,7 @@ def test_spea2_compare_agrees_with_dominance_for_infinite_values() -> None:
     pop = _population([[1.0, 1.0], [np.inf, 2.0], [3.0, -np.inf]], [0, 0, 0])
     pairs = np.array([[0, 1], [0, 2], [1, 2]])
     labels = comparator._pairwise_labels(pop, pairs)
+    assert labels.tolist() == [-1, 0, 1]
     np.testing.assert_array_equal(
         labels, Comparator._pairwise_labels(comparator, pop, pairs)
     )

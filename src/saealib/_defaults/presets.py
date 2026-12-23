@@ -50,7 +50,7 @@ _FLAT_PRESET_KEYS = frozenset(
 _NESTED_PRESET_KEYS = frozenset(
     {"schema_version", "optimizer", *_PRESET_TOP_LEVEL_KEYS}
 )
-_STRIPPED_PARAMS = ("dim", "direction")
+_STRIPPED_PARAMS = ("dim",)
 
 
 class _PresetWritePolicy:
@@ -58,7 +58,6 @@ class _PresetWritePolicy:
 
     def __init__(self) -> None:
         self.events: list[str] = []
-        self.keep_direction = False
 
     @staticmethod
     def _is_problem(value: object) -> bool:

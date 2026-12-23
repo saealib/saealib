@@ -70,7 +70,7 @@ def test_algorithms_resolve_bounds_once_per_ask() -> None:
         state,
         cast(Any, SimpleNamespace(dispatch=lambda event: None)),
     )
-    require.assert_any_call("BoundsService")
+    require.assert_not_called()
 
     state = _state()
     registry = state.problem.space.services

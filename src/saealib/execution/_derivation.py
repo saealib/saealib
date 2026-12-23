@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 import numpy as np
@@ -16,16 +16,7 @@ from saealib.problem.constraint import (
 )
 
 
-def _aggregator_name(aggregator: Any) -> str:
-    function = getattr(aggregator, "function", None)
-    if function is not None:
-        return getattr(function, "__name__", type(aggregator).__name__)
-    if aggregator is None:
-        return "ViolationAggregator"
-    return type(aggregator).__name__
-
-
-def _readonly_array(value: Any) -> Any:
+def _readonly(value: Any) -> Any:
     if isinstance(value, np.ndarray):
         view = value.view()
         view.flags.writeable = False
@@ -33,92 +24,81 @@ def _readonly_array(value: Any) -> Any:
     return value
 
 
-def _call_aggregator(
-    aggregator: Any, violations: np.ndarray, x: Any, g: Any
-) -> np.ndarray:
-    if aggregator is None:
-        return np.sum(violations, axis=1)
-    return aggregator.aggregate(
-        _readonly_array(violations), _readonly_array(x), _readonly_array(g)
-    )
-
-
 def aggregate_violations(
-    aggregator: Any,
-    constraints: Sequence[Any],
-    g: Any,
-    x: Any,
+    aggregator: Any, constraints: Sequence[Any], g: Any, x: Any
 ) -> np.ndarray:
     """Return one validated aggregate violation per row."""
     if aggregator is not None and not isinstance(aggregator, ViolationAggregator):
-        if callable(aggregator):
-            aggregator = _FunctionViolationAggregator(aggregator)
-        else:
+        if not callable(aggregator):
             raise ValidationError(
                 "violation_aggregator must be a ViolationAggregator or callable, "
                 f"not {type(aggregator).__name__}"
             )
+        aggregator = _FunctionViolationAggregator(aggregator)
     g_values = _constraint_matrix(g, len(constraints))
     violations = violation_amounts(constraints, g_values)
-    name = _aggregator_name(aggregator)
+    function = getattr(aggregator, "function", None)
+    name = (
+        "ViolationAggregator"
+        if aggregator is None
+        else getattr(function, "__name__", type(aggregator).__name__)
+    )
     try:
-        raw = _call_aggregator(aggregator, violations, x, g_values)
+        if aggregator is None:
+            raw = np.sum(violations, axis=1)
+        else:
+            raw = aggregator.aggregate(
+                _readonly(violations), _readonly(x), _readonly(g_values)
+            )
     except ValidationError:
         raise
     except Exception as error:
         raise ValidationError(
             f"{name} failed to aggregate violations: {error}"
         ) from error
+    invalid = f"{name} must return one non-negative value per row"
     try:
         result = np.asarray(raw, dtype=float)
     except (TypeError, ValueError) as error:
-        raise ValidationError(
-            f"{name} must return one non-negative value per row"
-        ) from error
+        raise ValidationError(invalid) from error
     expected = (violations.shape[0],)
     if result.shape != expected:
         raise ValidationError(
-            f"{name} must return one non-negative value per row with shape "
-            f"{expected}, got shape {result.shape}"
+            f"{invalid} with shape {expected}, got shape {result.shape}"
         )
     if np.isnan(result).any() or (result < 0.0).any():
-        raise ValidationError(
-            f"{name} must return one non-negative value per row; got {result!r}"
-        )
+        raise ValidationError(f"{invalid}; got {result!r}")
     return result
 
 
 def collection_x(collection: Any, rows: Any = None) -> Any:
-    """Return the x values of rows as the collection stores them.
-
-    Vector populations and archives expose them in their ``x`` column.  Other
-    representations have no ``x`` column, so their stored genome batch is what
-    x is.
-    """
+    """Return the x values of rows as the collection stores them."""
     if "x" in collection.schema:
         values = collection.get_array("x")
         return values if rows is None else values[rows]
     genomes = collection.genomes
-    if rows is None:
-        return genomes
-    return genomes.take(rows)
+    return genomes if rows is None else genomes.take(rows)
 
 
-def _true_rows(collection: Any, n_rows: int, column: str | None = None) -> np.ndarray:
+def _true_rows(collection: Any, n_rows: int, column: str) -> np.ndarray:
     from saealib.feedback import OBJECTIVE_SOURCE_CODES, TRUE
-    from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 
-    if column is None:
-        column = OBJECTIVE_SOURCE_COLUMN
     if column not in collection.schema:
         return np.ones(n_rows, dtype=bool)
     source = np.asarray(collection.get_array(column))[:n_rows]
     return source == OBJECTIVE_SOURCE_CODES[TRUE]
 
 
-def _update_column(collection: Any, name: str, values: np.ndarray) -> None:
-    dtype = collection.schema[name].dtype
-    collection.update_array(name, values.astype(dtype))
+def derived_cv_columns(
+    components: Iterable[Any],
+) -> dict[str, tuple[str, str, str, str]]:
+    """Collect the derived cv column declarations of ``components``."""
+    derived: dict[str, tuple[str, str, str, str]] = {}
+    for component in components:
+        mapping = getattr(component, "_derived_cv_columns", None)
+        if mapping:
+            derived.update(mapping)
+    return derived
 
 
 def rederive_collection_cv(
@@ -134,49 +114,43 @@ def rederive_collection_cv(
     A derived declaration is ``(g, x, valid, origin)``: the origin column, when
     present, keeps rows whose origin is not a true evaluation untouched.
     """
+    from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+
     n_rows = len(collection)
-    if "g" in collection.schema and "cv" in collection.schema and n_rows:
-        g = np.asarray(collection.get_array("g"), dtype=float)[:n_rows]
-        if g.ndim == 2 and g.shape[1]:
-            mask = (
-                _true_rows(collection, n_rows)
-                if true_only
-                else np.ones(n_rows, dtype=bool)
-            )
-            mask &= ~np.isnan(g).any(axis=1)
-            if mask.any():
-                indices = np.flatnonzero(mask)
-                x = collection_x(collection, indices)
-                derived = aggregate_violations(aggregator, constraints, g[indices], x)
-                values = np.array(
-                    collection.get_array("cv")[:n_rows], dtype=float, copy=True
-                )
-                values[indices] = derived
-                _update_column(collection, "cv", values)
-    for target, (g_name, x_name, valid_name, source_name) in (
-        derived_columns or {}
-    ).items():
-        if (
-            target not in collection.schema
-            or g_name not in collection.schema
-            or x_name not in collection.schema
-            or not n_rows
-        ):
+    if not n_rows:
+        return
+    targets = [
+        ("cv", ("g", None, None, OBJECTIVE_SOURCE_COLUMN)),
+        *(derived_columns or {}).items(),
+    ]
+    for target, (g_name, x_name, valid_name, source_name) in targets:
+        schema = collection.schema
+        if target not in schema or g_name not in schema:
             continue
-        g = np.asarray(collection.get_array(g_name), dtype=float)[:n_rows]
+        if x_name is not None and x_name not in schema:
+            continue
+        get = collection.get_array
+        g = np.asarray(get(g_name), dtype=float)[:n_rows]
+        if target == "cv" and (g.ndim != 2 or not g.shape[1]):
+            continue
         mask = ~np.isnan(g).reshape(n_rows, -1).any(axis=1)
-        if valid_name in collection.schema:
-            valid = np.asarray(collection.get_array(valid_name))[:n_rows]
+        if valid_name is not None and valid_name in schema:
+            valid = np.asarray(get(valid_name))[:n_rows]
             mask &= ~np.isnan(valid.reshape(n_rows, -1)).any(axis=1)
-        mask &= _true_rows(collection, n_rows, source_name)
+        if source_name is not None and (target != "cv" or true_only):
+            mask &= _true_rows(collection, n_rows, source_name)
         if not mask.any():
             continue
         indices = np.flatnonzero(mask)
-        x = np.asarray(collection.get_array(x_name))[indices]
+        x = (
+            collection_x(collection, indices)
+            if x_name is None
+            else np.asarray(get(x_name))[indices]
+        )
         derived = aggregate_violations(aggregator, constraints, g[indices], x)
-        values = np.array(collection.get_array(target)[:n_rows], dtype=float, copy=True)
+        values = np.array(get(target)[:n_rows], dtype=float, copy=True)
         values[indices] = derived
-        _update_column(collection, target, values)
+        collection.update_array(target, values.astype(schema[target].dtype))
 
 
 def rebuild_pareto_archive(archive: Any, pareto_archive: Any) -> Any:

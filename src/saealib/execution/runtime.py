@@ -234,16 +234,12 @@ class Runtime:
         aggregators = [
             getattr(child.root, "violation_aggregator", None) for child in children
         ]
-        if any(
-            not _same_aggregator(aggregators[0], aggregator)
-            for aggregator in aggregators[1:]
-        ):
+        if not all(_same_aggregator(aggregators[0], item) for item in aggregators[1:]):
             from saealib.execution._derivation import rederive_collection_cv
             from saealib.problem.view import _unwrap_problem
 
             warnings.warn(
-                "island aggregators are not the same object; the merged archive "
-                "is re-derived with the default sum",
+                "island aggregators differ; merged archive cv uses the default sum",
                 RuntimeWarning,
                 stacklevel=2,
             )
@@ -326,7 +322,6 @@ class Runtime:
 
 
 def _same_aggregator(first: Any, second: Any) -> bool:
-    """Return whether two violation aggregators are provably equal."""
     if first is second:
         return True
     if first is None or second is None or type(first) is not type(second):

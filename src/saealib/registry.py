@@ -725,39 +725,23 @@ def to_spec(obj: Any) -> Any:
     return _to_spec(obj, (), set(), {}, "value")
 
 
-def _spec_keeps_direction(spec: Any) -> bool:
-    """Return whether a component spec resolves to a comparator."""
-    if not _is_spec(spec):
-        return False
-    try:
-        target = get(spec["type"])
-    except Exception:
-        return False
-    from saealib.comparators import Comparator
-
-    return isinstance(target, type) and issubclass(target, Comparator)
-
-
 def _strip_params(spec: Any, *names: str) -> Any:
     """Return a copy of ``spec`` with the given param names removed recursively.
 
     Non-spec values (including lists of specs, encountered while descending
     into ``params``) pass through structurally. ``spec`` itself is not
-    mutated. A comparator's ``direction`` is kept.
+    mutated.
     """
     if isinstance(spec, list):
         return [_strip_params(v, *names) for v in spec]
     if not _is_spec(spec):
         return spec
-    keep_direction = _spec_keeps_direction(spec)
     params = spec.get("params", {})
     if isinstance(params, list):
         new_params: Any = [_strip_params(v, *names) for v in params]
     else:
         new_params = {
-            k: _strip_params(v, *names)
-            for k, v in params.items()
-            if k not in names or (k == "direction" and keep_direction)
+            k: _strip_params(v, *names) for k, v in params.items() if k not in names
         }
     return {**spec, "params": new_params}
 

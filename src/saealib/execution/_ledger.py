@@ -44,6 +44,7 @@ from saealib.exceptions import (
     EvaluationProtocolError,
     ValidationError,
 )
+from saealib.execution._archive_rows import rows_for
 from saealib.population.genome import GenomeBatch
 from saealib.problem.problem import _problem_identity, _ProblemIdentity
 
@@ -304,42 +305,6 @@ def _encode_genomes(genomes: GenomeBatch, codec: Any) -> Any:
     except ValidationError as exc:
         _checkpoint_error(f"the genome codec cannot encode the batch: {exc}", exc)
     return _portable_copy(payload, where="genome payload", error=CheckpointError)
-
-
-def _rows_for(candidates: Any, candidate_ids: np.ndarray) -> np.ndarray:
-    """Return the candidate rows that hold *candidate_ids*, in that order."""
-    source = None
-    getter = getattr(candidates, "get_array", None)
-    if callable(getter):
-        try:
-            source = getter("id")
-        except (KeyError, ValueError):
-            source = None
-    for attribute in ("ids", "candidate_ids"):
-        if source is None:
-            source = getattr(candidates, attribute, None)
-    if source is None:
-        raise EvaluationProtocolError("the candidate population has no candidate IDs")
-    source = np.asarray(source, dtype=np.int64)
-    index: dict[int, int] = {}
-    duplicate: set[int] = set()
-    for row, value in enumerate(source.tolist()):
-        value = int(value)
-        if value in index:
-            duplicate.add(value)
-        else:
-            index[value] = row
-    try:
-        rows = [index[int(candidate_id)] for candidate_id in candidate_ids]
-    except KeyError:
-        raise EvaluationProtocolError(
-            "an evaluated candidate is not in the candidate population"
-        ) from None
-    if any(int(candidate_id) in duplicate for candidate_id in candidate_ids):
-        raise EvaluationProtocolError(
-            "an evaluated candidate is not in the candidate population"
-        )
-    return np.asarray(rows, dtype=np.intp)
 
 
 def _request_x_rows(request: _Request, candidate_ids: list[int]) -> Any:
@@ -2322,7 +2287,7 @@ class _EvaluationLedger:
                 raise EvaluationProtocolError(
                     "the candidate population has no genome batch"
                 )
-            rows = _rows_for(candidates, candidate_ids)
+            rows = rows_for(candidates, candidate_ids)
             payload = genomes.take(rows)
             genome_digest = _genome_digest(payload, problem_record.codec)
         input_digest = self._request_input_digest(

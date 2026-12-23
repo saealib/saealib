@@ -41,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 | Before | After |
 |---|---|
-| `Problem(..., handler=StaticToleranceHandler())` | `Optimizer(problem, repair=..., violation_aggregator=..., comparator=...)` |
+| `Problem(..., handler=StaticToleranceHandler())` | Leave the argument out, since the defaults do the same; configure extras with `Optimizer(problem, repair=..., violation_aggregator=..., comparator=...)` |
 | `Problem(..., handler=EpsilonConstraintHandler(schedule))` | `Optimizer(problem, violation_aggregator=..., comparator=SingleObjectiveComparator(..., constraint_rule=FeasibilityFirst(eps_cv=...)))` and `EpsilonSchedule` registered with `Runtime.add_controller()`; for the old `\|h\|` / squared-`g` aggregation, use a `ViolationAggregator` reading raw `g` while keeping the equality tolerance |
 | `Problem(..., handler=GradientRepairHandler())` | `Optimizer(problem, repair=GradientRepair(...), violation_aggregator=...)` |
 | `Problem(..., cv_aggregator=fn)` | `Optimizer(problem, violation_aggregator=fn)`, where `fn` is called as `fn(violations, x, g)` and returns one non-negative value per row (positive infinity allowed) |

@@ -54,6 +54,19 @@ def _optimization_parts(
     return {root: _OptimizationPart(tree, root, tuple(buckets[root])) for root in roots}
 
 
+def _owner_of(
+    parts: dict[Position, _OptimizationPart], position: Position
+) -> Position | None:
+    """Return the innermost optimization position containing ``position``."""
+    owners = [
+        root
+        for root in parts
+        if len(position.parts) >= len(root.parts)
+        and position.parts[: len(root.parts)] == root.parts
+    ]
+    return max(owners, key=lambda root: len(root.parts)) if owners else None
+
+
 def _explicit_problem(component: Any) -> Any | None:
     """Return the problem configured on an optimizer component, if any."""
     return getattr(component, "_requested_problem", None)

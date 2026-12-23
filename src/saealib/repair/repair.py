@@ -130,29 +130,23 @@ class BoundReflect(Repair):
         low_b, high_b = np.broadcast_arrays(low, high)
         low_b = np.broadcast_to(low_b, values.shape)
         high_b = np.broadcast_to(high_b, values.shape)
-        inside = (values >= low_b) & (values <= high_b)
         result = np.array(values, dtype=float, copy=True)
-        if inside.all():
+        out = (values < low_b) | (values > high_b)
+        if not out.any():
             return result
-        finite_both = np.isfinite(low_b) & np.isfinite(high_b)
-        only_high = np.isneginf(low_b) & np.isfinite(high_b)
-        only_low = np.isfinite(low_b) & np.isposinf(high_b)
-        both_infinite = np.isneginf(low_b) & np.isposinf(high_b)
-        out = ~inside
         span = high_b - low_b
+        finite = np.isfinite(low_b) & np.isfinite(high_b)
         with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
             folded = np.mod(values - low_b, 2.0 * span)
             reflected = low_b + np.where(folded <= span, folded, 2.0 * span - folded)
-        choose_finite = out & finite_both & (span > 0.0)
-        choose_equal = out & finite_both & (span == 0.0)
-        result[choose_finite] = reflected[choose_finite]
-        result[choose_equal] = low_b[choose_equal]
-        choose_high = out & only_high
-        result[choose_high] = (2.0 * high_b - values)[choose_high]
-        choose_low = out & only_low
-        result[choose_low] = (2.0 * low_b - values)[choose_low]
-        choose_inf = out & both_infinite
-        result[choose_inf] = values[choose_inf]
+        result[out & finite & (span > 0.0)] = reflected[out & finite & (span > 0.0)]
+        result[out & finite & (span == 0.0)] = low_b[out & finite & (span == 0.0)]
+        one_sided = out & (
+            (np.isneginf(low_b) & np.isfinite(high_b))
+            | (np.isfinite(low_b) & np.isposinf(high_b))
+        )
+        mirror = np.where(np.isfinite(low_b), low_b, high_b)
+        result[one_sided] = (2.0 * mirror - values)[one_sided]
         return result
 
 

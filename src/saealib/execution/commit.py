@@ -102,6 +102,7 @@ from saealib.execution._driven_history import record_commit_point
 from saealib.execution._optimization_parts import (
     _optimization_parts,
     _OptimizationPart,
+    _owner_of,
     _prepare_child_comparators,
     _problem_decided,
     position_problems,
@@ -1173,7 +1174,11 @@ class _CommitPoint:
                     record.kind is _PLACE
                     or (
                         record.kind is _VALUE
-                        and _under_aggregator_position(record.position)
+                        and any(
+                            type(segment) is Attribute
+                            and segment.name == "violation_aggregator"
+                            for segment in record.position.parts
+                        )
                     )
                 )
             )
@@ -1465,45 +1470,31 @@ class _CommitPoint:
         from saealib.component.base import Component
 
         parts = _optimization_parts(self.applied_tree)
-
-        def owner_of(position: Position) -> Position | None:
-            owners = [
-                root
-                for root in parts
-                if len(position.parts) >= len(root.parts)
-                and position.parts[: len(root.parts)] == root.parts
-            ]
-            return max(owners, key=lambda root: len(root.parts)) if owners else None
+        aggregator_resolution = "Leave the violation aggregator fixed for this run."
+        rule_resolution = (
+            "Leave the constraint rule and its parameters fixed for this run."
+        )
+        fixed_rule_resolution = "Leave the constraint rule fixed for this run."
 
         def engine_of(owner: Position) -> str | None:
             part = parts.get(owner)
             if part is None:
                 return None
-            if any(
-                isinstance(part.tree[position], PymooAlgorithm)
-                for position in part.positions
+            for name, algorithm in (
+                ("pymoo", PymooAlgorithm),
+                ("deap", DeapGenerateUpdateAlgorithm),
             ):
-                return "pymoo"
-            if any(
-                isinstance(part.tree[position], DeapGenerateUpdateAlgorithm)
-                for position in part.positions
-            ):
-                return "deap"
+                if any(
+                    isinstance(part.tree[position], algorithm)
+                    for position in part.positions
+                ):
+                    return name
             return None
 
-        def under(position: Position, owner: Position, name: str) -> bool:
-            remainder = position.parts[len(owner.parts) :]
-            return (
-                bool(remainder)
-                and type(remainder[0]) is Attribute
-                and remainder[0].name == name
-            )
-
         def under_rule(position: Position, owner: Position) -> bool:
-            remainder = position.parts[len(owner.parts) :]
             return any(
                 type(segment) is Attribute and segment.name == "constraint_rule"
-                for segment in remainder
+                for segment in position.parts[len(owner.parts) :]
             )
 
         def same_change(old: Any, new: Any) -> bool:
@@ -1519,88 +1510,69 @@ class _CommitPoint:
                         return False
             return _unchanged(new, old)
 
-        problems: list[tuple[Position, str, str, tuple[str, ...], Any]] = []
+        def refuse(
+            position: Position,
+            message: str,
+            code: str,
+            resolution: str,
+            source: Any = None,
+        ) -> NoReturn:
+            error = _config_error(position, message, code, (resolution,))
+            raise _RejectionError(
+                position, error, diagnostic=error.diagnostics[0], source=source
+            )
+
+        def refuse_aggregator(position: Position, detail: str, source: Any) -> None:
+            refuse(
+                position,
+                "a run using an external engine keeps its violation aggregation "
+                f"and cannot change {detail} during a run",
+                "external_engine_ranking_fixed",
+                aggregator_resolution,
+                source,
+            )
+
         for component, _records, effective in self.value_groups.values():
             for record in effective:
                 position = record.position
-                owner = owner_of(position)
-                if owner is None:
+                owner = _owner_of(parts, position)
+                engine = None if owner is None else engine_of(owner)
+                if owner is None or engine is None:
                     continue
-                engine = engine_of(owner)
-                if engine is None:
+                if _unchanged(record.value, self.priors.get(record.key(), MISSING)):
                     continue
-                prior = self.priors.get(record.key(), MISSING)
-                if _unchanged(record.value, prior):
-                    continue
-                if under(position, owner, "violation_aggregator"):
-                    problems.append(
-                        (
-                            position,
-                            "a run using an external engine keeps its violation "
-                            "aggregation and cannot change "
-                            f"{type(component).__name__}."
-                            f"{_record_name(record)} during a run",
-                            "external_engine_ranking_fixed",
-                            (
-                                "Leave the violation aggregator and its parameters "
-                                "fixed for a run with a PymooAlgorithm or DEAP "
-                                "algorithm.",
-                            ),
-                            record.source,
-                        )
+                if _aggregator_position(owner, position) is not None:
+                    refuse_aggregator(
+                        position,
+                        f"{type(component).__name__}.{_record_name(record)}",
+                        record.source,
                     )
-                elif under_rule(position, owner) or isinstance(
-                    component, ConstraintRule
-                ):
-                    name = type(component).__name__
-                    problems.append(
-                        (
-                            position,
-                            f"cannot change {name}.{_record_name(record)} while "
-                            f"a {engine} run is active",
-                            "pymoo_constraint_rule_locked",
-                            (
-                                "Leave the constraint rule and its parameters fixed "
-                                "for an external engine run.",
-                            ),
-                            record.source,
-                        )
+                if under_rule(position, owner) or isinstance(component, ConstraintRule):
+                    refuse(
+                        position,
+                        f"cannot change {type(component).__name__}."
+                        f"{_record_name(record)} while a {engine} run is active",
+                        "pymoo_constraint_rule_locked",
+                        rule_resolution,
+                        record.source,
                     )
         for record, old_value, new_value in self.events:
             position = record.position
-            owner = owner_of(position)
-            if owner is None:
+            owner = _owner_of(parts, position)
+            engine = None if owner is None else engine_of(owner)
+            if owner is None or engine is None:
                 continue
-            engine = engine_of(owner)
-            if engine is None:
+            if _aggregator_position(owner, position) is not None:
+                if not same_change(old_value, new_value):
+                    refuse_aggregator(position, str(position), record.source)
                 continue
-            if under(position, owner, "violation_aggregator"):
-                if same_change(old_value, new_value):
-                    continue
-                problems.append(
-                    (
-                        position,
-                        "a run using an external engine keeps its violation "
-                        f"aggregation and cannot change {position} during a run",
-                        "external_engine_ranking_fixed",
-                        (
-                            "Leave the violation aggregator fixed for a run with a "
-                            "PymooAlgorithm or DEAP algorithm.",
-                        ),
-                        record.source,
-                    )
-                )
-                continue
-            old_rule = (
-                old_value
-                if isinstance(old_value, ConstraintRule)
-                else getattr(old_value, "constraint_rule", None)
-            )
-            new_rule = (
-                new_value
-                if isinstance(new_value, ConstraintRule)
-                else getattr(new_value, "constraint_rule", None)
-            )
+
+            def rule_of(value: Any) -> Any:
+                if isinstance(value, ConstraintRule):
+                    return value
+                return getattr(value, "constraint_rule", None)
+
+            old_rule, new_rule = rule_of(old_value), rule_of(new_value)
             if old_rule is None and new_rule is None:
                 if not under_rule(position, owner):
                     continue
@@ -1617,28 +1589,15 @@ class _CommitPoint:
                 )
             else:
                 message = (
-                    "cannot change the constraint rule while an external engine "
-                    "run is active"
+                    "cannot change the constraint rule while an engine run is active"
                 )
-            problems.append(
-                (
-                    position,
-                    message,
-                    "pymoo_constraint_rule_locked",
-                    ("Leave the constraint rule fixed for an external engine run.",),
-                    record.source,
-                )
+            refuse(
+                position,
+                message,
+                "pymoo_constraint_rule_locked",
+                fixed_rule_resolution,
+                record.source,
             )
-        if not problems:
-            return
-        position, message, code, resolutions, source = problems[0]
-        error = _config_error(position, message, code, resolutions)
-        raise _RejectionError(
-            position,
-            error,
-            diagnostic=error.diagnostics[0],
-            source=source,
-        )
 
     def _check_entering(self) -> None:
         """Check the commit point's restrictions and restore every entry."""
@@ -1991,61 +1950,31 @@ class _CommitPoint:
 
     def _prepare_aggregator_changes(self) -> None:
         """Re-derive stored cv before any evaluation of an aggregator change."""
-        from saealib.component.position import Attribute
         from saealib.execution._derivation import (
+            derived_cv_columns,
             rebuild_pareto_archive,
             rederive_collection_cv,
         )
 
         parts = _optimization_parts(self.applied_tree)
-
-        def owner_of(position: Position) -> Position | None:
-            owners = [
-                root
-                for root in parts
-                if len(position.parts) >= len(root.parts)
-                and position.parts[: len(root.parts)] == root.parts
-            ]
-            return max(owners, key=lambda root: len(root.parts)) if owners else None
-
         changed: dict[Position, Position] = {}
         positions = [
-            *[record.position for record, _old, _new in self.events],
-            *[
-                effective[0].position
-                for _component, _records, effective in self.value_groups.values()
-                if effective
-            ],
+            *(record.position for record, _old, _new in self.events),
+            *(group[2][0].position for group in self.value_groups.values() if group[2]),
         ]
         for position in positions:
-            owner = owner_of(position)
-            if owner is None:
-                continue
-            remainder = position.parts[len(owner.parts) :]
-            if (
-                remainder
-                and type(remainder[0]) is Attribute
-                and remainder[0].name == "violation_aggregator"
-            ):
+            owner = _owner_of(parts, position)
+            if owner is not None and _aggregator_position(owner, position) is not None:
                 changed.setdefault(owner, position)
         self._changed_aggregators = changed
         if not changed:
             return
-        aggregator_positions = set()
-        for owner_position, source_position in changed.items():
-            remainder = source_position.parts[len(owner_position.parts) :]
-            for index, segment in enumerate(remainder):
-                if (
-                    type(segment) is Attribute
-                    and segment.name == "violation_aggregator"
-                ):
-                    aggregator_positions.add(
-                        Position(*owner_position.parts, *remainder[: index + 1])
-                    )
-                    break
-        bound: list[Any] = []
+        roots = cast(
+            set[Position],
+            {_aggregator_position(owner, pos) for owner, pos in changed.items()},
+        )
         for position in sorted(self.entering):
-            if not any(_in_subtree(position, root) for root in aggregator_positions):
+            if not any(_in_subtree(position, root) for root in roots):
                 continue
             component = self.applied_tree[position]
             self.tables._bind(
@@ -2054,8 +1983,7 @@ class _CommitPoint:
                 self.generators[position],
                 self.position_problems[position],
             )
-            bound.append(component)
-        self._temporary_bindings.extend(bound)
+            self._temporary_bindings.append(component)
         from saealib.execution._driver import _copy_collection
 
         pending: dict[Position, dict[str, Any]] = {}
@@ -2069,31 +1997,20 @@ class _CommitPoint:
                 continue
             aggregator = getattr(root, "violation_aggregator", None)
             constraints = owner.problem.constraints
-            derived: dict[str, tuple[str, str, str, str]] = {}
-            for position in parts[owner_position].positions:
-                mapping = getattr(
-                    parts[owner_position].tree[position], "_derived_cv_columns", None
-                )
-                if mapping:
-                    derived.update(mapping)
+            derived = derived_cv_columns(
+                parts[owner_position].tree[position]
+                for position in parts[owner_position].positions
+            )
+
+            def base(slot: str) -> Any:
+                value = prepared.collections.get(slot)
+                if value is None:
+                    value = prepared.values.get(slot)
+                return getattr(owner.published, slot) if value is None else value
+
             try:
-                pop_base = prepared.collections.get("population")
-                if pop_base is None:
-                    pop_base = prepared.values.get("population")
-                if pop_base is None:
-                    pop_base = owner.published.population
-                arch_base = prepared.collections.get("archive")
-                if arch_base is None:
-                    arch_base = prepared.values.get("archive")
-                if arch_base is None:
-                    arch_base = owner.published.archive
-                pareto_base = prepared.collections.get("pareto_archive")
-                if pareto_base is None:
-                    pareto_base = prepared.values.get("pareto_archive")
-                if pareto_base is None:
-                    pareto_base = owner.published.pareto_archive
-                population_copy = _copy_collection(pop_base)
-                archive_copy = _copy_collection(arch_base)
+                population_copy = _copy_collection(base("population"))
+                archive_copy = _copy_collection(base("archive"))
                 rederive_collection_cv(
                     population_copy,
                     constraints=constraints,
@@ -2105,25 +2022,21 @@ class _CommitPoint:
                     constraints=constraints,
                     aggregator=aggregator,
                 )
-                pareto_copy = rebuild_pareto_archive(archive_copy, pareto_base)
                 pending[owner_position] = {
                     "population": population_copy,
                     "archive": archive_copy,
-                    "pareto_archive": pareto_copy,
+                    "pareto_archive": rebuild_pareto_archive(
+                        archive_copy, base("pareto_archive")
+                    ),
                 }
             except Exception as error:
-                diagnostic = _diagnostic(
-                    source_position, str(error), "violation_aggregation_failed"
-                )
                 wrapped = _config_error(
                     source_position,
                     str(error),
                     "violation_aggregation_failed",
                     (f"Fix the violation aggregator: {error}",),
                 )
-                raise _RejectionError(
-                    source_position, wrapped, diagnostic=diagnostic
-                ) from error
+                raise _RejectionError(source_position, wrapped) from error
         for owner_position, replacements in pending.items():
             self.prepared[owner_position].collections.update(replacements)
 
@@ -2316,11 +2229,7 @@ class _CommitPoint:
             _raise(rejection, secondary or rejected.cause)
         secondary = self._close_generators()
         self._undo(error)
-        hold_failure = self._release_hold()
-        if secondary is None:
-            secondary = hold_failure
-        elif hold_failure is not None:
-            secondary = secondary or hold_failure
+        secondary = secondary or self._release_hold()
         if rejected is None:
             _raise(error, secondary)
         if runtime.on_rejection != "stop":
@@ -2336,19 +2245,15 @@ class _CommitPoint:
         _raise(self._rejection(rejected), secondary or rejected.cause)
 
     def _close_generators(self) -> BaseException | None:
-        """Close every transition generator still open in this commit point."""
         secondary: BaseException | None = None
         for prepared in self.prepared.values():
-            generator = prepared.generator
-            prepared.generator = None
-            if generator is None:
-                continue
-            position = prepared.generator_position or prepared.position
-            try:
-                self._user_call(position, generator.close)
-            except BaseException as error:
-                if secondary is None:
-                    secondary = (
+            generator, prepared.generator = prepared.generator, None
+            if generator is not None:
+                position = prepared.generator_position or prepared.position
+                try:
+                    self._user_call(position, generator.close)
+                except BaseException as error:
+                    secondary = secondary or (
                         error.cause if isinstance(error, _RejectionError) else error
                     )
         return secondary
@@ -2414,16 +2319,9 @@ class _CommitPoint:
                                 _rebuild_values(prepared.owner, prepared.tickets)
                             )
                         )
-            for prepared in prepared_states:
-                generator = prepared.generator
-                prepared.generator = None
-                if generator is not None:
-                    position = prepared.generator_position or prepared.position
-                    attempt(
-                        lambda position=position, generator=generator: self._user_call(
-                            position, generator.close
-                        )
-                    )
+            closed = self._close_generators()
+            if closed is not None and closed is not error and secondary is None:
+                secondary = closed
             if any(
                 prepared.values
                 or ledger.charged_for(prepared.problem) > prepared.charged_before
@@ -2686,12 +2584,15 @@ def _rebuild_component_or_error(
         ) from error
 
 
-def _under_aggregator_position(position: Position) -> bool:
-    """Return whether ``position`` names the violation aggregator or below it."""
-    return any(
-        type(segment) is Attribute and segment.name == "violation_aggregator"
-        for segment in position.parts
-    )
+def _aggregator_position(owner: Position, position: Position) -> Position | None:
+    remainder = position.parts[len(owner.parts) :]
+    if (
+        remainder
+        and type(remainder[0]) is Attribute
+        and remainder[0].name == "violation_aggregator"
+    ):
+        return Position(*owner.parts, remainder[0])
+    return None
 
 
 def _in_subtree(position: Position, owner: Position) -> bool:

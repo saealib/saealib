@@ -24,69 +24,41 @@ if TYPE_CHECKING:
 
 
 def _particle_columns(problem: Problem) -> list[PopulationAttribute]:
-    """Return the four columns that hold one particle's state."""
+    """Return the columns that hold one particle's state."""
     return [
-        PopulationAttribute(
-            name="velocity", dtype=np.float64, shape=(problem.dim,), default=0.0
-        ),
-        PopulationAttribute(
-            name="pbest_x", dtype=np.float64, shape=(problem.dim,), default=np.nan
-        ),
-        PopulationAttribute(
-            name="pbest_f", dtype=np.float64, shape=(problem.n_obj,), default=np.nan
-        ),
-        PopulationAttribute(
-            name="pbest_cv", dtype=np.float64, shape=(), default=np.nan
-        ),
-        PopulationAttribute(
-            name="pbest_g",
-            dtype=np.float64,
-            shape=(problem.n_constraints,),
-            default=np.nan,
-        ),
-        PopulationAttribute(
-            name="pbest_source",
-            dtype=np.uint8,
-            shape=(),
-            default=255,
-        ),
+        PopulationAttribute("velocity", np.float64, (problem.dim,), 0.0),
+        PopulationAttribute("pbest_x", np.float64, (problem.dim,), np.nan),
+        PopulationAttribute("pbest_f", np.float64, (problem.n_obj,), np.nan),
+        PopulationAttribute("pbest_cv", np.float64, (), np.nan),
+        PopulationAttribute("pbest_g", np.float64, (problem.n_constraints,), np.nan),
+        PopulationAttribute("pbest_source", np.uint8, (), 255),
     ]
 
 
 def _origin_codes(rows: Population, column: str) -> np.ndarray:
     """Return one row's objective source codes, defaulting to true."""
-    from saealib.feedback import OBJECTIVE_SOURCE_CODES, TRUE
-
     if column in rows.schema:
         return np.asarray(rows.get_array(column), dtype=np.uint8).copy()
-    return np.full(len(rows), OBJECTIVE_SOURCE_CODES[TRUE], dtype=np.uint8)
+    return np.zeros(len(rows), dtype=np.uint8)
+
+
+def _pbest_state(rows: Population) -> tuple[Any, ...]:
+    names = ("pbest_x", "pbest_f", "pbest_cv", "pbest_g")
+    return (
+        *(rows.get_array(name).copy() for name in names),
+        _origin_codes(rows, "pbest_source"),
+    )
 
 
 def _initialised_pbest(
-    x: np.ndarray,
-    f: np.ndarray,
-    cv: np.ndarray,
-    g: np.ndarray,
-    source: np.ndarray,
-    pbest_x: np.ndarray,
-    pbest_f: np.ndarray,
-    pbest_cv: np.ndarray,
-    pbest_g: np.ndarray,
-    pbest_source: np.ndarray,
+    current: tuple[Any, ...], pbest: tuple[Any, ...]
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Return the personal bests with unevaluated particles taken from the swarm."""
-    uninit = np.isnan(pbest_f).any(axis=-1)
-    pbest_x = pbest_x.copy()
-    pbest_f = pbest_f.copy()
-    pbest_cv = pbest_cv.copy()
-    pbest_g = pbest_g.copy()
-    pbest_source = pbest_source.copy()
-    pbest_x[uninit] = x[uninit]
-    pbest_f[uninit] = f[uninit]
-    pbest_cv[uninit] = cv[uninit]
-    pbest_g[uninit] = g[uninit]
-    pbest_source[uninit] = source[uninit]
-    return pbest_x, pbest_f, pbest_cv, pbest_g, pbest_source
+    uninit = np.isnan(pbest[1]).any(axis=-1)
+    result = [np.array(array, copy=True) for array in pbest]
+    for target, value in zip(result, current, strict=True):
+        target[uninit] = value[uninit]
+    return result[0], result[1], result[2], result[3], result[4]
 
 
 def _moved_positions(
@@ -118,31 +90,31 @@ def _moved_positions(
 
 
 def _updated_pbest(
-    x_new: np.ndarray,
-    f_new: np.ndarray,
-    cv_new: np.ndarray,
-    pbest_x: np.ndarray,
-    pbest_f: np.ndarray,
-    pbest_cv: np.ndarray,
-    pbest_g: np.ndarray,
+    new: tuple[np.ndarray, np.ndarray, np.ndarray],
+    pbest: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray],
     comparator: Comparator,
     *,
     template: Population,
     g_new: np.ndarray,
     source_new: np.ndarray,
-    pbest_source: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Return the personal bests after comparing all new rows at once."""
+    x_new, f_new, cv_new = new
+    pbest_x, pbest_f, pbest_cv, pbest_g, pbest_source = pbest
     uninit = np.any(np.isnan(pbest_f), axis=1)
     valid_new = ~np.any(np.isnan(f_new), axis=1)
     initialize = valid_new & uninit
-    pbest_x[initialize] = x_new[initialize]
-    pbest_f[initialize] = f_new[initialize]
-    pbest_cv[initialize] = cv_new[initialize]
-    pbest_g[initialize] = g_new[initialize]
-    pbest_source[initialize] = source_new[initialize]
+    pairs = (
+        (pbest_x, x_new),
+        (pbest_f, f_new),
+        (pbest_cv, cv_new),
+        (pbest_g, g_new),
+        (pbest_source, source_new),
+    )
+    for target, value in pairs:
+        target[initialize] = value[initialize]
     candidates = np.flatnonzero(valid_new & ~uninit)
-    if len(candidates) == 0:
+    if not len(candidates):
         return pbest_x, pbest_f, pbest_cv, pbest_g, pbest_source
     m = len(candidates)
     data = {
@@ -156,24 +128,20 @@ def _updated_pbest(
         source_ids = template.get_array("id")
         ids = np.empty(2 * m, dtype=np.int64)
         for position, i in enumerate(candidates):
-            current_id = int(source_ids[i]) if i < len(source_ids) else 0
-            if current_id < 0:
-                current_id = 0
+            current_id = max(int(source_ids[i]) if i < len(source_ids) else 0, 0)
             ids[position] = current_id
             ids[m + position] = current_id
         data["id"] = ids
     pair._extend_internal(data, preserve_ids=True, allow_duplicate_ids=True)
-    updates: list[int] = []
-    for position, i in enumerate(candidates):
-        if comparator.compare_population(pair, position, m + position) == -1:
-            updates.append(i)
+    updates = [
+        i
+        for position, i in enumerate(candidates)
+        if comparator.compare_population(pair, position, m + position) == -1
+    ]
     if updates:
         chosen = np.asarray(updates, dtype=np.intp)
-        pbest_x[chosen] = x_new[chosen]
-        pbest_f[chosen] = f_new[chosen]
-        pbest_cv[chosen] = cv_new[chosen]
-        pbest_g[chosen] = g_new[chosen]
-        pbest_source[chosen] = source_new[chosen]
+        for target, value in pairs:
+            target[chosen] = value[chosen]
     return pbest_x, pbest_f, pbest_cv, pbest_g, pbest_source
 
 
@@ -303,31 +271,14 @@ class PSO(Algorithm):
     ) -> Population:
         """Return one moved particle per row of the working population."""
         del archive, n_offspring
-        _ = _driver_bounds(self.problem)
         popsize = len(population)
-        x = population.get_array("x").copy()
-        f = population.get_array("f").copy()
-        g = population.get_array("g").copy()
-        cv = population.get_array("cv").copy()
+        x, f, g, cv = (
+            population.get_array(name).copy() for name in ("x", "f", "g", "cv")
+        )
         v = population.get_array("velocity").copy()
-        pbest_x = population.get_array("pbest_x").copy()
-        pbest_f = population.get_array("pbest_f").copy()
-        pbest_cv = population.get_array("pbest_cv").copy()
-        pbest_g = population.get_array("pbest_g").copy()
-        pbest_source = _origin_codes(population, "pbest_source")
-        source = _origin_codes(population, "objective_source")
-
         pbest_x, pbest_f, pbest_cv, pbest_g, pbest_source = _initialised_pbest(
-            x,
-            f,
-            cv,
-            g,
-            source,
-            pbest_x,
-            pbest_f,
-            pbest_cv,
-            pbest_g,
-            pbest_source,
+            (x, f, cv, g, _origin_codes(population, "objective_source")),
+            _pbest_state(population),
         )
         leader = self._leader(
             population, pbest_x, pbest_f, pbest_cv, pbest_g, comparator
@@ -390,19 +341,17 @@ class PSO(Algorithm):
                 "candidate ids, so the offspring ids must be assigned and unique"
             )
         particles = offspring.extract(np.argsort(ids))
+        new = cast(
+            tuple[np.ndarray, np.ndarray, np.ndarray],
+            tuple(particles.get_array(name) for name in ("x", "f", "cv")),
+        )
         pbest_x, pbest_f, pbest_cv, pbest_g, pbest_source = _updated_pbest(
-            particles.get_array("x"),
-            particles.get_array("f"),
-            particles.get_array("cv"),
-            particles.get_array("pbest_x").copy(),
-            particles.get_array("pbest_f").copy(),
-            particles.get_array("pbest_cv").copy(),
-            particles.get_array("pbest_g").copy(),
+            new,
+            _pbest_state(particles),
             comparator,
             template=population,
             g_new=particles.get_array("g"),
             source_new=_origin_codes(particles, "objective_source"),
-            pbest_source=_origin_codes(particles, "pbest_source"),
         )
         updated = {
             "pbest_x": pbest_x,

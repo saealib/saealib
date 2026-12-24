@@ -89,6 +89,7 @@ class _RecordingPSO(PSO):
 
 
 class _RecordingTrainingSet(ArchiveObjectiveSet):
+    target_kind = "objective"
     calls = 0
 
     def build(

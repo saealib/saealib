@@ -40,14 +40,15 @@ A surrogate returns values in the unit of the `train_y` it was fitted on, so the
 
 | Training set | Predictions are | Read as |
 |---|---|---|
-| `ArchiveObjectiveSet`, `KNNObjectiveSet`, a custom set that declares nothing | Objective values | In the problem's direction |
+| `ArchiveObjectiveSet`, `KNNObjectiveSet` | Objective values | In the problem's direction |
 | `FeasibilityClassificationSet`, `TopKBipartitionSet`, `LevelBasedSet`, `PairwiseComparisonSet`, `ReferencePointComparisonSet` | Labels or ranks | Larger is better, on minimization and maximization problems alike |
 | `ConstraintObjectiveSet`, `KNNConstraintObjectiveSet` | Constraint values | By `ProbabilityOfFeasibility` or `ProductOfFeasibility` |
 
-A training set declares this with the class attribute `target_kind`: `"objective"` (the default), `"score"` for labels or ranks, and `"constraint"` for constraint values.
-A subclass inherits the value of its base, so set it again when `build()` returns something else.
-Any other value is refused by `create_runtime()` and when a change during a run is applied.
-A set that declares nothing, including `ArchiveObjectiveSet` and `KNNObjectiveSet`, counts as labels when it is used with a `ComparisonSurrogate`. Declare `target_kind = "objective"` on a custom set when such a surrogate predicts the objective itself, for example an objective that is 0 or 1.
+A training set declares this with the class attribute `target_kind`: `"objective"` for objective values, `"score"` for labels or ranks, and `"constraint"` for constraint values.
+There is no default. A class that defines `build()` without declaring `target_kind` raises `ConfigurationError` when it is defined, and the message contains the lines to choose from. This also applies when the base class declares it, because the value of the base describes the `build()` of the base.
+A subclass that leaves `build()` alone inherits the value.
+Any other value is refused when the class is defined. A value computed by a property or set on an instance is checked by `create_runtime()` and when a change during a run is applied.
+`ArchiveObjectiveSet` and `KNNObjectiveSet` count as labels when they are used with a `ComparisonSurrogate`. Set `target_kind = "objective"` in a subclass or on the instance when such a surrogate predicts the objective itself, for example an objective that is 0 or 1.
 
 Labels and constraint values guide which candidates are evaluated, but they are never stored as objective values.
 `create_runtime()` and changes during a run raise `ConfigurationError` or refuse the change when such predictions meet a part that needs objective values: `GenerationBasedStrategy` with `gen_ctrl > 0`, `PredictedFeedback`, and the acquisitions that compare predictions with the archive (`ExpectedImprovement`, `BatchExpectedImprovement`, `EHVIAcquisition`, `SMSEGOAcquisition`, `ParEGOAcquisition`).
@@ -106,7 +107,7 @@ Unlike `PairwiseComparisonSet`, `ReferencePointComparisonSet`'s `train_x` is onl
 
 ## Implementing a custom TrainingSet
 
-If you need a custom training-data extraction scheme, subclass `TrainingSet` and implement `build()`.
+If you need a custom training-data extraction scheme, subclass `TrainingSet`, declare `target_kind`, and implement `build()`.
 The following example is an implementation that uses only the most recently added `k` entries as training data.
 
 ```python
@@ -115,6 +116,8 @@ from saealib import TrainingData, TrainingSet
 
 class RecentKSet(TrainingSet):
     """Uses only the most recently added k entries as training data."""
+
+    target_kind = "objective"
 
     def __init__(self, k: int = 20):
         self.k = k
@@ -133,7 +136,7 @@ class RecentKSet(TrainingSet):
         return TrainingData(train_x=x, train_y=y)
 ```
 
-When `train_y` does not hold objective values, declare what it holds. Here a regression surrogate learns labels, and larger predictions are preferred on every problem:
+`target_kind` follows from what `train_y` holds. Here a regression surrogate learns labels, and larger predictions are preferred on every problem:
 
 ```python
 import numpy as np

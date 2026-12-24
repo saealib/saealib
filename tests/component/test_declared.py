@@ -1,0 +1,250 @@
+"""Class attributes that state what a method of a component does."""
+
+from __future__ import annotations
+
+import abc
+import functools
+import pickle
+from dataclasses import dataclass, field
+from typing import Any
+
+import pytest
+from joblib.externals import cloudpickle
+
+from saealib.component import Component
+from saealib.component._declared import Declared
+from saealib.exceptions import ConfigurationError
+
+
+class _Rule(Component):
+    unit = Declared(
+        {"rows": "one row each", "pairs": "two rows each"},
+        about=("build", "refine"),
+        meaning="what it builds",
+    )
+    strict = Declared(
+        {True: "refuses gaps", False: "skips gaps"},
+        about=("check",),
+        meaning="how it treats gaps",
+    )
+
+    def build(self) -> Any:
+        raise NotImplementedError
+
+    def refine(self) -> Any:
+        raise NotImplementedError
+
+    def check(self) -> Any:
+        raise NotImplementedError
+
+
+class _Rows(_Rule):
+    unit = "rows"
+
+    def build(self) -> Any:
+        return "rows"
+
+
+class _Pairs(_Rule):
+    unit = "pairs"
+
+    def build(self) -> Any:
+        return "pairs"
+
+
+def _build(self) -> Any:
+    return "own"
+
+
+def _refused(define: Any, code: str = "missing_declaration") -> str:
+    with pytest.raises(ConfigurationError) as refusal:
+        define()
+    assert refusal.value.code == code
+    return str(refusal.value)
+
+
+def test_the_message_names_every_missing_attribute_with_its_lines() -> None:
+    message = _refused(
+        lambda: type("Own", (_Rule,), {"check": _build, "build": _build})
+    )
+    assert message.splitlines() == [
+        "Own defines build() but does not declare what it builds. "
+        "Add one of these lines to the class:",
+        "    unit = 'rows'  # one row each",
+        "    unit = 'pairs'  # two rows each",
+        "Own defines check() but does not declare how it treats gaps. "
+        "Add one of these lines to the class:",
+        "    strict = True  # refuses gaps",
+        "    strict = False  # skips gaps",
+    ]
+
+
+def test_a_value_is_inherited_only_with_the_methods_it_is_about() -> None:
+    class Tuned(_Rows):
+        def helper(self) -> None: ...
+
+    assert Tuned.unit == "rows"
+    for name in ("build", "refine"):
+        assert f"Own defines {name}()" in _refused(
+            functools.partial(type, "Own", (Tuned,), {name: _build})
+        )
+
+
+def test_a_build_that_only_calls_super_states_the_value() -> None:
+    def define() -> None:
+        class Own(_Rows):
+            def build(self) -> Any:
+                return super().build()
+
+    assert "Own defines build()" in _refused(define)
+
+
+def test_a_decorated_method_counts_as_defined() -> None:
+    def logged(method: Any) -> Any:
+        @functools.wraps(method)
+        def call(self) -> Any:
+            return method(self)
+
+        return call
+
+    assert "Own defines build()" in _refused(
+        lambda: type("Own", (_Rows,), {"build": logged(_build)})
+    )
+
+
+def test_equal_values_of_another_type_are_unknown() -> None:
+    message = _refused(
+        lambda: type("Own", (_Rule,), {"check": _build, "strict": 1}),
+        "unknown_declared_value",
+    )
+    assert message == "Own.strict is 1; use one of True, False"
+
+
+@pytest.mark.parametrize("wrap", (lambda f: f, staticmethod, classmethod))
+def test_a_method_is_no_value(wrap: Any) -> None:
+    _refused(
+        lambda: type("Own", (_Rows,), {"unit": wrap(lambda self: "rows")}),
+        "unknown_declared_value",
+    )
+
+
+def test_a_mixin_states_the_value_when_it_comes_before_the_method() -> None:
+    class Paired:
+        unit = "pairs"
+
+    class First(Paired, _Rows):
+        pass
+
+    class Last(_Rows, Paired):
+        pass
+
+    assert (First.unit, Last.unit) == ("pairs", "rows")
+
+
+def test_a_method_of_a_mixin_does_not_take_the_value_of_the_base() -> None:
+    class Building:
+        def build(self) -> Any:
+            return "mixin"
+
+    assert "Own takes build() from Building but does not" in _refused(
+        lambda: type("Own", (Building, _Rows), {})
+    )
+
+    class Stated(Building, _Rows):
+        unit = "pairs"
+
+    assert Stated().unit == "pairs"
+
+
+def test_the_first_base_gives_both_the_method_and_the_value() -> None:
+    class Both(_Pairs, _Rows):
+        pass
+
+    assert (Both().build(), Both().unit) == ("pairs", "pairs")
+
+
+def test_an_abstract_class_leaves_the_value_to_its_first_concrete_subclass() -> None:
+    class Abstract(_Rule):
+        def build(self) -> Any:
+            return self.source()
+
+        @abc.abstractmethod
+        def source(self) -> Any: ...
+
+    assert "Own takes build() from Abstract but does not" in _refused(
+        lambda: type("Own", (Abstract,), {"source": _build})
+    )
+
+    class Concrete(Abstract):
+        unit = "pairs"
+
+        def source(self) -> Any:
+            return "pairs"
+
+    assert Concrete().unit == "pairs"
+
+
+def test_an_abstract_class_cannot_state_an_unknown_value() -> None:
+    _refused(
+        lambda: type(
+            "Own", (_Rule,), {"unit": "row", "source": abc.abstractmethod(_build)}
+        ),
+        "unknown_declared_value",
+    )
+
+
+def test_a_dataclass_states_the_value_as_an_attribute_or_a_field() -> None:
+    @dataclass
+    class Plain(_Rule):
+        size: int = 3
+        unit = "rows"
+
+        def build(self) -> Any: ...
+
+    @dataclass
+    class Field(_Rule):
+        unit: str = field(default="rows")
+
+        def build(self) -> Any: ...
+
+    @dataclass(slots=True)
+    class Slots(_Rule):
+        unit: str = "rows"
+
+        def build(self) -> Any: ...
+
+    assert [cls().unit for cls in (Plain, Field, Slots)] == ["rows"] * 3
+    assert Field("pairs").unit == Slots("pairs").unit == "pairs"
+
+
+def test_an_annotation_alone_states_nothing() -> None:
+    def define() -> None:
+        @dataclass
+        class Own(_Rule):
+            unit: str
+
+            def build(self) -> Any: ...
+
+    assert "Own defines build()" in _refused(define)
+
+
+def test_reading_a_value_that_no_class_states_names_the_lines() -> None:
+    message = _refused(lambda: _Rule().unit)
+    assert message.startswith("_Rule does not declare what it builds.")
+    assert "    unit = 'rows'  # one row each" in message
+
+
+def test_instances_and_classes_survive_pickling() -> None:
+    held = _Rows()
+    held.unit = "pairs"
+    assert pickle.loads(pickle.dumps(held)).unit == "pairs"
+    assert pickle.loads(pickle.dumps(_Rows())).unit == "rows"
+
+    class Local(_Rule):
+        unit = "pairs"
+
+        def build(self) -> Any:
+            return "local"
+
+    copied = cloudpickle.loads(cloudpickle.dumps(Local()))
+    assert (copied.unit, copied.build()) == ("pairs", "local")

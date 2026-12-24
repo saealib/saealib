@@ -757,6 +757,16 @@ for _role_name, _role_description, _role_resolution in (
         "Let ComponentMeta replace the role method attribute, or register the "
         "role on a class whose metaclass permits it.",
     ),
+    (
+        "missing_declaration",
+        "A class defines a method without declaring what it does.",
+        "Add one of the lines in the message to the class.",
+    ),
+    (
+        "unknown_declared_value",
+        "A class declares a value that does not exist.",
+        "Use one of the values in the message.",
+    ),
 ):
     DIAGNOSTIC_CODES.register(
         _role_name,

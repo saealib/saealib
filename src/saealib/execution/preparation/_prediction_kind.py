@@ -7,8 +7,9 @@ from typing import Any, TypeGuard
 
 from saealib.acquisition._weights import _validate_weights
 from saealib.acquisition.base import CompositeAcquisition
+from saealib.component._declared import _check_component_declarations
 from saealib.diagnostics import Diagnostic, Severity
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._optimization_parts import _carries_role, _OptimizationPart
 from saealib.execution.preparation._common import _read_declaration
 from saealib.execution.preparation._uncertainty import _channels, _role_positions
@@ -79,16 +80,17 @@ def _channel_readers(
 
 
 def _unknown_target_kinds(part: _OptimizationPart) -> list[Diagnostic]:
-    """Return an ERROR for every training set that declares an unknown kind."""
+    """Return an ERROR for every training set without a known target kind."""
     diagnostics: list[Diagnostic] = []
     for position in _role_positions(part, "training_set"):
         try:
+            _check_component_declarations(part.tree[position])
             _target_kind_of(part.tree[position])
-        except ValidationError as error:
+        except (ConfigurationError, ValidationError) as error:
             diagnostics.append(
                 Diagnostic(
                     severity=Severity.ERROR,
-                    code="unknown_target_kind",
+                    code=getattr(error, "code", None) or "unknown_target_kind",
                     message=str(error),
                     path=position,
                     resolutions=("Set target_kind to one of the three values.",),

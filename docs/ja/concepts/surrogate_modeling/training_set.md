@@ -39,14 +39,15 @@ build(
 
 | 学習データの集合 | 予測値 | 読み方 |
 |---|---|---|
-| `ArchiveObjectiveSet`、`KNNObjectiveSet`、何も宣言しない独自の集合 | 目的値 | 問題の方向に従う |
+| `ArchiveObjectiveSet`、`KNNObjectiveSet` | 目的値 | 問題の方向に従う |
 | `FeasibilityClassificationSet`、`TopKBipartitionSet`、`LevelBasedSet`、`PairwiseComparisonSet`、`ReferencePointComparisonSet` | ラベルまたは順位 | 最小化でも最大化でも、大きいほど良い |
 | `ConstraintObjectiveSet`、`KNNConstraintObjectiveSet` | 制約値 | `ProbabilityOfFeasibility`または`ProductOfFeasibility`で読む |
 
-学習データの集合は、この意味をクラス属性`target_kind`で宣言します。値は、`"objective"`（既定値）、ラベルまたは順位の`"score"`、制約値の`"constraint"`です。
-サブクラスは継承元の値を引き継ぎます。`build()`が別の種類の値を返す場合は、宣言し直します。
-これ以外の値は、`create_runtime()`と、実行中の変更の適用時に拒否されます。
-何も宣言しない集合を`ComparisonSurrogate`と組み合わせた場合は、ラベルとして扱います。`ArchiveObjectiveSet`と`KNNObjectiveSet`も同じです。0か1の値をとる目的のように、このサロゲートで目的そのものを予測する場合は、独自の集合に`target_kind = "objective"`と宣言します。
+学習データの集合は、この意味をクラス属性`target_kind`で宣言します。値は、目的値の`"objective"`、ラベルまたは順位の`"score"`、制約値の`"constraint"`です。
+既定値はありません。`build()`を定義して`target_kind`を宣言しないクラスは、定義した時点で`ConfigurationError`になり、書き足す行の候補がメッセージに示されます。継承元が宣言している場合も同じです。継承元の値は、継承元の`build()`を説明するものだからです。
+`build()`を定義し直さないサブクラスは、継承元の値を引き継ぎます。
+これ以外の値は、クラスを定義した時点で拒否されます。プロパティで計算する値と、インスタンスに設定した値は、`create_runtime()`と、実行中の変更の適用時に確認されます。
+`ArchiveObjectiveSet`と`KNNObjectiveSet`を`ComparisonSurrogate`と組み合わせた場合は、ラベルとして扱います。0か1の値をとる目的のように、このサロゲートで目的そのものを予測する場合は、サブクラスかインスタンスに`target_kind = "objective"`と設定します。
 
 ラベルと制約値は、どの候補を評価するかを決めるために使い、目的値としては保存しません。
 目的値を必要とする部品と組み合わせると、`create_runtime()`は`ConfigurationError`を送出し、実行中の変更は拒否されます。該当するのは、`gen_ctrl > 0`の`GenerationBasedStrategy`、`PredictedFeedback`、予測値をアーカイブの目的値と比べる獲得関数（`ExpectedImprovement`、`BatchExpectedImprovement`、`EHVIAcquisition`、`SMSEGOAcquisition`、`ParEGOAcquisition`）です。
@@ -104,7 +105,7 @@ build(
 
 ## 独自TrainingSetの実装方法
 
-独自の学習データ抽出方式が必要な場合は、`TrainingSet`をサブクラス化し、`build()`を実装します。次の例は、直近に追加された`k`件だけを学習データとして使う実装です。
+独自の学習データ抽出方式が必要な場合は、`TrainingSet`をサブクラス化し、`target_kind`を宣言して`build()`を実装します。次の例は、直近に追加された`k`件だけを学習データとして使う実装です。
 
 ```python
 from saealib import TrainingData, TrainingSet
@@ -112,6 +113,8 @@ from saealib import TrainingData, TrainingSet
 
 class RecentKSet(TrainingSet):
     """Uses only the most recently added k entries as training data."""
+
+    target_kind = "objective"
 
     def __init__(self, k: int = 20):
         self.k = k
@@ -130,7 +133,7 @@ class RecentKSet(TrainingSet):
         return TrainingData(train_x=x, train_y=y)
 ```
 
-`train_y`が目的値でない場合は、その意味を宣言します。次の例では回帰サロゲートがラベルを学習し、どの問題でも大きい予測値を優先します。
+`target_kind`の値は、`train_y`の中身で決まります。次の例では回帰サロゲートがラベルを学習し、どの問題でも大きい予測値を優先します。
 
 ```python
 import numpy as np

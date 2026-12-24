@@ -58,7 +58,7 @@ import time
 import uuid
 import warnings
 import weakref
-from collections.abc import Generator, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple, NoReturn
@@ -178,6 +178,7 @@ from saealib.execution.commit import (
     _enclosing_problems,
     _exact_text,
     _injected_rows_refusal,
+    _KnownCopy,
     _outside_tree_message,
     _place_key,
     _portable_checkpointing_refusal,
@@ -1158,6 +1159,8 @@ class _Runtime:
         self._original_optimizations = (
             {} if original_optimizations is None else original_optimizations
         )
+        self._replacement_copies: dict[int, _KnownCopy] = {}
+        self._own_components: dict[int, Callable[[], Any]] = {}
         streams = _RandomStreams(seed)
         self._problem_counts: Any = weakref.WeakKeyDictionary()
         ledger = _EvaluationLedger(
@@ -1604,7 +1607,9 @@ class _Runtime:
             missing, misshaped, or NaN, or if a controller asks for rows while
             it decides.
         ConfigurationError
-            If the run is closed (``runtime_closed``), if a `ReplaceComponent`
+            If the run is closed (``runtime_closed``) or has finished
+            (``runtime_finished``), if a change names the initializer after
+            step 0 (``initializer_already_used``), if a `ReplaceComponent`
             names the root or a position that is not a place, if a
             `SetParameter` names an unplaced or unbound target, a reserved name,
             an undeclared name, or a structural value, if the published tree
@@ -1621,8 +1626,7 @@ class _Runtime:
         A parameter or place change made while a step runs is taken by that
         step: inside a controller's ``decide`` it joins the running commit point
         with the controller as its source, and anywhere else in the guarded
-        region it is held for the next commit point.  A change on a finished run
-        is kept and never applied, because no commit point follows.  A change on
+        region it is held for the next commit point.  A change on
         a fatal run raises the fatal error and runs no rollback of its own: an
         open trial is rolled back by the next `step`, inside its guard.
 
@@ -1656,6 +1660,7 @@ class _Runtime:
                 f"{type(command).__name__}"
             )
         self._refuse_unusable_request()
+        self._refuse_finished()
         if isinstance(command, (_AppendEvaluatedRows, _AppendUnevaluatedRows)):
             rows = _owned_rows_request(self.optimization, command)
             self._refuse_unusable_request()
@@ -1669,6 +1674,30 @@ class _Runtime:
             return
         record = _accept_command(self, command, self._commit_source(), self._earlier)
         self._records.put(record)
+
+    def _keep_original_optimizations(self) -> None:
+        """Map the optimizations among handed-in components to their copies."""
+        tree = self._tables.tree
+        for known in self._replacement_copies.values():
+            original = known.original()
+            if original is None or not _carries_optimization_role(original):
+                continue
+            with contextlib.suppress(KeyError):
+                self._original_optimizations[id(original)] = (
+                    original,
+                    known.copied,
+                    tree.position_of(known.copied),
+                )
+
+    def _refuse_finished(self) -> None:
+        """Refuse a change that no later commit point would take."""
+        if self.optimization._finished:
+            raise ConfigurationError(
+                "the run has finished "
+                f"({self.optimization.finish_reason}), so the change would never "
+                "take effect; create a new runtime to run with it",
+                code="runtime_finished",
+            )
 
     def _refuse_unusable_request(self) -> None:
         """Refuse a request the run cannot take, without touching an open trial.
@@ -1735,6 +1764,7 @@ class _Runtime:
     def write_pending(self, component: Any, name: str, value: Any) -> None:
         """Hold one value or place change for the next commit point."""
         self._refuse_unusable_request()
+        self._refuse_finished()
         self._refuse_commit_window()
         record = _record_pending(self, component, name, value, self._commit_source())
         commit = self._commit

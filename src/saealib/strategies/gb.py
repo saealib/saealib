@@ -41,6 +41,20 @@ _OWNER = "a driven GenerationBasedStrategy"
 _EMPTY_IDS = np.empty(0, dtype=np.int64)
 
 
+def _measures_accuracy(manager: Any) -> bool:
+    """Return whether fitting ``manager`` reports a surrogate accuracy."""
+    if manager is None:
+        return False
+    if getattr(manager, "last_accuracy", None) is not None:
+        return True
+    if getattr(manager, "accuracy_evaluator", None) is not None:
+        return True
+    managers = getattr(manager, "managers", None)
+    return isinstance(managers, dict) and any(
+        _measures_accuracy(child) for child in managers.values()
+    )
+
+
 @register()
 class GenerationBasedStrategy(OptimizationStrategy):
     """Generation-based strategy with surrogate inner generations.
@@ -50,12 +64,27 @@ class GenerationBasedStrategy(OptimizationStrategy):
     gen_ctrl : int
         Number of surrogate-only generations executed inside each :meth:`step`
         call before one generation of true objective evaluation.
+
+    Notes
+    -----
+    The candidates of the evaluated generation are predicted and scored when
+    the evaluation planner needs acquisition scores or the feedback builder
+    needs predictions.  With ``gen_ctrl=0`` a surrogate manager that measures
+    its accuracy is still fitted every step, so a controller that lowered
+    ``gen_ctrl`` to 0 sees a current accuracy and can raise it again.
     """
 
+    #: The acquisition scores come from a prediction of the surrogate manager.
+    _scores_from_surrogate = True
     _required_children: tuple[str, ...] = (
         "algorithm",
         "evaluation_planner",
         "feedback_builder",
+    )
+    _single_children: tuple[str, ...] = (
+        *_required_children,
+        "surrogate_manager",
+        "acquisition",
     )
     algorithm: Any
     surrogate_manager: Any
@@ -136,6 +165,16 @@ class GenerationBasedStrategy(OptimizationStrategy):
             return ()
         return _feature_encoder_diagnostics(problem, self.feature_encoder)
 
+    def _needs_scores(self) -> bool:
+        planner = self.evaluation_planner
+        return getattr(planner, "_requires_acquisition_scores", False) is True
+
+    def _needs_predictions(self) -> bool:
+        return (
+            self._needs_scores()
+            or getattr(self.feedback_builder, "_requires_predictions", False) is True
+        )
+
     def _require_surrogate_ready(self) -> None:
         if self.surrogate_manager is None:
             raise ConfigurationError(
@@ -176,8 +215,15 @@ class GenerationBasedStrategy(OptimizationStrategy):
         if target == 0:
             return Proposal(candidates=population.empty_like(capacity=0), generations=0)
 
+        predicts = self._needs_predictions()
+        feature_encoder = None
         if self.gen_ctrl > 0:
             self._require_surrogate_ready()
+        if (
+            self.gen_ctrl > 0
+            or predicts
+            or (len(archive) and _measures_accuracy(self.surrogate_manager))
+        ):
             feature_encoder, _ = _select_feature_encoder(
                 self.problem.space, self.feature_encoder
             )
@@ -188,6 +234,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
                 feature_encoder=feature_encoder,
                 progress=progress,
             )
+        if self.gen_ctrl > 0:
             inner_builder = PredictedFeedback()
             for offset in range(1, self.gen_ctrl + 1):
                 inner_progress = replace(progress, gen=progress.gen + offset)
@@ -250,7 +297,26 @@ class GenerationBasedStrategy(OptimizationStrategy):
                 "needs one candidate per row, and its proposal carries "
                 f"{len(candidates)} for {len(population)} rows"
             )
-        plan = self.evaluation_planner.plan(candidates, None)
+        prediction = scored = None
+        if predicts:
+            final_progress = replace(progress, gen=progress.gen + self.gen_ctrl + 1)
+            final_x = _encode_features(
+                self.problem.space, candidates.genomes, feature_encoder
+            )
+            prediction = self.surrogate_manager.predict(
+                final_x,
+                archive,
+                refit=False,
+                population=population,
+                comparator=comparator,
+                feature_encoder=feature_encoder,
+                progress=final_progress,
+            )
+            if self._needs_scores():
+                scored = self.acquisition.evaluate(
+                    final_x, prediction, archive, progress=final_progress
+                )
+        plan = self.evaluation_planner.plan(candidates, scored)
         _require_plan(
             plan,
             limit,
@@ -261,8 +327,9 @@ class GenerationBasedStrategy(OptimizationStrategy):
         return Proposal(
             candidates=candidates,
             plan=plan,
-            predictions=None,
+            predictions=prediction,
             generations=self.gen_ctrl + 1,
+            scores=None if scored is None else scored.scores,
         )
 
     def apply_results(

@@ -120,6 +120,13 @@ class ReplacementRejectedError(ConfigurationError):
         refusal came before the change and the published configuration is in
         effect; ``False`` means it came after the change and the run has
         stopped.
+    commands : tuple
+        The :class:`~saealib.execution.commit.SetParameter` and
+        :class:`~saealib.execution.commit.ReplaceComponent` commands of every
+        refused change, in the order the commit point takes them.  They hold
+        the objects the caller handed in; a write through ``pending`` is given
+        as the command that asks for the same change.  None of them is queued
+        any more, so a corrected list can be passed to ``request()`` again.
     """
 
     def __init__(
@@ -127,12 +134,14 @@ class ReplacementRejectedError(ConfigurationError):
         changes: tuple[Any, ...],
         diagnostics: Any,
         *,
+        commands: tuple[Any, ...] = (),
         version: int,
         source: str | None = None,
         recoverable: bool = True,
     ) -> None:
         collected = tuple(diagnostics)
         self.changes = tuple(changes)
+        self.commands = tuple(commands)
         self.version = version
         self.source = source
         self.recoverable = recoverable

@@ -41,16 +41,36 @@ class RunFailureMachine(RunMachine):
         guesses=st.sampled_from((0, 1, 1)),
         budget=st.sampled_from((None, None, 9)),
         controlled=st.booleans(),
+        on_rejection=st.sampled_from(("stop", "continue")),
+        refusing=st.booleans(),
     )
-    def create(self, steps, direction, on_failure, guesses, budget, controlled):
+    def create(
+        self,
+        steps,
+        direction,
+        on_failure,
+        guesses,
+        budget,
+        controlled,
+        on_rejection,
+        refusing,
+    ):
+        if refusing:
+            steps, budget, controlled = max(steps, 1), None, False
         self.model = CheckedRun(
-            direction=direction, on_failure=on_failure, guesses=guesses, budget=budget
+            direction=direction,
+            on_failure=on_failure,
+            guesses=guesses,
+            budget=budget,
+            on_rejection=on_rejection,
         )
         if controlled:
             rule = Rule("controller", yields=[Change("set", 0.4)])
             self.model.add_controller(rule)
         for _ in range(steps):
             self.model.advance()
+        if refusing:
+            self.refuse_while_a_replacement_waits(scale=0.3, controlled=True)
 
     def _idle(self, place: str) -> bool:
         model = self.model
@@ -90,17 +110,46 @@ class RunFailureMachine(RunMachine):
     )
     @rule(scale=SCALES)
     def fail_in_a_controller(self, scale: float) -> None:
-        if self.can_replace():
-            self.model.request(Change("replace", scale))
+        self.model.request(Change("replace", scale))
         self.model.fail("controller", InjectedError("controller"))
         self.model.advance()
+
+    @precondition(
+        lambda self: (
+            self._open()
+            and self.model.step >= 0
+            and self._idle("propose")
+            and self.model.budget is None
+        )
+    )
+    @rule(scale=SCALES, controlled=st.booleans())
+    def refuse_while_a_replacement_waits(self, scale: float, controlled: bool) -> None:
+        """Refuse a change while a failed step holds back a replacement."""
+        self.model.fail("propose", InjectedError("propose"))
+        self.model.advance()
+        if self._open():
+            self.model.request(Change("replace", scale))
+            if controlled and not self.model.rules:
+                # The first command names the place of the waiting replacement.
+                refused = [
+                    Change("replace", scale / 2),
+                    Change("unknown name", scale=-1.0),
+                ]
+                rule = Rule("refused", yields=refused, once=True)
+                self.model.add_controller(rule)
+            else:
+                self.model.request(Change("negative scale", scale=-1.0))
+            for _ in range(3):
+                # The refusal, the retry, and the step that places what waited.
+                if self._open():
+                    self.model.advance()
 
     @precondition(lambda self: self._open() and self.model.step >= 1)
     @rule(scale=SCALES, fail=st.sampled_from(("", "before", "after")))
     def fail_in_a_transition(self, scale: float, fail: str) -> None:
         failing = bool(self.model.failures["evaluate"])
         skips_a_row_in_a_transition = self.model.on_failure == "skip" and failing
-        if self.can_replace() and not skips_a_row_in_a_transition:
+        if not skips_a_row_in_a_transition:
             self.model.request(Change("evaluate", scale, fail=fail))
             self.model.advance()
 

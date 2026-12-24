@@ -14,6 +14,7 @@ from _support.component_fixtures import (
 from _support.driven_runtimes import ScriptedOptimizer, commit_runtime
 from _support.narrowing import root_strategy
 from _support.problems import sphere_problem_bounded_by_five
+from _support.run_copies import run_copy
 from _support.strategy_nodes import ScaledStrategy
 
 from saealib.callback import ConfigurationCommittedEvent
@@ -263,12 +264,13 @@ def test_a_pending_write_from_a_handler_is_refused_by_the_commit_point() -> None
             self.level = level
             holder[0].request(SetParameter("strategy.second", "scale", 4.0))
 
-    runtime = commit_runtime(first=Relay())
+    runtime = commit_runtime(first=Relay(), on_rejection="stop")
     holder.append(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "level", 4))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
+        assert raised.value.recoverable is True
         cause = raised.value.__cause__
         assert isinstance(cause, ConfigurationError)
         assert cause.code == "commit_point_no_write"
@@ -401,7 +403,11 @@ def test_a_candidate_cycle_without_a_component_is_accepted() -> None:
     try:
         runtime.request(ReplaceComponent("strategy.first.parts", candidate))
         assert runtime.step() is StepStatus.ADVANCED
-        assert box.parts is candidate
+        assert type(box.parts) is list
+        assert box.parts[0] is run_copy(runtime, candidate[0])
+        assert box.parts[1] is not cycle
+        assert box.parts[1][0] is box.parts[1]
+        assert cycle[0] is cycle
         assert box.parts[0].name == "incoming"
     finally:
         runtime.close()
@@ -433,7 +439,8 @@ def test_a_nested_builtin_container_candidate_is_applied() -> None:
     try:
         runtime.request(ReplaceComponent("strategy.first.parts", value))
         assert runtime.step() is StepStatus.ADVANCED
-        assert box.parts is value
+        assert box.parts == [[run_copy(runtime, value[0][0])]]
+        assert box.parts is not value and box.parts[0] is not value[0]
         assert box.parts[0][0].name == "inner"
     finally:
         runtime.close()
@@ -450,7 +457,9 @@ def test_a_candidate_holding_a_component_in_a_wrapper_is_accepted() -> None:
     try:
         runtime.request(ReplaceComponent("strategy.first.parts", [wrapper, leaf]))
         assert runtime.step() is StepStatus.ADVANCED
-        assert box.parts[0] is wrapper
-        assert box.parts[1] is leaf
+        assert type(box.parts[0]) is Wrapper
+        assert box.parts[0] is not wrapper
+        assert box.parts[0].child.name == "wrapped"
+        assert box.parts[1] is run_copy(runtime, leaf)
     finally:
         runtime.close()

@@ -14,6 +14,7 @@ from _support.component_fixtures import (
 )
 from _support.driven_runtimes import commit_runtime
 from _support.narrowing import root_strategy
+from _support.run_copies import run_copy
 from _support.strategy_nodes import ScaledStrategy
 
 from saealib.callback import ConfigurationCommittedEvent
@@ -139,7 +140,8 @@ def test_an_element_then_its_container_applies_in_arrival_order() -> None:
         _request(runtime, "strategy.first.parts[0][0]", NamedChildComponent("hidden"))
         _request(runtime, "strategy.first.parts[0]", whole)
         assert runtime.step() is StepStatus.ADVANCED
-        assert box.parts[0] is whole
+        assert box.parts[0] == [run_copy(runtime, whole[0])]
+        assert box.parts[0] is not whole
         assert box.parts[0][0].name == "whole"
     finally:
         runtime.close()
@@ -184,8 +186,10 @@ def test_a_parent_replaced_then_its_child_set() -> None:
         _request(runtime, "strategy.first.first", parent)
         _request(runtime, "strategy.first.first.child", NamedChildComponent("final"))
         assert runtime.step() is StepStatus.ADVANCED
-        assert box.first is parent
-        assert parent.child.name == "final"
+        placed = run_copy(runtime, parent)
+        assert box.first is placed
+        assert placed.child.name == "final"
+        assert parent.child.name != "final"
     finally:
         runtime.close()
 
@@ -210,6 +214,7 @@ def test_a_parent_replaced_then_its_old_child_put_back_keeps_its_stream() -> Non
         _request(runtime, "strategy.first", replacement)
         _request(runtime, position, child)
         assert runtime.step() is StepStatus.ADVANCED
+        replacement = run_copy(runtime, replacement, changed=("child",))
         assert root_strategy(runtime, ScaledStrategy).first is replacement
         assert replacement.child is child
         assert runtime.streams.stream(position) is child.rng is generator
@@ -308,6 +313,8 @@ def test_a_default_seed_replacement_advances_the_stream() -> None:
     try:
         _request(runtime, "strategy.first.first", replacement)
         assert runtime.step() is StepStatus.ADVANCED
+        replacement = run_copy(runtime, replacement)
+        assert box.first is replacement
         assert replacement.rng is not before
         assert runtime.streams.stream(position) is replacement.rng
     finally:
@@ -373,6 +380,9 @@ def test_a_parent_and_child_entering_together_derive_from_advanced_numbers() -> 
         numbers = runtime.streams._numbers.copy()
         assert numbers[parent_position] == previous.get(parent_position, 0) + 1
         assert numbers[child_position] == previous.get(child_position, 0) + 1
+        parent = run_copy(runtime, parent)
+        child = run_copy(runtime, child)
+        assert parent.child is child
         assert runtime.streams.stream(parent_position) is parent.rng
         assert runtime.streams.stream(child_position) is child.rng
         expected = _derive_stream(
@@ -457,7 +467,8 @@ def test_a_drift_with_a_changed_key_set_is_after_the_change(raises: bool) -> Non
             runtime.step()
         assert raised.value.recoverable is False
         assert runtime._fatal is raised.value
-        assert vars(box)["renamed"] is fresh
+        assert type(vars(box)["renamed"]) is type(fresh)
+        assert vars(box)["renamed"] is not fresh
         assert "first" not in vars(box)
         assert runtime._records
         assert Position.parse("strategy.first.first") in runtime.tree

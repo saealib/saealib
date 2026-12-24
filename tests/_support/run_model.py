@@ -18,6 +18,7 @@ from saealib.exceptions import EvaluationFatalError, ReplacementRejectedError
 from saealib.execution.driving import StepStatus
 
 SOURCE = "strategy.source"
+PART = "strategy.source.part"
 REFUSED = ("missing strategy", "refusing source", "negative scale")
 
 
@@ -34,6 +35,8 @@ class Change:
     def place(self) -> str:
         if self.kind in ("set", "negative scale"):
             return "scale"
+        if self.kind in ("part", "unknown name"):
+            return self.kind
         return "strategy" if self.kind == "missing strategy" else "source"
 
     def command(self, script: Script) -> Any:
@@ -44,7 +47,10 @@ class Change:
         if self.kind == "unknown name":
             return SetParameter(SOURCE, "no_such_name", 1.0)
         if self.kind == "refusing source":
-            return ReplaceComponent(SOURCE, ProblemRefusingSource())
+            self.source = self.source or ProblemRefusingSource()
+            return ReplaceComponent(SOURCE, self.source)
+        if self.kind == "part":
+            return ReplaceComponent(PART, self.source)
         if self.source is None:
             self.source = Source(self.scale)
         transition = None
@@ -66,11 +72,12 @@ class Change:
 
 @dataclass
 class Rule:
-    """What one controller asks for at every consultation."""
+    """What one controller asks for, at every consultation or only ``once``."""
 
     name: str
     yields: list[Change] = field(default_factory=list)
     requests: list[Change] = field(default_factory=list)
+    once: bool = False
 
     @property
     def refused(self) -> bool:
@@ -99,6 +106,8 @@ class RunModel:
         self.on_rejection, self.on_failure = on_rejection, on_failure
         self.step, self.fe, self.version, self.calls = -1, 0, 0, 0
         self.component: Any = None
+        # The part each source holds in the run, by the source handed in.
+        self.parts: dict[int, tuple[Any, Any]] = {}
         self.published_fe = 0
         self.scale = 1.0
         self.queue: list[Change] = []
@@ -126,6 +135,7 @@ class RunModel:
         self.committed: list[Change] = []
         self.journal: list[tuple[list[Change], list[Any]]] = []
         self.refusals = 0
+        self.refused: list[Change] = []
 
     @property
     def remaining(self) -> int | None:
@@ -154,6 +164,10 @@ class RunModel:
     @property
     def refusal_waits(self) -> bool:
         return any(change.kind in REFUSED for change in self.queue)
+
+    def part_of(self, source: Any) -> Any:
+        """Return the part ``source`` holds, as the object handed in."""
+        return self.parts.setdefault(id(source), (source, source.part))[1]
 
     @property
     def parameter_waits(self) -> bool:
@@ -200,30 +214,45 @@ class RunModel:
         return self.short
 
     def _commit(self) -> Any:
-        batch = list(self.queue)
+        batch = self._last_of_each_place(self.queue)
+        waiting = []
+        if self.retrying:
+            # A replacement waits until the rows of the failed trial are used.
+            waiting = [change for change in batch if change.place != "scale"]
+            batch = [change for change in batch if change.place == "scale"]
         if self.rules and self.step >= 0 and self.consulted_step != self.step:
             self.consulted_step = self.step
             for rule in self.rules:
                 self.consulted.append((rule.name, self.step))
                 self._reach("controller")
-                if not rule.refused:
-                    batch += rule.yields + rule.requests
+                refused, yields = rule.refused, rule.yields
+                if rule.once:
+                    rule.yields = []
+                if not refused:
+                    batch += yields + rule.requests
                     continue
                 self.refusals += 1
                 if self.on_rejection == "stop":
+                    self.queue = waiting
+                    self.refused = self._last_of_each_place([*batch, *yields])
                     return ReplacementRejectedError
-        batch = list({change.place: change for change in batch}.values())
+        batch = self._last_of_each_place(batch)
         if any(change.kind in REFUSED for change in batch):
             self.refusals += 1
+            self.queue = waiting
             if self.on_rejection == "stop":
-                self.queue = batch
+                self.refused = batch
                 return ReplacementRejectedError
-            self.queue = []
             return None
-        self.queue = []
-        placed = [c for c in batch if c.kind not in ("set",)]
+        self.queue = waiting
+        placed = [change for change in batch if change.place == "source"]
         component, scale = self.component, self.scale
+        part = self.part_of(component)
         for change in sorted(batch, key=lambda change: change.kind == "set"):
+            if change.kind == "part":
+                self.part_of(component)
+                self.parts[id(component)] = (component, change.source)
+                continue
             scale = change.scale
             if change.kind != "set":
                 component = change.source
@@ -241,7 +270,7 @@ class RunModel:
         elif scale != self.scale:
             self.committed.append(Change("set", scale))
         self.scale = scale
-        if component is not self.component:
+        if component is not self.component or self.part_of(component) is not part:
             self.component = component
             self.version += 1
             self.events.append(("commit", self.version))
@@ -249,6 +278,14 @@ class RunModel:
             if self.closed:
                 return "runtime_closed"
         return None
+
+    @staticmethod
+    def _last_of_each_place(changes: list[Change]) -> list[Change]:
+        kept: dict[str, Change] = {}
+        for change in changes:
+            kept.pop(change.place, None)
+            kept[change.place] = change
+        return list(kept.values())
 
     def _evaluate_guesses(self) -> None:
         rows = [x for x, true in self.population if not true]

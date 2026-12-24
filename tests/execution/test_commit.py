@@ -500,7 +500,9 @@ def test_a_change_to_a_reserved_name_is_rejected() -> None:
 def test_a_configuration_error_from_a_handler_rejects_the_commit_point() -> None:
     error = ConfigurationError("the handler refused")
     runtime = commit_runtime(
-        first=DerivedParameterComponent(), second=FailingHandlerComponent(error)
+        first=DerivedParameterComponent(),
+        second=FailingHandlerComponent(error),
+        on_rejection="stop",
     )
     node = _node(runtime)
     try:
@@ -509,10 +511,10 @@ def test_a_configuration_error_from_a_handler_rejects_the_commit_point() -> None
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.__cause__ is error
-        assert raised.value.recoverable is False
-        assert runtime.fatal
-        assert node.first.scale == 4.0
-        assert node.second.level == 3
+        assert raised.value.recoverable is True
+        assert not runtime.fatal
+        assert node.first.scale == 1.0
+        assert node.second.level == 1
         assert node.calls == 0
         assert len(raised.value.changes) == 2
     finally:
@@ -1034,7 +1036,7 @@ def test_a_refused_reentrant_step_publishes_nothing() -> None:
 
 
 def test_a_grouped_failure_of_mixed_sources_names_no_controller() -> None:
-    runtime = commit_runtime(first=Custom())
+    runtime = commit_runtime(first=Custom(), on_rejection="stop")
     runtime.add_controller(Scripted(SetParameter("strategy.first", "value", 2)))
     runtime.add_controller(Scripted(SetParameter("strategy.first", "other", 3)))
     try:
@@ -1064,7 +1066,7 @@ def test_a_plain_setter_failure_of_one_controller_names_it() -> None:
                 raise ConfigurationError("the setter refused")
             self._value = int(value)
 
-    runtime = commit_runtime(first=RefusingSetter())
+    runtime = commit_runtime(first=RefusingSetter(), on_rejection="stop")
     runtime.add_controller(Scripted(SetParameter("strategy.first", "value", 9)))
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1226,7 +1228,7 @@ def test_an_invalid_request_leaves_the_earlier_records() -> None:
 # ------------------------------------------------------------- shallow rollback
 
 
-def test_a_failing_handler_keeps_its_own_new_and_rebound_attributes() -> None:
+def test_a_failing_handler_loses_its_own_new_and_rebound_attributes() -> None:
     error = ConfigurationError("the handler refused")
 
     class Writer(Component):
@@ -1242,17 +1244,18 @@ def test_a_failing_handler_keeps_its_own_new_and_rebound_attributes() -> None:
             self.added = value
             raise error
 
-    runtime = commit_runtime(first=Writer())
+    runtime = commit_runtime(first=Writer(), on_rejection="stop")
     target = _node(runtime).first
+    bound = target.bound
     try:
         target.pending.value = 5
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.__cause__ is error
-        assert raised.value.recoverable is False
-        assert target.bound == 5
-        assert target.added == 5
-        assert runtime.fatal
+        assert raised.value.recoverable is True
+        assert target.bound is bound
+        assert not hasattr(target, "added")
+        assert not runtime.fatal
     finally:
         runtime.close()
 
@@ -1749,7 +1752,7 @@ def test_a_controller_pending_write_that_names_the_value_in_effect_is_a_no_op() 
 
 
 def test_group_provenance_excludes_an_elided_change() -> None:
-    runtime = commit_runtime(first=Custom())
+    runtime = commit_runtime(first=Custom(), on_rejection="stop")
     runtime.add_controller(Scripted(SetParameter("strategy.first", "value", 1)))
     runtime.add_controller(Scripted(SetParameter("strategy.first", "other", 3)))
     try:
@@ -1862,7 +1865,7 @@ def test_a_value_of_another_simple_type_is_a_change() -> None:
 
 
 def test_a_grouped_handler_failure_with_every_name_gets_no_group_hint() -> None:
-    runtime = commit_runtime(first=Grouped())
+    runtime = commit_runtime(first=Grouped(), on_rejection="stop")
     target = _node(runtime).first
     try:
         runtime.request(SetParameter("strategy.first", "lo", 10))
@@ -1871,7 +1874,7 @@ def test_a_grouped_handler_failure_with_every_name_gets_no_group_hint() -> None:
             runtime.step()
         codes = [d.code for d in raised.value.diagnostics]
         assert codes == ["inverted_range"]
-        assert raised.value.recoverable is False
+        assert raised.value.recoverable is True
         assert (target.lo, target.hi) == (1, 2)
     finally:
         runtime.close()
@@ -1943,13 +1946,17 @@ def test_a_request_after_close_and_on_a_fatal_run_is_refused() -> None:
         fatal.close()
 
 
-def test_a_request_on_a_finished_run_is_kept_and_never_applied() -> None:
+def test_a_change_of_a_finished_run_is_refused() -> None:
     runtime = commit_runtime(hard_max_fe=0)
     tuned = _node(runtime).first
     try:
         assert runtime.step() is StepStatus.FINISHED
-        runtime.request(SetParameter("strategy.first", "scale", 4.0))
-        assert len(runtime._records.take()) == 1
+        with pytest.raises(ConfigurationError, match="hard_max_fe") as asked:
+            runtime.request(SetParameter("strategy.first", "scale", 4.0))
+        with pytest.raises(ConfigurationError) as written:
+            tuned.pending.scale = 4.0
+        assert asked.value.code == written.value.code == "runtime_finished"
+        assert not runtime._records
         assert runtime.step() is StepStatus.FINISHED
         assert tuned.scale == 1.0
     finally:
@@ -2080,7 +2087,7 @@ def test_a_pending_write_from_a_decide_is_refused_at_the_statement() -> None:
 
 
 def test_a_handler_failure_keeps_its_own_diagnostic() -> None:
-    runtime = commit_runtime(first=Grouped())
+    runtime = commit_runtime(first=Grouped(), on_rejection="stop")
     target = _node(runtime).first
     try:
         target.pending.lo = 10
@@ -2148,13 +2155,13 @@ def test_a_handler_set_params_of_another_component_is_refused() -> None:
             self.level = level
             self.target.set_params(slot=DerivedParameterComponent())
 
-    runtime = commit_runtime(first=Relay(Holds(1)))
+    runtime = commit_runtime(first=Relay(Holds(1)), on_rejection="stop")
     holds = _node(runtime).first.target
     try:
         runtime.request(SetParameter("strategy.first", "level", 4))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
-        assert raised.value.recoverable is False
+        assert raised.value.recoverable is True
         cause = raised.value.__cause__
         assert isinstance(cause, ConfigurationError)
         assert cause.code == "component_write_needs_pending"
@@ -2584,13 +2591,13 @@ def test_a_request_from_a_handler_is_refused_by_the_commit_point() -> None:
             requested.append(1)
             holder[0].request(SetParameter("strategy.second", "scale", 4.0))
 
-    runtime = commit_runtime(first=Relay())
+    runtime = commit_runtime(first=Relay(), on_rejection="stop")
     holder.append(runtime)
     try:
         runtime.request(SetParameter("strategy.first", "level", 4))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
-        assert raised.value.recoverable is False
+        assert raised.value.recoverable is True
         cause = raised.value.__cause__
         assert isinstance(cause, ConfigurationError)
         assert cause.code == "commit_point_no_write"

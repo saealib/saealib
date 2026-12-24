@@ -39,6 +39,7 @@ from _support.problems import (
     sphere_value,
 )
 from _support.recording_strategies import RecordingGA
+from _support.run_copies import run_copy
 from _support.runtime_control import drive_limited
 from _support.scripted_evaluators import (
     HeldEvaluator,
@@ -1093,6 +1094,11 @@ def test_parameter_updates_fixed_attributes_and_replacements() -> None:
         ):
             run.request(ReplaceComponent(run.tree.position_of(old), new))
         assert run.step() is StepStatus.ADVANCED
+        assert replacement_algorithm.tells == [] and replacement_feedback.calls == []
+        replacement_algorithm = run_copy(run, replacement_algorithm)
+        replacement_manager = run_copy(run, replacement_manager)
+        replacement_acquisition = run_copy(run, replacement_acquisition)
+        replacement_feedback = run_copy(run, replacement_feedback)
         assert (
             strategy.algorithm is replacement_algorithm
             and strategy.surrogate_manager is replacement_manager
@@ -1110,9 +1116,9 @@ def test_parameter_updates_fixed_attributes_and_replacements() -> None:
         run.request(
             ReplaceComponent(run.tree.position_of(strategy), replacement_strategy)
         )
-        assert (
-            run.step() is StepStatus.ADVANCED
-            and root_strategy(run, IndividualBasedStrategy) is replacement_strategy
+        assert run.step() is StepStatus.ADVANCED
+        assert root_strategy(run, IndividualBasedStrategy) is run_copy(
+            run, replacement_strategy, changed=("direction",)
         )
     for ratio in (-0.25, 1.5, np.nan, np.inf, True, np.bool_(True), "0.4", None):
         with pytest.raises(ValidationError):
@@ -1319,6 +1325,7 @@ def test_waiting_step_applies_queued_changes_after_the_open_plan() -> None:
         assert len(evaluator.submitted) == 2
         assert run.step() is StepStatus.ADVANCED
         assert strategy.evaluation_ratio == 0.8
+        replacement_manager = run_copy(run, replacement_manager)
         assert strategy.surrogate_manager is replacement_manager
         assert len(evaluator.submitted) == 3
         assert len(evaluator.submitted[-1].candidate_ids) == 4

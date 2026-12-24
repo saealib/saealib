@@ -26,7 +26,7 @@ rank_weighted_combine
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 import numpy as np
@@ -56,6 +56,7 @@ from saealib.surrogate.training_set import (
     TrainingData,
     TrainingSet,
     _collection_features,
+    _require_archive_rows,
 )
 
 if TYPE_CHECKING:
@@ -280,13 +281,23 @@ class SurrogateManager(Component):
     def _fit(self, archive, population, comparator, feature_encoder, progress):
         raise NotImplementedError
 
-    def _fit_batch(self, archive, population, comparator, feature_encoder, progress):
+    def _training_data(
+        self, archive, population, candidate_x, comparator, feature_encoder
+    ):
         data = self.training_set.build(
             archive,
             population,
-            candidate_x=None,
+            candidate_x=candidate_x,
             comparator=comparator,
             feature_encoder=feature_encoder,
+        )
+        if len(data.train_x) == 0:
+            _require_archive_rows(archive, type(self.training_set).__name__)
+        return data
+
+    def _fit_batch(self, archive, population, comparator, feature_encoder, progress):
+        data = self._training_data(
+            archive, population, None, comparator, feature_encoder
         )
         self.surrogate.fit(data.train_x, data.train_y)
         _call_post_fit(self.surrogate, data.train_x, data.train_y, progress)
@@ -375,6 +386,11 @@ register_role(
 class _SingleSurrogateManagerComponent(SurrogateManager):
     """Hold one surrogate and one training set at their child positions."""
 
+    _child_roles: ClassVar[Mapping[str, str]] = {
+        "surrogate": "surrogate",
+        "training_set": "training_set",
+    }
+
     def __init__(
         self,
         *,
@@ -456,13 +472,7 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
 
     def _predict(self, xs, archive, refit, population, comparator, encoder, progress):
         def build_data(x):
-            return self.training_set.build(
-                archive,
-                population,
-                candidate_x=x,
-                comparator=comparator,
-                feature_encoder=encoder,
-            )
+            return self._training_data(archive, population, x, comparator, encoder)
 
         prediction, accuracy = _local_predict(
             self.surrogate,
@@ -479,6 +489,9 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
 
 class CompositeSurrogateManager(SurrogateManager):
     """Compose named prediction channels from several child managers."""
+
+    _child_roles: ClassVar[Mapping[str, str]] = {"managers": "surrogate_manager"}
+    _child_collections: ClassVar[Mapping[str, type]] = {"managers": dict}
 
     def __init__(self, managers: dict[str, SurrogateManager]) -> None:
         if not managers:
@@ -529,6 +542,11 @@ class CompositeSurrogateManager(SurrogateManager):
 
 class PairwiseSurrogateManager(SurrogateManager):
     """Fit a pairwise comparison surrogate and predict mean win rates."""
+
+    _child_roles: ClassVar[Mapping[str, str]] = {
+        "surrogate": "comparison_surrogate",
+        "training_set": "training_set",
+    }
 
     def __init__(
         self,

@@ -10,11 +10,13 @@ from _support.component_fixtures import (
     ChildContainerComponent,
     DerivedParameterComponent,
     NamedChildComponent,
+    NoColumns,
     ScoreColumns,
     SeededComponent,
 )
 from _support.driven_runtimes import commit_runtime
 from _support.narrowing import root_strategy
+from _support.run_copies import run_copy
 from _support.runtime_control import settle_runtime as _settled
 from _support.strategy_nodes import ScaledStrategy
 
@@ -98,6 +100,7 @@ def test_a_transition_runs_once_after_the_values_and_sees_the_new_tree() -> None
         context = transition.contexts[0]
         assert context.observation.population is published.population
         assert context.position == Position.parse("strategy.first.second")
+        replacement = run_copy(runtime, replacement)
         assert context.incoming is replacement
         assert context.outgoing is original
         assert box.second is replacement
@@ -482,7 +485,10 @@ def test_outgoing_is_captured_before_a_parent_replacement() -> None:
         assert transition.contexts[0].outgoing is published_child
         changes = {str(change.position): change for change in seen[-1].changes}
         child_change = changes["strategy.first.first"]
-        assert child_change.previous is incoming_child
+        placed = run_copy(runtime, incoming_parent, changed=("first",))
+        assert changes["strategy.first"].current is placed
+        assert child_change.previous is run_copy(runtime, incoming_child)
+        assert incoming_parent.first is incoming_child
         assert root_strategy(runtime, ScaledStrategy).first.first.name == "D"
     finally:
         runtime.close()
@@ -527,7 +533,10 @@ def test_a_draw_of_the_context_generator_advances_the_bound_one() -> None:
 
 
 def test_the_context_generator_is_none_for_a_non_component_value() -> None:
-    runtime = commit_runtime(first=ChildContainerComponent())
+    class MayBeEmpty(ChildContainerComponent):
+        _optional_children = ("second",)
+
+    runtime = commit_runtime(first=MayBeEmpty())
     transition = Recorder()
     try:
         runtime.step()
@@ -607,9 +616,7 @@ def test_a_staged_drop_of_the_last_declarer_column_removes_it() -> None:
     try:
         runtime.step()
         runtime.request(
-            ReplaceComponent(
-                "strategy.first.second", NamedChildComponent("plain"), transition
-            )
+            ReplaceComponent("strategy.first.second", NoColumns(), transition)
         )
         assert runtime.step() is StepStatus.ADVANCED
         assert "score" not in runtime.optimization.published.population.schema
@@ -625,9 +632,7 @@ def test_a_staged_add_keeps_the_column_of_a_leaving_declarer() -> None:
     try:
         runtime.step()
         runtime.request(
-            ReplaceComponent(
-                "strategy.first.second", NamedChildComponent("plain"), transition
-            )
+            ReplaceComponent("strategy.first.second", NoColumns(), transition)
         )
         assert runtime.step() is StepStatus.ADVANCED
         assert "score" in runtime.optimization.published.population.schema

@@ -76,6 +76,14 @@ class ScoreColumns(ColumnSource):
         return [PopulationAttribute("score", np.float64, (), default=np.nan)]
 
 
+class NoColumns(ColumnSource):
+    """Declare no column."""
+
+    def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
+        del problem
+        return []
+
+
 class IntegerScoreColumns(ColumnSource):
     """Declare the same column with another dtype."""
 

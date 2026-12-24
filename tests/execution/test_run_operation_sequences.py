@@ -112,8 +112,7 @@ class RunOperationMachine(RunMachine):
     @precondition(lambda self: self._open() and self.model.step >= 0)
     @rule(scale=SCALES)
     def replace_and_evaluate(self, scale: float) -> None:
-        if self.can_replace():
-            self.model.request(Change("evaluate", scale))
+        self.model.request(Change("evaluate", scale))
 
     @precondition(lambda self: self._open() and not self.model.parameter_waits)
     @rule(scale=SCALES, between=st.booleans())
@@ -248,8 +247,6 @@ def test_a_configuration_refused_at_creation_is_refused_during_a_run(
             with pytest.warns(RuntimeWarning):
                 runtime.step()
         assert getattr(runtime.optimizer, place) is held
-        if on_rejection == "stop":
-            delattr(runtime.optimizer.pending, place)
         versions: list[int] = []
         runtime.callbacks.register(
             ConfigurationCommittedEvent, lambda event: versions.append(event.version)

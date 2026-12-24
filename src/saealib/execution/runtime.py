@@ -25,7 +25,11 @@ from saealib.execution._optimization_parts import (
     _optimization_parts,
 )
 from saealib.execution.commit import same_evaluated_problem
-from saealib.execution.preparation import preparation_diagnostics
+from saealib.execution.preparation import (
+    _configuration_error,
+    _preparation_diagnostics,
+    preparation_diagnostics,
+)
 from saealib.problem import Problem
 from saealib.result import Result, _result_from_observation
 
@@ -389,7 +393,13 @@ def _create_runtime(
     if evaluator is None:
         evaluator = SerialEvaluator()
     copied = _prepared_copy(optimizer, problem, evaluator=evaluator)
-    originals = _original_optimizations(optimizer, build_tree(copied))
+    tree, diagnostics = _preparation_diagnostics(
+        copied, problem, evaluator=evaluator, hooks=False
+    )
+    refusal = _configuration_error(diagnostics)
+    if refusal is not None:
+        raise refusal
+    originals = _original_optimizations(optimizer, tree)
     channels = ("summary",) if history_channels is None else history_channels
     callbacks = CallbackManager()
     callbacks.register(GenerationStartEvent, logging_generation)

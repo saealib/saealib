@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _support.narrowing import require
+from _support.run_copies import run_copy
 
 from saealib import (
     GA,
@@ -214,6 +215,7 @@ def test_declared_updates_and_child_placement_keep_the_current_paths(
         assert runtime.step() is StepStatus.ADVANCED
         next_mutation, next_sibling, _, _ = _current(runtime)
         assert next_mutation is mutation
+        replacement = run_copy(runtime, replacement)
         assert next_sibling is replacement
         assert mutation.sibling is replacement
         assert runtime.step() is StepStatus.ADVANCED
@@ -301,6 +303,7 @@ def test_committed_child_replacement_survives_a_constructor_rebuild(
         assert runtime.step() is StepStatus.ADVANCED
         committed, sibling, _, _ = _current(runtime)
         assert committed is mutation
+        replacement = run_copy(runtime, replacement)
         assert sibling is replacement
 
         mutation.pending.scale = 3.0
@@ -470,6 +473,7 @@ def test_constructor_write_after_staged_replacement_is_refused(
         assert mutation.pending.scale == 1.5
         assert runtime.step() is StepStatus.ADVANCED
         applied = _current(runtime)[0]
+        replacement = run_copy(runtime, replacement, changed=("sibling",))
         assert applied is replacement
         assert applied.scale == 8.0
         assert applied.offset == 10.0
@@ -503,7 +507,7 @@ def test_constructor_write_after_staged_child_replacement_is_refused(
         same, next_sibling, _, _ = _current(runtime)
         assert same is mutation
         assert same.scale == 1.5
-        assert next_sibling is replacement
+        assert next_sibling is run_copy(runtime, replacement)
         assert sibling.label == "kept"
 
 
@@ -522,6 +526,7 @@ def test_parent_rebuild_then_child_placement_applies_in_order(
         assert rebuilt is not mutation
         assert rebuilt.scale == 3.0
         assert rebuilt.doubled == 6.0
+        replacement = run_copy(runtime, replacement)
         assert rebuilt.sibling is replacement
         assert next_sibling is replacement
         assert sibling.label == "kept"
@@ -544,6 +549,7 @@ def test_unmappable_constructor_record_is_refused(checked_runtime, path: str) ->
         mutation.pending.sibling = replacement
         assert runtime.step() is StepStatus.ADVANCED
         committed = _current(runtime)[0]
+        replacement = run_copy(runtime, replacement)
         assert committed.sibling is replacement
         assert committed.scale == 1.0
         with pytest.raises(ConfigurationError) as refused:
@@ -656,8 +662,11 @@ def test_constructor_write_after_staged_ancestor_replacement_is_refused(
         assert mutation.pending.scale == 1.5
         assert runtime.step() is StepStatus.ADVANCED
         applied_mutation, applied_sibling, _, applied_algorithm = _current(runtime)
-        assert applied_algorithm is replacement
-        assert applied_mutation is replacement_mutation
+        assert applied_algorithm is run_copy(runtime, replacement)
+        assert applied_mutation is applied_algorithm.mutation
+        assert type(applied_mutation) is type(replacement_mutation)
+        assert replacement.mutation is replacement_mutation
+        assert applied_mutation is not replacement_mutation
         assert applied_mutation.scale == 2.0
         assert applied_mutation.offset == 13.0
         assert applied_mutation.tag == "replacement"
@@ -679,7 +688,8 @@ def test_constructor_write_after_ancestor_replacement_retaining_the_child_is_all
         applied_mutation, applied_sibling, applied_strategy, applied_algorithm = (
             _current(runtime)
         )
-        assert applied_strategy is replacement
+        assert type(applied_strategy) is DirectStrategy
+        assert applied_strategy is not replacement
         assert applied_algorithm is algorithm
         assert applied_mutation is not mutation
         assert applied_mutation.scale == 4.0
@@ -700,8 +710,11 @@ def test_ancestor_replacement_after_constructor_rebuild_keeps_the_replacement(
         strategy.pending.algorithm = replacement
         assert runtime.step() is StepStatus.ADVANCED
         applied_mutation, _, _, applied_algorithm = _current(runtime)
-        assert applied_algorithm is replacement
-        assert applied_mutation is replacement_mutation
+        assert applied_algorithm is run_copy(runtime, replacement)
+        assert applied_mutation is applied_algorithm.mutation
+        assert type(applied_mutation) is type(replacement_mutation)
+        assert replacement.mutation is replacement_mutation
+        assert applied_mutation is not replacement_mutation
         assert applied_mutation.scale == 2.0
         assert applied_mutation.offset == 13.0
         assert applied_mutation.tag == "replacement"
@@ -748,8 +761,13 @@ def test_explicit_child_replacement_after_staged_ancestor_is_allowed(
         )
         assert runtime.step() is StepStatus.ADVANCED
         applied_mutation, _, _, applied_algorithm = _current(runtime)
+        replacement_algorithm = run_copy(
+            runtime, replacement_algorithm, changed=("mutation",)
+        )
         assert applied_algorithm is replacement_algorithm
-        assert applied_mutation is explicit_mutation
+        assert applied_mutation is run_copy(
+            runtime, explicit_mutation, changed=("sibling",)
+        )
         assert applied_mutation.scale == 9.0
         assert applied_mutation.offset == 20.0
 

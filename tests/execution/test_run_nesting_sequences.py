@@ -10,6 +10,7 @@ from _support.run_components import (
     scripted_optimizer,
     scripted_problem,
 )
+from _support.run_copies import run_copy
 from _support.run_gates import GatedRun
 from _support.run_machine import SCALES, run_machine
 from _support.run_nesting import GENERATIONS, NestedRun
@@ -168,6 +169,7 @@ def test_a_commit_handler_sees_the_replaced_part_of_an_island() -> None:
         runtime.step()
         runtime.request(ReplaceComponent(position, replacement))
         runtime.step()
+        replacement = run_copy(runtime, replacement)
         assert seen == [replacement]
         assert runtime.optimizer.islands[1].strategy.source is replacement
         x = runtime.optimizer.islands[1].observation.population.get_array("x")

@@ -378,7 +378,9 @@ def test_a_failed_run_start_after_a_finishing_publication_delivers_run_end_once(
         calls.append(1)
         events.append(RunStartEvent)
         if len(calls) == 1:
-            node.target.pending.value = 7
+            with pytest.raises(ConfigurationError) as refused:
+                node.target.pending.value = 7
+            assert refused.value.code == "runtime_finished"
             raise error
 
     runtime.callbacks.register(RunStartEvent, start)
@@ -396,7 +398,7 @@ def test_a_failed_run_start_after_a_finishing_publication_delivers_run_end_once(
         assert calls == [1]
         assert events == [RunStartEvent, RunEndEvent]
         assert node.target.value == 0
-        assert len(runtime._records.take()) == 1
+        assert not runtime._records
 
 
 def test_generation_start_fires_after_the_commit_point_once_per_step() -> None:
@@ -2249,7 +2251,7 @@ def test_a_plan_event_reports_only_the_planned_proposal_rows() -> None:
     assert len(require(plan.offspring)) == 2
 
 
-def test_terminal_publication_writes_are_never_applied() -> None:
+def test_a_write_in_the_run_end_handler_is_refused_and_the_run_stays_finished() -> None:
     node = BoundedStrategy(stop_at=1)
     runtime = _make(node)
 
@@ -2259,11 +2261,15 @@ def test_terminal_publication_writes_are_never_applied() -> None:
     runtime.callbacks.register(RunEndEvent, handler)
     assert runtime.step() is StepStatus.ADVANCED
     assert runtime.step() is StepStatus.ADVANCED
+    with pytest.raises(ConfigurationError) as refused:
+        runtime.step()
+    assert refused.value.code == "runtime_finished"
+    assert not runtime.fatal
     assert runtime.step() is StepStatus.FINISHED
-    assert runtime.step() is StepStatus.FINISHED
+    assert runtime.optimization.finish_reason is not None
 
     assert node.target.value == 0
-    assert len(runtime._records.take()) == 1
+    assert not runtime._records
 
     runtime.close()
 

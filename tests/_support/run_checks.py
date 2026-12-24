@@ -27,8 +27,20 @@ from saealib import (
     RunStartEvent,
     ValidationError,
 )
-from saealib.exceptions import EvaluationFatalError, TrialRollbackError
+from saealib.exceptions import (
+    EvaluationFatalError,
+    ReplacementRejectedError,
+    TrialRollbackError,
+)
+from saealib.execution.commit import SetParameter
 from saealib.execution.driving import StepStatus
+
+
+def _target(command: Any) -> tuple[str, str]:
+    """Return the place and the exact value of a command, without its transition."""
+    if isinstance(command, SetParameter):
+        return f"{command.position}.{command.name}", repr(command.value)
+    return str(command.position), str(id(command.component))
 
 
 class CheckedRun(RunModel):
@@ -68,6 +80,7 @@ class CheckedRun(RunModel):
             on_rejection=on_rejection,
         )
         self.component = self.runtime.optimizer.strategy.source
+        self.part_copies: dict[int, tuple[Any, Any]] = {}
         self.snapshots: list[Published] = []
         self.recorder.watch(self.runtime)
         self.starts, self.sound = 0, True
@@ -112,7 +125,20 @@ class CheckedRun(RunModel):
         self.follow_ups[place].append(effect)
         self.script.actions[place].append(action)
 
+    def _refused_after_the_end(self, change: Change) -> None:
+        try:
+            self.runtime.request(change.command(self.script))
+        except ConfigurationError as error:
+            assert error.code == "runtime_finished", error
+        else:
+            raise AssertionError("a finished run took a request")
+
     def request_inside(self, place: str, change: Change) -> None:
+        if place == "end":
+            self.inside(
+                place, lambda: None, lambda: self._refused_after_the_end(change)
+            )
+            return
         self.inside(
             place,
             lambda: self.queue.append(change),
@@ -122,12 +148,19 @@ class CheckedRun(RunModel):
     # ------------------------------------------------------------ operations
 
     def request(self, change: Change) -> None:
-        if self.closed or self.stopped or change.kind == "unknown name":
+        if (
+            self.closed
+            or self.stopped
+            or self.finished
+            or change.kind == "unknown name"
+        ):
             try:
                 self.runtime.request(change.command(self.script))
             except Exception as error:
                 if self.closed:
                     assert getattr(error, "code", None) == "runtime_closed"
+                elif self.finished and not self.stopped:
+                    assert getattr(error, "code", None) == "runtime_finished"
                 elif not self.stopped:
                     assert isinstance(error, ConfigurationError)
             else:
@@ -204,6 +237,9 @@ class CheckedRun(RunModel):
             assert getattr(actual, "code", None) == expected, (expected, actual)
         else:
             assert actual is expected, (expected, actual)
+        if isinstance(actual, ReplacementRejectedError) and actual.recoverable:
+            asked = [change.command(self.script) for change in self.refused]
+            assert list(map(_target, actual.commands)) == list(map(_target, asked))
         if isinstance(actual, BaseException):
             for note in getattr(actual, "__notes__", ()):
                 assert "AssertionError" not in note, note
@@ -262,6 +298,9 @@ class CheckedRun(RunModel):
             assert len(set(ids)) == len(ids) and min(ids, default=0) >= 0
         placed = state.tree[_position(state.tree, SOURCE)]
         same("published scale", placed.scale, self.scale)
+        part = self.part_of(self.component)
+        _, copied = self.part_copies.setdefault(id(part), (part, placed.part))
+        assert placed.part is copied, "a part in use was copied again"
         check_publication(state, self.recorder)
         for entry in self.runtime.histories:
             gens = np.asarray(entry.history.channel("summary")["gen"]).tolist()
@@ -294,6 +333,7 @@ class CheckedRun(RunModel):
         del root.pending.strategy
         del root.strategy.pending.source
         del root.strategy.source.pending.scale
+        del root.strategy.source.pending.part
         self.queue = []
 
     def finish(self) -> None:

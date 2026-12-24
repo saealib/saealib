@@ -11,8 +11,10 @@ from _support.component_fixtures import (
     ChildContainerComponent,
     ColumnSource,
     DeclaringActionComponent,
+    Drawer,
     NamedChildComponent,
     NamedScoreColumns,
+    NoColumns,
     ScoreColumns,
 )
 from _support.driven_runtimes import ScriptedOptimizer, commit_runtime
@@ -88,9 +90,7 @@ def test_one_of_two_declarers_leaving_keeps_the_column() -> None:
     runtime = commit_runtime(first=box)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        runtime.request(
-            ReplaceComponent("strategy.first.parts[0]", NamedChildComponent("plain"))
-        )
+        runtime.request(ReplaceComponent("strategy.first.parts[0]", NoColumns()))
         assert runtime.step() is StepStatus.ADVANCED
         assert "shared" in runtime.optimization.published.population.schema
     finally:
@@ -103,9 +103,7 @@ def test_the_last_declarer_leaving_drops_the_column() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert "alone" in runtime.optimization.published.population.schema
-        runtime.request(
-            ReplaceComponent("strategy.first.second", NamedChildComponent("plain"))
-        )
+        runtime.request(ReplaceComponent("strategy.first.second", NoColumns()))
         assert runtime.step() is StepStatus.ADVANCED
         assert "alone" not in runtime.optimization.published.population.schema
         assert "alone" not in runtime.optimization.published.archive.schema
@@ -120,9 +118,7 @@ def test_a_drop_applies_only_to_the_collections_that_carry_the_column() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         runtime.optimization.published.archive.drop_columns(["partial"])
-        runtime.request(
-            ReplaceComponent("strategy.first.second", NamedChildComponent("plain"))
-        )
+        runtime.request(ReplaceComponent("strategy.first.second", NoColumns()))
         assert runtime.step() is StepStatus.ADVANCED
         assert "partial" not in runtime.optimization.published.population.schema
         assert "partial" not in runtime.optimization.published.archive.schema
@@ -217,9 +213,7 @@ def test_the_declaration_guard_refuses_problem_at_a_commit_point() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         vars(reader)["armed"] = True
-        runtime.request(
-            ReplaceComponent("strategy.generator", NamedChildComponent("generator"))
-        )
+        runtime.request(ReplaceComponent("strategy.generator", Drawer()))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is True

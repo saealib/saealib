@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, Literal, cast
+from collections.abc import Callable, Mapping
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
 
 import numpy as np
 
@@ -505,6 +505,19 @@ class GA(Algorithm):
         sequential mode to preserve it. This is a semantic choice, not only a
         performance setting.
     """
+
+    _child_roles: ClassVar[Mapping[str, str]] = {
+        "crossover": "crossover",
+        "mutation": "mutation",
+        "parent_selection": "parent_selection",
+        "survivor_selection": "survivor_selection",
+        "duplicate_elimination": "duplicate_elimination",
+        "integer_crossover": "crossover",
+        "integer_mutation": "mutation",
+        "categorical_crossover": "crossover",
+        "categorical_mutation": "mutation",
+    }
+    _optional_children: ClassVar[tuple[str, ...]] = ("duplicate_elimination",)
 
     def __init__(
         self,

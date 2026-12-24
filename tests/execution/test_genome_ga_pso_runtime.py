@@ -23,6 +23,7 @@ from _support.problems import (
     weighted_permutation_problem,
     weighted_permutation_value,
 )
+from _support.run_copies import run_copy
 from _support.runtime_control import settle_runtime as _settle
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_builders import (
@@ -1282,6 +1283,7 @@ def test_replacing_the_swarm_while_waiting_lands_after_the_open_plan() -> None:
         evaluator.hold = False
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.configuration_version > version
+        second = run_copy(runtime, second)
         assert (len(first.asks), len(second.asks)) == (1, 1)
         assert _ids(runtime.optimization.published.population) == [13, 14, 15, 16, 17]
     finally:
@@ -1320,6 +1322,7 @@ def test_a_swarm_of_the_same_schema_keeps_the_particle_state() -> None:
         carried_pbest_f = _rows(vehicle, "pbest_f")["pbest_f"]
         assert np.all(np.isfinite(vehicle.get_array("pbest_f")))
         assert runtime.step() is StepStatus.ADVANCED
+        replacement = run_copy(runtime, replacement)
         assert len(replacement.entries) == 1
         assert replacement.exits[0] != replacement.entries[0]
         expected = _expected_positions(

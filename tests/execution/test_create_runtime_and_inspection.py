@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _support.component_doubles import SHARED_DEFAULT, _DefaultMode
+from _support.run_copies import run_copy
 
 from saealib import (
     IndividualBasedStrategy,
@@ -286,7 +287,7 @@ def test_runtime_optimizer_assignment_names_both_remedies_and_pending_write_work
         replacement = max_gen(1)
         runtime.optimizer.pending.termination = replacement
         runtime.step()
-        assert runtime.optimizer.termination is replacement
+        assert runtime.optimizer.termination is run_copy(runtime, replacement)
 
     assert optimizer.strategy is not None
     assert optimizer.strategy.algorithm is None
@@ -546,10 +547,12 @@ def test_assignment_refusal_advice_runs_for_the_root_and_a_descendant() -> None:
     with optimizer.create_runtime(seed=1) as runtime:
         runtime.optimizer.pending.termination = root_replacement
         runtime.step()
+        root_replacement = run_copy(runtime, root_replacement)
         assert runtime.optimizer.termination is root_replacement
     with optimizer.create_runtime(seed=1) as runtime:
         runtime.request(ReplaceComponent("termination", root_replacement))
         runtime.step()
+        root_replacement = run_copy(runtime, root_replacement)
         assert runtime.optimizer.termination is root_replacement
 
     with optimizer.create_runtime(seed=1) as runtime:

@@ -13,6 +13,7 @@ from _support.warnings import allows_skipped_evaluation
 from saealib import (
     EqualityConstraint,
     LHSInitializer,
+    MutationUniform,
     Optimizer,
     Problem,
     ReplaceComponent,
@@ -481,6 +482,12 @@ def test_observation_and_result_report_the_run_random_stream_record(
     )
 
 
+class _SeededMutation(MutationUniform):
+    def __init__(self, prob_var: float = 0.5, seed: Any = None) -> None:
+        super().__init__(prob_var=prob_var)
+        self.seed = seed
+
+
 def test_observation_and_result_keep_the_record_of_their_publication(
     checked_runtime,
 ) -> None:
@@ -489,15 +496,18 @@ def test_observation_and_result_keep_the_record_of_their_publication(
         runtime.step()
         first = runtime.optimizer.observation
         first_result = runtime.result()
-        runtime.request(ReplaceComponent("initializer", LHSInitializer(4, 2, seed=9)))
+        runtime.request(
+            ReplaceComponent("strategy.algorithm.mutation", _SeededMutation(seed=9))
+        )
         runtime.run()
         final = runtime.optimizer.observation
         final_result = runtime.result()
 
     assert dict(first.explicit_seeds) == {"initializer": 7}
     assert dict(first_result.explicit_seeds) == {"initializer": 7}
-    assert dict(final.explicit_seeds) == {"initializer": 9}
-    assert dict(final_result.explicit_seeds) == {"initializer": 9}
+    replaced = {"initializer": 7, "strategy.algorithm.mutation": 9}
+    assert dict(final.explicit_seeds) == replaced
+    assert dict(final_result.explicit_seeds) == replaced
     assert first.entropy == first_result.entropy == 11
     assert final.entropy == final_result.entropy == 11
     assert first.derivation_version == final.derivation_version == 1

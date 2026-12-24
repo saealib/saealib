@@ -39,6 +39,9 @@ For asynchronous evaluation, pass an `AsyncEvaluator` wrapping a batch evaluator
 Each candidate is managed as a pending request while the runtime applies updates to the Population and Archive as they arrive.
 Because results are applied as they arrive, a different completion order can change population updates and later proposals even with the same seed. For runs that must be reproducible, use serial evaluation and a deterministic objective; [Runtime](../../framework/runtime.md) gives the full conditions.
 The evaluator exposes `submit`, `collect`, `acknowledge`, `cancel`, `detach`, and `evaluation_limits` for custom asynchronous integrations.
+The runtime enforces `max_pending`: it reads the limit from `evaluation_limits` and submits no request beyond it. `submit` itself does not count requests, so code that calls it directly has to keep the limit.
+`detach` stops waiting for a request that is still running. A request that has completed keeps its state, and `collect` still returns its result.
+`runtime.close()` does not close an evaluator you passed in; call `AsyncEvaluator.close()` when the last run that uses it is over.
 
 Select the evaluator with `Optimizer.create_runtime(evaluator=...)`:
 

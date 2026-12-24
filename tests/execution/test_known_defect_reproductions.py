@@ -180,8 +180,6 @@ def test_pair_exclusion_has_its_recorded_failure(
     }
     for factor, value in exclusion.pair:
         fields[factor] = value
-    if exclusion.name == "generation_based_topk_planner_without_scores":
-        fields["problem"] = "single_max_2d"
     if exclusion.name == "pairwise_classifier_all_labels_equal":
         fields.update(strategy="ib", planner="ratio", acquisition="win_rate")
     case = _base(**fields)

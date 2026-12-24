@@ -45,6 +45,16 @@ The runtime creates a new observation at each publication boundary. Use `runtime
 | `resumed` | Whether the run continued from saved state |
 | `finish_reason` | Reason the optimization finished, or `None` while running |
 
+`finish_reason` takes one of these values:
+
+| Value | Meaning |
+|---|---|
+| `"termination"` | The termination condition held |
+| `"hard_max_fe"` | The evaluation limit `Problem.hard_max_fe` left no evaluation for the next step |
+| `"empty_proposal"` | The strategy proposed nothing and no inner optimization advanced |
+| `"children_finished"` | An optimization without a strategy of its own has no unfinished inner optimization left |
+| `"enclosing_finished"` | The optimization around this one finished first |
+
 By default each component position derives its stream from the run entropy, position, replacement number, and branch key. A component's explicit `seed` replaces that derived stream, so the component draws the same values under every run seed and branch key. Branches that one optimization makes in one step with the same `common` value draw the same random numbers even when their keys differ. For independent streams in each branch, leave out both `seed` and `common`, and use different keys.
 
 `runtime.histories` exposes the recorded `History` of the run separately from an observation.

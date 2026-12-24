@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 from _support.narrowing import root_strategy
+from _support.run_copies import run_copy
 
 from saealib import (
     GA,
@@ -105,7 +106,10 @@ def test_replacing_the_algorithm_runs_its_selection(
         assert runtime.step() is StepStatus.ADVANCED
         algorithm = root_strategy(runtime, IndividualBasedStrategy).algorithm
         assert isinstance(algorithm, GA)
-        assert selection.calls > 0
+        placed = algorithm.parent_selection
+        assert isinstance(placed, _CountingSelection)
+        assert placed.calls > 0
+        assert selection.calls == 0
     finally:
         runtime.close()
 
@@ -118,6 +122,7 @@ def test_replacing_with_a_driven_component_keeps_its_identity() -> None:
         driven = _ga()
         runtime.request(ReplaceComponent("strategy.algorithm", driven))
         assert runtime.step() is StepStatus.ADVANCED
+        driven = run_copy(runtime, driven)
         assert root_strategy(runtime, IndividualBasedStrategy).algorithm is driven
     finally:
         runtime.close()

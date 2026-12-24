@@ -17,6 +17,7 @@ from _support.operator_fixtures import MeanCrossover, ShiftMutation
 from _support.problems import sphere_problem_bounded_by_five, sphere_value
 from _support.problems import weighted_permutation_value as _tour
 from _support.recording_strategies import CountingSwarm, RecordingGA, recording_ga
+from _support.run_copies import run_copy
 from _support.runtime_control import drive_bounded, settle_runtime
 from _support.scripted_evaluators import HeldEvaluator, ScriptedEvaluator
 from _support.strategy_builders import GA_OPERATOR_FIELDS, plain_ga
@@ -603,6 +604,7 @@ def test_a_rejected_full_population_replacement_keeps_the_published_algorithm() 
             ReplaceComponent(Position.parse("strategy.algorithm"), recovery)
         )
         assert settle_runtime(runtime) is StepStatus.ADVANCED
+        recovery = run_copy(runtime, recovery)
         assert root_strategy(runtime, SteadyStateStrategy).algorithm is recovery
         assert runtime.configuration_version == version + 1
         assert swarm.asks == []
@@ -1018,6 +1020,8 @@ def test_replacing_the_strategy_drains_the_open_plans_before_switching() -> None
         assert runtime.configuration_version == 0
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.optimization.refill is False
+        second = run_copy(runtime, replacement).algorithm
+        assert type(second) is type(first)
         assert second.asks == [2]
         assert runtime.configuration_version == 1
         assert drive_bounded(runtime)[-1] is StepStatus.FINISHED
@@ -1065,6 +1069,7 @@ def test_replacing_the_algorithm_drains_the_open_plans_before_switching() -> Non
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.configuration_version == 1
         assert runtime.optimization.refill is True
+        second = run_copy(runtime, second)
         assert second.asks == [1]
         assert drive_bounded(runtime)[-1] is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "termination"
@@ -1098,6 +1103,8 @@ def test_a_full_population_switch_adds_the_particle_columns() -> None:
         assert first.tells == [[8], [9]]
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.optimization.refill is False
+        assert swarm.asks == []
+        swarm = run_copy(runtime, replacement).algorithm
         assert swarm.asks == [1]
         assert drive_bounded(runtime)[-1] is StepStatus.FINISHED
         assert runtime.ledger.charged == 15

@@ -33,6 +33,7 @@ from _support.problems import (
     short_sequence_problem,
 )
 from _support.recording_strategies import RecordingGA, RecordingSwarm
+from _support.run_copies import run_copy
 from _support.runtime_control import drive_limited
 from _support.scripted_evaluators import (
     HeldEvaluator,
@@ -1103,6 +1104,12 @@ def test_child_replacements_strategy_switches_and_fixed_attribute_refusal() -> N
         ):
             run.request(ReplaceComponent(run.tree.position_of(old), new))
         assert run.step() is StepStatus.ADVANCED
+        assert replacement_algorithm.tells == [] and replacement_feedback.calls == []
+        replacement_algorithm = run_copy(run, replacement_algorithm)
+        replacement_manager = run_copy(run, replacement_manager)
+        replacement_acquisition = run_copy(run, replacement_acquisition)
+        replacement_planner = run_copy(run, replacement_planner)
+        replacement_feedback = run_copy(run, replacement_feedback)
         assert (
             strategy.algorithm is replacement_algorithm
             and strategy.surrogate_manager is replacement_manager
@@ -1121,6 +1128,7 @@ def test_child_replacements_strategy_switches_and_fixed_attribute_refusal() -> N
         replacement_ib = individual_strategy(problem)
         run.request(ReplaceComponent(run.tree.position_of(strategy), replacement_ib))
         assert run.step() is StepStatus.ADVANCED
+        replacement_ib = run_copy(run, replacement_ib, changed=("direction",))
         assert root_strategy(run, IndividualBasedStrategy) is replacement_ib
         assert run.ledger.charged == 17
         replacement_ps = preselection_strategy(problem, n_candidates=6, n_select=2)
@@ -1128,6 +1136,7 @@ def test_child_replacements_strategy_switches_and_fixed_attribute_refusal() -> N
             ReplaceComponent(run.tree.position_of(replacement_ib), replacement_ps)
         )
         assert run.step() is StepStatus.ADVANCED
+        replacement_ps = run_copy(run, replacement_ps, changed=("direction",))
         assert root_strategy(run, PreSelectionStrategy) is replacement_ps
         assert run.ledger.charged == 19
 
@@ -1160,6 +1169,7 @@ def test_waiting_step_applies_queued_count_and_manager_changes() -> None:
         assert len(evaluator.submitted) == 2
         assert run.step() is StepStatus.ADVANCED
         assert (strategy.n_candidates, strategy.n_select) == (6, 1)
+        replacement_manager = run_copy(run, replacement_manager)
         assert strategy.surrogate_manager is replacement_manager
         assert run.ledger.charged == 12
         assert len(evaluator.submitted) == 3

@@ -12,6 +12,7 @@ from _support.component_fixtures import SlotComponent
 from _support.composite_optimizers import ParentOptimizer
 from _support.narrowing import event_context
 from _support.problems import repeated_sphere_problem
+from _support.run_copies import run_copy
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
@@ -440,6 +441,8 @@ def test_an_entering_optimizer_gets_a_default_comparator_and_advances() -> None:
         position = runtime.tree.position_of(root.first)
         runtime.request(ReplaceComponent(position, entering))
         runtime.step()
+        assert entering.comparator is None
+        entering = run_copy(runtime, entering, changed=("comparator",))
         assert runtime.tree.position_of(entering) == position
         assert entering.comparator is not None
         assert type(entering.comparator).__name__ == "SingleObjectiveComparator"
@@ -628,6 +631,8 @@ def test_replacing_an_observed_optimizer_with_another_problem_does_not_collide()
         runtime.request(ReplaceComponent(position, new))
         runtime.step()
         runtime.step()
+        new = run_copy(runtime, new, changed=("comparator",))
+        assert new.problem.space is new_problem.space
         assert new.observation.position == position
         assert new.observation.fe == 2
         assert runtime.ledger.charged_for(new_problem) == 2

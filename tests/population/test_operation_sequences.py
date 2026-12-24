@@ -205,6 +205,10 @@ class _CollectionMachine(RuleBasedStateMachine):
                 lambda: self.collection.add(id=new_id, **values), ValidationError
             )
             return
+        if np.isnan(values["f"]).any():
+            assert self.collection.add(id=new_id, **values) == -1
+            self._finish(False, False)
+            return
         candidate = {**values, "id": new_id}
         if any(self._dominates(r, candidate, True) for r in self.rows):
             assert self.collection.add(**candidate) == -1
@@ -246,6 +250,8 @@ class _CollectionMachine(RuleBasedStateMachine):
             self._refused(lambda: self.collection.extend(source), ValidationError)
             return
         self.collection.extend(source)
+        if self._kind == "pareto" and np.isnan(values["f"]).any():
+            count = 0
         for _ in range(count):
             self._append(
                 {n: np.array(v, copy=True) for n, v in values.items()} | {"id": -1}
@@ -420,7 +426,8 @@ class _CollectionMachine(RuleBasedStateMachine):
             if n != "id"
         }
         empty.extend(row)
-        assert len(empty) == 1
+        stored = 0 if self._kind == "pareto" and np.isnan(row["f"]).any() else 1
+        assert len(empty) == stored
         self._finish(False, False)
 
     @rule(action=st.sampled_from(("set", "read")), value=st.integers(0, 99))
@@ -639,3 +646,55 @@ def test_pareto_archive_keeps_the_non_dominated_rows():
         archive.add(x=np.ones(2), f=np.array([3.0]), g=np.zeros(1), cv=0.0, id=2) == -1
     )
     assert archive.get_array("id").tolist() == [1]
+
+
+@pytest.mark.parametrize("stored", [False, True])
+@pytest.mark.parametrize("f", [(np.nan, 0.0), (np.nan, np.nan), None])
+def test_pareto_archive_stores_no_row_with_a_missing_objective(stored, f):
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (2,), default=np.nan),
+    ]
+    archive = ParetoArchive(attrs, direction=np.array([-1.0, -1.0]))
+    if stored:
+        assert archive.add(x=np.zeros(2), f=np.array([1.0, 1.0])) == 0
+    row: dict[str, Any] = {"x": np.ones(2)} | ({} if f is None else {"f": np.array(f)})
+    assert archive.add(**row) == -1
+    archive.append(row)
+    archive.extend({name: np.stack([value, value]) for name, value in row.items()})
+    source = Population(attrs, 2)
+    source.append(row)
+    source.append(x=np.full(2, 2.0), f=np.array([0.0, 3.0]))
+    archive.extend(source)
+    assert len(archive) == int(stored) + 1
+    assert not np.isnan(archive.get_array("f")).any()
+    np.testing.assert_array_equal(archive.get_array("x")[-1], [2.0, 2.0])
+
+
+@pytest.mark.parametrize("id_column", (False, True))
+def test_pareto_archive_judges_the_objective_it_would_store(id_column: bool) -> None:
+    attrs = [PopulationAttribute(name, np.float64, (2,)) for name in ("x", "f")]
+    if id_column:
+        attrs.append(PopulationAttribute("id", np.int64, (), default=-1))
+    archive = ParetoArchive(attrs)
+    rows = {"x": np.arange(6.0).reshape(3, 2), "f": np.ones((3, 2))}
+    archive.append({"x": np.zeros(2), "f": np.ones(2)}, f=None)
+    archive.extend({**rows, "f": None})
+    archive.extend({**rows, "f": np.array([1.0, np.nan])})
+    missing = {**rows, "f": np.array([[1.0, np.nan]] * 3), "id": [5, 6, 7]}
+    if id_column:
+        with pytest.raises(ValidationError, match="explicit 'id'"):
+            archive.extend(missing)
+        archive._extend_internal(missing, preserve_ids=True)
+    else:
+        archive.extend(missing)
+    assert len(archive) == 0
+
+    archive.extend({**rows, "f": np.array([1.0, 2.0])})
+    np.testing.assert_array_equal(archive.get_array("f"), [[1.0, 2.0]] * 3)
+    partly = np.array([[1.0, 2.0], [np.nan, 2.0], [3.0, 4.0]])
+    archive.extend({"f": partly, "x": np.array([7.0, 8.0])})
+    np.testing.assert_array_equal(archive.get_array("f")[3:], partly[[0, 2]])
+    np.testing.assert_array_equal(archive.get_array("x")[3:], [[7.0, 8.0]] * 2)
+    archive.append({"x": np.zeros(2), "f": np.full(2, np.nan)}, f=np.ones(2))
+    assert len(archive) == 6

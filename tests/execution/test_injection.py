@@ -533,7 +533,7 @@ def test_a_refused_commit_point_keeps_the_collections_and_the_allocator() -> Non
         assert raised.value.recoverable is True
         assert runtime.optimization.published is published
         assert runtime.allocator.next_value == allocated
-        assert runtime._records
+        assert not runtime._records
         assert len(runtime._rows) == 1
         assert (
             _count_values(
@@ -541,8 +541,6 @@ def test_a_refused_commit_point_keeps_the_collections_and_the_allocator() -> Non
             )
             == 0
         )
-        del node.pending.generator
-        assert not runtime._records
         assert runtime.step() is StepStatus.ADVANCED
         assert (
             _count_values(
@@ -1142,13 +1140,15 @@ def test_a_row_request_is_refused_on_a_closed_and_on_a_fatal_run() -> None:
         fatal.close()
 
 
-def test_a_row_request_on_a_finished_run_is_kept_and_never_applied() -> None:
+def test_a_row_request_on_a_finished_run_is_refused() -> None:
     runtime = injection_runtime(hard_max_fe=0)
     try:
         assert runtime.step() is StepStatus.FINISHED
         archived = column_values(runtime.optimization.published.archive, "f")
-        runtime.request(evaluated_rows_request())
-        assert len(runtime._rows) == 1
+        with pytest.raises(ConfigurationError) as refused:
+            runtime.request(evaluated_rows_request())
+        assert refused.value.code == "runtime_finished"
+        assert not runtime._rows
         assert runtime.step() is StepStatus.FINISHED
         assert column_values(runtime.optimization.published.archive, "f") == archived
     finally:

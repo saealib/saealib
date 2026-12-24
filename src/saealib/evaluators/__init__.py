@@ -880,11 +880,17 @@ class AsyncEvaluator(_BundledEvaluator):
             return False
 
     def detach(self, handle: EvaluationHandle) -> bool:
-        """Detach a running computation, which keeps its worker slot until done."""
+        """Detach a running computation, which keeps its worker slot until done.
+
+        A computation that has completed holds no slot, so its handle keeps its
+        state and its result can still be collected.
+        """
         job = handle.backend_token
         if not isinstance(job, _AsyncJob):
             return False
         with self._condition:
+            if job.done and not job.cancelled:
+                return True
             if job in self._queue:
                 self._queue.remove(job)
                 job.cancelled = True

@@ -22,6 +22,7 @@ from _support.operator_fixtures import (
 )
 from _support.problems import sphere_problem_bounded_by_five
 from _support.problems import sphere_value as _sphere
+from _support.run_copies import run_copy
 from _support.runtime_control import settle_runtime as _settle
 from _support.scripted_evaluators import ReversedDelivery, ScriptedEvaluator
 from _support.strategy_builders import driven_direct_strategy
@@ -1764,6 +1765,7 @@ def test_a_structural_change_while_waiting_lands_after_the_open_plan() -> None:
         evaluator.hold = False
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.configuration_version > version
+        second = run_copy(runtime, second)
         assert (len(first.asks), len(second.asks)) == (1, 1)
         assert second.tells == [[11, 12, 13]]
         assert _genome_rows(evaluator.submitted[-1].payload) == second.rows
@@ -1795,6 +1797,7 @@ def test_a_structural_change_after_a_failed_trial_lands_after_the_retry() -> Non
         assert runtime.configuration_version == version
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.configuration_version > version
+        second = run_copy(runtime, second)
         assert (len(first.asks), len(second.asks)) == (2, 1)
         assert second.tells == [[10, 11]]
         assert evaluator.submitted[-1].candidate_ids.tolist() == [10, 11]
@@ -2294,6 +2297,7 @@ def test_replacing_each_typed_operator_slot() -> None:
         assert runtime.step() is StepStatus.ADVANCED
 
         for name, operator in replacements.items():
+            operator = run_copy(runtime, operator)
             assert getattr(bound, name) is operator
     finally:
         runtime.close()

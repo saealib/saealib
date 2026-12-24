@@ -12,11 +12,11 @@ from _support.component_fixtures import ChildContainerComponent
 from _support.driven_runtimes import ScriptedOptimizer, commit_runtime
 from _support.narrowing import root_strategy
 from _support.problems import sphere_problem_bounded_by_five
+from _support.run_copies import assert_unbound, run_copy
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScaledStrategy
 
 from saealib.component import Component
-from saealib.component._bindings import _binding_of
 from saealib.component.parameters import updates
 from saealib.component.position import Position
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
@@ -92,15 +92,19 @@ def _diagnostic(severity: Severity, code: str, message: str) -> Diagnostic:
 
 
 def test_an_error_hook_diagnostic_rejects_the_replacement_before_publication() -> None:
-    replacement = HookRecorder(
-        diagnostics=(
+    asked: list[tuple[Any, Any]] = []
+
+    def mismatch(problem: Any, population_size: Any) -> Any:
+        asked.append((problem, population_size))
+        return (
             _diagnostic(
                 Severity.ERROR,
                 "pymoo_pop_size_mismatch",
                 "the engine size does not match",
             ),
         )
-    )
+
+    replacement = HookRecorder(diagnostics=mismatch)
     with closing(
         commit_runtime(first=ChildContainerComponent(), on_rejection="stop")
     ) as runtime:
@@ -127,9 +131,8 @@ def test_an_error_hook_diagnostic_rejects_the_replacement_before_publication() -
         assert len(runtime.optimization.published.archive) == archive_rows
         assert list(runtime.optimization.published.population.schema) == columns
         assert runtime.ledger.charged == charged
-        assert replacement.asked == [
-            (runtime.optimization.observation.problem, population_rows)
-        ]
+        assert asked == [(runtime.optimization.observation.problem, population_rows)]
+        assert replacement.asked == []
 
 
 def test_a_hook_refusal_of_a_controller_replacement_names_the_controller() -> None:
@@ -178,6 +181,7 @@ def test_an_info_hook_diagnostic_is_neither_raised_nor_warned() -> None:
         assert [
             item for item in seen if "the engine size is checked" in str(item.message)
         ] == []
+        replacement = run_copy(runtime, replacement, changed=("state",))
         assert root_strategy(runtime, ScaledStrategy).second is replacement
         assert runtime.configuration_version == version + 1
 
@@ -203,7 +207,9 @@ def test_a_warning_hook_diagnostic_is_reported_and_the_replacement_is_published(
         ) as seen:
             assert runtime.step() is StepStatus.ADVANCED
         assert "strategy.second" in str(seen[0].message)
-        assert root_strategy(runtime, ScaledStrategy).second is replacement
+        assert root_strategy(runtime, ScaledStrategy).second is run_copy(
+            runtime, replacement, changed=("state",)
+        )
         assert runtime.configuration_version == version + 1
 
 
@@ -252,6 +258,8 @@ def test_the_hook_receives_the_published_population_row_count() -> None:
         rows = len(runtime.optimization.published.population)
         runtime.request(ReplaceComponent("strategy.second", replacement))
         assert runtime.step() is StepStatus.ADVANCED
+        assert replacement.asked == []
+        replacement = run_copy(runtime, replacement, changed=("state",))
         assert replacement.asked == [(runtime.optimization.observation.problem, rows)]
         assert replacement.asked[0][0] is replacement.problem
 
@@ -261,6 +269,7 @@ def test_a_replacement_before_the_first_step_receives_no_population_size() -> No
     with closing(commit_runtime(first=ChildContainerComponent())) as runtime:
         runtime.request(ReplaceComponent("strategy.second", replacement))
         assert runtime.step() is StepStatus.ADVANCED
+        replacement = run_copy(runtime, replacement, changed=("state",))
         assert replacement.asked == [(runtime.optimization.observation.problem, None)]
         assert replacement.asked[0][0] is replacement.problem
         assert root_strategy(runtime, ScaledStrategy).second is replacement
@@ -293,7 +302,7 @@ def test_a_construction_error_hook_raises_before_any_trial_or_evaluation() -> No
     assert asked_size is None
     assert evaluator.submitted == []
     assert node.calls == 0
-    assert _binding_of(recorder) is None
+    assert_unbound(recorder)
 
 
 def test_preparation_reports_hook_diagnostics_with_positions() -> None:
@@ -353,14 +362,22 @@ def test_restoration_runs_once_for_the_entering_component_before_value_writes() 
     seen: list[str] = []
     initial = HookRecorder("initial", state="used", restore_log=log)
     candidate = HookRecorder("inserted", state="used", restore_log=log)
-    watcher = Watcher(lambda: seen.append(candidate.state))
+    watcher = Watcher(
+        lambda: seen.append(root_strategy(runtime, ScaledStrategy).second.state)
+    )
     with closing(commit_runtime(first=watcher, second=initial)) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         assert log == []
         runtime.request(ReplaceComponent("strategy.second", candidate))
         runtime.request(SetParameter("strategy.first", "level", 2))
         assert runtime.step() is StepStatus.ADVANCED
-        assert log == ["inserted"]
+        assert candidate.restore_calls == 0
+        assert candidate.state == "used"
+        original, candidate = (
+            candidate,
+            run_copy(runtime, candidate, changed=("state", "restore_log")),
+        )
+        assert (candidate.restore_log, original.restore_log) == (["inserted"], [])
         assert candidate.restore_calls == 1
         assert candidate.state == "restored"
         assert initial.restore_calls == 0
@@ -377,11 +394,10 @@ def test_reinserting_the_same_candidate_after_an_abort_restores_the_same_state()
         assert clean.step() is StepStatus.ADVANCED
         clean.request(ReplaceComponent("strategy.second", clean_candidate))
         assert clean.step() is StepStatus.ADVANCED
-        expected = (
-            clean_candidate.state,
-            clean_candidate.name,
-            clean_candidate.seed,
-        )
+        placed = root_strategy(clean, ScaledStrategy).second
+        assert placed is run_copy(clean, clean_candidate, changed=("state",))
+        expected = (placed.state, placed.name, placed.seed)
+        assert expected == ("restored", "inserted", None)
 
     log: list[str] = []
     candidate = HookRecorder("inserted", state="used", seed=-1, restore_log=log)
@@ -395,17 +411,14 @@ def test_reinserting_the_same_candidate_after_an_abort_restores_the_same_state()
             runtime.step()
         assert raised.value.recoverable is True
         assert root_strategy(runtime, ScaledStrategy).second is original
-        assert candidate.restore_calls == 1
-        assert candidate.state == "restored"
-        assert log == ["inserted"]
+        assert candidate.restore_calls == 0
+        assert candidate.state == "used"
+        assert log == []
         candidate.seed = None
         runtime.request(ReplaceComponent("strategy.second", candidate))
         assert runtime.step() is StepStatus.ADVANCED
-        assert root_strategy(runtime, ScaledStrategy).second is candidate
-        assert candidate.restore_calls == 2
-        assert log == ["inserted", "inserted"]
-        assert (
-            candidate.state,
-            candidate.name,
-            candidate.seed,
-        ) == expected
+        placed = root_strategy(runtime, ScaledStrategy).second
+        assert placed is run_copy(runtime, candidate, changed=("state", "restore_log"))
+        assert placed.restore_calls == 1
+        assert (placed.state, placed.name, placed.seed) == expected
+        assert candidate.state == "used"

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, Any
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 
@@ -136,6 +137,13 @@ def _require_genome_codec(problem: Problem | ProblemView) -> None:
 
 class GenomeGA(Algorithm):
     """A small ``ask``/``tell`` GA that only uses the GenomeBatch protocol."""
+
+    _child_roles: ClassVar[Mapping[str, str]] = {
+        "crossover": "crossover",
+        "mutation": "mutation",
+        "parent_selection": "parent_selection",
+        "survivor_selection": "survivor_selection",
+    }
 
     def __init__(
         self,

@@ -13,6 +13,7 @@ from _support.component_fixtures import (
 )
 from _support.driven_runtimes import commit_runtime
 from _support.narrowing import root_strategy
+from _support.run_copies import run_copy
 from _support.strategy_nodes import ScaledStrategy
 
 from saealib.callback import ConfigurationCommittedEvent
@@ -46,10 +47,12 @@ def test_each_place_record_reports_the_objects_it_replaced() -> None:
         replaced_first = changes[0].previous
         assert isinstance(replaced_first, NamedChildComponent)
         assert replaced_first.name == "p0"
+        first = run_copy(runtime, first)
         assert changes[0].current is first
         replaced_second = changes[1].previous
         assert isinstance(replaced_second, NamedChildComponent)
         assert replaced_second.name == "p1"
+        second = run_copy(runtime, second)
         assert changes[1].current is second
         assert [change.slot for change in changes] == [
             str(change.position) for change in changes
@@ -115,6 +118,7 @@ def test_a_same_key_overwrite_moves_the_record_to_the_end() -> None:
             Index(value=1),
             Index(value=0),
         ]
+        final = run_copy(runtime, final)
         assert changes[-1].current is final
         assert box.parts[0] is final
     finally:
@@ -133,10 +137,13 @@ def test_a_record_overwritten_by_a_later_key_keeps_its_own_references() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         changes = seen[0].changes
         assert len(changes) == 2
-        assert changes[0].current is replacement
-        assert changes[1].previous is replacement[0]
+        placed = changes[0].current
+        assert placed == tuple(run_copy(runtime, part) for part in replacement)
+        assert isinstance(placed, tuple) and changes[1].previous is placed[0]
+        final = run_copy(runtime, final)
         assert changes[1].current is final
-        assert box.parts is not replacement
+        assert box.parts is not placed
+        assert [part.name for part in replacement] == ["a", "b"]
         assert box.parts[0] is final
     finally:
         runtime.close()

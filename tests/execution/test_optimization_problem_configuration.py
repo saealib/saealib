@@ -15,6 +15,7 @@ from _support.problems import (
     repeated_sphere_problem,
     sphere_problem_bounded_by_five,
 )
+from _support.run_copies import run_copy
 from _support.runtime_control import settle_runtime
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_builders import baseline_ga, individual_strategy
@@ -291,6 +292,7 @@ def test_entering_component_under_a_child_is_checked_and_bound_with_its_problem(
         for _ in range(20):
             if runtime.step() is not StepStatus.WAITING:
                 break
+        replacement = run_copy(runtime, replacement)
         assert runtime.tree.position_of(replacement)
         assert isinstance(replacement.problem, ProblemView)
         assert replacement.problem.space is child_problem.space
@@ -350,6 +352,7 @@ def test_entering_component_of_an_undecided_child_is_not_checked_early() -> None
             ReplaceComponent(runtime.tree.position_of(algorithm), replacement)
         )
         runtime.step()
+        replacement = run_copy(runtime, replacement)
         assert require(inner.strategy).algorithm is replacement
     finally:
         runtime.close()

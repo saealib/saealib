@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 from saealib.component.position import Position
 from saealib.component.tree import ComponentTree, build_tree
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
+from saealib.exceptions import ConfigurationError
 from saealib.execution._optimization_parts import (
     _optimization_parts,
     _OptimizationPart,
@@ -83,18 +84,19 @@ def _problem_checks(
     problem: Problem,
     *,
     problem_view: ProblemView | None = None,
+    hooks: bool = True,
 ) -> tuple[Diagnostic, ...]:
     """Return the diagnostics of one optimization part for its problem."""
+    found = tuple(
+        diagnostic
+        for check in _checks._PROBLEM_CHECKS
+        for diagnostic in check(part, problem)
+    )
+    if not hooks:
+        return found
     if problem_view is None:
         problem_view = ProblemView(problem)
-    return (
-        *(
-            diagnostic
-            for check in _checks._PROBLEM_CHECKS
-            for diagnostic in check(part, problem)
-        ),
-        *_problem_hook_checks(part, problem_view),
-    )
+    return (*found, *_problem_hook_checks(part, problem_view))
 
 
 def _preparation_view(problem: Any, views: dict[int, ProblemView]) -> ProblemView:
@@ -140,6 +142,17 @@ def preparation_diagnostics(
         If the component tree cannot be inferred; the error carries the tree
         inference diagnostics.
     """
+    return _preparation_diagnostics(root, problem, evaluator=evaluator)
+
+
+def _preparation_diagnostics(
+    root: Component,
+    problem: Problem,
+    *,
+    evaluator: object | None = None,
+    hooks: bool = True,
+) -> tuple[ComponentTree, tuple[Diagnostic, ...]]:
+    """Return the tree and its diagnostics, without the hooks when asked."""
     tree = build_tree(root)
     diagnostics: list[Diagnostic] = list(tree.diagnostics)
     diagnostics.extend(_components._evaluator_diagnostics(evaluator))
@@ -158,9 +171,29 @@ def preparation_diagnostics(
                 part,
                 part_problem,
                 problem_view=_preparation_view(part_problem, views),
+                hooks=hooks,
             )
         )
     return tree, _ordered_unique(diagnostics)
+
+
+def _configuration_error(
+    diagnostics: Iterable[Diagnostic],
+) -> ConfigurationError | None:
+    """Return one error carrying every ERROR of ``diagnostics``, or ``None``."""
+    errors = _ordered_unique(
+        diagnostic
+        for diagnostic in diagnostics
+        if diagnostic.severity is Severity.ERROR
+    )
+    if not errors:
+        return None
+    message = (
+        errors[0].message
+        if len(errors) == 1
+        else "\n".join(f"{error.path}: {error.message}" for error in errors)
+    )
+    return ConfigurationError(message, code=errors[0].code, diagnostics=errors)
 
 
 def validate_preparation(

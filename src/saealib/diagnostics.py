@@ -239,10 +239,6 @@ for _name, _description in (
         "importances of the objectives.",
     ),
     (
-        "unknown_target_kind",
-        "A training set declares a target kind that does not exist.",
-    ),
-    (
         "prediction_kind_mismatch",
         "A component needs objective values, but the surrogate predicts labels, "
         "ranks, or constraint values.",
@@ -764,7 +760,8 @@ for _role_name, _role_description, _role_resolution in (
     ),
     (
         "unknown_declared_value",
-        "A class declares a value that does not exist.",
+        "A class or an instance declares a value that does not exist or cannot be "
+        "read.",
         "Use one of the values in the message.",
     ),
 ):

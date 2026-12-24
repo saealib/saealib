@@ -1156,7 +1156,7 @@ def test_an_unknown_target_kind_is_refused(manager: Any) -> None:
     root = _optimizer(PreSelectionStrategy(6, 2, surrogate_manager=manager()))
     with pytest.raises(ConfigurationError) as refusal:
         root.create_runtime(seed=0)
-    assert refusal.value.code == "unknown_target_kind"
+    assert refusal.value.code == "unknown_declared_value"
     _assert_names_the_kinds(refusal)
 
 
@@ -1268,6 +1268,70 @@ def _build_assigned() -> TrainingSet:
     return Own()
 
 
+def test_build_and_target_kind_of_two_sets_need_a_declaration() -> None:
+    objective = _own_build(TrainingSet, target_kind="objective")
+    with pytest.raises(ConfigurationError) as refusal:
+        type("Mixed", (TopKBipartitionSet, objective), {})
+    assert refusal.value.code == "missing_declaration"
+    assert str(refusal.value).startswith(
+        "Mixed takes build() from Own and target_kind from TopKBipartitionSet, "
+        "so it does not declare what train_y holds."
+    )
+    first = type("First", (objective, TopKBipartitionSet), {})
+    stated = type(
+        "Stated", (TopKBipartitionSet, objective), {"target_kind": "objective"}
+    )
+    kinds = [_gpr(cls())._prediction_kind() for cls in (first, stated)]
+    assert kinds == ["objective", "objective"]
+
+
+def _mixed_later() -> TrainingSet:
+    class Other(TrainingSet):
+        pass
+
+    class Own(TopKBipartitionSet, Other):
+        pass
+
+    Other.build = _build
+    return Own()
+
+
+def _broken_property() -> TrainingSet:
+    return type(
+        "Own", (TopKBipartitionSet,), {"target_kind": property(lambda self: self.gone)}
+    )()
+
+
+def _empty_slot() -> TrainingSet:
+    return type("Own", (TopKBipartitionSet,), {"__slots__": ("target_kind",)})()
+
+
+@pytest.mark.parametrize("training_set", (_broken_property, _empty_slot))
+def test_an_unreadable_target_kind_is_refused_wherever_it_is_read(
+    training_set: Any,
+) -> None:
+    message = r"Own\.target_kind cannot be read \(.*\); use one of 'objective', 'sc"
+    manager = _gpr(training_set())
+    with pytest.raises(ConfigurationError, match=message):
+        manager._prediction_kind()
+    with pytest.raises(ConfigurationError, match=message) as refusal:
+        _optimizer(
+            PreSelectionStrategy(6, 2, surrogate_manager=manager)
+        ).create_runtime(seed=0)
+    assert refusal.value.code == "unknown_declared_value"
+
+    root = _optimizer(
+        PreSelectionStrategy(6, 2, surrogate_manager=_gpr(TopKBipartitionSet()))
+    )
+    with root.create_runtime(seed=0, on_rejection="stop") as runtime:
+        runtime.step()
+        runtime.request(
+            ReplaceComponent("strategy.surrogate_manager.training_set", training_set())
+        )
+        with pytest.raises(ReplacementRejectedError, match=message):
+            runtime.step()
+
+
 def _nothing_built() -> TrainingSet:
     class Own(TrainingSet):
         pass
@@ -1281,6 +1345,11 @@ def _nothing_built() -> TrainingSet:
         (_kind_removed, "Own defines build() but does not"),
         (_build_assigned, "Own defines build() but does not"),
         (_nothing_built, "Own does not"),
+        (
+            _mixed_later,
+            "Own takes build() from Other and target_kind from "
+            "TopKBipartitionSet, so it does not",
+        ),
     ),
 )
 def test_a_class_left_without_a_target_kind_is_refused_at_the_start_and_at_a_change(

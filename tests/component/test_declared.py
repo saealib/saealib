@@ -163,6 +163,49 @@ def test_the_first_base_gives_both_the_method_and_the_value() -> None:
     assert (Both().build(), Both().unit) == ("pairs", "pairs")
 
 
+def test_a_value_beside_the_method_of_another_base_is_refused() -> None:
+    class Refined(_Rule):
+        unit = "pairs"
+
+        def refine(self) -> Any:
+            return "refined"
+
+    class Tuned(Refined):
+        pass
+
+    for first in (Refined, Tuned):
+        message = _refused(functools.partial(type, "Own", (first, _Rows), {}))
+        assert message.startswith(
+            "Own takes build() from _Rows and unit from Refined, so it does not "
+            "declare what it builds. Add one of these lines to the class:\n"
+        )
+
+    class Stated(Refined, _Rows):
+        unit = "rows"
+
+    class Child(Stated):
+        pass
+
+    assert Stated.unit == Child.unit == "rows"
+
+
+def test_a_base_without_a_method_only_holds_the_value() -> None:
+    class Holder(_Rule):
+        unit = "pairs"
+
+    class Held(Holder, _Rows):
+        pass
+
+    assert Held().unit == "pairs"
+
+
+def test_a_value_held_by_the_instance_is_checked_when_it_is_read() -> None:
+    held = _Rows()
+    held.unit = "bad"
+    message = _refused(lambda: _Rule.unit.read(held), "unknown_declared_value")
+    assert message == "_Rows.unit is 'bad'; use one of 'rows', 'pairs'"
+
+
 def test_an_abstract_class_leaves_the_value_to_its_first_concrete_subclass() -> None:
     class Abstract(_Rule):
         def build(self) -> Any:

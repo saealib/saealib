@@ -89,10 +89,11 @@ def _target_kind_of(training_set: Any) -> str:
     larger is better, and ``"constraint"`` a constraint value. An object that is no
     training set, which the role checks report, counts as ``"objective"``.
     """
-    kind = getattr(training_set, "target_kind", _OBJECTIVE_TARGET)
-    if not _TARGET_KIND.accepts(kind):
-        raise ValidationError(_TARGET_KIND.unknown(type(training_set), kind))
-    return kind
+    if not isinstance(training_set, TrainingSet) and not hasattr(
+        training_set, "target_kind"
+    ):
+        return _OBJECTIVE_TARGET
+    return _TARGET_KIND.read(training_set)
 
 
 def _uses_bundled_objective_kind(training_set: Any) -> bool:

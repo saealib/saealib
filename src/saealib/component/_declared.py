@@ -26,7 +26,8 @@ class Declared:
     values : Mapping
         The allowed values, each with a short text on what it means.
     about : tuple of str
-        The methods the value describes.
+        The methods the value describes. Name a method before the ones that its
+        version in the role base calls: the first one a class replaces is in use.
     meaning : str
         What the value says, to complete "does not declare ...".
     """
@@ -53,16 +54,69 @@ class Declared:
             isinstance(value, type(known)) and value == known for known in self.values
         )
 
-    def unknown(self, cls: type, value: Any) -> str:
-        """Return the message that refuses ``value``."""
-        return (
-            f"{cls.__name__}.{self.name} is {value!r}; "
-            f"use one of {', '.join(map(repr, self.values))}"
+    def check(self, cls: type, value: Any) -> None:
+        """Refuse ``value`` when it is not one of the allowed values."""
+        if not self.accepts(value):
+            raise self._unusable(cls, f"is {value!r}")
+
+    def _unusable(self, cls: type, problem: str) -> ConfigurationError:
+        return ConfigurationError(
+            f"{cls.__name__}.{self.name} {problem}; "
+            f"use one of {', '.join(map(repr, self.values))}",
+            code=_UNKNOWN_CODE,
         )
+
+    def read(self, component: Any) -> Any:
+        """Return the value of ``component``, or raise what is wrong with it.
+
+        A value the instance holds takes the place of the one of its class.
+        """
+        cls = type(component)
+        held = getattr(component, "__dict__", {})
+        if self.name not in held and self.stating_class(cls) is None:
+            raise _refusal([self.missing(cls)])
+        try:
+            value = getattr(component, self.name)
+        except AttributeError as error:
+            raise self._unusable(cls, f"cannot be read ({error})") from error
+        self.check(cls, value)
+        return value
+
+    def _provider(self, cls: type) -> tuple[type, str] | None:
+        """Return the class outside the role base whose method ``cls`` uses."""
+        for method in self.about:
+            for definer in cls.__mro__:
+                if method in vars(definer):
+                    if vars(definer).get(self.name) is not self:
+                        return definer, method
+                    break
+        return None
+
+    def stating_class(self, cls: type) -> type | None:
+        """Return the class whose value describes the method ``cls`` uses.
+
+        The value of a base that has another implementation does not count. A base
+        without one only holds the value.
+        """
+        definer = _stating_class(cls, self.name, self.about)
+        if definer is None or definer is cls:
+            return definer
+        described = self._provider(definer)
+        if described is not None and described != self._provider(cls):
+            return None
+        return definer
 
     def missing(self, cls: type) -> str:
         """Return the message for a class that does not state the value."""
         subject = cls.__name__
+        other = _stating_class(cls, self.name, self.about)
+        provider = self._provider(cls)
+        if other is not None and provider is not None:
+            subject += (
+                f" takes {provider[1]}() from {provider[0].__name__} and "
+                f"{self.name} from {other.__name__}, so it"
+            )
+            return self._request(subject)
         for definer in cls.__mro__:
             names = [name for name in self.about if name in vars(definer)]
             if vars(definer).get(self.name) is self:
@@ -76,6 +130,9 @@ class Declared:
                 )
                 subject += " but"
                 break
+        return self._request(subject)
+
+    def _request(self, subject: str) -> str:
         lines = "\n".join(
             f"    {self.name} = {value!r}  # {text}"
             for value, text in self.values.items()
@@ -128,29 +185,19 @@ def _check_class_declarations(cls: type) -> None:
     """
     missing: list[str] = []
     for name, declared in _declarations(cls).items():
-        definer = _stating_class(cls, name, declared.about)
+        definer = declared.stating_class(cls)
         if definer is None:
             if not getattr(cls, "__abstractmethods__", None):
                 missing.append(declared.missing(cls))
             continue
         value = vars(definer)[name]
-        if not _is_computed(value) and not declared.accepts(value):
-            raise ConfigurationError(declared.unknown(cls, value), code=_UNKNOWN_CODE)
+        if not _is_computed(value):
+            declared.check(cls, value)
     if missing:
         raise _refusal(missing)
 
 
 def _check_component_declarations(component: Any) -> None:
-    """Check the class again, for attributes assigned after its definition.
-
-    A value the instance holds takes the place of the one of its class.
-    """
-    cls = type(component)
-    held = getattr(component, "__dict__", {})
-    missing = [
-        declared.missing(cls)
-        for name, declared in _declarations(cls).items()
-        if name not in held and _stating_class(cls, name, declared.about) is None
-    ]
-    if missing:
-        raise _refusal(missing)
+    """Check what the class definition could not: later assignments and instances."""
+    for declared in _declarations(type(component)).values():
+        declared.read(component)

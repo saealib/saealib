@@ -34,7 +34,6 @@ from saealib.surrogate.training_set import (
     ConstraintObjectiveSet,
     KNNConstraintObjectiveSet,
     TrainingSet,
-    _target_kind_of,
 )
 
 _PAIRWISE_PAIR = (
@@ -85,12 +84,11 @@ def _unknown_target_kinds(part: _OptimizationPart) -> list[Diagnostic]:
     for position in _role_positions(part, "training_set"):
         try:
             _check_component_declarations(part.tree[position])
-            _target_kind_of(part.tree[position])
-        except (ConfigurationError, ValidationError) as error:
+        except ConfigurationError as error:
             diagnostics.append(
                 Diagnostic(
                     severity=Severity.ERROR,
-                    code=getattr(error, "code", None) or "unknown_target_kind",
+                    code=error.code or "unknown_declared_value",
                     message=str(error),
                     path=position,
                     resolutions=("Set target_kind to one of the three values.",),

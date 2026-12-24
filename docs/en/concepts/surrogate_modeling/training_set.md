@@ -46,8 +46,9 @@ A surrogate returns values in the unit of the `train_y` it was fitted on, so the
 
 A training set declares this with the class attribute `target_kind`: `"objective"` for objective values, `"score"` for labels or ranks, and `"constraint"` for constraint values.
 There is no default. A class that defines `build()` without declaring `target_kind` raises `ConfigurationError` when it is defined, and the message contains the lines to choose from. This also applies when the base class declares it, because the value of the base describes the `build()` of the base.
-A subclass that leaves `build()` alone inherits the value.
-Any other value is refused when the class is defined. A value computed by a property or set on an instance is checked by `create_runtime()` and when a change during a run is applied.
+A subclass that leaves `build()` alone inherits the value. A class that takes `build()` from one training set and `target_kind` from another is refused until it declares its own.
+An abstract class, one with methods marked `@abstractmethod`, may leave the declaration to its first concrete subclass.
+Any other value is refused when the class is defined. `create_runtime()` and a change during a run check what is not known at that point: a value computed by a property, set on an instance, or given as a dataclass `field()`, and a `build()` assigned to the class later. A `target_kind` that cannot be read, such as a property that raises `AttributeError`, is refused there too.
 `ArchiveObjectiveSet` and `KNNObjectiveSet` count as labels when they are used with a `ComparisonSurrogate`. Set `target_kind = "objective"` in a subclass or on the instance when such a surrogate predicts the objective itself, for example an objective that is 0 or 1.
 
 Labels and constraint values guide which candidates are evaluated, but they are never stored as objective values.

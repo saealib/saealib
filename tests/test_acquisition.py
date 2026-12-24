@@ -18,7 +18,11 @@ import pickle
 
 import numpy as np
 import pytest
-from _support.surrogate_fixtures import objective_prediction
+from _support.surrogate_fixtures import (
+    acquisition_call_arguments,
+    objective_prediction,
+    score_in_direction,
+)
 from scipy.stats import norm
 
 from saealib import EqualityConstraint, InequalityConstraint, Problem
@@ -119,16 +123,15 @@ class TestAcquisitionFunctionABC:
 class TestMeanPrediction:
     """Tests for MeanPrediction acquisition function."""
 
-    def test_no_weights_returns_first_objective(self) -> None:
-        """Without weights, returns prediction.mean[:, 0]."""
+    def test_no_weights_minimizes_every_objective(self) -> None:
         pred = objective_prediction(value=[[1.0, 5.0], [2.0, 6.0], [3.0, 7.0]])
         scores = MeanPrediction().score(pred, reference=None)
-        np.testing.assert_array_equal(scores, [1.0, 2.0, 3.0])
+        np.testing.assert_array_equal(scores, [-6.0, -8.0, -10.0])
 
-    def test_weights_without_a_direction_prefer_larger_predictions(self) -> None:
+    def test_weights_without_a_direction_prefer_smaller_predictions(self) -> None:
         pred = objective_prediction(value=[[1.0, 2.0], [3.0, 4.0]])
         scores = MeanPrediction(weights=np.array([2.0, 1.0])).score(pred)
-        np.testing.assert_array_equal(scores, [4.0, 10.0])
+        np.testing.assert_array_equal(scores, [-4.0, -10.0])
 
     def test_output_shape(self) -> None:
         rng = np.random.default_rng(0)
@@ -155,23 +158,29 @@ class TestMeanPrediction:
         pred = objective_prediction(value=[[4.0]])
         scores = MeanPrediction().score(pred, reference=None)
         assert scores.shape == (1,)
-        assert scores[0] == pytest.approx(4.0)
+        assert scores[0] == pytest.approx(-4.0)
 
     def test_single_objective_with_weight(self) -> None:
         pred = objective_prediction(value=[[3.0]])
-        scores = MeanPrediction(
-            weights=np.array([2.0]), direction=np.array([-1.0])
-        ).score(pred)
+        scores = MeanPrediction(weights=np.array([2.0])).score(pred)
         assert scores[0] == pytest.approx(-6.0)
 
 
-def _cors_scores(prediction, **options) -> np.ndarray:
+def _cors_scores(prediction, direction=None, **options) -> np.ndarray:
     reference = CORSReference(evaluated_x=np.empty((0, 1)), beta=0.0)
-    return CORSDistance(**options).score(prediction, reference)
+    scores = CORSDistance(**options).evaluate(
+        np.zeros((len(prediction.value), 1)),
+        prediction,
+        None,
+        prepared=reference,
+        direction=direction,
+        **acquisition_call_arguments(),
+    )
+    return scores.scores
 
 
-def _mean_scores(prediction, **options) -> np.ndarray:
-    return MeanPrediction(**options).score(prediction)
+def _mean_scores(prediction, direction=None, **options) -> np.ndarray:
+    return score_in_direction(MeanPrediction(**options), prediction, direction)
 
 
 # Unweighted sums are 5 and 4; with weights (2, 1) they are 6 and 7.
@@ -249,7 +258,7 @@ def test_a_missing_value_in_an_objective_of_weight_zero_is_ignored(
 ) -> None:
     prediction = objective_prediction(value=[[1.0, missing], [3.0, 2.0]])
     scores = score(prediction, direction=direction, weights=[2.0, 0.0])
-    sign = 1.0 if direction is None else direction[0]
+    sign = -1.0 if direction is None else direction[0]
     np.testing.assert_array_equal(scores, [sign * 2.0, sign * 6.0])
 
 
@@ -263,7 +272,7 @@ def test_a_missing_deviation_in_an_objective_of_weight_zero_is_ignored(missing) 
 def test_a_missing_value_with_a_positive_weight_is_kept() -> None:
     prediction = objective_prediction(value=[[1.0, np.nan], [3.0, 2.0]])
     scores = _mean_scores(prediction, weights=[1.0, 0.5])
-    np.testing.assert_array_equal(scores, [np.nan, 4.0])
+    np.testing.assert_array_equal(scores, [np.nan, -4.0])
 
 
 def test_a_zero_weight_leaves_the_objective_out() -> None:
@@ -639,7 +648,7 @@ class TestCORSDistance:
         af = CORSDistance(delta=1.0)
         prepared = af.prepare(arc, rng=RNG, progress=_progress(0))
         scores = af.score(pred, reference=prepared)
-        assert scores[0] == pytest.approx(5.0)
+        assert scores[0] == pytest.approx(-5.0)
 
     def test_close_candidate_gets_worst_score(self) -> None:
         """A candidate violating beta_1 * delta gets -inf, never the predicted mean."""
@@ -662,7 +671,7 @@ class TestCORSDistance:
         assert af.score(pred, reference=prepared)[0] == -np.inf
         # Second prepare: beta_2 = 0.0 -> Eq. (1) is trivially satisfied.
         prepared = af.prepare(arc, rng=RNG, progress=_progress(1))
-        assert af.score(pred, reference=prepared)[0] == pytest.approx(5.0)
+        assert af.score(pred, reference=prepared)[0] == pytest.approx(-5.0)
         # Third prepare wraps back to beta_1 = 1.0 -> violates again.
         prepared = af.prepare(arc, rng=RNG, progress=_progress(2))
         assert af.score(pred, reference=prepared)[0] == -np.inf
@@ -744,7 +753,7 @@ class TestCORSDistance:
         af = CORSDistance(delta=10.0, search_pattern=(0.0,))
         prepared = af.prepare(arc, rng=RNG, progress=_progress(0))
         for _ in range(3):
-            assert af.score(pred, reference=prepared)[0] == pytest.approx(5.0)
+            assert af.score(pred, reference=prepared)[0] == pytest.approx(-5.0)
 
     def test_empty_archive_no_constraint(self) -> None:
         arc = _archive_x([])
@@ -752,7 +761,7 @@ class TestCORSDistance:
         af = CORSDistance(delta=10.0)
         prepared = af.prepare(arc, rng=RNG, progress=_progress(0))
         scores = af.score(pred, reference=prepared)
-        assert scores[0] == pytest.approx(5.0)
+        assert scores[0] == pytest.approx(-5.0)
 
     def test_missing_x_raises(self) -> None:
         arc = _archive_x([0.0])
@@ -770,10 +779,9 @@ class TestCORSDistance:
         """The unconstrained base score respects direction, like MeanPrediction."""
         arc = _archive_x([0.0, 1.0])
         pred = _pred_x(value=[[3.0]], x=[[100.0]])
-        af = CORSDistance(delta=1.0, direction=np.array([-1.0]))
-        prepared = af.prepare(arc, rng=RNG, progress=_progress(0))
-        scores = af.score(pred, reference=prepared)
-        assert scores[0] == pytest.approx(-3.0)
+        af = CORSDistance(delta=1.0)
+        assert score_in_direction(af, pred, [1.0], arc)[0] == pytest.approx(3.0)
+        assert score_in_direction(af, pred, [-1.0], arc)[0] == pytest.approx(-3.0)
 
     def test_beta_one_keeps_unique_maximin_candidate_at_boundary(self) -> None:
         """At beta=1, the unique maximin candidate passes the strict inequality."""
@@ -787,7 +795,7 @@ class TestCORSDistance:
         # Candidate distances are [1, 5, 10], so Delta_i=10 and the
         # beta=1 threshold is 10. Equality is feasible; only the maximin
         # candidate remains finite.
-        np.testing.assert_array_equal(scores, [-np.inf, -np.inf, 3.0])
+        np.testing.assert_array_equal(scores, [-np.inf, -np.inf, -3.0])
         assert np.count_nonzero(np.isfinite(scores)) == 1
 
     def test_delta_none_keeps_at_least_one_candidate_feasible_at_beta_095(self) -> None:
@@ -800,7 +808,7 @@ class TestCORSDistance:
         scores = af.score(pred, reference=prepared)
 
         assert np.count_nonzero(np.isfinite(scores)) >= 1
-        assert scores[2] == pytest.approx(3.0)
+        assert scores[2] == pytest.approx(-3.0)
 
     def test_delta_none_uses_candidate_pool_maximin_distance(self) -> None:
         """The threshold uses max_c min_j ||candidate_c - evaluated_j||."""
@@ -813,7 +821,7 @@ class TestCORSDistance:
 
         # Candidate distances are [1, 5, 10], so Delta_i=10 and the
         # beta=.5 threshold is 5. Equality is feasible by Eq. (1).
-        np.testing.assert_array_equal(scores, [-np.inf, 2.0, 3.0])
+        np.testing.assert_array_equal(scores, [-np.inf, -2.0, -3.0])
 
     def test_explicit_delta_preserves_fixed_distance_scale(self) -> None:
         """An explicit delta keeps the legacy fixed-threshold behavior."""
@@ -825,7 +833,7 @@ class TestCORSDistance:
         scores = af.score(pred, reference=prepared)
 
         # Fixed delta gives threshold=.95*5=4.75; both candidates pass.
-        np.testing.assert_array_equal(scores, [1.0, 2.0])
+        np.testing.assert_array_equal(scores, [-1.0, -2.0])
 
     def test_delta_none_reflects_pool_bias_in_the_approximation(self) -> None:
         """A pool concentrated near the archive yields a smaller Delta_i."""
@@ -841,7 +849,7 @@ class TestCORSDistance:
 
         # Pool maximin distance is .2, so beta=.95 permits the two .2-away
         # points while excluding the two .1-away points.
-        np.testing.assert_array_equal(scores, [-np.inf, 2.0, 3.0, -np.inf])
+        np.testing.assert_array_equal(scores, [-np.inf, -2.0, -3.0, -np.inf])
 
     @pytest.mark.parametrize("delta", [0.0, -1.0, float("nan"), float("inf")])
     def test_rejects_non_positive_or_non_finite_delta(self, delta: float) -> None:
@@ -1279,14 +1287,16 @@ class TestDirectionSensitivity:
         mu = np.array([[1.0], [3.0], [-2.0], [0.5]])
         sigma = np.full((4, 1), 0.5)
 
-        af_max = ExpectedImprovement(xi=0.0, direction=np.array([1.0]))
-        af_min = ExpectedImprovement(xi=0.0, direction=np.array([-1.0]))
-
-        ref_max = af_max.compute_reference(_archive(archive_rows))
-        ref_min = af_min.compute_reference(_archive([[-v[0]] for v in archive_rows]))
-
-        scores_max = af_max.score(objective_prediction(mu, sigma), ref_max)
-        scores_min = af_min.score(objective_prediction(-mu, sigma), ref_min)
+        af = ExpectedImprovement(xi=0.0)
+        scores_max = score_in_direction(
+            af, objective_prediction(mu, sigma), [1.0], _archive(archive_rows)
+        )
+        scores_min = score_in_direction(
+            af,
+            objective_prediction(-mu, sigma),
+            None,
+            _archive([[-v[0]] for v in archive_rows]),
+        )
 
         np.testing.assert_allclose(scores_max, scores_min)
         assert np.argsort(scores_max).tolist() == np.argsort(scores_min).tolist()
@@ -1295,11 +1305,9 @@ class TestDirectionSensitivity:
         mu = np.array([[1.0], [3.0], [-2.0], [0.5]])
         sigma = np.full((4, 1), 0.3)
 
-        af_max = LowerConfidenceBound(kappa=1.5, direction=np.array([1.0]))
-        af_min = LowerConfidenceBound(kappa=1.5, direction=np.array([-1.0]))
-
-        scores_max = af_max.score(objective_prediction(mu, sigma), reference=None)
-        scores_min = af_min.score(objective_prediction(-mu, sigma), reference=None)
+        af = LowerConfidenceBound(kappa=1.5)
+        scores_max = score_in_direction(af, objective_prediction(mu, sigma), [1.0])
+        scores_min = score_in_direction(af, objective_prediction(-mu, sigma), None)
 
         np.testing.assert_allclose(scores_max, scores_min)
         assert np.argsort(scores_max).tolist() == np.argsort(scores_min).tolist()
@@ -1307,10 +1315,9 @@ class TestDirectionSensitivity:
     def test_ei_direction_none_matches_direction_minus_one(self) -> None:
         """Default (direction=None) is a no-op, same as an explicit -1."""
         pred = objective_prediction(value=[[1.5]], std=[[0.5]])
-        s_default = ExpectedImprovement(xi=0.0).score(pred, reference=2.0)
-        s_explicit = ExpectedImprovement(xi=0.0, direction=np.array([-1.0])).score(
-            pred, reference=2.0
-        )
+        archive = _archive([[2.0]])
+        s_default = score_in_direction(ExpectedImprovement(), pred, None, archive)
+        s_explicit = score_in_direction(ExpectedImprovement(), pred, [-1.0], archive)
         np.testing.assert_allclose(s_default, s_explicit)
 
 

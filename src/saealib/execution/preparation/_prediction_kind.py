@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping
 from typing import Any, TypeGuard
 
-from saealib.acquisition._weights import _validate_weights
+from saealib._weights import _validate_weights
 from saealib.acquisition.base import CompositeAcquisition
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ValidationError

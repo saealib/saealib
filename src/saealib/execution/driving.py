@@ -308,11 +308,9 @@ class Optimizer(Component):
         the commit point.
     comparator : Comparator or None, optional
         Comparator the run ranks the initial archive with.  The runtime places
-        it at this node's ``comparator`` position before the first step; a
-        comparator that names no direction takes the problem's direction in
-        the run's copy.  ``None`` chooses one from the problem's objective
-        count, direction, and tolerances, and a run of another problem chooses
-        again.
+        it at this node's ``comparator`` position before the first step; it
+        ranks in the direction of the problem.  ``None`` chooses one from the
+        problem's objective count, and a run of another problem chooses again.
     repair : Repair, sequence of Repair, or None, optional
         Repair parts applied in order to each candidate, followed by clipping
         to the bounds and rounding integer and categorical variables.  ``None``

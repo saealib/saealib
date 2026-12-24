@@ -741,7 +741,7 @@ def _make_moo_ctx(f_values: np.ndarray, rng_seed: int = 0) -> StandaloneState:
     for row in f_values:
         pop.append(x=row, f=row, cv=0.0)
     direction = np.full(n_obj, -1.0)
-    comparator = NSGA2Comparator(direction=direction)
+    comparator = NSGA2Comparator()
     problem = Problem(
         func=lambda x: x,
         dim=n_obj,

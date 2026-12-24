@@ -5,7 +5,11 @@ EHVIAcquisition.
 
 import numpy as np
 import pytest
-from _support.surrogate_fixtures import objective_prediction
+from _support.surrogate_fixtures import (
+    acquisition_call_arguments,
+    objective_prediction,
+    score_in_direction,
+)
 
 from saealib.acquisition import (
     EHVIAcquisition,
@@ -351,19 +355,17 @@ class TestParEGODirectionSensitivity:
 
     def test_z_star_is_negated_max_under_maximize_direction(self) -> None:
         arc = _archive([1.0, 5.0], [3.0, 2.0], [0.5, 4.0])
-        af = ParEGOAcquisition(
-            rng=np.random.default_rng(0), direction=np.array([1.0, 1.0])
+        af = ParEGOAcquisition(rng=np.random.default_rng(0))
+        z_star, _, _ = af.prepare(
+            arc, direction=[1.0, 1.0], **acquisition_call_arguments()
         )
-        z_star, _, _ = af.compute_reference(arc)
         raw_max = arc.f.max(axis=0)
         np.testing.assert_array_almost_equal(z_star, -raw_max)
 
     def test_z_star_is_raw_min_under_minimize_direction(self) -> None:
         """direction=-1 is a no-op; z_star equals the raw archive minimum."""
         arc = _archive([1.0, 5.0], [3.0, 2.0], [0.5, 4.0])
-        af = ParEGOAcquisition(
-            rng=np.random.default_rng(0), direction=np.array([-1.0, -1.0])
-        )
+        af = ParEGOAcquisition(rng=np.random.default_rng(0))
         z_star, _, _ = af.compute_reference(arc)
         np.testing.assert_array_almost_equal(z_star, arc.f.min(axis=0))
 
@@ -373,14 +375,11 @@ class TestSMSEGODirectionSensitivity:
 
     def test_maximize_prefers_larger_predicted_values(self) -> None:
         arc = _archive([1.0, 1.0])
-        af = SMSEGOAcquisition(
-            reference_point=[0.0, 0.0], direction=np.array([1.0, 1.0])
-        )
-        ref = af.compute_reference(arc)
+        af = SMSEGOAcquisition(reference_point=[0.0, 0.0])
         pred_better = objective_prediction(value=[[3.0, 3.0]], std=[[0.01, 0.01]])
         pred_worse = objective_prediction(value=[[1.5, 1.5]], std=[[0.01, 0.01]])
-        s_better = af.score(pred_better, ref)
-        s_worse = af.score(pred_worse, ref)
+        s_better = score_in_direction(af, pred_better, [1.0, 1.0], arc)
+        s_worse = score_in_direction(af, pred_worse, [1.0, 1.0], arc)
         assert s_better[0] > s_worse[0]
 
 
@@ -393,11 +392,9 @@ class TestEHVIDirectionSensitivity:
             n_samples=128,
             reference_point=[0.0, 0.0],
             rng=np.random.default_rng(0),
-            direction=np.array([1.0, 1.0]),
         )
-        ref = af.compute_reference(arc)
         pred_better = objective_prediction(value=[[3.0, 3.0]], std=[[0.1, 0.1]])
         pred_worse = objective_prediction(value=[[1.2, 1.2]], std=[[0.1, 0.1]])
-        s_better = af.score(pred_better, ref)
-        s_worse = af.score(pred_worse, ref)
+        s_better = score_in_direction(af, pred_better, [1.0, 1.0], arc)
+        s_worse = score_in_direction(af, pred_worse, [1.0, 1.0], arc)
         assert s_better[0] > s_worse[0]

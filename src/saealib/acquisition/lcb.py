@@ -12,6 +12,7 @@ import numpy as np
 from saealib._rng import _operator_rng
 from saealib.acquisition._kernels import lower_confidence_bound_kernel
 from saealib.acquisition.base import PointwiseAcquisition, direction_to_minimize_sign
+from saealib.component._direction import _refuse_direction
 from saealib.exceptions import ValidationError
 from saealib.surrogate.prediction import SurrogatePrediction
 
@@ -55,12 +56,6 @@ class LowerConfidenceBound(PointwiseAcquisition):
         synchronous, single-point-per-decision execution; see
         :func:`gp_ucb_beta_schedule`. ``None`` (default) keeps ``kappa``
         fixed.
-    direction : np.ndarray or None
-        Per-objective optimization direction (+1 = maximize, -1 = minimize).
-        shape: (n_obj,). The predicted mean is converted to minimize-space
-        via ``direction_to_minimize_sign`` before the (minimize-only) LCB
-        formula above runs. ``None`` (default) uses the direction of the
-        problem being solved.
 
     References
     ----------
@@ -73,17 +68,16 @@ class LowerConfidenceBound(PointwiseAcquisition):
     requires_uncertainty: bool = True
     _reads_objective_direction: bool = True
 
+    @_refuse_direction(3)
     def __init__(
         self,
         kappa: float = 2.0,
         obj_idx: int = 0,
         beta_schedule: Callable[[int], float] | None = None,
-        direction: np.ndarray | None = None,
     ):
         self.kappa = kappa
         self.obj_idx = obj_idx
         self.beta_schedule = beta_schedule
-        self.direction = direction
 
     def compute_reference(
         self, archive: Archive, rng: np.random.Generator | None = None
@@ -97,6 +91,7 @@ class LowerConfidenceBound(PointwiseAcquisition):
         rng: np.random.Generator | None = None,
         *,
         progress: Progress,
+        direction: np.ndarray | None = None,
     ) -> Any:
         """
         Resolve the ``beta_schedule``-driven ``kappa`` for this decision, if set.

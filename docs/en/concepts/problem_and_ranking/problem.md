@@ -98,12 +98,11 @@ The optimizer owns the three choices that used to sit on `Problem`:
 All three are accepted by `Optimizer`, `minimize`, and `maximize`, can be saved in presets, and have runtime positions (`comparator`, `violation_aggregator`, `repair`, or `repair[0]`, `islands[0].repair`, and so on).
 
 `direction` is a `±1` array, unified across all of saealib, representing sign only.
-`DecompositionComparator` accepts `weights`, non-negative weights for aggregating multiple objectives into a scalar value, independent of direction.
-`WeightedSumComparator` has no `weights` parameter and uses `direction` as a signed weight vector.
+No comparator or acquisition function stores a direction of its own; see [Comparator](comparators.md).
+Weights are a separate concept: `WeightedSumComparator`, `DecompositionComparator`, and the acquisition functions that take `weights` read them as the non-negative importance of each objective.
 
 With `DecompositionComparator`, `weights` represents the allocation used for aggregation.
 To adjust the scale of objective values, scale them inside `func`.
-`direction` represents sign, and `DecompositionComparator`'s `weights` represents aggregation weights.
 
 ## Read-only problem views
 

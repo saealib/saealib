@@ -124,7 +124,7 @@ class _ScoreAcquisition(AcquisitionFunction):
     def __init__(self, scores: list[float]) -> None:
         self.scores = np.asarray(scores, dtype=np.float64)
 
-    def evaluate(
+    def evaluate(  # ty: ignore[incompatible-method-override]
         self,
         candidates_x,
         prediction,
@@ -143,7 +143,7 @@ class _RecordingCORS(CORSDistance):
         super().__init__(*args, **kwargs)
         self.prepared: list[tuple[int, float]] = []
 
-    def prepare(self, archive, rng=None, *, progress):
+    def prepare(self, archive, rng=None, *, progress):  # ty: ignore[incompatible-method-override]
         reference = super().prepare(archive, rng=rng, progress=progress)
         self.prepared.append((progress.decision_count, reference.beta))
         return reference
@@ -403,7 +403,7 @@ def test_cors_local_composite_and_pairwise_managers_complete() -> None:
         {
             "objective": MeanPrediction(),
             "constraint": ProductOfFeasibility(),
-            "feasibility": MeanPrediction(direction=np.array([1.0])),
+            "feasibility": MeanPrediction(),
         },
         combine_fn=product_combine,
     )
@@ -1092,7 +1092,7 @@ def test_child_replacements_strategy_switches_and_fixed_attribute_refusal() -> N
         assert strategy.completion == "complete_batch"
         replacement_algorithm = baseline_ga(problem, cls=RecordingGA)
         replacement_manager = rbf_surrogate_manager(recording=True)
-        replacement_acquisition = MeanPrediction(direction=problem.direction)
+        replacement_acquisition = MeanPrediction()
         replacement_planner = TopKEvaluation(4)
         replacement_feedback = RecordingFeedback()
         for old, new in (
@@ -1333,14 +1333,6 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         assert mean.direction.tolist() == [-1.0]
-    kept = MeanPrediction(direction=np.array([1.0]))
-    kept_strategy = preselection_strategy(problem, acquisition=kept)
-    assert kept_strategy.acquisition is kept
-    with strategy_runtime_context(
-        problem, kept_strategy, termination=max_gen(1), seed=71
-    ) as run:
-        assert run.step() is StepStatus.ADVANCED
-        assert kept.direction.tolist() == [1.0]
     insensitive = WinRateAcquisition()
     assert (
         preselection_strategy(problem, acquisition=insensitive).acquisition
@@ -1370,7 +1362,7 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
             assert composite.acquisitions[name].direction.tolist() == [-1.0]
     unchanged = CompositeAcquisition(
         {
-            "a": MeanPrediction(direction=problem.direction),
+            "a": MeanPrediction(),
             "b": WinRateAcquisition(),
         },
         combine_fn=product_combine,
@@ -1422,7 +1414,7 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
                 run.request(
                     ReplaceComponent(
                         run.tree.position_of(strategy.acquisition),
-                        LowerConfidenceBound(direction=max_problem.direction),
+                        LowerConfidenceBound(),
                     )
                 )
             assert run.step() is StepStatus.ADVANCED

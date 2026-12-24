@@ -462,7 +462,7 @@ class TestGlobalSurrogateManager:
     ) -> None:
         """Bi-objective: scores still shape (n_candidates,)."""
         manager = GlobalSurrogateManager(surrogate_2obj)
-        acquisition = MeanPrediction(direction=np.array([-1.0, -1.0]))
+        acquisition = MeanPrediction()
         with _standalone(manager, _manager_problem(), seed=0):
             prediction = manager.predict(candidates, archive_2obj)
         scores = _scores(
@@ -1338,7 +1338,7 @@ def test_win_rate_is_the_mean_probability_of_beating_the_references():
         prediction = manager.predict(
             np.array([[0.0, 0.0], [1.5, 0.0], [3.0, 0.0]]),
             archive,
-            comparator=SingleObjectiveComparator(direction=-1.0),
+            comparator=SingleObjectiveComparator(),
         )
     np.testing.assert_array_equal(
         prediction.channels["win_rate"].value[:, 0], [1.0, 0.5, 0.0]

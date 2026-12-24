@@ -220,10 +220,6 @@ for _name, _description in (
         "available.",
     ),
     (
-        "direction_length_mismatch",
-        "An objective direction vector does not match the problem objective count.",
-    ),
-    (
         "objective_count_mismatch",
         "A per-objective vector of a comparator or an acquisition function does "
         "not match the problem objective count.",
@@ -250,10 +246,6 @@ for _name, _description in (
     (
         "reference_points_dimension_mismatch",
         "A comparator's reference points do not match the problem objective count.",
-    ),
-    (
-        "cannot_verify_direction_length",
-        "An objective direction length cannot be determined.",
     ),
     (
         "inconsistent_evaluator_lifecycle",

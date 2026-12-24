@@ -29,7 +29,6 @@ def test_runtime_reads_the_comparator_from_the_state() -> None:
 
 def test_comparator_spec_round_trip() -> None:
     comparator = SingleObjectiveComparator(
-        direction=1.0,
         eps_obj=1e-3,
         constraint_rule=FeasibilityFirst(eps_cv=0.5),
     )

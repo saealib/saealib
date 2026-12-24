@@ -26,8 +26,10 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from saealib._weights import _validate_weights
 from saealib.comparators import Comparator
 from saealib.comparators.rules import ConstraintRule
+from saealib.component._direction import _refuse_direction
 
 if TYPE_CHECKING:
     from saealib.population import Population
@@ -298,13 +300,11 @@ class DecompositionComparator(Comparator):
     decomposition : Decomposition
         Scalarization function (e.g. :class:`TchebycheffDecomposition`).
     weights : np.ndarray
-        Non-negative weight vector, shape ``(n_obj,)``.
+        Importance of each objective, shape ``(n_obj,)``. Values are finite and
+        not negative, and at least one is positive.
     ideal_point : np.ndarray or None
         Reference minimum per objective, shape ``(n_obj,)``.  ``None`` (the
         default) computes it from the rows being ranked.
-    direction : np.ndarray or None
-        Per-objective optimization direction: ``+1`` = maximize,
-        ``-1`` = minimize.  ``None`` means minimize all objectives.
     eps_obj : float
         Score tolerance: differences smaller than this are treated as equal.
     constraint_rule : ConstraintRule or None
@@ -317,25 +317,18 @@ class DecompositionComparator(Comparator):
     Transactions on Evolutionary Computation*, 11(6), 712-731.
     """
 
+    @_refuse_direction(3)
     def __init__(
         self,
         decomposition: Decomposition,
         weights: np.ndarray,
         ideal_point: np.ndarray | None = None,
-        direction: np.ndarray | None = None,
         *,
         eps_obj: float = 1e-6,
         constraint_rule: ConstraintRule | None = None,
     ) -> None:
-        weights_arr = np.asarray(weights, dtype=float)
-        direction_arr = (
-            np.asarray(direction, dtype=float) if direction is not None else None
-        )
         super().__init__(
-            weights_arr,
-            eps_obj,
-            direction=direction_arr,
-            constraint_rule=constraint_rule,
+            _validate_weights(self, weights), eps_obj, constraint_rule=constraint_rule
         )
         self._decomposition = decomposition
         self._ideal_point: np.ndarray | None = (

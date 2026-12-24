@@ -8,7 +8,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from _support.surrogate_fixtures import acquisition_call_arguments
+from _support.surrogate_fixtures import acquisition_call_arguments, score_in_direction
 
 from saealib.comparators import SingleObjectiveComparator
 from saealib.exceptions import ValidationError
@@ -733,8 +733,7 @@ class TestLevelBasedSet:
         ts = LevelBasedSet(source="archive", n_levels=2)
         data = _build(ts, arc, None, problem=problem)
         pred = SurrogatePrediction.objective(value=data.train_y.reshape(-1, 1))
-        acq = MeanPrediction(direction=np.array([1.0]))
-        scores = acq.score(pred)
+        scores = score_in_direction(MeanPrediction(), pred, [1.0])
         assert scores[:2].min() > scores[2:].max()
 
 
@@ -945,12 +944,11 @@ class TestReferencePointComparisonSet:
         pop = _make_population_with_cv([0.0, 0.0, 0.0])
         problem = _make_problem()
         ts = ReferencePointComparisonSet(ref_source="population_best")
-        # MeanPrediction with direction=[1.0]: higher predicted label = higher score
         mgr = GlobalSurrogateManager(
             surrogate=SklearnRFRSurrogate(),
             training_set=ts,
         )
-        acquisition = MeanPrediction(direction=np.array([1.0]))
+        acquisition = MeanPrediction()
         candidates_x = np.random.default_rng(0).uniform(-2.0, 2.0, size=(5, DIM))
         with _standalone(mgr, problem, seed=0):
             prediction = mgr.predict(
@@ -960,7 +958,11 @@ class TestReferencePointComparisonSet:
                 comparator=SingleObjectiveComparator(),
             )
         scores = acquisition.evaluate(
-            candidates_x, prediction, arc, **acquisition_call_arguments()
+            candidates_x,
+            prediction,
+            arc,
+            direction=[1.0],
+            **acquisition_call_arguments(),
         ).scores
         assert scores is not None
         assert scores.shape == (5,)
@@ -976,9 +978,7 @@ def test_pairwise_labels_do_not_follow_the_row_order(best_first, n_pairs) -> Non
         archive.add(x=np.full(DIM, value), f=np.array([value]), g=np.zeros(0), cv=0.0)
     training_set = PairwiseComparisonSet(source="archive", n_pairs=n_pairs)
     with _standalone(training_set, _make_problem(), seed=0):
-        data = training_set.build(
-            archive, None, comparator=SingleObjectiveComparator(direction=-1.0)
-        )
+        data = training_set.build(archive, None, comparator=SingleObjectiveComparator())
     np.testing.assert_array_equal(
         data.train_y, data.train_x[:, 0] < data.train_x[:, DIM]
     )

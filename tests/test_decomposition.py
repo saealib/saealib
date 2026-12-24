@@ -325,9 +325,8 @@ class TestDecompositionComparatorSort:
         cmp = DecompositionComparator(
             TchebycheffDecomposition(),
             weights=np.array([0.5, 0.5]),
-            direction=np.array([1.0, 1.0]),
         )
-        order = cmp.sort_population(pop)
+        order = cmp.sort_population(pop, direction=[1.0, 1.0])
         assert len(order) == 2
 
 

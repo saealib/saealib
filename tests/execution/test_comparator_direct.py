@@ -53,15 +53,15 @@ def test_user_comparator_subclass_overrides_run_in_optimizer() -> None:
     calls: list[str] = []
 
     class RecordingComparator(SingleObjectiveComparator):
-        def sort_population(self, population):
+        def sort_population(self, population):  # ty: ignore[incompatible-method-override]
             calls.append("sort_population")
             return super().sort_population(population)
 
-        def compare_population(self, population, idx_a: int, idx_b: int) -> int:
+        def compare_population(self, population, idx_a: int, idx_b: int) -> int:  # ty: ignore[incompatible-method-override]
             calls.append("compare_population")
             return super().compare_population(population, idx_a, idx_b)
 
-    comparator = RecordingComparator(direction=-1.0)
+    comparator = RecordingComparator()
     opt = Optimizer(
         problem=_sphere_problem(),
         strategy=DirectStrategy(n_offspring=2, algorithm=_ga()),
@@ -80,7 +80,7 @@ def test_user_comparator_subclass_overrides_run_in_optimizer() -> None:
 
 
 def test_shared_comparator_runs_in_two_optimizers() -> None:
-    shared = SingleObjectiveComparator(direction=-1.0, eps_obj=1e-6)
+    shared = SingleObjectiveComparator(eps_obj=1e-6)
     opt_a = Optimizer(
         problem=_sphere_problem(),
         strategy=DirectStrategy(n_offspring=2, algorithm=_ga()),
@@ -104,7 +104,7 @@ def test_shared_comparator_runs_in_two_optimizers() -> None:
 
 
 def test_runtime_eps_write_does_not_leak_to_user_comparator() -> None:
-    user_cmp = SingleObjectiveComparator(direction=-1.0, eps_obj=1e-6)
+    user_cmp = SingleObjectiveComparator(eps_obj=1e-6)
     opt = Optimizer(
         problem=_sphere_problem(),
         strategy=DirectStrategy(n_offspring=2, algorithm=_ga()),

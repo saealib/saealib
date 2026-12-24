@@ -66,7 +66,7 @@ def test_pointwise_empty_batch_is_owned_float64_and_does_not_prepare() -> None:
             super().__init__()
             self.prepares = 0
 
-        def prepare(self, archive, rng=None, *, progress):
+        def prepare(self, archive, rng=None, *, progress):  # ty: ignore[incompatible-method-override]
             self.prepares += 1
             return super().prepare(archive, rng, progress=progress)
 
@@ -114,7 +114,7 @@ def test_pointwise_and_composite_validate_prediction_and_score_shapes() -> None:
         )
 
     class NoScores(AcquisitionFunction):
-        def evaluate(
+        def evaluate(  # ty: ignore[incompatible-method-override]
             self,
             candidates_x: np.ndarray,
             prediction: Any,
@@ -127,7 +127,7 @@ def test_pointwise_and_composite_validate_prediction_and_score_shapes() -> None:
             return AcquisitionResult(scores=None)
 
     class BadCombiner(AcquisitionFunction):
-        def evaluate(
+        def evaluate(  # ty: ignore[incompatible-method-override]
             self,
             candidates_x: np.ndarray,
             prediction: Any,

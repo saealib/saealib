@@ -322,53 +322,6 @@ def _child_role_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
     return tuple(diagnostics)
 
 
-def _cannot_verify_direction_diagnostic(
-    component: object, position: Position
-) -> Diagnostic:
-    return Diagnostic(
-        severity=Severity.WARNING,
-        code="cannot_verify_direction_length",
-        message=(
-            f"The direction length for {type(component).__name__} cannot be determined."
-        ),
-        path=position,
-        resolutions=("Provide a direction value with a known length.",),
-    )
-
-
-def _direction_length_diagnostics(
-    component: object, position: Position, n_obj: object
-) -> tuple[Diagnostic, ...]:
-    direction, error = _read_declaration(component, "direction")
-    if error is not None:
-        return (_cannot_verify_direction_diagnostic(component, position),)
-    if direction is _MISSING or direction is None:
-        return ()
-    if not isinstance(direction, Sized):
-        return (_cannot_verify_direction_diagnostic(component, position),)
-    try:
-        length = len(direction)
-    except Exception:
-        return (_cannot_verify_direction_diagnostic(component, position),)
-    if length == 0 or not isinstance(n_obj, int) or length == n_obj:
-        return ()
-    return (
-        Diagnostic(
-            severity=Severity.ERROR,
-            code="direction_length_mismatch",
-            message=(
-                f"{type(component).__name__} direction length ({length}) does not "
-                f"match problem.n_obj ({n_obj})."
-            ),
-            path=position,
-            resolutions=(
-                f"Provide a direction vector with {n_obj} entries, or leave the "
-                "direction unset for automatic injection.",
-            ),
-        ),
-    )
-
-
 def _length_diagnostic(
     length: object,
     *,
@@ -409,7 +362,7 @@ def _comparator_diagnostics(
     if comparator is None or not _carries_role(comparator, "comparator"):
         return ()
     n_obj, _ = _read_declaration(problem, "n_obj")
-    diagnostics = list(_direction_length_diagnostics(comparator, position, n_obj))
+    diagnostics: list[Diagnostic] = []
     weights, _ = _read_declaration(comparator, "weights")
     diagnostics.extend(
         _length_diagnostic(
@@ -446,18 +399,9 @@ def _acquisition_diagnostics(
         _weights_diagnostics,
     )
 
-    n_obj, _ = _read_declaration(problem, "n_obj")
-    directions = tuple(
-        diagnostic
-        for position in part.positions
-        if _carries_role(part.tree[position], "acquisition")
-        for diagnostic in _direction_length_diagnostics(
-            part.tree[position], position, n_obj
-        )
-    )
     if _unknown_target_kinds(part):
-        return directions
-    return (*directions, *_weights_diagnostics(part, problem))
+        return ()
+    return _weights_diagnostics(part, problem)
 
 
 def _evaluator_lifecycle_status(evaluator: object) -> bool | None:

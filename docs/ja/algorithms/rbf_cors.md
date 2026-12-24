@@ -94,7 +94,7 @@ algorithm = GA(
 )
 surrogate_manager = GlobalSurrogateManager(RBFSurrogate(kernel=GaussianKernel()))
 # delta=None uses the candidate-pool maximin approximation
-acquisition = CORSDistance(delta=None, direction=problem.direction)
+acquisition = CORSDistance(delta=None)
 # n_select=1: source-faithful one-candidate-per-decision cadence
 strategy = PreSelectionStrategy(n_candidates=10, n_select=1)
 

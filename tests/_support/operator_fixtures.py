@@ -126,7 +126,7 @@ DIM = 6
 
 
 def single_objective_comparator() -> SingleObjectiveComparator:
-    return SingleObjectiveComparator(direction=np.array([-1.0]))
+    return SingleObjectiveComparator()
 
 
 def two_parent_rows(rng: np.random.Generator) -> np.ndarray:

@@ -12,6 +12,7 @@ from saealib.acquisition.base import (
     _require_comparable,
     direction_to_minimize_sign,
 )
+from saealib.component._direction import _refuse_direction
 from saealib.indicators import (
     _non_dominated,
     hypervolume,
@@ -52,20 +53,16 @@ class SMSEGOAcquisition(PointwiseAcquisition):
         the same convention as ``problem.direction``, not necessarily
         minimisation).  If None, auto-computed from the archive nadir with
         a 10 % margin.
-    direction : np.ndarray or None
-        Per-objective optimization direction (+1 = maximize, -1 = minimize).
-        shape: (n_obj,). ``None`` (default) uses the direction of the
-        problem being solved.
     """
 
     requires_uncertainty: bool = True
     _compares_with_objectives: bool = True
 
+    @_refuse_direction(2)
     def __init__(
         self,
         lam: float = 1.0,
         reference_point: npt.ArrayLike | None = None,
-        direction: np.ndarray | None = None,
     ) -> None:
         self.lam = lam
         self.reference_point = (
@@ -73,7 +70,6 @@ class SMSEGOAcquisition(PointwiseAcquisition):
             if reference_point is not None
             else None
         )
-        self.direction = direction
 
     def compute_reference(
         self,

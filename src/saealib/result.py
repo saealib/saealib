@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import Callable, Mapping
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -133,9 +134,9 @@ class Result:
             no solution is feasible, the default criterion uses the first row
             with the minimum ``cv`` for a single-objective problem and the
             non-dominated rows among the minimum ``cv`` rows for a
-            multi-objective problem. A supplied criterion keeps its own
-            ``direction`` and constraint rule: the rows with the smallest rule
-            tier are ranked by the criterion.
+            multi-objective problem. A supplied criterion ranks in the direction
+            of this result's problem and keeps its own constraint rule: the rows
+            with the smallest rule tier are ranked by the criterion.
 
         Returns
         -------
@@ -152,6 +153,12 @@ class Result:
         """
         is_default = criterion is None
         criterion = self._resolve_criterion(criterion)
+        with self._ranking_in_problem_direction(criterion):
+            return self._best_row(criterion, is_default)
+
+    def _best_row(
+        self, criterion: Comparator, is_default: bool
+    ) -> tuple[np.ndarray | None, np.ndarray]:
         f, _ = self._archive_values()
         inside = self._in_bounds_indices()
         if is_default:
@@ -168,13 +175,10 @@ class Result:
                 from saealib.comparators.rules import _rule_binding
                 from saealib.component._bindings import _binding_of
 
-                direction = getattr(criterion, "direction", None)
                 with (
                     _rule_binding(
                         rule,
-                        None
-                        if direction is None
-                        else np.asarray(direction, dtype=float),
+                        criterion.direction,
                         int(self.problem.n_obj),
                         self.problem,
                     )
@@ -202,9 +206,9 @@ class Result:
             is feasible, the default criterion returns the first row with the
             minimum ``cv`` for a single-objective problem and the non-dominated
             rows among the minimum ``cv`` rows for a multi-objective problem.
-            A supplied criterion keeps its own ``direction`` and constraint
-            rule: the rows with the smallest rule tier are filtered by the
-            criterion.
+            A supplied criterion works in the direction of this result's problem
+            and keeps its own constraint rule: the rows with the smallest rule
+            tier are filtered by the criterion.
 
         Returns
         -------
@@ -221,6 +225,12 @@ class Result:
         """
         is_default = criterion is None
         criterion = self._resolve_criterion(criterion)
+        with self._ranking_in_problem_direction(criterion):
+            return self._front_rows(criterion, is_default)
+
+    def _front_rows(
+        self, criterion: Comparator, is_default: bool
+    ) -> tuple[np.ndarray | None, np.ndarray]:
         f, _ = self._archive_values()
         if is_default:
             pool = self._selection_pool()
@@ -248,12 +258,17 @@ class Result:
         from saealib.comparators import Comparator, ParetoComparator
 
         if criterion is None:
-            return ParetoComparator(
-                direction=np.asarray(self.problem.direction, dtype=float),
-            )
+            return ParetoComparator()
         if not isinstance(criterion, Comparator):
             raise ValidationError("criterion must be a Comparator instance or None.")
         return criterion
+
+    def _ranking_in_problem_direction(
+        self, criterion: Comparator
+    ) -> AbstractContextManager[None]:
+        from saealib.component._direction import _passing
+
+        return _passing(criterion, self.problem.direction, own=True)
 
     def _archive_values(self) -> tuple[np.ndarray, np.ndarray]:
         archive = self.ctx.archive
@@ -316,7 +331,7 @@ class Result:
             if not callable(sorter):
                 sorter = non_dominated_sort
             feature = f[pool] if values is None else values[pool]
-            direction = getattr(criterion, "direction", None)
+            direction = criterion.direction
             if values is not None:
                 direction = _extended_direction(direction, feature.shape[1])
             ranks, _ = sorter(

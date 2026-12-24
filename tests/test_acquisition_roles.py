@@ -328,7 +328,7 @@ def test_a_renamed_role_parameter_is_refused() -> None:
     with pytest.raises(ConfigurationError) as refused:
 
         class Renamed(AcquisitionFunction):
-            def evaluate(  # ty: ignore[lost-keyword-for-regular-parameter]
+            def evaluate(  # ty: ignore[incompatible-method-override]
                 self,
                 candidates,
                 prediction,
@@ -394,7 +394,7 @@ def test_an_acquisition_may_absorb_the_optional_prepared_argument() -> None:
             )
 
     class Naming(PrepareCounter):
-        def evaluate(
+        def evaluate(  # ty: ignore[incompatible-method-override]
             self,
             candidates_x,
             prediction,

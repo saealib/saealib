@@ -25,8 +25,8 @@ As with saealib's overall convention, a higher score is better.
 `compute_reference()` receives no `progress`, so a subclass that needs the decision's counters (such as `LowerConfidenceBound`'s optional `beta_schedule`, which reads `progress.decision_count`) overrides `prepare(archive, rng=None, *, progress)` directly instead; whatever it returns still flows into `score()` as `reference`.
 
 The class attribute `requires_uncertainty: bool` indicates whether this acquisition function needs `SurrogatePrediction.std` (uncertainty).
-`direction_sensitive: bool` (default `True`) indicates whether the runtime automatically injects the problem's `direction` into this acquisition function.
-Acquisition functions with no notion of objective direction, such as feasibility probability, set `direction_sensitive = False` to disable this auto-injection.
+`direction_sensitive: bool` (default `True`) indicates whether the score follows the direction of the objectives.
+Acquisition functions with no notion of objective direction, such as feasibility probability, set `direction_sensitive = False`; the length of a `direction` passed to them is then not checked.
 
 ## Built-in AcquisitionFunctions
 
@@ -117,7 +117,7 @@ optimizer = Optimizer(
 )
 ```
 
-## The meaning of the weights/direction arguments
+## The meaning of weights and direction
 
 `weights` is the importance of each objective, and `direction` says whether an objective is maximized (`+1`) or minimized (`-1`).
 `MeanPrediction` and `CORSDistance` add up direction × weight × predicted mean over the objectives.
@@ -129,12 +129,12 @@ An objective with weight `0` is left out of the sum, even where its prediction i
 Other values raise `ValidationError`, and a wrong number of weights is refused by `create_runtime()` or when a change is applied. With a custom surrogate manager, or a custom training set of constraint values, the number is compared with the columns of the prediction at the first scoring, which raises `ValidationError`.
 Weights do not apply to predicted labels or ranks, whose columns are not objectives.
 
-If `direction` isn't specified explicitly, the problem's `direction` is injected automatically for acquisition functions where `direction_sensitive` is `True`.
-A direct call to `score()` outside an `Optimizer` has no problem to take it from; pass `direction` there when smaller is better.
+`Problem.direction` is the only place where a run learns the direction. An acquisition function takes no `direction` in its constructor, and passing one raises `ValidationError`. `self.direction` is readable and cannot be assigned.
+Outside a run every objective is minimized (`self.direction` is `None`). To maximize there, or to score in another direction, pass `direction` to `prepare()` and `evaluate()` with one `+1` or `-1` per objective; it counts for that call only, also for labels. An own `evaluate`, `score`, or `compute_reference` does not have to declare it; declare `direction=None` in `prepare` and `evaluate` if a static type checker asks for it. `CompositeAcquisition` hands it to its parts, and an own acquisition function that holds others passes `direction=self.direction` on.
 
 When the prediction holds labels or ranks (see [TrainingSet](training_set.md)), `self.direction` is `+1` for every column while the strategy scores the candidates, because larger labels are better on every problem. An acquisition function that follows `self.direction`, built-in or custom, therefore needs no change for labels.
 
-This holds in the thread that called the acquisition function, for as long as `score()` or `evaluate()` runs. Code that hands work to other threads reads `self.direction` first and passes the value on; read inside the other thread, it is the direction of the problem.
+This holds in the thread that called the acquisition function, for as long as `score()` or `evaluate()` runs. Code that hands work to other threads reads `self.direction` first and passes the value on; read inside the other thread, it is the direction of the problem, and a passed `direction` is not visible.
 
 ```python
 from concurrent.futures import ThreadPoolExecutor

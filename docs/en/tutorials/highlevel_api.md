@@ -97,15 +97,14 @@ print(archive.get_array("x"))
 `result.best()` returns one solution and `result.front()` returns the non-dominated set.
 Both accept a `Comparator` as `criterion` and use the default criterion when it is omitted: feasibility first, decided by the per-constraint violations (an inequality is satisfied at `0.0` and an equality at its `tolerance`), then Pareto dominance among the feasible solutions.
 When no solution is feasible, the default criterion uses the first row with the minimum `cv` for a single-objective problem and the non-dominated solutions among the minimum-`cv` rows for a multi-objective problem; a supplied criterion keeps its own constraint rule and ranks the rows with the smallest rule tier.
+Either criterion works in the direction of the result's problem.
 
 ```python
 from saealib.comparators import ParetoComparator
 
 best_x, best_f = result.best()
 front_x, front_f = result.front()
-custom_x, custom_f = result.best(
-    ParetoComparator(direction=result.problem.direction)
-)
+custom_x, custom_f = result.best(ParetoComparator())
 ```
 
 `result.ctx` is the complete `OptimizationState`.

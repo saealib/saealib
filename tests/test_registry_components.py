@@ -6,7 +6,6 @@ from typing import Any
 import numpy as np
 import pytest
 
-from saealib.acquisition import MeanPrediction
 from saealib.algorithms.ga import GA
 from saealib.algorithms.pso import PSO
 from saealib.crossover.crossover import CrossoverBLXAlpha
@@ -78,7 +77,6 @@ class TestBuildMatchesApiResolvers:
         assert isinstance(ga.survivor_selection, TruncationSelection)
 
     def test_rbf_surrogate_manager_spec_matches_resolve_surrogate(self):
-        direction = np.array([-1.0])
         spec = {
             "type": "LocalSurrogateManager",
             "params": {
@@ -88,7 +86,7 @@ class TestBuildMatchesApiResolvers:
                 },
                 "acquisition": {
                     "type": "MeanPrediction",
-                    "params": {"direction": direction},
+                    "params": {},
                 },
                 "training_set": {
                     "type": "KNNObjectiveSet",
@@ -108,8 +106,6 @@ class TestBuildMatchesApiResolvers:
 
         assert isinstance(manager, LocalSurrogateManager)
         assert isinstance(manager.surrogate, RBFSurrogate)
-        acquisition = MeanPrediction(direction=direction)
-        assert acquisition.direction is direction
         assert isinstance(manager.training_set, KNNObjectiveSet)
         assert manager.training_set.n_neighbors == 50
 

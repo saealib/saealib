@@ -1730,9 +1730,7 @@ def test_penalty_run_mirrors_raw_values_not_penalized_channels() -> None:
         strategy=DirectStrategy(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
-        comparator=SingleObjectiveComparator(
-            direction=problem.direction, constraint_rule=Penalty(10.0)
-        ),
+        comparator=SingleObjectiveComparator(constraint_rule=Penalty(10.0)),
     )
     with closing(_runtime_configured(root, problem, SerialEvaluator(), seed=19)) as run:
         assert drive_limited(run)[-1] is StepStatus.FINISHED
@@ -1827,7 +1825,7 @@ class _ScaledSum(ViolationAggregator):
         (
             ReplaceComponent(
                 "comparator",
-                SingleObjectiveComparator(-1.0, constraint_rule=StochasticRanking()),
+                SingleObjectiveComparator(constraint_rule=StochasticRanking()),
             ),
             "pymoo_constraint_rule_locked",
             "not StochasticRanking",
@@ -1835,7 +1833,7 @@ class _ScaledSum(ViolationAggregator):
         (
             ReplaceComponent(
                 "comparator",
-                SingleObjectiveComparator(-1.0, constraint_rule=Penalty(5.0)),
+                SingleObjectiveComparator(constraint_rule=Penalty(5.0)),
             ),
             "pymoo_constraint_rule_locked",
             "cannot change the constraint rule",
@@ -1904,7 +1902,6 @@ def test_pymoo_allows_unchanged_rule_and_unrelated_island_changes() -> None:
             ReplaceComponent(
                 comparator_position,
                 SingleObjectiveComparator(
-                    direction=problem.direction,
                     eps_obj=1e-9,
                     constraint_rule=FeasibilityFirst(),
                 ),
@@ -1973,9 +1970,7 @@ def test_pymoo_refuses_a_constraint_rule_subclass() -> None:
         strategy=DirectStrategy(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
-        comparator=SingleObjectiveComparator(
-            direction=problem.direction, constraint_rule=Derived()
-        ),
+        comparator=SingleObjectiveComparator(constraint_rule=Derived()),
     )
     _, diagnostics = preparation_diagnostics(root, problem)
     assert [

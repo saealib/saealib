@@ -214,10 +214,9 @@ def test_result_from_observation_matches_expected_values(case) -> None:
     criteria = [
         None,
         ParetoComparator(
-            direction=problem.direction.copy(),
             constraint_rule=FeasibilityFirst(eps_cv=0.5),
         ),
-        WeightedSumComparator(direction=problem.direction.copy()),
+        WeightedSumComparator(),
     ]
     for criterion in criteria:
         best_x, best_f = result.best(criterion)

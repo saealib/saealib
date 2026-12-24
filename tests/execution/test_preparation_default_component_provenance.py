@@ -122,7 +122,7 @@ def test_default_comparator_records_component_binding_selected(
         strategy=OptimizationStrategy(),
         initializer=None,
         termination=None,
-        comparator=default_comparator(n_obj, problem.direction),
+        comparator=default_comparator(n_obj),
     )
     _ensure_comparator(explicit, problem)
     assert not hasattr(explicit, "_default_component_provenance")

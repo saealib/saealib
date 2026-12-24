@@ -231,7 +231,7 @@ def test_add_and_drop_invalidate_the_comparator_sort_cache() -> None:
     population = _population()
     comparator = NSGA2Comparator()
     comparator.sort_population(population)
-    cached = ("comparator_sort", comparator._cache_identity())
+    cached = comparator._ranking_key()
     assert population.get_cache(cached) is not None
 
     population.add_columns([PopulationAttribute("a", np.float64, ())])

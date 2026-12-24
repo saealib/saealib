@@ -84,12 +84,12 @@ def _branching_strategy_runtime(
 def test_a_branch_copy_uses_a_template_comparator_replaced_at_run_time() -> None:
     outer = branch_sphere_problem(2)
     runtime, caller = _branching_runtime(
-        branch_template(1, 1), outer, branch_sphere_problem(2)
+        branch_template(1, 1), outer, branch_sphere_problem(2, direction=1.0)
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         template = caller.inner
-        replacement = SingleObjectiveComparator(direction=1.0)
+        replacement = SingleObjectiveComparator()
         runtime.request(
             ReplaceComponent(runtime.tree.position_of(template.comparator), replacement)
         )
@@ -134,10 +134,10 @@ def test_branch_explicit_comparator_copy_keeps_written_values() -> None:
         strategy=ScriptedStrategy(n=1),
         initializer=RandomInitializer(1, 1),
         termination=max_gen(3),
-        comparator=SingleObjectiveComparator(direction=1.0),
+        comparator=SingleObjectiveComparator(),
     )
     runtime, caller = _branching_runtime(
-        template, outer, branch_sphere_problem(2, direction=-1.0)
+        template, outer, branch_sphere_problem(2, direction=1.0)
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -242,7 +242,7 @@ def test_returning_an_original_default_comparator_keeps_it_explicit() -> None:
         original = template.comparator
         assert original.direction.tolist() == [-1.0]
         position = runtime.tree.position_of(original)
-        explicit = SingleObjectiveComparator(direction=-1.0)
+        explicit = SingleObjectiveComparator()
         runtime.request(ReplaceComponent(position, explicit))
         assert runtime.step() is StepStatus.ADVANCED
         explicit = run_copy(runtime, explicit)
@@ -251,7 +251,7 @@ def test_returning_an_original_default_comparator_keeps_it_explicit() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert template.comparator is original
         child = caller.branched[0]
-        assert child.comparator.direction.tolist() == [-1.0]
+        assert child.comparator.direction.tolist() == [1.0]
         assert child.comparator is not original
     finally:
         runtime.close()
@@ -270,7 +270,7 @@ def test_a_moved_default_comparator_keeps_its_framework_default_mark() -> None:
             initializer=RandomInitializer(1, 1),
             termination=max_gen(1),
         )
-        replacement.comparator = SingleObjectiveComparator(direction=-1.0)
+        replacement.comparator = SingleObjectiveComparator()
         template_position = runtime.tree.position_of(template)
         comparator_position = runtime.tree.position_of(original)
         runtime.request(ReplaceComponent(template_position, replacement))

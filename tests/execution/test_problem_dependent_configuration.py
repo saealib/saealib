@@ -46,7 +46,6 @@ from saealib.acquisition import (
     MeanPrediction,
     ProbabilityOfFeasibility,
     ProductOfFeasibility,
-    WinRateAcquisition,
 )
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 from saealib.component._bindings import _observe
@@ -236,100 +235,7 @@ def test_user_acquisition_reads_bound_problem_direction_when_unset() -> None:
             np.testing.assert_array_equal(direction, problem.direction)
 
 
-class _DefaultDirectionAcquisition(MeanPrediction):
-    direction = np.asarray([3.0])
-
-    def __init__(self) -> None:
-        self.weights = None
-        self.reference = None
-
-
-def test_acquisition_subclass_class_direction_default_is_kept() -> None:
-    problem = optional_constraint_sphere_problem()
-    acquisition = _DefaultDirectionAcquisition()
-    assert acquisition.direction.tolist() == [3.0]
-    strategy = individual_strategy(problem, acquisition=acquisition)
-    with strategy_runtime_context(
-        problem, strategy, termination=max_gen(1), seed=31
-    ) as runtime:
-        assert drive_limited(runtime)[-1] is StepStatus.FINISHED
-        assert acquisition.direction.tolist() == [3.0]
-
-
-class _DirectionWriteThenFail(MeanPrediction):
-    def __init__(self, attempts: list[int]) -> None:
-        super().__init__()
-        self.attempts = attempts
-
-    def evaluate(
-        self,
-        candidates_x: Any,
-        prediction: Any,
-        archive: Any,
-        rng: Any = None,
-        *,
-        prepared: Any = None,
-        progress: Any,
-    ) -> Any:
-        self.direction = np.asarray([9.0])
-        self.attempts.append(1)
-        if len(self.attempts) == 1:
-            raise RuntimeError("direction write failed")
-        return super().evaluate(
-            candidates_x, prediction, archive, rng, prepared=prepared, progress=progress
-        )
-
-
-class _AbsentDirectionWriteThenFail(AcquisitionFunction):
-    direction_sensitive = False
-
-    def __init__(self, attempts: list[int]) -> None:
-        self.attempts = attempts
-
-    def prepare(self, archive: Any, rng: Any = None, *, progress: Any) -> Any:
-        return None
-
-    def evaluate(
-        self,
-        candidates_x: Any,
-        prediction: Any,
-        archive: Any,
-        rng: Any = None,
-        *,
-        prepared: Any = None,
-        progress: Any,
-    ) -> Any:
-        self.direction = np.asarray([7.0])
-        self.attempts.append(1)
-        raise RuntimeError("direction write failed")
-
-
-def test_direction_write_rollback_restores_stored_value_and_absence() -> None:
-    problem = optional_constraint_sphere_problem()
-    attempts: list[int] = []
-    acquisition = _DirectionWriteThenFail(attempts)
-    strategy = individual_strategy(problem, acquisition=acquisition)
-    with strategy_runtime_context(
-        problem, strategy, termination=max_gen(1), seed=13
-    ) as runtime:
-        with pytest.raises(RuntimeError, match="direction write failed"):
-            drive_limited(runtime)
-        assert vars(acquisition)["direction"] is None
-
-    absent_attempts: list[int] = []
-    absent = _AbsentDirectionWriteThenFail(absent_attempts)
-    strategy = individual_strategy(
-        problem, manager=rbf_surrogate_manager(), acquisition=absent
-    )
-    with strategy_runtime_context(
-        problem, strategy, termination=max_gen(1), seed=13
-    ) as runtime:
-        with pytest.raises(RuntimeError, match="direction write failed"):
-            drive_limited(runtime)
-        assert vars(absent).get("direction") is None
-
-
-def test_configuration_drops_bounds_and_problem_and_keeps_direction() -> None:
+def test_configuration_holds_no_bounds_problem_or_direction() -> None:
     source = _box_problem(2, -5.0, 5.0)
     for algorithm in (
         baseline_ga(source),
@@ -356,7 +262,7 @@ def test_configuration_drops_bounds_and_problem_and_keeps_direction() -> None:
     acquisition_parameters = dict(
         configuration[Position.parse("strategy.acquisition")].parameters
     )
-    assert acquisition_parameters["direction"] is None
+    assert "direction" not in acquisition_parameters
     with strategy_runtime_context(
         source, strategy, termination=max_gen(1), seed=5
     ) as runtime:
@@ -364,7 +270,7 @@ def test_configuration_drops_bounds_and_problem_and_keeps_direction() -> None:
         assert acquisition.direction.tolist() == [-1.0]
         bound = capture_configuration(runtime.tree)
         stored = dict(bound[runtime.tree.position_of(acquisition)].parameters)
-        assert stored["direction"] is None
+        assert "direction" not in stored
 
 
 def test_each_optimization_is_checked_against_the_problem_it_solves() -> None:
@@ -479,30 +385,9 @@ def test_default_encoder_for_permutation_warns_when_entering_running_run() -> No
         )
         with pytest.warns(RuntimeWarning, match="feature_encoder_default_selected"):
             assert runtime.step() is StepStatus.ADVANCED
-        replacement = run_copy(runtime, replacement, changed=("direction",))
+        replacement = run_copy(runtime, replacement, changed=())
         assert root_strategy(runtime, IndividualBasedStrategy) is replacement
         assert runtime.configuration_version == version + 1
-
-
-@pytest.mark.parametrize(
-    "acquisition",
-    [WinRateAcquisition(), ProbabilityOfFeasibility()],
-    ids=lambda acquisition: type(acquisition).__name__,
-)
-def test_direction_insensitive_acquisition_has_no_direction_length_warning(
-    acquisition: AcquisitionFunction,
-) -> None:
-    problem = optional_constraint_sphere_problem()
-    strategy = individual_strategy(problem, acquisition=acquisition)
-    root = Optimizer(
-        strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(2)
-    )
-    _, diagnostics = preparation_diagnostics(root, problem)
-    assert not any(
-        item.code == "cannot_verify_direction_length"
-        and item.path == Position.parse("strategy.acquisition")
-        for item in diagnostics
-    )
 
 
 @pytest.mark.parametrize(

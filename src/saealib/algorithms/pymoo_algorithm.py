@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol, cast
 
 import numpy as np
@@ -17,6 +18,7 @@ from saealib.algorithms.base import (
     _driver_bounds,
 )
 from saealib.component._bindings import _binding_of
+from saealib.component._direction import _passing
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError
 from saealib.population import Archive, Population, PopulationAttribute
@@ -274,14 +276,16 @@ def _rule_values_and_tier(
     comparator: Any,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return the comparator rule's tier and values for ``collection``."""
+    standalone = comparator is None
     if comparator is None:
         from saealib.comparators import default_comparator
 
-        comparator = default_comparator(problem.n_obj, problem.direction)
+        comparator = default_comparator(problem.n_obj)
     rule = getattr(comparator, "constraint_rule", None)
     if not _pymoo_rule_supported(rule):
         raise _pymoo_rule_error(rule)
-    tier, values = comparator._rule_result(collection)
+    with _passing(comparator, problem.direction) if standalone else nullcontext():
+        tier, values = comparator._rule_result(collection)
     values = np.asarray(values, dtype=float)
     if values.shape[1] != problem.n_obj:
         raise ConfigurationError(

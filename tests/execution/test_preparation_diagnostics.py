@@ -107,7 +107,7 @@ def test_entry_orders_diagnostics_canonically_and_removes_exact_duplicates(
     )
     warning_by_code = Diagnostic(
         severity=Severity.WARNING,
-        code="cannot_verify_direction_length",
+        code="feature_encoder_default_selected",
         message="zz warning code",
         path=strategy_position,
     )
@@ -216,7 +216,7 @@ def test_entry_orders_diagnostics_canonically_and_removes_exact_duplicates(
         ),
         (
             "zz warning code",
-            "cannot_verify_direction_length",
+            "feature_encoder_default_selected",
             Severity.WARNING,
             strategy_position,
             (),

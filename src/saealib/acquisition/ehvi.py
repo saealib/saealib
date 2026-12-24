@@ -12,6 +12,7 @@ from saealib.acquisition.base import (
     _require_comparable,
     direction_to_minimize_sign,
 )
+from saealib.component._direction import _refuse_direction
 from saealib.indicators import (
     _non_dominated,
     hypervolume,
@@ -53,21 +54,17 @@ class EHVIAcquisition(PointwiseAcquisition):
         Generator for MC sampling in a direct ``score`` call that passes no
         ``rng``, inside a run as well. ``evaluate`` never uses it: without an
         ``rng`` argument it uses the generator the run bound to the component.
-    direction : np.ndarray or None
-        Per-objective optimization direction (+1 = maximize, -1 = minimize).
-        shape: (n_obj,). ``None`` (default) uses the direction of the
-        problem being solved.
     """
 
     requires_uncertainty: bool = True
     _compares_with_objectives: bool = True
 
+    @_refuse_direction(3)
     def __init__(
         self,
         n_samples: int = 256,
         reference_point: npt.ArrayLike | None = None,
         rng: np.random.Generator | None = None,
-        direction: np.ndarray | None = None,
     ) -> None:
         self.n_samples = n_samples
         self.reference_point = (
@@ -80,7 +77,6 @@ class EHVIAcquisition(PointwiseAcquisition):
 
             rng = _standalone_generator()
         self._rng = rng
-        self.direction = direction
 
     def compute_reference(
         self,

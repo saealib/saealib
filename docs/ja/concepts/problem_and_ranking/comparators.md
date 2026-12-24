@@ -34,8 +34,8 @@ print(state.comparator is not None)
 
 comparatorはProblemの一部ではなく、Optimizerの結びつけ枠です。
 comparatorを設定しない場合、`Optimizer`は目的数から既定（`n_obj == 1`なら`SingleObjectiveComparator`、`n_obj > 1`なら`NSGA2Comparator`）を選び、その出どころをframework defaultとして記録します。明示的に設定したcomparatorは常に優先されます。
-comparator自身の`direction`が未設定であれば、枠に入る時点でProblemの`direction`を受け取ります。
-direction、目的ごとの重み、参照点がProblemの目的数と一致しないcomparatorは、`Optimizer.validate()`や`Optimizer.diagnose()`によって診断コード `direction_length_mismatch`、`objective_count_mismatch`、`reference_points_dimension_mismatch` として報告されます。
+comparatorはProblemの`direction`に従って順位を付けます。詳しくは[最適化方向](#comparator-direction)を参照してください。
+目的ごとの重みや参照点がProblemの目的数と一致しないcomparatorは、`Optimizer.validate()`や`Optimizer.diagnose()`によって診断コード `objective_count_mismatch`、`reference_points_dimension_mismatch` として報告されます。
 実行中、各コンポーネントは有効なcomparatorを`state.comparator`から読みます。comparatorはfeasibilityの段を決める`constraint_rule`子コンポーネントを持ち、探索は同じcomparatorと規則で解を順序付けます。
 
 `Problem(comparator=...)`、`Problem(eps_obj=...)`、`Problem(eps_cv=...)`引数は削除されました。渡すと`Optimizer(problem, comparator=...)`を案内する`ValidationError`になります。comparatorとその規則はOptimizerまたは`minimize`/`maximize`で設定します。
@@ -46,26 +46,53 @@ direction、目的ごとの重み、参照点がProblemの目的数と一致し�
 
 `Comparator`の基底クラスが`sort_population`と`compare_population`を実装します。集団ごとに`constraint_rule`子コンポーネントを1回適用し、段、比較値、各段の行・group・順序を持つ1つのランキングオブジェクトをキャッシュしてから、段ごとに`order`で並べ、同じ段の行を`compare`で比較します。並べ替えと2点比較は同じキャッシュ済みランキングを読むため、`order`が乱数を引く場合も一致します。
 
-- **`__init__(weights, eps_obj, direction=None, constraint_rule=None)`**: `weights`/`eps_obj`/`direction`と規則を保持します。`constraint_rule`を省くと`FeasibilityFirst()`を作ります
-- **`sort_population(population) -> np.ndarray`**: 個体群全体を最良から最悪へ並べます
-- **`compare_population(population, idx_a, idx_b) -> int`**: 個体群内の2行を比較します（`-1`: aがより良い、`1`: bがより良い、`0`: 同等）
+- **`__init__(weights, eps_obj, *, constraint_rule=None)`**: `weights`/`eps_obj`と規則を保持します。`constraint_rule`を省くと`FeasibilityFirst()`を作ります
+- **`sort_population(population, *, direction=None) -> np.ndarray`**: 個体群全体を最良から最悪へ並べます
+- **`compare_population(population, idx_a, idx_b, *, direction=None) -> int`**: 個体群内の2行を比較します（`-1`: aがより良い、`1`: bがより良い、`0`: 同等）
 - **`order(group) -> np.ndarray`**: 1つの段の`group`を最良から最悪へ並べます。`group.f`に規則が返した比較値が入ります
 - **`compare(group, idx_a, idx_b) -> int`**: 同じ段の2行を比較します。既定は`order`での位置です
 
 1行だけの段では`order`を呼びません。`order`だけを実装した自作comparatorはどの規則でも動きます。自作規則は`apply(population)`で`(tier, values)`を返すだけで、先頭`n_obj`列より右の列は小さいほど良い値です。基底のキャッシュ鍵はcomparator自身の属性と制約規則を含むため、`self.k`のような属性を変えると`_criterion_key`を上書きせずに新しい順位になります。目的列より右の追加の比較列は既定では拒否され、`order`や`compare`で使う自作comparatorはクラス属性`accepts_extra_values = True`を設定します。
 
 `__init__`が抽象メソッドである点は、他のコンポーネントと異なります。
-独自の`Comparator`を実装するサブクラスは、必ず`super().__init__(weights, eps_obj, direction=..., constraint_rule=...)`を呼び出さなければなりません。
+独自の`Comparator`を実装するサブクラスは、必ず`super().__init__(weights, eps_obj, constraint_rule=...)`を呼び出さなければなりません。重みを使わない場合は、`weights`に空の配列を渡します。
 
 また、選択をまたいで永続化すべきpopulation相対的なランキング状態のために、3つの具象メソッドを提供します。
 `get_required_attrs`と`prepare_population`は既定で空/no-opですが、`rank_population`はこの2つを組み合わせるものであり、それ自体はno-opではありません。
 
 - **`get_required_attrs(problem) -> list[PopulationAttribute]`**: Comparatorが`Population`/`Archive`に保持させる必要がある`PopulationAttribute`を宣言します。既定では空です
 - **`prepare_population(population) -> None`**: 指定された個体群についてそれらの属性を新たに再計算し、書き込みます。既定ではno-opです
-- **`rank_population(population) -> np.ndarray`**: `prepare_population`に続けて`sort_population`を実行します。新しくマージしたプールでの環境選択では、ランク付け前に永続化状態を新しい集合に対して再計算するため、`sort_population`を直接呼ばずにこれを呼び出します
+- **`rank_population(population, *, direction=None) -> np.ndarray`**: `prepare_population`に続けて`sort_population`を実行します。新しくマージしたプールでの環境選択では、ランク付け前に永続化状態を新しい集合に対して再計算するため、`sort_population`を直接呼ばずにこれを呼び出します
 
 現在ランク付け対象になっている個体群だけから完全なランキングを導出でき、population extractionをまたいで状態を持ち越す必要がない`Comparator`は、この3つのいずれも必要としません。
 `SPEA2Comparator`は、環境選択を生き延びる必要がある状態の組み込み例です。段のgroupで計算した適応度を元の集団へ書き戻し、その後の小さい個体群の比較で再利用します。
+
+(comparator-direction)=
+## 最適化方向
+
+実行の中でどの目的を最大化するかは、`Problem.direction`だけが決めます。comparatorのコンストラクタは`direction`を取らず、渡すと`ValidationError`になります。
+
+どのcomparatorでも`self.direction`を読めますが、代入はできません。値は、現在の呼び出しに渡された`direction`があればその値、なければ解いているProblemの方向です。実行が使ったcomparatorは、実行が終わった後もそのProblemの方向を保ちます。自分で作って直接呼び出すcomparatorにはProblemがないため、`self.direction`は`None`になり、全目的を最小化します。
+
+`sort_population`、`rank_population`、`compare_population`は`direction`を受け取ります。実行の外で呼び出すときや、別の方向で順位を付けるときに、目的ごとに`+1`または`-1`を渡します。効果はその呼び出しに限られます。`order`、`compare`、またはこの3つのメソッドを上書きするサブクラスが、`direction`を宣言する必要はありません。静的型検査に指摘される場合は、`direction=None`を宣言します。
+
+```python
+import numpy as np
+from saealib import Population, PopulationAttribute
+from saealib.comparators import SingleObjectiveComparator
+
+population = Population(
+    [PopulationAttribute("f", float, (1,)), PopulationAttribute("cv", float, ())], 3
+)
+population.extend({"f": np.array([[2.0], [1.0], [3.0]]), "cv": np.zeros(3)})
+comparator = SingleObjectiveComparator()
+print(comparator.sort_population(population))  # [1 0 2]
+print(comparator.sort_population(population, direction=[+1]))  # [2 0 1]
+```
+
+実行が保存した`spea2_fitness`列は、そのProblemの方向で計算した値です。別の方向を渡した呼び出しでは、`SPEA2Comparator`はこの列を読み書きせず、渡された行から適合度を計算します。
+
+別のcomparatorを内部に持つcomparatorは、`direction=self.direction`を渡します。渡された方向はほかのスレッドからは見えないため、処理を渡す前に`self.direction`を読みます。
 
 ## 組み込みComparator
 
@@ -81,13 +108,12 @@ direction、目的ごとの重み、参照点がProblemの目的数と一致し�
 | `NSGA3Comparator` | 参照点によるニッチの維持 {cite}`deb2014nsga3` |
 | `RNSGA2Comparator` | ユーザー指定の参照点による選好誘導 {cite}`deb2006rnsga2` |
 
-`SingleObjectiveComparator(direction=None, *, eps_obj=1e-6, constraint_rule=None)`は`direction`を省略でき、その場合は最小化として扱います。
-`WeightedSumComparator(direction, *, eps_obj=1e-6, constraint_rule=None)`は`direction`が必須で、省略すると`TypeError`になります。
-このクラスに限り、渡した`direction`がそのままスカラー化の重みとして使われます（`score = f @ direction`）。
-符号だけでなく大きさも重みとして機能するため、[Problem](problem.md)で述べた「`direction`は符号のみ、重みの大きさは別の概念」という一般的な役割分担とは異なる、このクラス固有の扱いです。
+`SingleObjectiveComparator(*, eps_obj=1e-6, constraint_rule=None)`は、ただ1つの目的の値で順位を付けます。
+`WeightedSumComparator(weights=None, *, eps_obj=1e-6, constraint_rule=None)`は、方向×重み×値を全目的について足した値で順位を付けます。大きいほど上位です。
+`weights`は各目的の重要度で、[獲得関数](../surrogate_modeling/acquisition_functions.md)の`weights`と同じ規則に従います。目的ごとに1つの、有限で負でない値を渡し、少なくとも1つは正の値にします。重みが`0`の目的は無視し、`weights`を省略すると全目的を等しく扱います。
 緩和の許容幅`eps_cv`は制約規則が持ちます。`FeasibilityFirst(eps_cv=0.0)`の既定は`0.0`なので、`cv == 0`が実行可能を表します。`EpsilonSchedule`は毎世代`comparator.constraint_rule.eps_cv`を書き込み、その規則は`eps_cv`を宣言している必要があります。`eps_cv`は比較器を作るときに規則へ渡します。規則が段と比較値を決めるため、規則の引数を変えると比較器のキャッシュの鍵も変わります。
 
-`ParetoComparator(direction=None, *, eps_obj=1e-6, sorter=non_dominated_sort, dominator=None, constraint_rule=None)`は、各段の中で支配関係のみにより個体群をランク付けします。
+`ParetoComparator(*, eps_obj=1e-6, sorter=non_dominated_sort, dominator=None, constraint_rule=None)`は、各段の中で支配関係のみにより個体群をランク付けします。
 `NSGA2Comparator`/`HypervolumeComparator`/`NSGA3Comparator`/`RNSGA2Comparator`/`EpsilonDominanceComparator`の共通基底であり、具象クラスとして単独でも使えます。
 `dominator`引数は[Dominator](dominance.md)、`sorter`引数は[NonDominatedSorter](nondominated_sorting.md)を注入する差し替え点で、互いに独立した軸です。
 `NSGA2Comparator`は、`ParetoComparator`に混雑度距離による副次的な順位付けを加えます。
@@ -111,12 +137,12 @@ direction、目的ごとの重み、参照点がProblemの目的数と一致し�
 
 ### 参照点を使うComparator
 
-`NSGA3Comparator(reference_points, direction=None, *, ...)`は、`reference_points`（`shape (n_ref, n_obj)`、単体シンプレックス上の点）が必須引数です。
+`NSGA3Comparator(reference_points, *, ...)`は、`reference_points`（`shape (n_ref, n_obj)`、単体シンプレックス上の点）が必須引数です。
 通常は`saealib.uniform_weight_vectors(n_obj, n_divisions)`で一様に生成したものを渡します。
 ニッチの同点選択に使う乱数ストリームは`seed=`で制御でき、省略時は実行がストリームを供給します。
-`NSGA3Comparator`とは異なり、`RNSGA2Comparator(reference_points, epsilon=0.001, direction=None, *, ...)`は参照点が単体シンプレックス上にある必要はなく、ユーザーが望む目的関数値（aspiration point）をそのまま指定できます。
+`NSGA3Comparator`とは異なり、`RNSGA2Comparator(reference_points, epsilon=0.001, *, ...)`は参照点が単体シンプレックス上にある必要はなく、ユーザーが望む目的関数値（aspiration point）をそのまま指定できます。
 `epsilon`は、同じ参照点に近い解同士を間引くε-clearingの半径です。
-`EpsilonDominanceComparator(eps, mode="additive", direction=None, *, ...)`は、`ParetoComparator`の`dominator`を[EpsilonDominator](dominance.md)に差し替えるだけの薄いラッパーです。
+`EpsilonDominanceComparator(eps, mode="additive", *, ...)`は、`ParetoComparator`の`dominator`を[EpsilonDominator](dominance.md)に差し替えるだけの薄いラッパーです。
 [DecompositionComparator](decomposition.md)は、MOEA/D風のスカラー化によるランク付けを行うComparatorです。
 詳細はそちらのページで扱います。
 
@@ -141,19 +167,12 @@ from saealib.comparators import Comparator
 class FirstObjectiveComparator(Comparator):
     """Order rows by the first objective in the problem's direction."""
 
-    def __init__(self, direction=None, *, eps_obj=1e-6, constraint_rule=None):
-        super().__init__(
-            np.empty(0),
-            eps_obj,
-            direction=direction,
-            constraint_rule=constraint_rule,
-        )
+    def __init__(self, *, eps_obj=1e-6, constraint_rule=None):
+        super().__init__(np.empty(0), eps_obj, constraint_rule=constraint_rule)
 
     def order(self, group):
         values = np.asarray(group.get_array("f"), dtype=float)
-        direction = -1.0 if self.direction is None else float(
-            np.asarray(self.direction, dtype=float).ravel()[0]
-        )
+        direction = -1.0 if self.direction is None else self.direction[0]
         return np.argsort(-(values[:, 0] * direction), kind="stable")
 
 
@@ -169,7 +188,7 @@ problem = Problem(
 optimizer = Optimizer(
     problem,
     strategy=DirectStrategy(),
-    comparator=FirstObjectiveComparator(direction=problem.direction),
+    comparator=FirstObjectiveComparator(),
     initializer=LHSInitializer(12, 8),
     termination=max_fe(20),
 )

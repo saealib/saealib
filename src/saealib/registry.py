@@ -55,6 +55,7 @@ from typing import Any, Protocol, TypeVar, cast
 
 import numpy as np
 
+from saealib.component._direction import _Directed
 from saealib.component.base import _RESERVED_DESCRIPTORS, Component
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
@@ -311,6 +312,8 @@ def _constructor_value(obj: Any, name: str) -> Any:
         and inspect.getattr_static(obj, name, _MISSING) is _RESERVED_DESCRIPTORS[name]
     ):
         return _RESERVED
+    if name == "direction" and isinstance(obj, _Directed):
+        return _MISSING
     try:
         return getattr(obj, name)
     except AttributeError:

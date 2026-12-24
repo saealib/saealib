@@ -5569,10 +5569,10 @@ class RefusingRank(SingleObjectiveComparator):
     """Record each ranking's rows, refuse the first, keep the arrival order."""
 
     def __init__(self, attempts: list[dict[str, Any]]) -> None:
-        super().__init__(direction=-1.0)
+        super().__init__()
         self.attempts = attempts
 
-    def sort_population(self, population: Population) -> np.ndarray:
+    def sort_population(self, population: Population) -> np.ndarray:  # ty: ignore[incompatible-method-override]
         size = len(population)
         self.attempts.append(
             {

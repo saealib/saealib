@@ -290,7 +290,7 @@ def test_ancestor_observation_tree_is_updated_before_commit_event() -> None:
         runtime.step()
         position = Position.parse("islands[0].comparator")
         old_comparator = runtime.optimizer.observation.tree[position]
-        replacement = SingleObjectiveComparator(direction=-1.0)
+        replacement = SingleObjectiveComparator()
         seen: list[bool] = []
 
         def check(event: Any) -> None:

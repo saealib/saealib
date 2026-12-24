@@ -51,6 +51,7 @@ class WinRateAcquisition(AcquisitionFunction):
         *,
         prepared: Any = _UNSET,
         progress: Progress,
+        direction: np.ndarray | None = None,
     ) -> AcquisitionResult:
         """
         Read the ``"win_rate"`` channel's value as the score.

@@ -148,9 +148,7 @@ def test_front_uses_the_criterion_sorter_like_best():
 
     state = _state([[0, 0], [1, 1], [2, 2]], [0, 0, 0], [-1, -1])
     result = _result_from_observation(state)
-    criterion = ParetoComparator(
-        direction=np.array([-1.0, -1.0]), sorter=inverted_sorter
-    )
+    criterion = ParetoComparator(sorter=inverted_sorter)
 
     _, best_f = result.best(criterion)
     _, front_f = result.front(criterion)
@@ -200,13 +198,12 @@ def test_front_accepts_a_custom_criterion():
 
     _, relaxed = result.front(
         ParetoComparator(
-            direction=np.array([-1.0, -1.0]),
             constraint_rule=FeasibilityFirst(eps_cv=0.5),
         )
     )
     np.testing.assert_array_equal(relaxed, [[1, 9], [9, 1], [2, 2]])
 
-    _, scalar = result.best(WeightedSumComparator(direction=np.array([-1.0, -1.0])))
+    _, scalar = result.best(WeightedSumComparator())
     np.testing.assert_array_equal(scalar, [1, 9])
 
 
@@ -226,25 +223,18 @@ def test_explicit_criterion_narrows_to_the_minimum_rule_tier():
     result = _result_from_observation(state)
     # Default criterion still prefers the feasible row by constraints.
     np.testing.assert_array_equal(result.best()[1], [2.0])
-    relaxed = SingleObjectiveComparator(
-        direction=-1.0, constraint_rule=IgnoreViolation()
-    )
+    relaxed = SingleObjectiveComparator(constraint_rule=IgnoreViolation())
     np.testing.assert_array_equal(result.best(relaxed)[1], [1.0])
     # FeasibilityFirst with a wide tolerance puts both rows in tier zero.
-    tolerant = SingleObjectiveComparator(
-        direction=-1.0, constraint_rule=FeasibilityFirst(eps_cv=20.0)
-    )
+    tolerant = SingleObjectiveComparator(constraint_rule=FeasibilityFirst(eps_cv=20.0))
     np.testing.assert_array_equal(result.best(tolerant)[1], [1.0])
-    strict = SingleObjectiveComparator(
-        direction=-1.0, constraint_rule=FeasibilityFirst(eps_cv=0.0)
-    )
+    strict = SingleObjectiveComparator(constraint_rule=FeasibilityFirst(eps_cv=0.0))
     np.testing.assert_array_equal(result.best(strict)[1], [2.0])
 
     multi = _result_from_observation(
         _state([[0.0, 0.0], [5.0, 5.0]], [1.0, 0.0], [-1.0, -1.0])
     )
     strict_front = ParetoComparator(
-        direction=np.array([-1.0, -1.0]),
         constraint_rule=FeasibilityFirst(eps_cv=0.0),
     )
     _, front_f = multi.front(strict_front)
@@ -280,8 +270,8 @@ def test_explicit_single_objective_criterion_ranks_all_minimum_cv_rows():
     np.testing.assert_array_equal(result.best()[1], [100])
 
     for criterion in (
-        SingleObjectiveComparator(direction=-1.0),
-        WeightedSumComparator(direction=np.array([-1.0])),
+        SingleObjectiveComparator(),
+        WeightedSumComparator(),
     ):
         order = criterion.sort_population(state.archive)
         assert order.tolist() == [1, 0]
@@ -450,7 +440,7 @@ def test_best_honours_an_overridden_sort_population() -> None:
     )
 
     class Reversed(SingleObjectiveComparator):
-        def sort_population(self, population):
+        def sort_population(self, population):  # ty: ignore[incompatible-method-override]
             return super().sort_population(population)[::-1]
 
     problem = Problem(
@@ -470,6 +460,4 @@ def test_best_honours_an_overridden_sort_population() -> None:
         runtime.run()
         result = runtime.result()
         archive_f = result.archive.get_array("f")
-        assert result.best(Reversed(-1.0))[1][0] == pytest.approx(
-            float(archive_f.max())
-        )
+        assert result.best(Reversed())[1][0] == pytest.approx(float(archive_f.max()))

@@ -114,7 +114,7 @@ def test_rbf_singular_solve_nan_flows_through_sanitized_evaluation_planning():
     prediction = surrogate.predict(state.offspring.x)
     assert np.all(np.isnan(prediction.value))
 
-    scores = MeanPrediction(direction=np.array([-1.0])).score(prediction)
+    scores = MeanPrediction().score(prediction)
     assert np.all(np.isnan(scores))
 
     plan = RatioEvaluation(0.5, sanitize_nonfinite=True).plan(

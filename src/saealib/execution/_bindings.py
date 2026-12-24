@@ -32,7 +32,7 @@ class _Candidate:
     reason: str
 
 
-def _default_acquisition_spec(manager_type: str | type | None, direction) -> dict:
+def _default_acquisition_spec(manager_type: str | type | None) -> dict:
     """Return the default acquisition specification for a surrogate manager."""
     from saealib.registry import get
 
@@ -49,11 +49,11 @@ def _default_acquisition_spec(manager_type: str | type | None, direction) -> dic
         manager_cls, PairwiseSurrogateManager
     ):
         return {"type": "WinRateAcquisition", "params": {}}
-    return {"type": "MeanPrediction", "params": {"direction": direction}}
+    return {"type": "MeanPrediction", "params": {}}
 
 
 def _build_components_from_spec_static(
-    spec: dict, dim: int, direction, *, surrogate: object | None = None
+    spec: dict, dim: int, *, surrogate: object | None = None
 ) -> tuple[Any, Any]:
     """Build a surrogate manager and its paired acquisition from a spec."""
     from saealib.registry import _inject_params, build
@@ -73,11 +73,9 @@ def _build_components_from_spec_static(
         params["surrogate"] = surrogate
     acquisition_spec = params.pop("acquisition", None)
     if acquisition_spec is None:
-        acquisition_spec = _default_acquisition_spec(
-            manager_spec.get("type"), direction
-        )
-    manager_spec = _inject_params(manager_spec, dim=dim, direction=direction)
-    acquisition_spec = _inject_params(acquisition_spec, dim=dim, direction=direction)
+        acquisition_spec = _default_acquisition_spec(manager_spec.get("type"))
+    manager_spec = _inject_params(manager_spec, dim=dim)
+    acquisition_spec = _inject_params(acquisition_spec, dim=dim)
     return build(manager_spec), build(acquisition_spec)
 
 
@@ -85,10 +83,7 @@ def _default_comparator(problem: object) -> object:
     """Build the comparator chosen by the problem's objective count."""
     from saealib.comparators import default_comparator
 
-    return default_comparator(
-        int(getattr(problem, "n_obj")),
-        getattr(problem, "direction", None),
-    )
+    return default_comparator(int(getattr(problem, "n_obj")))
 
 
 def _clone_default(value: object) -> object:
@@ -210,11 +205,9 @@ def _spec_builder(
         from saealib.registry import _inject_params, build
 
         if slot == "surrogate_manager":
-            return _build_components_from_spec_static(
-                spec, problem.dim, problem.direction
-            )
+            return _build_components_from_spec_static(spec, problem.dim)
         if slot in {"algorithm", "strategy", "termination"}:
-            spec = _inject_params(spec, dim=problem.dim, direction=problem.direction)
+            spec = _inject_params(spec, dim=problem.dim)
         return build(spec), None
 
     return build_spec
@@ -270,7 +263,7 @@ def _resolve_composition(
         from saealib.registry import build
 
         candidates["acquisition"] = _Candidate(
-            build(_default_acquisition_spec(type(manager), problem.direction)),
+            build(_default_acquisition_spec(type(manager))),
             "strategy default",
             "Selected from the configured surrogate manager's prediction mode.",
         )
@@ -320,7 +313,7 @@ def _origin_record(
 
 
 def _ensure_comparator(component: Any, problem: Any) -> None:
-    """Ensure an optimizer component carries a problem-ready Comparator."""
+    """Ensure an optimizer component carries its own Comparator."""
     from saealib.comparators.comparators import (
         _is_framework_default_comparator,
         _mark_framework_default_comparator,
@@ -335,15 +328,11 @@ def _ensure_comparator(component: Any, problem: Any) -> None:
     if not hasattr(component, "comparator"):
         return
 
-    def _with_direction(comparator: Any) -> Any:
+    def _own_copy(comparator: Any) -> Any:
         copied = copy(comparator)
         rule = getattr(comparator, "constraint_rule", None)
         if rule is not None:
             copied.constraint_rule = deepcopy(rule)
-        if getattr(copied, "direction", None) is None:
-            direction = getattr(problem, "direction", None)
-            if direction is not None:
-                object.__setattr__(copied, "direction", direction)
         return copied
 
     published = getattr(component, "comparator", None)
@@ -351,7 +340,7 @@ def _ensure_comparator(component: Any, problem: Any) -> None:
         return
     if published is None or _is_framework_default_comparator(published):
         selected = _default_comparator(problem)
-        placed = _with_direction(selected)
+        placed = _own_copy(selected)
         written = _written_comparator_parameters(published)
         if written:
             placed.set_params(**written)
@@ -363,7 +352,7 @@ def _ensure_comparator(component: Any, problem: Any) -> None:
         component.comparator = placed
         _set_comparator_default_provenance(component, problem, selected)
     elif _binding_of(published) is None:
-        component.comparator = _with_direction(published)
+        component.comparator = _own_copy(published)
     if getattr(component, "comparator", None) is not None:
         _declare_required_comparator(component)
 
@@ -400,7 +389,6 @@ def _wrap_surrogate_argument(surrogate: object, problem: object) -> Any:
     manager, _ = _build_components_from_spec_static(
         preset["surrogate_manager"],
         int(getattr(problem, "dim")),
-        getattr(problem, "direction"),
         surrogate=surrogate,
     )
     return manager

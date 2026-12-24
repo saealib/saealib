@@ -12,6 +12,7 @@ from saealib.acquisition.base import (
     _require_comparable,
     direction_to_minimize_sign,
 )
+from saealib.component._direction import _refuse_direction
 from saealib.population.population import _in_bounds_objectives
 from saealib.surrogate.prediction import SurrogatePrediction
 
@@ -42,13 +43,6 @@ class ExpectedImprovement(PointwiseAcquisition):
     obj_idx : int
         Index of the objective to optimize. Used for multi-objective
         problems where EI is applied to a single objective. Default: 0.
-    direction : np.ndarray or None
-        Per-objective optimization direction (+1 = maximize, -1 = minimize).
-        shape: (n_obj,). ``archive.f``, a user-supplied ``reference``, and
-        the predicted mean are converted to minimize-space via
-        ``direction_to_minimize_sign`` before the (minimize-only) EI formula
-        above runs. ``None`` (default) uses the direction of the problem
-        being solved.
 
     References
     ----------
@@ -60,17 +54,16 @@ class ExpectedImprovement(PointwiseAcquisition):
     requires_uncertainty: bool = True
     _compares_with_objectives: bool = True
 
+    @_refuse_direction(3)
     def __init__(
         self,
         xi: float = 0.01,
         obj_idx: int = 0,
         reference: Any = None,
-        direction: np.ndarray | None = None,
     ):
         self.xi = xi
         self.obj_idx = obj_idx
         self.reference = reference
-        self.direction = direction
 
     def compute_reference(
         self, archive: Archive, rng: np.random.Generator | None = None

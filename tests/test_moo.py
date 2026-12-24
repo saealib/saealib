@@ -1999,9 +1999,9 @@ class TestSPEA2Comparator:
 
         attrs = comp.get_required_attrs(problem)
 
-        assert len(attrs) == 1
+        assert [attr.name for attr in attrs] == ["spea2_fitness", "spea2_direction"]
+        assert attrs[1].shape == (2,)
         attr = attrs[0]
-        assert attr.name == "spea2_fitness"
         assert np.dtype(attr.dtype) == np.dtype(np.float64)
         assert attr.shape == ()
         assert np.isnan(attr.default)

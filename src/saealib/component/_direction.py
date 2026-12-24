@@ -11,8 +11,9 @@ import inspect
 from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass
 from functools import wraps
-from typing import TYPE_CHECKING, Any, Final, NamedTuple, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Final, TypeVar, cast
 
 import numpy as np
 
@@ -33,17 +34,18 @@ _DIRECTED_METHODS: Final[Mapping[str, frozenset[str]]] = {
 }
 
 
-class _Passed(NamedTuple):
-    """The direction one running call of ``component`` was given.
+@dataclass(eq=False, slots=True)
+class _Passed:
+    """The direction one call of ``component`` was given.
 
-    ``own`` marks the direction of the problem whose run filled the ranked
-    collection, so columns that run stored may be read.
+    ``running`` ends with the call, because a context copied during the call
+    keeps the frame.
     """
 
     component: Any
     direction: np.ndarray
-    own: bool
     outer: _Passed | None
+    running: bool = True
 
 
 _PASSED: ContextVar[_Passed | None] = ContextVar(
@@ -51,22 +53,32 @@ _PASSED: ContextVar[_Passed | None] = ContextVar(
 )
 
 
-def _passed_to(component: Any) -> _Passed | None:
-    """Return the innermost direction passed to a running call of ``component``."""
+def _running_calls() -> Generator[_Passed]:
+    """Yield the running calls that were passed a direction, innermost first."""
     passed = _PASSED.get()
-    while passed is not None and passed.component is not component:
+    while passed is not None:
+        if passed.running:
+            yield passed
         passed = passed.outer
-    return passed
+
+
+def _passed_to(component: Any) -> np.ndarray | None:
+    """Return the innermost direction passed to a running call of ``component``."""
+    for call in _running_calls():
+        if call.component is component:
+            return call.direction
+    return None
 
 
 @contextmanager
-def _passing(component: Any, direction: Any, *, own: bool = False) -> Generator[None]:
+def _passing(component: Any, direction: Any) -> Generator[None]:
     """Make ``component`` follow ``direction`` inside the block."""
-    value = np.asarray(direction, dtype=float)
-    token = _PASSED.set(_Passed(component, value, own, _PASSED.get()))
+    call = _Passed(component, np.asarray(direction, dtype=float), _PASSED.get())
+    token = _PASSED.set(call)
     try:
         yield
     finally:
+        call.running = False
         _PASSED.reset(token)
 
 
@@ -156,7 +168,7 @@ class _Directed:
 
     def _current_direction(self) -> Any:
         passed = _passed_to(self)
-        return _unpassed_direction(self) if passed is None else passed.direction
+        return _unpassed_direction(self) if passed is None else passed
 
     def _direction_columns(
         self, method: str, arguments: Mapping[str, Any]

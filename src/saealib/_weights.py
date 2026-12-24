@@ -10,11 +10,11 @@ from saealib.exceptions import ValidationError
 
 
 def _validate_weights(component: Any, weights: Any) -> np.ndarray | None:
-    """Return ``weights`` as an array, or refuse what is not an importance."""
+    """Return a copy of ``weights``, or refuse what is not an importance."""
     if weights is None:
         return None
     try:
-        values = np.asarray(weights, dtype=float)
+        values = np.array(weights, dtype=float)
     except (TypeError, ValueError):
         values = np.empty(0)
     if (

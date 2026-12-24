@@ -90,7 +90,7 @@ print(comparator.sort_population(population))  # [1 0 2]
 print(comparator.sort_population(population, direction=[+1]))  # [2 0 1]
 ```
 
-実行が保存した`spea2_fitness`列は、そのProblemの方向で計算した値です。別の方向を渡した呼び出しでは、`SPEA2Comparator`はこの列を読み書きせず、渡された行から適合度を計算します。
+`SPEA2Comparator`は、`spea2_fitness`を計算したときの方向を`spea2_direction`列に保存します。保存した適応度を使うのは、全行の方向が今の方向と一致する場合だけです。それ以外では、渡された行から適応度を計算します。`direction`を渡した呼び出しは、別の方向で保存された適応度を上書きしません。
 
 別のcomparatorを内部に持つcomparatorは、`direction=self.direction`を渡します。渡された方向はほかのスレッドからは見えないため、処理を渡す前に`self.direction`を読みます。
 
@@ -124,7 +124,7 @@ print(comparator.sort_population(population, direction=[+1]))  # [2 0 1]
 `SPEA2Comparator`と`HypervolumeComparator`は段のgroup全体から順序を計算するため、`order(group)`と`compare(group, idx_a, idx_b)`は渡されたgroupを使います。
 2つの孤立した目的値/CVタプルだけを比べる関数はAPIにありません。2点比較が必要な利用者は行を1つの集団に入れて`compare_population()`を呼びます。PSOは新しい粒子の行に続けて各粒子のpbestを並べ、`PairwiseComparisonSet`は元の行に規則を1回適用して同じ段の組を2行だけの集団で比較し、`ReferencePointComparisonSet`は`sort_population(ref_source)[0]`を参照行に選び、アーカイブの行とその参照行に規則を1回適用してラベル付けします。
 
-`SPEA2Comparator`は前述の`get_required_attrs`/`prepare_population`の組を使います。`get_required_attrs`が永続的な`spea2_fitness`属性を宣言し、`prepare_population`が各段の比較値から$S(i)$/$R(i)$/$D(i)$/$F(i)$を計算してそこに書き込み、ランキングを有効なまま保ちます。
+`SPEA2Comparator`は前述の`get_required_attrs`/`prepare_population`の組を使います。`get_required_attrs`が永続的な`spea2_fitness`属性と`spea2_direction`属性を宣言し、`prepare_population`が各段の比較値から$S(i)$/$R(i)$/$D(i)$/$F(i)$を計算し、計算時の方向と一緒に書き込み、ランキングを有効なまま保ちます。
 環境選択（`rank_population`を呼ぶ`TruncationSelection`）は、統合したプール全体に対して適応度を新しく再計算します。打ち切りを生き残った行はその適応度を保持するため、次世代の交配選択における`compare_population()`呼び出しは永続化された値を再利用します。
 `HypervolumeComparator`のHV計算は、フロントごとにO(N)回のleave-one-out評価を行います。
 目的数が多い問題では、この計算コストが大きくなります。

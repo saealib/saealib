@@ -293,7 +293,7 @@ def test_a_spea2_run_declares_its_fitness_at_the_comparator_position() -> None:
     try:
         position = Position.parse("comparator")
         assert runtime.optimization._declared_names[position] == frozenset(
-            {"spea2_fitness"}
+            {"spea2_fitness", "spea2_direction"}
         )
         assert runtime.step() is StepStatus.ADVANCED
         archive = runtime.optimization.published.archive

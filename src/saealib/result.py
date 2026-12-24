@@ -268,7 +268,7 @@ class Result:
     ) -> AbstractContextManager[None]:
         from saealib.component._direction import _passing
 
-        return _passing(criterion, self.problem.direction, own=True)
+        return _passing(criterion, self.problem.direction)
 
     def _archive_values(self) -> tuple[np.ndarray, np.ndarray]:
         archive = self.ctx.archive

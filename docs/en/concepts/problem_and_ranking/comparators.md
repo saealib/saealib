@@ -91,7 +91,7 @@ print(comparator.sort_population(population))  # [1 0 2]
 print(comparator.sort_population(population, direction=[+1]))  # [2 0 1]
 ```
 
-A `spea2_fitness` column that a run stored belongs to the direction of its problem. `SPEA2Comparator` neither reads nor writes it in a call that was passed another direction, and computes the fitness from the rows it is given.
+`SPEA2Comparator` stores the direction it computed `spea2_fitness` in next to it, in `spea2_direction`. It uses the stored fitness only when every row was computed in the direction that counts now, and otherwise computes the fitness from the rows it is given. A call that is passed `direction` does not overwrite fitness stored in another direction.
 
 A comparator that holds another comparator passes `direction=self.direction` on. Code that hands work to other threads reads `self.direction` first: a passed direction is not visible in another thread.
 
@@ -128,7 +128,7 @@ The ranking is stored as one object in `Population`'s cache (`get_cache`/`set_ca
 `SPEA2Comparator` and `HypervolumeComparator` compute their ordering from the entire tier group, so `order(group)` and `compare(group, idx_a, idx_b)` use the group passed to them.
 A value-only comparison of two isolated objective/cv tuples is not part of the API; callers that need pairwise decisions put the rows in one population and call `compare_population()`. PSO compares the new particle rows followed by the personal bests, `PairwiseComparisonSet` applies the rule once to the source rows and compares same-tier pairs as two-row groups, and `ReferencePointComparisonSet` chooses `sort_population(ref_source)[0]` and labels archive rows against it by applying the rule once to the archive rows and that reference row.
 
-`SPEA2Comparator` uses the `get_required_attrs`/`prepare_population` pair described above: `get_required_attrs` declares a persistent `spea2_fitness` attribute, and `prepare_population` computes $S(i)$/$R(i)$/$D(i)$/$F(i)$ from each tier's values, writes it there, and keeps the ranking valid.
+`SPEA2Comparator` uses the `get_required_attrs`/`prepare_population` pair described above: `get_required_attrs` declares the persistent attributes `spea2_fitness` and `spea2_direction`, and `prepare_population` computes $S(i)$/$R(i)$/$D(i)$/$F(i)$ from each tier's values, writes it there with its direction, and keeps the ranking valid.
 Environmental selection (`TruncationSelection` calling `rank_population`) recomputes fitness fresh over the merged pool; surviving rows carry their fitness so `compare_population()` during the next generation's mating selection reuses the persisted values.
 
 `HypervolumeComparator`'s HV computation performs O(N) leave-one-out evaluations per front.

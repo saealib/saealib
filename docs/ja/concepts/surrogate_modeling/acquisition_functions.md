@@ -129,8 +129,8 @@ optimizer = Optimizer(
 それ以外の値は`ValidationError`になります。重みの数が違う場合は、`create_runtime()`または変更の適用時に拒否されます。独自のサロゲートマネージャーや、制約値を返す独自の学習データの集合では、最初の採点で予測の列数と比べ、`ValidationError`を送出します。
 予測値がラベルまたは順位の場合、列は目的に対応しないため、重みは使いません。
 
-実行の中の方向は`Problem.direction`だけが決めます。獲得関数のコンストラクタは`direction`を取らず、渡すと`ValidationError`になります。`self.direction`は読めますが、代入はできません。
-実行の外では全目的を最小化します（`self.direction`は`None`です）。そこで最大化する場合や、別の方向で採点する場合は、`prepare()`と`evaluate()`に`direction`を渡します。目的ごとに`+1`または`-1`を渡し、効果はその呼び出しに限られます。ラベルの採点でも、渡した値に従います。独自の`evaluate`、`score`、`compute_reference`が`direction`を宣言する必要はありません。静的型検査に指摘される場合は、`prepare`と`evaluate`に`direction=None`を宣言します。`CompositeAcquisition`は、受け取った値を各獲得関数に渡します。ほかの獲得関数を内部に持つ独自の獲得関数は、`direction=self.direction`を渡します。
+実行の中の方向は`Problem.direction`だけが決めます。獲得関数のコンストラクタは`direction`を取りません。`self.direction`は読めますが、代入はできません。
+自分で作って直接呼び出す獲得関数にはProblemがないため、`self.direction`は`None`になり、全目的を最小化します。実行が使ったコピーは、実行が終わった後もそのProblemの方向を保ちます。直接の呼び出しで最大化する場合や、別の方向で採点する場合は、`prepare()`と`evaluate()`に`direction`を渡します。目的ごとに`+1`または`-1`を渡し、効果はその呼び出しに限られます。ラベルの採点でも、渡した値に従います。独自の`evaluate`、`score`、`compute_reference`が`direction`を宣言する必要はありません。静的型検査に指摘される場合は、`prepare`と`evaluate`に`direction=None`を宣言します。`CompositeAcquisition`は、受け取った値を各獲得関数に渡します。ほかの獲得関数を内部に持つ独自の獲得関数は、`direction=self.direction`を渡します。
 
 予測値がラベルまたは順位の場合（[TrainingSet](training_set.md)を参照）、戦略が候補を採点する間の`self.direction`は全列で`+1`です。ラベルはどの問題でも大きいほど良いためです。`self.direction`に従う獲得関数は、組み込みでも独自でも、ラベルのために変更する必要はありません。
 

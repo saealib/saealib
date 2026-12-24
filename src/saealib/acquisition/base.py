@@ -18,9 +18,9 @@ import numpy as np
 
 from saealib._rng import _operator_rng
 from saealib.component._direction import (
-    _PASSED,
     _Directed,
     _passed_to,
+    _running_calls,
     _unpassed_direction,
 )
 from saealib.component.base import Component
@@ -233,7 +233,7 @@ class AcquisitionFunction(_Directed, Component):
     def _current_direction(self) -> Any:
         passed = _passed_to(self)
         if passed is not None:
-            return passed.direction
+            return passed
         scoring = _SCORING.get()
         for reader, kind, n_output in () if scoring is None else scoring[1]:
             if reader is self and kind == _SCORE_TARGET:
@@ -246,8 +246,14 @@ class AcquisitionFunction(_Directed, Component):
         if not self.direction_sensitive:
             return None
         if method == "prepare":
-            # Inside evaluate() the prediction already decided the length.
-            return None if _PASSED.get() else _objective_columns(arguments["archive"])
+            # A running call of this acquisition or its holder checked the length.
+            if any(
+                isinstance(call.component, Component)
+                and any(part is self for part in build_tree(call.component).values())
+                for call in _running_calls()
+            ):
+                return None
+            return _objective_columns(arguments["archive"])
         prediction = arguments["prediction"]
         if prediction is None:
             return _objective_columns(arguments["archive"])
@@ -553,6 +559,15 @@ class CompositeAcquisition(AcquisitionFunction):
         # Each part checks the length against its own channel.
         return None
 
+    def _passed_on(self) -> dict[str, Any]:
+        """Return the direction this call was given, as an argument for the parts.
+
+        An override without ``direction`` does not hand it to ``super()``, so the
+        running call counts and not the parameter.
+        """
+        direction = _passed_to(self)
+        return {} if direction is None else {"direction": direction}
+
     def prepare(
         self,
         archive: Archive,
@@ -562,7 +577,7 @@ class CompositeAcquisition(AcquisitionFunction):
         direction: np.ndarray | None = None,
     ) -> Any:
         """Prepare every child acquisition; returns ``{name: child_prepared}``."""
-        passed: dict[str, Any] = {} if direction is None else {"direction": direction}
+        passed = self._passed_on()
         return {
             name: acq.prepare(archive, rng=rng, progress=progress, **passed)
             for name, acq in self.acquisitions.items()
@@ -606,7 +621,7 @@ class CompositeAcquisition(AcquisitionFunction):
                     f"CompositeAcquisition: missing configured channel {name!r}"
                 )
             projections[name] = prediction.select_channel(name)
-        passed: dict[str, Any] = {} if direction is None else {"direction": direction}
+        passed = self._passed_on()
         prepared_map = prepared
         if prepared is _UNSET:
             readers: tuple[_Reader, ...] = ()

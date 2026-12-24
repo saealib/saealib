@@ -41,7 +41,6 @@ from saealib.component._direction import (
     _direction_key,
     _passed_to,
     _refuse_direction,
-    _unpassed_direction,
 )
 from saealib.component.base import Component
 from saealib.component.parameters import updates
@@ -1338,8 +1337,13 @@ class SPEA2Comparator(Comparator):
         return self._dominator
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
-        """Declare persistent SPEA2 fitness storage."""
-        return [PopulationAttribute("spea2_fitness", np.float64, (), default=np.nan)]
+        """Declare storage for the fitness and the direction it was computed in."""
+        return [
+            PopulationAttribute("spea2_fitness", np.float64, (), default=np.nan),
+            PopulationAttribute(
+                "spea2_direction", np.float64, (problem.n_obj,), default=np.nan
+            ),
+        ]
 
     def _compute_fitness_f(self, f_arr: np.ndarray) -> np.ndarray:
         direction = _extended_direction(self.direction, f_arr.shape[1])
@@ -1351,14 +1355,21 @@ class SPEA2Comparator(Comparator):
         return self._compute_fitness_f(f_arr)
 
     def prepare_population(self, population: Population) -> None:
-        """Compute fitness from each tier's values and write the column.
+        """Compute fitness from each tier's values and write the columns.
+
+        A call that was passed a direction leaves rows with the fitness of
+        another direction as they are.
 
         Parameters
         ----------
         population : Population
             The population whose ranking state is prepared.
         """
-        if not self._follows_stored_fitness():
+        recorded = self._recorded_direction(population)
+        counting = self._fitness_direction(recorded.shape[1])
+        if _passed_to(self) is not None and np.any(
+            (recorded != counting) & ~np.isnan(recorded)
+        ):
             return
         ranking = self._ranking(population)
         fitness_all = np.full(len(population), np.inf, dtype=float)
@@ -1369,28 +1380,31 @@ class SPEA2Comparator(Comparator):
             )
         if "spea2_fitness" in population.schema:
             population.update_array("spea2_fitness", fitness_all)
+            if "spea2_direction" in population.schema:
+                population.update_array(
+                    "spea2_direction", np.tile(counting, (len(population), 1))
+                )
             ranking.reset_derived()
             population.set_cache(self._ranking_key(), ranking)
 
-    def _follows_stored_fitness(self) -> bool:
-        """Return whether the call ranks in the direction of the stored column.
+    def _fitness_direction(self, columns: int) -> np.ndarray:
+        """Return the direction that counts now, one entry per column."""
+        direction = _extended_direction(self.direction, columns)
+        return np.full(columns, -1.0) if direction is None else direction
 
-        The column belongs to the direction of the problem and does not record
-        one, so a call that was passed another direction computes its own.
-        """
-        passed = _passed_to(self)
-        return (
-            passed is None
-            or passed.own
-            or _direction_key(passed.direction)
-            == _direction_key(_unpassed_direction(self))
-        )
+    def _recorded_direction(self, population: Population) -> np.ndarray:
+        """Return the direction the stored fitness of each row was computed in."""
+        if "spea2_direction" not in population.schema:
+            return np.full(
+                (len(population), population.get_array("f").shape[1]), np.nan
+            )
+        return np.asarray(population.get_array("spea2_direction"), dtype=float)
 
     def _assigned_fitness(self, population: Population) -> np.ndarray | None:
-        if (
-            "spea2_fitness" not in population.schema
-            or not self._follows_stored_fitness()
-        ):
+        if "spea2_fitness" not in population.schema:
+            return None
+        recorded = self._recorded_direction(population)
+        if np.any(recorded != self._fitness_direction(recorded.shape[1])):
             return None
         values = population.get_array("spea2_fitness")
         if np.isnan(values).any():

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+from contextvars import copy_context
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any, cast
@@ -421,22 +422,177 @@ def test_a_passed_direction_is_obeyed_for_labels() -> None:
         np.testing.assert_array_equal(scores, expected)
 
 
-@pytest.mark.parametrize("passed", ([1, 1], [-1, -1]))
-def test_spea2_uses_its_stored_fitness_only_in_the_same_direction(passed: Any) -> None:
+def _delegating(*names: str) -> type[CompositeAcquisition]:
+    """Return a composite whose overrides do not declare ``direction``."""
+
+    class Delegating(CompositeAcquisition):
+        if "prepare" in names:
+
+            def prepare(self, archive, rng=None, *, progress):  # ty: ignore[incompatible-method-override]
+                return super().prepare(archive, rng, progress=progress)
+
+        if "evaluate" in names:
+
+            def evaluate(  # ty: ignore[incompatible-method-override]
+                self,
+                candidates_x,
+                prediction,
+                archive,
+                rng=None,
+                *,
+                prepared=None,
+                progress,
+            ):
+                return super().evaluate(
+                    candidates_x, prediction, archive, rng, progress=progress
+                )
+
+    return Delegating
+
+
+@pytest.mark.parametrize(
+    "names", (("prepare",), ("evaluate",), ("prepare", "evaluate")), ids="+".join
+)
+def test_a_composite_override_without_direction_still_hands_it_on(names: Any) -> None:
+    class Part(MeanPrediction):
+        def compute_reference(self, archive, rng=None):
+            seen.append(self.direction)
+
+    seen: list[Any] = []
+    composite = _delegating(*names)
+    archive, prediction = _archive(_values(2)), _prediction(2)
+    outer = composite({"objective": composite({"objective": Part()}, sum)}, sum)
+    scores = score_in_direction(outer, prediction, [1, -1], archive)
+    np.testing.assert_allclose(scores, prediction.value @ [1.0, -1.0])
+    outer.prepare(archive, direction=[1, -1], **acquisition_call_arguments())
+    assert len(seen) >= 2
+    np.testing.assert_array_equal(seen, [[1.0, -1.0]] * len(seen))
+    channel = PredictionChannel(np.array([[0.0], [1.0]]))
+    channel._target_kind = "score"
+    labels = SurrogatePrediction(channels={"objective": channel})
+    for direction, expected in ((None, [0.0, 1.0]), ([-1], [0.0, -1.0])):
+        scores = score_in_direction(outer, labels, direction, _archive(_values(1)))
+        np.testing.assert_array_equal(scores, expected)
+
+
+def test_a_decomposition_override_without_direction_reaches_its_rule() -> None:
+    class Rule(FeasibilityFirst):
+        def apply(self, population):
+            seen.append(self.direction.tolist())
+            return super().apply(population)
+
+    class Delegating(DecompositionComparator):
+        def sort_population(self, population):  # ty: ignore[incompatible-method-override]
+            return super().sort_population(population)
+
+    seen: list[Any] = []
+    comparator = Delegating(TchebycheffDecomposition(), WEIGHTS, constraint_rule=Rule())
     f = _values(2)
-    column = PopulationAttribute("spea2_fitness", float, (), default=np.nan)
-    stored = _population(f, extra=[column])
-    comparator = SPEA2Comparator()
+    order = comparator.sort_population(_population(f), direction=[1, 1])
+    plain = DecompositionComparator(TchebycheffDecomposition(), WEIGHTS)
+    assert order.tolist() == plain.sort_population(_population(-f)).tolist()
+    assert seen == [[1.0, 1.0]]
+
+
+def test_a_passed_direction_ends_with_its_call_in_copied_contexts() -> None:
+    class Copying(SingleObjectiveComparator):
+        def order(self, group):
+            contexts.append(copy_context())
+            during.append(contexts[-1].run(lambda: self.direction))
+            return super().order(group)
+
+    contexts: list[Any] = []
+    during: list[Any] = []
+    comparator = Copying()
+    population = _population([[1.0], [2.0]])
+    assert comparator.sort_population(population, direction=[1]).tolist() == [1, 0]
+    np.testing.assert_array_equal(during, [[1.0]])
+    assert contexts[0].run(lambda: comparator.direction) is None
+    late = contexts[0].run(comparator.sort_population, population)
+    assert late.tolist() == [0, 1]
+
+
+def test_prepare_checks_the_length_inside_an_unrelated_call() -> None:
+    class Preparing(SingleObjectiveComparator):
+        def order(self, group):
+            MeanPrediction().prepare(
+                _archive(_values(2)), direction=[1], **acquisition_call_arguments()
+            )
+            return super().order(group)
+
+    with pytest.raises(ValidationError, match="1 entries, but there are 2 columns"):
+        Preparing().sort_population(_population([[1.0], [2.0]]), direction=[-1])
+
+
+def _fitness_columns() -> list[PopulationAttribute]:
+    problem = _problem([-1.0, -1.0])
+    return SPEA2Comparator().get_required_attrs(problem)
+
+
+def _store(population: Any, fitness: Any, direction: Any) -> None:
+    population.update_array("spea2_fitness", fitness)
+    recorded = np.broadcast_to(np.asarray(direction, float), (len(population), 2))
+    population.update_array("spea2_direction", recorded)
+
+
+@pytest.mark.parametrize("passed", ([1, 1], [-1, -1], None))
+@pytest.mark.parametrize("stored_in", ([1, 1], [-1, -1], [np.nan, np.nan], "mixed"))
+def test_spea2_reads_stored_fitness_only_in_the_direction_it_was_computed_in(
+    stored_in: Any, passed: Any
+) -> None:
+    f = _values(2)
+    counting = passed or [-1, -1]
+    if stored_in == "mixed":
+        stored_in = np.where(np.arange(len(f))[:, None] < 3, -1.0, 1.0) * [1, 1]
+    stored = _population(f, extra=_fitness_columns())
     # Stored values that contradict the objectives show whether they are read.
     fitness = np.linspace(5.0, 6.0, len(f))
-    stored.update_array("spea2_fitness", fitness)
+    _store(stored, fitness, stored_in)
+    order = SPEA2Comparator().sort_population(stored, direction=passed)
     fresh = SPEA2Comparator().sort_population(_population(f), direction=passed)
-    order = comparator.sort_population(stored, direction=passed)
-    same_direction = passed == [-1, -1]
-    assert (order.tolist() == fresh.tolist()) is not same_direction
-    comparator.rank_population(stored, direction=passed)
-    written = not np.array_equal(stored.get_array("spea2_fitness"), fitness)
-    assert written is same_direction
+    if np.array_equal(stored_in, counting):
+        assert order.tolist() == list(range(len(f)))
+    else:
+        assert order.tolist() == fresh.tolist()
+
+
+@pytest.mark.parametrize("stored_in", ([1, 1], [-1, -1]))
+def test_ranking_in_a_passed_direction_keeps_fitness_of_another(stored_in: Any) -> None:
+    f = _values(2)
+    for passed in ([1, 1], [-1, -1], None):
+        stored = _population(f, extra=_fitness_columns())
+        _store(stored, np.linspace(5.0, 6.0, len(f)), stored_in)
+        SPEA2Comparator().rank_population(stored, direction=passed)
+        kept = passed is not None and passed != stored_in
+        expected = stored_in if kept else passed or [-1, -1]
+        assert (stored.get_array("spea2_fitness")[0] == 5.0) == kept
+        assert np.all(stored.get_array("spea2_direction") == expected)
+
+
+def test_the_population_of_a_run_is_ranked_in_the_direction_that_counts() -> None:
+    def run(sign: float) -> tuple[Any, Any]:
+        with Optimizer(
+            _problem([sign, sign]),
+            strategy=DirectStrategy(),
+            comparator=SPEA2Comparator(),
+            initializer=LHSInitializer(12, 8),
+            termination=max_gen(2),
+        ).create_runtime(seed=1) as runtime:
+            runtime.run()
+            optimizer = runtime.optimizer
+            return optimizer.comparator, optimizer.observation.population
+
+    runs = {sign: run(sign) for sign in (1.0, -1.0)}
+    for sign, (_, population) in runs.items():
+        assert np.all(population.get_array("spea2_direction") == sign)
+        fresh = _population(population.get_array("f"))
+        other = [-sign, -sign]
+        expected = SPEA2Comparator().sort_population(fresh, direction=other).tolist()
+        # A comparator of the opposite run follows its own problem by itself.
+        assert runs[-sign][0].sort_population(population).tolist() == expected
+        for comparator in (SPEA2Comparator(), runs[sign][0], runs[-sign][0]):
+            order = comparator.sort_population(population, direction=other)
+            assert order.tolist() == expected
 
 
 # ---------------------------------------------------------------------------
@@ -465,6 +621,25 @@ def test_comparator_weights_follow_the_rules_of_the_acquisitions(weights: Any) -
     ):
         with pytest.raises(ValidationError, match="weights must hold one finite"):
             build(weights)
+
+
+@pytest.mark.parametrize(
+    "build",
+    (
+        WeightedSumComparator,
+        lambda weights: DecompositionComparator(TchebycheffDecomposition(), weights),
+    ),
+)
+def test_comparator_weights_are_copied_and_checked_again(build: Any) -> None:
+    given = np.array([1.0, 1.0])
+    comparator = build(given)
+    given[0] = -1.0
+    assert comparator.weights.tolist() == [1.0, 1.0]
+    population = _population(_values(2))
+    comparator.sort_population(population)
+    comparator.weights[0] = -1.0
+    with pytest.raises(ValidationError, match="weights must hold one finite"):
+        comparator.sort_population(population)
 
 
 # ---------------------------------------------------------------------------
@@ -684,6 +859,6 @@ def test_a_result_reads_the_fitness_its_run_stored() -> None:
     fitness = np.ones(len(archive))
     chosen = int(np.flatnonzero((archive.get_array("f") != computed).any(axis=1))[0])
     fitness[chosen] = 0.0
-    archive.update_array("spea2_fitness", fitness)
+    _store(archive, fitness, [1.0, 1.0])
     best = result.best(SPEA2Comparator())[1]
     np.testing.assert_array_equal(best, archive.get_array("f")[chosen])

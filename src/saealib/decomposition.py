@@ -30,6 +30,7 @@ from saealib._weights import _validate_weights
 from saealib.comparators import Comparator
 from saealib.comparators.rules import ConstraintRule
 from saealib.component._direction import _refuse_direction
+from saealib.exceptions import ValidationError
 
 if TYPE_CHECKING:
     from saealib.population import Population
@@ -354,10 +355,13 @@ class DecompositionComparator(Comparator):
         """Return per-row aggregate scores for one tier."""
 
         def compute() -> np.ndarray:
+            weights = _validate_weights(self, self.weights)
+            if weights is None:
+                raise ValidationError(f"{type(self).__name__} requires weights")
             f_arr = np.asarray(group.get_array("f"), dtype=float)
-            if f_arr.ndim != 2 or f_arr.shape[1] != len(self.weights):
+            if f_arr.ndim != 2 or f_arr.shape[1] != len(weights):
                 raise ValueError(
-                    f"DecompositionComparator expects {len(self.weights)} value "
+                    f"DecompositionComparator expects {len(weights)} value "
                     f"column(s), got {f_arr.shape[1] if f_arr.ndim == 2 else 0}"
                 )
             f_min = self._to_min_frame(f_arr)
@@ -366,7 +370,7 @@ class DecompositionComparator(Comparator):
                 if self._ideal_point is not None
                 else f_min.min(axis=0)
             )
-            return self._decomposition.aggregate(f_min, self.weights, z)
+            return self._decomposition.aggregate(f_min, weights, z)
 
         return self._group_value(group, "decomp_scores", compute)
 

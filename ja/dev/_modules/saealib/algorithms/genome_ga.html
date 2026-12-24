@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithms.genome_ga &#8212; saealib 0.1.1.dev248+g5bb07ac28 ドキュメント</title>
+    <title>saealib.algorithms.genome_ga &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=39e24c22"></script>
+    <script src="../../../_static/documentation_options.js?v=f587b473"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -962,7 +962,8 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ClassVar</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
@@ -1097,6 +1098,13 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.GenomeGA.html#saealib.GenomeGA">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">GenomeGA</span><span class="p">(</span><span class="n">Algorithm</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;A small ``ask``/``tell`` GA that only uses the GenomeBatch protocol.&quot;&quot;&quot;</span>
+
+    <span class="n">_child_roles</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">&quot;crossover&quot;</span><span class="p">:</span> <span class="s2">&quot;crossover&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;mutation&quot;</span><span class="p">:</span> <span class="s2">&quot;mutation&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;parent_selection&quot;</span><span class="p">:</span> <span class="s2">&quot;parent_selection&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;survivor_selection&quot;</span><span class="p">:</span> <span class="s2">&quot;survivor_selection&quot;</span><span class="p">,</span>
+    <span class="p">}</span>
 
 <div class="viewcode-block" id="GenomeGA.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.GenomeGA.html#saealib.GenomeGA.__init__">[ドキュメント]</a>

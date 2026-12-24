@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithms.ga &#8212; saealib 0.1.1.dev248+g5bb07ac28 documentation</title>
+    <title>saealib.algorithms.ga &#8212; saealib 0.1.1.dev249+g3d44f9979 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=a0f8f78c"></script>
+    <script src="../../../_static/documentation_options.js?v=6c9d0fdd"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -961,8 +961,8 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">cast</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ClassVar</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">cast</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
@@ -1465,6 +1465,19 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        sequential mode to preserve it. This is a semantic choice, not only a</span>
 <span class="sd">        performance setting.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">_child_roles</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">&quot;crossover&quot;</span><span class="p">:</span> <span class="s2">&quot;crossover&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;mutation&quot;</span><span class="p">:</span> <span class="s2">&quot;mutation&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;parent_selection&quot;</span><span class="p">:</span> <span class="s2">&quot;parent_selection&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;survivor_selection&quot;</span><span class="p">:</span> <span class="s2">&quot;survivor_selection&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;duplicate_elimination&quot;</span><span class="p">:</span> <span class="s2">&quot;duplicate_elimination&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;integer_crossover&quot;</span><span class="p">:</span> <span class="s2">&quot;crossover&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;integer_mutation&quot;</span><span class="p">:</span> <span class="s2">&quot;mutation&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;categorical_crossover&quot;</span><span class="p">:</span> <span class="s2">&quot;crossover&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;categorical_mutation&quot;</span><span class="p">:</span> <span class="s2">&quot;mutation&quot;</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="n">_optional_children</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;duplicate_elimination&quot;</span><span class="p">,)</span>
 
 <div class="viewcode-block" id="GA.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.GA.html#saealib.GA.__init__">[docs]</a>

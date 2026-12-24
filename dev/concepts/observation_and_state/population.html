@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Population &#8212; saealib 0.1.1.dev248+g5bb07ac28 documentation</title>
+    <title>Population &#8212; saealib 0.1.1.dev249+g3d44f9979 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=a0f8f78c"></script>
+    <script src="../../_static/documentation_options.js?v=6c9d0fdd"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -717,6 +717,7 @@ The attribute used for duplicate detection is specified via the <code class="doc
 <h2>ParetoArchive<a class="headerlink" href="#paretoarchive" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code> is a concrete class mixing <code class="docutils literal notranslate"><span class="pre">ParetoMixin</span></code> into <code class="docutils literal notranslate"><span class="pre">Population</span></code>, continuously maintaining a non-dominated solution set.</p>
 <p>Every time a new solution is added, existing solutions it dominates are removed, and if the new solution is itself dominated by an existing one, the new solution is discarded.
+A row with a NaN in <code class="docutils literal notranslate"><span class="pre">f</span></code> is never stored: <code class="docutils literal notranslate"><span class="pre">add</span></code> returns <code class="docutils literal notranslate"><span class="pre">-1</span></code> for it.
 Dominance is judged using a feasibility-first scheme.
 A feasible solution always dominates an infeasible one; <a class="reference internal" href="../problem_and_ranking/dominance.html"><span class="std std-doc">Dominator</span></a>’s <code class="docutils literal notranslate"><span class="pre">dominates</span></code> is used only when both are feasible.
 Feasibility comes from the problem’s constraint definitions when the archive holds them in its <code class="docutils literal notranslate"><span class="pre">constraints</span></code> argument and the rows carry a <code class="docutils literal notranslate"><span class="pre">g</span></code> column: a row is feasible when every per-constraint violation is zero after its own tolerance, the same decision <code class="docutils literal notranslate"><span class="pre">Result</span></code> and the history use.

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev248+g5bb07ac28 documentation</title>
+    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev249+g3d44f9979 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=a0f8f78c"></script>
+    <script src="../../_static/documentation_options.js?v=6c9d0fdd"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -651,6 +651,7 @@ The number of candidates (<code class="docutils literal notranslate"><span class
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code> selects by fraction of individuals, while <code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code> selects by count.
 <code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code> switches between surrogate and true evaluation by generation.
+<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code> also predicts the candidates of the last generation when its planner needs scores (<code class="docutils literal notranslate"><span class="pre">RatioEvaluation</span></code>, <code class="docutils literal notranslate"><span class="pre">TopKEvaluation</span></code>) or its feedback builder needs predictions (<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code>), and scores them when the planner needs it. With <code class="docutils literal notranslate"><span class="pre">gen_ctrl=0</span></code> it fits the surrogate first. A planner that needs scores requires a surrogate manager and an acquisition function.
 <code class="docutils literal notranslate"><span class="pre">DirectStrategy</span></code> is the comparison baseline that uses no surrogate at all.
 For steady-state asynchronous execution, combine <code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code> with <code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code> and pass it to <code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code>.</p>
 </section>

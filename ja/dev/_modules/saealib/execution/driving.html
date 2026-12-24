@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev248+g5bb07ac28 ドキュメント</title>
+    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=39e24c22"></script>
+    <script src="../../../_static/documentation_options.js?v=f587b473"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1316,6 +1316,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">_required_children</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;strategy&quot;</span><span class="p">,)</span>
+    <span class="c1">#: The slots that take one component and no container of components.</span>
+    <span class="n">_single_children</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">&quot;strategy&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;initializer&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;comparator&quot;</span><span class="p">,</span>
+    <span class="p">)</span>
     <span class="n">_optional_children</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span>
         <span class="s2">&quot;strategy&quot;</span><span class="p">,</span>
         <span class="s2">&quot;initializer&quot;</span><span class="p">,</span>
@@ -1471,8 +1477,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            is an error listing the optimization positions.  A ``branch`` or</span>
 <span class="sd">            ``solve`` copy takes the channels of the key matching its position.</span>
 <span class="sd">        on_rejection : {&quot;continue&quot;, &quot;stop&quot;}, optional</span>
-<span class="sd">            Whether a refused run-time configuration change warns and keeps</span>
-<span class="sd">            the published configuration or stops the run.</span>
+<span class="sd">            Whether a refused run-time configuration change warns or raises</span>
+<span class="sd">            :class:`~saealib.exceptions.ReplacementRejectedError`.  The</span>
+<span class="sd">            published configuration stays in effect either way, and the next</span>
+<span class="sd">            ``step()`` goes on with it.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -1483,7 +1491,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ------</span>
 <span class="sd">        ConfigurationError</span>
 <span class="sd">            If the outermost optimizer has no problem, a component cannot be</span>
-<span class="sd">            copied, or the copied configuration cannot be filled or prepared.</span>
+<span class="sd">            copied, the copied configuration cannot be filled or prepared, or</span>
+<span class="sd">            :meth:`validate` reports an error for it.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.runtime</span><span class="w"> </span><span class="kn">import</span> <span class="n">_create_runtime</span>
 

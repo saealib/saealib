@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.LowerConfidenceBound &#8212; saealib 0.1.1.dev248+g5bb07ac28 ドキュメント</title>
+    <title>saealib.LowerConfidenceBound &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=39e24c22"></script>
+    <script src="../../_static/documentation_options.js?v=f587b473"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1005,8 +1005,10 @@ order with their identifiers, values, and every column both
 populations declare; a row without an identifier gets a new one.
 They are not evaluated or counted, also when
 the copy solves another problem, and they do not enter the copy's
-archives, which start empty.  A row without a value is refused: hand
-rows that are to be evaluated to the copy's <code class="docutils literal notranslate"><span class="pre">receive()</span></code>.  A
+archives, which start empty.  A surrogate that trains on the archive
+needs rows given with the copy's <code class="docutils literal notranslate"><span class="pre">receive()</span></code>.  A row without a
+value is refused: hand rows that are to be evaluated to
+<code class="docutils literal notranslate"><span class="pre">receive()</span></code> too.  A
 template that keeps its population elsewhere is refused.</p></li>
 </ul>
 </dd>

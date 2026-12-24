@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.AsyncEvaluator &#8212; saealib 0.1.1.dev248+g5bb07ac28 documentation</title>
+    <title>saealib.AsyncEvaluator &#8212; saealib 0.1.1.dev249+g3d44f9979 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=a0f8f78c"></script>
+    <script src="../../_static/documentation_options.js?v=6c9d0fdd"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1022,6 +1022,8 @@
 <dt class="sig sig-object py" id="saealib.AsyncEvaluator.detach">
 <span class="sig-prename descclassname"><span class="pre">AsyncEvaluator.</span></span><span class="sig-name descname"><span class="pre">detach</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">handle</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/evaluators.html#AsyncEvaluator.detach"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.AsyncEvaluator.detach" title="Link to this definition">#</a></dt>
 <dd><p>Detach a running computation, which keeps its worker slot until done.</p>
+<p>A computation that has completed holds no slot, so its handle keeps its
+state and its result can still be collected.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>handle</strong> (<a class="reference internal" href="saealib.EvaluationHandle.html#saealib.EvaluationHandle" title="saealib.evaluators.EvaluationHandle"><em>EvaluationHandle</em></a>)</p>

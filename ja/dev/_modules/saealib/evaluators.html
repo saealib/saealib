@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.evaluators &#8212; saealib 0.1.1.dev248+g5bb07ac28 ドキュメント</title>
+    <title>saealib.evaluators &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=39e24c22"></script>
+    <script src="../../_static/documentation_options.js?v=f587b473"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1933,11 +1933,17 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="AsyncEvaluator.detach">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.AsyncEvaluator.html#saealib.AsyncEvaluator.detach">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">detach</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">handle</span><span class="p">:</span> <span class="n">EvaluationHandle</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Detach a running computation, which keeps its worker slot until done.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Detach a running computation, which keeps its worker slot until done.</span>
+
+<span class="sd">        A computation that has completed holds no slot, so its handle keeps its</span>
+<span class="sd">        state and its result can still be collected.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">job</span> <span class="o">=</span> <span class="n">handle</span><span class="o">.</span><span class="n">backend_token</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">job</span><span class="p">,</span> <span class="n">_AsyncJob</span><span class="p">):</span>
             <span class="k">return</span> <span class="kc">False</span>
         <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_condition</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">job</span><span class="o">.</span><span class="n">done</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">job</span><span class="o">.</span><span class="n">cancelled</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">True</span>
             <span class="k">if</span> <span class="n">job</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">job</span><span class="p">)</span>
                 <span class="n">job</span><span class="o">.</span><span class="n">cancelled</span> <span class="o">=</span> <span class="kc">True</span>

@@ -44,6 +44,7 @@ page_type: concept
 
 `ThresholdController(position, levels, metric="spearman", source="strategy.surrogate_manager")`は、指標が昇順の`(lower_bound, component)`レベルを超えたときに`position`のコンポーネントを置き換えます。指標以下で最大の下限が勝ち、指標がないか非有限なら最初のレベルをフォールバックとして選びます。
 `SmoothedController`は指標を平滑化し、`gen_ctrl`のような整数パラメータへ書き込みます。
+`gen_ctrl=0`の間も、マネージャーに`accuracy_evaluator`があれば戦略はサロゲートの学習を続けるため、コントローラーは値を再び上げられます。報告に含まれない指標名を指定すると、使える名前を示す`ValidationError`が発生します。
 コントローラーは`runtime.add_controller(controller)`で登録し、コミット済みステップごとに1回判断して`ReplaceComponent`または`SetParameter`コマンドを返します。
 
 次の例は`ThresholdController`でサロゲートマネージャーを置き換えます。

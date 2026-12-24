@@ -126,6 +126,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 
 **`register(name=None)`**（デコレーター）：クラスや関数をレジストリに登録します。
 独自の`Algorithm`/`Surrogate`サブクラスに`@register()`を付けると、組み込みコンポーネントと同じように短い名前で参照できます。
+別のクラスが使っている名前を登録すると`ValidationError`が発生します。ノートブックのセルの再実行のように同じクラスを定義し直した場合は、登録が置き換わります。
 
 ```python
 from saealib import register

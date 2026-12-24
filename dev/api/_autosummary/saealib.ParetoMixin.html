@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.ParetoMixin &#8212; saealib 0.1.1.dev248+g5bb07ac28 documentation</title>
+    <title>saealib.ParetoMixin &#8212; saealib 0.1.1.dev249+g3d44f9979 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=a0f8f78c"></script>
+    <script src="../../_static/documentation_options.js?v=6c9d0fdd"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -871,6 +871,7 @@ removed, and if the new solution is itself dominated it is discarded.</p>
 <li><p>Among two infeasible solutions the one with lower cv dominates.</p></li>
 <li><p>Among two feasible solutions <code class="docutils literal notranslate"><span class="pre">dominator.dominates</span></code> is used.</p></li>
 </ul>
+<p>A row whose <code class="docutils literal notranslate"><span class="pre">f</span></code> holds NaN has no known quality and is never stored.</p>
 <p>Feasibility is decided from the problem’s constraints when
 <code class="docutils literal notranslate"><span class="pre">constraints</span></code> is given and the rows carry a <code class="docutils literal notranslate"><span class="pre">g</span></code> column: a row is
 feasible when every per-constraint violation is zero after its own

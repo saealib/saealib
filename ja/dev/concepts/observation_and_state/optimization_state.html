@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationState &#8212; saealib 0.1.1.dev248+g5bb07ac28 ドキュメント</title>
+    <title>OptimizationState &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=39e24c22"></script>
+    <script src="../../_static/documentation_options.js?v=f587b473"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -677,6 +677,32 @@
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">finish_reason</span></code></p></td>
 <td><p>最適化が終了した理由、実行中は<code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">finish_reason</span></code>は次の値を取ります。</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>値</p></th>
+<th class="head"><p>意味</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;termination&quot;</span></code></p></td>
+<td><p>終了条件が成り立った</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;hard_max_fe&quot;</span></code></p></td>
+<td><p>評価回数の上限<code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code>により、次のステップの評価が残っていない</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;empty_proposal&quot;</span></code></p></td>
+<td><p>戦略が何も提案せず、内側の最適化も進まなかった</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;children_finished&quot;</span></code></p></td>
+<td><p>自身の戦略を持たない最適化で、内側の最適化がすべて終了した</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;enclosing_finished&quot;</span></code></p></td>
+<td><p>この最適化を囲む最適化が先に終了した</p></td>
 </tr>
 </tbody>
 </table>

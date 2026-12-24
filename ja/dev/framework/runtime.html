@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Runtime &#8212; saealib 0.1.1.dev248+g5bb07ac28 ドキュメント</title>
+    <title>Runtime &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=39e24c22"></script>
+    <script src="../_static/documentation_options.js?v=f587b473"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -604,7 +604,7 @@
 <td><p>最も外側の最適化、または引数で渡した長時間存続する最適化の現在の<code class="docutils literal notranslate"><span class="pre">Result</span></code>を返します。</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">runtime.close()</span></code></p></td>
-<td><p>実行のリソースと結び付けを解放します。コンテキストマネージャーが呼びます。</p></td>
+<td><p>実行のリソースと結び付けを解放します。コンテキストマネージャーが呼びます。<code class="docutils literal notranslate"><span class="pre">create_runtime(evaluator=...)</span></code>に渡したEvaluatorは閉じません。<code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code>は、使う実行がなくなったら自身の<code class="docutils literal notranslate"><span class="pre">close()</span></code>で閉じてください。</p></td>
 </tr>
 </tbody>
 </table>
@@ -615,6 +615,7 @@
 <h2>構築時と利用時<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(seed=...,</span> <span class="pre">evaluator=...,</span> <span class="pre">history_channels=...,</span> <span class="pre">on_rejection=...)</span></code>はオプティマイザーをコピーし、省略されたコンポーネントを組み込み構成と戦略の既定値から補い、<code class="docutils literal notranslate"><span class="pre">rng</span></code>と<code class="docutils literal notranslate"><span class="pre">problem</span></code>を結び付け、構成を検証します。
 元のオプティマイザーは実行によって変更されません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">validate()</span></code>がERRORを報告する構成（必要なコンポーネントの不足、位置に合わないロールのコンポーネントなど）では、<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>は評価を始める前に<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。各部の問題は<code class="docutils literal notranslate"><span class="pre">diagnostics</span></code>にまとめて入ります。コンポーネント自身の<code class="docutils literal notranslate"><span class="pre">check_problem()</span></code>フックが報告する問題は、各部の問題がなくなってから報告されます。WARNINGでは実行を断りません。<code class="docutils literal notranslate"><span class="pre">solve()</span></code>と<code class="docutils literal notranslate"><span class="pre">branch()</span></code>で始める最適化にも同じ検査が掛かります。</p>
 <p>実行を再現するには、同じ環境と同じコンポーネント構成で、同じ<code class="docutils literal notranslate"><span class="pre">seed</span></code>を<code class="docutils literal notranslate"><span class="pre">create_runtime</span></code>（または<code class="docutils literal notranslate"><span class="pre">minimize</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize</span></code>）に渡します。コンポーネントには、実行が渡す生成器だけから乱数を引き、それ以外は決定的に動作するものを使います。目的関数は決定的なもの、評価は直列、終了条件は時間に依存しないものにしてください。
 非同期評価では、直列評価の代わりに、同じ評価結果が同じ順序と同じまとまりで反映されることが条件になります。これはシードでは決まらず、ランタイムは記録も再生もしません。</p>
 <p>コンポーネントに明示した<code class="docutils literal notranslate"><span class="pre">seed</span></code>は導出ストリームを置き換えるため、実行シードやbranchキーが変わっても同じ値を引きます。
@@ -631,25 +632,96 @@ branchごとに独立したストリームが必要なら、コンポーネン�
 <li><p><code class="docutils literal notranslate"><span class="pre">runtime.add_controller(controller)</span></code>は<code class="docutils literal notranslate"><span class="pre">Controller</span></code>を登録し、その<code class="docutils literal notranslate"><span class="pre">decide(state)</span></code>がコミット済みステップごとに<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>と<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>コマンドを返します。組み込みコントローラーには<code class="docutils literal notranslate"><span class="pre">FixedSchedule</span></code>、<code class="docutils literal notranslate"><span class="pre">ThresholdController</span></code>、<code class="docutils literal notranslate"><span class="pre">SmoothedController</span></code>、<code class="docutils literal notranslate"><span class="pre">StagnationController</span></code>、<code class="docutils literal notranslate"><span class="pre">EpsilonSchedule</span></code>があります。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code>と<code class="docutils literal notranslate"><span class="pre">del</span> <span class="pre">component.pending.name</span></code>は、結び付け済みコンポーネントの変更を保留または取消します。ルートでは<code class="docutils literal notranslate"><span class="pre">runtime.optimizer.pending.name</span></code>を使います。子では、対象パスを明示する位置付きコマンドを使います。</p></li>
 </ul>
-<p><code class="docutils literal notranslate"><span class="pre">on_rejection</span></code>は、コミットポイントで変更が拒否されたときの挙動を選びます。パラメータ値の適用中に送出された<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>と、違反の集約の変更の拒否では、そのコミットポイントのすべてのパラメータ書き込みについて、セッターとハンドラーが変更した属性とスロットを復元します。<code class="docutils literal notranslate"><span class="pre">&quot;continue&quot;</span></code>では警告を出し、公開済みの構成のまま次の試行を実行します。<code class="docutils literal notranslate"><span class="pre">&quot;stop&quot;</span></code>では<code class="docutils literal notranslate"><span class="pre">ReplacementRejectedError</span></code>を送出し、実行は引き続き利用できます。値の適用中に送出されたその他の例外や割込み、パラメータ値を適用した後の遷移の失敗、評価を発行した後の失敗では、実行を停止します。コンテナ内部の直接変更や実行外の状態は復元されません。</p>
+<p>変更には<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>と同じ検査が掛かります。同じコミットポイントでパラメータ値も書き込むときは、<code class="docutils literal notranslate"><span class="pre">check_problem()</span></code>のように値に依存しうる検査を、新しい値で1回だけ行います。</p>
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>、付属の戦略、<code class="docutils literal notranslate"><span class="pre">GA</span></code>、<code class="docutils literal notranslate"><span class="pre">GenomeGA</span></code>、サロゲートマネージャーには、コンポーネントを1つ受け取るスロットがあります。そこではコンポーネントのリストや辞書は断られます。<code class="docutils literal notranslate"><span class="pre">CompositeSurrogateManager.managers</span></code>では辞書以外が断られます。どのクラスもロールを宣言していない属性は、いま入っているコンポーネントのロールを保ちます。<code class="docutils literal notranslate"><span class="pre">None</span></code>、空のコンテナ、別のロールのコンポーネントは断られます。自分で書く戦略は、1つのスロットに複数のコンポーネントを持てます。たとえば<code class="docutils literal notranslate"><span class="pre">algorithm</span></code>にアルゴリズムのリストを置けます。それぞれの要素にはスロットのロールが必要です。
+<code class="docutils literal notranslate"><span class="pre">Component</span></code>を直接継承したクラスにはロールがなく、ロールのある位置では断られます。突然変異の演算子なら<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>のように、ロールの基底クラスを継承してください。</p>
+<p>実行が終わった後の<code class="docutils literal notranslate"><span class="pre">request()</span></code>と<code class="docutils literal notranslate"><span class="pre">pending</span></code>への書き込みは、コード<code class="docutils literal notranslate"><span class="pre">runtime_finished</span></code>の<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。<code class="docutils literal notranslate"><span class="pre">RunEndEvent</span></code>のハンドラーの中でも同じです。Initializerが候補を出すのはステップ0だけなので、Initializerの置換と<code class="docutils literal notranslate"><span class="pre">n_init_archive</span></code>などのパラメータの変更は、ステップ0の後では断られます。</p>
+<section id="id5">
+<h3>1つのコミットポイントの中の順序<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>同じ位置への<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>が2つ、または同じパラメータへの<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>が2つあるときは、最後の要求が有効です。</p></li>
+<li><p>置換は要求の順に適用されます。親より先に要求した子は、置かれた先の親ごと失われます。親の後に要求した子は、新しい親に入ります。</p></li>
+<li><p>宣言済みのruntime parameterは、すべての置換の後に書き込まれます。要求の順によらず、新しいコンポーネントに届きます。</p></li>
+<li><p>宣言されていないパラメータは、コンポーネントを作り直して変更します。作り直しは置換として扱われます。後から同じ位置へ<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>を要求すると、そちらが有効です。その位置か内側の位置の置換がすでに予約されているときは、<code class="docutils literal notranslate"><span class="pre">request()</span></code>がパラメータの変更を断ります。このようなパラメータは先に要求してください。</p></li>
+</ul>
+</section>
+<section id="id6">
+<h3>実行に渡すコンポーネント<a class="headerlink" href="#id6" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>がオプティマイザーをコピーするのと同じく、実行は要求されたコンポーネントのコピーを置きます。渡したコンポーネントに実行の状態は残らず、複数の実行で使えます。置かれたコピーは<code class="docutils literal notranslate"><span class="pre">runtime.optimizer</span></code>から読みます。</p>
+<p>1つの実行の中では、同じオブジェクトは同じコピーを指します。置かれている間にもう一度要求しても何も変わりません。別のコンポーネントに替えた後で要求すると、コピーが以前の状態のまま戻ります。これは、渡したコンポーネントの内側にあるコンポーネントにも当てはまります。後から子だけを要求しても、子の状態と乱数は保たれます。実行がコピーした後に書き換えたコンポーネントが要求に含まれていると、要求は断られます。コピーしたときとコンストラクタ引数または子が違うものが、書き換えたコンポーネントに当たります。値を変えるときは、置かれたコピーに<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>を要求するか、新しいコンポーネントを渡してください。書き換えを元に戻せば、同じコンポーネントをまた使えます。最初の要求が断られたコンポーネントにはまだコピーがないため、直してからもう一度要求できます。コンポーネント、数値、文字列、配列、リスト、タプル、辞書のどれでもないオブジェクトは、内部を書き換えても検出されません。リストや配列の中にあるときも同じです。引数と同じ名前（または先頭に<code class="docutils literal notranslate"><span class="pre">_</span></code>を付けた名前）の属性に値を持たないクラスでも、書き換えは検出されません。コンストラクタ引数を記録しないクラスのコンポーネントでは、最初のコピーが使われ続けます。これらの場合は新しいコンポーネントを渡してください。
+<code class="docutils literal notranslate"><span class="pre">copy.deepcopy</span></code>が失敗するコンポーネントは断られます。<code class="docutils literal notranslate"><span class="pre">__deepcopy__</span></code>がコンポーネント以外を返すときと、元とコンポーネントを共有するコピーを返すときも同じです。
+実行を作ったオプティマイザーから取り出したコンポーネントは、実行にとって新しいコンポーネントです。要求すると新しいコピーから始まります。</p>
+</section>
+<section id="id7">
+<h3>断られた変更<a class="headerlink" href="#id7" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">on_rejection</span></code>は、コミットポイントで変更が断られたときの動作を選びます。どちらの設定でも、公開済みの構成が有効なまま残り、そのコミットポイントの変更はすべて予約から外れます。進行中の評価を待っている変更は予約に残ります。</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;continue&quot;</span></code>は理由を付けて警告し、次の試行を実行します。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;stop&quot;</span></code>は<code class="docutils literal notranslate"><span class="pre">ReplacementRejectedError</span></code>を送出します。次の<code class="docutils literal notranslate"><span class="pre">step()</span></code>は公開済みの構成で続きます。</p></li>
+</ul>
+<p>例外の<code class="docutils literal notranslate"><span class="pre">diagnostics</span></code>には、断られた構成を実際に使わずに分かる理由がすべて入ります。構造に誤りがあると、構造に依存する誤りは報告されません。パラメータ値の適用は最初の失敗で止まります。<code class="docutils literal notranslate"><span class="pre">commands</span></code>には、そのコミットポイントの<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>と<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>が、渡したオブジェクトのまま入ります。<code class="docutils literal notranslate"><span class="pre">pending</span></code>への書き込みは、同じ意味のコマンドとして入ります。誤ったコマンドを直し、すべてを同じ順で要求し直してください。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">DirectStrategy</span><span class="p">,</span>
+    <span class="n">ReplaceComponent</span><span class="p">,</span>
+    <span class="n">RandomInitializer</span><span class="p">,</span>
+    <span class="n">SequentialSelection</span><span class="p">,</span>
+    <span class="n">SetParameter</span><span class="p">,</span>
+    <span class="n">TruncationSelection</span><span class="p">,</span>
+    <span class="n">max_gen</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReplacementRejectedError</span>
+
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">DirectStrategy</span><span class="p">(</span><span class="mi">4</span><span class="p">),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">RandomInitializer</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_gen</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">on_rejection</span><span class="o">=</span><span class="s2">&quot;stop&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">SetParameter</span><span class="p">(</span><span class="s2">&quot;strategy&quot;</span><span class="p">,</span> <span class="s2">&quot;n_offspring&quot;</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">request</span><span class="p">(</span>
+        <span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">&quot;strategy.algorithm.parent_selection&quot;</span><span class="p">,</span> <span class="n">TruncationSelection</span><span class="p">())</span>
+    <span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">runtime</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+    <span class="k">except</span> <span class="n">ReplacementRejectedError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">diagnostic</span> <span class="ow">in</span> <span class="n">error</span><span class="o">.</span><span class="n">diagnostics</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span><span class="n">diagnostic</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">diagnostic</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">command</span> <span class="ow">in</span> <span class="n">error</span><span class="o">.</span><span class="n">commands</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">ReplaceComponent</span><span class="p">):</span>
+                <span class="n">command</span> <span class="o">=</span> <span class="n">ReplaceComponent</span><span class="p">(</span><span class="n">command</span><span class="o">.</span><span class="n">position</span><span class="p">,</span> <span class="n">SequentialSelection</span><span class="p">())</span>
+            <span class="n">runtime</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">runtime</span><span class="o">.</span><span class="n">optimizer</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">n_offspring</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>理由の位置は、要求した位置の子になることがあります。たとえばサロゲートマネージャーのない戦略では<code class="docutils literal notranslate"><span class="pre">strategy.surrogate_manager</span></code>です。</p>
+<p>パラメータ値の適用中に送出された<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>と<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>、違反の集約の変更の拒否も、同じように扱われます。そのコミットポイントのすべてのパラメータ書き込みについて、セッターとハンドラーが変更した属性とスロット、コンポーネントの乱数生成器を復元します。コンテナ内部の直接変更や実行外の状態は復元されません。</p>
+<p>行った時点ですでに誤っている変更は、それだけが断られます。<code class="docutils literal notranslate"><span class="pre">request()</span></code>と<code class="docutils literal notranslate"><span class="pre">pending</span></code>への書き込みはその場で<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出し、すでに予約されている変更は残ります。コントローラーの<code class="docutils literal notranslate"><span class="pre">decide()</span></code>の中で<code class="docutils literal notranslate"><span class="pre">pending</span></code>に書き込んだときも同じで、<code class="docutils literal notranslate"><span class="pre">on_rejection</span></code>の設定によらず例外が<code class="docutils literal notranslate"><span class="pre">step()</span></code>の外に出ます。<code class="docutils literal notranslate"><span class="pre">on_rejection</span></code>に従わせるには、<code class="docutils literal notranslate"><span class="pre">decide()</span></code>からコマンドを返してください。コマンドが1つ断られると、そのコントローラーのほかのコマンドも取り消されます。<code class="docutils literal notranslate"><span class="pre">&quot;stop&quot;</span></code>では、同じコミットポイントで適用されるはずだった変更も断られます。</p>
+<p>次の失敗は実行を停止し、<code class="docutils literal notranslate"><span class="pre">ReplacementRejectedError.recoverable</span></code>は<code class="docutils literal notranslate"><span class="pre">False</span></code>になります。値の適用中に送出されたその他の例外や割込み、<code class="docutils literal notranslate"><span class="pre">Transition</span></code>の失敗、評価を発行した後の失敗です。以後の<code class="docutils literal notranslate"><span class="pre">step()</span></code>は同じ例外を送出しますが、<code class="docutils literal notranslate"><span class="pre">runtime.result()</span></code>と最後の観測は変更前の状態を示します。<code class="docutils literal notranslate"><span class="pre">runtime.optimizer</span></code>と<code class="docutils literal notranslate"><span class="pre">runtime.optimizer.describe()</span></code>は、失敗した変更のコンポーネントをすでに示しています。公開済みのコンポーネントは観測のツリーで確認できます。続けるには新しいランタイムを作ってください。</p>
+</section>
+<section id="id8">
+<h3>変更の効果<a class="headerlink" href="#id8" title="Link to this heading">#</a></h3>
 <p>どの契約にも宣言されていないパラメータ書き込みは、コンポーネントのロールがその値を直接読む場合、バインディングバージョンを再公開せずに値を変えます。構造置換は新しいバインディングバージョンを公開し、構成が変わったときに<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>を発火します。
 必要なPopulation列を欠く置換は拒否されることがあります。列を準備する遷移を使うか、<code class="docutils literal notranslate"><span class="pre">Population.add_columns()</span></code>で追加します。
 ロールメソッドの外からコンポーネント属性へ直接代入すると、結び付け済みの間は拒否されます。<code class="docutils literal notranslate"><span class="pre">pending</span></code>またはコマンドを使ってください。</p>
 </section>
-<section id="id5">
-<h2>コールバックと観測<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+</section>
+<section id="id9">
+<h2>コールバックと観測<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">runtime.callbacks.register(EventType,</span> <span class="pre">handler)</span></code>は、<code class="docutils literal notranslate"><span class="pre">RunStartEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">RunEndEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">GenerationStartEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">GenerationEndEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">PostEvaluationEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>などのライフサイクルイベントを受け取ります。
 ハンドラーは<code class="docutils literal notranslate"><span class="pre">event.ctx</span></code>を持つイベントを受け取ります。<code class="docutils literal notranslate"><span class="pre">event.ctx</span></code>は<code class="docutils literal notranslate"><span class="pre">archive</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">n_obj</span></code>、<code class="docutils literal notranslate"><span class="pre">gen</span></code>、<code class="docutils literal notranslate"><span class="pre">fe</span></code>、<code class="docutils literal notranslate"><span class="pre">problem</span></code>、<code class="docutils literal notranslate"><span class="pre">population</span></code>を公開する読み取り専用の観測プロトコルです。
 <code class="docutils literal notranslate"><span class="pre">state.population</span></code>、<code class="docutils literal notranslate"><span class="pre">state.archive</span></code>、<code class="docutils literal notranslate"><span class="pre">state.pareto_archive</span></code>のような観測フィールドは読み取り専用ビューです。配列は<code class="docutils literal notranslate"><span class="pre">get_array()</span></code>で読みます。
 公開後は、ハンドラーの例外や<code class="docutils literal notranslate"><span class="pre">KeyboardInterrupt</span></code>がその公開の残りのハンドラーとイベントを実行した後に再送出され、公開済みの状態と実行の利用可能性は保たれます。後続の失敗は配信後にその例外へ付加され、ノートを付加できない場合は警告で報告されます。公開から配信完了まで最初のSIGINTは保留され、失敗は到着順に合流し、2回目のSIGINTは即座に中断します。クローズを要求したハンドラーは残りのハンドラーとイベントを停止し、公開前のイベントとロールメソッドの例外はフェイルファストのままです。詳細は<a class="reference internal" href="../concepts/observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a>を参照してください。</p>
 </section>
-<section id="id6">
-<h2>関連ページ<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
+<section id="id10">
+<h2>関連ページ<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
 <p>観測フィールドは<a class="reference internal" href="../concepts/observation_and_state/optimization_state.html"><span class="std std-doc">OptimizationState</span></a>、戦略の提案は<a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>、拡張手順は<a class="reference internal" href="extensions.html"><span class="std std-doc">フレームワーク拡張</span></a>を参照してください。
 公開型のimport経路は<a class="reference internal" href="../api/index.html"><span class="std std-doc">APIリファレンス</span></a>で確認します。</p>
 </section>
-<section id="id7">
-<h2>参照<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
+<section id="id11">
+<h2>参照<a class="headerlink" href="#id11" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.Runtime.html#saealib.Runtime" title="saealib.Runtime"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Runtime</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.Optimizer.html#saealib.Optimizer" title="saealib.Optimizer"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Optimizer</span></code></a></p></li>
@@ -711,10 +783,16 @@ branchごとに独立したストリームが必要なら、コンポーネン�
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">Runtimeの役割</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">ステップ、反復、実行、結果</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">構築時と利用時</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">実行中の構成変更</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">コールバックと観測</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">関連ページ</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">参照</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">実行中の構成変更</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">1つのコミットポイントの中の順序</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">実行に渡すコンポーネント</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">断られた変更</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">変更の効果</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">コールバックと観測</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id10">関連ページ</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id11">参照</a></li>
 </ul>
   </nav></div>
 

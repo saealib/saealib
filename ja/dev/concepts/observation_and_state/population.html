@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Population &#8212; saealib 0.1.1.dev248+g5bb07ac28 ドキュメント</title>
+    <title>Population &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=39e24c22"></script>
+    <script src="../../_static/documentation_options.js?v=f587b473"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -718,6 +718,7 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 <h2>ParetoArchive<a class="headerlink" href="#paretoarchive" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code>は、<code class="docutils literal notranslate"><span class="pre">ParetoMixin</span></code>を<code class="docutils literal notranslate"><span class="pre">Population</span></code>にミックスインした具象クラスで、非優越解集合を常時維持します。</p>
 <p>新規解を追加するたびに、その解に支配される既存解を削除し、新規解自体が既存解に支配されている場合はその新規解を破棄します。
+<code class="docutils literal notranslate"><span class="pre">f</span></code>にNaNを含む行は格納されず、<code class="docutils literal notranslate"><span class="pre">add</span></code>は<code class="docutils literal notranslate"><span class="pre">-1</span></code>を返します。
 支配関係の判定は実行可能性優先方式で行われます。
 実行可能解は常に実行不可能解を支配し、両方が実行可能な場合にのみ<a class="reference internal" href="../problem_and_ranking/dominance.html"><span class="std std-doc">Dominator</span></a>の<code class="docutils literal notranslate"><span class="pre">dominates</span></code>が使われます。
 アーカイブがProblemの制約を<code class="docutils literal notranslate"><span class="pre">constraints</span></code>引数で受け取り、行が<code class="docutils literal notranslate"><span class="pre">g</span></code>列を持つ場合、実行可能性は制約定義から決まります。制約ごとの違反量が許容幅の内側ですべて0の行が実行可能であり、<code class="docutils literal notranslate"><span class="pre">Result</span></code>や履歴と同じ判定です。

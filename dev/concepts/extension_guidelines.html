@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Extension guidelines &#8212; saealib 0.1.1.dev248+g5bb07ac28 documentation</title>
+    <title>Extension guidelines &#8212; saealib 0.1.1.dev249+g3d44f9979 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=a0f8f78c"></script>
+    <script src="../_static/documentation_options.js?v=6c9d0fdd"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -736,7 +736,8 @@ Events sent before publication and role-method errors keep fail-fast behavior.</
 Where <code class="docutils literal notranslate"><span class="pre">with_post</span></code>/<code class="docutils literal notranslate"><span class="pre">Controller</span></code>/<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code> are mechanisms for changing behavior during a run, Registry serves a different purpose: assembling components from strings or a config file.
 Use it in situations that don’t directly import classes, such as config-driven construction via preset YAML or a preset passed to <code class="docutils literal notranslate"><span class="pre">minimize</span></code>.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">register(name=None)</span></code></strong> (decorator): Registers a class or function with the registry.
-Adding <code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code> to a custom <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>/<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> subclass lets it be referenced by a short name just like a built-in component.</p>
+Adding <code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code> to a custom <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>/<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> subclass lets it be referenced by a short name just like a built-in component.
+A name that another class holds raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>. Defining the same class again, for example by running a notebook cell twice, replaces the entry.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">Surrogate</span>
 

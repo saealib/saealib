@@ -38,6 +38,9 @@ Evaluatorは`EvaluationRequest`を受け取り、`EvaluationResult`を返しま�
 各候補は保留中のリクエストとして管理され、結果は届いた順にPopulationとArchiveへ反映されます。
 結果は到着順に反映されるため、同じシードでも完了順が変わるとPopulationの更新とその後の提案が変わることがあります。再現が必要な実行には直列評価と決定的な目的関数を使ってください。条件の全体は[Runtime](../../framework/runtime.md)を参照してください。
 Evaluatorは独自の非同期統合のために`submit`、`collect`、`acknowledge`、`cancel`、`detach`、`evaluation_limits`を公開します。
+`max_pending`を守るのはランタイムです。ランタイムは`evaluation_limits`から上限を読み、上限を超えるリクエストを送りません。`submit`自体はリクエストを数えないので、直接呼ぶコードでは呼び出し側が上限を守ります。
+`detach`は、実行中のリクエストを待つのをやめます。完了済みのリクエストは状態を保ち、`collect`で結果を取得できます。
+`runtime.close()`は、渡されたEvaluatorを閉じません。使う実行がすべて終わったら`AsyncEvaluator.close()`を呼んでください。
 
 Evaluatorは`Optimizer.create_runtime(evaluator=...)`で選択します。
 

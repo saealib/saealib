@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.run_copies import run_copy
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
@@ -613,6 +614,8 @@ def test_entering_component_in_used_child_gets_child_problem_and_population_size
         position = runtime.tree.position_of(first.strategy.target)
         runtime.request(ReplaceComponent(position, recorder))
         runtime.step()  # step 2 commit point accepts the recorder
+        assert recorder.asked == []
+        recorder = run_copy(runtime, recorder)
         assert recorder.asked == [(first.observation.problem, expected_size)]
     finally:
         runtime.close()
@@ -628,6 +631,7 @@ def test_entering_optimizer_is_checked_and_unadvanced_one_may_leave() -> None:
         pass
 
     class RefillingNoOp(_NoOp):
+        _optional_children = ("extra",)
         supports_async_refill = False
 
     root = _Parent(
@@ -668,8 +672,9 @@ def test_entering_optimizer_is_checked_and_unadvanced_one_may_leave() -> None:
         )
         runtime.request(ReplaceComponent(position, accepted))
         runtime.step()
+        accepted = run_copy(runtime, accepted, changed=("comparator",))
         assert runtime.tree.position_of(accepted) == position
-        runtime.request(ReplaceComponent(position, Slot()))
+        runtime.request(ReplaceComponent(position, None))
         runtime.step()
         assert not any(component is accepted for component in runtime.tree.values())
     finally:

@@ -288,15 +288,6 @@ def _surrogate_parts(accuracy):
     return problem, ga, manager
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "after SmoothedController writes gen_ctrl=0, GenerationBasedStrategy "
-        "skips the surrogate fit; the stale RMSE (>1) clamps to error 1 and "
-        "the controller keeps writing 0"
-    ),
-)
 def test_smoothed_controller_does_not_lock_at_zero_on_generation_based():
     from saealib import (
         GaussianKernel,
@@ -374,3 +365,21 @@ def test_smoothed_controller_recovers_when_it_sets_ib_evaluation_ratio_to_zero()
     assert 0.0 in values
     zeros = [index for index, value in enumerate(values) if value == 0.0]
     assert any(value > 0.0 for value in values[zeros[0] + 1 :])
+
+
+def test_smoothed_controller_refuses_a_metric_the_accuracy_does_not_report():
+    from saealib import SmoothedController
+    from saealib.exceptions import ValidationError
+
+    controller = SmoothedController(metric="spearmann")
+
+    def decide(accuracy):
+        state: Any = SimpleNamespace(
+            surrogate_accuracy={"strategy.surrogate_manager": accuracy}
+        )
+        return controller.decide(state)
+
+    before = decide(None)[0].value
+    assert decide(SurrogateAccuracy(n_samples=0))[0].value == before
+    with pytest.raises(ValidationError, match=r"'spearmann'.*'spearman', 'rmse'"):
+        decide(SurrogateAccuracy(metrics={"spearman": 1.0, "rmse": 0.0}, n_samples=3))

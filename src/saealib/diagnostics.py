@@ -844,6 +844,11 @@ for _runtime_name, _runtime_description in (
         "A bound component was written outside its pending view.",
     ),
     ("runtime_closed", "A call was made on a run that is closed."),
+    ("runtime_finished", "A change was asked for after the run finished."),
+    (
+        "initializer_already_used",
+        "An initializer was changed after it gave the initial candidates.",
+    ),
     ("branch_problem", "A Problem would be counted on both sides."),
     ("branch_template_copy_failed", "A branch template cannot be copied."),
     ("branch_evaluator_not_immediate", "A branch evaluator is not immediate."),

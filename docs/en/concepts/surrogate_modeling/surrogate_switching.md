@@ -44,6 +44,7 @@ If `metrics` is omitted from `AccuracyEvaluator`'s constructor, all three metric
 
 `ThresholdController(position, levels, metric="spearman", source="strategy.surrogate_manager")` replaces the component at `position` when the metric crosses ascending `(lower_bound, component)` levels. The highest bound that does not exceed the metric wins; a missing or non-finite metric selects the first level as the fallback.
 `SmoothedController` smooths the metric and writes an integer parameter such as `gen_ctrl`.
+With `gen_ctrl=0` the strategy keeps fitting the surrogate while the manager has an `accuracy_evaluator`, so the controller can raise the value again. A metric name that the report does not contain raises `ValidationError` with the available names.
 Register a controller with `runtime.add_controller(controller)`; it decides once per committed step and returns `ReplaceComponent` or `SetParameter` commands.
 
 The following example replaces a surrogate manager with `ThresholdController`:

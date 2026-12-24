@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Sized
+from collections.abc import Iterable, Iterator, Mapping, Sized
 from typing import Any, cast
 
 from saealib.component.base import Component
-from saealib.component.position import Position
+from saealib.component.position import Attribute, Index, Key, Position
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.execution._optimization_parts import (
     _carries_role,
@@ -73,40 +73,37 @@ def _required_component_diagnostics(
     part: _OptimizationPart,
 ) -> tuple[Diagnostic, ...]:
     diagnostics: list[Diagnostic] = []
-    required_children, warning = _declaration(
-        part.tree[part.root],
-        part.root,
-        "_required_children",
-        "required child declaration",
-    )
-    if warning is not None:
-        diagnostics.append(warning)
-    for name in required_children:
-        position = part.root.child_attribute(name)
-        if part.tree.get(position) is None:
-            diagnostics.append(_missing_component(name, position))
-    strategy_position = part.root.child_attribute("strategy")
-    strategy = part.tree.get(strategy_position)
-    if strategy is not None:
-        strategy_required, warning = _declaration(
-            strategy,
-            strategy_position,
-            "_required_children",
-            "required child declaration",
+    for position in (part.root, part.root.child_attribute("strategy")):
+        owner = part.tree.get(position)
+        if owner is None:
+            continue
+        required, warning = _declaration(
+            owner, position, "_required_children", "required child declaration"
         )
         if warning is not None:
             diagnostics.append(warning)
-        for name in strategy_required:
-            position = strategy_position.child_attribute(name)
-            if part.tree.get(position) is None:
-                diagnostics.append(_missing_component(name, position))
+        for name in required:
+            place = position.child_attribute(name)
+            if part.tree.get(place) is not None:
+                continue
+            if name in _single_children(owner) and vars(owner).get(name) is not None:
+                # The value is there, and the check of its form reports it.
+                continue
+            if _direct_positions(part.tree, position, name):
+                continue
+            diagnostics.append(_missing_component(name, place))
     return tuple(diagnostics)
 
 
 def _protocol_diagnostic(
     component: Component, name: str, position: Position
 ) -> Diagnostic:
-    role = _SLOT_ROLES[name]
+    return _role_mismatch(component, name, _SLOT_ROLES[name], position)
+
+
+def _role_mismatch(
+    component: Component, name: str, role: str, position: Position
+) -> Diagnostic:
     return Diagnostic(
         severity=Severity.ERROR,
         code="component_protocol_mismatch",
@@ -121,13 +118,18 @@ def _protocol_diagnostic(
 
 def _root_attribute_positions(part: _OptimizationPart, name: str) -> list[Position]:
     """Return direct slot positions below ``part.root`` that name ``name``."""
-    from saealib.component.position import Attribute, Index, Key
+    return _direct_positions(part.positions, part.root, name)
 
+
+def _direct_positions(
+    positions: Iterable[Position], owner: Position, name: str
+) -> list[Position]:
+    """Return the ``positions`` below ``owner`` at ``name``, also in a container."""
     found: list[Position] = []
-    for position in part.positions:
-        if position == part.root:
+    for position in positions:
+        if position.parts[: len(owner.parts)] != owner.parts:
             continue
-        remainder = position.parts[len(part.root.parts) :]
+        remainder = position.parts[len(owner.parts) :]
         if not remainder or type(remainder[0]) is not Attribute:
             continue
         if remainder[0].name != name:
@@ -150,12 +152,10 @@ def _protocol_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
     strategy = part.tree.get(strategy_position)
     if strategy is not None:
         for name in _STRATEGY_SLOTS:
-            position = strategy_position.child_attribute(name)
-            component = part.tree.get(position)
-            if component is not None and not _carries_role(
-                component, _SLOT_ROLES[name]
-            ):
-                diagnostics.append(_protocol_diagnostic(component, name, position))
+            for position in _direct_positions(part.tree, strategy_position, name):
+                component = part.tree[position]
+                if not _carries_role(component, _SLOT_ROLES[name]):
+                    diagnostics.append(_protocol_diagnostic(component, name, position))
     from saealib.comparators.rules import ConstraintRule
 
     for comparator_position in _root_attribute_positions(part, "comparator"):
@@ -180,6 +180,145 @@ def _protocol_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
                     resolutions=("Place a ConstraintRule at constraint_rule.",),
                 )
             )
+    return tuple(diagnostics)
+
+
+def _is_slot(owner: Component, name: str) -> bool:
+    """Return whether the slot checks cover an attribute of ``owner``."""
+    return (name in _STRATEGY_SLOTS and _carries_role(owner, "strategy")) or (
+        name in (*_ROOT_SLOTS, "termination") and _carries_role(owner, "optimization")
+    )
+
+
+def _empty_place(owner: Component, name: str, role: str, path: Position) -> Diagnostic:
+    return Diagnostic(
+        severity=Severity.ERROR,
+        code="missing_required_component",
+        message=(
+            f"{type(owner).__name__}.{name} is empty, but it needs a component "
+            f"with the {role!r} role."
+        ),
+        path=path,
+        resolutions=(f"Provide a component with the {role!r} role.",),
+    )
+
+
+def _form_diagnostic(
+    owner: Component, name: str, role: str, path: Position, value: Any, needed: str
+) -> Diagnostic:
+    return Diagnostic(
+        severity=Severity.ERROR,
+        code="component_protocol_mismatch",
+        message=(
+            f"{type(owner).__name__}.{name} holds a {type(value).__name__}, but it "
+            f"needs {needed} with the {role!r} role."
+        ),
+        path=path,
+        resolutions=(f"Provide {needed} with the {role!r} role.",),
+    )
+
+
+def _place_form_diagnostics(
+    owner: Component, position: Position
+) -> Iterator[Diagnostic]:
+    """Report the declared places of one component that hold the wrong kind of value.
+
+    A place holds one component, or a container of components when the class of the
+    owner names the container type in ``_child_collections``.  The roles of the
+    components themselves are checked at their own positions.
+    """
+    values = vars(owner)
+    for name, role in _declared_places(owner).items():
+        if name not in values:
+            continue
+        value, path = values[name], position.child_attribute(name)
+        collection = getattr(type(owner), "_child_collections", {}).get(name)
+        if value is None or (type(value) in (list, tuple, dict) and not value):
+            if name not in getattr(type(owner), "_optional_children", ()):
+                yield _empty_place(owner, name, role, path)
+                continue
+            if value is None:
+                continue
+        if collection is None:
+            if not isinstance(value, Component):
+                yield _form_diagnostic(owner, name, role, path, value, "one component")
+        elif type(value) is not collection:
+            yield _form_diagnostic(
+                owner, name, role, path, value, f"a {collection.__name__} of components"
+            )
+        else:
+            for key, item in value.items() if collection is dict else enumerate(value):
+                if not isinstance(item, Component):
+                    segment = Key(value=key) if collection is dict else Index(value=key)
+                    yield _form_diagnostic(
+                        owner,
+                        name,
+                        role,
+                        Position(*path.parts, segment),
+                        item,
+                        "one component",
+                    )
+
+
+def _declared_places(owner: Component) -> Mapping[str, str]:
+    """Return the attributes of a component whose class fixes their role."""
+    roles = getattr(type(owner), "_child_roles", None)
+    return roles if isinstance(roles, Mapping) else {}
+
+
+def _single_children(owner: Component) -> tuple[str, ...]:
+    """Return the slots whose reader takes one component, as its class declares."""
+    return getattr(type(owner), "_single_children", ())
+
+
+def _slot_form_diagnostics(part: _OptimizationPart) -> Iterator[Diagnostic]:
+    """Report the slots of an optimization that need one component and hold another.
+
+    A missing component is reported by the check of the required children.
+    """
+    for position in (part.root, part.root.child_attribute("strategy")):
+        owner = part.tree.get(position)
+        if owner is None:
+            continue
+        for name in _single_children(owner):
+            value = vars(owner).get(name)
+            if value is not None and not isinstance(value, Component):
+                yield _form_diagnostic(
+                    owner,
+                    name,
+                    _SLOT_ROLES[name],
+                    position.child_attribute(name),
+                    value,
+                    "one component",
+                )
+
+
+def _child_role_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
+    """Check the children against the roles the class of their owner declares.
+
+    ``_child_roles`` maps an attribute name to the role a component held there,
+    directly or in a container, has to carry.  ``_child_collections`` maps the
+    attributes that hold a container to its type; every other one holds one
+    component.  An attribute cannot be empty unless ``_optional_children`` names it.
+    """
+    diagnostics: list[Diagnostic] = []
+    for position in part.positions:
+        diagnostics.extend(_place_form_diagnostics(part.tree[position], position))
+        if position == part.root:
+            continue
+        owner_position = part.tree.parent_of(position)
+        if owner_position is None:
+            continue
+        segment = position.parts[len(owner_position.parts)]
+        if type(segment) is not Attribute:
+            continue
+        name = segment.name
+        role = _declared_places(part.tree[owner_position]).get(name)
+        if role is None:
+            continue
+        component = part.tree[position]
+        if not _carries_role(component, role):
+            diagnostics.append(_role_mismatch(component, name, role, position))
     return tuple(diagnostics)
 
 
@@ -411,6 +550,8 @@ def _component_checks(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
     return (
         *_required_component_diagnostics(part),
         *_protocol_diagnostics(part),
+        *_slot_form_diagnostics(part),
+        *_child_role_diagnostics(part),
     )
 
 

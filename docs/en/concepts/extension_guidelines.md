@@ -126,6 +126,7 @@ Use it in situations that don't directly import classes, such as config-driven c
 
 **`register(name=None)`** (decorator): Registers a class or function with the registry.
 Adding `@register()` to a custom `Algorithm`/`Surrogate` subclass lets it be referenced by a short name just like a built-in component.
+A name that another class holds raises `ValidationError`. Defining the same class again, for example by running a notebook cell twice, replaces the entry.
 
 ```python
 from saealib import register

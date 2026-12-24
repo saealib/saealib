@@ -6,12 +6,14 @@ from hypothesis import Phase, settings
 from hypothesis import strategies as st
 from hypothesis.stateful import (
     RuleBasedStateMachine,
+    precondition,
     rule,
     run_state_machine_as_test,
 )
 
 from _support.hypothesis_profiles import profile_settings
 from _support.run_checks import CheckedRun
+from _support.run_components import Part
 from _support.run_model import Change
 
 SCALES = st.sampled_from((0.2, 0.3, 0.5, 0.9))
@@ -53,11 +55,17 @@ class RunMachine(RuleBasedStateMachine):
 
     @rule(kind=st.sampled_from(("set", "replace", "replace")), scale=SCALES)
     def request(self, kind: str, scale: float) -> None:
-        if not self.model.short and (kind == "set" or self.can_replace()):
+        if not self.model.short:
             self.model.request(Change(kind, scale))
 
-    def can_replace(self) -> bool:
-        """Leave out two orders whose effect the documentation does not state."""
-        after_a_parameter_of_the_same_place = self.model.parameter_waits
-        before_a_retry = self.model.retrying
-        return not (after_a_parameter_of_the_same_place or before_a_retry)
+    @precondition(lambda self: self._open() and self.model.step >= 0)
+    @rule(which=st.sampled_from(("running", "running", "former", "new")))
+    def request_part(self, which: str) -> None:
+        """Ask for the part in place, for one used before, or for a new one."""
+        parts = [part for _source, part in self.model.parts.values()]
+        choices = {
+            "running": self.model.part_of(self.model.component),
+            "former": parts[0] if parts else Part(),
+            "new": Part(),
+        }
+        self.model.request(Change("part", source=choices[which]))

@@ -13,6 +13,7 @@ from _support.component_fixtures import ChildContainerComponent, NamedChildCompo
 from _support.driven_runtimes import ScriptedOptimizer, commit_runtime
 from _support.narrowing import root_strategy
 from _support.problems import sphere_problem_bounded_by_five
+from _support.run_copies import run_copy
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScaledStrategy
 
@@ -83,6 +84,7 @@ def test_a_non_portable_run_accepts_a_non_checkpointable_component() -> None:
         replacement = Unsavable()
         runtime.request(ReplaceComponent("strategy.second", replacement))
         assert runtime.step() is StepStatus.ADVANCED
+        replacement = run_copy(runtime, replacement)
         assert root_strategy(runtime, ScaledStrategy).second is replacement
 
 
@@ -242,6 +244,7 @@ def test_a_pending_archive_row_accepts_an_incoming_closed_component() -> None:
         replacement = ClosedPopulation()
         runtime.request(ReplaceComponent("strategy.second", replacement))
         assert runtime.step() is StepStatus.ADVANCED
+        replacement = run_copy(runtime, replacement)
         assert root_strategy(runtime, ScaledStrategy).second is replacement
         assert any(
             np.array_equal(row, [1.0, 1.0])

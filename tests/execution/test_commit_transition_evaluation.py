@@ -9,6 +9,7 @@ import pytest
 from _support.component_fixtures import ColumnSource
 from _support.component_fixtures import WriteRecordingComponent as _Component
 from _support.driven_runtimes import scripted_runtime
+from _support.run_copies import run_copy
 from _support.runtime_control import (
     MetadataAskingTransition,
     request_transition_replacement,
@@ -540,6 +541,7 @@ def test_a_commit_point_reports_its_requests_before_the_configuration() -> None:
         ]
         committed = seen[-1]
         assert committed.version == runtime.configuration_version
+        replacement = run_copy(runtime, replacement)
         assert [change.current for change in committed.changes] == [replacement]
     finally:
         runtime.close()

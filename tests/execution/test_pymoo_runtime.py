@@ -27,6 +27,7 @@ from _support.problems import (
     linear_permutation_problem,
     optional_constraint_sphere_problem,
 )
+from _support.run_copies import run_copy
 from _support.runtime_control import drive_limited, settle_runtime
 from _support.scripted_evaluators import (
     PartialScriptedEvaluator,
@@ -1060,7 +1061,9 @@ def test_columns_follow_pymoo_replacement_and_reinsertion_rebuilds_engine() -> N
         assert run.step() is StepStatus.ADVANCED
         assert "pymoo_idx" in run.optimization.published.population.schema
         assert "pymoo_idx" in run.optimization.published.archive.schema
-        _assert_mirrored(run.optimization.observation.population, pymoo)
+        first = run_copy(run, pymoo)
+        _assert_mirrored(run.optimization.observation.population, first)
+        assert pymoo._working_engine is None
         assert engine.setup_seeds == []
         run.request(ReplaceComponent(position, baseline_ga(problem)))
         assert run.step() is StepStatus.ADVANCED
@@ -1068,6 +1071,8 @@ def test_columns_follow_pymoo_replacement_and_reinsertion_rebuilds_engine() -> N
         assert "pymoo_idx" not in run.optimization.published.archive.schema
         run.request(ReplaceComponent(position, pymoo))
         assert run.step() is StepStatus.ADVANCED
+        original, pymoo = pymoo, run_copy(run, pymoo)
+        assert original._working_engine is None
         assert pymoo._initialized is True
         assert pymoo._working_engine is not None
         assert engine.setup_seeds == []
@@ -1476,8 +1481,9 @@ def test_noncopyable_engine_is_refused_as_replacement_before_publication() -> No
         error = raised.value
         assert error.recoverable is True
         assert [item.code for item in error.diagnostics] == [
-            "pristine_copy_unavailable"
+            "component_protocol_mismatch"
         ]
+        assert "cannot be copied" in error.diagnostics[0].message
         assert error.diagnostics[0].path == position
         assert error.version == version
         assert run.configuration_version == version

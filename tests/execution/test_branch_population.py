@@ -780,20 +780,25 @@ def test_a_child_without_an_initializer_starts_from_the_rows_it_received() -> No
         assert child.observation.fe == 2 + 2 * 2
 
 
-def test_population_start_reports_an_empty_archive_at_the_first_fit() -> None:
+@pytest.mark.parametrize("local", [False, True])
+def test_population_start_reports_an_empty_archive_at_the_first_fit(
+    local: bool,
+) -> None:
     from saealib.acquisition import MeanPrediction
     from saealib.strategies import GenerationBasedStrategy
     from saealib.surrogate import (
         GaussianKernel,
         GlobalSurrogateManager,
+        LocalSurrogateManager,
         RBFSurrogate,
     )
 
+    manager = LocalSurrogateManager if local else GlobalSurrogateManager
     algorithm = DirectStrategy(n_offspring=2, algorithm=PSO()).algorithm
     surrogate_strategy = GenerationBasedStrategy(
         1,
         algorithm=algorithm,
-        surrogate_manager=GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+        surrogate_manager=manager(RBFSurrogate(GaussianKernel())),
         acquisition=MeanPrediction(),
     )
     inner = Optimizer(
@@ -826,7 +831,7 @@ def test_population_start_reports_an_empty_archive_at_the_first_fit() -> None:
     with _open(runtime):
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.raises(
-            ValidationError, match="train_x must contain at least one sample"
+            ValidationError, match=r"archive holds no evaluated row.*receive"
         ):
             runtime.step()
 

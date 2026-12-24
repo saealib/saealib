@@ -164,7 +164,9 @@ def _knn_data(
         _constraint_values(collection, owner)
     effective = _effective_feature_encoder(space, feature_encoder)
     if _dense_feature_path(space, effective):
-        idx, _ = collection.get_knn(candidate_x, n_neighbors)
+        idx = np.empty(0, dtype=np.intp)
+        if len(collection):
+            idx, _ = collection.get_knn(candidate_x, n_neighbors)
         return _rows_for_indices(collection, idx, target)
     features = _encode_features(space, collection.genomes, effective)
     target_values = collection.get_array(target)
@@ -179,6 +181,17 @@ def _knn_data(
     return TrainingData(train_x=features[idx], train_y=target_values[idx])
 
 
+def _require_archive_rows(archive: Any, owner: str) -> None:
+    """Refuse an archive without a row to train on."""
+    if len(archive) == 0:
+        raise ValidationError(
+            f"{owner} has nothing to train on: the archive holds no evaluated row. "
+            "The rows a branch() or solve() copy starts from with population= do not "
+            "enter its archive; hand rows to the copy's receive() instead, or let the "
+            "template's initializer evaluate them."
+        )
+
+
 def _source_collection(
     archive: Archive, population: Population | None, source: str, *, owner: str
 ) -> Any:
@@ -187,6 +200,7 @@ def _source_collection(
         if population is None:
             raise ValidationError(f"{owner}: source='population' requires population.")
         return population
+    _require_archive_rows(archive, owner)
     return archive
 
 
@@ -537,6 +551,7 @@ class ReferencePointComparisonSet(TrainingSet):
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
         comparator = _require_comparator(comparator, "ReferencePointComparisonSet")
+        _require_archive_rows(archive, "ReferencePointComparisonSet")
         train_x = _collection_features(archive, self.problem.space, feature_encoder)
         return _reference_point_data(
             archive, train_x, population, self.ref_source, comparator

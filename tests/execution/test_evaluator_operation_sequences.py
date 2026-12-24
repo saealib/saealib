@@ -295,14 +295,10 @@ class _AsyncEvaluatorMachine(RuleBasedStateMachine):
             {"queued", "running", "detached_running", "done_inner"}, choice
         )
         detached = self.evaluator.detach(job.handle)
-        if job.status == "done_inner":
-            if detached:
-                assert job.handle.status is EvaluationStatus.CANCELLED
-                job.status = "detached_done"
-            else:
-                assert job.handle.status is EvaluationStatus.PENDING
-            return
         assert detached
+        if job.status == "done_inner":
+            assert job.handle.status is EvaluationStatus.PENDING
+            return
         assert job.handle.status is EvaluationStatus.CANCELLED
         if job.status == "queued":
             assert not job.started.is_set()
@@ -528,3 +524,31 @@ def test_submitted_jobs_respect_limits_and_each_run_once():
             job.gate.set()
         with contextlib.suppress(Exception):
             evaluator.close()
+
+
+def test_detaching_a_completed_evaluation_keeps_its_state_and_result():
+    evaluator = AsyncEvaluator(SerialEvaluator())
+    handles = [
+        evaluator.submit(
+            EvaluationRequest(
+                np.int64(rid), np.asarray([rid], dtype=np.int64), x=np.ones((1, 2))
+            ),
+            _problem(),
+        )
+        for rid in (1, 2)
+    ]
+    try:
+        collected = evaluator.collect(handles[0], wait=True)
+        assert _wait_for(lambda: handles[1].backend_token.done)
+        for handle in handles:
+            status = handle.status
+            assert evaluator.detach(handle)
+            assert handle.status is status
+        assert handles[0].status is EvaluationStatus.COMPLETED
+        again = evaluator.collect(handles[0], wait=False)
+        assert [u.result for u in again] == [u.result for u in collected]
+        (update,) = evaluator.collect(handles[1], wait=False)
+        assert update.status is EvaluationStatus.COMPLETED
+        assert update.candidate_ids.tolist() == [2]
+    finally:
+        evaluator.close()

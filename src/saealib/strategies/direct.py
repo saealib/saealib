@@ -44,6 +44,7 @@ class DirectStrategy(OptimizationStrategy):
         "evaluation_planner",
         "feedback_builder",
     )
+    _single_children: tuple[str, ...] = _required_children
     algorithm: Any
     evaluation_planner: Any
     feedback_builder: Any

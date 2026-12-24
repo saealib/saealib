@@ -377,7 +377,8 @@ class TestResolvedConfiguration:
         from saealib.strategies.gb import GenerationBasedStrategy
 
         previous = {
-            name: registry._REGISTRY[name] for name in ("GA", "GenerationBasedStrategy")
+            name: registry._REGISTRY.pop(name)
+            for name in ("GA", "GenerationBasedStrategy")
         }
         try:
 

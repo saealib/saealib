@@ -69,6 +69,14 @@ class _Named(Protocol):
 T = TypeVar("T", bound=_Named)
 
 
+def _origin(target: Any) -> tuple[str, str]:
+    """Return where a class or function is defined."""
+    return (
+        str(getattr(target, "__module__", "")),
+        str(getattr(target, "__qualname__", target.__name__)),
+    )
+
+
 def register(name: str | None = None) -> Callable[[T], T]:
     """Register a class or function under ``name`` (default ``cls.__name__``).
 
@@ -86,10 +94,23 @@ def register(name: str | None = None) -> Callable[[T], T]:
     ``MyCustomSurrogate`` can now be referenced as ``"MyCustomSurrogate"`` or
     ``{"type": "MyCustomSurrogate", "params": {...}}`` anywhere a spec is
     accepted, e.g. in a preset consumed by an optimizer.
+
+    A name that another class or function holds is refused with
+    :class:`~saealib.exceptions.ValidationError`.  Defining the same class
+    again, as re-running a notebook cell does, replaces the earlier definition.
     """
 
     def _decorator(cls: T) -> T:
-        _REGISTRY[name or cls.__name__] = cls
+        key = name or cls.__name__
+        held = _REGISTRY.get(key)
+        if held is not None and held is not cls and _origin(held) != _origin(cls):
+            raise ValidationError(
+                f"the name {key!r} is already registered for "
+                f"{'.'.join(_origin(held))}; register "
+                f"{'.'.join(_origin(cls))} under another name with "
+                "register(name=...)"
+            )
+        _REGISTRY[key] = cls
         return cls
 
     return _decorator

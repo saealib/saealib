@@ -118,6 +118,16 @@ def _metric_from_accuracy(accuracy: Any, metric: str) -> float:
         return math.nan
 
 
+def _require_known_metric(accuracy: Any, metric: str, owner: str) -> None:
+    """Refuse a metric name that a reported accuracy does not hold."""
+    metrics = getattr(accuracy, "metrics", accuracy)
+    if isinstance(metrics, Mapping) and metrics and metric not in metrics:
+        raise ValidationError(
+            f"{owner}: the surrogate accuracy has no metric {metric!r}; it reports "
+            f"{', '.join(repr(name) for name in metrics)}"
+        )
+
+
 def _error_from_metric(value: float, metric: str) -> float:
     """Map an accuracy metric to an error in ``[0, 1]``."""
     if metric in ("spearman", "r2"):
@@ -311,6 +321,9 @@ class SmoothedController(Controller):
     it does not republish the bindings or raise the configuration version, and
     the new value reaches the next proposal.  A commit point that runs while
     asynchronous evaluations are in flight follows the trial rules of the run.
+    A reported accuracy that does not hold ``metric`` raises
+    :class:`~saealib.exceptions.ValidationError`; an accuracy without any
+    metric, as a fit on too few rows reports, leaves the smoothed error as it is.
     """
 
     def __init__(
@@ -344,9 +357,9 @@ class SmoothedController(Controller):
         self, state: OptimizationState
     ) -> Sequence[SetParameter | ReplaceComponent]:
         """Update the smoothed error and write the mapped parameter value."""
-        value = _metric_from_accuracy(
-            state.surrogate_accuracy.get(self.source), self.metric
-        )
+        accuracy = state.surrogate_accuracy.get(self.source)
+        _require_known_metric(accuracy, self.metric, type(self).__name__)
+        value = _metric_from_accuracy(accuracy, self.metric)
         smoothed = self.smoothed_error
         if math.isfinite(value):
             smoothed = (1.0 - self.update_rate) * smoothed + self.update_rate * (

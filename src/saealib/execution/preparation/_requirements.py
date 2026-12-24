@@ -116,6 +116,11 @@ def _strategy_diagnostics(
     )
     surrogate_slot = part.tree.get(position.child_attribute("surrogate_manager"))
     acquisition_slot = part.tree.get(position.child_attribute("acquisition"))
+    # Such a strategy reads its own two slots, whatever else its subtree holds.
+    scores_from_surrogate, _ = _declared_flag(strategy, "_scores_from_surrogate")
+    nested = frozenset() if scores_from_surrogate else roles
+    has_surrogate = surrogate_slot is not None or bool(nested & _SURROGATE_ROLES)
+    has_acquisition = acquisition_slot is not None or "acquisition" in nested
     diagnostics: list[Diagnostic] = []
     flag, unreadable = _declared_flag(strategy, "requires_surrogate")
     missing_surrogate = False
@@ -134,29 +139,26 @@ def _strategy_diagnostics(
         if required_warning is not None:
             diagnostics.append(required_warning)
         missing_surrogate = (
-            "surrogate_manager" not in required_children
-            and not roles & _SURROGATE_ROLES
-            and surrogate_slot is None
+            "surrogate_manager" not in required_children and not has_surrogate
         )
         if missing_surrogate:
             diagnostics.append(_missing_surrogate_diagnostic(strategy, position))
         missing_acquisition = (
-            "acquisition" not in required_children
-            and "acquisition" not in roles
-            and acquisition_slot is None
+            "acquisition" not in required_children and not has_acquisition
         )
         if missing_acquisition:
             diagnostics.append(_missing_acquisition_diagnostic(strategy, position))
-    planner_unresolved = (
+    lacks_acquisition = (
         "acquisition" not in required_children
         and not missing_acquisition
-        and acquisition_slot is None
+        and not has_acquisition
     )
-    feedback_unresolved = (
+    lacks_surrogate = (
         "surrogate_manager" not in required_children
         and not missing_surrogate
-        and surrogate_slot is None
+        and not has_surrogate
     )
+    strategy_position = position
     for position in subtree:
         component = part.tree[position]
         if _carries_role(component, "evaluation_planner"):
@@ -171,7 +173,7 @@ def _strategy_diagnostics(
                         unreadable=unreadable,
                     )
                 )
-            elif flag and "acquisition" not in roles and planner_unresolved:
+            if flag and lacks_acquisition:
                 diagnostics.append(
                     _unresolved_input_diagnostic(
                         component,
@@ -182,6 +184,10 @@ def _strategy_diagnostics(
                         "Use a strategy that produces acquisition scores or select a "
                         "planner that does not require them.",
                     )
+                )
+            if flag and scores_from_surrogate and lacks_surrogate:
+                diagnostics.append(
+                    _missing_surrogate_diagnostic(strategy, strategy_position)
                 )
         if _carries_role(component, "feedback") and not _has_role_ancestor(
             part, position, "feedback"
@@ -197,7 +203,7 @@ def _strategy_diagnostics(
                         unreadable=unreadable,
                     )
                 )
-            elif flag and not roles & _SURROGATE_ROLES and feedback_unresolved:
+            elif flag and lacks_surrogate:
                 diagnostics.append(
                     _unresolved_input_diagnostic(
                         component,

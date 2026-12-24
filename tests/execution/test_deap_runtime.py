@@ -1208,8 +1208,9 @@ def test_non_copyable_deap_strategy_is_refused_at_replacement() -> None:
         error = raised.value
         assert error.recoverable is True
         assert [item.code for item in error.diagnostics] == [
-            "pristine_copy_unavailable"
+            "component_protocol_mismatch"
         ]
+        assert "cannot be copied" in error.diagnostics[0].message
         assert error.diagnostics[0].path == position
         assert run.configuration_version == version
         assert run.optimization.published is published

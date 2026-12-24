@@ -1394,7 +1394,7 @@ class TestParetoMixinFastPathEquivalence:
             assert idx == n_survivors
             assert len(archive) == n_survivors + 1
 
-    def test_partial_nan_in_existing_row_falls_back(self) -> None:
+    def test_partial_nan_written_into_a_stored_row_falls_back(self) -> None:
         n = 3
         f_arr = np.array([[3.0, np.nan], [1.0, 1.0], [5.0, 5.0]])
         cv_arr = np.zeros(n)
@@ -1405,7 +1405,8 @@ class TestParetoMixinFastPathEquivalence:
         has_nan = np.any(np.isnan(f_new)) or np.any(np.isnan(f_arr))
         assert has_nan
 
-        archive = _build_raw_archive(n, f_arr, cv_arr, dominator=counting)
+        archive = _build_raw_archive(n, np.zeros((n, 2)), cv_arr, dominator=counting)
+        archive.update_array("f", f_arr)
         idx = archive.add(x=np.array([999.0]), f=f_new, cv=0.0)
         assert counting.calls == 0  # NaN requires the scalar fallback
 

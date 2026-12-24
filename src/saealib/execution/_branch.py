@@ -31,7 +31,11 @@ from saealib.execution._random_streams import (
 )
 from saealib.execution.commit import _check_child_problem, _refuses_injected_rows
 from saealib.execution.driving import Optimizer, StepStatus
-from saealib.execution.preparation import _problem_checks
+from saealib.execution.preparation import (
+    _checks,
+    _configuration_error,
+    _problem_checks,
+)
 from saealib.execution.runtime import _pin_problem, _pin_reachable_problems
 from saealib.population import Population
 from saealib.problem import Problem
@@ -178,17 +182,18 @@ def _copy_template(
             *caller_enclosing,
         )
         _check_child_problem(part, part_problem, enclosing)
-        for diagnostic in _problem_checks(
-            part,
-            part_problem,
-            problem_view=store.problem_view(part_problem),
-        ):
-            if diagnostic.severity is Severity.ERROR:
-                raise ConfigurationError(
-                    diagnostic.message,
-                    code=diagnostic.code,
-                    diagnostics=(diagnostic,),
+        diagnostics = [found for check in _checks._CHECKS for found in check(part)]
+        if not any(found.severity is Severity.ERROR for found in diagnostics):
+            diagnostics.extend(
+                _problem_checks(
+                    part,
+                    part_problem,
+                    problem_view=store.problem_view(part_problem),
                 )
+            )
+        refusal = _configuration_error(diagnostics)
+        if refusal is not None:
+            raise refusal
     return copied, tree, problems
 
 

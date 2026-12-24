@@ -8,6 +8,7 @@ import pytest
 from _evaluator_limits import _runtime_configured
 from _support.component_fixtures import DrawingInitializer
 from _support.problems import sphere_problem_bounded_by_five as _problem
+from _support.run_copies import run_copy
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import SerialEvaluator
@@ -124,6 +125,7 @@ def test_replacing_a_termination_component_changes_the_next_stop_test() -> None:
         assert runtime.optimization.finish_reason == "termination"
         assert old_calls == []
         assert new_calls == [0]
+        replacement = run_copy(runtime, replacement)
         assert runtime.tree.position_of(replacement) == Position.parse("termination")
         assert root.termination is replacement
     finally:
@@ -148,6 +150,7 @@ def test_a_pending_write_to_the_termination_slot_replaces_it_at_the_commit() -> 
         root.pending.termination = replacement
         assert root.termination is not replacement
         assert runtime.step() is StepStatus.ADVANCED
+        replacement = run_copy(runtime, replacement)
         assert root.termination is replacement
         assert runtime.tree.position_of(replacement) == Position.parse("termination")
         assert runtime.step() is StepStatus.FINISHED
@@ -210,6 +213,7 @@ def test_a_run_without_termination_can_get_one_through_pending() -> None:
         replacement = Termination(max_gen(100))
         root.pending.termination = replacement
         assert runtime.step() is StepStatus.ADVANCED
+        replacement = run_copy(runtime, replacement)
         assert root.termination is replacement
         assert runtime.tree.position_of(replacement) == Position.parse("termination")
         assert root.termination is not None
@@ -229,6 +233,7 @@ def test_an_empty_termination_slot_refills_after_removal() -> None:
         first = Termination(max_gen(100))
         runtime.request(ReplaceComponent("termination", first))
         assert runtime.step() is StepStatus.ADVANCED
+        first = run_copy(runtime, first)
         assert root.termination is first
         position = runtime.tree.position_of(first)
         assert position == Position.parse("termination")
@@ -238,6 +243,7 @@ def test_an_empty_termination_slot_refills_after_removal() -> None:
         second = Termination(_stop_after_first_observation)
         runtime.request(ReplaceComponent("termination", second))
         assert runtime.step() is StepStatus.FINISHED
+        second = run_copy(runtime, second)
         assert root.termination is second
         assert runtime.optimization.finish_reason == "termination"
     finally:

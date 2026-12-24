@@ -355,6 +355,12 @@ class Optimizer(Component):
     """
 
     _required_children: ClassVar[tuple[str, ...]] = ("strategy",)
+    #: The slots that take one component and no container of components.
+    _single_children: ClassVar[tuple[str, ...]] = (
+        "strategy",
+        "initializer",
+        "comparator",
+    )
     _optional_children: ClassVar[tuple[str, ...]] = (
         "strategy",
         "initializer",
@@ -505,8 +511,10 @@ class Optimizer(Component):
             is an error listing the optimization positions.  A ``branch`` or
             ``solve`` copy takes the channels of the key matching its position.
         on_rejection : {"continue", "stop"}, optional
-            Whether a refused run-time configuration change warns and keeps
-            the published configuration or stops the run.
+            Whether a refused run-time configuration change warns or raises
+            :class:`~saealib.exceptions.ReplacementRejectedError`.  The
+            published configuration stays in effect either way, and the next
+            ``step()`` goes on with it.
 
         Returns
         -------
@@ -517,7 +525,8 @@ class Optimizer(Component):
         ------
         ConfigurationError
             If the outermost optimizer has no problem, a component cannot be
-            copied, or the copied configuration cannot be filled or prepared.
+            copied, the copied configuration cannot be filled or prepared, or
+            :meth:`validate` reports an error for it.
         """
         from saealib.execution.runtime import _create_runtime
 

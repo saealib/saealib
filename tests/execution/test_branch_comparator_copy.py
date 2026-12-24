@@ -6,6 +6,7 @@ from typing import Any
 
 from _support.branch_templates import Caller, branch_template
 from _support.problems import branch_sphere_problem
+from _support.run_copies import run_copy
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import RandomInitializer, SerialEvaluator, max_gen
@@ -93,6 +94,7 @@ def test_a_branch_copy_uses_a_template_comparator_replaced_at_run_time() -> None
             ReplaceComponent(runtime.tree.position_of(template.comparator), replacement)
         )
         assert runtime.step() is StepStatus.ADVANCED
+        replacement = run_copy(runtime, replacement)
         assert template.comparator is replacement
         child = caller.children[0]
         assert child.comparator is not replacement
@@ -243,6 +245,7 @@ def test_returning_an_original_default_comparator_keeps_it_explicit() -> None:
         explicit = SingleObjectiveComparator(direction=-1.0)
         runtime.request(ReplaceComponent(position, explicit))
         assert runtime.step() is StepStatus.ADVANCED
+        explicit = run_copy(runtime, explicit)
         assert template.comparator is explicit
         runtime.request(ReplaceComponent(position, original))
         assert runtime.step() is StepStatus.ADVANCED
@@ -273,6 +276,7 @@ def test_a_moved_default_comparator_keeps_its_framework_default_mark() -> None:
         runtime.request(ReplaceComponent(template_position, replacement))
         runtime.request(ReplaceComponent(comparator_position, original))
         assert runtime.step() is StepStatus.ADVANCED
+        replacement = run_copy(runtime, replacement)
         assert caller.inner is replacement
         assert replacement.comparator is not original
         child = caller.children[0]

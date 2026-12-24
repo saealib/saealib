@@ -7,9 +7,10 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
-from _support.component_fixtures import ColumnSource, SlotComponent
+from _support.component_fixtures import ColumnSource, NoColumns, SlotComponent
 from _support.composite_optimizers import ParentOptimizer
 from _support.problems import repeated_sphere_problem
+from _support.run_copies import run_copy
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
@@ -396,8 +397,9 @@ def test_a_column_enters_a_used_child_and_leaves_with_its_component() -> None:
         ):
             assert "score" not in collection.schema
         assert "score" not in runtime.optimization.observation.population.schema
+        column = run_copy(runtime, column)
         position = runtime.tree.position_of(column)
-        runtime.request(ReplaceComponent(position, SlotComponent()))
+        runtime.request(ReplaceComponent(position, NoColumns()))
         runtime.step()
         for collection in (
             first_state.published.population,
@@ -405,7 +407,7 @@ def test_a_column_enters_a_used_child_and_leaves_with_its_component() -> None:
             first_state.published.pareto_archive,
         ):
             assert "score" not in collection.schema
-        assert position not in first_state._declared_names
+        assert not first_state._declared_names.get(position)
         assert "score" not in runtime.optimization.published.population.schema
     finally:
         runtime.close()
@@ -453,6 +455,7 @@ def test_one_optimization_prepares_its_own_facts_and_history_only() -> None:
         assert first.observation is not first_before
         assert second.observation is second_before
         assert runtime.optimization.observation is not root_before
+        replacement_slot = run_copy(runtime, replacement_slot)
         assert runtime.optimization.observation.tree[slot_position] is replacement_slot
     finally:
         runtime.close()
@@ -494,6 +497,7 @@ def test_replacing_a_used_child_strategy_updates_its_completion() -> None:
             if any(not entry["final"] for entry in replacement.applied):
                 break
             runtime.step()
+        replacement = run_copy(runtime, replacement)
         assert [entry["final"] for entry in replacement.applied][:2] == [False, False]
     finally:
         runtime.close()
@@ -689,6 +693,7 @@ def test_the_place_of_a_nested_optimizer_belongs_to_its_parent() -> None:
         (context,) = look.contexts
         assert context.observation.position == runtime.tree.position_of(child)
         assert runtime.optimization.observation is not before
+        new = run_copy(runtime, new, changed=("comparator",))
         assert runtime.optimization.observation.tree[position] is new
     finally:
         runtime.close()

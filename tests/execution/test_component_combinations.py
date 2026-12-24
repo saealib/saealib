@@ -44,6 +44,7 @@ from _support.known_defects import (
     matching_defects,
     matching_exclusions,
 )
+from _support.run_copies import run_copy
 from _support.values import (
     Verification,
     check_publication,
@@ -210,6 +211,15 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
         (
             "evaluation.md and preparation: RatioEvaluation/TopKEvaluation require "
             "acquisition scores, Direct/Steady produce none"
+        ),
+    ),
+    (
+        lambda c: c.get("planner") in {"ratio", "topk"}
+        and c.get("strategy") == "gb"
+        and c.get("algorithm") == "pso",
+        (
+            "an algorithm that updates every row needs one evaluated row per "
+            "candidate; ValidationError from GenerationBasedStrategy"
         ),
     ),
     (
@@ -497,7 +507,7 @@ def _verify_change(
         raise AssertionError(
             f"{case.change} recorded no strategy replacement for {_case_text(case)}"
         )
-    replacement = command.component
+    replacement = run_copy(runtime, command.component)
     algorithm = runtime.optimizer.strategy.algorithm
     if hasattr(replacement, "algorithm"):
         if runtime.optimizer.strategy is not replacement:

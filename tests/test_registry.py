@@ -401,13 +401,13 @@ class TestToSpec:
         assert to_spec(obj) == {"type": "OptionalOnly", "params": {}}
 
     def test_missing_required_attr_raises_validation_error(self):
-        class Needy:
+        class Hiding:
             def __init__(self, required_arg):
                 pass  # does not store self.required_arg
 
-        register("Needy")(Needy)
+        register("Hiding")(Hiding)
         with pytest.raises(ValidationError):
-            to_spec(Needy(1))
+            to_spec(Hiding(1))
 
     def test_var_positional_becomes_list_params(self):
         convoy = Convoy(Engine(power=1), Engine(power=2))
@@ -575,12 +575,12 @@ class TestToSpec:
         assert to_spec(NoInit()) == {"type": "NoInit", "params": {}}
 
     def test_no_init_class_round_trips(self):
-        class NoInit:
+        class RoundTrip:
             pass
 
-        register("NoInit")(NoInit)
-        rebuilt = build(to_spec(NoInit()))
-        assert isinstance(rebuilt, NoInit)
+        register("RoundTrip")(RoundTrip)
+        rebuilt = build(to_spec(RoundTrip()))
+        assert isinstance(rebuilt, RoundTrip)
 
     def test_var_keyword_attrs_merged_into_params(self):
         obj = KwargsPlugin(alpha=1, beta="two")
@@ -760,3 +760,33 @@ class TestInjectParams:
     def test_leaves_literal_control_mapping_untouched(self):
         spec = {"type": "$literal", "value": {"power": 1}}
         assert _inject_params(spec, power=250) == spec
+
+
+def test_a_name_another_class_holds_is_refused():
+    from saealib.registry import get
+
+    original = get("RBFSurrogate")
+
+    class RBFSurrogate:
+        pass
+
+    with pytest.raises(ValidationError, match=r"RBFSurrogate.*already registered"):
+        register()(RBFSurrogate)
+    assert get("RBFSurrogate") is original
+    register("RenamedRBFSurrogate")(RBFSurrogate)
+    assert get("RenamedRBFSurrogate") is RBFSurrogate
+
+
+def test_defining_the_same_class_again_replaces_the_registration():
+    from saealib.registry import get
+
+    def define():
+        @register()
+        class RedefinedInPlace:
+            pass
+
+        return RedefinedInPlace
+
+    first, second = define(), define()
+    assert first is not second
+    assert get("RedefinedInPlace") is second

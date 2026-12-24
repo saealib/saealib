@@ -35,6 +35,7 @@ from _support.problems import (
     short_sequence_problem,
 )
 from _support.recording_strategies import CountingSwarm, RecordingGA, RecordingSwarm
+from _support.run_copies import run_copy
 from _support.runtime_control import drive_limited
 from _support.scripted_evaluators import (
     HeldEvaluator,
@@ -114,7 +115,7 @@ from saealib.surrogate import (
     SklearnGPRSurrogate,
     TopKBipartitionSet,
 )
-from saealib.surrogate.accuracy import KFoldAccuracyEvaluator
+from saealib.surrogate.accuracy import KFoldAccuracyEvaluator, LOOAccuracyEvaluator
 from saealib.surrogate.manager import product_combine
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf_kernels import GaussianKernel
@@ -566,16 +567,110 @@ def test_proposal_predictions_none_children_and_explicit_predicted_feedback() ->
         )
         assert proposal.predictions is None
         assert proposal.generations == 3
+
+
+class _ProposalLog(GenerationBasedStrategy):
+    def __init__(self, gen_ctrl: int, **parts: Any) -> None:
+        super().__init__(gen_ctrl, **parts)
+        self.proposals: list[Any] = []
+
+    def propose(
+        self,
+        population: Any,
+        archive: Any,
+        *,
+        progress: Any,
+        limit: int | None,
+        comparator: Any = None,
+    ) -> Any:
+        proposal = super().propose(
+            population, archive, progress=progress, limit=limit, comparator=comparator
+        )
+        self.proposals.append((proposal, archive.extract(np.arange(len(archive)))))
+        return proposal
+
+
+@pytest.mark.parametrize("gen_ctrl", [0, 2])
+@pytest.mark.parametrize("part", ["ratio", "topk", "predicted"])
+def test_the_evaluated_generation_is_predicted_and_scored_when_a_part_needs_it(
+    gen_ctrl: int, part: str
+) -> None:
+    problem = optional_constraint_sphere_problem()
+    parts: dict[str, Any] = {
+        "ratio": {"evaluation_planner": RatioEvaluation(0.4)},
+        "topk": {"evaluation_planner": TopKEvaluation(2)},
+        "predicted": {"feedback_builder": PredictedFeedback()},
+    }[part]
+    strategy = _ProposalLog(
+        gen_ctrl,
+        algorithm=baseline_ga(problem),
+        surrogate_manager=rbf_surrogate_manager(),
+        acquisition=MeanPrediction(),
+        **parts,
+    )
     with strategy_runtime_context(
         problem,
-        generation_strategy(problem, feedback_builder=PredictedFeedback()),
+        strategy,
         initializer=RandomInitializer(8, 5),
-        termination=max_gen(3),
+        termination=max_gen(6),
         seed=47,
-    ) as refused:
-        assert refused.step() is StepStatus.ADVANCED
-        with pytest.raises(ValidationError, match="objective channel"):
-            refused.step()
+    ) as run:
+        while run.step() is not StepStatus.FINISHED:
+            pass
+        assert strategy.proposals
+        for proposal, archive in strategy.proposals:
+            candidates = proposal.candidates
+            manager = rbf_surrogate_manager()
+            manager.surrogate.fit(archive.get_array("x"), archive.get_array("f"))
+            expected = manager.surrogate.predict(candidates.get_array("x")).value
+            np.testing.assert_allclose(proposal.predictions.value, expected)
+            planned = [
+                int(value)
+                for request in proposal.plan.requests
+                for value in request.candidate_ids
+            ]
+            ids = candidates.get_array("id")
+            if part == "predicted":
+                assert proposal.scores is None
+                assert planned == ids.tolist()
+            else:
+                best = np.argsort(expected[:, 0], kind="stable")[:2]
+                assert set(planned) == set(ids[best].tolist())
+
+
+@pytest.mark.parametrize("composite", [False, True])
+def test_a_manager_that_measures_accuracy_is_fitted_at_gen_ctrl_zero(
+    composite: bool,
+) -> None:
+    problem = optional_constraint_sphere_problem()
+
+    def values(measured: bool) -> tuple[Any, np.ndarray]:
+        manager: Any = GlobalSurrogateManager(
+            RBFSurrogate(GaussianKernel()),
+            accuracy_evaluator=LOOAccuracyEvaluator() if measured else None,
+        )
+        if composite:
+            manager = CompositeSurrogateManager({"objective": manager})
+        with strategy_runtime_context(
+            problem,
+            generation_strategy(problem, gen_ctrl=0, manager=manager),
+            initializer=RandomInitializer(8, 5),
+            termination=max_gen(3),
+            seed=47,
+        ) as run:
+            while run.step() is not StepStatus.FINISHED:
+                pass
+            observation = run.optimization.observation
+            return (
+                observation.surrogate_accuracy["strategy.surrogate_manager"],
+                observation.archive.get_array("x").copy(),
+            )
+
+    accuracy, x = values(True)
+    assert accuracy is not None and "spearman" in accuracy.metrics
+    without, same_x = values(False)
+    assert without is None
+    np.testing.assert_array_equal(x, same_x)
 
 
 @pytest.mark.parametrize("kind", ["ga", "pso"])
@@ -1369,12 +1464,13 @@ def test_parameter_updates_and_invalid_gen_ctrl_rejections() -> None:
         initializer=RandomInitializer(8, 5),
         termination=max_gen(10),
         seed=109,
+        on_rejection="stop",
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         run.request(SetParameter(run.tree.position_of(bare), "gen_ctrl", 2))
         with pytest.raises(ReplacementRejectedError) as raised:
             run.step()
-        assert raised.value.recoverable is False
+        assert raised.value.recoverable is True
         assert isinstance(raised.value.__cause__, ConfigurationError)
         assert bare.gen_ctrl == 0
 
@@ -1492,6 +1588,12 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
         ):
             run.request(ReplaceComponent(run.tree.position_of(original), replacement))
         assert run.step() is StepStatus.ADVANCED
+        assert replacement_algorithm.tells == [] and replacement_feedback.calls == []
+        replacement_algorithm = run_copy(run, replacement_algorithm)
+        replacement_manager = run_copy(run, replacement_manager)
+        replacement_acquisition = run_copy(run, replacement_acquisition)
+        replacement_planner = run_copy(run, replacement_planner)
+        replacement_feedback = run_copy(run, replacement_feedback)
         assert (
             strategy.algorithm is replacement_algorithm
             and strategy.surrogate_manager is replacement_manager
@@ -1510,6 +1612,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
         replacement_ib = individual_strategy(problem)
         run.request(ReplaceComponent(run.tree.position_of(strategy), replacement_ib))
         assert run.step() is StepStatus.ADVANCED
+        replacement_ib = run_copy(run, replacement_ib, changed=("direction",))
         assert (
             root_strategy(run, IndividualBasedStrategy) is replacement_ib
             and run.optimization.gen == 7
@@ -1525,6 +1628,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
             ReplaceComponent(run.tree.position_of(replacement_ib), replacement_ps)
         )
         assert run.step() is StepStatus.ADVANCED
+        replacement_ps = run_copy(run, replacement_ps, changed=("direction",))
         assert (
             root_strategy(run, PreSelectionStrategy) is replacement_ps
             and run.optimization.gen == 8
@@ -1534,6 +1638,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
             ReplaceComponent(run.tree.position_of(replacement_ps), replacement_direct)
         )
         assert run.step() is StepStatus.ADVANCED
+        replacement_direct = run_copy(run, replacement_direct)
         assert (
             root_strategy(run, DirectStrategy) is replacement_direct
             and run.optimization.gen == 9
@@ -1543,6 +1648,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
             ReplaceComponent(run.tree.position_of(replacement_direct), replacement_gb)
         )
         assert run.step() is StepStatus.ADVANCED
+        replacement_gb = run_copy(run, replacement_gb, changed=("direction",))
         assert (
             root_strategy(run, GenerationBasedStrategy) is replacement_gb
             and run.optimization.gen == 12
@@ -1567,6 +1673,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
         replacement = generation_strategy(problem, gen_ctrl=2)
         run.request(ReplaceComponent(run.tree.position_of(bare), replacement))
         assert run.step() is StepStatus.ADVANCED
+        replacement = run_copy(run, replacement, changed=("direction",))
         assert (
             root_strategy(run, GenerationBasedStrategy) is replacement
             and run.optimization.gen == 3
@@ -1579,6 +1686,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
         initializer=RandomInitializer(8, 5),
         termination=max_gen(10),
         seed=113,
+        on_rejection="stop",
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         run.request(
@@ -1587,8 +1695,13 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
                 None,
             )
         )
-        with pytest.raises(ConfigurationError, match="surrogate_manager"):
+        with pytest.raises(
+            ReplacementRejectedError, match="surrogate_manager"
+        ) as rejected:
             run.step()
+        assert rejected.value.recoverable is True
+        assert strategy.surrogate_manager is not None
+        assert run.step() is StepStatus.ADVANCED
 
 
 def test_assembly_roles_defaults_subclass_and_public_component_refusal() -> None:
@@ -1897,14 +2010,18 @@ def test_missing_acquisition_and_gen_ctrl_zero_manager_removal() -> None:
         initializer=RandomInitializer(8, 5),
         termination=max_gen(3),
         seed=91,
+        on_rejection="stop",
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         charged = run.ledger.charged
         submitted = len(evaluator.submitted)
         run.request(ReplaceComponent(run.tree.position_of(strategy.acquisition), None))
-        with pytest.raises(ConfigurationError, match="acquisition") as refused:
+        with pytest.raises(ReplacementRejectedError, match="acquisition") as refused:
             run.step()
+        assert refused.value.recoverable is True
+        assert [d.code for d in refused.value.diagnostics] == ["missing_acquisition"]
         assert "GenerationBasedStrategy" in str(refused.value)
+        assert strategy.acquisition is not None
         assert manager.fits == []
         assert manager.predicts == []
         assert run.ledger.charged == charged
@@ -1918,16 +2035,18 @@ def test_missing_acquisition_and_gen_ctrl_zero_manager_removal() -> None:
         initializer=RandomInitializer(8, 5),
         termination=max_gen(10),
         seed=91,
+        on_rejection="stop",
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         with pytest.raises(ReplacementRejectedError) as raised:
             run.request(SetParameter(run.tree.position_of(strategy), "gen_ctrl", 2))
             run.step()
-        assert raised.value.recoverable is False and run.fatal is True
+        assert raised.value.recoverable is True and run.fatal is False
         assert raised.value.diagnostics[0].code == "parameter_change_refused"
         assert isinstance(raised.value.__cause__, ConfigurationError)
         assert "acquisition" in str(raised.value.__cause__)
         assert strategy.gen_ctrl == 0
+        assert run.step() is StepStatus.ADVANCED
     manager = rbf_surrogate_manager(recording=True)
     strategy = generation_strategy(problem, gen_ctrl=0, manager=manager)
     with strategy_runtime_context(

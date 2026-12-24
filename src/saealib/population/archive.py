@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Hashable
+from collections.abc import Hashable, Mapping
 from typing import Any, cast
 
 import numpy as np
@@ -917,6 +917,25 @@ class Archive(ArchiveMixin, Population):
     pass
 
 
+def _selected_columns(
+    schema: Mapping[str, PopulationAttribute],
+    columns: dict[str, Any],
+    size: int,
+    keep: np.ndarray,
+) -> dict[str, Any]:
+    """Return the selected rows of a column mapping, broadcast as storage does."""
+    selected: dict[str, Any] = {}
+    for name, values in columns.items():
+        if name in ("genome", "genomes"):
+            selected[name] = values.take(keep)
+        elif name in schema:
+            spec = schema[name]
+            stored = np.empty((size, *spec.shape), dtype=spec.dtype)
+            stored[:] = values
+            selected[name] = stored[keep]
+    return selected
+
+
 class ParetoMixin:
     """
     A mixin that maintains a Pareto-non-dominated archive.
@@ -931,6 +950,8 @@ class ParetoMixin:
     - A feasible solution dominates every infeasible one.
     - Among two infeasible solutions the one with lower cv dominates.
     - Among two feasible solutions ``dominator.dominates`` is used.
+
+    A row whose ``f`` holds NaN has no known quality and is never stored.
 
     Feasibility is decided from the problem's constraints when
     ``constraints`` is given and the rows carry a ``g`` column: a row is
@@ -1052,6 +1073,81 @@ class ParetoMixin:
         cv: float = float(cv_val) if cv_val is not None else 0.0
 
         return f, cv
+
+    def _lacks_objective(self, size: int, values: Mapping[str, Any]) -> np.ndarray:
+        """Return which of ``size`` new rows storage would keep with NaN in ``f``."""
+        spec = cast(Any, self).schema.get("f")
+        if spec is None or not size:
+            return np.zeros(size, dtype=bool)
+        stored = np.zeros((size, *spec.shape), dtype=spec.dtype)
+        if "f" in values:
+            stored[:] = values["f"]
+        elif spec.default is not None:
+            stored[:] = spec.default
+        missing = np.isnan(stored.reshape(size, -1).astype(float))
+        return np.asarray(missing.any(axis=1))
+
+    def _refuses_row(
+        self, element: Individual | dict[str, Any] | None, kwargs: dict[str, Any]
+    ) -> bool:
+        """Return whether one row lacks an objective value."""
+        values: dict[str, Any] = {}
+        if "f" in kwargs:
+            values["f"] = kwargs["f"]
+        elif isinstance(element, dict):
+            values = element
+        elif element is not None and hasattr(element, "f"):
+            values["f"] = getattr(element, "f")
+        return bool(self._lacks_objective(1, values)[0])
+
+    def _append_internal(
+        self,
+        element: Individual | dict[str, Any] | None = None,
+        *,
+        preserve_ids: bool,
+        allow_duplicate_ids: bool = False,
+        **kwargs: Any,
+    ) -> None:
+        """Append one row, unless its ``f`` holds NaN."""
+        if not self._refuses_row(element, kwargs):
+            cast(Any, super())._append_internal(
+                element,
+                preserve_ids=preserve_ids,
+                allow_duplicate_ids=allow_duplicate_ids,
+                **kwargs,
+            )
+
+    def _extend_internal(
+        self, other: Any, *, preserve_ids: bool, allow_duplicate_ids: bool = False
+    ) -> None:
+        """Append the rows of ``other`` without the ones that hold NaN in ``f``."""
+        if isinstance(other, dict):
+            values = other
+            size = np.asarray(next(iter(other.values()))).shape[0]
+        else:
+            size = len(other)
+            names = [name for name in ("f", "id") if name in other.schema]
+            values = {name: other.get_array(name) for name in names}
+        lacking = self._lacks_objective(size, values)
+        if lacking.any():
+            # Every id is checked, also of the rows that are left out.
+            cast(Any, self)._validate_incoming_ids(
+                values,
+                size,
+                preserve_ids=preserve_ids,
+                allow_duplicate_ids=allow_duplicate_ids,
+            )
+            keep = np.flatnonzero(~lacking)
+            if not len(keep):
+                return
+            other = (
+                _selected_columns(cast(Any, self).schema, other, size, keep)
+                if isinstance(other, dict)
+                else other.extract(keep)
+            )
+        cast(Any, super())._extend_internal(
+            other, preserve_ids=preserve_ids, allow_duplicate_ids=allow_duplicate_ids
+        )
 
     def _rebind_constraints(self, constraints: list[Any] | None) -> None:
         """Bind the problem's constraints and rebuild the stored rows under them.
@@ -1211,6 +1307,9 @@ class ParetoMixin:
             and np.any(self.get_array("id") == id_val)  # ty: ignore[missing-attribute]
         ):
             raise ValidationError(f"Duplicate candidate id {id_val}")
+
+        if self._refuses_row(element, kwargs):
+            return -1
 
         # Check whether any existing solution dominates the new one.
         if self._size > 0:  # ty: ignore[missing-attribute]

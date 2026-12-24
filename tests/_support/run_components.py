@@ -21,6 +21,7 @@ from saealib import (
     max_gen,
 )
 from saealib.algorithms.base import Algorithm
+from saealib.component import Component
 from saealib.component.parameters import runtime_parameters
 from saealib.execution.driving import Proposal
 from saealib.feedback import IMPUTED, OBJECTIVE_SOURCE_CODES
@@ -65,12 +66,17 @@ class Script:
                 raise failure
 
 
+class Part(Component):
+    """A child of `Source` that has no effect on its rows."""
+
+
 @runtime_parameters("scale")
 class Source(Algorithm):
     """Write ``scale`` into the first variable and a random draw into the second."""
 
     def __init__(self, scale: float = 1.0) -> None:
         self.scale = scale
+        self.part = Part()
 
     @property
     def scale(self) -> float:

@@ -24,6 +24,7 @@ from _support.problems import (
     optional_constraint_sphere_problem,
 )
 from _support.recording_strategies import RecordingGA, recording_ga
+from _support.run_copies import run_copy
 from _support.runtime_control import drive_limited
 from _support.scripted_evaluators import (
     FidelityOffsetEvaluator,
@@ -1434,6 +1435,7 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
             )
         )
         assert run.step() is StepStatus.ADVANCED
+        replacement_planner = run_copy(run, replacement_planner)
         assert strategy.evaluation_planner is replacement_planner
         assert (run.optimization.observation.gen, run.ledger.charged) == (2, 31)
         assert evaluator.submitted[-1].metadata.get("fidelity") == 2
@@ -1446,6 +1448,7 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         )
         run.request(ReplaceComponent(run.tree.position_of(strategy), replacement_ps))
         assert run.step() is StepStatus.ADVANCED
+        replacement_ps = run_copy(run, replacement_ps, changed=("direction",))
         assert root_strategy(run, PreSelectionStrategy) is replacement_ps
         assert (run.optimization.observation.gen, run.ledger.charged) == (3, 37)
         assert evaluator.submitted[-1].metadata.get("fidelity") == 1

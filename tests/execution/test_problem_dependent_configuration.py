@@ -18,6 +18,7 @@ from _support.problems import (
     repeated_sphere_problem,
     weighted_permutation_problem,
 )
+from _support.run_copies import run_copy
 from _support.runtime_control import drive_limited
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_builders import (
@@ -478,6 +479,7 @@ def test_default_encoder_for_permutation_warns_when_entering_running_run() -> No
         )
         with pytest.warns(RuntimeWarning, match="feature_encoder_default_selected"):
             assert runtime.step() is StepStatus.ADVANCED
+        replacement = run_copy(runtime, replacement, changed=("direction",))
         assert root_strategy(runtime, IndividualBasedStrategy) is replacement
         assert runtime.configuration_version == version + 1
 

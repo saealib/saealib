@@ -20,21 +20,23 @@ The commit point never runs user code to try something out: each setter,
 handler, declaration, seed getter, fact getter, and controller call runs
 once, for real.  Structure is applied with raw writes and undone by writing the
 recorded values back.  Values come after the structure, so handlers,
-declarations, and fact getters see the new tree.  A ``ValidationError`` raised
-while values are applied is refused before publication: every instance
-dictionary and slot written in this commit point, including derived attributes
-and the construction record, is restored through the same raw-write undo as
-structure, and the change follows ``on_rejection``.  Any other exception or
-interrupt raised while values are applied is not undone: the published facts
-keep their values, the written values stay, and the run stops.  Declarations
-and facts read the configuration, as their docstrings state.
+declarations, and fact getters see the new tree.  The ``check_problem`` hooks
+run once, after the values when the commit point writes any.  A
+``ValidationError`` raised while values are applied is refused before
+publication: every instance dictionary and slot written in this commit point,
+including derived attributes and the construction record, is restored through
+the same raw-write undo as structure, and the change follows ``on_rejection``.
+Any other exception or interrupt raised while values are applied is not undone:
+the published facts keep their values, the written values stay, and the run
+stops.  Declarations and facts read the configuration, as their docstrings
+state.
 
 Not protected: an in-place change inside a container a component holds and state
 outside the run.  A non-validation failure during value application is not
 undone; a declaration or root fact getter that changes arbitrary state is not
 restored either, because the commit point promises only that it puts back the
-raw attribute writes it made.  The commit point uses no trial journal, copies
-no controller attributes, and snapshots no stream.
+raw attribute writes it made and the state of the random generators.  The
+commit point uses no trial journal and copies no controller attributes.
 
 A row request that carries no values is evaluated at the commit point, after the
 transitions and before the declarations, while no flow evaluation is
@@ -46,10 +48,12 @@ no row reaches a collection before its evaluation completed.
 from __future__ import annotations
 
 import contextlib
+import copy
 import gc
 import types
 import warnings
-from collections.abc import Callable, Iterator, Mapping, Sequence
+import weakref
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, NoReturn, cast
 from weakref import WeakKeyDictionary
@@ -69,9 +73,11 @@ from saealib.component._bindings import (
     _stored_binding,
 )
 from saealib.component.config import (
+    _canonical_value,
     _construction_argument_names,
     _live_public_argument,
     _rebuild_construction,
+    _Value,
 )
 from saealib.component.parameters import (
     _RESERVED_PARAMETER_NAMES,
@@ -81,6 +87,7 @@ from saealib.component.parameters import (
     settable_parameters,
 )
 from saealib.component.position import Attribute, Index, Key, Position
+from saealib.component.roles import roles_of
 from saealib.component.tree import (
     _holds_component,
     _instance_dictionary,
@@ -127,6 +134,7 @@ from saealib.termination import _MaxFe
 
 _VALUE = "value"
 _PLACE = "place"
+_REFUSED_COMMAND = "refused command"
 
 _NOT_PLACED = "parameter_target_unplaced"
 _UNBOUND = "parameter_target_unbound"
@@ -135,6 +143,7 @@ _PLACEMENT = "component_placement_changed"
 _DECLARATION = "column_declaration_failed"
 _FACTS = "root_facts_changed"
 _REFUSED = "parameter_change_refused"
+_UNSUITABLE = "component_protocol_mismatch"
 
 _ARCHIVE_TARGET = "archive"
 _POPULATION_TARGET = "population"
@@ -211,7 +220,8 @@ class ReplaceComponent:
         Typed absolute position the change replaces, or the path string of it.
     component : object
         Component, ``None``, or a built-in container of them the position
-        takes.
+        takes.  The run places a copy, so this object keeps no state of the
+        run.
     transition : Transition or None
         Transition the commit point runs once the change is applied.  It runs
         after the new structure and values are in effect and receives the
@@ -401,9 +411,12 @@ class _Record:
     source: str | None = None
     transition: Any = None
     arguments: tuple[str, ...] = ()
+    command: Any = None
 
     def key(self) -> tuple[Any, ...]:
         """Return the key the record deduplicates under."""
+        if self.kind is _REFUSED_COMMAND:
+            return (_REFUSED_COMMAND, id(self.command))
         if self.kind is _VALUE:
             assert self.name is not None
             return _value_key(self.component, self.name)
@@ -492,23 +505,38 @@ class _CloseRequestedError(BaseException):
 
 
 class _RejectionError(Exception):
-    """One change the commit point refused, with the position it names."""
+    """One change the commit point refused, with the position it names.
 
-    __slots__ = ("cause", "diagnostic", "position", "source")
+    ``diagnostics`` holds its reasons when they differ from those of ``cause``, and
+    ``others`` holds the further refusals the same phase of the commit point
+    found.
+    """
+
+    __slots__ = ("cause", "diagnostics", "others", "position", "source")
 
     def __init__(
         self,
         position: Position,
         cause: BaseException,
         *,
-        diagnostic: Diagnostic | None = None,
+        diagnostics: Sequence[Diagnostic] = (),
         source: str | None = None,
     ) -> None:
         super().__init__()
         self.position = position
         self.cause = cause
-        self.diagnostic = diagnostic
+        self.diagnostics = tuple(diagnostics)
         self.source = source
+        self.others: tuple[_RejectionError, ...] = ()
+
+
+def _raise_refusals(refusals: list[_RejectionError]) -> None:
+    """Raise the refusals one phase collected as one, or return without any."""
+    if not refusals:
+        return
+    first, *others = refusals
+    first.others = tuple(others)
+    raise first from first.cause
 
 
 class _PreparedOptimization:
@@ -548,7 +576,7 @@ class _PreparedOptimization:
         """Read the declarations and facts of this optimization's new tree."""
         from saealib.execution._driver import _columns
 
-        part = _optimization_parts(self.commit.applied_tree)[self.position]
+        part = self.commit._applied_parts[self.position]
         attributes, declared, first = _columns(
             self.problem, part, call=self.commit._user_call
         )
@@ -645,9 +673,7 @@ class _PreparedOptimization:
                 copy.drop_columns(payload)
             except (ValidationError, ConfigurationError) as cause:
                 error = _config_error(where, str(cause), _DECLARATION)
-                raise _RejectionError(
-                    where, error, diagnostic=error.diagnostics[0]
-                ) from cause
+                raise _RejectionError(where, error) from cause
 
     def _merge_declarations(
         self,
@@ -677,9 +703,7 @@ class _PreparedOptimization:
                         f"published column: {existing} vs {attribute}"
                     )
                     error = _config_error(declared_at, message, _DECLARATION)
-                    raise _RejectionError(
-                        declared_at, error, diagnostic=error.diagnostics[0]
-                    )
+                    raise _RejectionError(declared_at, error)
             elif name not in protected:
                 add.append(attribute)
         drop = [
@@ -708,7 +732,7 @@ class _PreparedOptimization:
             raise _RejectionError(
                 self.position,
                 failure,
-                diagnostic=_diagnostic(self.position, str(failure), _FACTS),
+                diagnostics=(_diagnostic(self.position, str(failure), _FACTS),),
             )
         self.completion = completion
         read_refill = refill if self.owner._owns_run else self.owner.refill
@@ -724,9 +748,7 @@ class _PreparedOptimization:
                     "the run becomes refilling while its root holds a promotion_planner"
                 )
                 error = _config_error(self.position, message, _FACTS)
-                raise _RejectionError(
-                    self.position, error, diagnostic=error.diagnostics[0]
-                )
+                raise _RejectionError(self.position, error)
         if completion is self.owner.completion:
             changed = False
         else:
@@ -745,7 +767,7 @@ class _PreparedOptimization:
         if self.facts_changed and self.in_flight:
             message = "completion or refill changes while work is in flight"
             error = _config_error(self.position, message, _FACTS)
-            raise _RejectionError(self.position, error, diagnostic=error.diagnostics[0])
+            raise _RejectionError(self.position, error)
 
     def _begin_staged(self) -> None:
         if self.staged:
@@ -759,15 +781,16 @@ class _PreparedOptimization:
         self._begin_staged()
         _stage_at(self.staged, record.position)
         component = self.commit.applied_tree.get(record.position)
+        incoming = self.commit.incoming[record.key()]
         context = TransitionContext(
             observation=self.observation,
             problem=self.problem,
             position=record.position,
             outgoing=self.commit.outgoing.get(record.key(), MISSING),
-            incoming=record.value,
+            incoming=incoming,
             rng=(
                 self.commit.generators.get(record.position)
-                if component is record.value
+                if component is incoming
                 else None
             ),
             population=self.staged["population"],
@@ -818,9 +841,7 @@ class _PreparedOptimization:
                     "changes in different steps",
                     "aggregator_change_with_evaluation",
                 )
-                raise _RejectionError(
-                    record.position, error, diagnostic=error.diagnostics[0]
-                ) from error
+                raise _RejectionError(record.position, error) from error
             self.commit.after = True
             try:
                 outcome = _evaluate_request(
@@ -935,6 +956,10 @@ class _CommitPoint:
         self.current: list[Any] | None = None
         self.controller_source: str | None = None
         self.outgoing: dict[tuple[Any, ...], Any] = {}
+        self.incoming: dict[tuple[Any, ...], Any] = {}
+        self.refusals: list[_RejectionError] = []
+        self._copies: list[tuple[Any, Any, Any]] = []
+        self._copy_memo: dict[int, Any] | None = None
         self.numbers: dict[Any, int] = {}
         self.generators: dict[Any, Any] = {}
         self.hold: Any = None
@@ -942,6 +967,9 @@ class _CommitPoint:
         self._applied_owners: dict[Position, Position] = {}
         self._temporary_bindings: list[Any] = []
         self._changed_aggregators: dict[Position, Position] = {}
+        self._changed_parts: dict[Position, set[Position]] = {}
+        self._applied_parts: dict[Position, _OptimizationPart] = {}
+        self._random_states: list[tuple[np.random.Generator, Any]] = []
         root_prepared = _PreparedOptimization(
             self,
             optimization,
@@ -963,6 +991,7 @@ class _CommitPoint:
                 self._consult()
                 if not self._collect():
                     return
+                self._keep_random_states(self._run_components())
                 self._apply_structure()
                 self._check_structure()
                 self.position_problems = position_problems(
@@ -977,6 +1006,7 @@ class _CommitPoint:
                     )
                     self._apply_values()
                     self.after = False
+                    self._check_final_values()
                     self._prepare_aggregator_changes()
                     self.after = self.values_applied
                     self._run_transitions()
@@ -1036,95 +1066,145 @@ class _CommitPoint:
         if not runtime._controllers_due():
             return
         runtime._controller_step = self.optimization.step_index
+        notices: list[str] = []
         try:
             for index, controller in enumerate(list(runtime._controllers)):
                 runtime._check_close()
-                source = f"controller {index} ({type(controller).__name__})"
-                self.controller_source = source
+                self.controller_source = (
+                    f"controller {index} ({type(controller).__name__})"
+                )
                 self.current = []
-                returned = controller.decide(self.optimization.observation)
-                runtime._check_close()
-                if self.current is None:
-                    continue
-                if returned is None:
+                self.refusals = []
+                self._take_commands(controller.decide(self.optimization.observation))
+                if self.refusals:
+                    notices.append(self._refuse_controller_commands())
+                else:
                     self.finished.append(self.current)
-                    self.current = None
-                    continue
-                if _protocol_entry(type(returned), "__iter__") is MISSING:
-                    getitem = _protocol_entry(type(returned), "__getitem__")
-                    if getitem is not MISSING and not _is_callable_entry(getitem):
-                        raise ValidationError(
-                            f"{source} returned {type(returned).__name__}, which "
-                            "is not an iterable of commands"
-                        )
-                try:
-                    iterator = iter(returned)
-                except TypeError as error:
-                    if not _has_iter_protocol(returned):
-                        raise ValidationError(
-                            f"{source} returned {type(returned).__name__}, which "
-                            "is not an iterable of commands"
-                        ) from error
-                    raise
-                runtime._check_close()
-                while True:
-                    command = next(iterator, _END)
-                    runtime._check_close()
-                    if command is _END:
-                        break
-                    if not isinstance(command, (SetParameter, ReplaceComponent)):
-                        raise ValidationError(
-                            f"{source} returned {type(command).__name__}, which is "
-                            "not a SetParameter or ReplaceComponent"
-                        )
-                    self._accept_controller_command(command)
-                    if self.current is None:
-                        close = getattr(iterator, "close", None)
-                        if callable(close):
-                            close()
-                        break
-                if self.current is not None:
-                    self.finished.append(self.current)
-                self.current = None
         finally:
             self.current = None
             self.controller_source = None
         for operations in self.finished:
-            self.runtime._records.apply(operations)
+            runtime._records.apply(operations)
+        for notice in notices:
+            warnings.warn(notice, RuntimeWarning, stacklevel=2)
+
+    def _take_commands(self, returned: Any) -> None:
+        """Accept the commands one controller returned.
+
+        After a refusal only a sequence is read on, for the other reasons, because
+        taking the next item of an iterator runs the controller again.
+        """
+        self.runtime._check_close()
+        if returned is None:
+            return
+        source = self.controller_source
+        refusal = ValidationError(
+            f"{source} returned {type(returned).__name__}, which is not an iterable "
+            "of commands"
+        )
+        if _protocol_entry(type(returned), "__iter__") is MISSING:
+            getitem = _protocol_entry(type(returned), "__getitem__")
+            if getitem is not MISSING and not _is_callable_entry(getitem):
+                raise refusal
+        read_on = isinstance(returned, Sequence)
+        if self.refusals and not read_on:
+            _close_iterator(returned)
+            return
+        try:
+            iterator = iter(returned)
+        except TypeError as error:
+            if not _has_iter_protocol(returned):
+                raise refusal from error
+            raise
+        try:
+            self.runtime._check_close()
+            while read_on or not self.refusals:
+                command = next(iterator, _END)
+                self.runtime._check_close()
+                if command is _END:
+                    return
+                if isinstance(command, (SetParameter, ReplaceComponent)):
+                    self._accept_controller_command(command)
+                elif not self.refusals:
+                    raise ValidationError(
+                        f"{source} returned {type(command).__name__}, which is "
+                        "not a SetParameter or ReplaceComponent"
+                    )
+        except BaseException:
+            with contextlib.suppress(Exception):
+                _close_iterator(iterator)
+            raise
+        _close_iterator(iterator)
 
     def _accept_controller_command(
         self, command: SetParameter | ReplaceComponent
     ) -> None:
-        """Accept one command from the consulted controller using ``on_rejection``."""
-        runtime = self.runtime
+        """Accept one command from the consulted controller, or keep its refusal.
+
+        The commands of one controller are taken together, so a refusal is held
+        until the controller's other commands are known.
+        """
         source = self.controller_source
-        assert source is not None
+        assert source is not None and self.current is not None
+        position = command.parsed
+        refused = _Record(
+            _REFUSED_COMMAND,
+            position,
+            command.value if isinstance(command, SetParameter) else command.component,
+            name=command.name if isinstance(command, SetParameter) else None,
+            source=source,
+            command=command,
+        )
+        if any(
+            isinstance(operation, _Record)
+            and operation.kind is _REFUSED_COMMAND
+            and operation.name is None
+            and _in_subtree(position, operation.position)
+            for operation in self.current
+        ):
+            self.current.append(refused)
+            return
         try:
-            self.add_operation(_accept_command(runtime, command, source, self.earlier))
+            record = _accept_command(self.runtime, command, source, self.earlier)
         except ConfigurationError as error:
-            if runtime.on_rejection == "stop":
-                diagnostic = error.diagnostics[0] if error.diagnostics else None
-                path = getattr(diagnostic, "path", None)
-                position = path if type(path) is Position else command.parsed
-                raise _RejectionError(
-                    position,
-                    error,
-                    diagnostic=diagnostic,
-                    source=source,
-                ) from error
-            warnings.warn(
-                f"{source}: {type(error).__name__} refused a command; "
-                "its commands are dropped",
-                RuntimeWarning,
-                stacklevel=2,
+            path = getattr(next(iter(error.diagnostics), None), "path", None)
+            self.refusals.append(
+                _RejectionError(
+                    path if type(path) is Position else position, error, source=source
+                )
             )
-            self.current = None
+            self.current.append(refused)
+            return
+        self.add_operation(record)
+
+    def _refuse_controller_commands(self) -> str:
+        """Drop the commands of the consulted controller, or refuse the step.
+
+        The refusal of a step takes every change that is due with it.
+        """
+        runtime = self.runtime
+        refusals, self.refusals = self.refusals, []
+        operations, self.current = self.current, None
+        if runtime.on_rejection != "stop":
+            return (
+                f"{self.controller_source}: {type(refusals[0].cause).__name__} "
+                "refused a command; its commands are dropped"
+                f"{self._reasons(refusals)}"
+            )
+        for accepted in self.finished:
+            runtime._records.apply(accepted)
+        self.finished = []
+        self.taken = self._due_records()
+        asked = {record.key(): record for record in self.taken}
+        _apply_operations(asked, operations or [])
+        self._consume()
+        self.taken = list(asked.values())
+        _raise_refusals(refusals)
+        raise AssertionError("a refused controller has a reason")
 
     def add_operation(self, operation: _Record | tuple[Any, ...]) -> None:
         """Take one command or cancellation from the consulted controller."""
-        if self.current is None:
-            assert self.controller_source is not None
-            return
+        assert self.current is not None
         self.current.append(operation)
 
     def _effective(self) -> dict[tuple[Any, ...], _Record]:
@@ -1161,20 +1241,22 @@ class _CommitPoint:
 
     # -------------------------------------------------------------- collection
 
-    def _collect(self) -> bool:
-        """Take the store, decide whether structure waits, and elide no-ops."""
-        runtime = self.runtime
-        snapshot = runtime._records.take()
+    def _due_records(self) -> list[_Record]:
+        """Return the held records that do not wait for an evaluation in flight."""
         memory = self.optimization._memory.get(self.optimization.step_index)
         self.in_flight = self.optimization._outstanding(None) or bool(
             memory is not None and memory.proposed
         )
         self.prepared[self.optimization.position].in_flight = self.in_flight
-        self.taken = [
+        return [
             record
-            for record in snapshot
+            for record in self.runtime._records.take()
             if not (self.in_flight and _waits_for_evaluations(record))
         ]
+
+    def _collect(self) -> bool:
+        """Take the store, decide whether structure waits, and elide no-ops."""
+        self.taken = self._due_records()
         for record in self.taken:
             if record.kind is _VALUE:
                 name = _record_name(record)
@@ -1215,59 +1297,257 @@ class _CommitPoint:
                 continue
             _failure, place = _walk(root, record.position)
             self.outgoing[record.key()] = MISSING if place is None else place[4]
+        refusals: list[_RejectionError] = []
+        refused: list[Position] = []
+        for record in self.taken:
+            try:
+                _refuse_late_initializer(self.runtime, record.position)
+            except ConfigurationError as error:
+                refused.append(record.position)
+                refusals.append(
+                    _RejectionError(
+                        record.position,
+                        error,
+                        source=record.source,
+                    )
+                )
         for record in self.places:
-            _failure, place = _walk(root, record.position)
-            if place is None:
-                _reject(
-                    record.position,
-                    f"{record.position} is not a place of the current tree",
-                    _PLACEMENT,
-                    source=record.source,
-                )
-            owner, instance, name, old, current, tail = place
-            if _bound_elsewhere(self.tables.store, owner):
-                _reject(
-                    record.position,
-                    f"{record.position} is held by a component of another run",
-                    _PLACEMENT,
-                    source=record.source,
-                )
-            if current is record.value:
+            if any(_in_subtree(record.position, position) for position in refused):
                 continue
-            self.undo.append((instance, name, old))
-            self.events.append((record, current, record.value))
-            instance[name] = _rebuild(old, tail, record.value)
+            try:
+                self._apply_place(root, record)
+            except _RejectionError as error:
+                error.source = record.source
+                refused.append(record.position)
+                refusals.append(error)
+        _raise_refusals(refusals)
+
+    def _apply_place(self, root: Any, record: _Record) -> None:
+        """Write one place record, recording its undo."""
+        position = record.position
+        _failure, place = _walk(root, position)
+        if place is None:
+            _reject(
+                position, f"{position} is not a place of the current tree", _PLACEMENT
+            )
+        owner, instance, name, old, current, tail = place
+        if _bound_elsewhere(self.tables.store, owner):
+            _reject(
+                position,
+                f"{position} is held by a component of another run",
+                _PLACEMENT,
+            )
+        incoming = (
+            record.value if record.arguments else self._own(record.value, position)
+        )
+        self.incoming[record.key()] = incoming
+        if current is incoming:
+            return
+        _check_place_roles(owner, name, current, incoming, position)
+        self.undo.append((instance, name, old))
+        self.events.append((record, current, incoming))
+        instance[name] = _rebuild(old, tail, incoming)
+
+    def _own(self, value: Any, position: Position) -> Any:
+        """Return ``value`` with every component copied for this run.
+
+        One memo serves the whole commit point, so an object asked for at two
+        places stays one object.  A component this run places or placed before
+        stands for itself, and one it copied before stands for that copy.
+        """
+        if value is None:
+            return None
+        from saealib.execution.runtime import _pin_problem
+
+        memo = self._copy_memo
+        if memo is None:
+            memo = {id(component): component for component in self._run_components()}
+            evaluator = self.runtime.evaluator
+            memo[id(evaluator)] = evaluator
+            for problem in position_problems(
+                self.tables.tree, self.optimization.problem
+            ).values():
+                _pin_problem(memo, problem)
+            self._copy_memo = memo
+        return self._own_value(value, position, memo)
+
+    def _own_value(self, value: Any, position: Position, memo: dict[int, Any]) -> Any:
+        """Return one place value with its components and containers copied."""
+        if id(value) in memo:
+            return memo[id(value)]
+        value_type = type(value)
+        if _is_component(value):
+            return self._own_component(value, position, memo)
+        if value_type is list:
+            items: list[Any] = []
+            memo[id(value)] = items
+            items.extend(self._own_value(item, position, memo) for item in value)
+            return items
+        if value_type is dict:
+            # Copying a dictionary whole calls no method of its keys.
+            entries = dict(value)
+            memo[id(value)] = entries
+            for name, item in value.items():
+                if type(name) is str or type(name) is int:
+                    entries[name] = self._own_value(item, position, memo)
+            return entries
+        if value_type is tuple:
+            return tuple(self._own_value(item, position, memo) for item in value)
+        return self._copied(value, position, memo)
+
+    def _own_component(
+        self, component: Any, position: Position, memo: dict[int, Any]
+    ) -> Any:
+        """Return the run's copy of one component, and enter it in ``memo``.
+
+        A run copies each part a caller hands in once.  A part that was edited
+        after its copy was made is refused, because the copy has its own state.
+        """
+        from saealib.execution.runtime import _pin_reachable_problems
+
+        copies = self.runtime._replacement_copies
+        tree = _tree_at(component, position)
+        handed = [
+            (inside, part)
+            for inside, part in tree.items()
+            if memo.get(id(part)) is not part
+        ]
+        held: dict[int, Any] = {}
+        known: dict[int, Any] = {}
+        edited: list[Diagnostic] = []
+        for inside, part in handed:
+            if id(part) in memo:
+                continue
+            placed = Position(*position.parts, *inside.parts)
+            if _binding_of(part) is not None:
+                _reject(
+                    placed,
+                    f"{placed} enters the tree with a component another run binds",
+                    _PLACEMENT,
+                )
+            earlier = copies.get(id(part))
+            if earlier is None or earlier.original() is not part:
+                held[id(part)] = _held_arguments(part, inside, tree)
+                continue
+            held[id(part)] = _held_arguments(part, inside, tree, earlier.arguments[2])
+            known[id(part)] = earlier.copied
+            if earlier.arguments[0] != held[id(part)][0]:
+                message = (
+                    f"{type(part).__name__} was edited after the run copied it; "
+                    "write the value with SetParameter, or hand in a new object"
+                )
+                edited.append(_diagnostic(placed, message, _UNSUITABLE))
+        if edited:
+            error = ConfigurationError(
+                edited[0].message, code=_UNSUITABLE, diagnostics=tuple(edited)
+            )
+            raise _RejectionError(position, error)
+        memo.update(known)
+        if id(component) in memo:
+            return memo[id(component)]
+        fresh = [(inside, part) for inside, part in handed if id(part) not in memo]
+        self._keep_random_states(tree.values())
+        _pin_reachable_problems(memo, component)
+        copied = self._copied(component, position, memo)
+        for inside, part in fresh:
+            made = copied if part is component else memo.get(id(part))
+            if (part is component or made is not None) and not _is_component(made):
+                _reject(
+                    Position(*position.parts, *inside.parts),
+                    f"{type(part).__name__} cannot be copied for the run: its copy "
+                    f"is a {type(made).__name__}, not a component",
+                    _UNSUITABLE,
+                )
+        placed_parts = _tree_at(copied, position)
+        passed = {id(part) for _inside, part in handed}
+        for inside, part in placed_parts.items():
+            if id(part) in passed:
+                _reject(
+                    Position(*position.parts, *inside.parts),
+                    f"{type(component).__name__} cannot be copied for the run: its "
+                    f"copy holds a {type(part).__name__} that was passed in",
+                    _UNSUITABLE,
+                )
+        memo[id(component)] = copied
+        # A later request of this commit point can hold a part placed here.
+        memo.setdefault(id(memo), []).extend(placed_parts.values())
+        memo.update((id(part), part) for part in placed_parts.values())
+        reached = {id(part) for part in placed_parts.values()}
+        for inside, part in fresh:
+            own = memo.get(id(part))
+            if own is None or id(own) not in reached:
+                own = placed_parts.get(inside, own)
+            if own is not None:
+                memo[id(part)] = own
+                self._copies.append((part, own, held[id(part)]))
+        return copied
+
+    def _copied(self, value: Any, position: Position, memo: dict[int, Any]) -> Any:
+        """Return a copy of ``value``, refusing one that cannot be copied."""
+        try:
+            return self._user_call(position, lambda: copy.deepcopy(value, memo))
+        except _RejectionError as error:
+            if isinstance(error.cause, ConfigurationError):
+                raise
+            refusal = _config_error(
+                position,
+                f"{type(value).__name__} cannot be copied for the run: "
+                f"{type(error.cause).__name__}: {error.cause}",
+                _UNSUITABLE,
+            )
+            raise _RejectionError(position, refusal) from error.cause
+
+    def _keep_copies(self) -> None:
+        """Remember the copies this commit point made and the components it removed.
+
+        An entry goes away with the component it stands for, because nobody can
+        ask for that component again.
+        """
+        copies = self.runtime._replacement_copies
+        for original, copied, arguments in self._copies:
+            copies[id(original)] = _KnownCopy(
+                _entry_reference(original, copies), copied, arguments
+            )
+        self.runtime._keep_original_optimizations()
+        own = self.runtime._own_components
+        for component in (
+            *self.leaving,
+            *(copied for _original, copied, _arguments in self._copies),
+        ):
+            if component is not None:
+                own[id(component)] = _entry_reference(component, own)
 
     def _check_structure(self) -> None:
         """Build the new tree once and check moves, owners, and value targets."""
         try:
             new = build_tree(self.tables.tree.root)
         except ConfigurationError as error:
-            diagnostic = _first_diagnostic(error, self.optimization.position)
-            raise _RejectionError(
-                cast(Position, diagnostic.path),
-                error,
-                diagnostic=diagnostic,
-                source=self._source_for(diagnostic),
-            ) from error
+            self._raise_all(error, self.optimization.position)
+            raise
         self.applied_tree = new
+        refusals: list[_RejectionError] = []
         published = self.tables.tree
         before = {id(component): position for position, component in published.items()}
         after = {id(component): position for position, component in new.items()}
         for component_id, position in after.items():
             previous = before.get(component_id)
             if previous is not None and previous != position:
-                self._reject_with_source(
-                    position,
-                    f"{position} moves a component of the published tree",
+                refusals.append(
+                    self._refusal_at(
+                        position,
+                        f"{position} moves a component of the published tree",
+                    )
                 )
         self._compare_with_published(new)
         for position in sorted(self.entering):
             component = new[position]
             if _binding_of(component) is not None:
-                self._reject_with_source(
-                    position,
-                    f"{position} enters the tree with a component another run binds",
+                refusals.append(
+                    self._refusal_at(
+                        position,
+                        f"{position} enters the tree with a component another run "
+                        "binds",
+                    )
                 )
         from saealib.comparators.comparators import _FRAMEWORK_DEFAULT_MARK
 
@@ -1299,18 +1579,21 @@ class _CommitPoint:
             new = build_tree(self.tables.tree.root)
             self.applied_tree = new
             self._compare_with_published(new)
-        self._check_pymoo_rule_changes()
-        self._resolve_value_targets(self.applied_tree)
+        self._applied_parts = _optimization_parts(self.applied_tree)
+        refusals.extend(self._pymoo_rule_refusals())
+        refusals.extend(self._resolve_value_targets(self.applied_tree))
+        _raise_refusals(refusals)
 
-    def _resolve_value_targets(self, tree: Any) -> None:
+    def _resolve_value_targets(self, tree: Any) -> list[_RejectionError]:
         """Resolve value records against the components the new tree places.
 
         A value record names a position; after this commit point applies its
         structure, that position holds the component the write targets.  A
         replaced component takes the write when it declares the parameter; a
-        missing position or a component that does not declare it rejects the
-        change.
+        missing position or a component that does not declare it is returned as
+        a refusal.
         """
+        refusals: list[_RejectionError] = []
         resolved: dict[int, list[Any]] = {}
         priors: dict[tuple[Any, ...], Any] = {}
         for group in self.value_groups.values():
@@ -1319,39 +1602,33 @@ class _CommitPoint:
                 continue
             position = records[0].position
             component = tree.get(position)
-            if component is None:
-                for record in records:
-                    self._reject_with_source(
+            if component is None or (
+                component is old_component
+                and _stored_binding(self.tables.store, old_component) is None
+            ):
+                refusals.extend(
+                    self._refusal_at(
                         record.position,
                         f"{record.position} no longer places "
                         f"{type(old_component).__name__}, which the change targets",
                     )
-            if component is old_component:
-                if _stored_binding(self.tables.store, old_component) is None:
-                    for record in records:
-                        self._reject_with_source(
-                            record.position,
-                            f"{record.position} no longer places "
-                            f"{type(old_component).__name__}, which the change targets",
-                        )
-            else:
+                    for record in records
+                )
+                continue
+            if component is not old_component:
+                accepted: list[Any] = []
                 for record in records:
                     try:
                         _check_declared_parameter(
                             component, position, _record_name(record)
                         )
                     except ConfigurationError as error:
-                        diagnostic = (
-                            error.diagnostics[0]
-                            if error.diagnostics
-                            else _diagnostic(position, str(error), _REFUSED)
+                        refusals.append(
+                            _RejectionError(position, error, source=record.source)
                         )
-                        raise _RejectionError(
-                            position,
-                            error,
-                            diagnostic=diagnostic,
-                            source=record.source,
-                        ) from error
+                    else:
+                        accepted.append(record)
+                records = accepted
             target = resolved.get(id(component))
             if target is None:
                 target = [component, [], []]
@@ -1369,7 +1646,8 @@ class _CommitPoint:
                 ):
                     target[2].append(record)
         self.value_groups = resolved
-        self.priors = priors
+        self.priors.update(priors)
+        return refusals
 
     def _compare_with_published(self, tree: Any) -> None:
         """Record which components of *tree* enter and which published ones leave."""
@@ -1413,7 +1691,7 @@ class _CommitPoint:
         """
         self._applied_owners = {
             position: root
-            for root, part in _optimization_parts(self.applied_tree).items()
+            for root, part in self._applied_parts.items()
             for position in part.positions
         }
         with_transition = {
@@ -1451,8 +1729,8 @@ class _CommitPoint:
             parts = parts[:-1]
         return self._applied_owners[holder]
 
-    def _check_pymoo_rule_changes(self) -> None:
-        """Refuse ranking changes owned by an external engine optimization."""
+    def _pymoo_rule_refusals(self) -> list[_RejectionError]:
+        """Return the refusals of ranking changes an external engine owns."""
         from saealib.algorithms.deap_algorithm import DeapGenerateUpdateAlgorithm
         from saealib.algorithms.pymoo_algorithm import (
             PymooAlgorithm,
@@ -1461,12 +1739,13 @@ class _CommitPoint:
         from saealib.comparators.rules import ConstraintRule
         from saealib.component.base import Component
 
-        parts = _optimization_parts(self.applied_tree)
+        parts = self._applied_parts
         aggregator_resolution = "Leave the violation aggregator fixed for this run."
         rule_resolution = (
             "Leave the constraint rule and its parameters fixed for this run."
         )
         fixed_rule_resolution = "Leave the constraint rule fixed for this run."
+        refusals: list[_RejectionError] = []
 
         def engine_of(owner: Position) -> str | None:
             part = parts.get(owner)
@@ -1508,11 +1787,9 @@ class _CommitPoint:
             code: str,
             resolution: str,
             source: Any = None,
-        ) -> NoReturn:
+        ) -> None:
             error = _config_error(position, message, code, (resolution,))
-            raise _RejectionError(
-                position, error, diagnostic=error.diagnostics[0], source=source
-            )
+            refusals.append(_RejectionError(position, error, source=source))
 
         def refuse_aggregator(position: Position, detail: str, source: Any) -> None:
             refuse(
@@ -1539,7 +1816,9 @@ class _CommitPoint:
                         f"{type(component).__name__}.{_record_name(record)}",
                         record.source,
                     )
-                if under_rule(position, owner) or isinstance(component, ConstraintRule):
+                elif under_rule(position, owner) or isinstance(
+                    component, ConstraintRule
+                ):
                     refuse(
                         position,
                         f"cannot change {type(component).__name__}."
@@ -1590,22 +1869,29 @@ class _CommitPoint:
                 fixed_rule_resolution,
                 record.source,
             )
+        return refusals
 
     def _check_entering(self) -> None:
         """Check the commit point's restrictions and restore every entry."""
         runtime = self.runtime
+        refusals: list[_RejectionError] = []
+
+        def refuse(position: Position, error: Any, diagnostic: Diagnostic) -> None:
+            refusals.append(
+                _RejectionError(
+                    position,
+                    error,
+                    diagnostics=(diagnostic,),
+                    source=self._source_for(diagnostic),
+                )
+            )
+
         if runtime.portable_checkpointing:
             refusal = _portable_checkpointing_refusal(self.applied_tree)
             if refusal is not None:
                 position, error = refusal
-                diagnostic = error.diagnostics[0]
-                raise _RejectionError(
-                    position,
-                    error,
-                    diagnostic=diagnostic,
-                    source=self._source_for(diagnostic),
-                )
-        parts = _optimization_parts(self.applied_tree)
+                refuse(position, error, error.diagnostics[0])
+        parts = self._applied_parts
         for opt_position, optimization in list(self.tables.optimizations.items()):
             part = parts.get(opt_position)
             if part is None:
@@ -1615,13 +1901,7 @@ class _CommitPoint:
                 if refusal is None:
                     continue
                 position, error = refusal
-                diagnostic = _diagnostic(position, str(error), _PLACEMENT)
-                raise _RejectionError(
-                    position,
-                    error,
-                    diagnostic=diagnostic,
-                    source=self._source_for(diagnostic),
-                )
+                refuse(position, error, error.diagnostics[0])
         owners = {
             position: root
             for root, part in parts.items()
@@ -1643,19 +1923,16 @@ class _CommitPoint:
                     f"{position} cannot be removed or replaced after it advanced",
                     _PLACEMENT,
                 )
-                raise _RejectionError(
-                    position,
-                    error,
-                    diagnostic=error.diagnostics[0],
-                    source=self._source_for(error.diagnostics[0]),
-                )
+                refuse(position, error, error.diagnostics[0])
         # The check runs for every entering or changed component and every
         # component that contains it, each with the problem and size of its
         # own optimization.
         affected: set[Position] = set(self.entering)
         for record, _before, _written in self.events:
-            if record.position in self.applied_tree:
-                affected.add(record.position)
+            holder = record.position
+            while holder not in self.applied_tree:
+                holder = Position(*holder.parts[:-1])
+            affected.add(holder)
         for _component, _records, effective in self.value_groups.values():
             if effective and effective[0].position in self.applied_tree:
                 affected.add(effective[0].position)
@@ -1667,55 +1944,58 @@ class _CommitPoint:
                 if owner is not None:
                     by_part.setdefault(owner, set()).add(node)
                 node = self.applied_tree.parent_of(node)
-        changed_parts = set(by_part)
-        for record, _before, _written in self.events:
-            parts_prefix = record.position.parts[:-1]
-            while True:
-                holder = Position(*parts_prefix)
-                owner = owners.get(holder)
-                if owner is not None:
-                    changed_parts.add(owner)
-                    break
-                if not parts_prefix:
-                    break
-                parts_prefix = parts_prefix[:-1]
-        from saealib.execution.preparation._components import (
-            _component_checks,
-            _problem_component_checks,
-        )
+        from saealib.execution.preparation._components import _component_checks
+
+        self._changed_parts = by_part
+        misfit: set[Position] = set()
+        for root_position in sorted(by_part):
+            found = self._error_refusals(
+                _component_checks(parts[root_position]), root_position
+            )
+            if found:
+                misfit.add(root_position)
+                refusals.extend(found)
+        if not self._writes_values():
+            refusals.extend(self._problem_refusals(misfit))
+        _raise_refusals(refusals)
+        for position in sorted(self.entering):
+            component = self.applied_tree[position]
+            restore = getattr(component, "_restore_construction_state", None)
+            if callable(restore):
+                self._user_call(position, restore)
+
+    def _writes_values(self) -> bool:
+        """Return whether this commit point applies a parameter value."""
+        return any(group[2] for group in self.value_groups.values())
+
+    def _problem_refusals(self, misfit: set[Position]) -> list[_RejectionError]:
+        """Check the changed optimizations against their problems, once.
+
+        A ``check_problem`` hook and the declarations it is compared with can read
+        the parameters of a component, so a commit point that writes values calls
+        this after they are in effect.  The parts in ``misfit`` are left out.
+        """
+        from saealib.execution.preparation._components import _problem_component_checks
         from saealib.execution.preparation._representation import (
             _check_representation,
         )
 
-        for root_position in sorted(changed_parts):
-            part = parts[root_position]
+        refusals: list[_RejectionError] = []
+        for root_position, positions in sorted(self._changed_parts.items()):
+            if root_position in misfit:
+                continue
+            part = self._applied_parts[root_position]
             problem = self.position_problems[root_position]
-            diagnostics = (
-                *_component_checks(part),
-                *_problem_component_checks(part, problem),
-                *_check_representation(part, problem),
+            found = self._error_refusals(
+                (
+                    *_problem_component_checks(part, problem),
+                    *_check_representation(part, problem),
+                ),
+                root_position,
             )
-            for diagnostic in diagnostics:
-                if diagnostic.severity is not Severity.ERROR:
-                    continue
-                error = ConfigurationError(
-                    diagnostic.message,
-                    code=diagnostic.code,
-                    diagnostics=(diagnostic,),
-                )
-                position = (
-                    diagnostic.path
-                    if isinstance(diagnostic.path, Position)
-                    else root_position
-                )
-                raise _RejectionError(
-                    position,
-                    error,
-                    diagnostic=diagnostic,
-                    source=self._source_for(diagnostic),
-                )
-        for root_position, positions in by_part.items():
-            part = parts[root_position]
+            if found:
+                refusals.extend(found)
+                continue
             existing = self.tables.optimizations.get(root_position)
             if (
                 existing is not None
@@ -1724,7 +2004,6 @@ class _CommitPoint:
                 existing = None
             if not (_problem_decided(part) or existing is not None):
                 continue
-            problem = self.position_problems[root_position]
             enclosing = (
                 ()
                 if root_position == Position.root()
@@ -1749,49 +2028,102 @@ class _CommitPoint:
                     warn=True,
                 )
             except ConfigurationError as error:
-                diagnostic = (
-                    error.diagnostics[0]
-                    if error.diagnostics
-                    else _diagnostic(
-                        root_position, str(error), error.code or _PLACEMENT
+                refusals.extend(
+                    self._error_refusals(
+                        error.diagnostics
+                        or (
+                            _diagnostic(
+                                root_position, str(error), error.code or _PLACEMENT
+                            ),
+                        ),
+                        root_position,
                     )
                 )
-                position = (
-                    diagnostic.path
-                    if isinstance(diagnostic.path, Position)
-                    else root_position
-                )
-                raise _RejectionError(
-                    position,
-                    error,
-                    diagnostic=diagnostic,
-                    source=self._source_for(diagnostic),
-                ) from error
-        for position in sorted(self.entering):
-            component = self.applied_tree[position]
-            restore = getattr(component, "_restore_construction_state", None)
-            if callable(restore):
-                self._user_call(position, restore)
+        return refusals
 
-    def _reject_with_source(self, position: Position, message: str) -> NoReturn:
-        """Refuse at one position with the source its diagnostic names."""
+    def _check_final_values(self) -> None:
+        """Check what depends on the parameters in effect after this commit point."""
+        from saealib.execution.preparation._delivery import _delivery_checks
+        from saealib.execution.preparation._requirements import _requirement_checks
+        from saealib.execution.preparation._uncertainty import (
+            _check_acquisition_uncertainty,
+        )
+
+        refusals = self._problem_refusals(set()) if self._writes_values() else []
+        for root_position in sorted(self._changed_parts):
+            part = self._applied_parts[root_position]
+            for check in (
+                _requirement_checks,
+                _check_acquisition_uncertainty,
+                _delivery_checks,
+            ):
+                refusals.extend(self._error_refusals(check(part), root_position))
+        _raise_refusals(refusals)
+
+    def _error_refusals(
+        self, diagnostics: Iterable[Diagnostic], fallback: Position
+    ) -> list[_RejectionError]:
+        """Return one refusal for every ERROR of ``diagnostics``."""
+        return [
+            _RejectionError(
+                diagnostic.path if isinstance(diagnostic.path, Position) else fallback,
+                ConfigurationError(
+                    diagnostic.message,
+                    code=diagnostic.code,
+                    diagnostics=(diagnostic,),
+                ),
+                diagnostics=(diagnostic,),
+                source=self._source_for(diagnostic),
+            )
+            for diagnostic in dict.fromkeys(diagnostics)
+            if diagnostic.severity is Severity.ERROR
+        ]
+
+    def _raise_all(self, error: ConfigurationError, fallback: Position) -> None:
+        """Refuse the change with every positioned error ``error`` carries."""
+        positioned = [
+            diagnostic
+            for diagnostic in error.diagnostics
+            if type(diagnostic.path) is Position
+        ]
+        _raise_refusals(
+            self._error_refusals(
+                positioned or (_first_diagnostic(error, fallback),), fallback
+            )
+        )
+
+    def _refusal_at(self, position: Position, message: str) -> _RejectionError:
+        """Return the refusal of one position with the source it names."""
         error = _config_error(position, message, _PLACEMENT)
-        raise _RejectionError(
+        return _RejectionError(
             position,
             error,
-            diagnostic=error.diagnostics[0],
             source=self._source_for(error.diagnostics[0]),
         )
 
     def _source_for(self, diagnostic: Diagnostic) -> Any:
-        """Return the source of the one applied record a diagnostic names."""
-        positions = [diagnostic.path, *diagnostic.related]
+        """Return the source of the record a diagnostic names.
+
+        A diagnostic inside a replaced component names the innermost record
+        that contains its path.
+        """
+        paths = [diagnostic.path, *diagnostic.related]
         matches = [
             record.source
             for record, _before, _written in self.events
-            if record.position in positions
+            if record.position in paths
         ]
-        return matches[0] if len(matches) == 1 else None
+        if matches:
+            return matches[0] if len(matches) == 1 else None
+        path = diagnostic.path
+        if type(path) is not Position:
+            return None
+        around = [record for record in self.taken if _in_subtree(path, record.position)]
+        depth = max((len(record.position.parts) for record in around), default=0)
+        sources = {
+            record.source for record in around if len(record.position.parts) == depth
+        }
+        return sources.pop() if len(sources) == 1 else None
 
     # ------------------------------------------------------------------ seeds
 
@@ -1802,9 +2134,7 @@ class _CommitPoint:
             self.seeds[position] = self._user_call(
                 position, lambda component=component: _seed_of(component)
             )
-        if not self.events and not any(
-            group[2] for group in self.value_groups.values()
-        ):
+        if not self.events and not self._writes_values():
             self._consume()
             return False
         return True
@@ -1814,10 +2144,10 @@ class _CommitPoint:
     def _apply_values(self) -> None:
         """Apply the value records of every component with one call each.
 
-        A ``ValidationError`` from a setter or handler refuses the change
-        before publication: the attributes each target held before the commit
-        point are put back through the undo of raw writes, and the change
-        follows ``on_rejection``.  Other failures stay fatal.
+        A ``ValidationError`` or ``ConfigurationError`` from a setter or handler
+        refuses the change before publication: the attributes each target held
+        before the commit point are put back through the undo of raw writes, and
+        the change follows ``on_rejection``.  Other failures stay fatal.
         """
         groups = [group for group in self.value_groups.values() if group[2]]
         ordered = sorted(
@@ -1856,7 +2186,7 @@ class _CommitPoint:
                 sources = {record.source for record in effective}
                 if error.source is None and len(sources) == 1:
                     error.source = sources.pop()
-                if not isinstance(error.cause, ValidationError):
+                if not isinstance(error.cause, (ValidationError, ConfigurationError)):
                     raise
                 self._record_value_undo(snapshots)
                 self.after = False
@@ -1864,6 +2194,27 @@ class _CommitPoint:
         if ordered:
             self._record_value_undo(snapshots)
             self.values_applied = True
+
+    def _run_components(self) -> list[Any]:
+        """Return the components this run places or placed before."""
+        removed = [entry() for entry in self.runtime._own_components.values()]
+        return [*self.tables.tree.values(), *filter(_is_component, removed)]
+
+    def _keep_random_states(self, components: Iterable[Any]) -> None:
+        """Keep the states of the streams and of the generators components hold.
+
+        A state kept earlier wins, because a refusal writes them back in reverse.
+        """
+        generators = list(self.tables.streams._generators.values())
+        for component in components:
+            instance, _hidden = _instance_dictionary(component)
+            held = [*(instance or {}).values(), *_slot_values(component).values()]
+            generators.extend(
+                value for value in held if isinstance(value, np.random.Generator)
+            )
+        self._random_states.extend(
+            (generator, generator.bit_generator.state) for generator in generators
+        )
 
     def _record_value_undo(self, snapshots: Sequence[_ValueSnapshot]) -> None:
         """Append the attribute changes of value application to the raw undo."""
@@ -1948,7 +2299,7 @@ class _CommitPoint:
             rederive_collection_cv,
         )
 
-        parts = _optimization_parts(self.applied_tree)
+        parts = self._applied_parts
         changed: dict[Position, Position] = {}
         positions = [
             *(record.position for record, _old, _new in self.events),
@@ -2051,7 +2402,7 @@ class _CommitPoint:
             raise _RejectionError(
                 cast(Position, diagnostic.path),
                 error,
-                diagnostic=diagnostic,
+                diagnostics=(diagnostic,),
                 source=self._source_for(diagnostic),
             ) from error
         if _mapping_changed(self.applied_tree, new):
@@ -2059,12 +2410,10 @@ class _CommitPoint:
             position = Position.root()
             message = "the component placement changed after the structure was applied"
             error = _config_error(position, message, _PLACEMENT)
-            raise _RejectionError(position, error, diagnostic=error.diagnostics[0])
+            raise _RejectionError(position, error)
         for position in sorted(self.entering):
             if _bound_elsewhere(self.tables.store, new[position]):
-                self._reject_with_source(
-                    position, f"{position} is bound to another run"
-                )
+                raise self._refusal_at(position, f"{position} is bound to another run")
 
     # ------------------------------------------------------------- publication
 
@@ -2106,6 +2455,7 @@ class _CommitPoint:
         if version:
             self._refresh_ancestor_observations()
         self._temporary_bindings = []
+        self._keep_copies()
         self._consume()
         for prepared in self.prepared.values():
             prepared.record_history()
@@ -2221,20 +2571,43 @@ class _CommitPoint:
             _raise(rejection, secondary or rejected.cause)
         secondary = self._close_generators()
         self._undo(error)
+        for generator, state in reversed(self._random_states):
+            generator.bit_generator.state = state
         secondary = secondary or self._release_hold()
         if rejected is None:
             _raise(error, secondary)
         if runtime.on_rejection != "stop":
+            self._consume()
+            requested = "" if rejected.source is None else f" of {rejected.source}"
             warnings.warn(
                 f"{rejected.position}: {type(rejected.cause).__name__} refused a "
-                "change; the commit point continues with the published "
-                "configuration",
+                f"change{requested}; the commit point continues with the published "
+                f"configuration{self._reasons([rejected, *rejected.others])}",
                 RuntimeWarning,
                 stacklevel=2,
             )
-            self._consume()
             return
-        _raise(self._rejection(rejected), secondary or rejected.cause)
+        rejection = self._rejection(rejected)
+        self._consume()
+        _raise(rejection, secondary or rejected.cause)
+
+    def _reasons(self, refusals: Sequence[_RejectionError]) -> str:
+        """Return the reasons of ``refusals`` as the indented end of a message."""
+        return ":\n" + "\n".join(
+            f"  - {diagnostic}" for diagnostic in self._all_diagnostics(refusals)
+        )
+
+    def _all_diagnostics(
+        self, refusals: Sequence[_RejectionError]
+    ) -> tuple[Diagnostic, ...]:
+        """Return every reason of the refusals once, in canonical order."""
+        from saealib.execution.preparation import _ordered_unique
+
+        return _ordered_unique(
+            diagnostic
+            for refusal in refusals
+            for diagnostic in self._diagnostics(refusal)
+        )
 
     def _close_generators(self) -> BaseException | None:
         secondary: BaseException | None = None
@@ -2357,12 +2730,15 @@ class _CommitPoint:
                 prepared.publish_values()
 
     def _rejection(self, error: _RejectionError) -> ReplacementRejectedError:
-        """Build the rejection of one refused change."""
+        """Build the rejection of one refused commit point."""
+        refusals = (error, *error.others)
+        sources = {refusal.source for refusal in refusals}
         return ReplacementRejectedError(
             self._changes(),
-            self._diagnostics(error),
+            self._all_diagnostics(refusals),
+            commands=tuple(record.command for record in self.taken),
             version=self.runtime.configuration_version,
-            source=error.source,
+            source=error.source if len(sources) == 1 else None,
             recoverable=not self.after,
         )
 
@@ -2406,7 +2782,8 @@ class _CommitPoint:
         """Drop the records this commit point took, keeping the held ones."""
         runtime = self.runtime
         for record in self.taken:
-            runtime._records.pop(record.key())
+            if runtime._records.get(record.key()) is record:
+                runtime._records.pop(record.key())
         self.taken = []
 
     def _changes(self) -> tuple[Any, ...]:
@@ -2414,7 +2791,7 @@ class _CommitPoint:
         previous = {record.key(): old for record, old, _ in self.events}
         changes: list[Any] = []
         for record in self.taken:
-            if record.kind is _VALUE:
+            if record.name is not None:
                 changes.append(
                     RejectedParameterChange(
                         record.position,
@@ -2437,21 +2814,20 @@ class _CommitPoint:
         return tuple(changes)
 
     def _diagnostics(self, error: _RejectionError) -> tuple[Diagnostic, ...]:
-        """Return the one positioned diagnostic of a rejection."""
+        """Return every positioned reason of one refusal."""
         position = error.position
         cause = error.cause
-        listed: list[Diagnostic] = []
-        if type(cause) is ConfigurationError or type(cause) is ReplacementRejectedError:
-            listed.extend(cause.diagnostics)
-        if error.diagnostic is not None:
-            listed.append(error.diagnostic)
-        for diagnostic in listed:
-            path = diagnostic.path
-            if (
-                type(path) is Position
-                and path.parts[: len(position.parts)] == position.parts
-            ):
-                return (diagnostic,)
+        listed: tuple[Diagnostic, ...] = error.diagnostics
+        if not listed and (
+            type(cause) is ConfigurationError or type(cause) is ReplacementRejectedError
+        ):
+            listed = cause.diagnostics
+        if any(
+            type(diagnostic.path) is Position and _in_subtree(diagnostic.path, position)
+            for diagnostic in listed
+        ):
+            errors = [item for item in listed if item.severity is Severity.ERROR]
+            return tuple(errors or listed)
         detail = str(cause)
         message = f"{type(cause).__name__} refused the change"
         if detail:
@@ -2494,6 +2870,43 @@ def _accept_command(
     earlier: Callable[[], list[Position]],
 ) -> _Record:
     """Return the record one command asks for, or refuse it."""
+    _refuse_late_initializer(runtime, command.parsed)
+    record = _command_record(runtime, command, source, earlier)
+    return replace(record, command=command)
+
+
+def _refuse_late_initializer(runtime: Any, position: Position) -> None:
+    """Refuse a change of an initializer that already gave its candidates."""
+    if not any(
+        type(segment) is Attribute and segment.name == "initializer"
+        for segment in position.parts
+    ):
+        return
+    owner = _owner_of(_optimization_parts(runtime._tables.tree), position)
+    if owner is None:
+        return
+    segment = position.parts[len(owner.parts)]
+    if type(segment) is not Attribute or segment.name != "initializer":
+        return
+    optimization = runtime._tables.optimizations.get(owner)
+    if optimization is None or optimization.step_index < 1:
+        return
+    raise _config_error(
+        position,
+        f"{position} cannot change after step 0: the initializer has given the "
+        "initial candidates, and nothing reads it again",
+        "initializer_already_used",
+        ("Request the change before the first step.",),
+    )
+
+
+def _command_record(
+    runtime: Any,
+    command: SetParameter | ReplaceComponent,
+    source: str | None,
+    earlier: Callable[[], list[Position]],
+) -> _Record:
+    """Return the record one accepted command writes."""
     if isinstance(command, SetParameter):
         position = command.parsed
         component = runtime._tables.tree.get(position)
@@ -2839,6 +3252,7 @@ def _record_pending(
             f"{name!r} is not a Python identifier, so no position can name it",
             _PLACEMENT,
         )
+    _refuse_late_initializer(runtime, position)
     record = _parameter_change_record(
         runtime,
         position,
@@ -2850,7 +3264,7 @@ def _record_pending(
         pending=True,
     )
     if record is not None:
-        return record
+        return replace(record, command=SetParameter(position, name, value))
     command = ReplaceComponent(position.child_attribute(name), value)
     return _accept_command(runtime, command, source, runtime._earlier)
 
@@ -3002,17 +3416,201 @@ def _reserved_error(component: Any, name: str) -> ConfigurationError:
 # --------------------------------------------------------------------- places
 
 
+def _child_names(cls: type, declaration: str) -> tuple[str, ...]:
+    """Return the attribute names one child declaration of a class lists."""
+    declared = getattr(cls, declaration, ())
+    if type(declared) is not tuple and type(declared) is not list:
+        return ()
+    return tuple(name for name in declared if type(name) is str and name.isidentifier())
+
+
 def _declared_children(cls: type) -> tuple[str, ...]:
     """Return the child slot names one component class declares."""
-    names: list[str] = []
-    for attribute in ("_required_children", "_optional_children"):
-        declared = getattr(cls, attribute, ())
-        if type(declared) is not tuple and type(declared) is not list:
-            continue
-        for name in declared:
-            if type(name) is str and name.isidentifier() and name not in names:
-                names.append(name)
-    return tuple(names)
+    return (
+        *_child_names(cls, "_required_children"),
+        *_child_names(cls, "_optional_children"),
+    )
+
+
+def _direct_components(value: Any) -> list[Any]:
+    """Return the components a place value holds, itself or in its containers."""
+    if _is_component(value):
+        return [value]
+    found: list[Any] = []
+    seen: set[int] = set()
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if _is_component(item):
+            found.append(item)
+        elif type(item) in (list, tuple, dict) and id(item) not in seen:
+            seen.add(id(item))
+            stack.extend(item.values() if type(item) is dict else item)
+    return found
+
+
+def _argument_place(component: Any, name: str) -> Any:
+    """Return where a component holds one constructor argument, or ``None``.
+
+    The attribute or slot of the same name counts first, then the one with a
+    leading underscore.  A property is read only from a class of this library,
+    because another getter is the user's code.
+    """
+    for held in (name, f"_{name}"):
+        if _raw_value(component, held) is not MISSING:
+            return held
+    entry = _protocol_entry(type(component), name)
+    if isinstance(entry, property) and name not in _RESERVED_PARAMETER_NAMES:
+        owner = next(cls for cls in type(component).__mro__ if name in vars(cls))
+        if owner.__module__.partition(".")[0] == "saealib":
+            return entry
+    return None
+
+
+def _value_at(component: Any, place: Any) -> Any:
+    """Return the value at a place of `_argument_place`, or `MISSING`."""
+    if isinstance(place, property):
+        return place.__get__(component)
+    return _raw_value(component, place)
+
+
+def _comparable(value: _Value, kept: list[Any], arrays: tuple[int, ...] = ()) -> Any:
+    """Return one recorded value with the unknown objects inside it by identity.
+
+    The objects compared by identity are added to ``kept``.  ``arrays`` names the
+    arrays around the value, which can hold themselves.
+    """
+    if value.tag == "opaque":
+        original = value.payload[1]
+        kept.append(original)
+        if type(original) is not np.ndarray or id(original) in arrays:
+            return id(original)
+        return _array_content(original, kept, (*arrays, id(original)))
+    inside = [
+        _comparable(item, kept, arrays)
+        for entry in (value.payload if type(value.payload) is tuple else ())
+        for item in (entry if type(entry) is tuple else (entry,))
+        if type(item) is _Value
+    ]
+    return (value.encoded, inside)
+
+
+def _array_content(array: Any, kept: list[Any], arrays: tuple[int, ...]) -> Any:
+    """Return the shape, dtype, and elements of an array for `_comparable`."""
+    content: Any
+    if array.dtype.names is not None:
+        content = [
+            _array_content(array[name], kept, arrays) for name in array.dtype.names
+        ]
+    elif array.dtype.hasobject:
+        content = [
+            _comparable(_canonical_value(item, {}, set()), kept, arrays)
+            for item in array.flat
+        ]
+    else:
+        content = array.tobytes()
+    return (array.shape, str(array.dtype), content)
+
+
+def _held_arguments(
+    component: Any, position: Position, tree: Any, places: dict[str, Any] | None = None
+) -> tuple[list[Any], list[Any], dict[str, Any]]:
+    """Return what tells a later edit of one component of ``tree``.
+
+    These are its constructor arguments, when its construction was recorded, and
+    its children.  An object among them counts by identity, so the second item
+    holds the objects compared.  The third item names the place each argument was
+    read from; pass it as ``places`` to read the same places later.
+    """
+    if places is None:
+        places = {
+            name: place
+            for name in _construction_argument_names(component) or ()
+            if (place := _argument_place(component, name)) is not None
+        }
+    kept: list[Any] = []
+    compared: list[Any] = []
+    for name, place in places.items():
+        value = _value_at(component, place)
+        if value is not MISSING:
+            recorded = _canonical_value(value, {}, set())
+            compared.append((name, _comparable(recorded, kept)))
+    for inside, child in tree.items():
+        if tree.parent_of(inside) == position:
+            kept.append(child)
+            compared.append((inside.parts[len(position.parts) :], id(child)))
+    return compared, kept, places
+
+
+@dataclass(frozen=True)
+class _KnownCopy:
+    """The copy a run made of one component a caller handed in."""
+
+    original: Callable[[], Any]
+    copied: Any
+    arguments: tuple[list[Any], list[Any], dict[str, Any]]
+
+
+def _entry_reference(component: Any, entries: dict[int, Any]) -> Callable[[], Any]:
+    """Return a weak reference that drops the entry of ``component`` with it."""
+    key = id(component)
+    return weakref.ref(component, lambda _: entries.pop(key, None))
+
+
+def _tree_at(component: Any, position: Position) -> Any:
+    """Return the tree of an incoming component, refusing it at ``position``."""
+    try:
+        return build_tree(component)
+    except ConfigurationError as error:
+        found = tuple(
+            replace(item, path=Position(*position.parts, *item.path.parts))
+            for item in error.diagnostics
+            if type(item.path) is Position
+        )
+        raise _RejectionError(
+            position,
+            error,
+            diagnostics=found or (_diagnostic(position, str(error), _PLACEMENT),),
+        ) from error
+
+
+def _check_place_roles(
+    owner: Any, name: str, current: Any, incoming: Any, position: Position
+) -> None:
+    """Refuse a value that cannot stand for the component at one place.
+
+    A place whose role a class declares is checked with the whole tree.  Any
+    other place keeps a role of the component it holds.
+    """
+    from saealib.execution.preparation._components import _declared_places, _is_slot
+
+    held = _direct_components(current)
+    cls = type(owner)
+    if not held or _is_slot(owner, name) or name in _declared_places(owner):
+        return
+    entering = _direct_components(incoming)
+    required = name in _child_names(cls, "_required_children")
+    if not entering and (required or _is_component(current)):
+        if name in _child_names(cls, "_optional_children"):
+            return
+        _reject(
+            position,
+            f"{cls.__name__}.{name} holds a {type(held[0]).__name__} and cannot be "
+            "empty",
+            "missing_required_component",
+        )
+    roles = {role.name for component in held for role in roles_of(type(component))}
+    if not roles:
+        return
+    expected = " or ".join(repr(role) for role in sorted(roles))
+    for component in entering:
+        if roles.isdisjoint(role.name for role in roles_of(type(component))):
+            _reject(
+                position,
+                f"{type(component).__name__} does not carry the {expected} role of "
+                f"the component it replaces in {cls.__name__}.{name}",
+                _UNSUITABLE,
+            )
 
 
 def _attribute_instance(storage: Any, segment: Attribute) -> dict[str, Any] | None:
@@ -3226,9 +3824,7 @@ def _reject(
 ) -> NoReturn:
     """Refuse one change at one position with a positioned diagnostic."""
     error = _config_error(position, message, code, resolutions)
-    raise _RejectionError(
-        position, error, diagnostic=error.diagnostics[0], source=source
-    )
+    raise _RejectionError(position, error, source=source)
 
 
 def _config_error(
@@ -3307,6 +3903,7 @@ def _check_optimization(
     if enclosing:
         _check_child_problem(part, problem, enclosing)
     selected = part.positions if positions is None else positions
+    errors: list[Diagnostic] = []
     for position in selected:
         component = part.tree[position]
 
@@ -3318,17 +3915,17 @@ def _check_optimization(
         found = findings() if call is None else call(position, findings)
         for diagnostic in found:
             if diagnostic.severity is Severity.ERROR:
-                raise ConfigurationError(
-                    diagnostic.message,
-                    code=diagnostic.code,
-                    diagnostics=(diagnostic,),
-                )
-            if warn and diagnostic.severity is Severity.WARNING:
+                errors.append(diagnostic)
+            elif warn and diagnostic.severity is Severity.WARNING:
                 warnings.warn(
                     f"{position}: {diagnostic.code}: {diagnostic.message}",
                     RuntimeWarning,
                     stacklevel=2,
                 )
+    if errors:
+        raise ConfigurationError(
+            errors[0].message, code=errors[0].code, diagnostics=tuple(errors)
+        )
 
 
 def _enclosing_problems(
@@ -3587,6 +4184,13 @@ def _protocol_entry(cls: type, name: str) -> Any:
         if name in namespace:
             return namespace[name]
     return MISSING
+
+
+def _close_iterator(iterator: Any) -> None:
+    """Close a generator, or another iterator that can be closed."""
+    close = getattr(iterator, "close", None)
+    if callable(close):
+        close()
 
 
 def _is_callable_entry(entry: Any) -> bool:

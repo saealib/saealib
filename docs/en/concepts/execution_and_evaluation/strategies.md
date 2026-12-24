@@ -50,6 +50,7 @@ A runtime-parameter change such as `strategy.evaluation_ratio` through `pending`
 
 `IndividualBasedStrategy` selects by fraction of individuals, while `PreSelectionStrategy` selects by count.
 `GenerationBasedStrategy` switches between surrogate and true evaluation by generation.
+`GenerationBasedStrategy` also predicts the candidates of the last generation when its planner needs scores (`RatioEvaluation`, `TopKEvaluation`) or its feedback builder needs predictions (`PredictedFeedback`), and scores them when the planner needs it. With `gen_ctrl=0` it fits the surrogate first. A planner that needs scores requires a surrogate manager and an acquisition function.
 `DirectStrategy` is the comparison baseline that uses no surrogate at all.
 For steady-state asynchronous execution, combine `SteadyStateStrategy` with `AsyncEvaluator` and pass it to `Optimizer.create_runtime(evaluator=...)`.
 

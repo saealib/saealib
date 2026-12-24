@@ -6,8 +6,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from saealib.exceptions import ValidationError
-
 
 @dataclass(frozen=True)
 class Defect:
@@ -85,49 +83,7 @@ DEFECTS: tuple[Defect, ...] = (
     ),
 )
 
-_RATIO_ACQ = ("an acquisition score array is required",)
-_GEN_CAUSE = (
-    "GenerationBasedStrategy.propose passes acquisition=None to the "
-    "evaluation planner for the final true generation"
-)
 PAIR_EXCLUSIONS: tuple[Defect, ...] = (
-    Defect(
-        "generation_based_ratio_planner_without_scores",
-        (
-            "a generation-based strategy asks a score-requiring planner for the "
-            "final true generation that carries no acquisition scores"
-        ),
-        ValidationError,
-        _RATIO_ACQ,
-        pair=(("strategy", "gb"), ("planner", "ratio")),
-        cause=_GEN_CAUSE + "; RatioEvaluation requires acquisition scores",
-    ),
-    Defect(
-        "generation_based_topk_planner_without_scores",
-        (
-            "a generation-based strategy asks a score-requiring planner for the "
-            "final true generation that carries no acquisition scores"
-        ),
-        ValidationError,
-        _RATIO_ACQ,
-        pair=(("strategy", "gb"), ("planner", "topk")),
-        cause=_GEN_CAUSE + "; TopKEvaluation requires acquisition scores",
-    ),
-    Defect(
-        "generation_based_predicted_feedback_without_prediction",
-        (
-            "PredictedFeedback is accepted for a generation-based strategy whose "
-            "outer true generation carries no predictions"
-        ),
-        ValidationError,
-        ("PredictedFeedback requires an objective channel",),
-        pair=(("strategy", "gb"), ("feedback", "predicted")),
-        cause=(
-            "PredictedFeedback.build requires the objective prediction channel, "
-            "but GenerationBasedStrategy proposes its outer true generation with "
-            "predictions=None"
-        ),
-    ),
     Defect(
         "pairwise_classifier_all_labels_equal",
         "the pairwise classifier breaks when every training label is equal",

@@ -216,8 +216,7 @@ class TestPerObjectiveSurrogateIntegration:
                 SklearnRFRSurrogate(n_estimators=10, random_state=0),
             ]
         )
-        weights = np.array([-1.0, -1.0])
-        acquisition = MeanPrediction(weights=weights)
+        acquisition = MeanPrediction(direction=np.array([-1.0, -1.0]))
         manager = GlobalSurrogateManager(s)
         problem = SimpleNamespace(
             space=VectorSpace(DIM, [-1.0] * DIM, [1.0] * DIM),

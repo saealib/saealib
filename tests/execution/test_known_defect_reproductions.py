@@ -16,10 +16,8 @@ from _support.component_catalog import (
     make_problem,
 )
 from _support.known_defects import (
-    PAIR_EXCLUSIONS,
     failure_defect,
     matching_defects,
-    matching_exclusions,
 )
 from _support.values import recorded_problem
 from _support.values_recording import TRUE_CODE
@@ -92,7 +90,7 @@ class _BiasedFidelity(SerialEvaluator):
 
 
 def _expect(config: dict[str, Any], action: Any) -> None:
-    entries = (*matching_defects(config), *matching_exclusions(config))
+    entries = matching_defects(config)
     try:
         action()
     except Exception as error:
@@ -161,29 +159,6 @@ def test_low_fidelity_rows_are_not_marked_true(checked_runtime: Any) -> None:
 
     _expect(case.as_dict(), action)
     assert all(problem.func(np.array(x)) == f[0] for x, f in rows)
-
-
-@pytest.mark.parametrize("exclusion", PAIR_EXCLUSIONS, ids=lambda item: item.name)
-def test_pair_exclusion_has_its_recorded_failure(
-    checked_runtime: Any, exclusion: Any
-) -> None:
-    fields: dict[str, Any] = {
-        "problem": "single_min_2d",
-        "strategy": "gb",
-        "surrogate": "gpr",
-        "acquisition": "mean",
-        "training_set": "default",
-        "planner": "all",
-        "feedback": "true",
-        "comparator": "single",
-        "initializer": "random",
-    }
-    for factor, value in exclusion.pair:
-        fields[factor] = value
-    if exclusion.name == "pairwise_classifier_all_labels_equal":
-        fields.update(strategy="ib", planner="ratio", acquisition="win_rate")
-    case = _base(**fields)
-    _expect(case.as_dict(), lambda: _root(checked_runtime, case))
 
 
 def _failing_objective(x: Any) -> float:

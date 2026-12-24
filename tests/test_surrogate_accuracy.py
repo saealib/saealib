@@ -7,7 +7,6 @@ import pytest
 from _support.component_doubles import SHARED_DEFAULT, _DefaultMode
 from _support.narrowing import random_state_tuple
 from _support.surrogate_fixtures import UncopyableSurrogate
-from scipy.stats import ConstantInputWarning
 from sklearn.linear_model import LinearRegression
 
 from saealib.component import Component
@@ -141,12 +140,16 @@ class TestSpearmanCorrelation:
     def test_name(self):
         assert SpearmanCorrelation().name == "spearman"
 
-    def test_constant_pred_returns_zero(self):
+    def test_constant_pred_has_no_rank_correlation(self):
         y_true = np.array([[1.0], [2.0], [3.0]])
         y_pred = np.array([[5.0], [5.0], [5.0]])
-        with pytest.warns(ConstantInputWarning, match="constant"):
-            result = SpearmanCorrelation().compute(y_true, y_pred)
-        assert result == pytest.approx(0.0)
+        assert np.isnan(SpearmanCorrelation().compute(y_true, y_pred))
+        assert np.isnan(SpearmanCorrelation().compute(y_pred, y_true))
+
+    def test_only_objectives_with_ranks_are_averaged(self):
+        y_true = np.array([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]])
+        y_pred = np.array([[5.0, 1.0], [5.0, 2.0], [5.0, 3.0]])
+        assert SpearmanCorrelation().compute(y_true, y_pred) == pytest.approx(1.0)
 
 
 class TestRMSE:
@@ -172,7 +175,7 @@ class TestR2Score:
     def test_constant_true(self):
         y_true = np.array([[5.0], [5.0], [5.0]])
         y_pred = np.array([[5.0], [5.0], [5.0]])
-        assert R2Score().compute(y_true, y_pred) == pytest.approx(1.0)
+        assert np.isnan(R2Score().compute(y_true, y_pred))
 
     def test_name(self):
         assert R2Score().name == "r2"
@@ -261,13 +264,12 @@ class TestKFoldAccuracyEvaluator:
         acc = KFoldAccuracyEvaluator(n_splits=5).evaluate(_make_surrogate(), x, y)
         assert acc.metrics == {}
 
-    def test_fit_failure_is_skipped(self):
+    def test_fit_failure_propagates(self):
         x, y = _sphere_data(6)
-        acc = KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(
-            _FitFailingSurrogate(), x, y
-        )
-        assert np.isnan(acc.metrics["rmse"])
-        assert acc.n_samples == 6
+        with pytest.raises(RuntimeError, match="fit failed"):
+            KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(
+                _FitFailingSurrogate(), x, y
+            )
 
     def test_copy_failure_propagates(self):
         x, y = _sphere_data(6)
@@ -416,3 +418,147 @@ class TestHeldOutAccuracyEvaluator:
         HeldOutAccuracyEvaluator(held_x, held_y).evaluate(surrogate, x, y)
 
         np.testing.assert_array_equal(pred_before, surrogate.predict(held_x).value)
+
+
+class _Scripted(Surrogate):
+    """Predict ``answer(train_x, train_y, test_x)``."""
+
+    def __init__(self, answer: Any) -> None:
+        self.answer = answer
+
+    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
+        self.data = np.array(train_x), np.array(train_y)
+
+    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+        value = np.asarray(self.answer(*self.data, test_x), dtype=float)
+        return SurrogatePrediction.objective(value=value.reshape(len(test_x), -1))
+
+
+def _truth(train_x: Any, train_y: Any, test_x: Any) -> np.ndarray:
+    return test_x[:, 0]
+
+
+def _training_mean(train_x: Any, train_y: Any, test_x: Any) -> np.ndarray:
+    return np.full(len(test_x), np.mean(train_y))
+
+
+def _spearman(evaluator: type, answer: Any, n: int = 20, **options: Any) -> Any:
+    x = np.arange(float(n))[:, None]
+    return evaluator(metrics=[SpearmanCorrelation()], **options).evaluate(
+        _Scripted(answer), x, x.copy()
+    )
+
+
+def test_leave_one_out_ranks_all_held_out_rows_together() -> None:
+    accuracy = _spearman(LOOAccuracyEvaluator, _truth)
+    assert accuracy.metrics["spearman"] == pytest.approx(1.0)
+    assert accuracy.n_samples == 20
+    assert _spearman(KFoldAccuracyEvaluator, _truth, n_splits=20) == accuracy
+
+
+def test_leave_one_out_ranks_a_model_of_the_mean_inversely() -> None:
+    accuracy = _spearman(LOOAccuracyEvaluator, _training_mean)
+    assert accuracy.metrics["spearman"] == pytest.approx(-1.0)
+
+
+def test_k_fold_does_not_compare_predictions_of_different_folds() -> None:
+    def ranked_around_the_mean(train_x, train_y, test_x):
+        return np.mean(train_y) + 1e-6 * test_x[:, 0]
+
+    accuracy = _spearman(KFoldAccuracyEvaluator, ranked_around_the_mean)
+    assert accuracy.metrics["spearman"] == pytest.approx(1.0)
+    assert accuracy.n_samples == 20
+
+
+def test_k_fold_is_nan_when_no_fold_has_a_rank_correlation() -> None:
+    accuracy = _spearman(KFoldAccuracyEvaluator, _training_mean)
+    assert np.isnan(accuracy.metrics["spearman"])
+    assert accuracy.n_samples == 0
+
+
+def test_k_fold_leaves_undefined_folds_out_and_counts_the_rows_it_used() -> None:
+    def constant_without_the_first_row(train_x, train_y, test_x):
+        value = _truth(train_x, train_y, test_x)
+        return value if 0.0 in train_x else np.zeros(len(test_x))
+
+    accuracy = _spearman(KFoldAccuracyEvaluator, constant_without_the_first_row)
+    assert accuracy.metrics["spearman"] == pytest.approx(1.0)
+    assert accuracy.n_samples == 16
+
+
+def test_folds_of_one_row_are_left_out_of_a_rank_correlation() -> None:
+    accuracy = _spearman(KFoldAccuracyEvaluator, _truth, n=7, n_splits=5)
+    assert accuracy.metrics["spearman"] == pytest.approx(1.0)
+    assert accuracy.n_samples == 4
+
+
+def test_fold_sizes_differ_by_at_most_one_row() -> None:
+    sizes: list[int] = []
+
+    def answer(train_x, train_y, test_x):
+        sizes.append(len(test_x))
+        return test_x[:, 0]
+
+    _spearman(KFoldAccuracyEvaluator, answer, n=14, n_splits=5)
+    assert sorted(sizes) == [2, 3, 3, 3, 3]
+
+
+@pytest.mark.parametrize("n, value", [(3, 0.1), (7, 1e9 + 0.1)])
+def test_r2_of_equal_true_values_is_undefined(n: int, value: float) -> None:
+    true = np.full((n, 1), value)
+    assert np.isnan(R2Score().compute(true, 2 * true))
+
+
+def test_r2_leaves_out_an_objective_whose_true_values_are_equal() -> None:
+    varying = np.arange(4.0)[:, None]
+    predicted = varying + 0.5
+    alone = R2Score().compute(varying, predicted)
+    constant = np.full((4, 1), 0.1)
+    assert alone == pytest.approx(0.8)
+    assert R2Score().compute(
+        np.hstack([constant, varying]), np.hstack([constant + 9.0, predicted])
+    ) == pytest.approx(alone)
+
+
+def test_leave_one_out_needs_two_rows_to_train_on() -> None:
+    accuracy = _spearman(LOOAccuracyEvaluator, _truth, n=2)
+    assert np.isnan(accuracy.metrics["spearman"]) and accuracy.n_samples == 0
+
+
+def test_k_fold_shuffles_sorted_training_rows() -> None:
+    held: list[np.ndarray] = []
+
+    def answer(train_x, train_y, test_x):
+        held.append(np.sort(test_x[:, 0]))
+        return test_x[:, 0]
+
+    _spearman(KFoldAccuracyEvaluator, answer)
+    np.testing.assert_array_equal(np.sort(np.concatenate(held)), np.arange(20.0))
+    assert any(np.any(np.diff(rows) > 1.0) for rows in held)
+
+
+@pytest.mark.parametrize(
+    "evaluator", (KFoldAccuracyEvaluator, LOOAccuracyEvaluator), ids=("kfold", "loo")
+)
+def test_an_accuracy_without_a_row_to_hold_out_is_empty(evaluator: type) -> None:
+    assert _spearman(evaluator, _truth, n=1) == SurrogateAccuracy()
+
+
+def test_the_shuffle_follows_the_seed_without_advancing_the_stream() -> None:
+    def folds(seed: int) -> list[list[float]]:
+        held: list[list[float]] = []
+
+        def answer(train_x, train_y, test_x):
+            held.append(test_x[:, 0].tolist())
+            return test_x[:, 0]
+
+        x = np.arange(20.0)[:, None]
+        surrogate = _Scripted(answer)
+        with _standalone(surrogate, _AccuracyProblem(), seed=seed):
+            before = surrogate.rng.bit_generator.state
+            KFoldAccuracyEvaluator(metrics=[RMSE()]).evaluate(surrogate, x, x)
+            assert surrogate.rng.bit_generator.state == before
+        return held
+
+    assert folds(1) == folds(1)
+    assert folds(1) != folds(2)

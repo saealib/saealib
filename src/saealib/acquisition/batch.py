@@ -10,6 +10,7 @@ from saealib._rng import _operator_rng
 from saealib.acquisition.base import (
     AcquisitionFunction,
     AcquisitionResult,
+    _require_comparable,
     direction_to_minimize_sign,
 )
 from saealib.exceptions import ValidationError
@@ -71,6 +72,7 @@ class BatchExpectedImprovement(AcquisitionFunction):
     """Monte Carlo qEI with candidate-joint covariance and greedy set utility."""
 
     requires_uncertainty = True
+    _compares_with_objectives = True
 
     def __init__(self, n_draws: int = 4096, direction: np.ndarray | None = None):
         if n_draws < 1:
@@ -91,6 +93,7 @@ class BatchExpectedImprovement(AcquisitionFunction):
         """Return greedy qEI marginal scores from joint normal draws."""
         if prediction is None:
             raise ValidationError("qEI requires a prediction")
+        _require_comparable(self, prediction)
         draws = _normal_draws(prediction, _operator_rng(self, rng), self.n_draws)
         direction = float(
             np.asarray(direction_to_minimize_sign(self.direction)).reshape(-1)[0]

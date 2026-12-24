@@ -46,17 +46,30 @@ from saealib.surrogate.accuracy import (
     AccuracyEvaluator,
     SurrogateAccuracy,
     _accuracy_copy,
+    _pooled_accuracy,
+    _readable_values,
 )
 from saealib.surrogate.base import ComparisonSurrogate, Surrogate
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.surrogate.prediction import (
+    _CONSTRAINT_TARGET,
+    _OBJECTIVE_TARGET,
+    _SCORE_TARGET,
+    PredictionChannel,
+    SurrogatePrediction,
+    _target_kind_of_prediction,
+    _with_target_kind,
+)
 from saealib.surrogate.training_set import (
     ArchiveObjectiveSet,
+    KNNConstraintObjectiveSet,
     KNNObjectiveSet,
     PairwiseComparisonSet,
     TrainingData,
     TrainingSet,
     _collection_features,
+    _declares_target_kind,
     _require_archive_rows,
+    _target_kind_of,
 )
 
 if TYPE_CHECKING:
@@ -121,63 +134,47 @@ def _call_post_fit(
         surrogate.post_fit(train_x, train_y, progress)
 
 
-def _record_accuracy_prediction(
-    surrogate: Surrogate,
-    query_x: np.ndarray,
-    true_y: np.ndarray,
-    y_true_list: list[np.ndarray],
-    y_pred_list: list[np.ndarray],
-) -> None:
-    """Append one accuracy observation, skipping a failed prediction."""
-    try:
-        prediction = surrogate.predict(query_x)
-        y_true_list.append(true_y[0])
-        y_pred_list.append(prediction.value[0])
-    except Exception:
-        pass
-
-
 def _loo_accuracy(
     surrogate: Surrogate,
-    archive_x: np.ndarray,
-    archive: Archive,
-    training_set: Any,
+    rows_x: np.ndarray,
+    rows_y: np.ndarray,
+    n_neighbors: int,
     accuracy_evaluator: AccuracyEvaluator,
 ) -> SurrogateAccuracy:
     """Compute leave-one-out accuracy with self-exclusion."""
-    archive_y = np.atleast_2d(archive.f.T).T
-    n = len(archive_x)
+    rows_y = np.atleast_2d(rows_y.T).T
+    n = len(rows_x)
     if n < 2:
-        return SurrogateAccuracy(n_samples=n)
-    n_neighbors = min(getattr(training_set, "n_neighbors", n), n - 1)
-    y_true_list: list[np.ndarray] = []
-    y_pred_list: list[np.ndarray] = []
+        return SurrogateAccuracy()
+    k = min(n_neighbors, n - 1)
+    pairs: list[tuple[np.ndarray, np.ndarray]] = []
     for i in range(n):
         mask = np.ones(n, dtype=bool)
         mask[i] = False
-        loo_x = archive_x[mask]
-        loo_y = archive_y[mask]
-        dists = np.sum((loo_x - archive_x[i]) ** 2, axis=1)
-        k = min(n_neighbors, len(loo_x))
+        loo_x = rows_x[mask]
+        loo_y = rows_y[mask]
+        dists = np.sum((loo_x - rows_x[i]) ** 2, axis=1)
         idx = np.argsort(dists)[:k]
         with _accuracy_copy(surrogate, i) as surrogate_copy:
-            try:
-                surrogate_copy.fit(loo_x[idx], loo_y[idx])
-            except Exception:
-                continue
-            _record_accuracy_prediction(
-                surrogate_copy,
-                archive_x[i : i + 1],
-                archive_y[i : i + 1],
-                y_true_list,
-                y_pred_list,
-            )
-    if not y_true_list:
-        return SurrogateAccuracy(n_samples=n)
-    y_true = np.stack(y_true_list)
-    y_pred = np.stack(y_pred_list)
-    metrics = accuracy_evaluator._compute_metrics(y_true, y_pred)
-    return SurrogateAccuracy(metrics=metrics, n_samples=n)
+            surrogate_copy.fit(loo_x[idx], loo_y[idx])
+            prediction = surrogate_copy.predict(rows_x[i : i + 1])
+        predicted = _readable_values(prediction, rows_y[i : i + 1])
+        if predicted is not None:
+            pairs.append((rows_y[i : i + 1], predicted))
+    return _pooled_accuracy(pairs, accuracy_evaluator.metrics)
+
+
+def _held_out_row(kind: str, train_x: np.ndarray, x: np.ndarray) -> int:
+    """Return the training row a local model leaves out for the candidate ``x``.
+
+    Objective values leave out the first row.  Rows of labels are sorted by label,
+    so the first one would always hold the same label; they leave out the closest.
+    """
+    if kind == _OBJECTIVE_TARGET:
+        return 0
+    if train_x.shape[1:] != np.shape(x):
+        return 0
+    return int(np.argmin(np.sum((train_x - x) ** 2, axis=1)))
 
 
 def _local_predict(
@@ -185,42 +182,42 @@ def _local_predict(
     candidates_x: np.ndarray,
     build_data: Callable[[np.ndarray], TrainingData],
     after_fit: Callable[[np.ndarray, np.ndarray], None],
+    held_out_row: Callable[[np.ndarray, np.ndarray], int],
     accuracy_evaluator: AccuracyEvaluator | None,
-    *,
-    compute_accuracy: bool,
 ) -> tuple[SurrogatePrediction, SurrogateAccuracy | None]:
-    """Fit one local model per candidate and predict each candidate."""
+    """Fit one local model per candidate and predict each candidate.
+
+    The accuracy is ``None`` without an evaluator.  With one, each model is
+    fitted without one row, which it then predicts.
+    """
     predictions: list[SurrogatePrediction] = []
-    y_true_list: list[np.ndarray] = []
-    y_pred_list: list[np.ndarray] = []
+    pairs: list[tuple[np.ndarray, np.ndarray]] = []
     for x in candidates_x:
         data = build_data(x)
-        if compute_accuracy and len(data.train_x) >= 2:
-            val_x = data.train_x[0:1]
-            val_y = np.atleast_2d(data.train_y[0:1].T).T
-            train_x = data.train_x[1:]
-            train_y = data.train_y[1:]
-        else:
-            val_x = val_y = None
-            train_x = data.train_x
-            train_y = data.train_y
+        train_x, train_y = data.train_x, data.train_y
+        held: tuple[np.ndarray, np.ndarray] | None = None
+        if accuracy_evaluator is not None and len(train_x) >= 2:
+            row = held_out_row(train_x, x)
+            held = (
+                train_x[row : row + 1],
+                np.atleast_2d(train_y[row : row + 1].T).T,
+            )
+            train_x = np.delete(train_x, row, axis=0)
+            train_y = np.delete(train_y, row, axis=0)
         surrogate.fit(train_x, train_y)
         after_fit(train_x, train_y)
-        predictions.append(surrogate.predict(x))
-        if val_x is not None and val_y is not None:
-            _record_accuracy_prediction(
-                surrogate, val_x, val_y, y_true_list, y_pred_list
-            )
-    accuracy: SurrogateAccuracy | None = None
-    if compute_accuracy:
-        if y_true_list:
-            assert accuracy_evaluator is not None
-            y_true = np.stack(y_true_list)
-            y_pred = np.stack(y_pred_list)
-            metrics = accuracy_evaluator._compute_metrics(y_true, y_pred)
-            accuracy = SurrogateAccuracy(metrics=metrics, n_samples=len(y_true_list))
-        else:
-            accuracy = SurrogateAccuracy(n_samples=0)
+        predictions.append(surrogate.predict(np.asarray(x)[None, :]))
+        if held is not None:
+            predicted = _readable_values(surrogate.predict(held[0]), held[1])
+            if predicted is not None:
+                pairs.append((held[1], predicted))
+    accuracy = (
+        None
+        if accuracy_evaluator is None
+        else _pooled_accuracy(pairs, accuracy_evaluator.metrics)
+        if pairs
+        else SurrogateAccuracy()
+    )
     return _stack_predictions(predictions), accuracy
 
 
@@ -341,6 +338,15 @@ class SurrogateManager(Component):
     def on_generation_end(self, gen: int, archive: Archive) -> None:
         """End-of-generation hook; subclasses may forward or update state."""
 
+    def _channel_kind(self, name: str = "objective") -> str | None:
+        """Return what the prediction channel ``name`` will hold.
+
+        ``None`` means that the manager does not tell, and ``""`` that it
+        returns no ``"objective"`` channel.
+        """
+        del name
+        return None
+
 
 _KW = ParameterKind.KEYWORD_ONLY
 
@@ -407,6 +413,26 @@ class _SingleSurrogateManagerComponent(SurrogateManager):
         )
         self.accuracy_evaluator = accuracy_evaluator
 
+    def _prediction_kind(self) -> str:
+        """Return what the fitted surrogate predicts."""
+        kind = _target_kind_of(self.training_set)
+        if isinstance(self.surrogate, ComparisonSurrogate) and not (
+            _declares_target_kind(self.training_set)
+        ):
+            return _SCORE_TARGET
+        return kind
+
+    def _channel_kind(self, name: str = "objective") -> str | None:
+        own = type(self)
+        if (
+            name != "objective"
+            or own.predict is not SurrogateManager.predict
+            or own._predict
+            not in (GlobalSurrogateManager._predict, LocalSurrogateManager._predict)
+        ):
+            return None
+        return self._prediction_kind()
+
 
 class GlobalSurrogateManager(_SingleSurrogateManagerComponent):
     """Fit once on the full archive and predict all candidates in one batch."""
@@ -436,7 +462,7 @@ class GlobalSurrogateManager(_SingleSurrogateManagerComponent):
 
     def _predict(self, xs, archive, refit, population, comparator, encoder, progress):
         self._maybe_fit(refit, archive, population, comparator, encoder, progress)
-        return self.surrogate.predict(xs)
+        return _with_target_kind(self.surrogate.predict(xs), self._prediction_kind())
 
 
 @register()
@@ -459,16 +485,27 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
 
     def _fit(self, archive, population, comparator, feature_encoder, progress):
         if self.accuracy_evaluator is not None:
-            archive_x = _collection_features(
-                archive, self.problem.space, feature_encoder
+            rows_x, rows_y, n_neighbors = self._accuracy_rows(
+                archive, population, comparator, feature_encoder
             )
             self.last_accuracy = _loo_accuracy(
-                self.surrogate,
-                archive_x,
-                archive,
-                self.training_set,
-                self.accuracy_evaluator,
+                self.surrogate, rows_x, rows_y, n_neighbors, self.accuracy_evaluator
             )
+
+    def _accuracy_rows(self, archive, population, comparator, feature_encoder):
+        """Return the rows left out one by one, and how many others train."""
+        kind = _target_kind_of(self.training_set)
+        if kind != _OBJECTIVE_TARGET and not (
+            kind == _CONSTRAINT_TARGET
+            and isinstance(self.training_set, KNNConstraintObjectiveSet)
+        ):
+            data = self._training_data(
+                archive, population, None, comparator, feature_encoder
+            )
+            return data.train_x, data.train_y, len(data.train_x)
+        rows_x = _collection_features(archive, self.problem.space, feature_encoder)
+        rows_y = archive.f if kind == _OBJECTIVE_TARGET else archive.g
+        return rows_x, rows_y, getattr(self.training_set, "n_neighbors", len(rows_x))
 
     def _predict(self, xs, archive, refit, population, comparator, encoder, progress):
         def build_data(x):
@@ -479,12 +516,12 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
             xs,
             build_data,
             lambda tx, ty: _call_post_fit(self.surrogate, tx, ty, progress),
-            self.accuracy_evaluator,
-            compute_accuracy=refit and self.accuracy_evaluator is not None,
+            lambda tx, x: _held_out_row(self._prediction_kind(), tx, x),
+            self.accuracy_evaluator if refit else None,
         )
         if accuracy is not None:
             self.last_accuracy = accuracy
-        return prediction
+        return _with_target_kind(prediction, self._prediction_kind())
 
 
 class CompositeSurrogateManager(SurrogateManager):
@@ -529,10 +566,27 @@ class CompositeSurrogateManager(SurrogateManager):
                 feature_encoder=encoder,
                 progress=progress,
             )
-            channels[name] = PredictionChannel(
-                value=child_pred.value, std=child_pred.std
-            )
+            channel = PredictionChannel(value=child_pred.value, std=child_pred.std)
+            channel._target_kind = _target_kind_of_prediction(child_pred)
+            channels[name] = channel
         return SurrogatePrediction(channels=channels)
+
+    def _channel_kind(self, name: str = "objective") -> str | None:
+        own = type(self)
+        if (
+            own.predict is not SurrogateManager.predict
+            or own._predict is not CompositeSurrogateManager._predict
+        ):
+            return None
+        managers = self.managers
+        if not isinstance(managers, Mapping):
+            return None
+        if name not in managers:
+            return "" if name == "objective" else None
+        manager = managers[name]
+        return (
+            manager._channel_kind() if isinstance(manager, SurrogateManager) else None
+        )
 
     def on_generation_end(self, gen: int, archive: Archive) -> None:
         """Notify each child manager after a generation."""
@@ -576,9 +630,18 @@ class PairwiseSurrogateManager(SurrogateManager):
         win_rates = _pairwise_win_rates(
             self.surrogate, xs, archive_x, self.n_ref, self.rng
         )
-        return SurrogatePrediction(
-            channels={"win_rate": PredictionChannel(value=win_rates[:, None])}
-        )
+        channel = PredictionChannel(value=win_rates[:, None])
+        channel._target_kind = _SCORE_TARGET
+        return SurrogatePrediction(channels={"win_rate": channel})
+
+    def _channel_kind(self, name: str = "objective") -> str | None:
+        own = type(self)
+        if (
+            own.predict is not SurrogateManager.predict
+            or own._predict is not PairwiseSurrogateManager._predict
+        ):
+            return None
+        return {"objective": "", "win_rate": _SCORE_TARGET}.get(name)
 
 
 def _split_prediction(prediction: SurrogatePrediction) -> list[SurrogatePrediction]:

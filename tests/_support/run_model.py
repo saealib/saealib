@@ -266,6 +266,8 @@ class RunModel:
                 return ReplacementRejectedError
         if component is not self.component:
             kind = evaluating.kind if evaluating is not None else "replace"
+            # A value set at an earlier commit point left with the component.
+            self.committed = [c for c in self.committed if c.kind != "set"]
             self.committed.append(Change(kind, scale))
         elif scale != self.scale:
             self.committed.append(Change("set", scale))

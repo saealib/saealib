@@ -125,12 +125,10 @@ class TestMeanPrediction:
         scores = MeanPrediction().score(pred, reference=None)
         np.testing.assert_array_equal(scores, [1.0, 2.0, 3.0])
 
-    def test_with_weights_returns_dot_product(self) -> None:
-        """With weights, returns mean @ weights."""
+    def test_weights_without_a_direction_prefer_larger_predictions(self) -> None:
         pred = objective_prediction(value=[[1.0, 2.0], [3.0, 4.0]])
-        weights = np.array([-1.0, -1.0])
-        scores = MeanPrediction(weights=weights).score(pred, reference=None)
-        np.testing.assert_array_almost_equal(scores, [-3.0, -7.0])
+        scores = MeanPrediction(weights=np.array([2.0, 1.0])).score(pred)
+        np.testing.assert_array_equal(scores, [4.0, 10.0])
 
     def test_output_shape(self) -> None:
         rng = np.random.default_rng(0)
@@ -141,7 +139,7 @@ class TestMeanPrediction:
     def test_output_shape_with_weights(self) -> None:
         rng = np.random.default_rng(0)
         pred = objective_prediction(value=rng.random((7, 3)))
-        scores = MeanPrediction(weights=np.array([-1.0, -1.0, -1.0])).score(
+        scores = MeanPrediction(weights=np.array([1.0, 2.0, 3.0])).score(
             pred, reference=None
         )
         assert scores.shape == (7,)
@@ -161,8 +159,118 @@ class TestMeanPrediction:
 
     def test_single_objective_with_weight(self) -> None:
         pred = objective_prediction(value=[[3.0]])
-        scores = MeanPrediction(weights=np.array([-1.0])).score(pred, reference=None)
-        assert scores[0] == pytest.approx(-3.0)
+        scores = MeanPrediction(
+            weights=np.array([2.0]), direction=np.array([-1.0])
+        ).score(pred)
+        assert scores[0] == pytest.approx(-6.0)
+
+
+def _cors_scores(prediction, **options) -> np.ndarray:
+    reference = CORSReference(evaluated_x=np.empty((0, 1)), beta=0.0)
+    return CORSDistance(**options).score(prediction, reference)
+
+
+def _mean_scores(prediction, **options) -> np.ndarray:
+    return MeanPrediction(**options).score(prediction)
+
+
+# Unweighted sums are 5 and 4; with weights (2, 1) they are 6 and 7.
+_TWO_ROWS = [[1.0, 4.0], [3.0, 1.0]]
+
+
+@pytest.mark.parametrize("score", (_mean_scores, _cors_scores))
+@pytest.mark.parametrize("sign", (1.0, -1.0))
+def test_weights_multiply_the_direction(score, sign) -> None:
+    prediction = objective_prediction(value=_TWO_ROWS)
+    direction = np.array([sign, sign])
+    plain = score(prediction, direction=direction)
+    weighted = score(prediction, direction=direction, weights=[2.0, 1.0])
+    np.testing.assert_array_equal(plain, [sign * 5.0, sign * 4.0])
+    np.testing.assert_array_equal(weighted, [sign * 6.0, sign * 7.0])
+
+
+@pytest.mark.parametrize("score", (_mean_scores, _cors_scores))
+def test_weights_multiply_a_mixed_direction(score) -> None:
+    scores = score(
+        objective_prediction(value=_TWO_ROWS), direction=[-1.0, 1.0], weights=[2.0, 1.0]
+    )
+    np.testing.assert_array_equal(scores, [2.0, -5.0])
+
+
+WEIGHTED = pytest.mark.parametrize(
+    "weighted", (MeanPrediction, CORSDistance, MaxUncertainty)
+)
+
+
+@WEIGHTED
+@pytest.mark.parametrize(
+    "weights",
+    (
+        [-1.0],
+        [2.0, -1.0],
+        [np.nan, 1.0],
+        [np.inf, 1.0],
+        [0.0, 0.0],
+        [],
+        [[1.0, 1.0]],
+        1.0,
+        ["a", "b"],
+    ),
+)
+def test_weights_that_are_no_importance_are_refused(weighted, weights) -> None:
+    with pytest.raises(ValidationError, match=f"{weighted.__name__}.weights must hold"):
+        weighted(weights=weights)
+
+
+@WEIGHTED
+def test_weights_set_after_construction_are_checked(weighted) -> None:
+    acquisition = weighted(weights=[1.0, 1.0])
+    acquisition.weights = [-1.0, 1.0]
+    prediction = objective_prediction(value=_TWO_ROWS, std=[[1.0, 1.0]] * 2)
+    reference = CORSReference(evaluated_x=np.empty((0, 1)), beta=0.0)
+    with pytest.raises(ValidationError, match="must hold"):
+        acquisition.score(prediction, reference)
+
+
+@WEIGHTED
+@pytest.mark.parametrize("weights", ([1.0], [1.0, 1.0, 1.0]))
+def test_weights_need_one_entry_per_column(weighted, weights) -> None:
+    prediction = objective_prediction(value=_TWO_ROWS, std=[[1.0, 1.0]] * 2)
+    reference = CORSReference(evaluated_x=np.empty((0, 1)), beta=0.0)
+    with pytest.raises(ValidationError, match=f"has {len(weights)} entries"):
+        weighted(weights=weights).score(prediction, reference)
+
+
+@pytest.mark.parametrize("missing", (np.nan, np.inf, -np.inf))
+@pytest.mark.parametrize("direction", ([-1.0, 1.0], [1.0, -1.0], None))
+@pytest.mark.parametrize("score", (_mean_scores, _cors_scores))
+def test_a_missing_value_in_an_objective_of_weight_zero_is_ignored(
+    score, direction, missing
+) -> None:
+    prediction = objective_prediction(value=[[1.0, missing], [3.0, 2.0]])
+    scores = score(prediction, direction=direction, weights=[2.0, 0.0])
+    sign = 1.0 if direction is None else direction[0]
+    np.testing.assert_array_equal(scores, [sign * 2.0, sign * 6.0])
+
+
+@pytest.mark.parametrize("missing", (np.nan, np.inf))
+def test_a_missing_deviation_in_an_objective_of_weight_zero_is_ignored(missing) -> None:
+    prediction = objective_prediction(value=_TWO_ROWS, std=[[3.0, missing], [1.0, 1.0]])
+    scores = MaxUncertainty(weights=[1.0, 0.0]).score(prediction)
+    np.testing.assert_array_equal(scores, [3.0, 1.0])
+
+
+def test_a_missing_value_with_a_positive_weight_is_kept() -> None:
+    prediction = objective_prediction(value=[[1.0, np.nan], [3.0, 2.0]])
+    scores = _mean_scores(prediction, weights=[1.0, 0.5])
+    np.testing.assert_array_equal(scores, [np.nan, 4.0])
+
+
+def test_a_zero_weight_leaves_the_objective_out() -> None:
+    scores = _mean_scores(
+        objective_prediction(value=_TWO_ROWS), direction=[-1.0, -1.0], weights=[0, 1]
+    )
+    np.testing.assert_array_equal(scores, [-4.0, -1.0])
 
 
 # ===========================================================================

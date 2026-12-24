@@ -7,7 +7,11 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from scipy.stats import norm
 
-from saealib.acquisition.base import PointwiseAcquisition, direction_to_minimize_sign
+from saealib.acquisition.base import (
+    PointwiseAcquisition,
+    _require_comparable,
+    direction_to_minimize_sign,
+)
 from saealib.population.population import _in_bounds_objectives
 from saealib.surrogate.prediction import SurrogatePrediction
 
@@ -72,6 +76,7 @@ class ParEGOAcquisition(PointwiseAcquisition):
     """
 
     requires_uncertainty: bool = True
+    _compares_with_objectives: bool = True
 
     def __init__(
         self,
@@ -122,6 +127,7 @@ class ParEGOAcquisition(PointwiseAcquisition):
             the (k-1)-simplex, and the minimum scalarised archive value under
             these weights.
         """
+        _require_comparable(self)
         n_obj = archive.f.shape[1]
         s = direction_to_minimize_sign(self.direction)
         f_conv = _in_bounds_objectives(archive) * s
@@ -158,6 +164,7 @@ class ParEGOAcquisition(PointwiseAcquisition):
         TypeError
             If prediction does not contain uncertainty estimates.
         """
+        _require_comparable(self, prediction)
         if not prediction.has_uncertainty:
             raise TypeError(
                 "ParEGOAcquisition requires uncertainty estimates "

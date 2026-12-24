@@ -34,6 +34,31 @@ The 9 built-in classes are organized along two orthogonal axes.
 - **Data-source axis**: Where training data is drawn from — archive / population / k nearest neighbors / pairs / reference point
 - **Labeling axis**: How values are assigned — raw objective value (regression) / binary classification / multi-level ranking / pairwise comparison
 
+## What the predictions mean
+
+A surrogate returns values in the unit of the `train_y` it was fitted on, so the training set decides how its predictions are read.
+
+| Training set | Predictions are | Read as |
+|---|---|---|
+| `ArchiveObjectiveSet`, `KNNObjectiveSet`, a custom set that declares nothing | Objective values | In the problem's direction |
+| `FeasibilityClassificationSet`, `TopKBipartitionSet`, `LevelBasedSet`, `PairwiseComparisonSet`, `ReferencePointComparisonSet` | Labels or ranks | Larger is better, on minimization and maximization problems alike |
+| `ConstraintObjectiveSet`, `KNNConstraintObjectiveSet` | Constraint values | By `ProbabilityOfFeasibility` or `ProductOfFeasibility` |
+
+A training set declares this with the class attribute `target_kind`: `"objective"` (the default), `"score"` for labels or ranks, and `"constraint"` for constraint values.
+A subclass inherits the value of its base, so set it again when `build()` returns something else.
+Any other value is refused by `create_runtime()` and when a change during a run is applied.
+A set that declares nothing, including `ArchiveObjectiveSet` and `KNNObjectiveSet`, counts as labels when it is used with a `ComparisonSurrogate`. Declare `target_kind = "objective"` on a custom set when such a surrogate predicts the objective itself, for example an objective that is 0 or 1.
+
+Labels and constraint values guide which candidates are evaluated, but they are never stored as objective values.
+`create_runtime()` and changes during a run raise `ConfigurationError` or refuse the change when such predictions meet a part that needs objective values: `GenerationBasedStrategy` with `gen_ctrl > 0`, `PredictedFeedback`, and the acquisitions that compare predictions with the archive (`ExpectedImprovement`, `BatchExpectedImprovement`, `EHVIAcquisition`, `SMSEGOAcquisition`, `ParEGOAcquisition`).
+Use them with `PreSelectionStrategy` or `IndividualBasedStrategy`: labels with an acquisition such as `MeanPrediction`, and constraint values with `ProbabilityOfFeasibility` or `ProductOfFeasibility`.
+`MeanPrediction`, `CORSDistance`, and `LowerConfidenceBound` are refused for constraint values, also when `MeanPrediction` is only the default and when `direction` is given: they follow the direction of the objectives, which on a maximization problem prefers the largest violation.
+Inside a `CompositeAcquisition` each acquisition is checked against the channel it reads, so `MeanPrediction` on an objective channel and `ProbabilityOfFeasibility` on a constraint channel work together.
+A custom acquisition is not refused, nor is a subclass of `MeanPrediction`, `CORSDistance`, or `LowerConfidenceBound` that overrides `score()` or `evaluate()`; one for constraint values gives higher scores to smaller values.
+A subclass of an acquisition that compares with the archive is refused as long as it uses the built-in `score()` or the built-in reference from the archive, also through `super()`; overriding both `score()` and `compute_reference()` without calling them makes it a custom one.
+When a custom surrogate manager passes on the prediction of a built-in one, the check runs before the scoring and raises `ConfigurationError` during the run.
+A channel that a custom manager builds itself does not say what it holds: it is read as objective values and not refused, whatever its name. Score it with a custom acquisition function, as shown in [SurrogateManager](surrogate_manager.md).
+
 ## Correspondence with literature patterns
 
 | Pattern | Source | Corresponding class |
@@ -67,6 +92,7 @@ Classes with a `source` argument (`FeasibilityClassificationSet`/`TopKBipartitio
 Ranking-based sets also raise `ValidationError` when no comparator is available.
 
 `PairwiseComparisonSet` builds an array of shape `(n_pairs, 2*dim)` by concatenating `train_x = [x_a, x_b]` for each pair `(a, b)`, applying the constraint rule once to the source rows, deciding pairs in different tiers by tier, and comparing two rows of one tier as a two-row group; it labels `1` if a beats or ties b and `0` otherwise.
+The order inside each pair is drawn from the component's random stream, so the labels do not depend on the order of the source rows. With ties or a small `n_pairs`, all labels can still be equal.
 This keeps crowding elsewhere in the set from deciding a pair's label.
 `ReferencePointComparisonSet` chooses its reference row as `comparator.sort_population(ref_source)[0]` and labels archive rows against that row with the same whole-set rule application and two-row same-tier comparison.
 If `n_pairs=None`, every pair, `n*(n-1)/2` of them, is used; when `n_pairs` is smaller, pairs are sampled with the component's bound random stream.
@@ -105,6 +131,33 @@ class RecentKSet(TrainingSet):
         x = archive.get_array("x")[-self.k :]
         y = archive.get_array("f")[-self.k :]
         return TrainingData(train_x=x, train_y=y)
+```
+
+When `train_y` does not hold objective values, declare what it holds. Here a regression surrogate learns labels, and larger predictions are preferred on every problem:
+
+```python
+import numpy as np
+from saealib import ArchiveObjectiveSet, TrainingData
+
+
+class BetterHalfSet(ArchiveObjectiveSet):
+    """Label the better half of the archive on the first objective as 1."""
+
+    target_kind = "score"
+
+    def build(
+        self,
+        archive,
+        population,
+        candidate_x=None,
+        *,
+        comparator=None,
+        feature_encoder=None,
+    ):
+        data = super().build(archive, population, feature_encoder=feature_encoder)
+        gain = data.train_y[:, 0] * self.problem.direction[0]
+        labels = (gain >= np.median(gain)).astype(float)
+        return TrainingData(train_x=data.train_x, train_y=labels[:, None])
 ```
 
 ## Related components

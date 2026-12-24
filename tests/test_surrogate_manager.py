@@ -39,6 +39,7 @@ from saealib.problem import Problem
 from saealib.surrogate.accuracy import (
     RMSE,
     KFoldAccuracyEvaluator,
+    LOOAccuracyEvaluator,
     SpearmanCorrelation,
     SurrogateAccuracy,
 )
@@ -58,7 +59,13 @@ from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
 from saealib.surrogate.sklearn_surrogate import SklearnRFCClassificationSurrogate
-from saealib.surrogate.training_set import KNNObjectiveSet, PairwiseComparisonSet
+from saealib.surrogate.training_set import (
+    ArchiveObjectiveSet,
+    KNNConstraintObjectiveSet,
+    KNNObjectiveSet,
+    PairwiseComparisonSet,
+    TrainingData,
+)
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -454,9 +461,8 @@ class TestGlobalSurrogateManager:
         candidates: np.ndarray,
     ) -> None:
         """Bi-objective: scores still shape (n_candidates,)."""
-        weights = np.array([-1.0, -1.0])
         manager = GlobalSurrogateManager(surrogate_2obj)
-        acquisition = MeanPrediction(weights=weights)
+        acquisition = MeanPrediction(direction=np.array([-1.0, -1.0]))
         with _standalone(manager, _manager_problem(), seed=0):
             prediction = manager.predict(candidates, archive_2obj)
         scores = _scores(
@@ -1136,18 +1142,19 @@ class TestLocalSurrogateManagerAccuracy:
         ):
             manager.fit(archive_1obj)
 
-    def test_local_loo_prediction_failure_is_skipped(
+    def test_local_loo_prediction_failure_propagates(
         self, archive_1obj: Archive
     ) -> None:
         manager = LocalSurrogateManager(
             _PredictionFailingSurrogate(),
             accuracy_evaluator=KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3),
         )
-        with _standalone(manager, _manager_problem(), seed=0):
+        with (
+            _standalone(manager, _manager_problem(), seed=0),
+            pytest.raises(RuntimeError, match="predict failed"),
+        ):
             manager.fit(archive_1obj)
-        assert manager.last_accuracy is not None
-        assert manager.last_accuracy.metrics == {}
-        assert manager.last_accuracy.n_samples == len(archive_1obj)
+        assert manager.last_accuracy is None
 
     def test_last_accuracy_none_by_default(
         self, surrogate_1obj: RBFSurrogate, archive_1obj: Archive
@@ -1338,11 +1345,6 @@ def test_win_rate_is_the_mean_probability_of_beating_the_references():
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="LocalSurrogateManager.predict passes a 1-D row to surrogate.predict",
-)
 def test_local_manager_passes_two_dimensional_rows_to_predict():
     archive = archive_from_rows([[0.0, 0.0], [4.0, 0.0]], f=[[1.0], [9.0]])
     surrogate = _ShapeRecorder()
@@ -1490,3 +1492,90 @@ class TestIterAcquisitions:
         acquisition = WinRateAcquisition()
         assert not hasattr(manager, "acquisition")
         assert isinstance(acquisition, WinRateAcquisition)
+
+
+class _UnreadableNearOrigin(Surrogate):
+    """Predict the first feature, but return two columns close to the origin."""
+
+    def fit(self, train_x, train_y):
+        del train_x, train_y
+
+    def predict(self, test_x):
+        rows = np.atleast_2d(test_x)
+        columns = 2 if abs(rows[0, 0]) < 0.5 else 1
+        return SurrogatePrediction.objective(value=np.repeat(rows[:, :1], columns, 1))
+
+
+@pytest.mark.parametrize("phase, n_samples", [("fit", 3), ("predict", 2)])
+def test_an_unreadable_prediction_leaves_out_its_own_true_value(phase, n_samples):
+    x = np.array([[0.4, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0]])
+    archive = archive_from_rows(x, f=x[:, :1])
+    manager = LocalSurrogateManager(
+        _UnreadableNearOrigin(),
+        KNNObjectiveSet(2),
+        KFoldAccuracyEvaluator(metrics=[RMSE(), SpearmanCorrelation()]),
+    )
+    with _standalone(manager, _manager_problem(), seed=0):
+        if phase == "fit":
+            manager.fit(archive)
+        else:
+            candidates = np.array([[0.6, 0.0], [2.0, 0.0], [3.0, 0.0]])
+            manager.predict(candidates, archive, refit=True)
+    assert manager.last_accuracy is not None
+    assert manager.last_accuracy.n_samples == n_samples
+    assert manager.last_accuracy.metrics == {
+        "rmse": 0.0,
+        "spearman": pytest.approx(1.0),
+    }
+
+
+def test_local_accuracy_of_derived_labels_uses_the_labels() -> None:
+    class Labels(KNNConstraintObjectiveSet):
+        target_kind = "score"
+
+        def build(
+            self,
+            archive,
+            population,
+            candidate_x=None,
+            *,
+            comparator=None,
+            feature_encoder=None,
+        ):
+            return TrainingData(archive.x, archive.f)
+
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]])
+    archive = archive_from_rows(x, f=x[:, :1], g=np.full((3, 1), 100.0))
+    manager = LocalSurrogateManager(
+        _MeanOfTraining(), Labels(), LOOAccuracyEvaluator(metrics=[RMSE()])
+    )
+    with _standalone(manager, _manager_problem(), seed=0):
+        manager.fit(archive)
+    assert manager.last_accuracy is not None
+    # Predictions from the other two rows are 1.5, 1, and 0.5.
+    assert manager.last_accuracy.metrics["rmse"] == pytest.approx(np.sqrt(1.5))
+
+
+class _ArchiveLabelSet(ArchiveObjectiveSet):
+    target_kind = "score"
+
+
+@pytest.mark.parametrize(
+    "training_set, row", [(ArchiveObjectiveSet, 0.0), (_ArchiveLabelSet, 2.0)]
+)
+def test_local_accuracy_during_predict_holds_out_a_training_row(training_set, row):
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0]])
+    archive = archive_from_rows(x, f=x[:, :1])
+    held = []
+
+    class Recorder(_MeanOfTraining):
+        def predict(self, test_x):
+            held.append(np.array(test_x))
+            return super().predict(test_x)
+
+    manager = LocalSurrogateManager(
+        Recorder(), training_set(), KFoldAccuracyEvaluator(metrics=[RMSE()])
+    )
+    with _standalone(manager, _manager_problem(), seed=0):
+        manager.predict(np.array([[2.1, 0.0]]), archive, refit=True)
+    np.testing.assert_array_equal(held[1], [[row, 0.0]])

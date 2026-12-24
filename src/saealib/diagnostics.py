@@ -225,8 +225,27 @@ for _name, _description in (
     ),
     (
         "objective_count_mismatch",
-        "A comparator's per-objective vector does not match the problem "
-        "objective count.",
+        "A per-objective vector of a comparator or an acquisition function does "
+        "not match the problem objective count.",
+    ),
+    (
+        "constraint_count_mismatch",
+        "The weights of an acquisition function on a constraint channel do not "
+        "match the number of constraints.",
+    ),
+    (
+        "invalid_acquisition_weights",
+        "The weights of an acquisition function are not finite, non-negative "
+        "importances of the objectives.",
+    ),
+    (
+        "unknown_target_kind",
+        "A training set declares a target kind that does not exist.",
+    ),
+    (
+        "prediction_kind_mismatch",
+        "A component needs objective values, but the surrogate predicts labels, "
+        "ranks, or constraint values.",
     ),
     (
         "reference_points_dimension_mismatch",

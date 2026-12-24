@@ -33,6 +33,31 @@ build(
 - **データソース軸**：学習データの取得元 — アーカイブ / 個体群 / k近傍 / ペア / 参照点
 - **ラベル付け軸**：値の割り当て方 — 生の目的値（回帰） / 二値分類 / 多段階ランキング / ペア比較
 
+## 予測値の意味
+
+サロゲートは、学習に使った`train_y`と同じ種類の値を返します。そのため、予測値の読み方は学習データの集合で決まります。
+
+| 学習データの集合 | 予測値 | 読み方 |
+|---|---|---|
+| `ArchiveObjectiveSet`、`KNNObjectiveSet`、何も宣言しない独自の集合 | 目的値 | 問題の方向に従う |
+| `FeasibilityClassificationSet`、`TopKBipartitionSet`、`LevelBasedSet`、`PairwiseComparisonSet`、`ReferencePointComparisonSet` | ラベルまたは順位 | 最小化でも最大化でも、大きいほど良い |
+| `ConstraintObjectiveSet`、`KNNConstraintObjectiveSet` | 制約値 | `ProbabilityOfFeasibility`または`ProductOfFeasibility`で読む |
+
+学習データの集合は、この意味をクラス属性`target_kind`で宣言します。値は、`"objective"`（既定値）、ラベルまたは順位の`"score"`、制約値の`"constraint"`です。
+サブクラスは継承元の値を引き継ぎます。`build()`が別の種類の値を返す場合は、宣言し直します。
+これ以外の値は、`create_runtime()`と、実行中の変更の適用時に拒否されます。
+何も宣言しない集合を`ComparisonSurrogate`と組み合わせた場合は、ラベルとして扱います。`ArchiveObjectiveSet`と`KNNObjectiveSet`も同じです。0か1の値をとる目的のように、このサロゲートで目的そのものを予測する場合は、独自の集合に`target_kind = "objective"`と宣言します。
+
+ラベルと制約値は、どの候補を評価するかを決めるために使い、目的値としては保存しません。
+目的値を必要とする部品と組み合わせると、`create_runtime()`は`ConfigurationError`を送出し、実行中の変更は拒否されます。該当するのは、`gen_ctrl > 0`の`GenerationBasedStrategy`、`PredictedFeedback`、予測値をアーカイブの目的値と比べる獲得関数（`ExpectedImprovement`、`BatchExpectedImprovement`、`EHVIAcquisition`、`SMSEGOAcquisition`、`ParEGOAcquisition`）です。
+`PreSelectionStrategy`または`IndividualBasedStrategy`と組み合わせ、ラベルには`MeanPrediction`などを、制約値には`ProbabilityOfFeasibility`または`ProductOfFeasibility`を使います。
+`MeanPrediction`、`CORSDistance`、`LowerConfidenceBound`と制約値の組み合わせは拒否されます。`MeanPrediction`が既定で使われる場合や、`direction`を指定した場合も同じです。目的の方向に従うため、最大化問題では違反が最も大きい候補を選んでしまうからです。
+`CompositeAcquisition`の中では、獲得関数ごとに、読むチャンネルとの組み合わせを確認します。目的値のチャンネルに`MeanPrediction`、制約値のチャンネルに`ProbabilityOfFeasibility`を使う組み合わせは動きます。
+独自の獲得関数は拒否されません。`MeanPrediction`、`CORSDistance`、`LowerConfidenceBound`を継承して`score()`か`evaluate()`を上書きしたものも同じです。制約値を読む場合は、小さい値ほど高いスコアを返すようにします。
+アーカイブと比べる獲得関数を継承したものは、組み込みの`score()`か、アーカイブから求める組み込みの基準値を使う限り、`super()`経由でも拒否されます。`score()`と`compute_reference()`の両方を上書きし、組み込みの処理を呼ばなければ、独自の獲得関数として扱います。
+独自のサロゲートマネージャーが組み込みのマネージャーの予測をそのまま渡す場合は、採点の前に確認し、実行中に`ConfigurationError`を送出します。
+独自のマネージャーが自分で作ったチャンネルからは、中身の意味が分かりません。名前にかかわらず目的値として読まれ、拒否もされません。[SurrogateManager](surrogate_manager.md)の例のように、独自の獲得関数で採点します。
+
 ## 文献パターンとの対応
 
 | パターン | 出典 | 対応クラス |
@@ -66,6 +91,7 @@ build(
 順位付けを使う集合は、比較器が利用できない場合も`ValidationError`を送出します。
 
 `PairwiseComparisonSet`は、各ペア`(a, b)`について`train_x = [x_a, x_b]`を連結し、形状`(n_pairs, 2*dim)`の配列を構築します。元の行全体に制約規則を1回適用し、段が異なる組は段で決め、同じ段の2行はその2行だけの集団として比較します。aがbに勝つか同点なら`1`、それ以外は`0`とラベル付けします。
+ペア内の順序はコンポーネントの乱数ストリームで決めるため、ラベルは元の行の並びに左右されません。同点の場合や`n_pairs`が小さい場合は、すべて同じラベルになることもあります。
 集合の他の行の混雑度が組のラベルを決めることはありません。
 `ReferencePointComparisonSet`は参照行を`comparator.sort_population(ref_source)[0]`で選び、アーカイブの行をその参照行と、同じ全体への規則適用と同一段2行比較でラベル付けします。
 `n_pairs=None`の場合はすべてのペア`n*(n-1)/2`個を使い、`n_pairs`が小さい場合はコンポーネントに結び付けられた乱数ストリームでペアを抽出します。
@@ -102,6 +128,33 @@ class RecentKSet(TrainingSet):
         x = archive.get_array("x")[-self.k :]
         y = archive.get_array("f")[-self.k :]
         return TrainingData(train_x=x, train_y=y)
+```
+
+`train_y`が目的値でない場合は、その意味を宣言します。次の例では回帰サロゲートがラベルを学習し、どの問題でも大きい予測値を優先します。
+
+```python
+import numpy as np
+from saealib import ArchiveObjectiveSet, TrainingData
+
+
+class BetterHalfSet(ArchiveObjectiveSet):
+    """Label the better half of the archive on the first objective as 1."""
+
+    target_kind = "score"
+
+    def build(
+        self,
+        archive,
+        population,
+        candidate_x=None,
+        *,
+        comparator=None,
+        feature_encoder=None,
+    ):
+        data = super().build(archive, population, feature_encoder=feature_encoder)
+        gain = data.train_y[:, 0] * self.problem.direction[0]
+        labels = (gain >= np.median(gain)).astype(float)
+        return TrainingData(train_x=data.train_x, train_y=labels[:, None])
 ```
 
 ## 関連コンポーネント

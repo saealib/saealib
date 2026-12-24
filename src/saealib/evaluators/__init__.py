@@ -219,6 +219,17 @@ class _PartialEvaluationError(Exception):
         self.error = error
 
 
+def _checked_values(values: Any, expected: int, name: str) -> np.ndarray:
+    """Return the values of one row, refusing a wrong number of them."""
+    array = np.asarray(values, dtype=float)
+    if array.size != expected:
+        raise ValueError(
+            f"a row has {array.size} {name} value(s), but the problem defines "
+            f"{expected}"
+        )
+    return array.reshape(expected)
+
+
 def _evaluated_rows(
     f: np.ndarray,
     g: np.ndarray,
@@ -305,6 +316,33 @@ def _restored_row_failure(
         error = EvaluationError(error_type, message)
     error.__cause__ = _RemoteTracebackError(text)
     return _RowFailure(error)
+
+
+def _refuse_unpicklable_problem(problem: Problem) -> None:
+    """Explain a failure of a process pool that cannot receive the problem."""
+    try:
+        pickle.dumps(problem)
+    except Exception as exc:
+        raise ValidationError(
+            "backend='multiprocessing' needs a problem that pickle can serialize; "
+            "define its functions at module level or use backend='loky' "
+            f"({type(exc).__name__}: {exc})"
+        ) from exc
+
+
+def _evaluate_row(problem: Problem, row: int, x: np.ndarray) -> tuple[int, Any]:
+    """Evaluate one row in a joblib worker and return it with its number.
+
+    A process pool that uses plain pickle finds only module-level functions.
+    """
+    try:
+        g = _checked_values(
+            problem.evaluate_constraints(x), problem.n_constraints, "constraint"
+        )
+        f = _checked_values(problem.evaluate(x), problem.n_obj, "objective")
+    except Exception as exc:
+        return row, _RowFailure(exc)
+    return row, (f, g)
 
 
 @dataclass(frozen=True, init=False)
@@ -704,6 +742,14 @@ class Evaluator(ABC):
     ) -> EvaluationResult:
         """Evaluate a request, including its public metadata boundary.
 
+        The runtime calls this method.  Override it to read the candidate IDs or
+        the metadata of a request, or to keep the finished rows of a bundled
+        evaluator by calling ``super().evaluate_request(request, problem)``.
+        Otherwise override :meth:`evaluate_batch`, whose exception fails every
+        row of the request.  In subclasses of :class:`SerialEvaluator` and
+        :class:`JoblibEvaluator` the override nearest in the class order is used,
+        and this method when one class overrides both.
+
         Wrappers should pass the submitted request through unchanged. A request
         rebuilt by a wrapper loses the runtime's private failure policy, so
         :class:`SerialEvaluator` stops at the first failing row.
@@ -762,9 +808,21 @@ class Evaluator(ABC):
 
 
 class _BundledEvaluator(Evaluator):
-    """Bundled evaluator whose class default limits can be overridden per instance."""
+    """Bundled evaluator whose class default limits can be overridden per instance.
+
+    A subclass that overrides only ``evaluate_batch`` is evaluated through it.
+    """
 
     evaluation_limits = EvaluationLimits()
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        for base in cls.__mro__:
+            if "evaluate_request" in vars(base):
+                return
+            if "evaluate_batch" in vars(base):
+                setattr(cls, "evaluate_request", Evaluator.evaluate_request)
+                return
 
 
 @dataclass
@@ -1115,6 +1173,8 @@ class SerialEvaluator(_BundledEvaluator):
                     f_raw, g_raw = raw
                     g_i = g_raw[i]
                     f_i = f_raw[i]
+                g_i = _checked_values(g_i, n_constraints, "constraint")
+                f_i = _checked_values(f_i, problem.n_obj, "objective")
                 if detect_nan:
                     nan_failure = _row_nan_error(candidate_id, f_i, g_i)
                     if nan_failure is not None:
@@ -1146,10 +1206,12 @@ class JoblibEvaluator(_BundledEvaluator):
     ``on_failure="raise"`` and no retry left, the first failure in row order is
     raised after the whole request.  An exception that cannot be sent back from
     a worker process is reported as :class:`~saealib.exceptions.EvaluationError`
-    with its type name and message.  A worker process that dies fails every row
-    of its request, because the row that killed it is unknown.
+    with its type name and message.  With ``"loky"``, a worker process that dies
+    fails every row of its request, because the row that killed it is unknown.
+    ``"multiprocessing"`` does not notice a dead worker, and the request never
+    ends.
 
-    Switching to Dask or Ray is a single-parameter change::
+    The name of another registered joblib backend is passed on to joblib::
 
         JoblibEvaluator(n_jobs=-1, backend="dask")   # Dask cluster
         JoblibEvaluator(n_jobs=-1, backend="ray")    # Ray cluster
@@ -1158,14 +1220,16 @@ class JoblibEvaluator(_BundledEvaluator):
     ----------
     n_jobs : int
         Number of parallel workers.  ``-1`` uses all available CPU cores
-        (joblib convention).  ``1`` disables parallelism (equivalent to
-        :class:`SerialEvaluator` but with joblib overhead).
+        (joblib convention).  ``1`` disables parallelism.
     backend : str
         joblib backend name.  ``"loky"`` (default) launches fresh worker
         processes with cloudpickle serialisation.  Other built-in options:
-        ``"threading"``, ``"multiprocessing"``.  Third-party backends
+        ``"threading"``, ``"multiprocessing"``.  With more than one worker,
+        ``"multiprocessing"`` needs a problem that ``pickle`` can serialize, so
+        its functions must be defined at module level; any other problem is
+        refused.  Third-party backends
         ``"dask"`` and ``"ray"`` require the corresponding packages and a
-        running cluster.
+        running cluster; saealib is not tested with them.
     **joblib_kwargs
         Additional keyword arguments forwarded verbatim to
         ``joblib.Parallel``.  Useful for ``verbose``, ``prefer``,
@@ -1179,14 +1243,12 @@ class JoblibEvaluator(_BundledEvaluator):
     Notes
     -----
     **Island-model nested parallelism**: when multiple islands each own a
-    ``JoblibEvaluator``, CPU cores may be over-subscribed.  Set
-    ``n_jobs=1`` per island evaluator and let the island-level parallelism
-    control concurrency, or use ``joblib.parallel_backend`` as a context
-    manager to limit inner workers.
+    ``JoblibEvaluator``, CPU cores may be over-subscribed.  Choose
+    ``n_jobs`` so that the sum over the evaluators fits the available cores.
+    A surrounding ``joblib.parallel_backend`` does not change the number of
+    workers, because the evaluator passes its own ``n_jobs``.
 
-    Async evaluation is out of scope for this class.  Asynchronous
-    candidate dispatch would require changes to the ``Algorithm.ask`` /
-    ``Algorithm.tell`` interface and is tracked separately.
+    Wrap the evaluator in :class:`AsyncEvaluator` for asynchronous evaluation.
 
     This evaluator does not use ``Problem.evaluate_batch`` even when a
     ``Problem`` overrides it; combining per-row parallel dispatch (this
@@ -1273,30 +1335,30 @@ class JoblibEvaluator(_BundledEvaluator):
 
         n = len(x)
 
-        def _eval_one(xi: np.ndarray) -> Any:
-            try:
-                g_i = problem.evaluate_constraints(xi)
-                f_i = problem.evaluate(xi)
-            except Exception as exc:
-                return _RowFailure(exc)
-            return f_i, g_i
-
-        outcomes = Parallel(
-            n_jobs=self._n_jobs,
-            backend=self._backend,
-            **self._joblib_kwargs,
-        )(delayed(_eval_one)(x[i]) for i in range(n))
+        # Options such as return_as may deliver the rows in another order.
+        try:
+            outcomes = sorted(
+                Parallel(
+                    n_jobs=self._n_jobs,
+                    backend=self._backend,
+                    **self._joblib_kwargs,
+                )(delayed(_evaluate_row)(problem, i, x[i]) for i in range(n)),
+                key=lambda item: item[0],
+            )
+        except Exception:
+            if self._backend == "multiprocessing":
+                _refuse_unpicklable_problem(problem)
+            raise
 
         f = np.empty((n, problem.n_obj), dtype=float)
         g = np.empty((n, problem.n_constraints), dtype=float)
         successes: list[int] = []
         first_failure: BaseException | None = None
-        for i, outcome in enumerate(outcomes):
+        for i, outcome in outcomes:
             if isinstance(outcome, _RowFailure):
                 error: BaseException | None = outcome.error
             else:
-                f[i] = np.reshape(outcome[0], problem.n_obj)
-                g[i] = np.reshape(outcome[1], problem.n_constraints)
+                f[i], g[i] = outcome
                 error = (
                     _row_nan_error(int(candidate_ids[i]), f[i], g[i])
                     if detect_nan

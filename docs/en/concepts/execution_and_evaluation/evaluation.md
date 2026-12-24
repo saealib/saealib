@@ -31,11 +31,12 @@ When `Problem.evaluation_adapter` is set, `SerialEvaluator` calls `EvaluationAda
 | `AsyncEvaluator` | `evaluator=None, *, max_workers=1, max_pending=None, timeout=None, max_reserved_fe=None, max_reserved_cost=None, retry_limit=0, on_failure="raise"` | Submits requests and exposes non-blocking lifecycle operations |
 
 Using `JoblibEvaluator` requires the `parallel` extra (`pip install saealib[parallel]`); if not installed, it raises `ImportError` at construction time.
-Besides `backend`'s default `"loky"` (a process pool serializing with cloudpickle), you can switch to third-party backends like `"dask"`/`"ray"` with a single parameter change (the corresponding package and cluster are required separately).
+Besides its default `"loky"` (a process pool serializing with cloudpickle), `backend` accepts `"threading"`, `"multiprocessing"`, and the name of a third-party backend registered with joblib, such as `"dask"` or `"ray"`. saealib is tested with the first three only.
+With more than one worker, `"multiprocessing"` needs a problem that `pickle` can serialize, so define its functions at module level; any other problem is refused with a `ValidationError`.
 An exception that cannot be sent back from a worker process fails its row as an `EvaluationError` holding the type name and message.
-A worker process that dies fails every row of its request, because the row that caused it is unknown; a retry runs in a new worker.
+With `"loky"`, a worker process that dies fails every row of its request, because the row that caused it is unknown; a retry runs in a new worker. `"multiprocessing"` does not notice a dead worker, and the request never ends, so use `"loky"` when the evaluation can crash.
 In configurations using multiple `JoblibEvaluator`s at once, such as an island model, CPU cores can end up over-reserved.
-Either limit each island's `n_jobs` to `1` and control overall concurrency via the parallelism across islands, or use `joblib.parallel_backend` as a context manager to limit the number of inner workers.
+Choose each evaluator's `n_jobs` so that their sum fits the available cores. A surrounding `joblib.parallel_backend` does not change the number of workers, because the evaluator passes its own `n_jobs`.
 
 For asynchronous evaluation, pass an `AsyncEvaluator` wrapping a batch evaluator to `Optimizer.create_runtime(evaluator=...)` together with a refilling strategy such as `SteadyStateStrategy`.
 Each candidate is managed as a pending request while the runtime applies updates to the Population and Archive as they arrive.
@@ -73,7 +74,7 @@ print(result.fe)
 When `max_pending` or `max_reserved_fe` splits a request, the candidates are divided and every part keeps all replicates. With `on_failure="skip"`, a candidate keeps the mean of its successful replicates, whichever replicate fails or times out and in whatever order they arrive. It is lost only when all its replicates fail.
 A hard evaluation budget smaller than the number of replicates raises `ConfigurationError` before the run starts.
 The Runtime owns request capacity, budget, and lifecycle; `EvaluationLimits` exposes the limits an evaluator asks it to apply.
-A failure covers its own row: rows a request already computed are kept with their candidate IDs, and only the remaining rows are retried and charged again. With `on_failure="skip"` or retries, later rows of the submission still run; with `on_failure="raise"` and `retry_limit=0`, `SerialEvaluator` stops at the first failing row, while `JoblibEvaluator` evaluates every row of the request, keeps the computed ones, and then raises the first failure in row order. Only NaN is a failure, in an objective or raw constraint value; positive and negative infinity remain valid evaluator values, and the default violation aggregator keeps a `+inf` violation as `+inf`; a custom aggregator may return `+inf` but must not return NaN or a negative value. A custom evaluator keeps successful rows by returning them with their candidate IDs in a `PARTIAL` update or a terminal `FAILED` update carrying its error; a whole-request exception fails every row.
+A failure covers its own row: rows a request already computed are kept with their candidate IDs, and only the remaining rows are retried and charged again. With `on_failure="skip"` or retries, later rows of the submission still run; with `on_failure="raise"` and `retry_limit=0`, `SerialEvaluator` stops at the first failing row, while `JoblibEvaluator` evaluates every row of the request, keeps the computed ones, and then raises the first failure in row order. A row with a wrong number of objective or constraint values fails with `SerialEvaluator` and `JoblibEvaluator`; one objective value is not copied to several objectives. Among the values themselves only NaN is a failure, in an objective or raw constraint value; positive and negative infinity remain valid evaluator values, and the default violation aggregator keeps a `+inf` violation as `+inf`; a custom aggregator may return `+inf` but must not return NaN or a negative value. A custom evaluator keeps successful rows by returning them with their candidate IDs in a `PARTIAL` update or a terminal `FAILED` update carrying its error; a whole-request exception fails every row.
 
 ## Implementing a custom Evaluator
 
@@ -100,6 +101,15 @@ class ReversedOrderEvaluator(Evaluator):
 ```
 
 Return raw values only: `problem.evaluate()` is the raw objective and `problem.evaluate_constraints()` is the raw constraint vector. The runtime derives `cv` later with the optimizer's [violation aggregator](../problem_and_ranking/constraints.md).
+
+### Which method to override
+
+The runtime calls `evaluate_request(request, problem)`, whose default implementation calls `evaluate_batch(x, problem)`.
+
+- Override `evaluate_batch` to compute the values of a batch. An exception it raises fails every row of the request.
+- Override `evaluate_request` when you need the candidate IDs or the metadata of the request, or when you extend `SerialEvaluator` or `JoblibEvaluator` and want to keep the rows that succeed. Call `super().evaluate_request(request, problem)` for the bundled handling of failed rows.
+
+A subclass of `SerialEvaluator` or `JoblibEvaluator` that overrides only `evaluate_batch` is evaluated through it, also inside `AsyncEvaluator`. For these subclasses the override nearest in the class order is used; if one class overrides both, `evaluate_request` is used.
 
 ## Related components
 

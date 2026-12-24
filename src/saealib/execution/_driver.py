@@ -1509,6 +1509,7 @@ class _Runtime:
                     self._sigint_deferral.restore()
                 self._closed = True
                 self._close_requested = False
+                self._copy_chunks.clear()
                 failure = self._undo_attempt()
                 for entry in list(self.optimization._plans.values()):
                     self.optimization._cancel_ticket(entry, walk)

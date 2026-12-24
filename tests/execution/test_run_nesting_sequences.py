@@ -209,6 +209,19 @@ def test_a_retried_copy_keeps_the_rows_an_asynchronous_evaluator_computed(
     run.runtime.close()
 
 
+@pytest.mark.parametrize("shape", ("solve", "branch"))
+def test_closing_an_interrupted_run_forgets_the_split_of_its_copies(shape: str) -> None:
+    run = NestedRun(shape, ("shared",), asynchronous=True)
+    run.advance()
+    run.fail("apply", KeyboardInterrupt())
+    with pytest.raises(KeyboardInterrupt):
+        while True:
+            run.advance_once()
+    assert run.runtime._runtime._copy_chunks
+    run.runtime.close()
+    assert not run.runtime._runtime._copy_chunks
+
+
 class RepeatingStrategy(AppendingStrategy):
     """Evaluate every proposed row three times."""
 

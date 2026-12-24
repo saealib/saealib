@@ -32,7 +32,7 @@ Evaluatorは`EvaluationRequest`を受け取り、`EvaluationResult`を返しま�
 | `JoblibEvaluator` | `n_jobs=-1, backend="loky", retry_limit=0, on_failure="raise", **joblib_kwargs` | `joblib.Parallel`経由で候補を並列評価する |
 | `AsyncEvaluator` | `evaluator=None, *, max_workers=1, max_pending=None, timeout=None, max_reserved_fe=None, max_reserved_cost=None, retry_limit=0, on_failure="raise"` | リクエストを送信し、ノンブロッキングなライフサイクル操作を公開する |
 
-`JoblibEvaluator`を使うには`parallel`追加機能（`pip install saealib[parallel]`）が必要で、未インストールなら構築時に`ImportError`が発生します。`backend`の既定値`"loky"`はcloudpickleでシリアライズするプロセスプールですが、1つのパラメータ変更で`"dask"`/`"ray"`などのサードパーティ製バックエンドに切り替えられます（対応パッケージとクラスタは別途必要です）。ワーカープロセスから送り返せない例外は、型名とメッセージを持つ`EvaluationError`としてその行の失敗になります。ワーカープロセスが終了した場合は、原因の行が分からないためリクエストの全行が失敗になり、再試行は新しいワーカーで実行されます。複数の`JoblibEvaluator`を同時に使う構成（アイランドモデルなど）ではCPUコアを過剰予約することがあります。各アイランドの`n_jobs`を`1`に制限してアイランド間の並列性で全体を制御するか、`joblib.parallel_backend`をコンテキストマネージャとして使って内部ワーカー数を制限してください。
+`JoblibEvaluator`を使うには`parallel`追加機能（`pip install saealib[parallel]`）が必要で、未インストールなら構築時に`ImportError`が発生します。`backend`の既定値`"loky"`はcloudpickleでシリアライズするプロセスプールですが、`"threading"`、`"multiprocessing"`と、`"dask"`や`"ray"`のようにjoblibに登録したサードパーティ製バックエンドの名前も指定できます。saealibのテストの対象は最初の3つだけです。ワーカーが2つ以上の`"multiprocessing"`には`pickle`でシリアライズできる問題が必要なので、関数をモジュール直下に定義してください。それ以外の問題は`ValidationError`で拒否されます。ワーカープロセスから送り返せない例外は、型名とメッセージを持つ`EvaluationError`としてその行の失敗になります。`"loky"`でワーカープロセスが異常終了した場合は、原因の行が分からないためリクエストの全行が失敗になり、再試行は新しいワーカーで実行されます。`"multiprocessing"`はワーカーの異常終了を検出せず、リクエストが終わらなくなるため、評価が異常終了しうる場合は`"loky"`を使ってください。複数の`JoblibEvaluator`を同時に使う構成（アイランドモデルなど）ではCPUコアを過剰予約することがあります。`n_jobs`の合計が使えるコア数に収まるように、各Evaluatorの`n_jobs`を決めてください。Evaluatorは自身の`n_jobs`を渡すため、外側の`joblib.parallel_backend`ではワーカー数は変わりません。
 
 非同期評価では、バッチEvaluatorを包んだ`AsyncEvaluator`を`Optimizer.create_runtime(evaluator=...)`に渡し、`SteadyStateStrategy`のような補充対応の戦略と組み合わせます。
 各候補は保留中のリクエストとして管理され、結果は届いた順にPopulationとArchiveへ反映されます。
@@ -70,7 +70,7 @@ print(result.fe)
 `max_pending`や`max_reserved_fe`によってリクエストを分割するときは候補を分け、どの部分もすべての複製を評価します。`on_failure="skip"`では、どの複製が失敗またはタイムアウトしても、どの順に届いても、候補の値は成功した複製の平均になります。候補が失われるのは、すべての複製が失敗した場合だけです。
 ハード評価予算が複製数より小さい場合は、実行を始める前に`ConfigurationError`になります。
 リクエストの容量、予算、ライフサイクルはRuntimeが所有し、`EvaluationLimits`はEvaluatorがRuntimeに適用を求める上限を表します。
-失敗はその行に留まります。リクエストが計算済みの行は候補ID付きで保持され、残りの行だけが再試行・再課金されます。`on_failure="skip"`または再試行では提出内の後続行も実行され、`on_failure="raise"`かつ`retry_limit=0`では、`SerialEvaluator`は最初の失敗行で停止し、`JoblibEvaluator`はリクエストの全行を評価して計算済みの行を保持したうえで、行の順で最初の失敗を送出します。失敗になるのはNaNだけで、目的値または生の制約値のNaNがその行の失敗となり、正負の無限大は評価器の値としては有効なままで、既定の違反集約は`+inf`の違反を`+inf`のまま保持します。独自の集約も`+inf`は返せますが、NaNや負の値を返してはいけません。自作評価器が成功行を残すには、成功行を候補ID付きで`PARTIAL`更新、またはエラーを伴う終端`FAILED`更新として返します。リクエスト全体の例外は全行の失敗になります。
+失敗はその行に留まります。リクエストが計算済みの行は候補ID付きで保持され、残りの行だけが再試行・再課金されます。`on_failure="skip"`または再試行では提出内の後続行も実行され、`on_failure="raise"`かつ`retry_limit=0`では、`SerialEvaluator`は最初の失敗行で停止し、`JoblibEvaluator`はリクエストの全行を評価して計算済みの行を保持したうえで、行の順で最初の失敗を送出します。`SerialEvaluator`と`JoblibEvaluator`では、目的値または制約値の個数が合わない行は失敗になり、1個の目的値が複数の目的に複写されることはありません。値そのもので失敗になるのはNaNだけで、目的値または生の制約値のNaNがその行の失敗となり、正負の無限大は評価器の値としては有効なままで、既定の違反集約は`+inf`の違反を`+inf`のまま保持します。独自の集約も`+inf`は返せますが、NaNや負の値を返してはいけません。自作評価器が成功行を残すには、成功行を候補ID付きで`PARTIAL`更新、またはエラーを伴う終端`FAILED`更新として返します。リクエスト全体の例外は全行の失敗になります。
 
 ## 独自Evaluatorの実装方法
 
@@ -97,6 +97,15 @@ class ReversedOrderEvaluator(Evaluator):
 ```
 
 生の値だけを返します。`problem.evaluate()`は生の目的値、`problem.evaluate_constraints()`は生の制約値です。`cv`は実行側が後で最適化の[違反集約](../problem_and_ranking/constraints.md)を使って導出します。
+
+### どちらのメソッドを上書きするか
+
+Runtimeは`evaluate_request(request, problem)`を呼び、その既定の実装が`evaluate_batch(x, problem)`を呼びます。
+
+- バッチの値を計算するだけなら`evaluate_batch`を上書きします。送出した例外はリクエストの全行の失敗になります。
+- リクエストの候補IDやmetadataが必要な場合と、`SerialEvaluator`や`JoblibEvaluator`を継承して成功した行を残したい場合は`evaluate_request`を上書きします。失敗した行の組み込みの処理は`super().evaluate_request(request, problem)`で使えます。
+
+`SerialEvaluator`や`JoblibEvaluator`の子クラスが`evaluate_batch`だけを上書きすると、`AsyncEvaluator`で包んだ場合も含めてそれが使われます。これらの子クラスでは、クラスの継承順で最も近い上書きが使われ、1つのクラスが両方を上書きした場合は`evaluate_request`が使われます。
 
 ## 関連コンポーネント
 

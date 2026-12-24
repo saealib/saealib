@@ -35,6 +35,7 @@ from saealib.callback import PostEvaluationRequestEvent
 from saealib.evaluators import (
     EvaluationLimits,
     EvaluationRequest,
+    EvaluationResult,
     EvaluationStatus,
     EvaluationUpdate,
     Evaluator,
@@ -55,6 +56,7 @@ from saealib.initializers import (
     LHSInitializer,
     RandomInitializer,
 )
+from saealib.planning import RepeatedEvaluation
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import InequalityConstraint, Problem
 from saealib.strategies.direct import DirectStrategy, SteadyStateStrategy
@@ -1776,8 +1778,319 @@ def test_joblib_refuses_an_objective_with_too_few_values() -> None:
         ub=[5.0, 5.0],
     )
     evaluator = JoblibEvaluator(n_jobs=2, backend="threading")
-    with pytest.raises(ValueError, match="reshape"):
+    with pytest.raises(ValueError, match=r"1 objective value.*defines 2"):
         evaluator.evaluate_batch(FAILING_ROWS, problem)
+
+
+def _numbered_values(x: Any) -> list[float]:
+    return [10 + x[0], 20 - x[0]]
+
+
+def _numbered_problem(func: Any = _numbered_values, kind: Any = Problem) -> Problem:
+    return kind(
+        func,
+        dim=2,
+        n_obj=2,
+        direction=np.array([-1.0, 1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=[InequalityConstraint(lambda x: x[0] - 2)],
+    )
+
+
+class _NumberedRows(_FixedRows):
+    def initial_candidates(self, population, archive, *, progress, limit):
+        rows = population.empty_like(capacity=4)
+        rows.extend({"x": np.array([[float(i), 0.0] for i in range(4)])})
+        return rows
+
+
+def _numbered_run(evaluator: Any, problem: Problem, replicates: int = 1) -> Any:
+    return Optimizer(
+        problem,
+        algorithm=GA(*_ga_operators()),
+        strategy=DirectStrategy(2, evaluation_planner=RepeatedEvaluation(replicates)),
+        initializer=_NumberedRows(),
+        termination=max_gen(0),
+    ).create_runtime(seed=1, evaluator=evaluator)
+
+
+def _assert_numbered_archive(runtime: Any, fe: int) -> None:
+    archive = runtime.optimizer.observation.archive
+    first = archive.get_array("x")[:, 0]
+    assert sorted(first) == [0, 1, 2, 3]
+    np.testing.assert_allclose(
+        archive.get_array("f"), np.column_stack([10 + first, 20 - first])
+    )
+    np.testing.assert_allclose(archive.get_array("g")[:, 0], first - 2)
+    assert runtime.optimizer.observation.fe == fe
+
+
+@pytest.mark.parametrize("failing", (None, 0, 1, 2, 3))
+@pytest.mark.parametrize("replicates", (1, 3))
+def test_joblib_rows_in_completion_order_keep_their_own_values(
+    replicates: int, failing: int | None
+) -> None:
+    second_row_done = threading.Event()
+    failed: list[int] = []
+
+    def objective(x: Any) -> list[float]:
+        row = int(x[0])
+        if row == 0:
+            assert second_row_done.wait(10)
+        if row == 2:
+            second_row_done.set()
+        if row == failing and not failed:
+            failed.append(row)
+            raise RuntimeError("row exploded")
+        return _numbered_values(x)
+
+    evaluator = JoblibEvaluator(
+        2, "threading", return_as="generator_unordered", batch_size=1, retry_limit=1
+    )
+    with _numbered_run(evaluator, _numbered_problem(objective), replicates) as runtime:
+        runtime.run()
+        _assert_numbered_archive(runtime, 4 * replicates + len(failed))
+
+
+def test_joblib_raises_the_first_failure_in_row_order() -> None:
+    last_row_failed = threading.Event()
+
+    def objective(x: Any) -> list[float]:
+        if x[0] == 0:
+            assert last_row_failed.wait(10)
+        if x[0] == 3:
+            last_row_failed.set()
+        raise RuntimeError(f"row {int(x[0])}")
+
+    evaluator = JoblibEvaluator(
+        2, "threading", return_as="generator_unordered", batch_size=1
+    )
+    rows = np.array([[float(i), 0.0] for i in range(4)])
+    with pytest.raises(RuntimeError, match="row 0"):
+        evaluator.evaluate_batch(rows, _numbered_problem(objective))
+
+
+def test_a_surrounding_joblib_backend_does_not_change_the_worker_count() -> None:
+    joblib = pytest.importorskip("joblib")
+    both_started = threading.Barrier(2, timeout=10)
+
+    def objective(x: Any) -> list[float]:
+        both_started.wait()
+        return _numbered_values(x)
+
+    evaluator = JoblibEvaluator(2, "threading", batch_size=1)
+    rows = np.array([[0.0, 0.0], [1.0, 0.0]])
+    with joblib.parallel_backend("threading", n_jobs=1):
+        result = evaluator.evaluate_batch(rows, _numbered_problem(objective))
+    assert result.f[:, 0].tolist() == [10, 11]
+
+
+class _FixedValue:
+    def evaluate_batch(self, x: Any, problem: Any) -> EvaluationResult:
+        return EvaluationResult(
+            np.full((len(x), problem.n_obj), 77.0), np.zeros((len(x), 1))
+        )
+
+
+class _LaterFixedValue:
+    def evaluate_batch(self, x: Any, problem: Any) -> EvaluationResult:
+        return EvaluationResult(
+            np.full((len(x), problem.n_obj), 66.0), np.zeros((len(x), 1))
+        )
+
+
+class _RequestValue:
+    def evaluate_request(self, request: Any, problem: Any) -> EvaluationResult:
+        rows = len(request.candidate_ids)
+        return EvaluationResult(
+            np.full((rows, problem.n_obj), 55.0), np.zeros((rows, 1))
+        )
+
+
+@pytest.mark.parametrize("wrapped", (False, True))
+@pytest.mark.parametrize("bundled", (SerialEvaluator, JoblibEvaluator))
+def test_a_run_uses_the_nearest_evaluation_override(
+    bundled: Any, wrapped: bool
+) -> None:
+    batch = type("Batch", (_FixedValue, bundled), {})
+    inherited = type("Inherited", (batch,), {})
+    request_later = type("RequestLater", (_RequestValue, batch), {})
+    batch_later = type("BatchLater", (_LaterFixedValue, request_later), {})
+    both = type("Both", (bundled,), {**vars(_FixedValue), **vars(_RequestValue)})
+    expected = [
+        (batch, 77.0),
+        (inherited, 77.0),
+        (request_later, 55.0),
+        (batch_later, 66.0),
+        (both, 55.0),
+    ]
+    for kind, value in expected:
+        options = {"n_jobs": 1} if bundled is JoblibEvaluator else {}
+        evaluator = kind(**options)
+        if wrapped:
+            evaluator = AsyncEvaluator(evaluator)
+        with _numbered_run(evaluator, _numbered_problem()) as runtime:
+            runtime.run()
+            values = runtime.optimizer.observation.archive.get_array("f")
+            assert (values == value).all(), kind.__name__
+        if wrapped:
+            evaluator.close()
+
+
+@pytest.mark.parametrize("bundled", (SerialEvaluator, JoblibEvaluator))
+def test_an_override_that_only_counts_rows_changes_no_result(bundled: Any) -> None:
+    counted: list[int] = []
+
+    class Counting(bundled):
+        def evaluate_batch(self, x: Any, problem: Any) -> EvaluationResult:
+            counted.append(len(x))
+            return super().evaluate_batch(x, problem)
+
+    def objective(x: Any) -> list[float]:
+        return [np.nan, 0.0] if x[0] == 1 else _numbered_values(x)
+
+    options = {"n_jobs": 1} if bundled is JoblibEvaluator else {}
+    evaluator = Counting(on_failure="skip", **options)
+    with (
+        _numbered_run(evaluator, _numbered_problem(objective)) as runtime,
+        pytest.warns(RuntimeWarning, match="NaN"),
+    ):
+        runtime.run()
+        archive = runtime.optimizer.observation.archive
+        assert sorted(archive.get_array("f")[:, 0]) == [10, 12, 13]
+        assert runtime.optimizer.observation.fe == 4
+    assert counted == [4]
+
+
+class _WrongConstraintCount(Problem):
+    def evaluate_constraints(self, x: Any) -> np.ndarray:
+        values = super().evaluate_constraints(x)
+        return np.append(values, 0.0) if x[0] == 1 else values
+
+
+class _WrongBatchObjective(Problem):
+    def evaluate_batch(self, x: Any) -> Any:
+        values = [_numbered_values(row)[: 1 if row[0] == 1 else 2] for row in x]
+        return values, [self.evaluate_constraints(row) for row in x]
+
+
+@pytest.mark.parametrize(
+    "evaluator",
+    (
+        SerialEvaluator(on_failure="skip"),
+        JoblibEvaluator(2, "threading", on_failure="skip"),
+    ),
+    ids=("serial", "joblib"),
+)
+@pytest.mark.parametrize(
+    ("func", "kind", "message"),
+    (
+        (lambda x: [1.0] if x[0] == 1 else _numbered_values(x), Problem, "1 objective"),
+        (
+            lambda x: [1.0] * 3 if x[0] == 1 else _numbered_values(x),
+            Problem,
+            "3 objective",
+        ),
+        (_numbered_values, _WrongConstraintCount, "2 constraint"),
+    ),
+)
+def test_a_row_with_a_wrong_number_of_values_fails_alone(
+    evaluator: Any, func: Any, kind: Any, message: str
+) -> None:
+    defined = 1 if "constraint" in message else 2
+    with (
+        _numbered_run(evaluator, _numbered_problem(func, kind)) as runtime,
+        pytest.warns(RuntimeWarning, match=rf"{message} value.*defines {defined}"),
+    ):
+        runtime.run()
+        archive = runtime.optimizer.observation.archive
+        assert sorted(archive.get_array("f")[:, 0]) == [10, 12, 13]
+
+
+def test_a_batch_problem_row_with_a_wrong_number_of_values_fails_alone() -> None:
+    problem = _numbered_problem(kind=_WrongBatchObjective)
+    with (
+        _numbered_run(SerialEvaluator(on_failure="skip"), problem) as runtime,
+        pytest.warns(RuntimeWarning, match=r"1 objective value.*defines 2"),
+    ):
+        runtime.run()
+        archive = runtime.optimizer.observation.archive
+        assert sorted(archive.get_array("f")[:, 0]) == [10, 12, 13]
+
+
+_POOL_SCRIPT = """
+import os, sys
+import numpy as np
+from saealib import (DirectStrategy, InequalityConstraint, JoblibEvaluator,
+    Optimizer, Problem, RandomInitializer, max_gen)
+
+def objective(x):
+    if x[0] == 1 and sys.argv[1] in ("fail", "run"):
+        raise RuntimeError("row exploded")
+    return [10 + x[0], os.getpid()]
+
+def constraint(x):
+    return x[0] - 2
+
+class FixedRows(RandomInitializer):
+    def initial_candidates(self, population, archive, *, progress, limit):
+        rows = population.empty_like(capacity=4)
+        rows.extend({"x": np.array([[float(i), 0.0] for i in range(4)])})
+        return rows
+
+def run(problem):
+    evaluator = JoblibEvaluator(2, "multiprocessing", on_failure="skip")
+    optimizer = Optimizer(problem, strategy=DirectStrategy(2),
+        initializer=FixedRows(4, 4), termination=max_gen(0))
+    with optimizer.create_runtime(seed=1, evaluator=evaluator) as runtime:
+        runtime.run()
+        state = runtime.optimizer.observation
+        f, g = state.archive.get_array("f"), state.archive.get_array("g")
+        assert os.getpid() not in f[:, 1]
+        print(state.fe, f[:, 0].tolist(), g[:, 0].tolist())
+
+if __name__ == "__main__":
+    function = (lambda x: objective(x)) if sys.argv[1] == "lambda" else objective
+    problem = Problem(function, dim=2, n_obj=2, direction=np.array([-1.0, -1.0]),
+        lb=[-5.0] * 2, ub=[5.0] * 2, constraints=[InequalityConstraint(constraint)])
+    rows = np.array([[float(i), 0.0] for i in range(4)])
+    if sys.argv[1] == "run":
+        run(problem)
+        sys.exit()
+    try:
+        result = JoblibEvaluator(2, "multiprocessing").evaluate_batch(rows, problem)
+    except Exception as error:
+        print(type(error).__name__, error, error.__cause__)
+    else:
+        assert os.getpid() not in result.f[:, 1]
+        print(result.f[:, 0].tolist(), result.g[:, 0].tolist())
+"""
+
+
+@pytest.mark.parametrize(
+    ("mode", "expected"),
+    (
+        ("plain", ["[10.0, 11.0, 12.0, 13.0] [-2.0, -1.0, 0.0, 1.0]"]),
+        ("fail", ["RuntimeError row exploded", "in objective"]),
+        ("run", ["4 [10.0, 12.0, 13.0] [-2.0, 0.0, 1.0]"]),
+        ("lambda", ["ValidationError", "module level", "backend='loky'"]),
+    ),
+)
+def test_a_multiprocessing_pool_needs_a_problem_that_pickle_can_serialize(
+    tmp_path: Any, mode: str, expected: list[str]
+) -> None:
+    script = tmp_path / "pool_script.py"
+    script.write_text(_POOL_SCRIPT)
+    done = subprocess.run(
+        [sys.executable, str(script), mode],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    for part in expected:
+        assert part in done.stdout
 
 
 def test_a_dead_worker_fails_its_request_and_the_retry_gets_a_new_one(

@@ -100,12 +100,14 @@ class ReversedOrderEvaluator(Evaluator):
 
 ### どちらのメソッドを上書きするか
 
-Runtimeは`evaluate_request(request, problem)`を呼び、その既定の実装が`evaluate_batch(x, problem)`を呼びます。
+Runtimeは常に`evaluate_request(request, problem)`を呼び、その既定の実装が`evaluate_batch(x, problem)`を呼びます。
 
-- バッチの値を計算するだけなら`evaluate_batch`を上書きします。送出した例外はリクエストの全行の失敗になります。
-- リクエストの候補IDやmetadataが必要な場合と、`SerialEvaluator`や`JoblibEvaluator`を継承して成功した行を残したい場合は`evaluate_request`を上書きします。失敗した行の組み込みの処理は`super().evaluate_request(request, problem)`で使えます。
+- バッチの値を計算する場合は`evaluate_batch`を上書きします。
+- リクエストの候補IDやmetadataが必要な場合は`evaluate_request`を上書きします。
 
-`SerialEvaluator`や`JoblibEvaluator`の子クラスが`evaluate_batch`だけを上書きすると、`AsyncEvaluator`で包んだ場合も含めてそれが使われます。これらの子クラスでは、クラスの継承順で最も近い上書きが使われ、1つのクラスが両方を上書きした場合は`evaluate_request`が使われます。
+`SerialEvaluator`と`JoblibEvaluator`は、失敗したリクエストの成功した行を`evaluate_request`の中で残します。子クラスまたはインスタンスで`evaluate_batch`を上書きすると、これらの`evaluate_request`は代わりにその上書きを呼びます。`super().evaluate_request(request, problem)`や`AsyncEvaluator`を経由した場合も同じです。このとき上書きが送出した例外は、リクエストの全行の失敗になります。`super().evaluate_batch(x, problem)`が返す値を上書きが変えている可能性があるためです。成功した行を残すには、`evaluate_request`だけを上書きしてください。`evaluate_batch`の上書きから`super().evaluate_request()`を呼ぶと、上書きが際限なく呼び返されるため、呼ばないでください。
+
+`evaluate_batch`の上書きが、受け取った`x`をそのまま同じスレッドで`super().evaluate_batch(x, problem)`に渡すと、問題の評価アダプターは実行中のリクエストを受け取ります。別の配列を渡すと、アダプターはリクエスト0と、候補IDとしての行番号を受け取ります。
 
 ## 関連コンポーネント
 

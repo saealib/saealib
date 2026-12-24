@@ -9,7 +9,8 @@ import threading
 import time
 import warnings
 from dataclasses import FrozenInstanceError
-from typing import Any
+from types import MethodType
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -1908,34 +1909,156 @@ class _RequestValue:
         )
 
 
+class _ForwardedRequest:
+    def evaluate_request(self, request: Any, problem: Any) -> EvaluationResult:
+        return cast(Any, super()).evaluate_request(request, problem)
+
+
+def _bundled_options(bundled: Any) -> dict[str, Any]:
+    return {"n_jobs": 1} if bundled is JoblibEvaluator else {}
+
+
 @pytest.mark.parametrize("wrapped", (False, True))
 @pytest.mark.parametrize("bundled", (SerialEvaluator, JoblibEvaluator))
-def test_a_run_uses_the_nearest_evaluation_override(
+def test_a_run_uses_an_overridden_evaluation_method(
     bundled: Any, wrapped: bool
 ) -> None:
     batch = type("Batch", (_FixedValue, bundled), {})
     inherited = type("Inherited", (batch,), {})
+    forwarded = type("Forwarded", (_ForwardedRequest, batch), {})
     request_later = type("RequestLater", (_RequestValue, batch), {})
     batch_later = type("BatchLater", (_LaterFixedValue, request_later), {})
     both = type("Both", (bundled,), {**vars(_FixedValue), **vars(_RequestValue)})
+    options = _bundled_options(bundled)
+    on_instance = bundled(**options)
+    on_instance.evaluate_batch = MethodType(_FixedValue.evaluate_batch, on_instance)
     expected = [
-        (batch, 77.0),
-        (inherited, 77.0),
-        (request_later, 55.0),
-        (batch_later, 66.0),
-        (both, 55.0),
+        (batch(**options), 77.0),
+        (inherited(**options), 77.0),
+        (on_instance, 77.0),
+        (forwarded(**options), 77.0),
+        (request_later(**options), 55.0),
+        (batch_later(**options), 55.0),
+        (both(**options), 55.0),
     ]
-    for kind, value in expected:
-        options = {"n_jobs": 1} if bundled is JoblibEvaluator else {}
-        evaluator = kind(**options)
-        if wrapped:
-            evaluator = AsyncEvaluator(evaluator)
-        with _numbered_run(evaluator, _numbered_problem()) as runtime:
+    for evaluator, value in expected:
+        used = AsyncEvaluator(evaluator) if wrapped else evaluator
+        with _numbered_run(used, _numbered_problem()) as runtime:
             runtime.run()
             values = runtime.optimizer.observation.archive.get_array("f")
-            assert (values == value).all(), kind.__name__
+            assert (values == value).all(), type(evaluator).__name__
         if wrapped:
-            evaluator.close()
+            used.close()
+
+
+class _DoubledValue:
+    def evaluate_batch(self, x: Any, problem: Any) -> EvaluationResult:
+        result = cast(Any, super()).evaluate_batch(x, problem)
+        return EvaluationResult(2 * result.f, result.g)
+
+
+@pytest.mark.parametrize("forwarded", (False, True))
+@pytest.mark.parametrize("bundled", (SerialEvaluator, JoblibEvaluator))
+def test_a_failed_override_leaves_no_unchanged_value(
+    bundled: Any, forwarded: bool
+) -> None:
+    failed: list[float] = []
+
+    def objective(x: Any) -> list[float]:
+        if x[0] == 1 and not failed:
+            failed.append(x[0])
+            raise RuntimeError("row exploded")
+        return _numbered_values(x)
+
+    bases = (_ForwardedRequest,) if forwarded else ()
+    kind = type("Doubling", (*bases, _DoubledValue, bundled), {})
+    evaluator = kind(retry_limit=1, **_bundled_options(bundled))
+    with _numbered_run(evaluator, _numbered_problem(objective)) as runtime:
+        runtime.run()
+        archive = runtime.optimizer.observation.archive
+        first = archive.get_array("x")[:, 0]
+        assert sorted(first) == [0, 1, 2, 3]
+        assert archive.get_array("f")[:, 0].tolist() == (2 * (10 + first)).tolist()
+        assert runtime.optimizer.observation.fe == 4 + 4
+
+
+class _RecordingAdapter:
+    def __init__(self) -> None:
+        self.queries: list[Any] = []
+
+    def transform(self, genomes: Any, request: Any) -> Any:
+        ids = request.candidate_ids.tolist()
+        metadata = dict(request.metadata)
+        if "external_id" in metadata:
+            # The part before the first colon is random for each run.
+            metadata["external_id"] = metadata["external_id"].split(":", 1)[1]
+        self.queries.append((int(request.request_id), ids, metadata))
+        return genomes.array
+
+
+class _ForwardedBatch:
+    def evaluate_batch(self, x: Any, problem: Any) -> EvaluationResult:
+        return cast(Any, super()).evaluate_batch(x, problem)
+
+
+class _BatchFromRequest:
+    def evaluate_request(self, request: Any, problem: Any) -> EvaluationResult:
+        return cast(Any, self).evaluate_batch(request.payload, problem)
+
+
+class _CopiedBatch:
+    def evaluate_batch(self, x: Any, problem: Any) -> EvaluationResult:
+        return cast(Any, super()).evaluate_batch(x.array.copy(), problem)
+
+
+def test_an_adapter_reads_the_running_request_through_an_override() -> None:
+    def queries(*bases: Any) -> list[Any]:
+        adapter = _RecordingAdapter()
+        problem = _numbered_problem()
+        problem.evaluation_adapter = adapter
+        evaluator = type("Used", (*bases, SerialEvaluator), {})()
+        with _numbered_run(evaluator, problem, 3) as runtime:
+            runtime.run()
+            _assert_numbered_archive(runtime, 12)
+        evaluator.evaluate_batch(DenseVectorBatch(np.zeros((2, 2))), problem)
+        assert adapter.queries.pop() == (0, [0, 1], {})
+        return adapter.queries
+
+    expected = queries()
+    assert len({request_id for request_id, _, _ in expected}) == 3
+    assert queries(_ForwardedBatch) == expected
+    assert queries(_ForwardedRequest, _ForwardedBatch) == expected
+    assert queries(_BatchFromRequest) == expected
+    assert queries(_CopiedBatch) == [(0, [0, 1, 2, 3], {})] * 3
+
+
+def test_simultaneous_requests_give_the_adapter_their_own_candidate_ids() -> None:
+    both_running = threading.Barrier(2, timeout=10)
+
+    class Waiting(SerialEvaluator):
+        def evaluate_batch(self, x: Any, problem: Any) -> EvaluationResult:
+            both_running.wait()
+            result = super().evaluate_batch(x, problem)
+            both_running.wait()
+            return result
+
+    problem = _numbered_problem()
+    adapter = _RecordingAdapter()
+    problem.evaluation_adapter = cast(Any, adapter)
+    evaluator = AsyncEvaluator(Waiting(), max_workers=2)
+    try:
+        handles = [
+            evaluator.submit(
+                EvaluationRequest(np.int64(number), ids, np.zeros((2, 2))), problem
+            )
+            for number, ids in ((1, np.array([4, 7])), (2, np.array([5, 9])))
+        ]
+        for handle in handles:
+            (update,) = evaluator.collect(handle)
+            assert update.status is EvaluationStatus.COMPLETED
+    finally:
+        evaluator.close()
+    assert sorted(adapter.queries) == [(1, [4, 7], {}), (2, [5, 9], {})]
 
 
 @pytest.mark.parametrize("bundled", (SerialEvaluator, JoblibEvaluator))
@@ -1950,8 +2073,7 @@ def test_an_override_that_only_counts_rows_changes_no_result(bundled: Any) -> No
     def objective(x: Any) -> list[float]:
         return [np.nan, 0.0] if x[0] == 1 else _numbered_values(x)
 
-    options = {"n_jobs": 1} if bundled is JoblibEvaluator else {}
-    evaluator = Counting(on_failure="skip", **options)
+    evaluator = Counting(on_failure="skip", **_bundled_options(bundled))
     with (
         _numbered_run(evaluator, _numbered_problem(objective)) as runtime,
         pytest.warns(RuntimeWarning, match="NaN"),

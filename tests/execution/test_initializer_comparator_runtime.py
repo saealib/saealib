@@ -1172,7 +1172,7 @@ def _fixed_samples(problem, rng, count):
 
 
 class RecordingEvaluator(SerialEvaluator):
-    """Record the rows each evaluation entry receives."""
+    """Record the rows of each evaluated batch."""
 
     def __init__(self) -> None:
         self.inputs: list[np.ndarray] = []
@@ -1185,10 +1185,6 @@ class RecordingEvaluator(SerialEvaluator):
     def evaluate_batch(self, x, problem):
         self.inputs.append(self._rows(x))
         return super().evaluate_batch(x, problem)
-
-    def evaluate_request(self, request, problem):
-        self.inputs.append(self._rows(request.payload))
-        return super().evaluate_request(request, problem)
 
 
 def test_fixed_samples_supply_the_initial_rows(monkeypatch) -> None:

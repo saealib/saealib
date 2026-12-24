@@ -104,12 +104,14 @@ Return raw values only: `problem.evaluate()` is the raw objective and `problem.e
 
 ### Which method to override
 
-The runtime calls `evaluate_request(request, problem)`, whose default implementation calls `evaluate_batch(x, problem)`.
+The runtime always calls `evaluate_request(request, problem)`, whose default implementation calls `evaluate_batch(x, problem)`.
 
-- Override `evaluate_batch` to compute the values of a batch. An exception it raises fails every row of the request.
-- Override `evaluate_request` when you need the candidate IDs or the metadata of the request, or when you extend `SerialEvaluator` or `JoblibEvaluator` and want to keep the rows that succeed. Call `super().evaluate_request(request, problem)` for the bundled handling of failed rows.
+- Override `evaluate_batch` to compute the values of a batch.
+- Override `evaluate_request` when you need the candidate IDs or the metadata of the request.
 
-A subclass of `SerialEvaluator` or `JoblibEvaluator` that overrides only `evaluate_batch` is evaluated through it, also inside `AsyncEvaluator`. For these subclasses the override nearest in the class order is used; if one class overrides both, `evaluate_request` is used.
+`SerialEvaluator` and `JoblibEvaluator` keep the successful rows of a failed request in `evaluate_request`. When `evaluate_batch` is overridden, on a subclass or on the instance, their `evaluate_request` calls the override instead, also when you reach it through `super().evaluate_request(request, problem)` or `AsyncEvaluator`. An exception from the override then fails every row of the request, because the override may change the values that `super().evaluate_batch(x, problem)` returns. To keep the successful rows, override only `evaluate_request`. An `evaluate_batch` override must not call `super().evaluate_request()`, which would call the override again without end.
+
+An override of `evaluate_batch` that passes the `x` it received to `super().evaluate_batch(x, problem)` in the same thread gives the problem's evaluation adapter the running request. With another array, the adapter receives request 0 and row numbers as candidate IDs.
 
 ## Related components
 

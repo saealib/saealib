@@ -16,7 +16,9 @@ import time
 import traceback
 from abc import ABC, abstractmethod
 from collections import deque
-from collections.abc import Mapping
+from collections.abc import Generator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Protocol, cast
@@ -246,6 +248,15 @@ def _evaluated_rows(
     return (
         EvaluationResult(f=f[rows], g=g[rows], candidate_ids=candidate_ids[rows]),
         failure,
+    )
+
+
+def _request_query(request: EvaluationRequest) -> EvaluationQuery:
+    """Return what an evaluation adapter may read of a request."""
+    return EvaluationQuery(
+        request_id=request.request_id,
+        candidate_ids=request.candidate_ids,
+        metadata=request.metadata,
     )
 
 
@@ -643,12 +654,29 @@ class PendingEvaluation:
             raise ValidationError("retry_count must be non-negative")
 
 
+# Each thread sees only the request it evaluates itself.
+_RUNNING_REQUEST: ContextVar[EvaluationRequest | None] = ContextVar(
+    "running_request", default=None
+)
+
+
+@contextmanager
+def _running(request: EvaluationRequest) -> Generator[None]:
+    """Name the request whose evaluation calls ``evaluate_batch``."""
+    token = _RUNNING_REQUEST.set(request)
+    try:
+        yield
+    finally:
+        _RUNNING_REQUEST.reset(token)
+
+
 def _evaluate_request_outcome(
     evaluator: Evaluator, request: EvaluationRequest, problem: Problem
 ) -> tuple[EvaluationResult | None, BaseException | None]:
     """Return the result and failure of one evaluator request call."""
     try:
-        return evaluator.evaluate_request(request, problem), None
+        with _running(request):
+            return evaluator.evaluate_request(request, problem), None
     except _PartialEvaluationError as exc:
         return exc.result, exc.error
     except BaseException as exc:
@@ -742,19 +770,23 @@ class Evaluator(ABC):
     ) -> EvaluationResult:
         """Evaluate a request, including its public metadata boundary.
 
-        The runtime calls this method.  Override it to read the candidate IDs or
-        the metadata of a request, or to keep the finished rows of a bundled
-        evaluator by calling ``super().evaluate_request(request, problem)``.
-        Otherwise override :meth:`evaluate_batch`, whose exception fails every
-        row of the request.  In subclasses of :class:`SerialEvaluator` and
-        :class:`JoblibEvaluator` the override nearest in the class order is used,
-        and this method when one class overrides both.
+        The runtime always calls this method, which passes the payload to
+        :meth:`evaluate_batch`.  Override it to read the candidate IDs or the
+        metadata of a request; otherwise override :meth:`evaluate_batch`.
+
+        :class:`SerialEvaluator` and :class:`JoblibEvaluator` keep the finished
+        rows of a request here, unless :meth:`evaluate_batch` is overridden on
+        the class or on the instance.  They then call the override, also through
+        ``super().evaluate_request(request, problem)``, and an exception it
+        raises fails every row of the request, because the override may change
+        the values of the finished rows.
 
         Wrappers should pass the submitted request through unchanged. A request
         rebuilt by a wrapper loses the runtime's private failure policy, so
         :class:`SerialEvaluator` stops at the first failing row.
         """
-        return self.evaluate_batch(request.payload, problem)
+        with _running(request):
+            return self.evaluate_batch(request.payload, problem)
 
     @classmethod
     def has_partial_lifecycle_override(cls) -> bool:
@@ -808,21 +840,14 @@ class Evaluator(ABC):
 
 
 class _BundledEvaluator(Evaluator):
-    """Bundled evaluator whose class default limits can be overridden per instance.
-
-    A subclass that overrides only ``evaluate_batch`` is evaluated through it.
-    """
+    """Bundled evaluator whose class default limits can be overridden per instance."""
 
     evaluation_limits = EvaluationLimits()
 
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        super().__init_subclass__(**kwargs)
-        for base in cls.__mro__:
-            if "evaluate_request" in vars(base):
-                return
-            if "evaluate_batch" in vars(base):
-                setattr(cls, "evaluate_request", Evaluator.evaluate_request)
-                return
+    def _overrides_batch(self, bundled: type[Evaluator]) -> bool:
+        """Return whether ``evaluate_batch`` is not the one of ``bundled``."""
+        method = getattr(self.evaluate_batch, "__func__", None)
+        return method is not bundled.evaluate_batch
 
 
 @dataclass
@@ -1094,16 +1119,25 @@ class SerialEvaluator(_BundledEvaluator):
     def evaluate_batch(
         self, x: GenomeBatch | np.ndarray, problem: Problem
     ) -> EvaluationResult:
-        """Evaluate a batch, using the problem's optional evaluation adapter."""
+        """Evaluate a batch, using the problem's optional evaluation adapter.
+
+        The adapter receives the running request when ``x`` is its payload, as
+        in an override that calls ``super().evaluate_batch(x, problem)``.  For
+        any other array it receives request 0 and row numbers as candidate IDs.
+        """
         genomes = (
             x
             if isinstance(x, GenomeBatch)
             else DenseVectorBatch(np.atleast_2d(np.asarray(x, dtype=float)))
         )
-        query = EvaluationQuery(
-            request_id=np.int64(0),
-            candidate_ids=np.arange(len(genomes), dtype=np.int64),
-        )
+        running = _RUNNING_REQUEST.get()
+        if running is not None and x is running.payload:
+            query = _request_query(running)
+        else:
+            query = EvaluationQuery(
+                request_id=np.int64(0),
+                candidate_ids=np.arange(len(genomes), dtype=np.int64),
+            )
         result, failure = self._run_rows(
             genomes, problem, query, detect_nan=False, stop_first=True
         )
@@ -1120,13 +1154,12 @@ class SerialEvaluator(_BundledEvaluator):
         A request submitted by the runtime carries its failure policy. A
         request rebuilt by a wrapper loses that mark and stops at the first
         failing row; pass the submitted request through unchanged to keep the
-        runtime's policy.
+        runtime's policy. An overridden ``evaluate_batch`` is used instead of
+        the row handling, and an exception it raises fails every row.
         """
-        query = EvaluationQuery(
-            request_id=request.request_id,
-            candidate_ids=request.candidate_ids,
-            metadata=request.metadata,
-        )
+        if self._overrides_batch(SerialEvaluator):
+            return Evaluator.evaluate_request(self, request, problem)
+        query = _request_query(request)
         stop_first = getattr(request, _STOP_AT_FIRST_ROW_FAILURE, True)
         result, failure = self._run_rows(
             request.payload,
@@ -1317,7 +1350,13 @@ class JoblibEvaluator(_BundledEvaluator):
     def evaluate_request(
         self, request: EvaluationRequest, problem: Problem
     ) -> EvaluationResult:
-        """Evaluate every row of a request and keep the rows that succeed."""
+        """Evaluate every row of a request and keep the rows that succeed.
+
+        An overridden ``evaluate_batch`` is used instead, and an exception it
+        raises fails every row.
+        """
+        if self._overrides_batch(JoblibEvaluator):
+            return Evaluator.evaluate_request(self, request, problem)
         x = np.atleast_2d(np.asarray(request.payload, dtype=float))
         ids = np.asarray(request.candidate_ids, dtype=np.int64)
         result, failure = self._run_rows(x, problem, ids, detect_nan=True)

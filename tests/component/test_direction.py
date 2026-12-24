@@ -809,12 +809,15 @@ def test_the_direction_of_a_result_overrides_a_criterion_of_another_run() -> Non
 
 
 def test_a_rule_without_a_comparator_reads_the_direction_of_the_problem() -> None:
-    from saealib.execution._component_streams import _standalone
-
-    rule = Penalty(1.0)
     population = _population([[2.0]], np.array([1.0]))
     for sign, expected in ((-1.0, 3.0), (1.0, 1.0)):
-        with _standalone(rule, _problem([sign]), seed=0):
+        with Optimizer(
+            _problem([sign]),
+            strategy=DirectStrategy(),
+            comparator=SingleObjectiveComparator(constraint_rule=Penalty(1.0)),
+            termination=max_gen(1),
+        ).create_runtime(seed=0) as runtime:
+            rule = runtime.optimizer.comparator.constraint_rule
             assert rule.direction.tolist() == [sign]
             assert rule.apply(population)[1].tolist() == [[expected]]
 

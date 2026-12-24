@@ -13,12 +13,16 @@ from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     _set_objectives_true,
 )
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+from saealib.population.population import (
+    IN_BOUNDS_COLUMN,
+    OBJECTIVE_SOURCE_COLUMN,
+    _in_bounds_rows,
+)
 
 __all__ = ["append_archive_rows", "apply_true_rows", "rows_for"]
 
 _STANDARD_COLUMNS = frozenset(
-    {"f", "g", "cv", "x", "id", OBJECTIVE_SOURCE_COLUMN, "genome"}
+    {"f", "g", "cv", "x", "id", OBJECTIVE_SOURCE_COLUMN, IN_BOUNDS_COLUMN, "genome"}
 )
 
 
@@ -68,13 +72,16 @@ def apply_true_rows(
 
 
 def add_owner_rows(target: Any, owner: Any, rows: Iterable[int]) -> None:
-    """Add the given rows of ``owner`` to one Pareto archive."""
+    """Add the given rows of ``owner`` inside the bounds to one Pareto archive."""
     has_id = "id" in owner.schema
     extras = _extra_columns(target, owner, None)
     copies_constraints = _copies_constraints(target, owner)
     has_source = OBJECTIVE_SOURCE_COLUMN in target.schema
+    inside = _in_bounds_rows(owner)
     for row in rows:
         row = int(row)
+        if not inside[row]:
+            continue
         individual = owner[row]
         target.add(
             _row_entry(
@@ -107,7 +114,8 @@ def append_archive_rows(
     holds.  The row is added to the archive
     through the archive's duplicate policy; the Pareto archive receives it only
     when it does not carry that candidate ID yet, so an already archived
-    candidate keeps its recorded objective values.
+    candidate keeps its recorded objective values.  A row outside the bounds of
+    an archive with an ``in_bounds`` column never enters the Pareto archive.
 
     Parameters
     ----------
@@ -133,6 +141,7 @@ def append_archive_rows(
     pareto_constraints = _copies_constraints(pareto_archive, owner)
     main_source = OBJECTIVE_SOURCE_COLUMN in archive.schema
     pareto_source = OBJECTIVE_SOURCE_COLUMN in pareto_archive.schema
+    labelled = IN_BOUNDS_COLUMN in archive.schema
     for row in rows:
         individual = owner[int(row)]
         archive.add(
@@ -146,6 +155,8 @@ def append_archive_rows(
                 main_constraints,
             )
         )
+        if labelled and not archive._genomes_in_bounds(individual.genome)[0]:
+            continue
         if not has_id or int(individual.id) not in set(
             map(int, pareto_archive.get_array("id"))
         ):

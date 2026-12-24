@@ -23,8 +23,9 @@ initial_candidates(
 ) -> Population
 ```
 
-The initializer returns candidate rows only. It does not evaluate them or count evaluations: the runtime evaluates the rows that do not carry objective values in one plan for step 0, then ranks the archive through the resolved comparator and keeps the head of that order as the initial population.
+The initializer returns candidate rows only. It does not evaluate them or count evaluations: the runtime repairs and evaluates the rows that do not carry objective values in one plan for step 0, then ranks the archive through the resolved comparator and keeps the head of that order as the initial population.
 `limit` is the number of rows the step may add to the hard evaluation budget, or `None` when there is no hard budget; built-in initializers draw at most `min(n_init_archive, limit)` candidates.
+With `RepeatedEvaluation(k)` as the strategy's planner, every initial candidate is evaluated `k` times as well: `limit` is the budget divided by `k`, and a hard budget below `k * n_init_population` is refused before the run starts.
 
 `progress` gives the step counters of step 0 as a `Progress` object.
 
@@ -40,6 +41,28 @@ The initializer returns candidate rows only. It does not evaluate them or count 
 All four share the constructor `(n_init_archive, n_init_population, seed=None)`.
 The vector initializers write candidates into the population's `x` column; `GenomeInitializer` writes `genome` through the problem's `SearchSpace`.
 The runtime applies the archive and population sizes after ranking, using `n_init_population` to keep the top candidates.
+Rounding can turn several candidates of a small discrete space into the same row. The archive stores that row once, and the evaluated duplicates fill the initial population up to `n_init_population`.
+
+## How the runtime treats initial rows
+
+A row without objective values is repaired before it is evaluated: the parts of `Optimizer(repair=...)` run once, then the row is clipped to the bounds and integer and categorical variables are rounded.
+`InitialEvaluationStartEvent.candidates_x` holds the repaired values. Genomes that are not vectors are left unchanged.
+
+A row that already carries `f` is stored as it is, without an evaluation. The runtime checks these rows first, whether `initial_candidates()` returns them or writes them into `archive`. Rows written into `archive` join the initial population only if `initial_candidates()` returns at least one row.
+
+| Stored row | Result |
+|---|---|
+| Outside the bounds | Kept in the archive with `in_bounds` set to `False`, and one `RuntimeWarning` gives the number of such rows |
+| An integer variable holds a fraction, a categorical variable holds an unknown code, or a value is NaN or infinite | `ValidationError` before any evaluation |
+| No `g`, or a NaN in `g`, on a constrained problem | `ValidationError` before any evaluation |
+| All rows outside the bounds and no row left to evaluate | `ValidationError`; add candidates without `f`, or widen the bounds. With `n_init_population=0` the run starts from these rows without an error |
+
+### The `in_bounds` column
+
+The runtime computes the boolean column `in_bounds` for every row that enters the main archive. Components can read it but cannot declare it. The runtime recomputes the column after every call to the strategy or the initializer, so a value a component writes into it has no effect.
+Surrogates train on all rows of the archive. A row with `in_bounds` equal to `False` never enters the initial population or the Pareto archive, and `Result`, the history's `best_f`, and the incumbent of the built-in acquisition functions skip it.
+A row outside the bounds that enters later, for example from a custom algorithm that does not repair its candidates, is marked the same way and reported once per run.
+An acquisition function or training set of your own that looks for the best row must filter with `archive.get_array("in_bounds")`.
 
 ## Implementing a custom Initializer
 
@@ -64,7 +87,32 @@ class StoredSolutions(Initializer):
         return candidates
 ```
 
-Because returned rows are evaluated by the runtime, a candidate may already carry objective values when it must not be evaluated again; in that case the runtime records it in the archive without charging an evaluation.
+To reuse solutions that were evaluated before, pass their objective values as `f`. For a constrained problem, pass the raw constraint values as `g` too:
+
+```python
+import numpy as np
+from saealib import Initializer
+
+
+class EvaluatedSolutions(Initializer):
+    """Start a run from solutions with known values."""
+
+    def __init__(self, x: np.ndarray, f: np.ndarray) -> None:
+        self.x = np.array(x, dtype=np.float64)
+        self.f = np.array(f, dtype=np.float64).reshape(len(self.x), -1)
+
+    def initial_candidates(self, population, archive, *, progress, limit):
+        columns = {"x": self.x, "f": self.f}
+        if self.problem.n_constraints:
+            evaluate = self.problem.evaluate_constraints
+            columns["g"] = np.array([evaluate(row) for row in self.x])
+        candidates = population.empty_like(capacity=len(self.x))
+        candidates.extend(columns)
+        return candidates
+```
+
+To mix stored and new rows, set `f` to NaN in the rows that are still to be evaluated.
+The missing `g` is recognized in a `Population` made with `population.empty_like()`. In a `Population` whose own schema gives `g` another default, such as `0`, a missing value looks like a real one and is not reported.
 
 The start and end of the initial evaluation can be observed through `CallbackManager` with `InitialEvaluationStartEvent` and `InitialEvaluationEndEvent`.
 Keep the candidate ID and Genome through the initial proposal instead of converting a non-vector Genome to an `x` array.

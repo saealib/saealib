@@ -41,7 +41,7 @@ Treat `ctx` as read-only; use `with_post`, a controller, `pending`, or `runtime.
 | `PostSurrogateFitEvent` | After the surrogate is fitted | `surrogate`; `train_x` and `train_f` are optional |
 | `PostEvaluationEvent` | Once per evaluation plan, after true evaluation of the chosen candidates; evaluations a transition requests at a commit point fire `PostEvaluationRequestEvent` instead | `offspring`, optional `request_id`, `candidate_ids`, `status` |
 | `PostEvaluationRequestEvent` | Once for every evaluation request whose results are counted, including initial evaluation and transition requests | `request_id`, `candidate_ids`, `size`, `status`, `origin_kind` |
-| `InitialEvaluationStartEvent` | After initial sampling, before initial evaluation | `candidates_x` |
+| `InitialEvaluationStartEvent` | After initial sampling and repair, before initial evaluation | `candidates_x` |
 | `InitialEvaluationEndEvent` | After initial evaluation, before the archive is sorted | `archive` |
 | `ConfigurationCommittedEvent` | After a publication raises the binding version | `version`, `changes` |
 | `RoleCallEvent` | Before and after a role-method call of a bound component | `position`, `role`, `method`, `phase`, `inputs`, `output`, `component` |

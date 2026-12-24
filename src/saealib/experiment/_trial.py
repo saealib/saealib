@@ -199,7 +199,7 @@ def _archive_columns(result: Result) -> dict[str, np.ndarray]:
     """Return the archive's writable columns, skipping ones it does not hold."""
     archive = result.archive
     columns: dict[str, np.ndarray] = {}
-    for name in ("id", "x", "f", "g", "cv"):
+    for name in ("id", "x", "f", "g", "cv", "in_bounds"):
         try:
             array = archive.get_array(name)
         except (AttributeError, KeyError, ValueError):

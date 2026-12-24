@@ -48,6 +48,7 @@ from saealib.component.roles import (
 from saealib.exceptions import ValidationError
 from saealib.population.archive import Archive
 from saealib.population.genome import DenseVectorBatch
+from saealib.population.population import _in_bounds_rows
 from saealib.problem.constraint import _feasible_rows
 from saealib.registry import register
 from saealib.space.space import _encode_features
@@ -335,7 +336,14 @@ def _reference_point_data(
             "ReferencePointComparisonSet: the reference collection has no rows."
         )
     n = len(archive)
-    reference_row = int(comparator.sort_population(ref_src)[0])
+    inside = np.flatnonzero(_in_bounds_rows(ref_src))
+    if not len(inside):
+        raise ValidationError(
+            "ReferencePointComparisonSet: the reference collection has no row "
+            "inside the bounds."
+        )
+    ranked = ref_src if len(inside) == len(ref_src) else ref_src.extract(inside)
+    reference_row = int(inside[int(comparator.sort_population(ranked)[0])])
     if ref_src is archive:
         signs = np.zeros(n, dtype=int)
         mask = np.arange(n, dtype=np.intp) != reference_row

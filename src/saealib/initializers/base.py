@@ -37,6 +37,11 @@ class Initializer(Component):
     ) -> Population:
         """Return the candidate rows the run starts from.
 
+        A row whose ``f`` is missing (NaN) is repaired once and evaluated.  A
+        row with ``f`` is stored without an evaluation; it needs values its
+        variables can take and, for a constrained problem, ``g``.  Stored rows
+        outside the bounds train surrogates but are never a solution.
+
         Parameters
         ----------
         population : Population
@@ -47,7 +52,8 @@ class Initializer(Component):
             Step counters of the run.
         limit : int or None
             Rows the step may add to the evaluation budget, or ``None`` when
-            the run has no hard budget.
+            the run has no hard budget.  It is divided by the replicates of a
+            ``RepeatedEvaluation`` planner.
         """
         raise NotImplementedError
 

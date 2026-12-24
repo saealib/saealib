@@ -172,6 +172,7 @@ Built-in parts are `BoundReflect`, `BoundReinit` (draws from the part's `self.rn
 Constraints whose `gradient()` returns `None` fall back to a forward-difference numerical approximation rather than being skipped.
 
 GA (after crossover and after mutation), PSO, pymoo, and DEAP all use this shared repair path.
+Initial candidates without objective values go through it once before they are evaluated; see [Initializer](../execution_and_evaluation/initialization.md).
 Non-vector genomes (permutations and sequences) refuse `repair=` at preparation with a clear diagnostic, and keep their default behavior.
 
 ## Constraint gradients

@@ -25,8 +25,9 @@ import enum
 import numbers
 import re
 import weakref
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Generator, Iterable, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -47,14 +48,24 @@ from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._archive_rows import (
     _STANDARD_COLUMNS,
+    add_owner_rows,
     append_archive_rows,
 )
 from saealib.execution._ledger import EvaluationPlan
 from saealib.execution.observation import OptimizationState, _StopPredicate
-from saealib.planning import FidelityPromotion
-from saealib.population import Population
+from saealib.feedback import (
+    OBJECTIVE_SOURCE_CODES,
+    OBJECTIVE_SOURCE_COLUMN,
+    TRUE,
+    UNKNOWN_SOURCE_CODE,
+    _set_objectives_true,
+)
+from saealib.planning import FidelityPromotion, RepeatedEvaluation
+from saealib.population import DenseVectorBatch, Population
+from saealib.population.population import _in_bounds_rows
 from saealib.registry import register
 from saealib.termination import Termination
+from saealib.variables import CategoricalVariable, IntegerVariable
 
 if TYPE_CHECKING:
     from saealib.execution.runtime import Runtime
@@ -763,43 +774,40 @@ class Optimizer(Component):
         """Return the step-0 proposal of the initializer's candidates.
 
         A candidate that already carries an objective value is recorded in the
-        archives through `_intake` here and stays outside the plan.  Without an
-        initializer the rows of the population are the proposal, with nothing
-        to evaluate or record.
+        archives through `_intake` here and stays outside the plan.  Every other
+        candidate is repaired once and evaluated as often as a
+        `RepeatedEvaluation` of the strategy evaluates later candidates.
+        Without an initializer the rows of the population are the proposal,
+        with nothing to evaluate or record.
         """
         if self.initializer is None:
             return Proposal(
                 candidates=population.extract(np.arange(len(population), dtype=np.intp))
             )
-        candidates = self.initializer.initial_candidates(
-            population, archive, progress=progress, limit=limit
-        )
+        replicates = _initial_replicates(self)
+        with _missing_constraint_values(population, archive):
+            candidates = self.initializer.initial_candidates(
+                population,
+                archive,
+                progress=progress,
+                limit=None if limit is None else limit // replicates,
+            )
+        self._complete_written_rows(archive)
         if not len(candidates):
+            self._require_row_in_bounds(archive)
             return Proposal(candidates=candidates)
         ids = np.asarray(candidates.get_array("id")[: len(candidates)], dtype=np.int64)
         values = np.asarray(candidates.get_array("f")[: len(candidates)])
         unstored = np.isnan(values).any(axis=tuple(range(1, values.ndim)))
-        plan = EvaluationPlan.of(ids[unstored]) if unstored.any() else EvaluationPlan()
+        plan = (
+            EvaluationPlan.of(ids[unstored], replicates=replicates)
+            if unstored.any()
+            else EvaluationPlan()
+        )
         stored_rows = np.flatnonzero(~unstored)
-        if (
-            len(stored_rows)
-            and "g" in candidates.schema
-            and "cv" in candidates.schema
-            and candidates.get_array("g").shape[1]
-        ):
-            from saealib.execution._derivation import aggregate_violations, collection_x
-
-            g_rows = candidates.get_array("g")[stored_rows]
-            x_rows = collection_x(candidates, stored_rows)
-            derived = aggregate_violations(
-                self.violation_aggregator,
-                self.problem.constraints,
-                g_rows,
-                x_rows,
-            )
-            cv_values = candidates.get_array("cv").copy()
-            cv_values[stored_rows] = derived
-            candidates.update_array("cv", cv_values)
+        _check_stored_rows(self.problem, candidates, stored_rows)
+        candidates = self._repaired_candidates(candidates, np.flatnonzero(unstored))
+        self._derive_stored_cv(candidates, stored_rows)
         _intake(
             candidates,
             stored_rows,
@@ -807,7 +815,74 @@ class Optimizer(Component):
             pareto_archive,
             columns=(),
         )
+        if not unstored.any():
+            self._require_row_in_bounds(archive)
         return Proposal(candidates=candidates, plan=plan)
+
+    def _require_row_in_bounds(self, archive: Any) -> None:
+        """Refuse stored rows that cannot supply an initial population."""
+        if (
+            len(archive)
+            and not _in_bounds_rows(archive).any()
+            and getattr(self.initializer, "n_init_population", None) != 0
+        ):
+            raise ValidationError(
+                f"all {len(archive)} stored rows are outside the bounds of the "
+                "problem and no initial candidate is left to evaluate, so the run "
+                "has no initial population. Add candidates without 'f', or widen "
+                "the bounds"
+            )
+
+    def _complete_written_rows(self, archive: Any) -> None:
+        """Check and complete the rows an initializer wrote into the archive."""
+        values = np.asarray(archive.get_array("f"))
+        rows = np.flatnonzero(~np.isnan(values).any(axis=1))
+        _check_stored_rows(self.problem, archive, rows)
+        self._derive_stored_cv(archive, rows)
+        if OBJECTIVE_SOURCE_COLUMN in archive.schema:
+            source = archive.get_array(OBJECTIVE_SOURCE_COLUMN).copy()
+            unknown = rows[source[rows] == UNKNOWN_SOURCE_CODE]
+            if len(unknown):
+                source[unknown] = OBJECTIVE_SOURCE_CODES[TRUE]
+                archive.update_array(OBJECTIVE_SOURCE_COLUMN, source)
+        archive._refresh_in_bounds()
+
+    def _derive_stored_cv(self, collection: Population, rows: Any) -> None:
+        """Derive ``cv`` of the given stored rows from their ``g``."""
+        if (
+            not len(rows)
+            or not {"g", "cv"} <= set(collection.schema)
+            or not collection.get_array("g").shape[1]
+        ):
+            return
+        from saealib.execution._derivation import aggregate_violations, collection_x
+
+        cv = collection.get_array("cv").copy()
+        cv[rows] = aggregate_violations(
+            self.violation_aggregator,
+            self.problem.constraints,
+            collection.get_array("g")[rows],
+            collection_x(collection, rows),
+        )
+        collection.update_array("cv", cv)
+
+    def _repaired_candidates(self, candidates: Population, rows: Any) -> Population:
+        """Return the candidates with the given rows repaired and projected."""
+        genomes = candidates.genomes
+        if not len(rows) or not isinstance(genomes, DenseVectorBatch):
+            return candidates
+        from saealib.repair import repair_candidates
+
+        x = np.array(genomes.array[rows], dtype=float)
+        repaired = repair_candidates(x, problem=self.problem, repair=self.repair)
+        if np.array_equal(x, repaired, equal_nan=True):
+            return candidates
+        candidates = candidates.extract(np.arange(len(candidates), dtype=np.intp))
+        if "x" in candidates.schema:
+            candidates.update_rows(rows, {"x": repaired})
+        else:
+            candidates.update_rows(rows, {}, genome=DenseVectorBatch(repaired))
+        return candidates
 
     def propose(
         self,
@@ -848,9 +923,11 @@ class Optimizer(Component):
 
         A delivery of step 0 belongs to this node: its final delivery ranks the
         working archive and adopts the head of that order, while a partial one
-        only accumulates.  Without an initializer the rows the population
-        already holds stay.  Every later step hands the results to the strategy;
-        the Pareto archive belongs to this node and is not passed on.
+        only accumulates.  Rows outside the bounds are ranked last and never
+        adopted, and duplicate candidates the archive dropped fill the places the
+        population would otherwise lack.  Without an initializer the rows the
+        population already holds stay.  Every later step hands the results to the
+        strategy; the Pareto archive belongs to this node and is not passed on.
         """
         if progress.step >= 1:
             if self.strategy is None:
@@ -871,12 +948,39 @@ class Optimizer(Component):
             return
         _refuse_unrankable(archive)
         _copy_declared_columns(results.candidates, archive)
-        order = self.comparator.rank_population(archive)
-        _refuse_incomplete_order(order, len(archive))
-        archive.reorder(order)
-        count = getattr(self.initializer, "n_init_population", len(archive))
+        inside = np.flatnonzero(_in_bounds_rows(archive))
+        if not len(inside):
+            return
+        known = np.concatenate(
+            [results.candidates.get_array("id"), pareto_archive.get_array("id")]
+        )
+        written = np.flatnonzero(~np.isin(archive.get_array("id"), known))
+        add_owner_rows(pareto_archive, archive, written)
+        count = getattr(self.initializer, "n_init_population", None)
+        count = len(inside) if count is None else count
+        duplicates = _dropped_duplicates(results.candidates, archive, population)
+        short = len(duplicates) > 0 and len(inside) < count
+        if len(inside) == len(archive) and not short:
+            order = self.comparator.rank_population(archive)
+            _refuse_incomplete_order(order, len(archive))
+            archive.reorder(order)
+            population.clear()
+            population._extend_internal(archive[:count], preserve_ids=True)
+            return
+        pool = population.empty_like(capacity=len(inside) + len(duplicates))
+        pool._extend_internal(archive.extract(inside), preserve_ids=True)
+        if short:
+            pool._extend_internal(duplicates, preserve_ids=True)
+        order = self.comparator.rank_population(pool)
+        _refuse_incomplete_order(order, len(pool))
+        archived = order < len(inside)
+        outside = np.setdiff1d(np.arange(len(archive)), inside)
+        archive.reorder(np.concatenate([inside[order[archived]], outside]))
+        filling = ~archived & (np.cumsum(~archived) <= count - len(inside))
         population.clear()
-        population._extend_internal(archive[:count], preserve_ids=True)
+        population._extend_internal(
+            pool.extract(order[archived | filling][:count]), preserve_ids=True
+        )
 
     def should_stop(self, observation: OptimizationState) -> bool:
         """Return whether the termination condition holds on the observation.
@@ -954,6 +1058,89 @@ OPTIMIZATION_ROLE = Role(
 
 
 register_role(Optimizer, OPTIMIZATION_ROLE)
+
+
+def _initial_replicates(root: Any) -> int:
+    """Return how often each initial candidate of ``root`` is evaluated."""
+    planner = getattr(getattr(root, "strategy", None), "evaluation_planner", None)
+    return int(planner.replicates) if isinstance(planner, RepeatedEvaluation) else 1
+
+
+@contextmanager
+def _missing_constraint_values(*collections: Any) -> Generator[None]:
+    """Default ``g`` to NaN, so candidates built meanwhile show what they lack."""
+    attributes = [collection._schema["g"] for collection in collections]
+    try:
+        for collection, attribute in zip(collections, attributes, strict=True):
+            collection._schema["g"] = replace(attribute, default=np.nan)
+        yield
+    finally:
+        for collection, attribute in zip(collections, attributes, strict=True):
+            collection._schema["g"] = attribute
+
+
+def _check_stored_rows(problem: Any, candidates: Population, rows: Any) -> None:
+    """Refuse rows with ``f`` that lack ``g`` or do not fit the variable types.
+
+    Raises
+    ------
+    ValidationError
+        If a row carries no constraint value for a constrained problem, holds a
+        design value that is not finite, or holds a value its variable cannot take.
+    """
+    if not len(rows):
+        return
+    if problem.n_constraints and "g" in candidates.schema:
+        g = candidates.get_array("g")
+        missing = np.any(np.isnan(g).reshape(len(g), -1), axis=1)
+        absent = int(np.count_nonzero(missing[rows]))
+    else:
+        absent = len(rows) if problem.n_constraints else 0
+    if absent:
+        raise ValidationError(
+            f"{absent} stored rows carry 'f' but no 'g' (missing or NaN), and the "
+            f"problem has {problem.n_constraints} constraints. Compute the values "
+            "with g = np.array([problem.evaluate_constraints(row) for row in x]) "
+            "and pass them: candidates.extend({'x': x, 'f': f, 'g': g})"
+        )
+    genomes = candidates.genomes
+    if not isinstance(genomes, DenseVectorBatch):
+        return
+    x = np.asarray(genomes.array[rows], dtype=float)
+    if not np.isfinite(x).all():
+        raise ValidationError("stored rows with 'f' need finite values in 'x'")
+    for index, variable in enumerate(problem.variables or ()):
+        values = x[:, index]
+        inside = (values >= variable.lb) & (values <= variable.ub)
+        misfit = inside & (np.asarray(variable.repair(values)) != values)
+        if isinstance(variable, CategoricalVariable):
+            misfit |= ~inside
+        elif isinstance(variable, IntegerVariable):
+            misfit |= values != np.round(values)
+        if misfit.any():
+            raise ValidationError(
+                f"a stored row with 'f' holds {values[misfit][0]!r} for variable "
+                f"{index}, which {type(variable).__name__} cannot take; correct the "
+                "row, or drop its 'f' to have it repaired and evaluated"
+            )
+
+
+def _dropped_duplicates(
+    candidates: Population, archive: Any, population: Population
+) -> Population:
+    """Return the evaluated candidates in bounds that the archive did not keep."""
+    archived = np.asarray(archive.get_array("id"), dtype=np.int64)
+    missing = ~np.isin(candidates.get_array("id"), archived)
+    missing &= ~np.isnan(candidates.get_array("f")).any(axis=1)
+    missing &= archive._genomes_in_bounds(candidates.genomes)
+    rows = candidates.extract(np.flatnonzero(missing))
+    duplicates = population.empty_like(capacity=len(rows))
+    duplicates._extend_internal(rows, preserve_ids=True)
+    values: dict[str, Any] = {}
+    _set_objectives_true(duplicates, values, len(duplicates))
+    if values and len(duplicates):
+        duplicates.update_rows(np.arange(len(duplicates), dtype=np.intp), values)
+    return duplicates
 
 
 def _refuse_unrankable(archive: Any) -> None:

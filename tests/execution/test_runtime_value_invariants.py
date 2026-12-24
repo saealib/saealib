@@ -488,6 +488,7 @@ def test_population_accepts_surrogate_and_imputed_but_archive_requires_true() ->
         "x": [[0.0, 0.0]],
         "g": np.zeros((1, 0)),
         "cv": [0.0],
+        "in_bounds": [True],
     }
     archive = _FakeRows(id=[1], f=[[0.0]], objective_source=[true_code], **columns)
     population = _FakeRows(
@@ -502,7 +503,7 @@ def test_population_accepts_surrogate_and_imputed_but_archive_requires_true() ->
             int(OBJECTIVE_SOURCE_CODES[IMPUTED]),
         ],
     )
-    observation = SimpleNamespace(archive=archive, population=population)
+    observation = SimpleNamespace(archive=archive, population=population, step=1)
     verification = check_publication(observation, recorder, verification=Verification())
     assert verification.restricted == []
     bad_archive = _FakeRows(

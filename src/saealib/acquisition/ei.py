@@ -8,6 +8,7 @@ import numpy as np
 
 from saealib.acquisition._kernels import expected_improvement_kernel
 from saealib.acquisition.base import PointwiseAcquisition, direction_to_minimize_sign
+from saealib.population.population import _in_bounds_objectives
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
@@ -69,13 +70,13 @@ class ExpectedImprovement(PointwiseAcquisition):
     def compute_reference(
         self, archive: Archive, rng: np.random.Generator | None = None
     ) -> np.ndarray:
-        """Return fixed reference if set, otherwise component-wise best from archive."""
+        """Return the fixed reference or the best archive values inside the bounds."""
         if self.reference is not None:
             return np.asarray(self.reference, dtype=float) * direction_to_minimize_sign(
                 self.direction
             )
         s = direction_to_minimize_sign(self.direction)
-        return (archive.f * s).min(axis=0)
+        return (_in_bounds_objectives(archive) * s).min(axis=0)
 
     def score(
         self,

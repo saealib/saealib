@@ -256,8 +256,13 @@ def _best_feasible_row(
     constraints: Sequence[InequalityConstraint],
     direction: np.ndarray,
 ) -> int | None:
-    """Return the feasible row with the best directional objective score, or None."""
-    feasible = np.flatnonzero(_feasible_rows(collection, constraints))
+    """Return the best feasible row inside the bounds, or None."""
+    from saealib.population.population import IN_BOUNDS_COLUMN
+
+    mask = _feasible_rows(collection, constraints)
+    if IN_BOUNDS_COLUMN in getattr(collection, "schema", {}):
+        mask = mask & collection.get_array(IN_BOUNDS_COLUMN)
+    feasible = np.flatnonzero(mask)
     if not len(feasible):
         return None
     f = np.asarray(collection.get_array("f"), dtype=float)

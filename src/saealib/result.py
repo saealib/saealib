@@ -71,8 +71,8 @@ class Result:
     feasible : bool
         Whether the solutions in ``x``/``f`` satisfy every constraint within
         its own tolerance. ``True`` for a problem without constraints. When
-        ``False``, no evaluated solution is feasible and ``x``/``f`` hold the
-        solutions with the minimum ``cv``.
+        ``False``, no evaluated solution inside the bounds is feasible and
+        ``x``/``f`` hold the solutions with the minimum ``cv``.
     fe : int
         Rows charged to the optimization's problem at the publication the
         result was built from, including the rows of step 0; equal to
@@ -153,6 +153,7 @@ class Result:
         is_default = criterion is None
         criterion = self._resolve_criterion(criterion)
         f, _ = self._archive_values()
+        inside = self._in_bounds_indices()
         if is_default:
             pool = self._selection_pool()
             if self.problem.n_obj == 1:
@@ -161,7 +162,7 @@ class Result:
             else:
                 index = int(self._first_front(criterion, f, pool)[0])
         else:
-            archive = self._ranking_archive()
+            archive = self.ctx.archive.extract(inside)
             rule = getattr(criterion, "constraint_rule", None)
             if rule is not None:
                 from saealib.comparators.rules import _rule_binding
@@ -183,7 +184,7 @@ class Result:
                     order = criterion.sort_population(archive)
             else:
                 order = criterion.sort_population(archive)
-            index = int(order[0])
+            index = int(inside[int(order[0])])
         return self._archive_row(index)
 
     def front(
@@ -225,17 +226,22 @@ class Result:
             pool = self._selection_pool()
             indices = self._first_front(criterion, f, pool)
         else:
-            ranking = criterion._ranking(self._ranking_archive(), problem=self.problem)
+            inside = self._in_bounds_indices()
+            ranking = criterion._ranking(
+                self.ctx.archive.extract(inside), problem=self.problem
+            )
             tier_array = np.asarray(ranking.tier)
             minimum = np.min(tier_array)
             pool = np.flatnonzero(tier_array == minimum)
-            indices = self._first_front(
-                criterion,
-                f,
-                pool,
-                values=np.asarray(ranking.values, dtype=float),
-                ranking=ranking,
-            )
+            indices = inside[
+                self._first_front(
+                    criterion,
+                    f,
+                    pool,
+                    values=np.asarray(ranking.values, dtype=float),
+                    ranking=ranking,
+                )
+            ]
         return self._archive_rows(indices)
 
     def _resolve_criterion(self, criterion: Comparator | None) -> Comparator:
@@ -259,25 +265,38 @@ class Result:
         cv = np.asarray(archive.get_array("cv"), dtype=float)
         return f, cv
 
-    def _ranking_archive(self) -> Any:
-        """Return a writable copy of the archive for comparator ranking caches."""
-        archive = self.ctx.archive
-        return archive.extract(np.arange(len(archive), dtype=np.intp))
+    def _in_bounds_indices(self) -> np.ndarray:
+        """Return the archive rows a solution may be selected from."""
+        from saealib.population.population import _in_bounds_rows
+
+        indices = np.flatnonzero(_in_bounds_rows(self.ctx.archive))
+        if not len(indices):
+            raise ValidationError(
+                "Cannot select solutions from a result whose archive holds no row "
+                "inside the bounds."
+            )
+        return indices
 
     def _feasible_archive_rows(self) -> np.ndarray:
+        from saealib.population.population import _in_bounds_rows
         from saealib.problem.constraint import _feasible_rows
 
-        return _feasible_rows(self.ctx.archive, self.problem.constraints)
+        archive = self.ctx.archive
+        return _feasible_rows(archive, self.problem.constraints) & _in_bounds_rows(
+            archive
+        )
 
     def _selection_pool(self) -> np.ndarray:
         _, cv = self._archive_values()
         indices = np.flatnonzero(self._feasible_archive_rows())
         if len(indices):
             return indices
+        inside = self._in_bounds_indices()
+        cv = cv[inside]
         if self.problem.n_obj == 1:
-            return np.asarray([int(np.argmin(cv))])
+            return inside[[int(np.argmin(cv))]]
         minimum = np.flatnonzero(cv == np.min(cv))
-        return minimum if len(minimum) else np.arange(len(cv))
+        return inside[minimum] if len(minimum) else inside
 
     def _first_front(
         self,

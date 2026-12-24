@@ -80,6 +80,26 @@ class _Checker:
             return np.ones(len(np.atleast_2d(g)), bool)
         return np.all(self.violations(g) == 0, axis=1)
 
+    def inside(self, xs):
+        lb, ub = (getattr(self.problem, name, None) for name in ("lb", "ub"))
+        if lb is None or ub is None:
+            return np.ones(len(xs), bool)
+        return np.array([all(lb <= x) and all(x <= ub) for x in xs], bool)
+
+    def check_bounds_column(self, label, collection):
+        ids, xs, *_ = self.arrays(collection)
+        stored = np.asarray(collection.get_array("in_bounds")).tolist()
+        for row, true in enumerate(self.inside(xs).tolist()):
+            if stored[row] is not true:
+                self.fail(label, ids[row], "in_bounds", stored[row], true)
+
+    def check_initial_population(self, observation):
+        if observation.step or not len(observation.population):
+            return
+        ids, xs, *_ = self.arrays(observation.population)
+        for row in np.flatnonzero(~self.inside(xs)):
+            self.fail("initial population", ids[row], "x", xs[row], "inside the bounds")
+
     def arrays(self, collection):
         size, get = len(collection), collection.get_array
         ids, xs = np.asarray(get("id")), np.asarray(get("x"), float)
@@ -148,8 +168,8 @@ class _Checker:
         archive, none = observation.archive, (float("nan"), None, (float("inf"),) * 2)
         if not len(archive):
             return none
-        ids, _, fs, gs, cvs, src = self.arrays(archive)
-        rows = np.flatnonzero(src == TRUE_CODE)
+        ids, xs, fs, gs, cvs, src = self.arrays(archive)
+        rows = np.flatnonzero((src == TRUE_CODE) & self.inside(xs))
         if not len(rows):
             return none
         feasible = self.feasible(gs[rows])
@@ -206,7 +226,9 @@ def check_publication(
     checker = _Checker(recorder, policy, aggregate, verification)
     checker.check_received(observation)
     checker.check_collection("archive", observation.archive, require_true=True)
+    checker.check_bounds_column("archive", observation.archive)
     checker.check_collection("population", observation.population)
+    checker.check_initial_population(observation)
     return checker.v
 
 

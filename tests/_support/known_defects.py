@@ -8,8 +8,6 @@ from typing import Any
 
 from saealib.exceptions import ValidationError
 
-DISCRETE_PROFILES = frozenset({"single_min_integer", "single_max_categorical"})
-
 
 @dataclass(frozen=True)
 class Defect:
@@ -47,36 +45,11 @@ def _direction(config: Mapping[str, Any]) -> float:
 
 DEFECTS: tuple[Defect, ...] = (
     Defect(
-        "initial_points_not_repaired",
-        (
-            "initial candidates of integer and categorical variables reach the "
-            "objective without rounding"
-        ),
-        AssertionError,
-        ("objective call row id=", "column x: stored"),
-        condition=lambda c: not c.get("guard_initial_design", True)
-        and c.get("problem") in DISCRETE_PROFILES,
-    ),
-    Defect(
         "low_fidelity_rows_marked_true",
         "low-fidelity rows are stored in the archive with objective_source true",
         AssertionError,
         ("fidelity 0 value was stored as true",),
         condition=lambda c: bool(c.get("fidelity_evaluator")),
-    ),
-    Defect(
-        "stored_rows_without_g_feasible",
-        "stored rows that carry no constraint values are recorded feasible with cv 0",
-        AssertionError,
-        ("archive row id=", "column cv: stored"),
-        condition=lambda c: c.get("stored_rows") == "without_g",
-    ),
-    Defect(
-        "stored_rows_outside_bounds",
-        "stored rows outside the bounds are evaluated without clipping",
-        AssertionError,
-        ("objective call row id=", "column x: stored"),
-        condition=lambda c: c.get("stored_rows") == "outside_bounds",
     ),
     Defect(
         "classification_label_minimisation_sign",

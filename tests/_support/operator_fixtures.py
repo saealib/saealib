@@ -41,15 +41,17 @@ class PairSwapCrossover(OrderCrossover):
 
 
 class ClampRepair(Repair):
-    """Clamp every design vector to 0.5 and count the repairs."""
+    """Count the repairs and clamp to 0.5 after the first ``unchanged`` of them."""
 
-    def __init__(self) -> None:
+    def __init__(self, unchanged: int = 0) -> None:
+        self.unchanged = unchanged
         self.repairs = 0
 
     def repair(self, x, *, constraints, lb, ub):
         del constraints, lb, ub
         self.repairs += 1
-        return np.minimum(np.asarray(x, dtype=float), 0.5)
+        limit = 0.5 if self.repairs > self.unchanged else np.inf
+        return np.minimum(np.asarray(x, dtype=float), limit)
 
 
 class UnbatchedMutation(Mutation):

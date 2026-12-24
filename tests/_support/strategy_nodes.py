@@ -70,8 +70,8 @@ class ScriptedStrategy(OptimizationStrategy):
         if self.spy is not None:
             self.spy.fill(offspring)
         if (self.vary and attempt > 1) or (self.alternate and attempt % 2 == 0):
-            shifted = np.asarray(offspring.get_array("x")[: len(offspring)]) + 0.5
-            offspring.update_array("x", shifted)
+            shrunk = np.asarray(offspring.get_array("x")[: len(offspring)]) * 0.5
+            offspring.update_array("x", shrunk)
         return offspring
 
     def _plan(self, offspring: Population) -> EvaluationPlan:
@@ -272,7 +272,8 @@ class ScaledStrategy(OptimizationStrategy):
             offspring.append({})
         self.generator.fill(offspring)
         drawn = np.asarray(offspring.get_array("x")[: self.size], dtype=float)
-        scaled = drawn * float(np.asarray(getattr(self.first, "scale", 1.0)))
+        # The divisor keeps every scale the tests set inside the bounds.
+        scaled = drawn * float(np.asarray(getattr(self.first, "scale", 1.0))) / 1000.0
         offspring.update_array("x", scaled)
         self.samples.append(scaled.copy())
         ids = np.asarray(offspring.get_array("id")[: self.size], dtype=np.int64)

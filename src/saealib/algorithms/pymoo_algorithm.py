@@ -23,6 +23,7 @@ from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.population import (
     OBJECTIVE_SOURCE_COLUMN,
     UNKNOWN_SOURCE_CODE,
+    _in_bounds_rows,
 )
 from saealib.problem.problem import Problem
 from saealib.problem.view import ProblemView
@@ -151,7 +152,7 @@ class PymooAlgorithm(Algorithm):
         comparator: Comparator,
     ) -> Population:
         """Return the wrapped engine's next infill candidates."""
-        del archive, n_offspring
+        del n_offspring
         problem = self.problem
         source = (
             self._working_engine
@@ -161,13 +162,14 @@ class PymooAlgorithm(Algorithm):
         if not self._initialized:
             size = _population_size(problem, source)
             if size is not None and size != len(population):
-                raise _population_size_mismatch_error(self, size, len(population))
+                raise _population_size_mismatch_error(self, size, population, archive)
         self._working_engine = copy.deepcopy(source)
         engine = self._working_engine
         if not self._initialized:
             _initialize_engine(
                 engine,
                 population,
+                archive,
                 problem,
                 _driver_bounds(problem).bounds,
                 self.rng,
@@ -379,6 +381,7 @@ def _tell_targets(
 def _initialize_engine(
     pymoo_algorithm: _PymooAlgorithmLike,
     population: Population,
+    archive: Archive,
     problem: Problem,
     bounds: tuple[np.ndarray, np.ndarray],
     rng: np.random.Generator,
@@ -401,7 +404,7 @@ def _initialize_engine(
             f"pymoo algorithm's initial population size ({got}, from its own "
             f"pop_size) must equal saealib's initial population size "
             f"({len(population)}, from the initializer's n_init_population). "
-            "Set both to the same value."
+            + _size_remedy(got, len(population), archive)
         )
     init.set("X", population.get_array("x"))
     if "id" in population.schema:
@@ -677,14 +680,28 @@ def _simulated_population_size(
     return 0 if population is None else len(population)
 
 
+def _size_remedy(size: int, population_size: int, archive: Archive) -> str:
+    """Return how to make the first population and the engine agree in size."""
+    outside = int(np.count_nonzero(~_in_bounds_rows(archive)))
+    if not outside or size <= population_size:
+        return "Set both to the same value."
+    return (
+        f"{outside} rows outside the bounds were left out of the population. "
+        f"Provide at least {size} initial rows inside the bounds, or set both "
+        f"pop_size and n_init_population to {population_size}."
+    )
+
+
 def _population_size_mismatch_error(
-    component: Any, size: int, population_size: int
+    component: Any, size: int, population: Population, archive: Archive
 ) -> ConfigurationError:
+    population_size = len(population)
+    remedy = _size_remedy(size, population_size, archive)
     message = (
         f"pymoo algorithm's initial population size ({size}, from its first "
         f"population) must equal saealib's initial population size "
         f"({population_size}, from the initializer's n_init_population). "
-        "Set both to the same value."
+        f"{remedy}"
     )
     binding = _binding_of(component)
     assert binding is not None
@@ -695,7 +712,7 @@ def _population_size_mismatch_error(
         code="pymoo_pop_size_mismatch",
         message=message,
         path=position,
-        resolutions=("Set both to the same value.",),
+        resolutions=(remedy,),
     )
     return ConfigurationError(
         message, code="pymoo_pop_size_mismatch", diagnostics=(diagnostic,)

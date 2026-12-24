@@ -271,8 +271,8 @@ def islands_sphere_problem(
     n_obj: int = 1,
     func: Any | None = None,
     constraints: list[Any] | None = None,
-    lb: float = -5.0,
-    ub: float = 5.0,
+    lb: float = -1000.0,
+    ub: float = 1000.0,
 ) -> Problem:
     if func is None:
 

@@ -9,7 +9,6 @@ import numpy as np
 import pytest
 from _support.component_catalog import (
     CaseConfig,
-    GuardedInitializer,
     build_algorithm,
     build_comparator,
     build_initializer,
@@ -133,11 +132,6 @@ def _root(
     wrapped, recorder = recorded_problem(raw)
     if initializer is None:
         initializer = build_initializer(case.initializer)
-        if case.guard_initial_design and case.problem in {
-            "single_min_integer",
-            "single_max_categorical",
-        }:
-            initializer = GuardedInitializer(initializer)
     options: dict[str, Any] = {
         "seed": case.seed,
         "history_channels": ("summary", "front"),
@@ -145,26 +139,6 @@ def _root(
     }
     with checked_runtime(_optimizer(case, wrapped, initializer), **options) as runtime:
         runtime.run()
-
-
-@pytest.mark.parametrize(
-    ("initializer", "problem"),
-    (
-        ("random", "single_min_integer"),
-        ("lhs", "single_max_categorical"),
-        ("sobol", "single_min_integer"),
-        ("genome", "single_max_categorical"),
-    ),
-)
-def test_initial_points_are_repaired_before_evaluation(
-    checked_runtime: Any, initializer: str, problem: str
-) -> None:
-    case = _base(
-        problem=problem,
-        initializer=initializer,
-        guard_initial_design=False,
-    )
-    _expect(case.as_dict(), lambda: _root(checked_runtime, case))
 
 
 def test_low_fidelity_rows_are_not_marked_true(checked_runtime: Any) -> None:
@@ -187,38 +161,6 @@ def test_low_fidelity_rows_are_not_marked_true(checked_runtime: Any) -> None:
 
     _expect(case.as_dict(), action)
     assert all(problem.func(np.array(x)) == f[0] for x, f in rows)
-
-
-def test_stored_rows_without_g_are_not_recorded_feasible(checked_runtime: Any) -> None:
-    case = _base(problem="single_min_constrained", stored_rows="without_g")
-    raw, _ = make_problem("single_min_constrained", "row")
-    x = np.array([[-1.0, 0.0], [0.5, 0.2], [-2.0, -1.0], [0.1, 0.1]])
-    _expect(
-        case.as_dict(),
-        lambda: _root(
-            checked_runtime,
-            case,
-            raw=raw,
-            initializer=_StoredRows(x, np.array([float(raw.func(row)) for row in x])),
-        ),
-    )
-
-
-def test_stored_rows_outside_bounds_are_repaired(checked_runtime: Any) -> None:
-    case = _base(stored_rows="outside_bounds")
-    problem = Problem(
-        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[1.0, 1.0],
-        ub=[2.0, 2.0],
-    )
-    x = np.array([[0.5, 1.5], [-1.0, 0.0], [1.5, 1.5], [2.5, 2.0]])
-    _expect(
-        case.as_dict(),
-        lambda: _root(checked_runtime, case, raw=problem, initializer=_StoredRows(x)),
-    )
 
 
 @pytest.mark.parametrize("exclusion", PAIR_EXCLUSIONS, ids=lambda item: item.name)

@@ -60,14 +60,12 @@ from saealib.execution.driving import StepStatus
 
 
 class DistinctPlans(ScriptedStrategy):
-    """Shift the proposal of each attempt so every attempt is a new plan."""
+    """Shrink the proposal of each attempt so every attempt is a new plan."""
 
     def _candidates(self, population: Any, attempt: int) -> Any:
         offspring = super()._candidates(population, attempt)
-        shifted = np.asarray(offspring.get_array("x")[: len(offspring)]) + float(
-            attempt
-        )
-        offspring.update_array("x", shifted)
+        x = np.asarray(offspring.get_array("x")[: len(offspring)])
+        offspring.update_array("x", x / float(attempt + 1))
         return offspring
 
 
@@ -76,10 +74,9 @@ class RepeatingPlan(ScriptedStrategy):
 
     def _candidates(self, population: Any, attempt: int) -> Any:
         offspring = super()._candidates(population, attempt)
-        shift = 0.0 if attempt != 2 else 1.0
-        if shift:
-            shifted = np.asarray(offspring.get_array("x")[: len(offspring)]) + shift
-            offspring.update_array("x", shifted)
+        if attempt == 2:
+            x = np.asarray(offspring.get_array("x")[: len(offspring)])
+            offspring.update_array("x", x * 0.5)
         return offspring
 
 
@@ -88,10 +85,8 @@ class PlanAThenB(ScriptedStrategy):
 
     def _candidates(self, population: Any, attempt: int) -> Any:
         offspring = super()._candidates(population, attempt)
-        shifted = np.asarray(offspring.get_array("x")[: len(offspring)]) + float(
-            attempt
-        )
-        offspring.update_array("x", shifted)
+        x = np.asarray(offspring.get_array("x")[: len(offspring)])
+        offspring.update_array("x", x / float(attempt + 1))
         return offspring
 
 
@@ -1238,6 +1233,48 @@ def test_a_refill_delivery_failure_makes_no_irreversible_call(
         runtime.close()
 
 
+@pytest.mark.parametrize("last", ["complete", "fail"])
+def test_a_released_split_replicate_plan_keeps_its_finished_parts(
+    last: str,
+) -> None:
+    evaluator = FailsFailureAck()
+    node = DistinctPlans(n=4, plan_factory=replicated_request_plan)
+    runtime = scripted_runtime(
+        node, evaluator, max_pending=2, retry_limit=1, failed_trial_results="budget"
+    )
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert len(evaluator.submitted) == 4
+        before = len(runtime.optimization.published.archive)
+        if last != "complete":
+            evaluator.script[8] = [(last, 0)]
+        else:
+            node.fail_apply_on[len(node.applied) + 1] = RuntimeError(
+                "acknowledgement failed"
+            )
+        with pytest.raises(RuntimeError, match="acknowledgement failed"):
+            runtime.step()
+        parts = [item.candidate_ids.tolist() for item in evaluator.submitted[4:]]
+        assert [len(part) for part in parts] == [2] * 4
+        if last == "fail":
+            runtime._undo_attempt()
+            for ticket in runtime.optimization.plans[0].tickets:
+                runtime.ledger.suspend_ticket(ticket)
+        node.fail_apply_on.clear()
+        _closing_node(_node(runtime))
+        assert runtime.step() is StepStatus.FINISHED
+        finished = [0, 2] if last == "complete" else [0]
+        kept = [value for index in finished for value in parts[index]]
+        mapping = runtime.optimization.orphan_ids(1)
+        assert [key[1] for key in mapping] == kept
+        assert [key[0] for key in mapping] == [
+            5 + index for index in finished for _ in range(2)
+        ]
+        assert len(runtime.optimization.published.archive) == before + len(kept)
+    finally:
+        runtime.close()
+
+
 @pytest.mark.parametrize("stored_failure", [True, False])
 def test_a_suspended_replicate_orphan_keeps_no_kept_row(
     stored_failure: bool,
@@ -1397,12 +1434,12 @@ class AckFailsOnce(ScriptedEvaluator):
 
 
 class NamesPlans(ScriptedStrategy):
-    """Shift every proposal so each attempt is its own plan."""
+    """Shrink every proposal so each attempt is its own plan."""
 
     def _candidates(self, population: Any, attempt: int) -> Any:
         candidates = super()._candidates(population, attempt)
-        shifted = np.asarray(candidates.get_array("x")[: len(candidates)]) + attempt
-        candidates.update_array("x", shifted)
+        x = np.asarray(candidates.get_array("x")[: len(candidates)])
+        candidates.update_array("x", x / float(attempt + 1))
         return candidates
 
 

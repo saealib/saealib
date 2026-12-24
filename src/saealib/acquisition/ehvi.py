@@ -12,6 +12,7 @@ from saealib.indicators import (
     _non_dominated,
     hypervolume,
 )
+from saealib.population.population import _in_bounds_objectives
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
@@ -98,7 +99,7 @@ class EHVIAcquisition(PointwiseAcquisition):
             matrix, hypervolume reference point, and current hypervolume.
         """
         s = direction_to_minimize_sign(self.direction)
-        f = archive.f * s
+        f = _in_bounds_objectives(archive) * s
         pareto_f = _non_dominated(f)
 
         if self.reference_point is not None:

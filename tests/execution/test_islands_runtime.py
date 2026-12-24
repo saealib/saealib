@@ -1100,7 +1100,7 @@ def test_migration_keeps_genomes_with_their_values_for_each_space(kind: str) -> 
 
         def make_island() -> Optimizer:
             strategy = FixedStrategy(n=1)
-            strategy.generator = FixedDrawer([0.5, 4.0, 1.0])
+            strategy.generator = FixedDrawer([0.5, 4.0, 1.0], spacing=[0.1, 1.0, 0.0])
             return Optimizer(
                 strategy=strategy,
                 initializer=FixedInitializer([[0.2, 3.0, 1.0], [0.7, 5.0, 2.0]]),

@@ -19,7 +19,6 @@ from typing import Any
 import numpy as np
 import pytest
 from _support.driven_runtimes import polling_runtime
-from _support.narrowing import plan_ticket
 from _support.polling_evaluators import PollEvaluator
 from _support.strategy_nodes import RefillingStrategy
 from _support.warnings import allows_skipped_evaluation
@@ -28,7 +27,6 @@ from saealib.evaluators import (
     EvaluationErrorInfo,
     EvaluationHandle,
     EvaluationRequest,
-    EvaluationResult,
     EvaluationStatus,
     EvaluationUpdate,
     SerialEvaluator,
@@ -38,7 +36,6 @@ from saealib.execution._ledger import (
     PlannedEvaluation,
 )
 from saealib.execution.driving import StepStatus
-from saealib.planning import _aggregate_repeated_updates
 from saealib.problem import Problem
 
 _SHAPES = ("single", "multi", "split", "native_replicate", "metadata_replicate")
@@ -428,10 +425,11 @@ def _expected_requests(
     requests: list[tuple[int, ...]], shape: str, max_pending: int | None
 ) -> list[tuple[int, ...]]:
     """Return the requests a plan issues after the contract's split rule."""
+    replicated = shape in ("native_replicate", "metadata_replicate")
     if (
         max_pending is None
-        or len(requests) != 1
-        or shape not in ("single", "split")
+        or not requests
+        or not (replicated or (len(requests) == 1 and shape in ("single", "split")))
         or len(requests[0]) <= 1
     ):
         return [ids for ids in requests if ids]
@@ -444,7 +442,7 @@ def _expected_requests(
     start = 0
     for index in range(chunks):
         width = size + (1 if index < extra else 0)
-        out.append(ids[start : start + width])
+        out += [ids[start : start + width]] * len(requests)
         start += width
     return out
 
@@ -597,46 +595,23 @@ def _reference_values(
     ):
         group = [a for a in arrivals if a.request_id in request_ids]
         if len(request_ids) > 1:
-            ticket = plan_ticket(
-                [(request_id, candidate_ids) for request_id in request_ids]
-            )
-            updates = {
-                request_id: [_as_update(a) for a in group if a.request_id == request_id]
-                for request_id in request_ids
-            }
-            folded = _aggregate_repeated_updates(ticket, updates, _as_update(group[-1]))
-            if folded.result is None:
-                continue
-            for row, candidate in enumerate(folded.candidate_ids):
-                ids.append(int(candidate))
-                values.append(
-                    (int(candidate), tuple(float(v) for v in folded.result.f[row]))
-                )
+            for candidate in candidate_ids:
+                rows = [
+                    arrival.f[arrival.valid_ids.index(candidate)]
+                    for request_id in request_ids
+                    for arrival in group
+                    if arrival.request_id == request_id
+                    and candidate in arrival.valid_ids
+                ]
+                if rows:
+                    ids.append(int(candidate))
+                    values.append((int(candidate), tuple(np.mean(rows, axis=0))))
             continue
         for arrival in [a for a in new if a.request_id in request_ids]:
             for row, candidate in enumerate(arrival.valid_ids):
                 ids.append(int(candidate))
                 values.append((int(candidate), tuple(arrival.f[row])))
     return ids, values
-
-
-def _as_update(arrival: Produced) -> EvaluationUpdate:
-    ids = np.asarray(arrival.valid_ids, dtype=np.int64)
-    result = None
-    if arrival.valid_ids:
-        result = EvaluationResult(
-            np.asarray(arrival.f, dtype=np.float64),
-            np.asarray(arrival.g, dtype=np.float64),
-            candidate_ids=ids,
-        )
-    return EvaluationUpdate(
-        request_id=np.int64(arrival.request_id),
-        status=EvaluationStatus(arrival.status),
-        candidate_ids=ids,
-        result=result,
-        error=None,
-        sequence=int(arrival.order),
-    )
 
 
 # ------------------------------------------------------------- the checks

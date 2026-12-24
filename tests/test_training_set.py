@@ -890,6 +890,17 @@ class TestReferencePointComparisonSet:
         )
         assert data.train_y.tolist() == [1.0, 1.0, 0.0]
 
+    def test_the_reference_is_a_row_inside_the_bounds(self) -> None:
+        inside = PopulationAttribute("in_bounds", np.bool_, (), default=True)
+        arc = Archive([*_ATTRS, inside], 4)
+        for value in (1.0, 2.0, 3.0, 4.0):
+            arc.add(x=np.full(DIM, value), f=np.array([value]), g=np.zeros(0), cv=0.0)
+        arc.update_array("in_bounds", np.array([False, False, True, True]))
+        ts = ReferencePointComparisonSet(ref_source="archive_best")
+        data = _build(ts, arc, None, problem=_make_problem())
+        assert data.train_x[:, 0].tolist() == [1.0, 2.0, 3.0, 4.0]
+        assert data.train_y.tolist() == [1.0, 1.0, 1.0, 0.0]
+
     def test_labels_are_binary(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0])
         problem = _make_problem()

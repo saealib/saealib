@@ -3,14 +3,22 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 import numpy as np
 
 from saealib.callback.events import GenerationStartEvent, _EventContext
 from saealib.comparators import non_dominated_sort
 from saealib.indicators import hypervolume
+from saealib.population.population import _in_bounds_rows
 
 logger = logging.getLogger(__name__)
+
+
+def _in_bounds_archive(archive: Any) -> Any:
+    """Return the archive without its rows outside the bounds."""
+    inside = _in_bounds_rows(archive)
+    return archive if inside.all() else archive.extract(np.flatnonzero(inside))
 
 
 def logging_generation(event: GenerationStartEvent) -> None:
@@ -38,11 +46,10 @@ def logging_generation(event: GenerationStartEvent) -> None:
 
     if ctx.n_obj == 1:
         cmp = ctx.comparator
-        sorted_idxs = cmp.sort_population(ctx.archive)
+        archive = _in_bounds_archive(ctx.archive)
+        sorted_idxs = cmp.sort_population(archive)
         best_f = (
-            ctx.archive.get_array("f")[sorted_idxs[0]]
-            if len(sorted_idxs) > 0
-            else "n/a"
+            archive.get_array("f")[sorted_idxs[0]] if len(sorted_idxs) > 0 else "n/a"
         )
         logger.info(
             "Generation %d started. fe: %d. Best f: %s",
@@ -51,7 +58,7 @@ def logging_generation(event: GenerationStartEvent) -> None:
             best_f,
         )
     else:
-        f = ctx.archive.get_array("f")
+        f = _in_bounds_archive(ctx.archive).get_array("f")
         _, fronts = non_dominated_sort(f)
         front1_idxs = fronts[0] if fronts else []
         front1_size = len(front1_idxs)
@@ -105,7 +112,7 @@ def logging_generation_hv(reference_point: np.ndarray):
             return
 
         ctx: _EventContext = event.ctx
-        f = ctx.archive.get_array("f")
+        f = _in_bounds_archive(ctx.archive).get_array("f")
         _, fronts = non_dominated_sort(f)
         if not fronts or not fronts[0]:
             return

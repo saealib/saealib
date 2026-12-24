@@ -6,7 +6,7 @@ import ast
 from pathlib import Path
 
 TESTS_ROOT = Path(__file__).resolve().parents[1]
-MAX_PRIVATE_SAEALIB_IMPORTS = 402
+MAX_PRIVATE_SAEALIB_IMPORTS = 401
 
 
 def test_test_files_do_not_import_other_test_files() -> None:

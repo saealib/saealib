@@ -8,6 +8,7 @@ import numpy as np
 from scipy.stats import norm
 
 from saealib.acquisition.base import PointwiseAcquisition, direction_to_minimize_sign
+from saealib.population.population import _in_bounds_objectives
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
@@ -123,7 +124,7 @@ class ParEGOAcquisition(PointwiseAcquisition):
         """
         n_obj = archive.f.shape[1]
         s = direction_to_minimize_sign(self.direction)
-        f_conv = archive.f * s
+        f_conv = _in_bounds_objectives(archive) * s
         z_star = f_conv.min(axis=0)
         weights = (rng if rng is not None else self._rng).dirichlet(np.ones(n_obj))
         f_best = float(self._scalarize(f_conv, weights, z_star).min())

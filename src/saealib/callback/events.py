@@ -375,7 +375,7 @@ class InitialEvaluationStartEvent(Event):
     Attributes
     ----------
     candidates_x : np.ndarray or None
-        Design vectors to be evaluated, shape (n_init_archive, dim).
+        Design vectors after repair, shape (n_init_archive, dim).
     """
 
     candidates_x: np.ndarray | None = None

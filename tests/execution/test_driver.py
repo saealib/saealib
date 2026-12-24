@@ -5,6 +5,7 @@ from __future__ import annotations
 import collections.abc
 import math
 import random
+from dataclasses import replace
 from typing import Any, Literal
 
 import numpy as np
@@ -1199,19 +1200,27 @@ def test_a_replicate_plan_is_delivered_folded_once() -> None:
 
 
 @allows_skipped_evaluation
-def test_a_replicate_plan_with_a_failed_replicate_writes_no_folded_value() -> None:
+@pytest.mark.parametrize("failing", [(1,), (2,), (1, 2)])
+def test_a_replicate_plan_keeps_what_its_successful_replicates_evaluated(
+    failing: tuple[int, ...],
+) -> None:
     evaluator = ScriptedEvaluator()
-    evaluator.script = {1: [("complete", 0)], 2: [("fail", 0)]}
+    evaluator.script = {number: [("fail", 0)] for number in failing}
     node = ScriptedStrategy(n=3, plan_factory=replicated_request_plan)
     runtime = scripted_runtime(node, evaluator, seed=103, on_failure="skip")
     try:
         run_steps(runtime, 1)
         assert len(node.applied) == 1
-        assert node.applied[0]["evaluated"] == [False, False, False]
-        assert node.applied[0]["arrived"] == [False, False, False]
-        expected = _aggregate(evaluator, node.proposals[-1], node.applied[0]["ids"])
-        assert expected.size == 0
-        assert len(runtime.optimization.published.population) == 0
+        kept = len(failing) == 1
+        assert node.applied[0]["evaluated"] == [kept] * 3
+        assert node.applied[0]["arrived"] == [kept] * 3
+        archive = runtime.optimization.published.archive
+        expected = _mean_values(evaluator, {1, 2})
+        assert len(archive) == len(expected) == (3 if kept else 0)
+        for key, value in zip(
+            archive.get_array("id").tolist(), archive.get_array("f"), strict=True
+        ):
+            np.testing.assert_allclose(value, expected[key])
     finally:
         runtime.close()
 
@@ -2590,7 +2599,7 @@ def test_a_retry_replays_a_replicate_poll_in_delivery_order() -> None:
     try:
         with pytest.raises(RuntimeError, match="refused"):
             runtime.step()
-        assert node.applied[0]["evaluated"] == [False, False, False]
+        assert node.applied[0]["evaluated"] == [True, True, True]
         assert runtime.step() is StepStatus.ADVANCED
         assert node.applied[1] == node.applied[0]
         assert len(node.applied) == 2
@@ -2598,14 +2607,14 @@ def test_a_retry_replays_a_replicate_poll_in_delivery_order() -> None:
         runtime.close()
 
 
-def test_a_replicate_plan_is_never_split() -> None:
+def test_a_replicate_plan_is_split_over_its_rows() -> None:
     evaluator = ScriptedEvaluator()
     node = ScriptedStrategy(n=5, plan_factory=replicated_request_plan)
     runtime = scripted_runtime(node, evaluator, seed=199, max_pending=2)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert len(evaluator.submitted) == 2
-        assert [len(record.candidate_ids) for record in evaluator.submitted] == [5, 5]
+        ids = [record.candidate_ids.tolist() for record in evaluator.submitted]
+        assert ids == [[0, 1, 2], [0, 1, 2], [3, 4], [3, 4]]
         assert node.applied[-1]["evaluated"] == [True] * 5
     finally:
         runtime.close()
@@ -3155,7 +3164,7 @@ def test_a_replicate_request_with_zero_rows_delivers_one_empty_result() -> None:
         runtime.close()
 
 
-def test_a_retry_that_returns_replicates_is_never_split() -> None:
+def test_a_retry_that_returns_replicates_keeps_the_split() -> None:
     def plan(strategy: ScriptedStrategy, offspring: Population) -> EvaluationPlan:
         if len(strategy.attempts) == 1:
             return EvaluationPlan.of(offspring.get_array("id"))
@@ -3171,7 +3180,7 @@ def test_a_retry_that_returns_replicates_is_never_split() -> None:
         assert [len(request.candidate_ids) for request in evaluator.submitted] == [3, 2]
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         retry = [len(request.candidate_ids) for request in evaluator.submitted[2:]]
-        assert retry == [5, 5]
+        assert retry == [3, 3, 2, 2]
         assert node.applied[-1]["evaluated"] == [True] * 5
     finally:
         runtime.close()
@@ -3212,13 +3221,13 @@ def test_the_archive_update_keeps_its_field_selection_for_declared_columns() -> 
 
 
 class AlternatingNode(ScriptedStrategy):
-    """Propose shifted genomes on every even attempt."""
+    """Propose smaller genomes on every even attempt."""
 
     def _candidates(self, population: Population, attempt: int) -> Population:
         offspring = super()._candidates(population, attempt)
         if attempt % 2 == 0:
-            shifted = np.asarray(offspring.get_array("x")[: len(offspring)]) + 0.5
-            offspring.update_array("x", shifted)
+            shrunk = np.asarray(offspring.get_array("x")[: len(offspring)]) * 0.5
+            offspring.update_array("x", shrunk)
         return offspring
 
 
@@ -4288,6 +4297,69 @@ def test_a_replicate_fold_with_a_failed_status_keeps_no_rows() -> None:
         assert (
             driver_module._replicate_rows(entry, arrivals, final_status=status) is None
         )
+
+
+@pytest.mark.parametrize("last", ["skipped", "raised", "retried", "cancelled"])
+def test_only_a_skipped_failure_leaves_the_other_replicates_to_the_fold(
+    last: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.script = {2: [("fail", 0)]}
+    node = ScriptedStrategy(n=2, plan_factory=replicated_request_plan)
+    runtime = scripted_runtime(node, evaluator, seed=353, on_failure="skip")
+    captured: list[tuple[Any, list[Any]]] = []
+    original = driver_module._plan_rows
+
+    def capture(entry: Any, arrivals: Any, *args: Any, **options: Any) -> Any:
+        captured.append((entry, list(arrivals)))
+        return original(entry, arrivals, *args, **options)
+
+    monkeypatch.setattr(driver_module, "_plan_rows", capture)
+    try:
+        with pytest.warns(RuntimeWarning, match="skipped"):
+            run_steps(runtime, 1)
+        entry, arrivals = captured[0]
+        assert [item.final for item in arrivals] == [True, True]
+        if last == "raised":
+            runtime.ledger.on_failure = "raise"
+        elif last == "retried":
+            arrivals[-1] = replace(arrivals[-1], final=False)
+        elif last == "cancelled":
+            arrivals[-1] = replace(
+                arrivals[-1],
+                block_status=EvaluationStatus.CANCELLED,
+                status=(EvaluationStatus.CANCELLED,) * len(arrivals[-1].status),
+            )
+        rows = original(entry, arrivals, runtime.optimization)
+    finally:
+        runtime.close()
+    kept = [item.candidate_ids.tolist() for item in rows]
+    assert kept == ([[0, 1]] if last == "skipped" else [])
+
+
+def test_a_suspended_part_of_a_split_replicate_plan_keeps_no_rows() -> None:
+    node = ScriptedStrategy(n=4, plan_factory=replicated_request_plan)
+    runtime = scripted_runtime(node, seed=353, max_pending=2)
+    captured: list[tuple[Any, list[Any]]] = []
+    original = driver_module._plan_rows
+
+    def capture(entry: Any, arrivals: Any, *args: Any, **options: Any) -> Any:
+        captured.append((entry, list(arrivals)))
+        return original(entry, arrivals, *args, **options)
+
+    setattr(driver_module, "_plan_rows", capture)
+    try:
+        run_steps(runtime, 1)
+    finally:
+        setattr(driver_module, "_plan_rows", original)
+        runtime.close()
+    entry, arrivals = max(captured, key=lambda item: len(item[1]))
+    assert len(entry.records) == len(arrivals) == 4
+    assert [rows[0].tolist() for rows in original(entry, arrivals)] == [[0, 1], [2, 3]]
+    entry.ticket.state = _TicketState.SUSPENDED
+    entry.records[-1].state = type(entry.records[-1].state)("waiting")
+    kept = original(entry, arrivals[:3], final_status=EvaluationStatus.CANCELLED)
+    assert [rows[0].tolist() for rows in kept] == [[0, 1]]
 
 
 def test_a_component_can_declare_columns_without_a_role() -> None:

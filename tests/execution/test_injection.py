@@ -449,7 +449,7 @@ def test_an_initializer_row_without_constraint_columns_reaches_both_archives() -
 def test_a_constrained_archive_needs_the_constraint_values_of_an_intake_row() -> None:
     runtime = _initializer_row(constrained_sphere_problem())
     try:
-        with pytest.raises(ValidationError, match="'g' and 'cv'"):
+        with pytest.raises(ValidationError, match="carry 'f' but no 'g'"):
             runtime.step()
         assert runtime.ledger.charged == 0
         assert not len(runtime.optimization.observation.archive)
@@ -909,7 +909,8 @@ def test_a_genome_changed_while_the_values_convert_is_not_stored() -> None:
         runtime.request(
             _AppendEvaluatedRows(borrowed, ObjectiveArray(), target="population")
         )
-        assert runtime.step() is StepStatus.ADVANCED
+        with pytest.warns(RuntimeWarning, match="outside the bounds entered"):
+            assert runtime.step() is StepStatus.ADVANCED
         population = runtime.optimization.published.population
         assert column_values(population, "x")[-2:] != [[50.0, 50.0], [60.0, 60.0]]
         assert runtime.optimization.problem.space.validate(population.genomes).valid

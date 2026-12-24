@@ -41,7 +41,7 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 | `PostSurrogateFitEvent` | サロゲートのfit後 | `surrogate`、任意で`train_x`と`train_f` |
 | `PostEvaluationEvent` | 評価計画ごとに1回、選択された候補の真の評価後。コミットポイントで遷移が要求した評価では代わりに`PostEvaluationRequestEvent`が発火します | `offspring`、任意で`request_id`、`candidate_ids`、`status` |
 | `PostEvaluationRequestEvent` | 結果が計上される各評価リクエストごとに1回。初期評価や遷移のリクエストも含みます | `request_id`、`candidate_ids`、`size`、`status`、`origin_kind` |
-| `InitialEvaluationStartEvent` | 初期サンプリング後、初期評価前 | `candidates_x` |
+| `InitialEvaluationStartEvent` | 初期サンプリングと修復の後、初期評価前 | `candidates_x` |
 | `InitialEvaluationEndEvent` | 初期評価後、archiveのソート前 | `archive` |
 | `ConfigurationCommittedEvent` | バインディングバージョンを上げる公開の後 | `version`、`changes` |
 | `RoleCallEvent` | 結び付け済みコンポーネントのロールメソッド呼び出しの前後 | `position`、`role`、`method`、`phase`、`inputs`、`output`、`component` |

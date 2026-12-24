@@ -50,7 +50,7 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 | `len(pop)` | 個体数 |
 
 `set_cache`/`get_cache`によるキャッシュは、`append`/`delete`/`update_array`/`add_columns`/`drop_columns`など個体群を変更する操作を呼ぶたびに自動的に無効化されます。
-`drop_columns`は、設計変数・目的関数・制約・制約違反・候補ID・目的値の出所の各列を残し、アーカイブでは`key_attr`列と`append`ポリシーのアーカイブの観測列も残します。これらを削除しようとすると`ValidationError`を送出します。使用中の部品が要求する列を削除すると、その列を読む次の`ask`または`tell`が`KeyError`で失敗します。`append`や`truncate`と同じく、どちらの操作も有効な`Individual`ビューを無効化し、同じ個体群の並行変更は未対応です。
+`drop_columns`は、設計変数・目的関数・制約・制約違反・候補ID・目的値の出所・`in_bounds`の各列を残し、アーカイブでは`key_attr`列と`append`ポリシーのアーカイブの観測列も残します。これらを削除しようとすると`ValidationError`を送出します。使用中の部品が要求する列を削除すると、その列を読む次の`ask`または`tell`が`KeyError`で失敗します。`append`や`truncate`と同じく、どちらの操作も有効な`Individual`ビューを無効化し、同じ個体群の並行変更は未対応です。
 [NSGA2Comparator](../problem_and_ranking/comparators.md)がフロント分割と混雑度距離の計算結果を世代内で使い回す際に、この仕組みを利用しています。
 
 ```python

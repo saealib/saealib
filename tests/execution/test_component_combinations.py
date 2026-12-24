@@ -30,7 +30,6 @@ from _support.component_catalog import (
     FACTOR_FIELDS,
     FACTOR_VALUES,
     CaseConfig,
-    GuardedInitializer,
     build_algorithm,
     build_change_command,
     build_comparator,
@@ -392,12 +391,7 @@ def _termination(case: CaseConfig) -> Any:
 
 
 def _make_initializer(case: CaseConfig) -> Any:
-    initializer = build_initializer(case.initializer, 2)
-    return (
-        GuardedInitializer(initializer)
-        if case.guard_initial_design and case.problem in DISCRETE
-        else initializer
-    )
+    return build_initializer(case.initializer, 2)
 
 
 class _CountingSurrogate(Surrogate):

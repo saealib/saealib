@@ -14,7 +14,7 @@ from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     TRUE,
 )
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+from saealib.population.population import OBJECTIVE_SOURCE_COLUMN, _in_bounds_rows
 from saealib.problem.constraint import _best_feasible_row, _feasible_rows
 from saealib.space import DenseNumericView
 
@@ -616,12 +616,13 @@ def _generation_summary(
     n_obj = int(problem.n_obj)
     front_size = len(pareto_archive)
     summary: dict[str, float | int] = {"front_size": front_size}
-    if n_obj == 1 and len(archive):
+    inside = np.flatnonzero(_in_bounds_rows(archive))
+    if n_obj == 1 and len(inside):
         archive_f = archive.get_array("f")
         best = _best_feasible_row(archive, problem.constraints, problem.direction)
         if best is None:
             cv = np.asarray(archive.get_array("cv"), dtype=float)
-            best = int(np.argmin(cv))
+            best = int(inside[int(np.argmin(cv[inside]))])
         summary["best_f"] = float(archive_f[best, 0])
     else:
         summary["best_f"] = np.nan

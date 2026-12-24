@@ -344,14 +344,15 @@ class FixedInitializer(Initializer):
 class FixedDrawer(CandidateSource):
     """Return a fixed row for each proposed candidate, advancing on each call."""
 
-    def __init__(self, row: Any) -> None:
+    def __init__(self, row: Any, spacing: Any = 100.0) -> None:
         self.row = np.asarray(row, dtype=float)
+        self.spacing = np.asarray(spacing, dtype=float)
         self.index = 0
 
     def fill(self, candidates) -> None:
         values = np.asarray(
             [
-                self.row + 100.0 * (self.index + offset)
+                self.row + self.spacing * (self.index + offset)
                 for offset in range(len(candidates))
             ],
             dtype=float,

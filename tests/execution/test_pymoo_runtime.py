@@ -765,9 +765,10 @@ def test_driven_ask_repairs_candidates_with_repair_part_and_problem() -> None:
         repair=handler,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
+        assert handler.repairs == 4
         assert run.step() is StepStatus.ADVANCED
     x = evaluator.rows[-1]
-    assert handler.repairs == 4
+    assert handler.repairs == 8
     assert (x <= 0.5).all()
     np.testing.assert_array_equal(x[:, 0], np.round(x[:, 0]))
     assert np.all(x >= problem.lb) and np.all(x <= problem.ub)

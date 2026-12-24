@@ -409,11 +409,17 @@ def _aggregate_repeated_updates(
     updates_by_request: Mapping[int, Iterable[EvaluationUpdate]],
     final_update: EvaluationUpdate,
 ) -> EvaluationUpdate:
-    """Aggregate a completed repeated plan for the standard lifecycle."""
+    """Aggregate the replicates of the request ``final_update`` belongs to."""
     if final_update.status is not EvaluationStatus.COMPLETED:
         return final_update
+    index = next(
+        request.request_index
+        for request in ticket.requests
+        if int(request.request_id) == int(final_update.request_id)
+    )
+    requests = [item for item in ticket.requests if item.request_index == index]
     observations: dict[int, list[tuple[np.ndarray, np.ndarray]]] = {}
-    for request in ticket.requests:
+    for request in requests:
         for update in updates_by_request.get(int(request.request_id), ()):
             if update.result is None:
                 continue
@@ -424,8 +430,11 @@ def _aggregate_repeated_updates(
                         np.asarray(update.result.g[row], dtype=np.float64),
                     )
                 )
-    candidate_ids = np.asarray(ticket.requests[0].candidate_ids, dtype=np.int64)
-    if any(int(candidate_id) not in observations for candidate_id in candidate_ids):
+    candidate_ids = np.asarray(
+        [value for value in requests[0].candidate_ids if int(value) in observations],
+        dtype=np.int64,
+    )
+    if not len(candidate_ids):
         return final_update
     f = np.asarray(
         [

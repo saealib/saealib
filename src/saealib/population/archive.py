@@ -12,7 +12,12 @@ from saealib._deprecation import deprecated_argument_alias
 from saealib.comparators.dominance import Dominator
 from saealib.exceptions import ValidationError
 from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
-from saealib.population.population import Individual, Population, PopulationAttribute
+from saealib.population.population import (
+    IN_BOUNDS_COLUMN,
+    Individual,
+    Population,
+    PopulationAttribute,
+)
 from saealib.space.services import (
     DenseNumericView,
     DistanceService,
@@ -394,6 +399,22 @@ class ArchiveMixin:
     def rtol(self, value: float) -> None:
         self._rtol_override = float(value)
 
+    def _genomes_in_bounds(self: Any, genomes: Any) -> np.ndarray:
+        """Return which genomes lie inside the bounds of the archive's space."""
+        service = _service_from_registry(self._service_provider, "BoundsService")
+        if service is None or not isinstance(genomes, DenseVectorBatch):
+            return np.ones(len(genomes), dtype=bool)
+        lb, ub = cast(Any, service).bounds
+        return np.all((genomes.array >= lb) & (genomes.array <= ub), axis=1)
+
+    def _refresh_in_bounds(self: Any) -> None:
+        """Derive the ``in_bounds`` column of every row from its genome."""
+        if IN_BOUNDS_COLUMN not in self._schema or not len(self):
+            return
+        inside = self._genomes_in_bounds(self.genomes)
+        if not np.array_equal(self.get_array(IN_BOUNDS_COLUMN), inside):
+            self.update_array(IN_BOUNDS_COLUMN, inside)
+
     def add(
         self: Any, element: Individual | dict[str, Any] | None = None, **kwargs
     ) -> int:
@@ -426,6 +447,14 @@ class ArchiveMixin:
         >>> arcv.add(x=x_val, f=0.1)
         >>> arcv.add(ind, f=0.1)
         """
+        if IN_BOUNDS_COLUMN in self._schema:
+            genome = _extract_genome(element, kwargs, self)
+            if genome is None:
+                values = _collect_data(self._schema, element, kwargs)
+                genome = _as_single_genome_batch(values.get("x"))
+            kwargs[IN_BOUNDS_COLUMN] = np.bool_(
+                genome is None or bool(self._genomes_in_bounds(genome)[0])
+            )
         data = _collect_data(self._schema, element, kwargs)  # type: ignore[unresolved-attribute]
         key_attr_val = data.get(self.key_attr)
         if self._legacy_identity and key_attr_val is None:
@@ -711,7 +740,13 @@ class ArchiveMixin:
         The operation invalidates the archive's identity and nearest-neighbor
         caches after copying the source rows.
         """
+        archive = cast(Any, self)
+        start = len(archive)
         super().extend(other)  # ty: ignore[missing-attribute]
+        if IN_BOUNDS_COLUMN in archive.schema and len(archive) > start:
+            rows = np.arange(start, len(archive), dtype=np.intp)
+            inside = self._genomes_in_bounds(archive.genomes.take(rows))
+            archive.update_rows(rows, {IN_BOUNDS_COLUMN: inside})
         self._kdtree = None
         self._invalidate_service_indexes()
 

@@ -128,6 +128,7 @@ If `direction` isn't specified explicitly, the problem's `direction` is injected
 ## Implementing a custom AcquisitionFunction
 
 If you need a custom pointwise scoring scheme, subclass `PointwiseAcquisition` and implement `compute_reference()`/`score()`.
+The archive may hold rows outside the bounds; take a best value only from rows whose `in_bounds` column is `True`.
 The following example is a simple acquisition function that gives a higher score to candidates whose predictive mean falls further below a threshold.
 
 ```python

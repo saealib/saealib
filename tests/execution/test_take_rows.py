@@ -358,12 +358,19 @@ def test_take_accepts_rows_outside_caller_problem_bounds() -> None:
         action, caller_problem, attrs={"inner": inner}, generations=1, seed=13
     )
     try:
-        drive_to_finish(runtime)
+        with pytest.warns(RuntimeWarning, match="outside the bounds entered"):
+            drive_to_finish(runtime)
         result_ids, result_x, _ = box["result_rows"]
         after_ids, after_x, _ = box["after"]
         assert set(result_ids) <= set(after_ids)
         for row, x in zip(result_ids, result_x, strict=True):
             assert after_x[after_ids.index(row)] == pytest.approx(x)
+        state = runtime.optimization.observation
+        x = np.asarray(state.archive.get_array("x"))
+        inside = np.asarray(state.archive.get_array("in_bounds"))
+        np.testing.assert_array_equal(inside, np.all(np.abs(x) <= 1.0, axis=1))
+        assert not inside.all()
+        assert np.all(np.abs(state.pareto_archive.get_array("x")) <= 1.0)
     finally:
         runtime.close()
 

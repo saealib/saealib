@@ -942,7 +942,7 @@ def test_a_refilling_run_admits_a_proposal_whose_requests_exceed_capacity(
         assert runtime.optimization.step_index == 1
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.optimization.step_index == 2
-        assert runtime.ledger.outstanding() == 3
+        assert runtime.ledger.outstanding() == (9 if kind == "replicate" else 3)
         proposed = len(node.proposed)
         for _ in range(40):
             runtime.step()

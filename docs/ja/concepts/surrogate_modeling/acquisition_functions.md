@@ -128,6 +128,7 @@ optimizer = Optimizer(
 ## 独自AcquisitionFunctionの実装方法
 
 独自の点ごとのスコアリング方式が必要な場合は、`PointwiseAcquisition`を継承して`compute_reference()`/`score()`を実装します。
+アーカイブには境界の外の行が含まれることがあります。最良値は、`in_bounds`列が`True`の行だけから求めてください。
 次の例は、予測平均が閾値を下回る候補ほど高いスコアを与える単純な獲得関数です。
 
 ```python

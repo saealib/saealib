@@ -10,7 +10,6 @@ import numpy as np
 import pytest
 from _support.component_catalog import (
     CaseConfig,
-    GuardedInitializer,
     build_algorithm,
     build_comparator,
     build_evaluator,
@@ -19,7 +18,7 @@ from _support.component_catalog import (
     make_problem,
 )
 from _support.invariants import assert_same_publication
-from _support.known_defects import DISCRETE_PROFILES, failure_defect, matching_defects
+from _support.known_defects import failure_defect, matching_defects
 from _support.values import recorded_problem
 
 from saealib import (
@@ -78,8 +77,7 @@ def _termination(case: CaseConfig) -> Any:
 
 
 def _initializer(case: CaseConfig) -> Any:
-    inner = build_initializer(case.initializer)
-    return GuardedInitializer(inner) if case.problem in DISCRETE_PROFILES else inner
+    return build_initializer(case.initializer)
 
 
 def _optimizer(

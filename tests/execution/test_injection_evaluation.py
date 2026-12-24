@@ -325,7 +325,8 @@ def test_a_queued_request_holds_the_genomes_it_validated() -> None:
         runtime._commit_point()
         entry = runtime._rows[0]
         assert entry.genomes.array.tolist() == original
-        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        with pytest.warns(RuntimeWarning, match="outside the bounds entered"):
+            assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert (
             x_row_values(runtime.optimization.published.population)[: len(original)]
             == original

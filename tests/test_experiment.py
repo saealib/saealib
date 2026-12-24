@@ -35,7 +35,7 @@ def test_run_trial_writes_archive_history_and_meta(tmp_path):
     assert result.wall_time > 0.0
 
     archive = _read_csv(out / "archive.csv")
-    assert archive[0] == ["id", "x0", "x1", "x2", "f0", "cv"]
+    assert archive[0] == ["id", "x0", "x1", "x2", "f0", "cv", "in_bounds"]
 
     header, *rows = _read_csv(out / "history.csv")
     assert "best_f" in header and "fe" in header

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from itertools import permutations
+from time import sleep
+
 import numpy as np
 import pytest
 from _support.collection_helpers import (
@@ -39,11 +42,17 @@ from _support.warnings import allows_skipped_evaluation
 from saealib import (
     DirectStrategy,
     PreSelectionStrategy,
+    Problem,
     SteadyStateStrategy,
     max_gen,
 )
 from saealib.component.position import Position
-from saealib.evaluators import EvaluationResult
+from saealib.evaluators import (
+    EvaluationErrorInfo,
+    EvaluationResult,
+    EvaluationStatus,
+    EvaluationUpdate,
+)
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
@@ -81,6 +90,10 @@ class _RequestOffsetEvaluator(_RequestOffsetMixin):
 
 class _HeldRequestOffsetEvaluator(_RequestOffsetMixin, HeldEvaluator):
     """Held evaluator whose values depend on the physical request ID."""
+
+
+def drive_until_advanced(run) -> bool:
+    return any(run.step() is StepStatus.ADVANCED for _ in range(50))
 
 
 def _candidate_batch(problem):
@@ -255,7 +268,7 @@ def test_planners_retain_settings_and_support_subclasses() -> None:
 def test_direct_runs_each_planner_to_termination() -> None:
     problem = optional_constraint_sphere_problem()
     cases = (
-        (RepeatedEvaluation(2), 16),
+        (RepeatedEvaluation(2), 24),
         (FidelityEvaluation(2), 12),
         (FidelityPromotion(0, 1, promotion_count=1), 14),
     )
@@ -286,7 +299,8 @@ def test_direct_runs_each_planner_to_termination() -> None:
                 source == TRUE_SOURCE_CODE
                 for source in objective_source_codes(obs.population)
             )
-            step_requests = evaluator.submitted[1:]
+            initial = 2 if isinstance(planner, RepeatedEvaluation) else 1
+            step_requests = evaluator.submitted[initial:]
             if isinstance(planner, FidelityPromotion):
                 assert len(step_requests) == 4
                 assert sum(len(request.candidate_ids) for request in step_requests) == 6
@@ -315,8 +329,9 @@ def test_generation_based_repeated_plans_complete_and_accept_updates() -> None:
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
         obs = run.optimization.observation
-        assert (obs.gen, obs.decision_count, obs.fe) == (3, 1, 18)
+        assert (obs.gen, obs.decision_count, obs.fe) == (3, 1, 26)
         assert [len(request.candidate_ids) for request in evaluator.submitted] == [
+            8,
             8,
             5,
             5,
@@ -336,9 +351,10 @@ def test_generation_based_repeated_plans_complete_and_accept_updates() -> None:
         ) == (
             5,
             2,
-            33,
+            41,
         )
         assert [len(request.candidate_ids) for request in evaluator.submitted] == [
+            8,
             8,
             5,
             5,
@@ -385,7 +401,7 @@ def test_generation_based_promotion_completes_inside_step() -> None:
 @pytest.mark.parametrize(
     ("planner", "expected_fe", "requests_per_step"),
     [
-        (RepeatedEvaluation(2), 14, 2),
+        (RepeatedEvaluation(2), 22, 2),
         (FidelityEvaluation(2), 11, 1),
     ],
     ids=["repeated", "fidelity"],
@@ -412,7 +428,8 @@ def test_steady_state_refills_repeated_and_fidelity_plans(
         assert run.optimization.finish_reason == "termination"
         assert (obs.gen, run.optimization.decision_count, obs.fe) == (3, 3, expected_fe)
         assert run.ledger.charged == expected_fe
-        assert len(evaluator.submitted) == 2 + 3 * requests_per_step
+        initial = 2 * requests_per_step
+        assert len(evaluator.submitted) == initial + 3 * requests_per_step
         assert len(obs.archive) == 11
         assert all(
             source == TRUE_SOURCE_CODE for source in objective_source_codes(obs.archive)
@@ -432,7 +449,7 @@ def test_steady_state_refills_repeated_and_fidelity_plans(
 @pytest.mark.parametrize(
     ("planner", "expected_fe"),
     [
-        (RepeatedEvaluation(2), 28),
+        (RepeatedEvaluation(2), 36),
         (FidelityEvaluation(2), 18),
         (FidelityPromotion(0, 1, promotion_count=1), 20),
     ],
@@ -480,7 +497,8 @@ def test_ib_and_ps_explicit_planners_complete_with_hooks(
                 for source in objective_source_codes(collection)
             )
         assert manager.ends == [(1, 13), (2, 18)]
-        step_requests = evaluator.submitted[1:]
+        initial = 2 if isinstance(planner, RepeatedEvaluation) else 1
+        step_requests = evaluator.submitted[initial:]
         if isinstance(planner, RepeatedEvaluation):
             assert len(step_requests) == 4
             assert all(len(request.candidate_ids) == 5 for request in step_requests)
@@ -539,10 +557,10 @@ def test_repeated_charges_and_publishes_mean_in_archive_and_tell() -> None:
     ) as run:
         assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
-        assert (obs.gen, obs.decision_count, obs.fe) == (1, 1, 18)
-        assert run.ledger.charged == 18
-        assert len(evaluator.submitted) == 3
-        first, second = evaluator.submitted[1:]
+        assert (obs.gen, obs.decision_count, obs.fe) == (1, 1, 26)
+        assert run.ledger.charged == 26
+        assert len(evaluator.submitted) == 4
+        first, second = evaluator.submitted[2:]
         assert first.candidate_ids.tolist() == second.candidate_ids.tolist()
         assert len(first.candidate_ids) == 5
         for request in (first, second):
@@ -887,7 +905,7 @@ def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
         evaluator.hold_new = True
         assert run.step() is StepStatus.WAITING
         held_ids = list(evaluator.held)
-        assert len(held_ids) == 3
+        assert len(held_ids) == 6
         submitted = len(evaluator.submitted)
         assert run.step() is StepStatus.WAITING
         assert len(evaluator.submitted) == submitted
@@ -896,7 +914,7 @@ def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
         for request_id in release_order:
             evaluator.release(request_id)
             statuses.append(run.step())
-        assert statuses[:-1] == [StepStatus.WAITING, StepStatus.WAITING]
+        assert statuses[:-1] == [StepStatus.WAITING] * 5
         assert statuses[-1] is StepStatus.ADVANCED
         update_ids = [
             int(update.request_id)
@@ -972,7 +990,6 @@ def test_repeated_replicate_failure_order_is_preserved(fail_last: bool) -> None:
         initializer=FixedRows(SAMPLE_GENOMES.tolist()),
         termination=max_gen(1),
         seed=17,
-        max_pending=20,
         on_failure="skip",
     ) as run:
         assert run.step() is StepStatus.ADVANCED
@@ -997,16 +1014,201 @@ def test_repeated_replicate_failure_order_is_preserved(fail_last: bool) -> None:
         assert update_ids == held_ids
         assert len(evaluator.submitted) == submitted + 2
         assert run.optimization.decision_count == 1
-        assert run.optimization.observation.fe == 12
-        if fail_last:
-            assert collection_ids(run.optimization.observation.archive) == initial_ids
-        else:
-            assert len(run.optimization.observation.archive) > len(initial_ids)
-            success_id = next(value for value in held_ids if value != fail_id)
-            success_values = _update_f_by_id(evaluator, success_id)
-            archive_values = _f_by_id(run.optimization.observation.archive)
-            for candidate_id, value in success_values.items():
-                assert archive_values[candidate_id] == pytest.approx(value, rel=1e-12)
+        assert run.optimization.observation.fe == 20
+        success_id = next(value for value in held_ids if value != fail_id)
+        success_values = _update_f_by_id(evaluator, success_id)
+        archive_values = _f_by_id(run.optimization.observation.archive)
+        assert set(archive_values) == set(initial_ids) | set(success_values)
+        for candidate_id, value in success_values.items():
+            assert archive_values[candidate_id] == pytest.approx(value, rel=1e-12)
+
+
+class _FailingRows(ScriptedEvaluator):
+    """Fail the given (replicate, row) pairs and return the other rows."""
+
+    def __init__(self, bad, order, *, as_nan=False) -> None:
+        super().__init__()
+        self.bad = bad
+        self.as_nan = as_nan
+        self.delays = {
+            replicate + 1: poll for poll, replicate in enumerate(order, start=1)
+        }
+
+    def _result(self, request, ids, problem):
+        result = super()._result(request, ids, problem)
+        replicate = int(request.request_id) - 1
+        f = result.f + 10.0 ** int(request.request_id)
+        if self.as_nan:
+            lost = [(replicate, row) in self.bad for row in range(len(ids))]
+            f[lost] = np.nan
+        return EvaluationResult(
+            f,
+            result.g,
+            candidate_ids=result.candidate_ids,
+        )
+
+    def collect(self, handle, *, wait=True):
+        request, problem = handle.backend_token
+        replicate = int(request.request_id) - 1
+        good = [row for row in range(4) if (replicate, row) not in self.bad]
+        if self.as_nan or self.delays[replicate + 1] or len(good) == 4:
+            return super().collect(handle, wait=wait)
+        ids = request.candidate_ids[good]
+        update = EvaluationUpdate(
+            request.request_id,
+            EvaluationStatus.FAILED,
+            ids,
+            self._result(request, ids, problem) if len(ids) else None,
+            EvaluationErrorInfo("Boom", "scripted failure"),
+            handle._delivered_sequence + 1,
+        )
+        handle._delivered_sequence += 1
+        self.updates.append(update)
+        return [update]
+
+
+_FAILING = [
+    *([(replicate, row)] for replicate in range(3) for row in range(4)),
+    *([(replicate, row) for row in range(4)] for replicate in range(3)),
+    [(0, 1), (1, 1), (2, 1)],
+    [(0, 0), (1, 1), (2, 2)],
+]
+
+
+@pytest.mark.parametrize("bad", _FAILING, ids=str)
+@pytest.mark.parametrize("order", [None, "nan", *permutations(range(3))], ids=str)
+@allows_skipped_evaluation
+def test_a_candidate_keeps_the_mean_of_its_successful_replicates(bad, order) -> None:
+    x = [[0.1 * row, 0.2] for row in range(4)]
+    calls: dict[float, int] = {}
+
+    def func(value):
+        if order is not None:
+            return float(np.sum(value**2))
+        row = round(float(value[0]) * 10)
+        replicate = calls.get(row, 0)
+        calls[row] = replicate + 1
+        if (replicate, row) in bad:
+            raise ValueError("no value")
+        return float(np.sum(value**2)) + 10.0 ** (replicate + 1)
+
+    problem = Problem(
+        func, dim=2, n_obj=1, direction=np.array([-1.0]), lb=[-1.0] * 2, ub=[1.0] * 2
+    )
+    if order == "nan":
+        evaluator = _FailingRows(bad, range(3), as_nan=True)
+    else:
+        evaluator = None if order is None else _FailingRows(bad, order)
+    with strategy_runtime_context(
+        problem,
+        DirectStrategy(
+            4, algorithm=baseline_ga(problem), evaluation_planner=RepeatedEvaluation(3)
+        ),
+        evaluator,
+        initializer=FixedRows(x),
+        termination=max_gen(0),
+        on_failure="skip",
+    ) as run:
+        assert drive_until_advanced(run)
+        observation = run.optimization.observation
+        found = {
+            round(float(row[0]) * 10): float(value[0])
+            for row, value in zip(
+                observation.archive.get_array("x"),
+                observation.archive.get_array("f"),
+                strict=True,
+            )
+        }
+        expected = {}
+        for row, point in enumerate(x):
+            good = [r for r in range(3) if (r, row) not in bad]
+            if good:
+                offset = np.mean([10.0 ** (r + 1) for r in good])
+                expected[row] = float(np.sum(np.square(point)) + offset)
+        assert found == pytest.approx(expected)
+        assert observation.fe == 12
+
+
+@pytest.mark.parametrize("late", [(1,), (2,), (3,), (1, 2, 3)], ids=str)
+@allows_skipped_evaluation
+def test_a_replicate_that_times_out_leaves_the_mean_of_the_others(late) -> None:
+    problem = optional_constraint_sphere_problem()
+    evaluator = _RequestOffsetEvaluator()
+    evaluator.script = {number: [("silent", 0)] * 10_000 for number in late}
+    with strategy_runtime_context(
+        problem,
+        DirectStrategy(
+            2, algorithm=baseline_ga(problem), evaluation_planner=RepeatedEvaluation(3)
+        ),
+        evaluator,
+        initializer=FixedRows(SAMPLE_GENOMES.tolist()),
+        termination=max_gen(0),
+        on_failure="skip",
+        timeout=0.05,
+    ) as run:
+        for _ in range(100):
+            if run.step() is StepStatus.ADVANCED:
+                break
+            sleep(0.01)
+        observation = run.optimization.observation
+        archive = _f_by_id(observation.archive)
+        values = [
+            _update_f_by_id(evaluator, number)
+            for number in (1, 2, 3)
+            if number not in late
+        ]
+        assert len(archive) == (len(SAMPLE_GENOMES) if values else 0)
+        for candidate, value in archive.items():
+            seen = [item[candidate] for item in values]
+            assert value == pytest.approx(np.mean(seen, axis=0))
+        assert observation.fe == 3 * len(SAMPLE_GENOMES)
+
+
+@pytest.mark.parametrize("fail", ["first-of-first-part", "last-of-last-part"])
+@allows_skipped_evaluation
+def test_a_failed_replicate_of_a_split_request_affects_only_its_part(fail) -> None:
+    problem = optional_constraint_sphere_problem()
+    evaluator = _HeldRequestOffsetEvaluator(delay=0)
+    strategy = DirectStrategy(
+        4, algorithm=baseline_ga(problem), evaluation_planner=RepeatedEvaluation(2)
+    )
+    with strategy_runtime_context(
+        problem,
+        strategy,
+        evaluator,
+        initializer=FixedRows(SAMPLE_GENOMES.tolist()),
+        termination=max_gen(1),
+        seed=17,
+        max_pending=2,
+        on_failure="skip",
+    ) as run:
+        assert drive_until_advanced(run)
+        initial = set(collection_ids(run.optimization.observation.archive))
+        evaluator.hold_new = True
+        submitted = len(evaluator.submitted)
+        fail_id = submitted + (1 if fail == "first-of-first-part" else 4)
+        evaluator.script[fail_id] = [("fail", 0)]
+        for _ in range(20):
+            if run.step() is StepStatus.ADVANCED:
+                break
+            for request_id in list(evaluator.held):
+                evaluator.release(request_id)
+        parts = evaluator.submitted[submitted:]
+        rows = [request.candidate_ids.tolist() for request in parts]
+        assert [len(part) for part in rows] == [2, 2, 2, 2]
+        assert rows[0] == rows[1] and rows[2] == rows[3]
+        values = [
+            _update_f_by_id(evaluator, int(request.request_id))
+            for request in parts
+            if int(request.request_id) != fail_id
+        ]
+        archive = _f_by_id(run.optimization.observation.archive)
+        kept = rows[0] + rows[2]
+        assert set(archive) - initial == set(kept)
+        for candidate in kept:
+            seen = [value[candidate] for value in values if candidate in value]
+            assert archive[candidate] == pytest.approx(np.mean(seen, axis=0))
+        assert run.optimization.observation.fe == 8 * 2 + 4 * 2
 
 
 def test_tell_failure_retry_does_not_charge_twice() -> None:
@@ -1031,11 +1233,11 @@ def test_tell_failure_retry_does_not_charge_twice() -> None:
         archive_len = len(run.optimization.observation.archive)
         with pytest.raises(RuntimeError, match="the feedback was refused"):
             run.step()
-        assert (run.ledger.charged, len(evaluator.submitted)) == (18, 3)
+        assert (run.ledger.charged, len(evaluator.submitted)) == (26, 4)
         assert collection_ids(run.optimization.observation.population) == population
         assert len(run.optimization.observation.archive) == archive_len
         assert run.step() is StepStatus.ADVANCED
-        assert (run.ledger.charged, len(evaluator.submitted)) == (18, 3)
+        assert (run.ledger.charged, len(evaluator.submitted)) == (26, 4)
         assert len(run.optimization.observation.archive) == archive_len + 5
         assert len(algorithm.tells) == 2
         assert all(
@@ -1069,12 +1271,12 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
         assert run.step() is StepStatus.ADVANCED
         assert planner.replicates == 3 and type(planner.replicates) is int
         assert (run.optimization.observation.fe, run.optimization.decision_count) == (
-            14,
+            22,
             1,
         )
-        assert len(evaluator.submitted) == 4
+        assert len(evaluator.submitted) == 5
         assert all(
-            len(request.candidate_ids) == 2 for request in evaluator.submitted[1:]
+            len(request.candidate_ids) == 2 for request in evaluator.submitted[2:]
         )
     for bad in (0, -1, True, np.bool_(True), 1.5, "2", None):
         problem = optional_constraint_sphere_problem()
@@ -1108,8 +1310,8 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
             assert raised.value.diagnostics[0].code == "parameter_change_refused"
             assert planner.replicates == 2
             assert run.configuration_version == version
-            assert run.ledger.charged == charged == 8
-            assert len(evaluator.submitted) == submitted == 1
+            assert run.ledger.charged == charged == 16
+            assert len(evaluator.submitted) == submitted == 2
     problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
     planner = RepeatedEvaluation(2)
@@ -1162,8 +1364,8 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
         )
         assert run.step() is StepStatus.ADVANCED
         assert planner.replicates == 4 and type(planner.replicates) is int
-        assert run.optimization.observation.fe == 16
-        assert len(evaluator.submitted) == 5
+        assert run.optimization.observation.fe == 24
+        assert len(evaluator.submitted) == 6
 
 
 def test_waiting_step_applies_queued_replicate_update_after_open_plan() -> None:
@@ -1188,7 +1390,7 @@ def test_waiting_step_applies_queued_replicate_update_after_open_plan() -> None:
         evaluator.hold_new = True
         assert run.step() is StepStatus.WAITING
         held_ids = list(evaluator.held)
-        assert len(held_ids) == 2
+        assert len(held_ids) == 4
         run.request(
             SetParameter(Position.parse("strategy.evaluation_planner"), "replicates", 3)
         )
@@ -1198,12 +1400,12 @@ def test_waiting_step_applies_queued_replicate_update_after_open_plan() -> None:
         status = run.step()
         assert status is StepStatus.ADVANCED
         assert planner.replicates == 2
-        assert run.optimization.observation.fe == 12
-        assert len(evaluator.submitted) == 10
+        assert run.optimization.observation.fe == 20
+        assert len(evaluator.submitted) == 20
         assert run.step() is StepStatus.ADVANCED
         assert planner.replicates == 3
-        assert run.optimization.observation.fe == 18
-        assert len(evaluator.submitted) == 13
+        assert run.optimization.observation.fe == 26
+        assert len(evaluator.submitted) == 26
 
 
 def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
@@ -1223,7 +1425,7 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
-        assert (run.optimization.observation.gen, run.ledger.charged) == (1, 18)
+        assert (run.optimization.observation.gen, run.ledger.charged) == (1, 26)
         replacement_planner = FidelityEvaluation(2)
         run.request(
             ReplaceComponent(
@@ -1233,7 +1435,7 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         )
         assert run.step() is StepStatus.ADVANCED
         assert strategy.evaluation_planner is replacement_planner
-        assert (run.optimization.observation.gen, run.ledger.charged) == (2, 23)
+        assert (run.optimization.observation.gen, run.ledger.charged) == (2, 31)
         assert evaluator.submitted[-1].metadata.get("fidelity") == 2
         replacement_ps = preselection_strategy(
             problem,
@@ -1245,7 +1447,7 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         run.request(ReplaceComponent(run.tree.position_of(strategy), replacement_ps))
         assert run.step() is StepStatus.ADVANCED
         assert root_strategy(run, PreSelectionStrategy) is replacement_ps
-        assert (run.optimization.observation.gen, run.ledger.charged) == (3, 29)
+        assert (run.optimization.observation.gen, run.ledger.charged) == (3, 37)
         assert evaluator.submitted[-1].metadata.get("fidelity") == 1
         assert "promotion_of" in evaluator.submitted[-1].metadata
     for planner in (

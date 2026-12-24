@@ -375,7 +375,6 @@ from saealib.evaluators import (  # noqa: E402
     JoblibEvaluator,
     SerialEvaluator,
 )
-from saealib.initializers import Initializer as _Initializer  # noqa: E402
 
 
 @dataclass(frozen=True)
@@ -466,9 +465,7 @@ class CaseConfig:
     context: str
     change: str
     seed: int = 3
-    guard_initial_design: bool = True
     fidelity_evaluator: bool = False
-    stored_rows: str | None = None
     failing_rows: str | None = None
     process_joblib: bool = False
     classification_labels: bool = False
@@ -766,29 +763,6 @@ def build_initializer(name: str, size: int = 3) -> Any:
         "genome": GenomeInitializer,
     }[name]
     return cls(size, size)
-
-
-class GuardedInitializer(_Initializer):
-    """Repair the rows of a bundled initializer before evaluation."""
-
-    def __init__(self, inner: Any) -> None:
-        self.inner = inner
-        self.n_init_archive = inner.n_init_archive
-        self.n_init_population = inner.n_init_population
-
-    def initial_candidates(
-        self, population: Any, archive: Any, *, progress: Any, limit: int | None
-    ) -> Any:
-        candidates = self.inner.initial_candidates(
-            population, archive, progress=progress, limit=limit
-        )
-        if len(candidates):
-            x = np.asarray(candidates.get_array("x"), dtype=float)
-            candidates.update_rows(
-                np.arange(len(candidates), dtype=np.intp),
-                {"x": np.asarray(self.problem.repair(x), dtype=float)},
-            )
-        return candidates
 
 
 def build_strategy(

@@ -1538,7 +1538,7 @@ def test_velocity_clipping_keeps_the_clipped_value() -> None:
 
 
 def test_a_repair_part_repairs_the_positions_it_evaluates() -> None:
-    handler = ClampRepair()
+    handler = ClampRepair(unchanged=8)
     problem = _constrained_problem()
     evaluator = ScriptedEvaluator()
     swarm = configured_swarm(problem, cls=_RecordingSwarm)
@@ -1552,6 +1552,7 @@ def test_a_repair_part_repairs_the_positions_it_evaluates() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         start = runtime.optimization.published.population
+        assert handler.repairs == 8
         assert runtime.step() is StepStatus.ADVANCED
         vehicle = runtime.optimization.published.population
         x = np.asarray(vehicle.get_array("x"))
@@ -1560,7 +1561,7 @@ def test_a_repair_part_repairs_the_positions_it_evaluates() -> None:
         )
         moved = np.asarray(start.get_array("x")) + expected > 0.5
         assert np.any(moved)
-        assert handler.repairs == 5
+        assert handler.repairs == 13
         assert np.all(x <= 0.5)
         np.testing.assert_allclose(np.asarray(vehicle.get_array("velocity")), expected)
         assert not np.allclose(

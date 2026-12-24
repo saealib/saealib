@@ -144,6 +144,7 @@ from saealib.execution._ledger import (
     EvaluationPlan,
     PlannedEvaluation,
     _Arrival,
+    _ClosingReason,
     _EvaluationLedger,
     _HandleWalk,
     _PlanTicket,
@@ -196,6 +197,7 @@ from saealib.execution.driving import (
     ProposalResults,
     StepStatus,
     _bind_optimizer_runtime,
+    _initial_replicates,
     _intake,
 )
 from saealib.execution.history import SUPPORTED_HISTORY_CHANNELS, History
@@ -218,8 +220,10 @@ from saealib.planning import (
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch, GenomeBatch
 from saealib.population.population import (
+    IN_BOUNDS_COLUMN,
     OBJECTIVE_SOURCE_COLUMN,
     UNKNOWN_SOURCE_CODE,
+    _in_bounds_rows,
     _same_column_spec,
 )
 from saealib.problem.problem import _problem_identity
@@ -592,6 +596,12 @@ def _declared_initial_population(initializer: Any) -> int | None:
     return required if required > 0 else None
 
 
+def _initial_evaluations(root: Any) -> int | None:
+    """Return the evaluations the declared initial population of ``root`` needs."""
+    required = _declared_initial_population(getattr(root, "initializer", None))
+    return None if required is None else required * _initial_replicates(root)
+
+
 def _check_initial_budgets(
     tree: Any, problems: dict[Position, Any], *, decided_only: bool
 ) -> None:
@@ -605,12 +615,19 @@ def _check_initial_budgets(
         initializer = getattr(part.tree[root_position], "initializer", None)
         if initializer is None:
             continue
-        required = _declared_initial_population(initializer)
-        if required is None:
-            continue
+        root = part.tree[root_position]
+        required = _initial_evaluations(root)
         budget = _source_chain_budget(problem)
+        label = str(root_position) or "root"
+        replicates = _initial_replicates(root)
+        if required is None:
+            if budget is not None and 0 < budget < replicates:
+                raise ConfigurationError(
+                    f"{label}: the hard evaluation budget is {budget}, below the "
+                    f"{replicates} replicates every candidate is evaluated with"
+                )
+            continue
         if budget is not None and 0 < budget < required:
-            label = str(root_position) or "root"
             raise ConfigurationError(
                 f"{label}: {type(initializer).__name__} needs {required} "
                 f"initial evaluations and the hard evaluation budget is {budget}"
@@ -1070,6 +1087,8 @@ class _Runtime:
         refilling = bool(refill) and limits.max_pending is not None
         self.evaluator = evaluator
         self._skipped_failure_warned = False
+        self._outside_rows = {"initial": 0, "late": 0}
+        self._outside_warned: set[str] = set()
         self.callbacks = CallbackManager() if callbacks is None else callbacks
         self._started = False
         self.failed_trial_results = failed_trial_results
@@ -1839,6 +1858,23 @@ class _Runtime:
             stacklevel=3,
         )
 
+    def _warn_outside_rows(self) -> None:
+        """Warn once per run about rows outside the bounds, for each way in."""
+        counts, self._outside_rows = self._outside_rows, {"initial": 0, "late": 0}
+        messages = {
+            "initial": f"{counts['initial']} initial rows lie outside the bounds",
+            "late": "a row outside the bounds entered the archive during the run",
+        }
+        for kind, message in messages.items():
+            if counts[kind] and kind not in self._outside_warned:
+                self._outside_warned.add(kind)
+                warnings.warn(
+                    f"{message}; surrogates learn from such rows, but they are "
+                    "never the answer",
+                    RuntimeWarning,
+                    stacklevel=3,
+                )
+
     def _enter_fatal(self, cause: BaseException) -> NoReturn:
         """Record the fatal state and raise it."""
         error = self._record_fatal(cause)
@@ -2375,11 +2411,7 @@ class _Optimization:
         if not self._owns_run:
             row_requests = self._evaluate_child_rows()
         limit = self._limit()
-        declared = (
-            None
-            if step != 0
-            else _declared_initial_population(getattr(self.root, "initializer", None))
-        )
+        declared = None if step != 0 else _initial_evaluations(self.root)
         if limit == 0 or (
             declared is not None and limit is not None and limit < declared
         ):
@@ -2626,13 +2658,13 @@ class _Optimization:
                     "a refilling root cannot issue a plan whose completion rule is "
                     "fidelity_promotion"
                 )
-            plan = self._plan_for(trial, proposal.plan)
-            if len(plan.requests) > 1 and any(
-                request.replicates > 1 for request in plan.requests
+            if len(proposal.plan.requests) > 1 and any(
+                request.replicates > 1 for request in proposal.plan.requests
             ):
                 raise ValidationError(
                     "a plan with several requests cannot carry replicated requests"
                 )
+            plan = self._plan_for(trial, proposal.plan)
             _require_plan_rows(plan, candidates, role)
             if (
                 trial.step == 0
@@ -2651,6 +2683,9 @@ class _Optimization:
             raise
         if trial.shortfall:
             return
+        for event in trial.deferred_events:
+            if trial.step == 0 and "x" in candidates.schema:
+                event.candidates_x = borrow_array(np.asarray(candidates.get_array("x")))
         self._dispatch_deferred_events(trial)
         if not plan.requests and not len(candidates):
             trial.generations = proposal.generations
@@ -2663,7 +2698,8 @@ class _Optimization:
 
         Eligibility is structural, so a retry that returns an eligible plan is
         split with the count its first attempt decided whatever the current
-        capacity; a replicate request is never split.
+        capacity.  A replicated request is split over its rows, and every part
+        keeps all replicates.
         """
         for request in plan.requests:
             self.tables.ledger._estimated_cost(request)
@@ -2690,7 +2726,7 @@ class _Optimization:
         if plan.completion_rule == "fidelity_promotion":
             return False
         request = plan.requests[0]
-        if len(request.candidate_ids) <= 1 or request.replicates > 1:
+        if len(request.candidate_ids) <= 1:
             return False
         return plan.completion_rule == "all_requests_completed"
 
@@ -3147,6 +3183,8 @@ class _Optimization:
         failure = self._run.open_attempt.failure
         if failure is not None:
             raise failure
+        if self._trial is not None:
+            self._trial.archive._refresh_in_bounds()
         return result
 
     def _apply(self, trial: _Trial, results: ProposalResults) -> None:
@@ -4257,6 +4295,7 @@ class _Optimization:
             self._run._deliver_after_publication(
                 self._committed_events(publication, children)
             )
+        self._run._warn_outside_rows()
 
     def _show_publication(self, publication: _Publication) -> None:
         """Show a published state and register the undo of that visible swap."""
@@ -4289,6 +4328,7 @@ class _Optimization:
                 publication.finish_reason
             )
         if trial is not None:
+            self._count_outside_rows(trial)
             self._swap_published(trial)
             self.gen = publication.gen
             self.decision_count = publication.decision_count
@@ -4299,6 +4339,20 @@ class _Optimization:
         self._trial = None
         self._translator.clear_trial()
         self._close_branches()
+
+    def _count_outside_rows(self, trial: _Trial) -> None:
+        """Note the archive rows outside the bounds that a publication adds."""
+        added = np.count_nonzero(~_in_bounds_rows(trial.archive)) - np.count_nonzero(
+            ~_in_bounds_rows(self.published.archive)
+        )
+        if added > 0:
+            old = self._run._outside_rows
+            if self._run.attempt is not None:
+                self._run.attempt.journal.record_restore(
+                    lambda: setattr(self._run, "_outside_rows", old)
+                )
+            kind = "initial" if trial.step == 0 else "late"
+            self._run._outside_rows = {**old, kind: old[kind] + int(added)}
 
     def _settle_publication(self, publication: _Publication) -> None:
         """Settle what cannot be undone after the root commits a publication."""
@@ -4978,6 +5032,7 @@ def _plan_rows(
         x = collection_x(entry.candidates, rows_for(entry.candidates, ids))
         return x
 
+    result: list[_ReleasedRows] = []
     if entry.promotion:
         rows = _promotion_rows(entry, arrivals)
         if rows is None:
@@ -4985,21 +5040,42 @@ def _plan_rows(
         cv = _cv_for_rows(optimization, rows[2], rows_x(rows[0]))
         return [_ReleasedRows(*rows, cv, _first_request_id(entry, arrivals))]
     if entry.replicate:
-        rows = (
-            _replicate_rows(entry, arrivals)
-            if final_status is None
-            else _replicate_rows(entry, arrivals, final_status=final_status)
+        skips = (
+            optimization is not None and optimization.tables.ledger.on_failure == "skip"
         )
-        if rows is None:
-            return []
-        cv = _cv_for_rows(optimization, rows[2], rows_x(rows[0]))
-        return [_ReleasedRows(*rows, cv, _first_request_id(entry, arrivals))]
-    result: list[_ReleasedRows] = []
+        for records in entry.request_groups().values():
+            own = {int(record.request_id) for record in records}
+            part = [item for item in arrivals if int(item.request_id) in own]
+            if final_status is not None and any(map(_suspended_record, records)):
+                status = final_status
+            elif skips and part and _skipped_replicate(part[-1]):
+                status = EvaluationStatus.COMPLETED
+            else:
+                status = None
+            rows = (
+                _replicate_rows(entry, part)
+                if status is None
+                else _replicate_rows(entry, part, final_status=status)
+            )
+            if rows is not None:
+                cv = _cv_for_rows(optimization, rows[2], rows_x(rows[0]))
+                first = int(records[0].request_id)
+                result.append(_ReleasedRows(*rows, cv, first))
+        return result
     for arrival in arrivals:
         ids, f, g, cv = _arrival_true_rows(arrival)
         if len(ids):
             result.append(_ReleasedRows(ids, f, g, cv, int(arrival.request_id)))
     return result
+
+
+def _skipped_replicate(arrival: _Arrival) -> bool:
+    """Return whether an arrival closes its replicate as failed or timed out."""
+    record = arrival.record
+    return arrival.final and (
+        arrival.block_status is EvaluationStatus.FAILED
+        or (record is not None and record.closing_reason is _ClosingReason.TIMEOUT)
+    )
 
 
 def _replicate_rows(
@@ -5008,7 +5084,9 @@ def _replicate_rows(
     *,
     final_status: EvaluationStatus | None = None,
 ) -> tuple[np.ndarray, Any, Any] | None:
-    """Return the folded rows of a replicate record, or ``None`` when absent.
+    """Return the folded rows of one replicated request, or ``None`` when absent.
+
+    The arrivals belong to the replicates of a single request of the plan.
 
     ``final_status`` replaces the status the fold gives its last update, with
     no value; a status other than ``COMPLETED`` therefore leaves no rows.
@@ -5421,7 +5499,7 @@ def _empty_collections(
         space=problem.space,
     )
     archive = Archive(
-        attributes,
+        [*attributes, PopulationAttribute(IN_BOUNDS_COLUMN, np.bool_, default=True)],
         _INITIAL_CAPACITY,
         genomes=genomes.take([]),
         dense_numeric_view=dense,
@@ -5580,6 +5658,11 @@ def _columns(
                 if attribute is _ITERATION_END:
                     break
                 name = attribute.name
+                if name == IN_BOUNDS_COLUMN:
+                    raise ConfigurationError(
+                        f"{position}: the runtime sets the archive column "
+                        f"{name!r}; choose another name"
+                    )
                 names.append(name)
                 first.setdefault(name, position)
                 existing = by_name.get(name)

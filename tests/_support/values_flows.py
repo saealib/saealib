@@ -152,6 +152,12 @@ def check_front(checker, observation):
         return
     ids = np.array(list(rows))
     xs, fs, gs = (np.array(column) for column in zip(*rows.values(), strict=True))
+    inside = checker.inside(xs)
+    if not inside.any():
+        if len(pareto):
+            checker.fail("pareto_archive", next(iter(stored)), "f", True, "no row")
+        return
+    ids, xs, fs, gs = ids[inside], xs[inside], fs[inside], gs[inside]
     best = _best_rows(checker, gs, checker.cv(gs, xs))
     if checker.feasible(gs).any():
         best = best[_nondominated(fs[best] * checker.problem.direction)]
@@ -180,6 +186,8 @@ def check_result(checker, result, observation):
     if fe < attempted or (fe > attempted and not recorder.failures):
         fail("result", -1, "fe", fe, attempted)
     ids, xs, fs, gs, cvs, _ = checker.arrays(archive)
+    inside = checker.inside(xs)
+    ids, xs, fs, gs, cvs = (a[inside] for a in (ids, xs, fs, gs, cvs))
     feasible = bool(checker.feasible(gs).any())
     if bool(result.feasible) != feasible:
         fail("result", -1, "feasible", result.feasible, feasible)

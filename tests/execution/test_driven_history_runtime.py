@@ -356,19 +356,19 @@ def test_repeated_requests_each_record_their_own_evaluation_and_prediction() -> 
         history = run.optimization.history
         assert history is not None
         evaluation = history.channel("evaluation")
-        assert len(evaluation["request_id"]) == len(evaluator.submitted) == 3
-        assert evaluation["charged"].tolist() == [8, 5, 5]
-        assert evaluation["confirmed"].tolist() == [8, 5, 5]
-        assert evaluation["status_code"].tolist() == [3, 3, 3]
-        assert evaluation["decision_count"].tolist() == [0, 1, 1]
-        assert evaluation["origin_decision_count"].tolist() == [0, 1, 1]
-        assert int(evaluation["charged"].sum()) == run.ledger.charged == 18
-        assert len(set(evaluation["request_id"][1:].tolist())) == 2
+        assert len(evaluation["request_id"]) == len(evaluator.submitted) == 4
+        assert evaluation["charged"].tolist() == [8, 8, 5, 5]
+        assert evaluation["confirmed"].tolist() == [8, 8, 5, 5]
+        assert evaluation["status_code"].tolist() == [3, 3, 3, 3]
+        assert evaluation["decision_count"].tolist() == [0, 0, 1, 1]
+        assert evaluation["origin_decision_count"].tolist() == [0, 0, 1, 1]
+        assert int(evaluation["charged"].sum()) == run.ledger.charged == 26
+        assert len(set(evaluation["request_id"][2:].tolist())) == 2
         decisions = history.channel("decision_candidates")
         assert decisions["decision_count"].tolist() == [1]
         assert decisions["size"].tolist() == [5]
         accuracy = history.channel("surrogate_accuracy")
-        assert accuracy["request_id"].tolist() == [2, 3]
+        assert accuracy["request_id"].tolist() == [3, 4]
         assert accuracy["size"].tolist() == [5, 5]
         predicted = history.blocks("surrogate_accuracy", "predicted")
         true = history.blocks("surrogate_accuracy", "true")

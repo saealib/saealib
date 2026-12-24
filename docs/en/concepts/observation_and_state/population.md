@@ -50,7 +50,7 @@ On the Genome-native path, the GenomeBatch and SearchSpace contracts own the rep
 | `len(pop)` | The number of individuals |
 
 The cache from `set_cache`/`get_cache` is automatically invalidated whenever an operation that changes the population — `append`/`delete`/`update_array`/`add_columns`/`drop_columns`, etc. — is called.
-`drop_columns` keeps the design-variable, objective, constraint, constraint-value, candidate-identity, and objective-source columns, and an archive also keeps its `key_attr` column and the observation columns of an `append` archive; asking to drop any of them raises `ValidationError`. Dropping a column that a component in use requires makes the next `ask` or `tell` that reads it fail with `KeyError`. Like `append` and `truncate`, both operations invalidate live `Individual` views, and concurrent mutation of the same population is not supported.
+`drop_columns` keeps the design-variable, objective, constraint, constraint-value, candidate-identity, objective-source, and `in_bounds` columns, and an archive also keeps its `key_attr` column and the observation columns of an `append` archive; asking to drop any of them raises `ValidationError`. Dropping a column that a component in use requires makes the next `ask` or `tell` that reads it fail with `KeyError`. Like `append` and `truncate`, both operations invalidate live `Individual` views, and concurrent mutation of the same population is not supported.
 [NSGA2Comparator](../problem_and_ranking/comparators.md) uses this mechanism when reusing its front-splitting and crowding-distance computation results within a generation.
 
 ```python

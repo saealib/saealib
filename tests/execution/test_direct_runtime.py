@@ -699,7 +699,7 @@ def test_driven_pareto_archive_uses_candidate_identity_keys() -> None:
             problem, crossover=HalvingCrossover(), mutation=NoMutation()
         ),
         initializer=EvaluatedRows(
-            [[2.0, 0.0], [3.0, 0.0], [4.0, 0.0], [5.0, 0.0], [6.0, 0.0]]
+            [[2.0, 0.0], [3.0, 0.0], [4.0, 0.0], [4.5, 0.0], [5.0, 0.0]]
         ),
     )
     try:
@@ -2022,12 +2022,13 @@ def test_a_constrained_generation_repairs_before_and_after_the_mutation() -> Non
     runtime = algorithm_runtime(problem, evaluator, strategy, repair=handler)
     try:
         assert runtime.step() is StepStatus.ADVANCED
+        assert handler.repairs == 8
         assert runtime.step() is StepStatus.ADVANCED
         evaluated = np.asarray(evaluator.requests[-1]["x"])
         assert evaluated.max() <= 0.5
-        assert handler.repairs == 8
-        assert max(handler.before[:4]) > 0.5
-        assert max(handler.before[4:]) > 0.5
+        assert handler.repairs == 16
+        assert max(handler.before[8:12]) > 0.5
+        assert max(handler.before[12:]) > 0.5
         assert hooks[0:2] == ["crossover", "crossover"]
         assert hooks[2:] == ["mutation"] * 4
     finally:

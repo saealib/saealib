@@ -19,10 +19,13 @@ from saealib.space.services import DenseNumericView
 
 OBJECTIVE_SOURCE_COLUMN = "objective_source"
 UNKNOWN_SOURCE_CODE = 255
+IN_BOUNDS_COLUMN = "in_bounds"
 
 # Columns the framework itself reads while producing and consuming candidates.
 # ``add_columns`` may add them back, but ``drop_columns`` never removes them.
-_RESERVED_COLUMNS = frozenset({"x", "f", "g", "cv", "id", OBJECTIVE_SOURCE_COLUMN})
+_RESERVED_COLUMNS = frozenset(
+    {"x", "f", "g", "cv", "id", OBJECTIVE_SOURCE_COLUMN, IN_BOUNDS_COLUMN}
+)
 
 if TYPE_CHECKING:
     pass
@@ -42,6 +45,27 @@ class PopulationAttribute:
     dtype: type | np.dtype
     shape: tuple[int, ...] = ()
     default: Any = np.nan
+
+
+def _in_bounds_rows(collection: Any) -> np.ndarray:
+    """Return the mask of rows inside the bounds; all rows without the column."""
+    if IN_BOUNDS_COLUMN not in getattr(collection, "schema", {}):
+        return np.ones(len(collection), dtype=bool)
+    return np.asarray(collection.get_array(IN_BOUNDS_COLUMN), dtype=bool)
+
+
+def _in_bounds_objectives(archive: Any) -> Any:
+    """Return the objective rows an incumbent may be taken from."""
+    if IN_BOUNDS_COLUMN not in getattr(archive, "schema", {}):
+        return archive.f
+    inside = _in_bounds_rows(archive)
+    if inside.all():
+        return archive.f
+    if not inside.any():
+        raise ValidationError(
+            "the archive holds no row inside the bounds, so it has no best value"
+        )
+    return archive.f[inside]
 
 
 def _same_column_spec(left: PopulationAttribute, right: PopulationAttribute) -> bool:
@@ -1404,8 +1428,8 @@ class Population(Generic[T_Individual]):
 
         Reserved column names are decided by the population, not by the
         caller: the design-variable, objective, constraint, constraint-value,
-        candidate-identity, and objective-source columns are rejected, as is
-        the archive key attribute (and the observation columns of an
+        candidate-identity, objective-source, and in-bounds columns are
+        rejected, as is the archive key attribute (and the observation columns of an
         ``append`` archive). Columns that a component in use requires, such as
         the velocity of a particle swarm algorithm, are not checked: dropping
         one makes the next ``ask`` or ``tell`` that reads it fail with a

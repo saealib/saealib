@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.Optimizer &#8212; saealib 0.1.1.dev247+g1a0e8cad2 ドキュメント</title>
+    <title>saealib.Optimizer &#8212; saealib 0.1.1.dev248+g5bb07ac28 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=2128c804"></script>
+    <script src="../../_static/documentation_options.js?v=39e24c22"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1059,9 +1059,11 @@ collection.</p>
 <dd><p>Consume the delivery of one step of the run.</p>
 <p>A delivery of step 0 belongs to this node: its final delivery ranks the
 working archive and adopts the head of that order, while a partial one
-only accumulates.  Without an initializer the rows the population
-already holds stay.  Every later step hands the results to the strategy;
-the Pareto archive belongs to this node and is not passed on.</p>
+only accumulates.  Rows outside the bounds are ranked last and never
+adopted, and duplicate candidates the archive dropped fill the places the
+population would otherwise lack.  Without an initializer the rows the
+population already holds stay.  Every later step hands the results to the
+strategy; the Pareto archive belongs to this node and is not passed on.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1267,9 +1269,11 @@ variables in the problem file are refused.</p>
 <span class="sig-prename descclassname"><span class="pre">Optimizer.</span></span><span class="sig-name descname"><span class="pre">initialize</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pareto_archive</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/execution/driving.html#Optimizer.initialize"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.Optimizer.initialize" title="Link to this definition">#</a></dt>
 <dd><p>Return the step-0 proposal of the initializer's candidates.</p>
 <p>A candidate that already carries an objective value is recorded in the
-archives through <cite>_intake</cite> here and stays outside the plan.  Without an
-initializer the rows of the population are the proposal, with nothing
-to evaluate or record.</p>
+archives through <cite>_intake</cite> here and stays outside the plan.  Every other
+candidate is repaired once and evaluated as often as a
+<cite>RepeatedEvaluation</cite> of the strategy evaluates later candidates.
+Without an initializer the rows of the population are the proposal,
+with nothing to evaluate or record.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

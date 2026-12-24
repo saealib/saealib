@@ -23,8 +23,9 @@ initial_candidates(
 ) -> Population
 ```
 
-Initializerは候補行を返すだけです。評価や評価回数の計上は行いません。Runtimeがステップ0で目的値を持たない行を1つの計画で評価し、解決済みの比較器でArchiveを順位付けして、その先頭を初期Populationとして保持します。
+Initializerは候補行を返すだけです。評価や評価回数の計上は行いません。Runtimeがステップ0で目的値を持たない行を修復し、1つの計画で評価します。その後、解決済みの比較器でArchiveを順位付けして、その先頭を初期Populationとして保持します。
 `limit`はステップがハード評価予算に追加できる行数、ハード予算がなければ`None`です。組み込みInitializerは最大`min(n_init_archive, limit)`件の候補を生成します。
+戦略のプランナーが`RepeatedEvaluation(k)`なら、初期候補も1件につき`k`回評価します。このとき`limit`は予算を`k`で割った値になり、`k * n_init_population`に満たないハード予算は実行の開始前にエラーになります。
 
 `progress`はステップ0のカウンターを`Progress`として渡します。
 
@@ -40,6 +41,28 @@ Initializerは候補行を返すだけです。評価や評価回数の計上は
 4クラスともコンストラクタ`(n_init_archive, n_init_population, seed=None)`を共有します。
 ベクトル用Initializerは候補をPopulationの`x`列に書き込み、`GenomeInitializer`は問題の`SearchSpace`を通じて`genome`に書き込みます。
 ランキング後のArchiveとPopulationのサイズはRuntimeが適用し、上位候補を残すために`n_init_population`を使います。
+小さい離散空間では、丸めた結果、複数の候補が同じ行になることがあります。Archiveはその行を1つだけ保存し、評価済みの重複した候補が`n_init_population`に届くまで初期Populationを埋めます。
+
+## Runtimeによる初期行の扱い
+
+目的値を持たない行は、評価の前に修復されます。`Optimizer(repair=...)`の部品を1回適用した後、境界へ切り詰め、整数変数とカテゴリ変数を丸めます。
+`InitialEvaluationStartEvent.candidates_x`には修復後の値が入ります。ベクトルでないGenomeは変更しません。
+
+`f`を持つ行は評価せず、そのまま保存します。Runtimeはこれらの行を先に検査します。検査の内容は、`initial_candidates()`が返した行でも、`archive`へ直接書き込んだ行でも同じです。`archive`へ書き込んだ行が初期Populationに入るのは、`initial_candidates()`が1行以上を返した場合だけです。
+
+| 保存済みの行 | 結果 |
+|---|---|
+| 境界の外にある | `in_bounds`を`False`にしてArchiveに残し、該当する行数を`RuntimeWarning`で1回知らせる |
+| 整数変数が小数、カテゴリ変数が未知のコード、または値がNaNか無限大 | 評価の前に`ValidationError` |
+| 制約付き問題で`g`がない、または`g`にNaNがある | 評価の前に`ValidationError` |
+| すべての行が境界の外にあり、評価する行も残っていない | `ValidationError`。`f`のない候補を加えるか、境界を広げる。`n_init_population=0`の場合はエラーにならず、これらの行だけで実行を始める |
+
+### `in_bounds`列
+
+Runtimeは、メインのArchiveに入るすべての行について真偽値の列`in_bounds`を計算します。コンポーネントはこの列を読めますが、宣言はできません。戦略やInitializerを呼び出すたびにRuntimeが列を計算し直すため、コンポーネントが値を書き込んでも反映されません。
+サロゲートモデルはArchiveのすべての行で学習します。`in_bounds`が`False`の行は初期PopulationにもParetoアーカイブにも入らず、`Result`、履歴の`best_f`、組み込みの獲得関数が使う最良値の対象にもなりません。
+候補を修復しない独自アルゴリズムなどから、境界の外の行が実行中に入った場合も同じ印が付き、実行ごとに1回だけ警告します。
+最良の行を探す獲得関数や学習データを自作する場合は、`archive.get_array("in_bounds")`で行を絞ってください。
 
 ## 独自Initializerの実装方法
 
@@ -64,7 +87,32 @@ class StoredSolutions(Initializer):
         return candidates
 ```
 
-返す行はRuntimeが評価するため、再度評価してはならない候補はあらかじめ目的値を持たせられます。その場合Runtimeは評価を計上せずにArchiveへ記録します。
+評価済みの解を再利用するには、目的値を`f`として渡します。制約付き問題では、生の制約値も`g`として渡します。
+
+```python
+import numpy as np
+from saealib import Initializer
+
+
+class EvaluatedSolutions(Initializer):
+    """Start a run from solutions with known values."""
+
+    def __init__(self, x: np.ndarray, f: np.ndarray) -> None:
+        self.x = np.array(x, dtype=np.float64)
+        self.f = np.array(f, dtype=np.float64).reshape(len(self.x), -1)
+
+    def initial_candidates(self, population, archive, *, progress, limit):
+        columns = {"x": self.x, "f": self.f}
+        if self.problem.n_constraints:
+            evaluate = self.problem.evaluate_constraints
+            columns["g"] = np.array([evaluate(row) for row in self.x])
+        candidates = population.empty_like(capacity=len(self.x))
+        candidates.extend(columns)
+        return candidates
+```
+
+保存済みの行と新しい行を混ぜるには、これから評価する行の`f`をNaNにします。
+`g`の渡し忘れを検出できるのは、`population.empty_like()`で作った`Population`です。独自のスキーマで`g`の既定値を`0`などにした`Population`では、渡し忘れと本当の値を区別できず、エラーになりません。
 
 初期評価の開始と終了は`CallbackManager`の`InitialEvaluationStartEvent`と`InitialEvaluationEndEvent`で観測できます。
 ベクトルでないGenomeを`x`配列へ変換せず、初期提案を通じて候補IDとGenomeを保ちます。

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.result &#8212; saealib 0.1.1.dev247+g1a0e8cad2 ドキュメント</title>
+    <title>saealib.result &#8212; saealib 0.1.1.dev248+g5bb07ac28 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=2128c804"></script>
+    <script src="../../_static/documentation_options.js?v=39e24c22"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1032,8 +1032,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    feasible : bool</span>
 <span class="sd">        Whether the solutions in ``x``/``f`` satisfy every constraint within</span>
 <span class="sd">        its own tolerance. ``True`` for a problem without constraints. When</span>
-<span class="sd">        ``False``, no evaluated solution is feasible and ``x``/``f`` hold the</span>
-<span class="sd">        solutions with the minimum ``cv``.</span>
+<span class="sd">        ``False``, no evaluated solution inside the bounds is feasible and</span>
+<span class="sd">        ``x``/``f`` hold the solutions with the minimum ``cv``.</span>
 <span class="sd">    fe : int</span>
 <span class="sd">        Rows charged to the optimization&#39;s problem at the publication the</span>
 <span class="sd">        result was built from, including the rows of step 0; equal to</span>
@@ -1116,6 +1116,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">is_default</span> <span class="o">=</span> <span class="n">criterion</span> <span class="ow">is</span> <span class="kc">None</span>
         <span class="n">criterion</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_criterion</span><span class="p">(</span><span class="n">criterion</span><span class="p">)</span>
         <span class="n">f</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_archive_values</span><span class="p">()</span>
+        <span class="n">inside</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_in_bounds_indices</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">is_default</span><span class="p">:</span>
             <span class="n">pool</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_selection_pool</span><span class="p">()</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
@@ -1124,7 +1125,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">index</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_first_front</span><span class="p">(</span><span class="n">criterion</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="n">pool</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">archive</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ranking_archive</span><span class="p">()</span>
+            <span class="n">archive</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">inside</span><span class="p">)</span>
             <span class="n">rule</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">criterion</span><span class="p">,</span> <span class="s2">&quot;constraint_rule&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">rule</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators.rules</span><span class="w"> </span><span class="kn">import</span> <span class="n">_rule_binding</span>
@@ -1146,7 +1147,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">order</span> <span class="o">=</span> <span class="n">criterion</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">order</span> <span class="o">=</span> <span class="n">criterion</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
-            <span class="n">index</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">order</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+            <span class="n">index</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">inside</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">order</span><span class="p">[</span><span class="mi">0</span><span class="p">])])</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_archive_row</span><span class="p">(</span><span class="n">index</span><span class="p">)</span></div>
 
 
@@ -1191,17 +1192,22 @@ window.runMermaid = runMermaid;</script>
             <span class="n">pool</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_selection_pool</span><span class="p">()</span>
             <span class="n">indices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_first_front</span><span class="p">(</span><span class="n">criterion</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="n">pool</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">ranking</span> <span class="o">=</span> <span class="n">criterion</span><span class="o">.</span><span class="n">_ranking</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ranking_archive</span><span class="p">(),</span> <span class="n">problem</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">)</span>
+            <span class="n">inside</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_in_bounds_indices</span><span class="p">()</span>
+            <span class="n">ranking</span> <span class="o">=</span> <span class="n">criterion</span><span class="o">.</span><span class="n">_ranking</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">inside</span><span class="p">),</span> <span class="n">problem</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span>
+            <span class="p">)</span>
             <span class="n">tier_array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ranking</span><span class="o">.</span><span class="n">tier</span><span class="p">)</span>
             <span class="n">minimum</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">tier_array</span><span class="p">)</span>
             <span class="n">pool</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">tier_array</span> <span class="o">==</span> <span class="n">minimum</span><span class="p">)</span>
-            <span class="n">indices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_first_front</span><span class="p">(</span>
-                <span class="n">criterion</span><span class="p">,</span>
-                <span class="n">f</span><span class="p">,</span>
-                <span class="n">pool</span><span class="p">,</span>
-                <span class="n">values</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ranking</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span>
-                <span class="n">ranking</span><span class="o">=</span><span class="n">ranking</span><span class="p">,</span>
-            <span class="p">)</span>
+            <span class="n">indices</span> <span class="o">=</span> <span class="n">inside</span><span class="p">[</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_first_front</span><span class="p">(</span>
+                    <span class="n">criterion</span><span class="p">,</span>
+                    <span class="n">f</span><span class="p">,</span>
+                    <span class="n">pool</span><span class="p">,</span>
+                    <span class="n">values</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ranking</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span>
+                    <span class="n">ranking</span><span class="o">=</span><span class="n">ranking</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="p">]</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_archive_rows</span><span class="p">(</span><span class="n">indices</span><span class="p">)</span></div>
 
 
@@ -1226,25 +1232,38 @@ window.runMermaid = runMermaid;</script>
         <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">f</span><span class="p">,</span> <span class="n">cv</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_ranking_archive</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a writable copy of the archive for comparator ranking caches.&quot;&quot;&quot;</span>
-        <span class="n">archive</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span>
-        <span class="k">return</span> <span class="n">archive</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">))</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_in_bounds_indices</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the archive rows a solution may be selected from.&quot;&quot;&quot;</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_in_bounds_rows</span>
+
+        <span class="n">indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">_in_bounds_rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="p">))</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">indices</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;Cannot select solutions from a result whose archive holds no row &quot;</span>
+                <span class="s2">&quot;inside the bounds.&quot;</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">indices</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_feasible_archive_rows</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_in_bounds_rows</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.constraint</span><span class="w"> </span><span class="kn">import</span> <span class="n">_feasible_rows</span>
 
-        <span class="k">return</span> <span class="n">_feasible_rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span><span class="p">)</span>
+        <span class="n">archive</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span>
+        <span class="k">return</span> <span class="n">_feasible_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">_in_bounds_rows</span><span class="p">(</span>
+            <span class="n">archive</span>
+        <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_selection_pool</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
         <span class="n">_</span><span class="p">,</span> <span class="n">cv</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_archive_values</span><span class="p">()</span>
         <span class="n">indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_feasible_archive_rows</span><span class="p">())</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">indices</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">indices</span>
+        <span class="n">inside</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_in_bounds_indices</span><span class="p">()</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">cv</span><span class="p">[</span><span class="n">inside</span><span class="p">]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">cv</span><span class="p">))])</span>
+            <span class="k">return</span> <span class="n">inside</span><span class="p">[[</span><span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">cv</span><span class="p">))]]</span>
         <span class="n">minimum</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">cv</span> <span class="o">==</span> <span class="n">np</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">cv</span><span class="p">))</span>
-        <span class="k">return</span> <span class="n">minimum</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">minimum</span><span class="p">)</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">cv</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">inside</span><span class="p">[</span><span class="n">minimum</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">minimum</span><span class="p">)</span> <span class="k">else</span> <span class="n">inside</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_first_front</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithms.pymoo_algorithm &#8212; saealib 0.1.1.dev247+g1a0e8cad2 documentation</title>
+    <title>saealib.algorithms.pymoo_algorithm &#8212; saealib 0.1.1.dev248+g5bb07ac28 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=b83273aa"></script>
+    <script src="../../../_static/documentation_options.js?v=a0f8f78c"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -981,6 +981,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">OBJECTIVE_SOURCE_COLUMN</span><span class="p">,</span>
     <span class="n">UNKNOWN_SOURCE_CODE</span><span class="p">,</span>
+    <span class="n">_in_bounds_rows</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">Problem</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.view</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProblemView</span>
@@ -1122,7 +1123,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the wrapped engine&#39;s next infill candidates.&quot;&quot;&quot;</span>
-        <span class="k">del</span> <span class="n">archive</span><span class="p">,</span> <span class="n">n_offspring</span>
+        <span class="k">del</span> <span class="n">n_offspring</span>
         <span class="n">problem</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span>
         <span class="n">source</span> <span class="o">=</span> <span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_working_engine</span>
@@ -1132,13 +1133,14 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_initialized</span><span class="p">:</span>
             <span class="n">size</span> <span class="o">=</span> <span class="n">_population_size</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">source</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">size</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">size</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="n">_population_size_mismatch_error</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">))</span>
+                <span class="k">raise</span> <span class="n">_population_size_mismatch_error</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_working_engine</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
         <span class="n">engine</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_working_engine</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_initialized</span><span class="p">:</span>
             <span class="n">_initialize_engine</span><span class="p">(</span>
                 <span class="n">engine</span><span class="p">,</span>
                 <span class="n">population</span><span class="p">,</span>
+                <span class="n">archive</span><span class="p">,</span>
                 <span class="n">problem</span><span class="p">,</span>
                 <span class="n">_driver_bounds</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span><span class="o">.</span><span class="n">bounds</span><span class="p">,</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span>
@@ -1355,6 +1357,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_initialize_engine</span><span class="p">(</span>
     <span class="n">pymoo_algorithm</span><span class="p">:</span> <span class="n">_PymooAlgorithmLike</span><span class="p">,</span>
     <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
+    <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
     <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">,</span>
     <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
     <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span>
@@ -1377,7 +1380,7 @@ window.runMermaid = runMermaid;</script>
             <span class="sa">f</span><span class="s2">&quot;pymoo algorithm&#39;s initial population size (</span><span class="si">{</span><span class="n">got</span><span class="si">}</span><span class="s2">, from its own &quot;</span>
             <span class="sa">f</span><span class="s2">&quot;pop_size) must equal saealib&#39;s initial population size &quot;</span>
             <span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span><span class="si">}</span><span class="s2">, from the initializer&#39;s n_init_population). &quot;</span>
-            <span class="s2">&quot;Set both to the same value.&quot;</span>
+            <span class="o">+</span> <span class="n">_size_remedy</span><span class="p">(</span><span class="n">got</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">),</span> <span class="n">archive</span><span class="p">)</span>
         <span class="p">)</span>
     <span class="n">init</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">&quot;X&quot;</span><span class="p">,</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">))</span>
     <span class="k">if</span> <span class="s2">&quot;id&quot;</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
@@ -1653,14 +1656,28 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">population</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_size_remedy</span><span class="p">(</span><span class="n">size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">population_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return how to make the first population and the engine agree in size.&quot;&quot;&quot;</span>
+    <span class="n">outside</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">count_nonzero</span><span class="p">(</span><span class="o">~</span><span class="n">_in_bounds_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">)))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">outside</span> <span class="ow">or</span> <span class="n">size</span> <span class="o">&lt;=</span> <span class="n">population_size</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">&quot;Set both to the same value.&quot;</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">outside</span><span class="si">}</span><span class="s2"> rows outside the bounds were left out of the population. &quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;Provide at least </span><span class="si">{</span><span class="n">size</span><span class="si">}</span><span class="s2"> initial rows inside the bounds, or set both &quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;pop_size and n_init_population to </span><span class="si">{</span><span class="n">population_size</span><span class="si">}</span><span class="s2">.&quot;</span>
+    <span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_population_size_mismatch_error</span><span class="p">(</span>
-    <span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">population_size</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConfigurationError</span><span class="p">:</span>
+    <span class="n">population_size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
+    <span class="n">remedy</span> <span class="o">=</span> <span class="n">_size_remedy</span><span class="p">(</span><span class="n">size</span><span class="p">,</span> <span class="n">population_size</span><span class="p">,</span> <span class="n">archive</span><span class="p">)</span>
     <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
         <span class="sa">f</span><span class="s2">&quot;pymoo algorithm&#39;s initial population size (</span><span class="si">{</span><span class="n">size</span><span class="si">}</span><span class="s2">, from its first &quot;</span>
         <span class="sa">f</span><span class="s2">&quot;population) must equal saealib&#39;s initial population size &quot;</span>
         <span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="n">population_size</span><span class="si">}</span><span class="s2">, from the initializer&#39;s n_init_population). &quot;</span>
-        <span class="s2">&quot;Set both to the same value.&quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">remedy</span><span class="si">}</span><span class="s2">&quot;</span>
     <span class="p">)</span>
     <span class="n">binding</span> <span class="o">=</span> <span class="n">_binding_of</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
     <span class="k">assert</span> <span class="n">binding</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
@@ -1671,7 +1688,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">code</span><span class="o">=</span><span class="s2">&quot;pymoo_pop_size_mismatch&quot;</span><span class="p">,</span>
         <span class="n">message</span><span class="o">=</span><span class="n">message</span><span class="p">,</span>
         <span class="n">path</span><span class="o">=</span><span class="n">position</span><span class="p">,</span>
-        <span class="n">resolutions</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;Set both to the same value.&quot;</span><span class="p">,),</span>
+        <span class="n">resolutions</span><span class="o">=</span><span class="p">(</span><span class="n">remedy</span><span class="p">,),</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">ConfigurationError</span><span class="p">(</span>
         <span class="n">message</span><span class="p">,</span> <span class="n">code</span><span class="o">=</span><span class="s2">&quot;pymoo_pop_size_mismatch&quot;</span><span class="p">,</span> <span class="n">diagnostics</span><span class="o">=</span><span class="p">(</span><span class="n">diagnostic</span><span class="p">,)</span>

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.callback.handlers &#8212; saealib 0.1.1.dev247+g1a0e8cad2 documentation</title>
+    <title>saealib.callback.handlers &#8212; saealib 0.1.1.dev248+g5bb07ac28 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=b83273aa"></script>
+    <script src="../../../_static/documentation_options.js?v=a0f8f78c"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -961,14 +961,22 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.callback.events</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">_EventContext</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">non_dominated_sort</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.indicators</span><span class="w"> </span><span class="kn">import</span> <span class="n">hypervolume</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_in_bounds_rows</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_in_bounds_archive</span><span class="p">(</span><span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the archive without its rows outside the bounds.&quot;&quot;&quot;</span>
+    <span class="n">inside</span> <span class="o">=</span> <span class="n">_in_bounds_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">archive</span> <span class="k">if</span> <span class="n">inside</span><span class="o">.</span><span class="n">all</span><span class="p">()</span> <span class="k">else</span> <span class="n">archive</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">inside</span><span class="p">))</span>
 
 
 <div class="viewcode-block" id="logging_generation">
@@ -998,11 +1006,10 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">n_obj</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
         <span class="n">cmp</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">comparator</span>
-        <span class="n">sorted_idxs</span> <span class="o">=</span> <span class="n">cmp</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="p">)</span>
+        <span class="n">archive</span> <span class="o">=</span> <span class="n">_in_bounds_archive</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="p">)</span>
+        <span class="n">sorted_idxs</span> <span class="o">=</span> <span class="n">cmp</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
         <span class="n">best_f</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[</span><span class="n">sorted_idxs</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
-            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">sorted_idxs</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
-            <span class="k">else</span> <span class="s2">&quot;n/a&quot;</span>
+            <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[</span><span class="n">sorted_idxs</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">sorted_idxs</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">&quot;n/a&quot;</span>
         <span class="p">)</span>
         <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
             <span class="s2">&quot;Generation </span><span class="si">%d</span><span class="s2"> started. fe: </span><span class="si">%d</span><span class="s2">. Best f: </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span>
@@ -1011,7 +1018,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">best_f</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">_in_bounds_archive</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="p">)</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
         <span class="n">_</span><span class="p">,</span> <span class="n">fronts</span> <span class="o">=</span> <span class="n">non_dominated_sort</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
         <span class="n">front1_idxs</span> <span class="o">=</span> <span class="n">fronts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">fronts</span> <span class="k">else</span> <span class="p">[]</span>
         <span class="n">front1_size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">front1_idxs</span><span class="p">)</span>
@@ -1068,7 +1075,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span>
 
         <span class="n">ctx</span><span class="p">:</span> <span class="n">_EventContext</span> <span class="o">=</span> <span class="n">event</span><span class="o">.</span><span class="n">ctx</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">_in_bounds_archive</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="p">)</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
         <span class="n">_</span><span class="p">,</span> <span class="n">fronts</span> <span class="o">=</span> <span class="n">non_dominated_sort</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">fronts</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">fronts</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
             <span class="k">return</span>

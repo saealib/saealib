@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.ExpectedImprovement &#8212; saealib 0.1.1.dev247+g1a0e8cad2 documentation</title>
+    <title>saealib.ExpectedImprovement &#8212; saealib 0.1.1.dev248+g5bb07ac28 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b83273aa"></script>
+    <script src="../../_static/documentation_options.js?v=a0f8f78c"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -906,7 +906,7 @@ of Global Optimization</em>, 13(4), 455-492.</p>
 <td><p>Check the problem this component is used with before it enters.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.ExpectedImprovement.compute_reference" title="saealib.ExpectedImprovement.compute_reference"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_reference</span></code></a></p></td>
-<td><p>Return fixed reference if set, otherwise component-wise best from archive.</p></td>
+<td><p>Return the fixed reference or the best archive values inside the bounds.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.ExpectedImprovement.evaluate" title="saealib.ExpectedImprovement.evaluate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate</span></code></a></p></td>
 <td><p>Reject <code class="docutils literal notranslate"><span class="pre">prediction</span> <span class="pre">is</span> <span class="pre">None</span></code>, resolve the reference, then <code class="docutils literal notranslate"><span class="pre">score()</span></code>.</p></td>
@@ -1048,7 +1048,7 @@ reported without refusing.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.ExpectedImprovement.compute_reference">
 <span class="sig-prename descclassname"><span class="pre">ExpectedImprovement.</span></span><span class="sig-name descname"><span class="pre">compute_reference</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/ei.html#ExpectedImprovement.compute_reference"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.ExpectedImprovement.compute_reference" title="Link to this definition">#</a></dt>
-<dd><p>Return fixed reference if set, otherwise component-wise best from archive.</p>
+<dd><p>Return the fixed reference or the best archive values inside the bounds.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

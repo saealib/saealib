@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.Result &#8212; saealib 0.1.1.dev247+g1a0e8cad2 ドキュメント</title>
+    <title>saealib.Result &#8212; saealib 0.1.1.dev248+g5bb07ac28 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=2128c804"></script>
+    <script src="../../_static/documentation_options.js?v=39e24c22"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -911,8 +911,8 @@ for single-objective, <code class="docutils literal notranslate"><span class="pr
 <span class="sig-name descname"><span class="pre">feasible</span></span><a class="headerlink" href="#saealib.Result.feasible" title="Link to this definition">#</a></dt>
 <dd><p>Whether the solutions in <code class="docutils literal notranslate"><span class="pre">x</span></code>/<code class="docutils literal notranslate"><span class="pre">f</span></code> satisfy every constraint within
 its own tolerance. <code class="docutils literal notranslate"><span class="pre">True</span></code> for a problem without constraints. When
-<code class="docutils literal notranslate"><span class="pre">False</span></code>, no evaluated solution is feasible and <code class="docutils literal notranslate"><span class="pre">x</span></code>/<code class="docutils literal notranslate"><span class="pre">f</span></code> hold the
-solutions with the minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">False</span></code>, no evaluated solution inside the bounds is feasible and
+<code class="docutils literal notranslate"><span class="pre">x</span></code>/<code class="docutils literal notranslate"><span class="pre">f</span></code> hold the solutions with the minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>bool</p>

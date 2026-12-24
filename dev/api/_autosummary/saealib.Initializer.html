@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.Initializer &#8212; saealib 0.1.1.dev247+g1a0e8cad2 documentation</title>
+    <title>saealib.Initializer &#8212; saealib 0.1.1.dev248+g5bb07ac28 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b83273aa"></script>
+    <script src="../../_static/documentation_options.js?v=a0f8f78c"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1002,6 +1002,10 @@ reported without refusing.</p>
 <dt class="sig sig-object py" id="saealib.Initializer.initial_candidates">
 <span class="sig-prename descclassname"><span class="pre">Initializer.</span></span><span class="sig-name descname"><span class="pre">initial_candidates</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/initializers/base.html#Initializer.initial_candidates"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.Initializer.initial_candidates" title="Link to this definition">#</a></dt>
 <dd><p>Return the candidate rows the run starts from.</p>
+<p>A row whose <code class="docutils literal notranslate"><span class="pre">f</span></code> is missing (NaN) is repaired once and evaluated.  A
+row with <code class="docutils literal notranslate"><span class="pre">f</span></code> is stored without an evaluation; it needs values its
+variables can take and, for a constrained problem, <code class="docutils literal notranslate"><span class="pre">g</span></code>.  Stored rows
+outside the bounds train surrogates but are never a solution.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1009,7 +1013,8 @@ reported without refusing.</p>
 <li><p><strong>archive</strong> (<a class="reference internal" href="saealib.Archive.html#saealib.Archive" title="saealib.Archive"><em>Archive</em></a>) – Working archive of the step.</p></li>
 <li><p><strong>progress</strong> (<em>Progress</em>) – Step counters of the run.</p></li>
 <li><p><strong>limit</strong> (<em>int</em><em> or </em><em>None</em>) – Rows the step may add to the evaluation budget, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when
-the run has no hard budget.</p></li>
+the run has no hard budget.  It is divided by the replicates of a
+<code class="docutils literal notranslate"><span class="pre">RepeatedEvaluation</span></code> planner.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>

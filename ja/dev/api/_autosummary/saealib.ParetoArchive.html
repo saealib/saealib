@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.ParetoArchive &#8212; saealib 0.1.1.dev247+g1a0e8cad2 ドキュメント</title>
+    <title>saealib.ParetoArchive &#8212; saealib 0.1.1.dev248+g5bb07ac28 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=2128c804"></script>
+    <script src="../../_static/documentation_options.js?v=39e24c22"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1132,8 +1132,8 @@ views.</p>
 <dd><p>Drop columns from the population.</p>
 <p>Reserved column names are decided by the population, not by the
 caller: the design-variable, objective, constraint, constraint-value,
-candidate-identity, and objective-source columns are rejected, as is
-the archive key attribute (and the observation columns of an
+candidate-identity, objective-source, and in-bounds columns are
+rejected, as is the archive key attribute (and the observation columns of an
 <code class="docutils literal notranslate"><span class="pre">append</span></code> archive). Columns that a component in use requires, such as
 the velocity of a particle swarm algorithm, are not checked: dropping
 one makes the next <code class="docutils literal notranslate"><span class="pre">ask</span></code> or <code class="docutils literal notranslate"><span class="pre">tell</span></code> that reads it fail with a

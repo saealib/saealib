@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.initializers.base &#8212; saealib 0.1.1.dev247+g1a0e8cad2 ドキュメント</title>
+    <title>saealib.initializers.base &#8212; saealib 0.1.1.dev248+g5bb07ac28 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=2128c804"></script>
+    <script src="../../../_static/documentation_options.js?v=39e24c22"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1000,6 +1000,11 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the candidate rows the run starts from.</span>
 
+<span class="sd">        A row whose ``f`` is missing (NaN) is repaired once and evaluated.  A</span>
+<span class="sd">        row with ``f`` is stored without an evaluation; it needs values its</span>
+<span class="sd">        variables can take and, for a constrained problem, ``g``.  Stored rows</span>
+<span class="sd">        outside the bounds train surrogates but are never a solution.</span>
+
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        population : Population</span>
@@ -1010,7 +1015,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Step counters of the run.</span>
 <span class="sd">        limit : int or None</span>
 <span class="sd">            Rows the step may add to the evaluation budget, or ``None`` when</span>
-<span class="sd">            the run has no hard budget.</span>
+<span class="sd">            the run has no hard budget.  It is divided by the replicates of a</span>
+<span class="sd">            ``RepeatedEvaluation`` planner.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">raise</span> <span class="ne">NotImplementedError</span></div>
 </div>

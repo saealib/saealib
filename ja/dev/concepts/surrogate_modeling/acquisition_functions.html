@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev247+g1a0e8cad2 ドキュメント</title>
+    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev248+g5bb07ac28 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=2128c804"></script>
+    <script src="../../_static/documentation_options.js?v=39e24c22"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -752,6 +752,7 @@ saealib全体の規約どおり、スコアは高いほど良いです。</p>
 <section id="id9">
 <h2>独自AcquisitionFunctionの実装方法<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
 <p>独自の点ごとのスコアリング方式が必要な場合は、<code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code>/<code class="docutils literal notranslate"><span class="pre">score()</span></code>を実装します。
+アーカイブには境界の外の行が含まれることがあります。最良値は、<code class="docutils literal notranslate"><span class="pre">in_bounds</span></code>列が<code class="docutils literal notranslate"><span class="pre">True</span></code>の行だけから求めてください。
 次の例は、予測平均が閾値を下回る候補ほど高いスコアを与える単純な獲得関数です。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointwiseAcquisition</span>
 

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.population.population &#8212; saealib 0.1.1.dev247+g1a0e8cad2 ドキュメント</title>
+    <title>saealib.population.population &#8212; saealib 0.1.1.dev248+g5bb07ac28 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=2128c804"></script>
+    <script src="../../../_static/documentation_options.js?v=39e24c22"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -978,10 +978,13 @@ window.runMermaid = runMermaid;</script>
 
 <span class="n">OBJECTIVE_SOURCE_COLUMN</span> <span class="o">=</span> <span class="s2">&quot;objective_source&quot;</span>
 <span class="n">UNKNOWN_SOURCE_CODE</span> <span class="o">=</span> <span class="mi">255</span>
+<span class="n">IN_BOUNDS_COLUMN</span> <span class="o">=</span> <span class="s2">&quot;in_bounds&quot;</span>
 
 <span class="c1"># Columns the framework itself reads while producing and consuming candidates.</span>
 <span class="c1"># ``add_columns`` may add them back, but ``drop_columns`` never removes them.</span>
-<span class="n">_RESERVED_COLUMNS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">&quot;x&quot;</span><span class="p">,</span> <span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">,</span> <span class="s2">&quot;cv&quot;</span><span class="p">,</span> <span class="s2">&quot;id&quot;</span><span class="p">,</span> <span class="n">OBJECTIVE_SOURCE_COLUMN</span><span class="p">})</span>
+<span class="n">_RESERVED_COLUMNS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">&quot;x&quot;</span><span class="p">,</span> <span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">,</span> <span class="s2">&quot;cv&quot;</span><span class="p">,</span> <span class="s2">&quot;id&quot;</span><span class="p">,</span> <span class="n">OBJECTIVE_SOURCE_COLUMN</span><span class="p">,</span> <span class="n">IN_BOUNDS_COLUMN</span><span class="p">}</span>
+<span class="p">)</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="k">pass</span>
@@ -1004,6 +1007,27 @@ window.runMermaid = runMermaid;</script>
     <span class="n">shape</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">default</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_in_bounds_rows</span><span class="p">(</span><span class="n">collection</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the mask of rows inside the bounds; all rows without the column.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">IN_BOUNDS_COLUMN</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="s2">&quot;schema&quot;</span><span class="p">,</span> <span class="p">{}):</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">collection</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="n">IN_BOUNDS_COLUMN</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_in_bounds_objectives</span><span class="p">(</span><span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the objective rows an incumbent may be taken from.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">IN_BOUNDS_COLUMN</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;schema&quot;</span><span class="p">,</span> <span class="p">{}):</span>
+        <span class="k">return</span> <span class="n">archive</span><span class="o">.</span><span class="n">f</span>
+    <span class="n">inside</span> <span class="o">=</span> <span class="n">_in_bounds_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">inside</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">archive</span><span class="o">.</span><span class="n">f</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">inside</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+            <span class="s2">&quot;the archive holds no row inside the bounds, so it has no best value&quot;</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">archive</span><span class="o">.</span><span class="n">f</span><span class="p">[</span><span class="n">inside</span><span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_same_column_spec</span><span class="p">(</span><span class="n">left</span><span class="p">:</span> <span class="n">PopulationAttribute</span><span class="p">,</span> <span class="n">right</span><span class="p">:</span> <span class="n">PopulationAttribute</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -2427,8 +2451,8 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">        Reserved column names are decided by the population, not by the</span>
 <span class="sd">        caller: the design-variable, objective, constraint, constraint-value,</span>
-<span class="sd">        candidate-identity, and objective-source columns are rejected, as is</span>
-<span class="sd">        the archive key attribute (and the observation columns of an</span>
+<span class="sd">        candidate-identity, objective-source, and in-bounds columns are</span>
+<span class="sd">        rejected, as is the archive key attribute (and the observation columns of an</span>
 <span class="sd">        ``append`` archive). Columns that a component in use requires, such as</span>
 <span class="sd">        the velocity of a particle swarm algorithm, are not checked: dropping</span>
 <span class="sd">        one makes the next ``ask`` or ``tell`` that reads it fail with a</span>

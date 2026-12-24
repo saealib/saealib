@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev247+g1a0e8cad2 documentation</title>
+    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev248+g5bb07ac28 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=b83273aa"></script>
+    <script src="../../../_static/documentation_options.js?v=a0f8f78c"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -983,8 +983,9 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numbers</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">weakref</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Generator</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">contextmanager</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ClassVar</span>
 
@@ -1005,14 +1006,24 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span><span class="p">,</span> <span class="n">ValidationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._archive_rows</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_STANDARD_COLUMNS</span><span class="p">,</span>
+    <span class="n">add_owner_rows</span><span class="p">,</span>
     <span class="n">append_archive_rows</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._ledger</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluationPlan</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.observation</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span><span class="p">,</span> <span class="n">_StopPredicate</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.planning</span><span class="w"> </span><span class="kn">import</span> <span class="n">FidelityPromotion</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.feedback</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">,</span>
+    <span class="n">OBJECTIVE_SOURCE_COLUMN</span><span class="p">,</span>
+    <span class="n">TRUE</span><span class="p">,</span>
+    <span class="n">UNKNOWN_SOURCE_CODE</span><span class="p">,</span>
+    <span class="n">_set_objectives_true</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.planning</span><span class="w"> </span><span class="kn">import</span> <span class="n">FidelityPromotion</span><span class="p">,</span> <span class="n">RepeatedEvaluation</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">DenseVectorBatch</span><span class="p">,</span> <span class="n">Population</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_in_bounds_rows</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">Termination</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.variables</span><span class="w"> </span><span class="kn">import</span> <span class="n">CategoricalVariable</span><span class="p">,</span> <span class="n">IntegerVariable</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.runtime</span><span class="w"> </span><span class="kn">import</span> <span class="n">Runtime</span>
@@ -1752,43 +1763,40 @@ window.runMermaid = runMermaid;</script>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the step-0 proposal of the initializer&#39;s candidates.</span>
 
 <span class="sd">        A candidate that already carries an objective value is recorded in the</span>
-<span class="sd">        archives through `_intake` here and stays outside the plan.  Without an</span>
-<span class="sd">        initializer the rows of the population are the proposal, with nothing</span>
-<span class="sd">        to evaluate or record.</span>
+<span class="sd">        archives through `_intake` here and stays outside the plan.  Every other</span>
+<span class="sd">        candidate is repaired once and evaluated as often as a</span>
+<span class="sd">        `RepeatedEvaluation` of the strategy evaluates later candidates.</span>
+<span class="sd">        Without an initializer the rows of the population are the proposal,</span>
+<span class="sd">        with nothing to evaluate or record.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">initializer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span>
                 <span class="n">candidates</span><span class="o">=</span><span class="n">population</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">))</span>
             <span class="p">)</span>
-        <span class="n">candidates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">initial_candidates</span><span class="p">(</span>
-            <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span>
-        <span class="p">)</span>
+        <span class="n">replicates</span> <span class="o">=</span> <span class="n">_initial_replicates</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="k">with</span> <span class="n">_missing_constraint_values</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">):</span>
+            <span class="n">candidates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">initial_candidates</span><span class="p">(</span>
+                <span class="n">population</span><span class="p">,</span>
+                <span class="n">archive</span><span class="p">,</span>
+                <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span>
+                <span class="n">limit</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">limit</span> <span class="o">//</span> <span class="n">replicates</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_complete_written_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_require_row_in_bounds</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
             <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span><span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">)</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
         <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)])</span>
         <span class="n">unstored</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">values</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">values</span><span class="o">.</span><span class="n">ndim</span><span class="p">)))</span>
-        <span class="n">plan</span> <span class="o">=</span> <span class="n">EvaluationPlan</span><span class="o">.</span><span class="n">of</span><span class="p">(</span><span class="n">ids</span><span class="p">[</span><span class="n">unstored</span><span class="p">])</span> <span class="k">if</span> <span class="n">unstored</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="k">else</span> <span class="n">EvaluationPlan</span><span class="p">()</span>
+        <span class="n">plan</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">EvaluationPlan</span><span class="o">.</span><span class="n">of</span><span class="p">(</span><span class="n">ids</span><span class="p">[</span><span class="n">unstored</span><span class="p">],</span> <span class="n">replicates</span><span class="o">=</span><span class="n">replicates</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">unstored</span><span class="o">.</span><span class="n">any</span><span class="p">()</span>
+            <span class="k">else</span> <span class="n">EvaluationPlan</span><span class="p">()</span>
+        <span class="p">)</span>
         <span class="n">stored_rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="o">~</span><span class="n">unstored</span><span class="p">)</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="nb">len</span><span class="p">(</span><span class="n">stored_rows</span><span class="p">)</span>
-            <span class="ow">and</span> <span class="s2">&quot;g&quot;</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span>
-            <span class="ow">and</span> <span class="s2">&quot;cv&quot;</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span>
-            <span class="ow">and</span> <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-        <span class="p">):</span>
-            <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._derivation</span><span class="w"> </span><span class="kn">import</span> <span class="n">aggregate_violations</span><span class="p">,</span> <span class="n">collection_x</span>
-
-            <span class="n">g_rows</span> <span class="o">=</span> <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)[</span><span class="n">stored_rows</span><span class="p">]</span>
-            <span class="n">x_rows</span> <span class="o">=</span> <span class="n">collection_x</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">stored_rows</span><span class="p">)</span>
-            <span class="n">derived</span> <span class="o">=</span> <span class="n">aggregate_violations</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">violation_aggregator</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span><span class="p">,</span>
-                <span class="n">g_rows</span><span class="p">,</span>
-                <span class="n">x_rows</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="n">cv_values</span> <span class="o">=</span> <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-            <span class="n">cv_values</span><span class="p">[</span><span class="n">stored_rows</span><span class="p">]</span> <span class="o">=</span> <span class="n">derived</span>
-            <span class="n">candidates</span><span class="o">.</span><span class="n">update_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">,</span> <span class="n">cv_values</span><span class="p">)</span>
+        <span class="n">_check_stored_rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">stored_rows</span><span class="p">)</span>
+        <span class="n">candidates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_repaired_candidates</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">unstored</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_derive_stored_cv</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">stored_rows</span><span class="p">)</span>
         <span class="n">_intake</span><span class="p">(</span>
             <span class="n">candidates</span><span class="p">,</span>
             <span class="n">stored_rows</span><span class="p">,</span>
@@ -1796,8 +1804,75 @@ window.runMermaid = runMermaid;</script>
             <span class="n">pareto_archive</span><span class="p">,</span>
             <span class="n">columns</span><span class="o">=</span><span class="p">(),</span>
         <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">unstored</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_require_row_in_bounds</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span><span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span> <span class="n">plan</span><span class="o">=</span><span class="n">plan</span><span class="p">)</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_require_row_in_bounds</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Refuse stored rows that cannot supply an initial population.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="ow">not</span> <span class="n">_in_bounds_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">()</span>
+            <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">initializer</span><span class="p">,</span> <span class="s2">&quot;n_init_population&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">0</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;all </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span><span class="si">}</span><span class="s2"> stored rows are outside the bounds of the &quot;</span>
+                <span class="s2">&quot;problem and no initial candidate is left to evaluate, so the run &quot;</span>
+                <span class="s2">&quot;has no initial population. Add candidates without &#39;f&#39;, or widen &quot;</span>
+                <span class="s2">&quot;the bounds&quot;</span>
+            <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_complete_written_rows</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Check and complete the rows an initializer wrote into the archive.&quot;&quot;&quot;</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">))</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">values</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+        <span class="n">_check_stored_rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">rows</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_derive_stored_cv</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">rows</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">OBJECTIVE_SOURCE_COLUMN</span> <span class="ow">in</span> <span class="n">archive</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+            <span class="n">source</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="n">OBJECTIVE_SOURCE_COLUMN</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">unknown</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="n">source</span><span class="p">[</span><span class="n">rows</span><span class="p">]</span> <span class="o">==</span> <span class="n">UNKNOWN_SOURCE_CODE</span><span class="p">]</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">unknown</span><span class="p">):</span>
+                <span class="n">source</span><span class="p">[</span><span class="n">unknown</span><span class="p">]</span> <span class="o">=</span> <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="n">TRUE</span><span class="p">]</span>
+                <span class="n">archive</span><span class="o">.</span><span class="n">update_array</span><span class="p">(</span><span class="n">OBJECTIVE_SOURCE_COLUMN</span><span class="p">,</span> <span class="n">source</span><span class="p">)</span>
+        <span class="n">archive</span><span class="o">.</span><span class="n">_refresh_in_bounds</span><span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_derive_stored_cv</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">collection</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Derive ``cv`` of the given stored rows from their ``g``.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="ow">not</span> <span class="p">{</span><span class="s2">&quot;g&quot;</span><span class="p">,</span> <span class="s2">&quot;cv&quot;</span><span class="p">}</span> <span class="o">&lt;=</span> <span class="nb">set</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">schema</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="ow">not</span> <span class="n">collection</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="p">):</span>
+            <span class="k">return</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._derivation</span><span class="w"> </span><span class="kn">import</span> <span class="n">aggregate_violations</span><span class="p">,</span> <span class="n">collection_x</span>
+
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">collection</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">cv</span><span class="p">[</span><span class="n">rows</span><span class="p">]</span> <span class="o">=</span> <span class="n">aggregate_violations</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">violation_aggregator</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span><span class="p">,</span>
+            <span class="n">collection</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
+            <span class="n">collection_x</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">rows</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="n">collection</span><span class="o">.</span><span class="n">update_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">,</span> <span class="n">cv</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_repaired_candidates</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the candidates with the given rows repaired and projected.&quot;&quot;&quot;</span>
+        <span class="n">genomes</span> <span class="o">=</span> <span class="n">candidates</span><span class="o">.</span><span class="n">genomes</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">genomes</span><span class="p">,</span> <span class="n">DenseVectorBatch</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">candidates</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.repair</span><span class="w"> </span><span class="kn">import</span> <span class="n">repair_candidates</span>
+
+        <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">genomes</span><span class="o">.</span><span class="n">array</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">repaired</span> <span class="o">=</span> <span class="n">repair_candidates</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">problem</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">repair</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">repair</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">repaired</span><span class="p">,</span> <span class="n">equal_nan</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">candidates</span>
+        <span class="n">candidates</span> <span class="o">=</span> <span class="n">candidates</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">))</span>
+        <span class="k">if</span> <span class="s2">&quot;x&quot;</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+            <span class="n">candidates</span><span class="o">.</span><span class="n">update_rows</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="p">{</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">repaired</span><span class="p">})</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">candidates</span><span class="o">.</span><span class="n">update_rows</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="p">{},</span> <span class="n">genome</span><span class="o">=</span><span class="n">DenseVectorBatch</span><span class="p">(</span><span class="n">repaired</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">candidates</span>
 
 <div class="viewcode-block" id="Optimizer.propose">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Optimizer.html#saealib.Optimizer.propose">[docs]</a>
@@ -1843,9 +1918,11 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">        A delivery of step 0 belongs to this node: its final delivery ranks the</span>
 <span class="sd">        working archive and adopts the head of that order, while a partial one</span>
-<span class="sd">        only accumulates.  Without an initializer the rows the population</span>
-<span class="sd">        already holds stay.  Every later step hands the results to the strategy;</span>
-<span class="sd">        the Pareto archive belongs to this node and is not passed on.</span>
+<span class="sd">        only accumulates.  Rows outside the bounds are ranked last and never</span>
+<span class="sd">        adopted, and duplicate candidates the archive dropped fill the places the</span>
+<span class="sd">        population would otherwise lack.  Without an initializer the rows the</span>
+<span class="sd">        population already holds stay.  Every later step hands the results to the</span>
+<span class="sd">        strategy; the Pareto archive belongs to this node and is not passed on.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="n">progress</span><span class="o">.</span><span class="n">step</span> <span class="o">&gt;=</span> <span class="mi">1</span><span class="p">:</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">strategy</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1866,12 +1943,39 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span>
         <span class="n">_refuse_unrankable</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
         <span class="n">_copy_declared_columns</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">candidates</span><span class="p">,</span> <span class="n">archive</span><span class="p">)</span>
-        <span class="n">order</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">rank_population</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
-        <span class="n">_refuse_incomplete_order</span><span class="p">(</span><span class="n">order</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">))</span>
-        <span class="n">archive</span><span class="o">.</span><span class="n">reorder</span><span class="p">(</span><span class="n">order</span><span class="p">)</span>
-        <span class="n">count</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">initializer</span><span class="p">,</span> <span class="s2">&quot;n_init_population&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">))</span>
+        <span class="n">inside</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">_in_bounds_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">))</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">inside</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="n">known</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
+            <span class="p">[</span><span class="n">results</span><span class="o">.</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">pareto_archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)]</span>
+        <span class="p">)</span>
+        <span class="n">written</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">known</span><span class="p">))</span>
+        <span class="n">add_owner_rows</span><span class="p">(</span><span class="n">pareto_archive</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">written</span><span class="p">)</span>
+        <span class="n">count</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">initializer</span><span class="p">,</span> <span class="s2">&quot;n_init_population&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">count</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">inside</span><span class="p">)</span> <span class="k">if</span> <span class="n">count</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">count</span>
+        <span class="n">duplicates</span> <span class="o">=</span> <span class="n">_dropped_duplicates</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">candidates</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">)</span>
+        <span class="n">short</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">duplicates</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">inside</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">count</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">inside</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">short</span><span class="p">:</span>
+            <span class="n">order</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">rank_population</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
+            <span class="n">_refuse_incomplete_order</span><span class="p">(</span><span class="n">order</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">))</span>
+            <span class="n">archive</span><span class="o">.</span><span class="n">reorder</span><span class="p">(</span><span class="n">order</span><span class="p">)</span>
+            <span class="n">population</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+            <span class="n">population</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">archive</span><span class="p">[:</span><span class="n">count</span><span class="p">],</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">return</span>
+        <span class="n">pool</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">inside</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">duplicates</span><span class="p">))</span>
+        <span class="n">pool</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">inside</span><span class="p">),</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">short</span><span class="p">:</span>
+            <span class="n">pool</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">duplicates</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">order</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">rank_population</span><span class="p">(</span><span class="n">pool</span><span class="p">)</span>
+        <span class="n">_refuse_incomplete_order</span><span class="p">(</span><span class="n">order</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">pool</span><span class="p">))</span>
+        <span class="n">archived</span> <span class="o">=</span> <span class="n">order</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">inside</span><span class="p">)</span>
+        <span class="n">outside</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">setdiff1d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)),</span> <span class="n">inside</span><span class="p">)</span>
+        <span class="n">archive</span><span class="o">.</span><span class="n">reorder</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">inside</span><span class="p">[</span><span class="n">order</span><span class="p">[</span><span class="n">archived</span><span class="p">]],</span> <span class="n">outside</span><span class="p">]))</span>
+        <span class="n">filling</span> <span class="o">=</span> <span class="o">~</span><span class="n">archived</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="o">~</span><span class="n">archived</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">count</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">inside</span><span class="p">))</span>
         <span class="n">population</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
-        <span class="n">population</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">archive</span><span class="p">[:</span><span class="n">count</span><span class="p">],</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+        <span class="n">population</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span>
+            <span class="n">pool</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">order</span><span class="p">[</span><span class="n">archived</span> <span class="o">|</span> <span class="n">filling</span><span class="p">][:</span><span class="n">count</span><span class="p">]),</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span>
+        <span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Optimizer.should_stop">
@@ -1957,6 +2061,89 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">register_role</span><span class="p">(</span><span class="n">Optimizer</span><span class="p">,</span> <span class="n">OPTIMIZATION_ROLE</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_initial_replicates</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return how often each initial candidate of ``root`` is evaluated.&quot;&quot;&quot;</span>
+    <span class="n">planner</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="s2">&quot;strategy&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">planner</span><span class="o">.</span><span class="n">replicates</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">planner</span><span class="p">,</span> <span class="n">RepeatedEvaluation</span><span class="p">)</span> <span class="k">else</span> <span class="mi">1</span>
+
+
+<span class="nd">@contextmanager</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_missing_constraint_values</span><span class="p">(</span><span class="o">*</span><span class="n">collections</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Generator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Default ``g`` to NaN, so candidates built meanwhile show what they lack.&quot;&quot;&quot;</span>
+    <span class="n">attributes</span> <span class="o">=</span> <span class="p">[</span><span class="n">collection</span><span class="o">.</span><span class="n">_schema</span><span class="p">[</span><span class="s2">&quot;g&quot;</span><span class="p">]</span> <span class="k">for</span> <span class="n">collection</span> <span class="ow">in</span> <span class="n">collections</span><span class="p">]</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">collection</span><span class="p">,</span> <span class="n">attribute</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">collections</span><span class="p">,</span> <span class="n">attributes</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+            <span class="n">collection</span><span class="o">.</span><span class="n">_schema</span><span class="p">[</span><span class="s2">&quot;g&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">attribute</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
+        <span class="k">yield</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">collection</span><span class="p">,</span> <span class="n">attribute</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">collections</span><span class="p">,</span> <span class="n">attributes</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+            <span class="n">collection</span><span class="o">.</span><span class="n">_schema</span><span class="p">[</span><span class="s2">&quot;g&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">attribute</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_stored_rows</span><span class="p">(</span><span class="n">problem</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">candidates</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse rows with ``f`` that lack ``g`` or do not fit the variable types.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValidationError</span>
+<span class="sd">        If a row carries no constraint value for a constrained problem, holds a</span>
+<span class="sd">        design value that is not finite, or holds a value its variable cannot take.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">):</span>
+        <span class="k">return</span>
+    <span class="k">if</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span> <span class="ow">and</span> <span class="s2">&quot;g&quot;</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+        <span class="n">g</span> <span class="o">=</span> <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)</span>
+        <span class="n">missing</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">g</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">g</span><span class="p">),</span> <span class="o">-</span><span class="mi">1</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">absent</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">count_nonzero</span><span class="p">(</span><span class="n">missing</span><span class="p">[</span><span class="n">rows</span><span class="p">]))</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">absent</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span> <span class="k">if</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span> <span class="k">else</span> <span class="mi">0</span>
+    <span class="k">if</span> <span class="n">absent</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">absent</span><span class="si">}</span><span class="s2"> stored rows carry &#39;f&#39; but no &#39;g&#39; (missing or NaN), and the &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;problem has </span><span class="si">{</span><span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span><span class="si">}</span><span class="s2"> constraints. Compute the values &quot;</span>
+            <span class="s2">&quot;with g = np.array([problem.evaluate_constraints(row) for row in x]) &quot;</span>
+            <span class="s2">&quot;and pass them: candidates.extend({&#39;x&#39;: x, &#39;f&#39;: f, &#39;g&#39;: g})&quot;</span>
+        <span class="p">)</span>
+    <span class="n">genomes</span> <span class="o">=</span> <span class="n">candidates</span><span class="o">.</span><span class="n">genomes</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">genomes</span><span class="p">,</span> <span class="n">DenseVectorBatch</span><span class="p">):</span>
+        <span class="k">return</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">genomes</span><span class="o">.</span><span class="n">array</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;stored rows with &#39;f&#39; need finite values in &#39;x&#39;&quot;</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">variable</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">variables</span> <span class="ow">or</span> <span class="p">()):</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">x</span><span class="p">[:,</span> <span class="n">index</span><span class="p">]</span>
+        <span class="n">inside</span> <span class="o">=</span> <span class="p">(</span><span class="n">values</span> <span class="o">&gt;=</span> <span class="n">variable</span><span class="o">.</span><span class="n">lb</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">values</span> <span class="o">&lt;=</span> <span class="n">variable</span><span class="o">.</span><span class="n">ub</span><span class="p">)</span>
+        <span class="n">misfit</span> <span class="o">=</span> <span class="n">inside</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">variable</span><span class="o">.</span><span class="n">repair</span><span class="p">(</span><span class="n">values</span><span class="p">))</span> <span class="o">!=</span> <span class="n">values</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">variable</span><span class="p">,</span> <span class="n">CategoricalVariable</span><span class="p">):</span>
+            <span class="n">misfit</span> <span class="o">|=</span> <span class="o">~</span><span class="n">inside</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">variable</span><span class="p">,</span> <span class="n">IntegerVariable</span><span class="p">):</span>
+            <span class="n">misfit</span> <span class="o">|=</span> <span class="n">values</span> <span class="o">!=</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">misfit</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;a stored row with &#39;f&#39; holds </span><span class="si">{</span><span class="n">values</span><span class="p">[</span><span class="n">misfit</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="si">!r}</span><span class="s2"> for variable &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2">, which </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">variable</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> cannot take; correct the &quot;</span>
+                <span class="s2">&quot;row, or drop its &#39;f&#39; to have it repaired and evaluated&quot;</span>
+            <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_dropped_duplicates</span><span class="p">(</span>
+    <span class="n">candidates</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the evaluated candidates in bounds that the archive did not keep.&quot;&quot;&quot;</span>
+    <span class="n">archived</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+    <span class="n">missing</span> <span class="o">=</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">archived</span><span class="p">)</span>
+    <span class="n">missing</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">missing</span> <span class="o">&amp;=</span> <span class="n">archive</span><span class="o">.</span><span class="n">_genomes_in_bounds</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">genomes</span><span class="p">)</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">candidates</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">missing</span><span class="p">))</span>
+    <span class="n">duplicates</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">))</span>
+    <span class="n">duplicates</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">_set_objectives_true</span><span class="p">(</span><span class="n">duplicates</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">duplicates</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">values</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">duplicates</span><span class="p">):</span>
+        <span class="n">duplicates</span><span class="o">.</span><span class="n">update_rows</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">duplicates</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">),</span> <span class="n">values</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">duplicates</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_refuse_unrankable</span><span class="p">(</span><span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev247+g1a0e8cad2 documentation</title>
+    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev248+g5bb07ac28 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b83273aa"></script>
+    <script src="../../_static/documentation_options.js?v=a0f8f78c"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -751,6 +751,7 @@ If <code class="docutils literal notranslate"><span class="pre">direction</span>
 <section id="implementing-a-custom-acquisitionfunction">
 <h2>Implementing a custom AcquisitionFunction<a class="headerlink" href="#implementing-a-custom-acquisitionfunction" title="Link to this heading">#</a></h2>
 <p>If you need a custom pointwise scoring scheme, subclass <code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code> and implement <code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code>/<code class="docutils literal notranslate"><span class="pre">score()</span></code>.
+The archive may hold rows outside the bounds; take a best value only from rows whose <code class="docutils literal notranslate"><span class="pre">in_bounds</span></code> column is <code class="docutils literal notranslate"><span class="pre">True</span></code>.
 The following example is a simple acquisition function that gives a higher score to candidates whose predictive mean falls further below a threshold.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointwiseAcquisition</span>
 

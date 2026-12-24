@@ -308,8 +308,13 @@ def _call_directed(
         arguments = _bound_arguments(contract, component, args, kwargs)
     except TypeError:
         return _call(contract, component, args, kwargs)
-    columns = component._direction_columns(contract.method, arguments)
-    with _passing(component, _checked_direction(value, columns)):
+    columns = component._direction_columns(
+        contract.method, {**arguments, "direction": value}
+    )
+    direction = _checked_direction(value, columns)
+    if "direction" in kwargs:
+        kwargs = {**kwargs, "direction": direction}
+    with _passing(component, direction):
         return _call(contract, component, args, kwargs)
 
 

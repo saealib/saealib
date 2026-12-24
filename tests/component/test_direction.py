@@ -516,12 +516,75 @@ def test_prepare_checks_the_length_inside_an_unrelated_call() -> None:
     class Preparing(SingleObjectiveComparator):
         def order(self, group):
             MeanPrediction().prepare(
-                _archive(_values(2)), direction=[1], **acquisition_call_arguments()
+                _archive(_values(2)),
+                direction=given or self.direction,
+                **acquisition_call_arguments(),
             )
             return super().order(group)
 
-    with pytest.raises(ValidationError, match="1 entries, but there are 2 columns"):
-        Preparing().sort_population(_population([[1.0], [2.0]]), direction=[-1])
+    for given in ([1], None):
+        with pytest.raises(ValidationError, match="1 entries, but there are 2 columns"):
+            Preparing().sort_population(_population([[1.0], [2.0]]), direction=[-1])
+
+
+def test_a_part_may_be_used_twice_in_a_call_that_is_passed_a_direction() -> None:
+    class Holder(AcquisitionFunction):
+        """Hand the received direction on, as an own acquisition does."""
+
+        def prepare(self, archive, rng=None, *, progress, direction=None):
+            return part.prepare(archive, rng, progress=progress, direction=direction)
+
+        def evaluate(
+            self,
+            candidates_x,
+            prediction,
+            archive,
+            rng=None,
+            *,
+            prepared=None,
+            progress,
+            direction=None,
+        ):
+            self.prepare(archive, rng, progress=progress, direction=direction)
+            return part.evaluate(
+                candidates_x,
+                prediction,
+                archive,
+                rng,
+                prepared=prepared,
+                progress=progress,
+                direction=direction,
+            )
+
+    part = MeanPrediction()
+    first, second = (CompositeAcquisition({"objective": part}, sum) for _ in "ab")
+    shared = [
+        CompositeAcquisition({"objective": part, "b": part}, sum),
+        CompositeAcquisition({"objective": first, "b": second}, sum),
+    ]
+    channel = PredictionChannel(np.array([[1.0], [2.0]]))
+    labels = PredictionChannel(np.array([[1.0], [2.0]]))
+    labels._target_kind = "score"
+    # The archive has more objectives than the prediction has columns.
+    archive = _archive(_values(2))
+    for held, sign in ((channel, 1.0), (labels, -1.0)):
+        prediction = SurrogatePrediction(channels={"objective": held, "b": held})
+        for factor, acquisition in [
+            (2.0, shared[0]),
+            (2.0, shared[1]),
+            (1.0, Holder()),
+        ]:
+            scores = acquisition.evaluate(
+                np.zeros((2, 1)),
+                prediction,
+                archive,
+                direction=[sign],
+                **acquisition_call_arguments(),
+            ).scores
+            np.testing.assert_array_equal(scores, sign * factor * np.array([1.0, 2.0]))
+    for acquisition in (*shared, Holder()):
+        with pytest.raises(ValidationError, match="1 entries, but there are 2 columns"):
+            acquisition.prepare(archive, direction=[1], **acquisition_call_arguments())
 
 
 def _fitness_columns() -> list[PopulationAttribute]:
@@ -567,6 +630,26 @@ def test_ranking_in_a_passed_direction_keeps_fitness_of_another(stored_in: Any) 
         expected = stored_in if kept else passed or [-1, -1]
         assert (stored.get_array("spea2_fitness")[0] == 5.0) == kept
         assert np.all(stored.get_array("spea2_direction") == expected)
+
+
+@pytest.mark.parametrize("method", ("sort_population", "rank_population"))
+@pytest.mark.parametrize("other", (-1.0, np.nan), ids=("reversed", "unrecorded"))
+def test_spea2_computes_every_tier_when_one_row_has_other_fitness(
+    method: str, other: float
+) -> None:
+    f = _values(2, 6)
+    cv = np.array([0.0, 0.0, 0.0, 0.0, 1.0, 1.0])
+    stored = _population(f, cv, extra=_fitness_columns())
+    fitness = np.linspace(5.0, 6.0, len(f))
+    recorded = np.where(cv[:, None] > 0, other, [1.0, 1.0])
+    _store(stored, fitness, recorded)
+    order = getattr(SPEA2Comparator(), method)(stored, direction=[1, 1])
+    fresh = SPEA2Comparator().sort_population(_population(f, cv), direction=[1, 1])
+    assert fresh.tolist() != list(range(len(f)))
+    assert order.tolist() == fresh.tolist()
+    if method == "sort_population" or other == -1.0:
+        np.testing.assert_array_equal(stored.get_array("spea2_fitness"), fitness)
+        np.testing.assert_array_equal(stored.get_array("spea2_direction"), recorded)
 
 
 def test_the_population_of_a_run_is_ranked_in_the_direction_that_counts() -> None:

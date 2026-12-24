@@ -246,10 +246,10 @@ class AcquisitionFunction(_Directed, Component):
         if not self.direction_sensitive:
             return None
         if method == "prepare":
-            # A running call of this acquisition or its holder checked the length.
+            # A direction that a running acquisition hands on was checked there.
             if any(
-                isinstance(call.component, Component)
-                and any(part is self for part in build_tree(call.component).values())
+                call.direction is arguments["direction"]
+                and isinstance(call.component, AcquisitionFunction)
                 for call in _running_calls()
             ):
                 return None

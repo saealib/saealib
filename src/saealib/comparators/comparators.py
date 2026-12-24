@@ -1400,11 +1400,32 @@ class SPEA2Comparator(Comparator):
             )
         return np.asarray(population.get_array("spea2_direction"), dtype=float)
 
-    def _assigned_fitness(self, population: Population) -> np.ndarray | None:
-        if "spea2_fitness" not in population.schema:
-            return None
+    def _has_other_fitness(self, population: Population) -> bool:
+        """Return whether a row lacks fitness of the direction that counts now."""
         recorded = self._recorded_direction(population)
-        if np.any(recorded != self._fitness_direction(recorded.shape[1])):
+        return bool(np.any(recorded != self._fitness_direction(recorded.shape[1])))
+
+    def _make_group(
+        self,
+        population: Population,
+        rows: np.ndarray,
+        values: np.ndarray,
+        values_are_f: bool,
+    ) -> Population:
+        group = super()._make_group(population, rows, values, values_are_f)
+        if (
+            group is not population
+            and "spea2_fitness" in group.schema
+            and self._has_other_fitness(population)
+        ):
+            # One tier must not use stored fitness while another computes its own.
+            group.update_array("spea2_fitness", np.full(len(group), np.nan))
+        return group
+
+    def _assigned_fitness(self, population: Population) -> np.ndarray | None:
+        if "spea2_fitness" not in population.schema or self._has_other_fitness(
+            population
+        ):
             return None
         values = population.get_array("spea2_fitness")
         if np.isnan(values).any():

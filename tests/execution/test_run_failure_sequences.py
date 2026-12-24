@@ -23,8 +23,8 @@ from hypothesis.stateful import (
     rule,
 )
 
-from saealib import ConfigurationError
-from saealib.exceptions import TrialRollbackError
+from saealib import ConfigurationError, PostEvaluationRequestEvent
+from saealib.exceptions import ReplacementRejectedError, TrialRollbackError
 
 
 class RunFailureMachine(RunMachine):
@@ -177,6 +177,27 @@ def test_a_failing_handler_keeps_no_other_handler_from_its_events(place, kind) -
     outcomes = [run.advance() for _ in range(5)]
     assert sum(isinstance(outcome, kind) for outcome in outcomes) == 1
     run.finish()
+
+
+def test_a_request_handler_failure_does_not_hide_a_failed_transition() -> None:
+    script = Script()
+    optimizer = scripted_optimizer(script, scripted_problem(script), guesses=1)
+    with optimizer.create_runtime(seed=1) as runtime:
+        for _ in range(2):
+            runtime.step()
+
+        def fail(event: Any) -> None:
+            raise InjectedError("handler")
+
+        runtime.callbacks.register(PostEvaluationRequestEvent, fail)
+        runtime.request(Change("evaluate", 0.4, fail="after").command(script))
+        with (
+            pytest.warns(RuntimeWarning, match="handler raised InjectedError"),
+            pytest.raises(ReplacementRejectedError) as raised,
+        ):
+            runtime.step()
+        assert not raised.value.recoverable
+        assert "the transition failed after evaluating" in str(raised.value.__cause__)
 
 
 @pytest.mark.parametrize("failed", (1, 2, 3))

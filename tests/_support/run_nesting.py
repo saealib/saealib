@@ -264,16 +264,6 @@ class NestedRun:
 
     inner_kept: dict[int, int]
 
-    @property
-    def splits_requests_of_copies(self) -> bool:
-        """Return whether a copy's requests are divided by the free capacity.
-
-        A failed evaluation leaves requests that use the capacity, so the retry
-        divides the rows differently and computes finished rows again.
-        """
-        copying = self.shape in ("solve", "branch")
-        return copying and bool(self.options["asynchronous"])
-
     # ------------------------------------------------------------ operations
 
     @property

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import threading
@@ -1673,6 +1674,127 @@ def test_serial_retry_recomputes_only_the_failed_row() -> None:
         assert [event.status for event in events] == [EvaluationStatus.COMPLETED]
     finally:
         runtime.close()
+
+
+FAILING_ROWS = np.array([[-1.0, 0.2], [0.8, -0.3], [0.2, 0.4], [0.9, 0.1]])
+
+
+class _FixedRows(RandomInitializer):
+    def __init__(self) -> None:
+        super().__init__(len(FAILING_ROWS), len(FAILING_ROWS))
+
+    def initial_candidates(self, population, archive, *, progress, limit):
+        rows = population.empty_like(capacity=len(FAILING_ROWS))
+        rows.extend({"x": FAILING_ROWS})
+        return rows
+
+
+class _TwoArgumentError(Exception):
+    """Pickle cannot restore this exception, because it calls it with one argument."""
+
+    def __init__(self, name: str, row: float) -> None:
+        super().__init__(f"{name} at {row}")
+
+
+def _raise_plainly(x: Any) -> None:
+    raise RuntimeError(f"row exploded at {x[0]}")
+
+
+def _raise_unrestorable(x: Any) -> None:
+    raise _TwoArgumentError("solver diverged", x[0])
+
+
+def _joblib_run(fail: Any, evaluator: Any, *, steps: int = 0) -> Any:
+    def objective(x: Any) -> float:
+        if x[0] > 0.5:
+            fail(x)
+        return float(np.sum(x**2))
+
+    return Optimizer(
+        _row_problem(objective),
+        algorithm=GA(*_ga_operators()),
+        strategy=DirectStrategy(2),
+        initializer=_FixedRows(),
+        termination=max_gen(steps),
+    ).create_runtime(seed=1, evaluator=evaluator)
+
+
+def _first_values(runtime: Any) -> list[float]:
+    return sorted(runtime.optimizer.observation.archive.get_array("x")[:, 0].tolist())
+
+
+@pytest.mark.parametrize(
+    ("backend", "fail", "message"),
+    [
+        ("threading", _raise_plainly, "RuntimeError: row exploded at 0.8"),
+        ("loky", _raise_plainly, "RuntimeError: row exploded at 0.8"),
+        ("loky", _raise_unrestorable, "_TwoArgumentError: solver diverged at 0.8"),
+    ],
+)
+def test_joblib_loses_only_the_rows_that_raise(
+    backend: str, fail: Any, message: str
+) -> None:
+    evaluator = JoblibEvaluator(n_jobs=2, backend=backend, on_failure="skip")
+    with (
+        _joblib_run(fail, evaluator) as runtime,
+        pytest.warns(RuntimeWarning, match=message),
+    ):
+        runtime.run()
+        assert _first_values(runtime) == [-1.0, 0.2]
+        assert runtime.optimizer.observation.fe == 4
+
+
+def test_joblib_raise_keeps_every_computed_row_for_the_next_step(tmp_path: Any) -> None:
+    def fail_once(x: Any) -> None:
+        marker = tmp_path / str(x[0])
+        if not marker.exists():
+            marker.touch()
+            try:
+                raise KeyError("missing mesh")
+            except KeyError as error:
+                raise RuntimeError(f"row exploded at {x[0]}") from error
+
+    evaluator = JoblibEvaluator(n_jobs=2, backend="loky")
+    with _joblib_run(fail_once, evaluator) as runtime:
+        with pytest.raises(RuntimeError, match=r"row exploded at 0\.8") as raised:
+            runtime.step()
+        remote = str(raised.value.__cause__)
+        assert "in fail_once" in remote and "missing mesh" in remote
+        assert sorted(path.name for path in tmp_path.iterdir()) == ["0.8", "0.9"]
+        runtime.step()
+        assert _first_values(runtime) == [-1.0, 0.2, 0.8, 0.9]
+        assert runtime.optimizer.observation.fe == 4 + 2
+
+
+def test_joblib_refuses_an_objective_with_too_few_values() -> None:
+    problem = Problem(
+        lambda x: np.array([1.0]),
+        dim=2,
+        n_obj=2,
+        direction=np.array([-1.0, -1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+    )
+    evaluator = JoblibEvaluator(n_jobs=2, backend="threading")
+    with pytest.raises(ValueError, match="reshape"):
+        evaluator.evaluate_batch(FAILING_ROWS, problem)
+
+
+def test_a_dead_worker_fails_its_request_and_the_retry_gets_a_new_one(
+    tmp_path: Any,
+) -> None:
+    def die_once(x: Any) -> None:
+        try:
+            (tmp_path / "died").touch(exist_ok=False)
+        except FileExistsError:
+            return
+        os._exit(3)
+
+    evaluator = JoblibEvaluator(n_jobs=2, backend="loky", retry_limit=1)
+    with _joblib_run(die_once, evaluator) as runtime:
+        runtime.step()
+        assert _first_values(runtime) == [-1.0, 0.2, 0.8, 0.9]
+        assert runtime.optimizer.observation.fe == 4 + 4
 
 
 def test_vector_batch_row_failure_keeps_successes_and_retries_only_failed_row() -> None:

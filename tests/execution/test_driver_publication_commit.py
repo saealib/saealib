@@ -44,7 +44,7 @@ from saealib.evaluators import (
     EvaluationErrorInfo,
     EvaluationStatus,
 )
-from saealib.exceptions import EvaluationFatalError
+from saealib.exceptions import EvaluationError, EvaluationFatalError
 from saealib.execution._driver import _Plan, _Publication, _Runtime
 from saealib.execution._ledger import (
     EvaluationPlan,
@@ -1271,6 +1271,32 @@ def test_a_released_split_replicate_plan_keeps_its_finished_parts(
             5 + index for index in finished for _ in range(2)
         ]
         assert len(runtime.optimization.published.archive) == before + len(kept)
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("arrived", [True, False])
+def test_a_released_part_with_a_replicate_under_way_keeps_no_rows(
+    arrived: bool,
+) -> None:
+    evaluator = ScriptedEvaluator()
+    node = DistinctPlans(n=4, plan_factory=replicated_request_plan)
+    runtime = scripted_runtime(
+        node, evaluator, max_pending=4, failed_trial_results="budget"
+    )
+    try:
+        run_steps(runtime, 1)
+        first, second, failing = (len(evaluator.submitted) + n for n in (1, 2, 3))
+        evaluator.delays[second] = 0 if arrived else 50
+        evaluator.script[failing] = [("fail", 0)]
+        with pytest.raises(EvaluationError, match="scripted failure"):
+            settle_runtime(runtime)
+        rows = evaluator.submitted[first - 1].candidate_ids.tolist()
+        _closing_node(_node(runtime))
+        assert settle_runtime(runtime) is StepStatus.FINISHED
+        kept = list(runtime.optimization.orphan_ids(1))
+        assert kept == ([(first, row) for row in rows] if arrived else [])
+        assert evaluator.cancelled == ([] if arrived else [second])
     finally:
         runtime.close()
 

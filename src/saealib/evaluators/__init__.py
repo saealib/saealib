@@ -13,6 +13,7 @@ from __future__ import annotations
 import pickle
 import threading
 import time
+import traceback
 from abc import ABC, abstractmethod
 from collections import deque
 from collections.abc import Mapping
@@ -22,7 +23,11 @@ from typing import TYPE_CHECKING, Any, Protocol, cast
 
 import numpy as np
 
-from saealib.exceptions import EvaluationProtocolError, ValidationError
+from saealib.exceptions import (
+    EvaluationError,
+    EvaluationProtocolError,
+    ValidationError,
+)
 from saealib.population.genome import DenseVectorBatch, GenomeBatch, genome_value
 
 if TYPE_CHECKING:
@@ -214,6 +219,94 @@ class _PartialEvaluationError(Exception):
         self.error = error
 
 
+def _evaluated_rows(
+    f: np.ndarray,
+    g: np.ndarray,
+    candidate_ids: np.ndarray,
+    successes: list[int],
+    failure: BaseException | None,
+) -> tuple[EvaluationResult | None, BaseException | None]:
+    """Return the successful rows of a batch with its first failure."""
+    if failure is None:
+        return EvaluationResult(f=f, g=g), None
+    if not successes:
+        return None, failure
+    rows = np.asarray(successes, dtype=np.intp)
+    return (
+        EvaluationResult(f=f[rows], g=g[rows], candidate_ids=candidate_ids[rows]),
+        failure,
+    )
+
+
+def _request_result(
+    request: EvaluationRequest,
+    result: EvaluationResult | None,
+    failure: BaseException | None,
+) -> EvaluationResult:
+    """Return a request's result, or raise its failure with the rows it kept.
+
+    Only a request submitted by the runtime has a reader for the kept rows.
+    """
+    if failure is not None:
+        if result is not None and hasattr(request, _STOP_AT_FIRST_ROW_FAILURE):
+            raise _PartialEvaluationError(result, failure)
+        raise failure
+    assert result is not None
+    return result
+
+
+class _RemoteTracebackError(Exception):
+    """Show the traceback of an exception raised in another process."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        self.text = text
+
+    def __str__(self) -> str:
+        return f"\n{self.text}"
+
+
+class _RowFailure:
+    """Carry the exception of one row, also to another process."""
+
+    def __init__(self, error: BaseException) -> None:
+        self.error = error
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        # An exception that cannot be restored would break the whole batch.
+        error = self.error
+        try:
+            from joblib.externals.cloudpickle import dumps
+
+            payload = dumps(error)
+        except Exception:
+            payload = None
+        try:
+            message = str(error)
+        except Exception:
+            message = "the exception has no readable message"
+        text = "".join(
+            traceback.format_exception(type(error), error, error.__traceback__)
+        )
+        return _restored_row_failure, (payload, type(error).__name__, message, text)
+
+
+def _restored_row_failure(
+    payload: bytes | None, error_type: str, message: str, text: str
+) -> _RowFailure:
+    """Rebuild a row failure, naming the exception when it cannot be restored."""
+    error: Any = None
+    if payload is not None:
+        try:
+            error = pickle.loads(payload)
+        except Exception:
+            error = None
+    if not isinstance(error, Exception):
+        error = EvaluationError(error_type, message)
+    error.__cause__ = _RemoteTracebackError(text)
+    return _RowFailure(error)
+
+
 @dataclass(frozen=True, init=False)
 class EvaluationLimits:
     """Limits one evaluator asks the driven runtime to apply.
@@ -221,7 +314,8 @@ class EvaluationLimits:
     A failure covers its own row: rows the request already computed are kept
     with their candidate IDs, and only the remaining rows are retried and
     charged again. With ``on_failure="raise"`` and ``retry_limit=0`` evaluation
-    stops at the first failing row; with ``on_failure="skip"`` or retries the
+    stops at the first failing row, except that :class:`JoblibEvaluator`
+    evaluates the whole request first; with ``on_failure="skip"`` or retries the
     later rows of the submission still run. A NaN objective or raw constraint
     value fails its row; positive and negative infinity stay valid values.
 
@@ -975,7 +1069,6 @@ class SerialEvaluator(_BundledEvaluator):
             candidate_ids=request.candidate_ids,
             metadata=request.metadata,
         )
-        marked = hasattr(request, _STOP_AT_FIRST_ROW_FAILURE)
         stop_first = getattr(request, _STOP_AT_FIRST_ROW_FAILURE, True)
         result, failure = self._run_rows(
             request.payload,
@@ -984,12 +1077,7 @@ class SerialEvaluator(_BundledEvaluator):
             detect_nan=True,
             stop_first=bool(stop_first),
         )
-        if failure is not None:
-            if marked and result is not None:
-                raise _PartialEvaluationError(result, failure)
-            raise failure
-        assert result is not None
-        return result
+        return _request_result(request, result, failure)
 
     def _run_rows(
         self,
@@ -1041,19 +1129,7 @@ class SerialEvaluator(_BundledEvaluator):
             g[i] = g_i
             successes.append(i)
 
-        if first_failure is None:
-            return EvaluationResult(f=f, g=g), None
-        if not successes:
-            return None, first_failure
-        rows = np.asarray(successes, dtype=np.intp)
-        return (
-            EvaluationResult(
-                f=f[rows],
-                g=g[rows],
-                candidate_ids=candidate_ids[rows],
-            ),
-            first_failure,
-        )
+        return _evaluated_rows(f, g, candidate_ids, successes, first_failure)
 
 
 class JoblibEvaluator(_BundledEvaluator):
@@ -1064,6 +1140,14 @@ class JoblibEvaluator(_BundledEvaluator):
     ``Parallel`` / ``delayed`` interface.  The default backend ``"loky"``
     uses cloudpickle, so problem functions defined as lambdas or closures
     are handled without extra serialisation work.
+
+    A failure covers its own row: every row of a request is evaluated, the
+    computed rows are kept and only the failed rows are retried.  With
+    ``on_failure="raise"`` and no retry left, the first failure in row order is
+    raised after the whole request.  An exception that cannot be sent back from
+    a worker process is reported as :class:`~saealib.exceptions.EvaluationError`
+    with its type name and message.  A worker process that dies fails every row
+    of its request, because the row that killed it is unknown.
 
     Switching to Dask or Ray is a single-parameter change::
 
@@ -1160,28 +1244,69 @@ class JoblibEvaluator(_BundledEvaluator):
         EvaluationResult
             Batched raw objective values and raw constraint values.
         """
+        x = np.atleast_2d(np.asarray(x, dtype=float))
+        ids = np.arange(len(x), dtype=np.int64)
+        result, failure = self._run_rows(x, problem, ids, detect_nan=False)
+        if failure is not None:
+            raise failure
+        assert result is not None
+        return result
+
+    def evaluate_request(
+        self, request: EvaluationRequest, problem: Problem
+    ) -> EvaluationResult:
+        """Evaluate every row of a request and keep the rows that succeed."""
+        x = np.atleast_2d(np.asarray(request.payload, dtype=float))
+        ids = np.asarray(request.candidate_ids, dtype=np.int64)
+        result, failure = self._run_rows(x, problem, ids, detect_nan=True)
+        return _request_result(request, result, failure)
+
+    def _run_rows(
+        self,
+        x: np.ndarray,
+        problem: Problem,
+        candidate_ids: np.ndarray,
+        *,
+        detect_nan: bool,
+    ) -> tuple[EvaluationResult | None, BaseException | None]:
         from joblib import Parallel, delayed
 
-        x = np.atleast_2d(np.asarray(x, dtype=float))
         n = len(x)
 
-        def _eval_one(xi: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-            g_i = problem.evaluate_constraints(xi)
-            f_i = problem.evaluate(xi)
+        def _eval_one(xi: np.ndarray) -> Any:
+            try:
+                g_i = problem.evaluate_constraints(xi)
+                f_i = problem.evaluate(xi)
+            except Exception as exc:
+                return _RowFailure(exc)
             return f_i, g_i
 
-        results = Parallel(
+        outcomes = Parallel(
             n_jobs=self._n_jobs,
             backend=self._backend,
             **self._joblib_kwargs,
         )(delayed(_eval_one)(x[i]) for i in range(n))
 
-        f = np.array([r[0] for r in results], dtype=float).reshape(n, problem.n_obj)
-        g = np.array([r[1] for r in results], dtype=float).reshape(
-            n, problem.n_constraints
-        )
-
-        return EvaluationResult(f=f, g=g)
+        f = np.empty((n, problem.n_obj), dtype=float)
+        g = np.empty((n, problem.n_constraints), dtype=float)
+        successes: list[int] = []
+        first_failure: BaseException | None = None
+        for i, outcome in enumerate(outcomes):
+            if isinstance(outcome, _RowFailure):
+                error: BaseException | None = outcome.error
+            else:
+                f[i] = np.reshape(outcome[0], problem.n_obj)
+                g[i] = np.reshape(outcome[1], problem.n_constraints)
+                error = (
+                    _row_nan_error(int(candidate_ids[i]), f[i], g[i])
+                    if detect_nan
+                    else None
+                )
+            if error is None:
+                successes.append(i)
+            elif first_failure is None:
+                first_failure = error
+        return _evaluated_rows(f, g, candidate_ids, successes, first_failure)
 
 
 def _read_evaluation_limits(evaluator: Any) -> EvaluationLimits:

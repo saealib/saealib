@@ -15,6 +15,13 @@ from _support.problems import (
     shifted_maximise_sphere_problem,
     sphere_problem_bounded_by_five,
 )
+from _support.run_components import (
+    InjectedError,
+    ScopedEvaluator,
+    Script,
+    scripted_optimizer,
+    scripted_problem,
+)
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
@@ -451,3 +458,41 @@ def test_role_call_events_reach_a_nested_copy_with_position_and_key() -> None:
         assert child_key == "nested"
     finally:
         runtime.close()
+
+
+@pytest.mark.parametrize("place", ["propose", "evaluate", "apply"])
+@pytest.mark.parametrize("islands", [False, True])
+def test_a_retried_step_delivers_its_stop_decision_once(
+    place: str, islands: bool
+) -> None:
+    def stop_decisions(failing: int | None) -> tuple[list[Any], int]:
+        script, events, failures = Script(), [], 0
+        if failing is not None:
+            errors = [InjectedError("first"), InjectedError("again")]
+            script.failures[place] = [None] * failing + errors
+        problem = scripted_problem(script)
+        if islands:
+            children = [scripted_optimizer(script, None) for _ in range(2)]
+            root: Any = Islands(children, migration_interval=0, problem=problem)
+        else:
+            root = scripted_optimizer(script, problem)
+        evaluator = ScopedEvaluator(script)
+        with root.create_runtime(seed=1, evaluator=evaluator) as runtime:
+            runtime.callbacks.register(RoleCallEvent, events.append)
+            while True:
+                try:
+                    if runtime.step() is StepStatus.FINISHED:
+                        break
+                except InjectedError:
+                    failures += 1
+        decisions = [
+            (str(event.position), event.method, event.phase, event.output)
+            for event in events
+            if event.method in ("should_stop", "is_terminated")
+        ]
+        return decisions, failures
+
+    clean, _ = stop_decisions(None)
+    assert clean
+    for failing in (1, 2) if place != "evaluate" else (3, 6):
+        assert stop_decisions(failing) == (clean, 2)

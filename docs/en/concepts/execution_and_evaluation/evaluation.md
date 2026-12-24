@@ -32,6 +32,8 @@ When `Problem.evaluation_adapter` is set, `SerialEvaluator` calls `EvaluationAda
 
 Using `JoblibEvaluator` requires the `parallel` extra (`pip install saealib[parallel]`); if not installed, it raises `ImportError` at construction time.
 Besides `backend`'s default `"loky"` (a process pool serializing with cloudpickle), you can switch to third-party backends like `"dask"`/`"ray"` with a single parameter change (the corresponding package and cluster are required separately).
+An exception that cannot be sent back from a worker process fails its row as an `EvaluationError` holding the type name and message.
+A worker process that dies fails every row of its request, because the row that caused it is unknown; a retry runs in a new worker.
 In configurations using multiple `JoblibEvaluator`s at once, such as an island model, CPU cores can end up over-reserved.
 Either limit each island's `n_jobs` to `1` and control overall concurrency via the parallelism across islands, or use `joblib.parallel_backend` as a context manager to limit the number of inner workers.
 
@@ -71,7 +73,7 @@ print(result.fe)
 When `max_pending` or `max_reserved_fe` splits a request, the candidates are divided and every part keeps all replicates. With `on_failure="skip"`, a candidate keeps the mean of its successful replicates, whichever replicate fails or times out and in whatever order they arrive. It is lost only when all its replicates fail.
 A hard evaluation budget smaller than the number of replicates raises `ConfigurationError` before the run starts.
 The Runtime owns request capacity, budget, and lifecycle; `EvaluationLimits` exposes the limits an evaluator asks it to apply.
-A failure covers its own row: rows a request already computed are kept with their candidate IDs, and only the remaining rows are retried and charged again. With `on_failure="skip"` or retries, later rows of the submission still run; with `on_failure="raise"` and `retry_limit=0`, evaluation stops at the first failing row. Only NaN is a failure, in an objective or raw constraint value; positive and negative infinity remain valid evaluator values, and the default violation aggregator keeps a `+inf` violation as `+inf`; a custom aggregator may return `+inf` but must not return NaN or a negative value. A custom evaluator keeps successful rows by returning them with their candidate IDs in a `PARTIAL` update or a terminal `FAILED` update carrying its error; a whole-request exception fails every row.
+A failure covers its own row: rows a request already computed are kept with their candidate IDs, and only the remaining rows are retried and charged again. With `on_failure="skip"` or retries, later rows of the submission still run; with `on_failure="raise"` and `retry_limit=0`, `SerialEvaluator` stops at the first failing row, while `JoblibEvaluator` evaluates every row of the request, keeps the computed ones, and then raises the first failure in row order. Only NaN is a failure, in an objective or raw constraint value; positive and negative infinity remain valid evaluator values, and the default violation aggregator keeps a `+inf` violation as `+inf`; a custom aggregator may return `+inf` but must not return NaN or a negative value. A custom evaluator keeps successful rows by returning them with their candidate IDs in a `PARTIAL` update or a terminal `FAILED` update carrying its error; a whole-request exception fails every row.
 
 ## Implementing a custom Evaluator
 

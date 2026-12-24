@@ -27,7 +27,6 @@ from _support.values_recording import TRUE_CODE
 from saealib import (
     EvaluationResult,
     Initializer,
-    JoblibEvaluator,
     Optimizer,
     Problem,
     SerialEvaluator,
@@ -184,49 +183,6 @@ def test_pair_exclusion_has_its_recorded_failure(
         fields.update(strategy="ib", planner="ratio", acquisition="win_rate")
     case = _base(**fields)
     _expect(case.as_dict(), lambda: _root(checked_runtime, case))
-
-
-def _failing_objective(x: Any) -> float:
-    values = np.asarray(x, dtype=float)
-    if values[0] > 0.5:
-        raise RuntimeError("row exploded")
-    return float(np.sum(values**2))
-
-
-def test_process_joblib_keeps_surviving_rows(checked_runtime: Any) -> None:
-    case = _base(initializer="row-fixed", process_joblib=True)
-    problem = Problem(
-        _failing_objective,
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[-2.0, -2.0],
-        ub=[2.0, 2.0],
-    )
-    initial = _StoredRows(np.array([[-1.0, 0.2], [0.8, -0.3], [0.2, 0.4]]))
-
-    def surviving_rows(evaluator: Any) -> list[list[float]]:
-        with (
-            pytest.warns(RuntimeWarning, match="row exploded"),
-            checked_runtime(
-                _optimizer(case, problem, initial, steps=0), seed=1, evaluator=evaluator
-            ) as runtime,
-        ):
-            runtime.run()
-            archive = runtime.optimizer.observation.archive
-            return sorted(archive.get_array("x").tolist())
-
-    expected = [[-1.0, 0.2], [0.2, 0.4]]
-    assert surviving_rows(SerialEvaluator(on_failure="skip")) == expected
-
-    def action() -> None:
-        found = surviving_rows(
-            JoblibEvaluator(n_jobs=2, backend="loky", on_failure="skip")
-        )
-        assert found, "process Joblib dropped surviving rows"
-        assert found == expected
-
-    _expect(case.as_dict(), action)
 
 
 def test_pso_generation_with_missing_row_updates_swarm(checked_runtime: Any) -> None:

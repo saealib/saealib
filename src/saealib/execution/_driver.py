@@ -754,6 +754,7 @@ class _OptimizationTables:
         enclosing: tuple[Any, ...] = (),
         call_key: Any = None,
         call_step: int | None = None,
+        copy_path: tuple[Any, ...] | None = None,
     ) -> None:
         self.run: Any = run
         self.tree: Any = tree
@@ -768,6 +769,8 @@ class _OptimizationTables:
         self.enclosing = enclosing
         self.call_key = call_key
         self.call_step = call_step
+        # Which solve() or branch() call made this set; a retry repeats it.
+        self.copy_path = copy_path
         self.optimization: Any = None
         self.closed = False
         self.problems_checked = False
@@ -1193,6 +1196,8 @@ class _Runtime:
         self._records = _RecordStore()
         self.attempt: _Attempt | None = None
         self._role_events: list[Any] = []
+        self._role_event_drops = 0
+        self._copy_chunks: dict[Any, int | None] = {}
         self._controllers: list[Any] = []
         self._controller_step: int | None = None
         self._commit: _CommitPoint | None = None
@@ -1929,6 +1934,7 @@ class _Runtime:
     def _undo_attempt(self) -> BaseException | None:
         """Undo the open attempt and return the first restore failure."""
         self._role_events.clear()
+        self._role_event_drops += 1
         attempt = self.attempt
         if attempt is None:
             return None
@@ -2044,6 +2050,8 @@ class _Optimization:
         self._stop_checked: OptimizationState | None = None
         self._stop_checked_count: int | None = None
         self._stop_result = False
+        self._stop_events: list[Any] = []
+        self._stop_event_drops = 0
         self._memory: dict[int, _StepMemory] = {}
         self._plans: dict[int, _Plan] = {}
         self._ticket_plans: dict[int, int] = {}
@@ -2495,18 +2503,27 @@ class _Optimization:
         holds at decision time.  Its result is reused once while both the
         published observation and that count are unchanged, and not at all once
         a stop cause is decided; a condition that raised remembers nothing.
+        A reused result queues the role calls that decided it again when a
+        failed attempt dropped them, so they are delivered once.
         """
         if self._stop_cause is not None:
             return False
         observation = self._observation
         count, remaining = self._current_evaluation_counts()
+        events = self._run._role_events
         if self._stop_checked is observation and self._stop_checked_count == count:
+            if self._stop_event_drops != self._run._role_event_drops:
+                self._stop_event_drops = self._run._role_event_drops
+                events.extend(self._stop_events)
             return self._stop_result
         current = observation
         if observation.fe != count or observation.remaining_fe != remaining:
             current = observation._with_evaluation_counts(count, remaining)
+        queued = len(events)
         result = self.root.should_stop(current)
         self._run._check_close()
+        self._stop_events = events[queued:]
+        self._stop_event_drops = self._run._role_event_drops
         self._stop_checked = observation
         self._stop_checked_count = count
         self._stop_result = result
@@ -2735,7 +2752,7 @@ class _Optimization:
             self.tables.ledger._estimated_cost(request)
         memory = trial.memory
         if memory.chunks is _UNDECIDED:
-            memory.chunks = self._chunk_count(plan)
+            memory.chunks = self._first_chunk_count(plan)
         chunks = memory.chunks
         if chunks is None or not self._splittable(plan):
             return plan
@@ -2759,6 +2776,23 @@ class _Optimization:
         if len(request.candidate_ids) <= 1:
             return False
         return plan.completion_rule == "all_requests_completed"
+
+    def _first_chunk_count(self, plan: EvaluationPlan) -> int | None:
+        """Return the chunk count the first attempt of the step decided.
+
+        A retry creates a ``solve()`` or ``branch()`` copy anew, while the
+        requests of the failed attempt still use capacity.  The run therefore
+        remembers the count of a copy's step until the outer step publishes, so
+        that the retry divides the rows alike and adopts the computed ones.
+        """
+        path = self.tables.copy_path
+        if path is None:
+            return self._chunk_count(plan)
+        key = (path, self.position, self.step_index)
+        decided = self._run._copy_chunks
+        if key not in decided:
+            decided[key] = self._chunk_count(plan)
+        return decided[key]
 
     def _chunk_count(self, plan: EvaluationPlan) -> int | None:
         """Return how many chunks the first attempt of the step splits into.
@@ -3833,7 +3867,8 @@ class _Optimization:
         replicate record is folded from every arrival of its records the log
         holds, including arrivals the trial has not replayed yet.  A replicate
         record a suspension holds back is folded with the status its closing
-        arrival will carry.  The target records are enumerated without
+        arrival will carry, and a request with a replicate still being computed
+        keeps no rows.  The target records are enumerated without
         changing them, so a failed publication leaves them adoptable.
         """
         if self._run.failed_trial_results != "budget":
@@ -3867,6 +3902,8 @@ class _Optimization:
                 final_status = (
                     self._projected_final_status(entry) if entry.replicate else None
                 )
+                if entry.replicate:
+                    prefix = _finished_replicate_arrivals(entry, prefix)
                 for rows in _plan_rows(entry, prefix, self, final_status=final_status):
                     self._keep_rows(trial, entry, rows)
                 continue
@@ -4270,6 +4307,7 @@ class _Optimization:
             self._show_publication(publication)
             children = list(attempt.publications)
             self._run.attempt = None
+            self._run._copy_chunks.clear()
             for child in children:
                 if not child.settled:
                     child.owner._settle_publication(child)
@@ -5097,6 +5135,24 @@ def _plan_rows(
         if len(ids):
             result.append(_ReleasedRows(ids, f, g, cv, int(arrival.request_id)))
     return result
+
+
+def _finished_replicate_arrivals(
+    entry: _Plan, arrivals: list[_Arrival]
+) -> list[_Arrival]:
+    """Leave out the arrivals of a request with a replicate still under way."""
+    finals = {int(arrival.request_id) for arrival in arrivals if arrival.final}
+    unfinished: set[int] = set()
+    for records in entry.request_groups().values():
+        own = {int(record.request_id) for record in records}
+        under_way = {
+            int(record.request_id)
+            for record in records
+            if not _suspended_record(record)
+        }
+        if not under_way <= finals:
+            unfinished |= own
+    return [item for item in arrivals if int(item.request_id) not in unfinished]
 
 
 def _skipped_replicate(arrival: _Arrival) -> bool:

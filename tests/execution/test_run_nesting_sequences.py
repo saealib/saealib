@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+from collections import Counter
+from dataclasses import replace
+
+import numpy as np
 import pytest
 from _support.run_components import (
+    AppendingStrategy,
     InjectedError,
     Script,
     Source,
@@ -13,7 +18,7 @@ from _support.run_components import (
 from _support.run_copies import run_copy
 from _support.run_gates import GatedRun
 from _support.run_machine import SCALES, run_machine
-from _support.run_nesting import GENERATIONS, NestedRun
+from _support.run_nesting import GENERATIONS, InnerRunStrategy, NestedRun
 from hypothesis import strategies as st
 from hypothesis.stateful import (
     RuleBasedStateMachine,
@@ -22,7 +27,16 @@ from hypothesis.stateful import (
     rule,
 )
 
-from saealib import ConfigurationCommittedEvent, Islands, ReplaceComponent
+from saealib import (
+    AsyncEvaluator,
+    ConfigurationCommittedEvent,
+    Islands,
+    Problem,
+    ReplaceComponent,
+    SerialEvaluator,
+)
+from saealib.execution.driving import StepStatus
+from saealib.planning import EvaluationPlan
 
 PROBLEMS = st.sampled_from(("shared", "derived", "other"))
 
@@ -68,8 +82,6 @@ class NestedRunMachine(RuleBasedStateMachine):
     )
     def fail(self, place: str, passed: int, times: int, interrupted: bool) -> None:
         kind = KeyboardInterrupt if interrupted else InjectedError
-        if place == "evaluate" and self.run.splits_requests_of_copies:
-            return
         if place == "parent":
             passed = min(passed, 1)
         for _ in range(times):
@@ -176,31 +188,80 @@ def test_a_commit_handler_sees_the_replaced_part_of_an_island() -> None:
         assert x[-2:, 0].tolist() == [0.3, 0.3]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "the requests a failed step leaves use the evaluator's capacity, so the "
-        "retry of a copy divides its rows differently and adopts none"
-    ),
-)
-def test_a_retried_copy_keeps_the_rows_an_asynchronous_evaluator_computed() -> None:
-    run = NestedRun("solve", ("shared",), asynchronous=True)
+@pytest.mark.parametrize("shape", ("solve", "branch"))
+@pytest.mark.parametrize("failures", (1, 2))
+def test_a_retried_copy_keeps_the_rows_an_asynchronous_evaluator_computed(
+    shape: str, failures: int
+) -> None:
+    run = NestedRun(shape, ("shared",), asynchronous=True)
     run.advance()
-    calls, sizes = run.recorders[0].objective_calls, run.script.request_sizes
+    calls = run.recorders[0].objective_calls
     finished = len(calls)
-    run.fail("evaluate", None, None, InjectedError("third row"))
-    del sizes[:]
-    with pytest.raises(InjectedError):
-        run.advance_once()
-    if sizes != [1, 1, 1]:
-        pytest.fail(f"the rows of the copy were not requested one by one: {sizes}")
-    run.script.failures["evaluate"].clear()
-    del sizes[:]
+    for _ in range(failures):
+        run.fail("evaluate", None, InjectedError("second row"))
+        with pytest.raises(InjectedError):
+            run.advance_once()
+        run.script.failures["evaluate"].clear()
     run.advance_once()
-    run.runtime.close()
     needed = 3 + 2 * GENERATIONS + 2
-    repeated = len(calls) - finished - needed - 1
-    if repeated and not (repeated == 2 and sizes[0] == 3):
-        pytest.fail(f"{repeated} rows were repeated for another reason: {sizes}")
-    assert repeated == 0
+    assert len(calls) - finished == needed + failures
+    assert run.runtime.optimizer.observation.fe == len(calls)
+    run.runtime.close()
+
+
+class RepeatingStrategy(AppendingStrategy):
+    """Evaluate every proposed row three times."""
+
+    def propose(self, population, archive, *, progress, limit, comparator=None):
+        proposal = super().propose(
+            population, archive, progress=progress, limit=limit, comparator=comparator
+        )
+        ids = proposal.candidates.get_array("id")
+        return replace(proposal, plan=EvaluationPlan.of(ids, replicates=3))
+
+
+@pytest.mark.parametrize("failed_call", (4, 5, 9, 11, 12))
+def test_a_retried_copy_computes_no_finished_replicate_again(failed_call: int) -> None:
+    def run(failing: int | None) -> tuple[Counter, int, int, list]:
+        script, computed, calls = Script(), Counter(), [0]
+
+        def objective(x) -> float:
+            calls[0] += 1
+            if calls[0] == failing:
+                raise InjectedError("one replicate")
+            computed[tuple(x)] += 1
+            return float(x[0] ** 2 + x[1] ** 2)
+
+        problem = Problem(
+            objective,
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-2.0] * 2,
+            ub=[2.0] * 2,
+        )
+        template = scripted_optimizer(
+            script, None, generations=1, strategy=RepeatingStrategy(script)
+        )
+        strategy = InnerRunStrategy(script, template, solving=True, catching=False)
+        optimizer = scripted_optimizer(
+            script, problem, generations=1, strategy=strategy
+        )
+        evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=1)
+        with optimizer.create_runtime(seed=1, evaluator=evaluator) as runtime:
+            failures = 0
+            while True:
+                try:
+                    if runtime.step() is StepStatus.FINISHED:
+                        break
+                except InjectedError:
+                    failures += 1
+            assert failures == (failing is not None)
+            state = runtime.optimizer.observation
+            rows = state.archive.get_array("x").tolist()
+        evaluator.close()
+        return computed, calls[0], state.fe, rows
+
+    computed, calls, fe, rows = run(None)
+    assert calls == fe == 3 + (3 + 2 * 3) + 2
+    assert run(failed_call) == (computed, calls + 1, fe + 1, rows)

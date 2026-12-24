@@ -12,7 +12,6 @@ from saealib.exceptions import ValidationError
 _OBJECTIVE_TARGET = "objective"
 _SCORE_TARGET = "score"
 _CONSTRAINT_TARGET = "constraint"
-_TARGET_KINDS = (_OBJECTIVE_TARGET, _SCORE_TARGET, _CONSTRAINT_TARGET)
 
 
 @dataclass

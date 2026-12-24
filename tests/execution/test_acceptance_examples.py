@@ -185,6 +185,8 @@ class _PlainCMAES(Algorithm):
 
 
 class _RecordingTrainingSet(ArchiveObjectiveSet):
+    target_kind = "objective"
+
     def __init__(self) -> None:
         self.comparators: list[Any] = []
 

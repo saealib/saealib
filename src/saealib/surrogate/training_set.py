@@ -32,11 +32,12 @@ Literature patterns covered by this module:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from scipy.spatial import cKDTree  # type: ignore  # cKDTree has no bundled type stubs
 
+from saealib.component._declared import Declared, _stating_class
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterKind,
@@ -57,7 +58,6 @@ from saealib.surrogate.prediction import (
     _CONSTRAINT_TARGET,
     _OBJECTIVE_TARGET,
     _SCORE_TARGET,
-    _TARGET_KINDS,
 )
 
 if TYPE_CHECKING:
@@ -86,28 +86,21 @@ def _target_kind_of(training_set: Any) -> str:
     """Return what the targets of ``training_set`` mean.
 
     ``"objective"`` is an objective value, ``"score"`` a label or rank for which
-    larger is better, and ``"constraint"`` a constraint value.
+    larger is better, and ``"constraint"`` a constraint value. An object that is no
+    training set, which the role checks report, counts as ``"objective"``.
     """
-    kind = getattr(training_set, "target_kind", _OBJECTIVE_TARGET)
-    if not isinstance(kind, str) or kind not in _TARGET_KINDS:
-        raise ValidationError(
-            f"{type(training_set).__name__} declares the unknown target kind {kind!r}; "
-            f"use one of {', '.join(repr(name) for name in _TARGET_KINDS)}"
-        )
-    return kind
+    if not isinstance(training_set, TrainingSet) and not hasattr(
+        training_set, "target_kind"
+    ):
+        return _OBJECTIVE_TARGET
+    return _TARGET_KIND.read(training_set)
 
 
-def _declares_target_kind(training_set: Any) -> bool:
-    """Return whether the set or its class says what its targets mean.
-
-    The default of :class:`TrainingSet`, which the bundled sets of objective
-    values inherit, is no declaration.
-    """
-    return "target_kind" in getattr(training_set, "__dict__", {}) or any(
-        "target_kind" in vars(cls)
-        for cls in type(training_set).__mro__
-        if cls is not TrainingSet
-    )
+def _uses_bundled_objective_kind(training_set: Any) -> bool:
+    """Return whether the kind is the one a bundled set of objective values states."""
+    return "target_kind" not in vars(training_set) and _stating_class(
+        type(training_set), "target_kind", ()
+    ) in (ArchiveObjectiveSet, KNNObjectiveSet)
 
 
 def _canonical_dense_archive_data(archive: Archive) -> dict[str, np.ndarray] | None:
@@ -418,6 +411,17 @@ def _reference_point_data(
     return TrainingData(train_x=train_x, train_y=labels)
 
 
+_TARGET_KIND = Declared(
+    {
+        _OBJECTIVE_TARGET: "objective values",
+        _SCORE_TARGET: "labels or ranks, larger is better",
+        _CONSTRAINT_TARGET: "constraint values",
+    },
+    about=("build", "_build"),
+    meaning="what train_y holds",
+)
+
+
 class TrainingSet(Component):
     """Build training data for a driven surrogate manager.
 
@@ -425,17 +429,17 @@ class TrainingSet(Component):
     ----------
     target_kind : str
         What ``train_y`` holds, and therefore how predictions are read.
-        ``"objective"`` (the default) is objective values, read in the direction
-        of the problem. ``"score"`` is labels or ranks for which larger is
-        better on every problem. ``"constraint"`` is constraint values, for
-        ``ProbabilityOfFeasibility`` or ``ProductOfFeasibility``. Set it on the
-        class; a subclass inherits it. A set that leaves it undeclared counts as
-        ``"score"`` when it trains a ``ComparisonSurrogate``.
+        ``"objective"`` is objective values, read in the direction of the
+        problem. ``"score"`` is labels or ranks for which larger is better on
+        every problem. ``"constraint"`` is constraint values, for
+        ``ProbabilityOfFeasibility`` or ``ProductOfFeasibility``. There is no
+        default: a class that defines ``build()`` states it, and a subclass that
+        leaves ``build()`` alone inherits it.
     """
 
     source: Any
     _label: str
-    target_kind: str = _OBJECTIVE_TARGET
+    target_kind: str = cast(Any, _TARGET_KIND)
 
     def build(
         self,
@@ -485,6 +489,8 @@ register_role(
 class ArchiveObjectiveSet(TrainingSet):
     """Use all archive rows with raw objective values."""
 
+    target_kind = _OBJECTIVE_TARGET
+
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
         train_x = _collection_features(archive, self.problem.space, feature_encoder)
         return TrainingData(train_x=train_x, train_y=archive.f)
@@ -493,6 +499,8 @@ class ArchiveObjectiveSet(TrainingSet):
 @register()
 class KNNObjectiveSet(TrainingSet):
     """Retrieve the nearest archive rows around one candidate in feature space."""
+
+    target_kind = _OBJECTIVE_TARGET
 
     def __init__(self, n_neighbors: int = 50) -> None:
         self.n_neighbors = n_neighbors

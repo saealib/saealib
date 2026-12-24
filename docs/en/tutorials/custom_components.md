@@ -27,6 +27,7 @@ When you need new search, prediction, evaluation, or generation logic, choose th
 | Generate candidates and update the working population | `Algorithm` | `ask(population, archive, *, n_offspring, comparator)` and `tell(population, offspring, feedback, *, comparator)` |
 | Predicted values to candidate scores | `AcquisitionFunction` | `prepare()` and `evaluate()`, or `PointwiseAcquisition.compute_reference()` and `score()` |
 | Prediction model | `Surrogate` | `fit()` and `predict()` returning `SurrogatePrediction` |
+| Training data | `TrainingSet` | `target_kind`, which states what `train_y` holds, and `build()` returning `TrainingData` |
 | Evaluation backend | `Evaluator` | `evaluate_batch(x, problem) -> EvaluationResult` |
 | Violation aggregation into `cv` | `ViolationAggregator` | `aggregate(violations, x, g)` |
 | Candidate repair before bounds clipping and rounding | `Repair` | `repair(x, *, constraints, lb, ub)` |

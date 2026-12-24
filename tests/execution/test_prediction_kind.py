@@ -127,7 +127,7 @@ class _WinnerOracle(ComparisonSurrogate):
 
 
 class _WorstRowsAreZero(TrainingSet):
-    """A label set that says nothing about what its labels mean."""
+    target_kind = "score"
 
     def build(
         self,
@@ -161,7 +161,7 @@ LABEL_MANAGERS = {
         _RankOracle(), LevelBasedSet(source="archive", n_levels=5)
     ),
     "pairwise": lambda: PairwiseSurrogateManager(_WinnerOracle()),
-    "undeclared_classifier": lambda: GlobalSurrogateManager(
+    "classifier": lambda: GlobalSurrogateManager(
         _OracleClassifier(), _WorstRowsAreZero()
     ),
     "composite": lambda: CompositeSurrogateManager(
@@ -1122,26 +1122,31 @@ def test_a_run_without_a_surrogate_is_not_checked() -> None:
         runtime.run()
 
 
-class _Misspelled(TopKBipartitionSet):
-    target_kind = "label"
+def _misspelled() -> TrainingSet:
+    own = type(
+        "Own", (TopKBipartitionSet,), {"target_kind": property(lambda _: "label")}
+    )
+    return own()
 
 
-class _MisspelledPairs(PairwiseComparisonSet):
-    target_kind = "label"
+def _misspelled_pairs() -> PairwiseComparisonSet:
+    training_set = PairwiseComparisonSet()
+    training_set.target_kind = "label"
+    return training_set
 
 
 def _assert_names_the_kinds(refusal: Any) -> None:
-    for text in ("unknown target kind 'label'", "'objective'", "'score'"):
-        assert text in str(refusal.value)
-    assert "'constraint'" in str(refusal.value)
+    assert (
+        ".target_kind is 'label'; use one of 'objective', 'score', 'constraint'"
+    ) in str(refusal.value)
 
 
 @pytest.mark.parametrize(
     "manager",
     (
-        lambda: _gpr(_Misspelled()),
-        lambda: CompositeSurrogateManager({"objective": _gpr(_Misspelled())}),
-        lambda: PairwiseSurrogateManager(_WinnerOracle(), _MisspelledPairs()),
+        lambda: _gpr(_misspelled()),
+        lambda: CompositeSurrogateManager({"objective": _gpr(_misspelled())}),
+        lambda: PairwiseSurrogateManager(_WinnerOracle(), _misspelled_pairs()),
     ),
     ids=("global", "composite", "pairwise"),
 )
@@ -1149,7 +1154,7 @@ def test_an_unknown_target_kind_is_refused(manager: Any) -> None:
     root = _optimizer(PreSelectionStrategy(6, 2, surrogate_manager=manager()))
     with pytest.raises(ConfigurationError) as refusal:
         root.create_runtime(seed=0)
-    assert refusal.value.code == "unknown_target_kind"
+    assert refusal.value.code == "unknown_declared_value"
     _assert_names_the_kinds(refusal)
 
 
@@ -1160,7 +1165,7 @@ def test_an_unknown_target_kind_is_refused_during_a_run() -> None:
     with root.create_runtime(seed=0, on_rejection="stop") as runtime:
         runtime.step()
         runtime.request(
-            ReplaceComponent("strategy.surrogate_manager.training_set", _Misspelled())
+            ReplaceComponent("strategy.surrogate_manager.training_set", _misspelled())
         )
         with pytest.raises(ReplacementRejectedError) as refusal:
             runtime.step()
@@ -1170,7 +1175,6 @@ def test_an_unknown_target_kind_is_refused_during_a_run() -> None:
 @pytest.mark.parametrize(
     "bundled, kind",
     [
-        (TrainingSet, "objective"),
         (ArchiveObjectiveSet, "objective"),
         (KNNObjectiveSet, "objective"),
         (FeasibilityClassificationSet, "score"),
@@ -1182,20 +1186,226 @@ def test_an_unknown_target_kind_is_refused_during_a_run() -> None:
         (KNNConstraintObjectiveSet, "constraint"),
     ],
 )
-def test_a_subclass_inherits_the_target_kind(bundled: Any, kind: str) -> None:
+def test_a_subclass_that_builds_the_same_inherits_the_target_kind(
+    bundled: Any, kind: str
+) -> None:
     class Derived(bundled):
-        def build(
-            self,
-            archive,
-            population,
-            candidate_x=None,
-            *,
-            comparator=None,
-            feature_encoder=None,
-        ):
-            raise NotImplementedError
+        pass
 
     assert bundled.target_kind == Derived.target_kind == kind
+
+
+def _build(
+    self,
+    archive,
+    population,
+    candidate_x=None,
+    *,
+    comparator=None,
+    feature_encoder=None,
+):
+    return TrainingData(archive.get_array("x"), archive.get_array("f"))
+
+
+def _own_build(base: Any, **attributes: Any) -> Any:
+    return type("Own", (base,), {"build": _build, **attributes})
+
+
+@pytest.mark.parametrize("base", (TrainingSet, ArchiveObjectiveSet, TopKBipartitionSet))
+def test_a_set_that_builds_without_a_target_kind_is_refused(base: Any) -> None:
+    with pytest.raises(ConfigurationError) as refusal:
+        _own_build(base)
+    assert refusal.value.code == "missing_declaration"
+    assert str(refusal.value) == (
+        "Own defines build() but does not declare what train_y holds. "
+        "Add one of these lines to the class:\n"
+        "    target_kind = 'objective'  # objective values\n"
+        "    target_kind = 'score'  # labels or ranks, larger is better\n"
+        "    target_kind = 'constraint'  # constraint values"
+    )
+
+
+def test_the_hook_of_the_bundled_sets_needs_a_target_kind_too() -> None:
+    def rows(self, archive, population, candidate_x, comparator, feature_encoder):
+        raise NotImplementedError
+
+    with pytest.raises(ConfigurationError, match=r"Own defines _build\(\) but"):
+        type("Own", (TopKBipartitionSet,), {"_build": rows})
+
+
+def test_a_mixin_cannot_hand_its_build_to_a_set() -> None:
+    mixin = type("Mixin", (), {"build": _build, "target_kind": "score"})
+    with pytest.raises(ConfigurationError) as refusal:
+        type("Own", (mixin, TopKBipartitionSet), {})
+    assert refusal.value.code == "role_definition_location"
+
+
+@pytest.mark.parametrize("value", ("label", None, 1, ["score"]))
+def test_an_unknown_target_kind_is_refused_when_the_class_is_defined(
+    value: Any,
+) -> None:
+    with pytest.raises(ConfigurationError) as refusal:
+        _own_build(TrainingSet, target_kind=value)
+    assert refusal.value.code == "unknown_declared_value"
+    assert str(refusal.value) == (
+        f"Own.target_kind is {value!r}; use one of 'objective', 'score', 'constraint'"
+    )
+
+
+def _kind_removed() -> TrainingSet:
+    own = _own_build(TopKBipartitionSet, target_kind="score")
+    del own.target_kind
+    return own()
+
+
+def _build_assigned() -> TrainingSet:
+    class Own(TopKBipartitionSet):
+        pass
+
+    Own.build = _build
+    return Own()
+
+
+def test_build_and_target_kind_of_two_sets_need_a_declaration() -> None:
+    objective = _own_build(TrainingSet, target_kind="objective")
+    with pytest.raises(ConfigurationError) as refusal:
+        type("Mixed", (TopKBipartitionSet, objective), {})
+    assert refusal.value.code == "missing_declaration"
+    assert str(refusal.value).startswith(
+        "Mixed takes build() from Own and target_kind from TopKBipartitionSet, "
+        "so it does not declare what train_y holds."
+    )
+    first = type("First", (objective, TopKBipartitionSet), {})
+    stated = type(
+        "Stated", (TopKBipartitionSet, objective), {"target_kind": "objective"}
+    )
+    kinds = [_gpr(cls())._prediction_kind() for cls in (first, stated)]
+    assert kinds == ["objective", "objective"]
+
+
+def _mixed_later() -> TrainingSet:
+    class Other(TrainingSet):
+        pass
+
+    class Own(TopKBipartitionSet, Other):
+        pass
+
+    Other.build = _build
+    return Own()
+
+
+def _broken_property() -> TrainingSet:
+    return type(
+        "Own", (TopKBipartitionSet,), {"target_kind": property(lambda self: self.gone)}
+    )()
+
+
+def _empty_slot() -> TrainingSet:
+    return type("Own", (TopKBipartitionSet,), {"__slots__": ("target_kind",)})()
+
+
+@pytest.mark.parametrize("training_set", (_broken_property, _empty_slot))
+def test_an_unreadable_target_kind_is_refused_wherever_it_is_read(
+    training_set: Any,
+) -> None:
+    message = r"Own\.target_kind cannot be read \(.*\); use one of 'objective', 'sc"
+    manager = _gpr(training_set())
+    with pytest.raises(ConfigurationError, match=message):
+        manager._prediction_kind()
+    with pytest.raises(ConfigurationError, match=message) as refusal:
+        _optimizer(
+            PreSelectionStrategy(6, 2, surrogate_manager=manager)
+        ).create_runtime(seed=0)
+    assert refusal.value.code == "unknown_declared_value"
+
+    root = _optimizer(
+        PreSelectionStrategy(6, 2, surrogate_manager=_gpr(TopKBipartitionSet()))
+    )
+    with root.create_runtime(seed=0, on_rejection="stop") as runtime:
+        runtime.step()
+        runtime.request(
+            ReplaceComponent("strategy.surrogate_manager.training_set", training_set())
+        )
+        with pytest.raises(ReplacementRejectedError, match=message):
+            runtime.step()
+
+
+def _nothing_built() -> TrainingSet:
+    class Own(TrainingSet):
+        pass
+
+    return Own()
+
+
+@pytest.mark.parametrize(
+    "training_set, subject",
+    (
+        (_kind_removed, "Own defines build() but does not"),
+        (_build_assigned, "Own defines build() but does not"),
+        (_nothing_built, "Own does not"),
+        (
+            _mixed_later,
+            "Own takes build() from Other and target_kind from "
+            "TopKBipartitionSet, so it does not",
+        ),
+    ),
+)
+def test_a_class_left_without_a_target_kind_is_refused_at_the_start_and_at_a_change(
+    training_set: Any, subject: str
+) -> None:
+    message = f"{subject} declare what train_y holds."
+    root = _optimizer(
+        PreSelectionStrategy(6, 2, surrogate_manager=_gpr(training_set()))
+    )
+    with pytest.raises(ConfigurationError) as refusal:
+        root.create_runtime(seed=0)
+    assert refusal.value.code == "missing_declaration"
+    assert message in str(refusal.value)
+
+    root = _optimizer(
+        PreSelectionStrategy(6, 2, surrogate_manager=_gpr(TopKBipartitionSet()))
+    )
+    with root.create_runtime(seed=0, on_rejection="stop") as runtime:
+        runtime.step()
+        runtime.request(
+            ReplaceComponent("strategy.surrogate_manager.training_set", training_set())
+        )
+        with pytest.raises(ReplacementRejectedError) as rejected:
+            runtime.step()
+    assert message in str(rejected.value)
+
+
+def _kind_assigned() -> TrainingSet:
+    own = _own_build(TopKBipartitionSet, target_kind="objective")
+    own.target_kind = "score"
+    return own()
+
+
+def _computed() -> TrainingSet:
+    return _own_build(TrainingSet, target_kind=property(lambda self: "score"))()
+
+
+def _on_the_instance() -> TrainingSet:
+    own = _own_build(TrainingSet, target_kind="objective")()
+    own.target_kind = "score"
+    return own
+
+
+def _instance_of_an_assigned_build() -> TrainingSet:
+    training_set = _build_assigned()
+    training_set.target_kind = "score"
+    return training_set
+
+
+@pytest.mark.parametrize(
+    "training_set",
+    (_kind_assigned, _computed, _on_the_instance, _instance_of_an_assigned_build),
+)
+def test_a_target_kind_given_later_is_the_one_in_use(training_set: Any) -> None:
+    assert _gpr(training_set())._prediction_kind() == "score"
+    _assert_refused(
+        _reading_labels(ExpectedImprovement(), 1, training_set), "ExpectedImp", "labels"
+    )
 
 
 def test_a_derived_label_set_is_still_read_as_labels() -> None:
@@ -1211,13 +1421,14 @@ def test_a_derived_label_set_is_still_read_as_labels() -> None:
 def test_a_declared_label_set_guides_a_regression_surrogate(
     checked_runtime: Any, sign: float
 ) -> None:
-    class Declared(_WorstRowsAreZero):
-        target_kind = "score"
-
     points, _ = _run(
         checked_runtime,
         PreSelectionStrategy(
-            20, 2, surrogate_manager=GlobalSurrogateManager(_RankOracle(), Declared())
+            20,
+            2,
+            surrogate_manager=GlobalSurrogateManager(
+                _RankOracle(), _WorstRowsAreZero()
+            ),
         ),
         sign=sign,
     )
@@ -1344,6 +1555,8 @@ def test_weights_of_the_objectives_do_not_apply_to_labels(weighted: Any) -> None
 class _OwnConstraintSet(ConstraintObjectiveSet):
     """Hand over the constraint value twice."""
 
+    target_kind = "constraint"
+
     def build(
         self,
         archive,
@@ -1436,7 +1649,7 @@ class _DeclaredNeighbors(KNNObjectiveSet):
     target_kind = "objective"
 
 
-def test_neighbors_count_as_labels_only_when_undeclared() -> None:
+def test_the_bundled_neighbors_count_as_labels_with_a_comparison_surrogate() -> None:
     def root(training_set: Any) -> Optimizer:
         manager = LocalSurrogateManager(_OracleClassifier(), training_set)
         return _optimizer(GenerationBasedStrategy(1, surrogate_manager=manager))

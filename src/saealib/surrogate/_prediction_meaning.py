@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from saealib.component._declared import _stating_class
+
 _KIND_NAMES = {
     "": "no objective values",
     "score": "labels or ranks instead of objective values",
@@ -37,12 +39,8 @@ def _declares(component: Any, flag: str, methods: tuple[str, ...]) -> bool:
     own = getattr(component, "__dict__", {})
     if flag in own:
         return own[flag] is True
-    for cls in type(component).__mro__:
-        if flag in vars(cls):
-            return vars(cls)[flag] is True
-        if any(name in vars(cls) for name in methods):
-            return False
-    return False
+    cls = _stating_class(type(component), flag, methods)
+    return cls is not None and vars(cls)[flag] is True
 
 
 def _compares(acquisition: Any) -> bool:

@@ -74,6 +74,7 @@ from saealib.component._bindings import (
     _deliver,
     _ExternalWrite,
 )
+from saealib.component._declared import _check_class_declarations
 from saealib.component._direction import _drop_unset_direction
 from saealib.component._pending import _PendingView
 from saealib.component.config import (
@@ -392,6 +393,7 @@ class ComponentMeta(ABCMeta):
         cls = super().__new__(mcls, name, bases, namespace, **kwargs)
         _refuse_reserved_in_mro(cls, base=base)
         _check_class_roles(cls)
+        _check_class_declarations(cls)
         component_class = cast(Any, cls)
         if declarations:
             from saealib.component.parameters import _adopt_handler_declarations

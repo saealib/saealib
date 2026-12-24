@@ -67,9 +67,9 @@ from saealib.surrogate.training_set import (
     TrainingData,
     TrainingSet,
     _collection_features,
-    _declares_target_kind,
     _require_archive_rows,
     _target_kind_of,
+    _uses_bundled_objective_kind,
 )
 
 if TYPE_CHECKING:
@@ -416,9 +416,9 @@ class _SingleSurrogateManagerComponent(SurrogateManager):
     def _prediction_kind(self) -> str:
         """Return what the fitted surrogate predicts."""
         kind = _target_kind_of(self.training_set)
-        if isinstance(self.surrogate, ComparisonSurrogate) and not (
-            _declares_target_kind(self.training_set)
-        ):
+        if isinstance(
+            self.surrogate, ComparisonSurrogate
+        ) and _uses_bundled_objective_kind(self.training_set):
             return _SCORE_TARGET
         return kind
 

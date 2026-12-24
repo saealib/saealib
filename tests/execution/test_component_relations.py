@@ -27,6 +27,7 @@ from saealib import (
     ArchiveObjectiveSet,
     AsyncEvaluator,
     DirectStrategy,
+    EvaluationLimits,
     FeasibilityClassificationSet,
     GlobalSurrogateManager,
     InequalityConstraint,
@@ -35,6 +36,8 @@ from saealib import (
     LevelBasedSet,
     MeanPrediction,
     Optimizer,
+    Population,
+    PopulationAttribute,
     PreSelectionStrategy,
     Problem,
     ReferencePointComparisonSet,
@@ -197,6 +200,7 @@ def _state(value: Any, seen: set[int] | None = None) -> Any:
 
 SAME_SEED_CASES = (
     _case(),
+    _case(algorithm="deap_strategy", seed=3),
     _case(
         algorithm="ga_uniform_gaussian",
         strategy="ib",
@@ -357,7 +361,17 @@ PATH_BASE_CASES = (
 PATH = ("row", "batch", "joblib", "async")
 
 
+class _ReservingEvaluator(SerialEvaluator):
+    """Reserve at most two rows at a time."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.evaluation_limits = EvaluationLimits(max_reserved_fe=2)
+
+
 def _evaluator(path: str, *, on_failure: str = "raise") -> Any:
+    if path == "reserving":
+        return _ReservingEvaluator()
     if path in {"row", "batch"}:
         return SerialEvaluator(on_failure=on_failure)
     if path == "joblib":
@@ -380,7 +394,7 @@ def test_evaluation_paths_leave_same_rows_for_deterministic_objective(
     checked_runtime: Any, base: CaseConfig
 ) -> None:
     reference = None
-    for path in PATH:
+    for path in (*PATH, "reserving"):
         case = replace(base, evaluation_path=path)
         raw = make_problem(case.problem, path)[0]
         run = _run(checked_runtime, case, raw=raw, evaluator=_evaluator(path))
@@ -420,9 +434,18 @@ def _failing_nan(x: Any) -> Any:
     return float(values[0]) if scalar else values.reshape(-1, 1)
 
 
+def _with_failing_constraint(raw: Problem, path: str) -> Problem:
+    raw.func = _oracle_func
+    raw.constraints = [InequalityConstraint(_failing_nan, threshold=9.0)]
+    if path == "batch":
+        raw.evaluate_batch = lambda x: (raw.func(x), _failing_nan(x))
+    return raw
+
+
+@pytest.mark.parametrize("failing", ("objective", "constraint"))
 @pytest.mark.parametrize("strategy", ("direct", "ib"))
 def test_failing_rows_leave_same_surviving_rows_across_paths(
-    checked_runtime: Any, strategy: str
+    checked_runtime: Any, strategy: str, failing: str
 ) -> None:
     x = np.array(
         [[-1.0, 0.2], [0.8, -0.3], [0.2, 0.4], [0.9, 0.5], [-0.5, -0.4], [-0.2, 0.1]]
@@ -446,6 +469,8 @@ def test_failing_rows_leave_same_surviving_rows_across_paths(
             lb=[-2.0, -2.0],
             ub=[2.0, 2.0],
         )
+        if failing == "constraint":
+            raw = _with_failing_constraint(raw, path)
         with pytest.warns(RuntimeWarning, match="evaluation failed and was skipped"):
             run = _run(
                 checked_runtime,
@@ -603,6 +628,54 @@ def test_oracle_selects_truly_best_for_direction_and_training_label(
         pytest.fail(
             f"known defect no longer manifests: {[item.name for item in defects]}"
         )
+
+
+@pytest.mark.parametrize("algorithm", ("ga_blx_uniform", "pso", "pymoo_engine"))
+def test_moving_a_constraint_and_its_threshold_together_keeps_the_run(
+    checked_runtime: Any, algorithm: str
+) -> None:
+    requested = []
+    for moved in (0.0, 2.0, -2.0):
+        raw = make_problem("single_min_constrained", "row")[0]
+        raw.constraints = [
+            # Coarse values keep ``g - threshold`` exact.
+            InequalityConstraint(
+                lambda x, moved=moved: round(float(x[0]) * 64) / 64 + moved,
+                threshold=moved,
+            )
+        ]
+        case = _case(algorithm=algorithm, seed=9)
+        initializer = build_initializer("lhs", 2)
+        run = _run(checked_runtime, case, raw=raw, initializer=initializer)
+        requested.append([call.x.tolist() for call in run.recorder.objective_calls])
+    assert requested[0] == requested[1] == requested[2]
+
+
+def _rows_to_rank(cv: Any) -> Population:
+    rng, attributes = np.random.default_rng(4), (("f", (2,)), ("cv", ()))
+    rows = Population(
+        [PopulationAttribute(name, np.float64, shape) for name, shape in attributes], 8
+    )
+    rows.extend({"f": rng.random((8, 2)), "cv": np.broadcast_to(cv, 8).astype(float)})
+    return rows
+
+
+@pytest.mark.parametrize("name", ("weighted", "pareto", "nsga2", "decomposition"))
+def test_a_comparator_ranks_by_its_current_rule_and_ties_violations_by_objective(
+    name: str,
+) -> None:
+    # NSGA3Comparator is left out: it breaks ties with random numbers.
+    problem = make_problem("multi_min_2d", "row")[0]
+    comparator: Any = build_comparator(name, problem)
+    feasible = comparator.sort_population(_rows_to_rank(0.0))
+    equal, mixed = _rows_to_rank(0.3), _rows_to_rank(np.arange(8) / 8)
+    np.testing.assert_array_equal(comparator.sort_population(equal), feasible)
+    np.testing.assert_array_equal(comparator.sort_population(mixed), np.arange(8))
+    pairs = [(a, b) for a in range(8) for b in range(8)]
+    expected = [comparator.compare_population(_rows_to_rank(0.0), *p) for p in pairs]
+    assert [comparator.compare_population(equal, *p) for p in pairs] == expected
+    comparator.constraint_rule.eps_cv = 1.0
+    np.testing.assert_array_equal(comparator.sort_population(mixed), feasible)
 
 
 def _threshold_problem() -> Problem:

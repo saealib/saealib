@@ -16,8 +16,10 @@ from saealib import (
     SequentialSelection,
     TrueOnlyFeedback,
     TruncationSelection,
+    max_fe,
     max_gen,
 )
+from saealib.termination import Termination
 
 
 def sphere_problem(func=None, *, hard_max_fe=None):
@@ -54,3 +56,15 @@ def direct_optimizer(problem, *, crossover=None, mutation=None):
         initializer=LHSInitializer(10, 5),
         termination=max_gen(3),
     )
+
+
+def sphere_optimizer():
+    problem = Problem(
+        func=lambda x: float(np.sum(x**2)),
+        dim=3,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0] * 3,
+        ub=[2.0] * 3,
+    )
+    return Optimizer(problem, termination=Termination(max_fe(60)))

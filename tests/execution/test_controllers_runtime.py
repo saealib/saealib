@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.surrogate_fixtures import FixedAccuracyEvaluator
 
 from saealib import (
     GA,
@@ -41,20 +42,7 @@ from saealib import (
 from saealib.callback import GenerationStartEvent
 from saealib.controllers import SmoothedController
 from saealib.surrogate import ArchiveObjectiveSet
-from saealib.surrogate.accuracy import AccuracyEvaluator, SurrogateAccuracy
 from saealib.surrogate.rbf_kernels import GaussianKernel
-
-
-class _KnownAccuracy(AccuracyEvaluator):
-    def __init__(self, value: float) -> None:
-        super().__init__()
-        self.value = value
-
-    def evaluate(self, surrogate: Any, train_x: Any, train_y: Any) -> SurrogateAccuracy:
-        del surrogate, train_y
-        return SurrogateAccuracy(
-            metrics={"spearman": float(self.value)}, n_samples=len(train_x)
-        )
 
 
 def _problem() -> Problem:
@@ -154,12 +142,12 @@ def test_threshold_controller_switches_on_the_observed_accuracy() -> None:
     fallback = LocalSurrogateManager(
         RBFSurrogate(GaussianKernel()),
         KNNObjectiveSet(3),
-        accuracy_evaluator=_KnownAccuracy(0.9),
+        accuracy_evaluator=FixedAccuracyEvaluator(0.9),
     )
     primary = GlobalSurrogateManager(
         RBFSurrogate(GaussianKernel()),
         ArchiveObjectiveSet(),
-        accuracy_evaluator=_KnownAccuracy(0.9),
+        accuracy_evaluator=FixedAccuracyEvaluator(0.9),
     )
     optimizer = Optimizer(
         _problem(),
@@ -204,7 +192,7 @@ def test_smoothed_controller_retunes_gen_ctrl_on_the_driven_runtime() -> None:
     primary = GlobalSurrogateManager(
         RBFSurrogate(GaussianKernel()),
         ArchiveObjectiveSet(),
-        accuracy_evaluator=_KnownAccuracy(1.0),
+        accuracy_evaluator=FixedAccuracyEvaluator(1.0),
     )
     gb_children = _children(primary)
     gb_children["evaluation_planner"] = EvaluateAll()
@@ -272,7 +260,7 @@ def test_smoothed_controller_writes_to_a_replacement_strategy_in_one_commit() ->
     primary = GlobalSurrogateManager(
         RBFSurrogate(GaussianKernel()),
         ArchiveObjectiveSet(),
-        accuracy_evaluator=_KnownAccuracy(1.0),
+        accuracy_evaluator=FixedAccuracyEvaluator(1.0),
     )
     gb_children = _children(primary)
     gb_children["evaluation_planner"] = EvaluateAll()

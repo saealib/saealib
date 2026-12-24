@@ -4,6 +4,7 @@ import json
 
 import numpy as np
 import pytest
+from _support.builders import sphere_optimizer
 
 from saealib import Optimizer, Problem
 from saealib.exceptions import ValidationError
@@ -47,23 +48,11 @@ def test_experiment_exports_only_stable_public_api():
     assert not hasattr(experiment, "read_trial")
 
 
-def _sphere_optimizer():
-    problem = Problem(
-        func=lambda x: float(np.sum(x**2)),
-        dim=3,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[-2.0] * 3,
-        ub=[2.0] * 3,
-    )
-    return Optimizer(problem, termination=Termination(max_fe(60)))
-
-
 @requires_h5py
 def test_hdf5_trial_writes_hdf5_and_meta_only(tmp_path):
     out = tmp_path / "run"
 
-    run_trial(_sphere_optimizer(), seed=3, output_dir=out, result_format="hdf5")
+    run_trial(sphere_optimizer(), seed=3, output_dir=out, result_format="hdf5")
 
     assert (out / "trial.h5").exists()
     assert (out / "meta.json").exists()
@@ -75,9 +64,7 @@ def test_hdf5_trial_writes_hdf5_and_meta_only(tmp_path):
 def test_hdf5_trial_records_the_seed_passed_to_run_trial(tmp_path):
     out = tmp_path / "run"
 
-    result = run_trial(
-        _sphere_optimizer(), seed=5, output_dir=out, result_format="hdf5"
-    )
+    result = run_trial(sphere_optimizer(), seed=5, output_dir=out, result_format="hdf5")
 
     assert result.seed == 5
     assert read_hdf5_trial(out / "trial.h5")["meta"]["seed"] == 5
@@ -117,7 +104,7 @@ def test_config_history_channels_reach_hdf5_history_and_meta(tmp_path):
 @requires_h5py
 def test_hdf5_preserves_variable_length_history_blocks(tmp_path):
     out = tmp_path / "run"
-    optimizer = _sphere_optimizer()
+    optimizer = sphere_optimizer()
     with optimizer.create_runtime(
         seed=3, history_channels=("summary", "front", "population")
     ) as runtime:
@@ -202,7 +189,7 @@ def test_hdf5_metadata_round_trips_as_json_types(tmp_path):
 
     out = tmp_path / "run"
     run_trial(
-        _sphere_optimizer(),
+        sphere_optimizer(),
         seed=3,
         output_dir=out,
         labels={"problem": "sphere", "algorithm": "ga"},

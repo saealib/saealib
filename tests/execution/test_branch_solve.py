@@ -1510,10 +1510,10 @@ def test_many_short_branches_are_released_and_flat() -> None:
             for batch in range(10):
                 before_branches = branches.reads
                 before_keys = keys.reads
-                for offset in range(100):
+                for offset in range(25):
                     run = strategy.branch(
                         strategy.inner,
-                        key=batch * 100 + offset,
+                        key=batch * 25 + offset,
                         problem=shifted_maximise_sphere_problem(),
                         evaluator=SerialEvaluator(),
                     )

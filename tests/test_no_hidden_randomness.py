@@ -57,7 +57,8 @@ def _scope_bindings(
 ) -> dict[str, str | None]:
     """Map the import bindings and shadowing locals of one scope."""
     bindings: dict[str, str | None] = {}
-    for node in _own_nodes(body):
+    nodes = list(_own_nodes(body))
+    for node in nodes:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 name = alias.asname or alias.name.split(".", 1)[0]
@@ -83,7 +84,7 @@ def _scope_bindings(
         ]:
             if argument is not None:
                 bindings[argument.arg] = None
-    for node in _own_nodes(body):
+    for node in nodes:
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
             bindings[node.id] = None
     return bindings

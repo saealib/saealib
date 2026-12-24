@@ -9,6 +9,7 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
+from _support.problems import single_symbol_object_space
 
 from saealib.population import Archive, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch, ObjectBatch
@@ -16,10 +17,8 @@ from saealib.space import (
     DistanceService,
     EquivalenceService,
     FingerprintService,
-    ObjectSpace,
     VectorSpace,
 )
-from saealib.space.representation import Fixed, ParameterSpec, RepresentationSpec
 
 
 def _attrs() -> list[PopulationAttribute]:
@@ -27,19 +26,6 @@ def _attrs() -> list[PopulationAttribute]:
         PopulationAttribute("x", np.float64, (2,), default=np.nan),
         PopulationAttribute("f", np.float64, (1,), default=np.nan),
     ]
-
-
-def _object_space() -> ObjectSpace:
-    return ObjectSpace(
-        RepresentationSpec(
-            kind="sequence",
-            parameters=(
-                ParameterSpec(name="alphabet", value=Fixed(value=frozenset({"a"}))),
-                ParameterSpec(name="min_length", value=Fixed(value=1)),
-                ParameterSpec(name="max_length", value=Fixed(value=10)),
-            ),
-        )
-    )
 
 
 def test_exact_index_uses_numpy_canonicalization_and_no_archive_tree(
@@ -216,7 +202,7 @@ def test_append_archive_requires_no_identity_or_distance_service() -> None:
         attrs,
         genomes=ObjectBatch(),
         duplicate_policy="append",
-        space=_object_space(),
+        space=single_symbol_object_space(),
     )
     assert archive._identity_mode == "none"
     assert archive._fingerprint_service is None

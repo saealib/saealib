@@ -5,6 +5,7 @@ EHVIAcquisition.
 
 import numpy as np
 import pytest
+from _support.surrogate_fixtures import objective_prediction
 
 from saealib.acquisition import (
     EHVIAcquisition,
@@ -12,16 +13,10 @@ from saealib.acquisition import (
     SMSEGOAcquisition,
 )
 from saealib.population import Archive, PopulationAttribute
-from saealib.surrogate.prediction import SurrogatePrediction
-
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-def _pred(value, std=None):
-    m = np.asarray(value, dtype=float)
-    s = np.asarray(std, dtype=float) if std is not None else None
-    return SurrogatePrediction.objective(value=m, std=s)
 
 
 def _archive(*rows):
@@ -45,7 +40,7 @@ class TestParEGOAcquisition:
         arc = _archive([1.0, 2.0])
         af = ParEGOAcquisition(rng=np.random.default_rng(0))
         ref = af.compute_reference(arc)
-        pred = _pred(value=[[0.5, 1.5]])
+        pred = objective_prediction(value=[[0.5, 1.5]])
         with pytest.raises(TypeError, match="uncertainty"):
             af.score(pred, ref)
 
@@ -53,7 +48,7 @@ class TestParEGOAcquisition:
         arc = _archive([1.0, 2.0], [2.0, 1.0])
         af = ParEGOAcquisition(rng=np.random.default_rng(0))
         ref = af.compute_reference(arc)
-        pred = _pred(value=np.zeros((5, 2)), std=np.ones((5, 2)))
+        pred = objective_prediction(value=np.zeros((5, 2)), std=np.ones((5, 2)))
         scores = af.score(pred, ref)
         assert scores.shape == (5,)
 
@@ -62,7 +57,7 @@ class TestParEGOAcquisition:
         arc = _archive([1.0, 3.0], [3.0, 1.0])
         af = ParEGOAcquisition(rng=rng)
         ref = af.compute_reference(arc)
-        pred = _pred(
+        pred = objective_prediction(
             value=rng.standard_normal((20, 2)),
             std=np.abs(rng.standard_normal((20, 2))) + 0.1,
         )
@@ -77,7 +72,7 @@ class TestParEGOAcquisition:
         ref = af.compute_reference(arc)
         # Candidate A: near ideal = (1,1)
         # Candidate B: far from ideal
-        pred = _pred(
+        pred = objective_prediction(
             value=[[1.1, 1.1], [5.0, 5.0]],
             std=[[0.1, 0.1], [0.1, 0.1]],
         )
@@ -108,7 +103,7 @@ class TestParEGOAcquisition:
         af = ParEGOAcquisition(alpha=0.0, rng=rng)
         ref = af.compute_reference(arc)
         # Should still produce valid EI scores
-        pred = _pred(value=[[0.5, 0.5]], std=[[0.1, 0.1]])
+        pred = objective_prediction(value=[[0.5, 0.5]], std=[[0.1, 0.1]])
         scores = af.score(pred, ref)
         assert scores.shape == (1,)
         assert scores[0] >= 0.0
@@ -164,7 +159,7 @@ class TestSMSEGOAcquisition:
         arc = _archive([1.0, 2.0], [2.0, 1.0])
         af = SMSEGOAcquisition()
         ref = af.compute_reference(arc)
-        pred = _pred(value=[[0.5, 0.5]])
+        pred = objective_prediction(value=[[0.5, 0.5]])
         with pytest.raises(TypeError, match="uncertainty"):
             af.score(pred, ref)
 
@@ -172,7 +167,7 @@ class TestSMSEGOAcquisition:
         arc = _archive([1.0, 2.0], [2.0, 1.0])
         af = SMSEGOAcquisition(reference_point=[3.0, 3.0])
         ref = af.compute_reference(arc)
-        pred = _pred(value=np.zeros((6, 2)), std=np.ones((6, 2)) * 0.1)
+        pred = objective_prediction(value=np.zeros((6, 2)), std=np.ones((6, 2)) * 0.1)
         scores = af.score(pred, ref)
         assert scores.shape == (6,)
 
@@ -180,7 +175,7 @@ class TestSMSEGOAcquisition:
         arc = _archive([1.0, 3.0], [2.0, 1.5], [3.0, 1.0])
         af = SMSEGOAcquisition(reference_point=[5.0, 5.0])
         ref = af.compute_reference(arc)
-        pred = _pred(
+        pred = objective_prediction(
             value=np.random.default_rng(0).standard_normal((10, 2)) + 2,
             std=np.ones((10, 2)) * 0.5,
         )
@@ -193,7 +188,7 @@ class TestSMSEGOAcquisition:
         af = SMSEGOAcquisition(reference_point=[3.0, 3.0])
         ref = af.compute_reference(arc)
         # LCB well above the Pareto point → dominated
-        pred = _pred(value=[[2.0, 2.0]], std=[[0.01, 0.01]])
+        pred = objective_prediction(value=[[2.0, 2.0]], std=[[0.01, 0.01]])
         scores = af.score(pred, ref)
         assert scores[0] == pytest.approx(0.0, abs=1e-9)
 
@@ -203,7 +198,7 @@ class TestSMSEGOAcquisition:
         af = SMSEGOAcquisition(reference_point=[4.0, 4.0])
         ref = af.compute_reference(arc)
         # LCB(x) = [0.5, 0.5] — non-dominated, within ref box
-        pred = _pred(value=[[0.6, 0.6]], std=[[0.1, 0.1]])
+        pred = objective_prediction(value=[[0.6, 0.6]], std=[[0.1, 0.1]])
         # lam=1 → lcb = [0.5, 0.5]
         scores = af.score(pred, ref)
         assert scores[0] > 0.0
@@ -214,7 +209,7 @@ class TestSMSEGOAcquisition:
         af = SMSEGOAcquisition(reference_point=[2.0, 2.0])
         ref = af.compute_reference(arc)
         # LCB = mu - sigma = [3.0-0.1, 1.0-0.1] = [2.9, 0.9] — f1 > ref[0]
-        pred = _pred(value=[[3.0, 1.0]], std=[[0.1, 0.1]])
+        pred = objective_prediction(value=[[3.0, 1.0]], std=[[0.1, 0.1]])
         scores = af.score(pred, ref)
         assert scores[0] == pytest.approx(0.0, abs=1e-9)
 
@@ -230,7 +225,7 @@ class TestSMSEGOAcquisition:
         arc = _archive([2.0, 2.0])
         ref_pt = np.array([5.0, 5.0])
         # mu=[1.5, 1.5], std=[0.5, 0.5]: lam=1→lcb=[1.0,1.0], lam=2→lcb=[0.5,0.5]
-        pred = _pred(value=[[1.5, 1.5]], std=[[0.5, 0.5]])
+        pred = objective_prediction(value=[[1.5, 1.5]], std=[[0.5, 0.5]])
         af1 = SMSEGOAcquisition(lam=1.0, reference_point=ref_pt)
         af2 = SMSEGOAcquisition(lam=2.0, reference_point=ref_pt)
         ref1 = af1.compute_reference(arc)
@@ -249,7 +244,7 @@ class TestEHVIAcquisition:
         arc = _archive([1.0, 2.0], [2.0, 1.0])
         af = EHVIAcquisition(rng=np.random.default_rng(0))
         ref = af.compute_reference(arc)
-        pred = _pred(value=[[0.5, 0.5]])
+        pred = objective_prediction(value=[[0.5, 0.5]])
         with pytest.raises(TypeError, match="uncertainty"):
             af.score(pred, ref)
 
@@ -261,7 +256,7 @@ class TestEHVIAcquisition:
             rng=np.random.default_rng(0),
         )
         ref = af.compute_reference(arc)
-        pred = _pred(value=np.zeros((5, 2)), std=np.ones((5, 2)) * 0.1)
+        pred = objective_prediction(value=np.zeros((5, 2)), std=np.ones((5, 2)) * 0.1)
         scores = af.score(pred, ref)
         assert scores.shape == (5,)
 
@@ -274,7 +269,7 @@ class TestEHVIAcquisition:
         )
         ref = af.compute_reference(arc)
         rng = np.random.default_rng(1)
-        pred = _pred(
+        pred = objective_prediction(
             value=rng.standard_normal((8, 2)) + 2.0,
             std=np.abs(rng.standard_normal((8, 2))) + 0.1,
         )
@@ -291,7 +286,7 @@ class TestEHVIAcquisition:
         )
         ref = af.compute_reference(arc)
         # mu=[2.5, 2.5], tiny std → nearly all samples are dominated
-        pred = _pred(value=[[2.5, 2.5]], std=[[0.001, 0.001]])
+        pred = objective_prediction(value=[[2.5, 2.5]], std=[[0.001, 0.001]])
         scores = af.score(pred, ref)
         assert scores[0] < 0.01
 
@@ -305,7 +300,7 @@ class TestEHVIAcquisition:
         )
         ref = af.compute_reference(arc)
         # mu=[0.5, 0.5], small std → most samples non-dominated
-        pred = _pred(value=[[0.5, 0.5]], std=[[0.1, 0.1]])
+        pred = objective_prediction(value=[[0.5, 0.5]], std=[[0.1, 0.1]])
         scores = af.score(pred, ref)
         assert scores[0] > 0.0
 
@@ -318,7 +313,7 @@ class TestEHVIAcquisition:
             rng=np.random.default_rng(0),
         )
         ref = af.compute_reference(arc)
-        pred = _pred(
+        pred = objective_prediction(
             value=[[0.5, 0.5], [1.5, 1.5]],
             std=[[0.05, 0.05], [0.05, 0.05]],
         )
@@ -334,7 +329,7 @@ class TestEHVIAcquisition:
     def test_n_samples_parameter(self) -> None:
         """n_samples affects variance but both runs give valid shapes."""
         arc = _archive([1.0, 2.0], [2.0, 1.0])
-        pred = _pred(value=[[0.5, 0.5]], std=[[0.1, 0.1]])
+        pred = objective_prediction(value=[[0.5, 0.5]], std=[[0.1, 0.1]])
         ref_pt = [3.0, 3.0]
         for n in [16, 128]:
             af = EHVIAcquisition(
@@ -382,8 +377,8 @@ class TestSMSEGODirectionSensitivity:
             reference_point=[0.0, 0.0], direction=np.array([1.0, 1.0])
         )
         ref = af.compute_reference(arc)
-        pred_better = _pred(value=[[3.0, 3.0]], std=[[0.01, 0.01]])
-        pred_worse = _pred(value=[[1.5, 1.5]], std=[[0.01, 0.01]])
+        pred_better = objective_prediction(value=[[3.0, 3.0]], std=[[0.01, 0.01]])
+        pred_worse = objective_prediction(value=[[1.5, 1.5]], std=[[0.01, 0.01]])
         s_better = af.score(pred_better, ref)
         s_worse = af.score(pred_worse, ref)
         assert s_better[0] > s_worse[0]
@@ -401,8 +396,8 @@ class TestEHVIDirectionSensitivity:
             direction=np.array([1.0, 1.0]),
         )
         ref = af.compute_reference(arc)
-        pred_better = _pred(value=[[3.0, 3.0]], std=[[0.1, 0.1]])
-        pred_worse = _pred(value=[[1.2, 1.2]], std=[[0.1, 0.1]])
+        pred_better = objective_prediction(value=[[3.0, 3.0]], std=[[0.1, 0.1]])
+        pred_worse = objective_prediction(value=[[1.2, 1.2]], std=[[0.1, 0.1]])
         s_better = af.score(pred_better, ref)
         s_worse = af.score(pred_worse, ref)
         assert s_better[0] > s_worse[0]

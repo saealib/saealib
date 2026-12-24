@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from saealib.comparators import SingleObjectiveComparator
 from saealib.crossover import OrderCrossover
 from saealib.crossover.crossover import Crossover
 from saealib.mutation.mutation import Mutation
@@ -117,3 +118,19 @@ class WatchingSurvivorSelection(TruncationSelection):
     def select(self, pool, n_survivors, rng=None, *, comparator):
         self.comparators.append(comparator)
         return super().select(pool, n_survivors, rng=rng, comparator=comparator)
+
+
+DIM = 6
+
+
+def single_objective_comparator() -> SingleObjectiveComparator:
+    return SingleObjectiveComparator(direction=np.array([-1.0]))
+
+
+def two_parent_rows(rng: np.random.Generator) -> np.ndarray:
+    """Two parent individuals, shape=(2, DIM)."""
+    return rng.uniform(-1.0, 1.0, size=(2, DIM))
+
+
+def identity_operator(individual: Any, eta: int = 15) -> Any:
+    return individual, eta

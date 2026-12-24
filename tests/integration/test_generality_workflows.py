@@ -2,6 +2,7 @@ import time
 from types import SimpleNamespace
 
 import numpy as np
+from _support.surrogate_fixtures import acquisition_call_arguments
 
 from saealib import (
     BatchExpectedImprovement,
@@ -28,16 +29,7 @@ from saealib.evaluators import (
     AsyncEvaluator,
     SerialEvaluator,
 )
-from saealib.execution.driving import Progress
 from saealib.surrogate import ArchiveObjectiveSet, Surrogate
-
-
-def _acquisition_arguments():
-    """Return the generator and counters an unbound acquisition call takes."""
-    return {
-        "rng": np.random.default_rng(0),
-        "progress": Progress(step=0, fe=0, decision_count=0, gen=0),
-    }
 
 
 def reference_problem(dim=2, shift=0.0):
@@ -102,7 +94,7 @@ def test_qei_is_joint_and_uses_candidate_covariance():
     )
     archive = SimpleNamespace(f=np.array([[0.0]], dtype=np.float64))
     result = BatchExpectedImprovement(n_draws=2048).evaluate(
-        x, prediction, archive, **_acquisition_arguments()
+        x, prediction, archive, **acquisition_call_arguments()
     )
     assert result.artifacts["joint"] is True
     assert result.artifacts["order"].shape == (2,)
@@ -121,10 +113,10 @@ def test_qei_direction_none_and_minimize_direction_are_equivalent():
     )
     archive = SimpleNamespace(f=np.array([[0.0]], dtype=np.float64))
     none = BatchExpectedImprovement(n_draws=32).evaluate(
-        np.zeros((2, 1)), prediction, archive, **_acquisition_arguments()
+        np.zeros((2, 1)), prediction, archive, **acquisition_call_arguments()
     )
     minimum = BatchExpectedImprovement(n_draws=32, direction=np.array([-1.0])).evaluate(
-        np.zeros((2, 1)), prediction, archive, **_acquisition_arguments()
+        np.zeros((2, 1)), prediction, archive, **acquisition_call_arguments()
     )
     assert np.array_equal(none.scores, minimum.scores)
 
@@ -152,7 +144,7 @@ def test_qei_correlation_changes_known_selection_order():
             np.zeros((2, 1)),
             prediction,
             archive,
-            **_acquisition_arguments(),
+            **acquisition_call_arguments(),
         )
 
     diagonal = evaluate(np.eye(2))

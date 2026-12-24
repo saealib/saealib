@@ -14,7 +14,9 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from _support.component_doubles import SingleObjectiveProblemStub
 from _support.narrowing import random_state_tuple
+from _support.surrogate_fixtures import acquisition_call_arguments
 
 from saealib.acquisition import MeanPrediction
 from saealib.component import Position
@@ -23,7 +25,6 @@ from saealib.execution._random_streams import (
     _external_seed,
     _RandomStreams,
 )
-from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.space import VectorSpace
 from saealib.surrogate.accuracy import RMSE, KFoldAccuracyEvaluator
@@ -41,25 +42,11 @@ from saealib.surrogate.sklearn_surrogate import (
     SklearnXGBSurrogate,
 )
 
-
-class _ProblemDouble:
-    direction = (-1.0,)
-    n_obj = 1
-
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
 DIM = 2
 N_SAMPLES = 20
-
-
-def _acquisition_arguments():
-    """Return the generator and counters an unbound acquisition call takes."""
-    return {
-        "rng": np.random.default_rng(0),
-        "progress": Progress(step=0, fe=0, decision_count=0, gen=0),
-    }
 
 
 class _FailingEstimator:
@@ -88,22 +75,6 @@ class _FailingEstimator:
     def predict_proba(self, x: np.ndarray) -> np.ndarray:
         probability = np.full(len(x), self.value_)
         return np.column_stack([1.0 - probability, probability])
-
-
-@pytest.fixture
-def train_data_1obj():
-    rng = np.random.default_rng(0)
-    X = rng.uniform(-2.0, 2.0, size=(N_SAMPLES, DIM))
-    y = np.sum(X**2, axis=1)
-    return X, y
-
-
-@pytest.fixture
-def train_data_2obj():
-    rng = np.random.default_rng(1)
-    X = rng.uniform(0.0, 2.0, size=(N_SAMPLES, DIM))
-    y = np.column_stack([np.sum(X**2, axis=1), np.sum((X - 2.0) ** 2, axis=1)])
-    return X, y
 
 
 @pytest.fixture
@@ -137,49 +108,49 @@ def candidates():
 # SklearnSurrogate Tests
 # ===========================================================================
 class TestSklearnSurrogate:
-    def test_fit_predict_1obj(self, train_data_1obj, test_x) -> None:
+    def test_fit_predict_1obj(self, single_objective_training_data, test_x) -> None:
         from sklearn.linear_model import Ridge
 
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
         s = SklearnSurrogate(Ridge())
         s.fit(X, y)
         pred = s.predict(test_x)
         assert isinstance(pred, SurrogatePrediction)
         assert pred.value.shape == (5, 1)
 
-    def test_fit_predict_2obj(self, train_data_2obj, test_x) -> None:
+    def test_fit_predict_2obj(self, two_objective_training_data, test_x) -> None:
         from sklearn.linear_model import Ridge
 
-        X, y = train_data_2obj
+        X, y = two_objective_training_data
         s = SklearnSurrogate(Ridge())
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 2)
 
-    def test_predict_1d_input(self, train_data_1obj) -> None:
+    def test_predict_1d_input(self, single_objective_training_data) -> None:
         from sklearn.linear_model import Ridge
 
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
         s = SklearnSurrogate(Ridge())
         s.fit(X, y)
         pred = s.predict(X[0])  # 1D input
         assert pred.value.shape == (1, 1)
 
-    def test_std_is_none(self, train_data_1obj, test_x) -> None:
+    def test_std_is_none(self, single_objective_training_data, test_x) -> None:
         from sklearn.linear_model import Ridge
 
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
         s = SklearnSurrogate(Ridge())
         s.fit(X, y)
         assert s.predict(test_x).std is None
 
     def test_refit_different_nobj(
-        self, train_data_1obj, train_data_2obj, test_x
+        self, single_objective_training_data, two_objective_training_data, test_x
     ) -> None:
         from sklearn.linear_model import Ridge
 
-        X1, y1 = train_data_1obj
-        X2, y2 = train_data_2obj
+        X1, y1 = single_objective_training_data
+        X2, y2 = two_objective_training_data
         s = SklearnSurrogate(Ridge())
         s.fit(X1, y1)
         s.fit(X2, y2)
@@ -194,10 +165,12 @@ class TestSklearnSurrogate:
 
             SklearnSurrogate(Ridge())
 
-    def test_estimator_is_cloned_per_objective(self, train_data_2obj) -> None:
+    def test_estimator_is_cloned_per_objective(
+        self, two_objective_training_data
+    ) -> None:
         from sklearn.linear_model import Ridge
 
-        X, y = train_data_2obj
+        X, y = two_objective_training_data
         estimator = Ridge()
         s = SklearnSurrogate(estimator)
         s.fit(X, y)
@@ -206,13 +179,13 @@ class TestSklearnSurrogate:
         assert s._models[0] is not estimator
 
     def test_fit_never_fits_the_template_estimator(
-        self, train_data_2obj, test_x
+        self, two_objective_training_data, test_x
     ) -> None:
         from sklearn.exceptions import NotFittedError
         from sklearn.linear_model import Ridge
         from sklearn.utils.validation import check_is_fitted
 
-        X, y = train_data_2obj
+        X, y = two_objective_training_data
         estimator = Ridge()
         s = SklearnSurrogate(estimator)
         s.fit(X, y)
@@ -222,11 +195,11 @@ class TestSklearnSurrogate:
         assert s.predict(test_x).value.shape == (5, 2)
 
     def test_refit_copies_last_working_model_and_warm_start_accumulates(
-        self, train_data_1obj
+        self, single_objective_training_data
     ) -> None:
         from sklearn.ensemble import RandomForestRegressor
 
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
         estimator = RandomForestRegressor(
             n_estimators=10, warm_start=True, random_state=0
         )
@@ -243,9 +216,9 @@ class TestSklearnSurrogate:
         assert len(second.estimators_) == 20
 
     def test_failed_fit_keeps_last_working_models_and_n_obj(
-        self, train_data_2obj, test_x
+        self, two_objective_training_data, test_x
     ) -> None:
-        X, y = train_data_2obj
+        X, y = two_objective_training_data
         s = SklearnSurrogate(_FailingEstimator(fail_value=-999.0))
         s.fit(X, y)
         models = s._models
@@ -261,16 +234,16 @@ class TestSklearnSurrogate:
         np.testing.assert_array_equal(s.predict(test_x).value, prediction)
 
     def test_second_bound_fit_decides_seeding_from_the_template(
-        self, train_data_1obj, train_data_2obj, binary_labels
+        self, single_objective_training_data, two_objective_training_data, binary_labels
     ) -> None:
         from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 
-        X2, y2 = train_data_2obj
+        X2, y2 = two_objective_training_data
         regression = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
         reference = _RandomStreams(seed=23).stream(Position.root())
         first_expected = [_external_seed(reference) for _ in range(2)]
         second_expected = [_external_seed(reference) for _ in range(2)]
-        with _standalone(regression, _ProblemDouble(), seed=23):
+        with _standalone(regression, SingleObjectiveProblemStub(), seed=23):
             regression.fit(X2, y2)
             assert [
                 model.random_state for model in regression._models
@@ -282,14 +255,14 @@ class TestSklearnSurrogate:
             assert regression.rng.bit_generator.state == reference.bit_generator.state
             assert regression.estimator.random_state is None
 
-        X1, _ = train_data_1obj
+        X1, _ = single_objective_training_data
         classification = SklearnClassificationSurrogate(
             RandomForestClassifier(n_estimators=5)
         )
         reference = _RandomStreams(seed=29).stream(Position.root())
         first_seed = _external_seed(reference)
         second_seed = _external_seed(reference)
-        with _standalone(classification, _ProblemDouble(), seed=29):
+        with _standalone(classification, SingleObjectiveProblemStub(), seed=29):
             classification.fit(X1, binary_labels)
             assert classification._model.random_state == first_seed
             classification.fit(X1, binary_labels)
@@ -300,15 +273,15 @@ class TestSklearnSurrogate:
             assert classification.estimator.random_state is None
 
     def test_bound_fit_with_unset_random_state_uses_position_stream(
-        self, train_data_1obj, test_x
+        self, single_objective_training_data, test_x
     ) -> None:
         from sklearn.ensemble import RandomForestRegressor
 
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
 
         def run(seed: int) -> np.ndarray:
             s = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
-            with _standalone(s, _ProblemDouble(), seed=seed):
+            with _standalone(s, SingleObjectiveProblemStub(), seed=seed):
                 s.fit(X, y)
                 assert s.estimator.random_state is None
                 assert isinstance(s._models[0].random_state, int)
@@ -319,31 +292,31 @@ class TestSklearnSurrogate:
         assert not np.array_equal(run(12), first)
 
     def test_multi_objective_draws_one_seed_per_objective_model(
-        self, train_data_2obj
+        self, two_objective_training_data
     ) -> None:
         from sklearn.ensemble import RandomForestRegressor
 
-        X, y = train_data_2obj
+        X, y = two_objective_training_data
         s = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
         reference = _RandomStreams(seed=19).stream(Position.root())
         expected = [_external_seed(reference) for _ in range(2)]
-        with _standalone(s, _ProblemDouble(), seed=19):
+        with _standalone(s, SingleObjectiveProblemStub(), seed=19):
             s.fit(X, y)
             assert [model.random_state for model in s._models] == expected
             assert s.rng.bit_generator.state == reference.bit_generator.state
 
     def test_explicit_random_state_depends_only_on_its_value(
-        self, train_data_1obj, test_x
+        self, single_objective_training_data, test_x
     ) -> None:
         from sklearn.ensemble import RandomForestRegressor
 
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
 
         def run(component_seed: int, random_state: int) -> np.ndarray:
             s = SklearnSurrogate(
                 RandomForestRegressor(n_estimators=5, random_state=random_state)
             )
-            with _standalone(s, _ProblemDouble(), seed=component_seed):
+            with _standalone(s, SingleObjectiveProblemStub(), seed=component_seed):
                 before = s.rng.bit_generator.state
                 s.fit(X, y)
                 assert s.rng.bit_generator.state == before
@@ -355,13 +328,13 @@ class TestSklearnSurrogate:
         assert not np.array_equal(run(17, 1), zero)
 
     def test_pipeline_seeds_nested_random_state_from_position_stream(
-        self, train_data_1obj, test_x
+        self, single_objective_training_data, test_x
     ) -> None:
         from sklearn.ensemble import RandomForestRegressor
         from sklearn.pipeline import Pipeline
         from sklearn.preprocessing import StandardScaler
 
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
 
         def run(seed: int) -> tuple[np.ndarray, int]:
             surrogate = SklearnSurrogate(
@@ -374,7 +347,7 @@ class TestSklearnSurrogate:
             )
             reference = _RandomStreams(seed=seed).stream(Position.root())
             expected = _external_seed(reference)
-            with _standalone(surrogate, _ProblemDouble(), seed=seed):
+            with _standalone(surrogate, SingleObjectiveProblemStub(), seed=seed):
                 surrogate.fit(X, y)
                 models = surrogate._models
                 assert models is not None
@@ -395,13 +368,13 @@ class TestSklearnSurrogate:
         assert not np.array_equal(other, first)
 
     def test_pipeline_seeds_every_unset_nested_random_state(
-        self, train_data_1obj
+        self, single_objective_training_data
     ) -> None:
         from sklearn.decomposition import PCA
         from sklearn.ensemble import RandomForestRegressor
         from sklearn.pipeline import Pipeline
 
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
         surrogate = SklearnSurrogate(
             Pipeline(
                 [
@@ -412,7 +385,7 @@ class TestSklearnSurrogate:
         )
         reference = _RandomStreams(seed=13).stream(Position.root())
         expected = [_external_seed(reference) for _ in range(2)]
-        with _standalone(surrogate, _ProblemDouble(), seed=13):
+        with _standalone(surrogate, SingleObjectiveProblemStub(), seed=13):
             surrogate.fit(X, y)
             models = surrogate._models
             assert models is not None
@@ -421,12 +394,14 @@ class TestSklearnSurrogate:
             assert steps["pca"].random_state == expected[1]
             assert surrogate.rng.bit_generator.state == reference.bit_generator.state
 
-    def test_pipeline_keeps_explicit_nested_random_state(self, train_data_1obj) -> None:
+    def test_pipeline_keeps_explicit_nested_random_state(
+        self, single_objective_training_data
+    ) -> None:
         from sklearn.decomposition import PCA
         from sklearn.ensemble import RandomForestRegressor
         from sklearn.pipeline import Pipeline
 
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
         surrogate = SklearnSurrogate(
             Pipeline(
                 [
@@ -437,7 +412,7 @@ class TestSklearnSurrogate:
         )
         reference = _RandomStreams(seed=17).stream(Position.root())
         expected = _external_seed(reference)
-        with _standalone(surrogate, _ProblemDouble(), seed=17):
+        with _standalone(surrogate, SingleObjectiveProblemStub(), seed=17):
             surrogate.fit(X, y)
             models = surrogate._models
             assert models is not None
@@ -447,12 +422,12 @@ class TestSklearnSurrogate:
             assert surrogate.rng.bit_generator.state == reference.bit_generator.state
 
     def test_pipeline_ignores_disabled_step_named_like_random_state(
-        self, train_data_1obj
+        self, single_objective_training_data
     ) -> None:
         from sklearn.ensemble import RandomForestRegressor
         from sklearn.pipeline import Pipeline
 
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
         surrogate = SklearnSurrogate(
             Pipeline(
                 [
@@ -465,7 +440,7 @@ class TestSklearnSurrogate:
                 ]
             )
         )
-        with _standalone(surrogate, _ProblemDouble(), seed=19):
+        with _standalone(surrogate, SingleObjectiveProblemStub(), seed=19):
             before = surrogate.rng.bit_generator.state
             surrogate.fit(X, y)
             models = surrogate._models
@@ -476,7 +451,7 @@ class TestSklearnSurrogate:
             assert surrogate.rng.bit_generator.state == before
 
     def test_parameter_merely_suffixed_with_random_state_is_not_seeded(
-        self, train_data_1obj
+        self, single_objective_training_data
     ) -> None:
         from sklearn.base import BaseEstimator, RegressorMixin
 
@@ -492,11 +467,11 @@ class TestSklearnSurrogate:
             def predict(self, x):
                 return np.zeros(len(x))
 
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
         reference = _RandomStreams(seed=23).stream(Position.root())
         expected = _external_seed(reference)
         surrogate = SklearnSurrogate(SuffixEstimator())
-        with _standalone(surrogate, _ProblemDouble(), seed=23):
+        with _standalone(surrogate, SingleObjectiveProblemStub(), seed=23):
             surrogate.fit(X, y)
             models = surrogate._models
             assert models is not None
@@ -505,23 +480,23 @@ class TestSklearnSurrogate:
             assert surrogate.rng.bit_generator.state == reference.bit_generator.state
 
     def test_estimator_without_random_state_draws_nothing(
-        self, train_data_1obj
+        self, single_objective_training_data
     ) -> None:
         from sklearn.linear_model import LinearRegression
 
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
         s = SklearnSurrogate(LinearRegression())
-        with _standalone(s, _ProblemDouble(), seed=7):
+        with _standalone(s, SingleObjectiveProblemStub(), seed=7):
             before = s.rng.bit_generator.state
             s.fit(X, y)
             assert s.rng.bit_generator.state == before
 
     def test_unbound_fit_does_not_seed_and_uses_global_randomness(
-        self, train_data_1obj, test_x
+        self, single_objective_training_data, test_x
     ) -> None:
         from sklearn.ensemble import RandomForestRegressor
 
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
         global_state = np.random.get_state()  # noqa: NPY002
         try:
             np.random.seed(3)  # noqa: NPY002
@@ -542,11 +517,11 @@ class TestSklearnSurrogate:
             np.random.set_state(global_state)  # noqa: NPY002
 
     def test_accuracy_evaluation_uses_run_stream_not_global_rng(
-        self, train_data_1obj
+        self, single_objective_training_data
     ) -> None:
         from sklearn.ensemble import RandomForestRegressor
 
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
 
         def run(global_seed: int) -> float:
             saved = np.random.get_state()  # noqa: NPY002
@@ -556,7 +531,7 @@ class TestSklearnSurrogate:
                     np.random.get_state()  # noqa: NPY002
                 )[1].copy()
                 surrogate = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
-                with _standalone(surrogate, _ProblemDouble(), seed=23):
+                with _standalone(surrogate, SingleObjectiveProblemStub(), seed=23):
                     stream_before = surrogate.rng.bit_generator.state
                     accuracy = KFoldAccuracyEvaluator(
                         metrics=[RMSE()], n_splits=2
@@ -575,17 +550,17 @@ class TestSklearnSurrogate:
         assert run(999) == first
 
     def test_accuracy_evaluation_keeps_explicit_random_state(
-        self, train_data_1obj
+        self, single_objective_training_data
     ) -> None:
         from sklearn.ensemble import RandomForestRegressor
 
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
 
         def run(seed: int) -> float:
             surrogate = SklearnSurrogate(
                 RandomForestRegressor(n_estimators=5, random_state=3)
             )
-            with _standalone(surrogate, _ProblemDouble(), seed=seed):
+            with _standalone(surrogate, SingleObjectiveProblemStub(), seed=seed):
                 before = surrogate.rng.bit_generator.state
                 accuracy = KFoldAccuracyEvaluator(
                     metrics=[RMSE()], n_splits=2
@@ -602,16 +577,16 @@ class TestSklearnSurrogate:
 # SklearnSVMSurrogate Tests
 # ===========================================================================
 class TestSklearnSVMSurrogate:
-    def test_fit_predict_1obj(self, train_data_1obj, test_x) -> None:
+    def test_fit_predict_1obj(self, single_objective_training_data, test_x) -> None:
         s = SklearnSVMSurrogate()
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 1)
 
-    def test_fit_predict_2obj(self, train_data_2obj, test_x) -> None:
+    def test_fit_predict_2obj(self, two_objective_training_data, test_x) -> None:
         s = SklearnSVMSurrogate()
-        X, y = train_data_2obj
+        X, y = two_objective_training_data
         s.fit(X, y)
         assert s.predict(test_x).value.shape == (5, 2)
 
@@ -628,16 +603,16 @@ class TestSklearnSVMSurrogate:
 # SklearnNNSurrogate Tests
 # ===========================================================================
 class TestSklearnNNSurrogate:
-    def test_fit_predict_1obj(self, train_data_1obj, test_x) -> None:
+    def test_fit_predict_1obj(self, single_objective_training_data, test_x) -> None:
         s = SklearnNNSurrogate(max_iter=200, random_state=0)
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 1)
 
-    def test_fit_predict_2obj(self, train_data_2obj, test_x) -> None:
+    def test_fit_predict_2obj(self, two_objective_training_data, test_x) -> None:
         s = SklearnNNSurrogate(max_iter=200, random_state=0)
-        X, y = train_data_2obj
+        X, y = two_objective_training_data
         s.fit(X, y)
         assert s.predict(test_x).value.shape == (5, 2)
 
@@ -646,16 +621,16 @@ class TestSklearnNNSurrogate:
 # SklearnRFRSurrogate Tests
 # ===========================================================================
 class TestSklearnRFRSurrogate:
-    def test_fit_predict_1obj(self, train_data_1obj, test_x) -> None:
+    def test_fit_predict_1obj(self, single_objective_training_data, test_x) -> None:
         s = SklearnRFRSurrogate(n_estimators=10, random_state=0)
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 1)
 
-    def test_fit_predict_2obj(self, train_data_2obj, test_x) -> None:
+    def test_fit_predict_2obj(self, two_objective_training_data, test_x) -> None:
         s = SklearnRFRSurrogate(n_estimators=10, random_state=0)
-        X, y = train_data_2obj
+        X, y = two_objective_training_data
         s.fit(X, y)
         assert s.predict(test_x).value.shape == (5, 2)
 
@@ -664,16 +639,16 @@ class TestSklearnRFRSurrogate:
 # SklearnXGBSurrogate Tests
 # ===========================================================================
 class TestSklearnXGBSurrogate:
-    def test_fit_predict_1obj(self, train_data_1obj, test_x) -> None:
+    def test_fit_predict_1obj(self, single_objective_training_data, test_x) -> None:
         s = SklearnXGBSurrogate(n_estimators=10, random_state=0, verbosity=0)
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 1)
 
-    def test_fit_predict_2obj(self, train_data_2obj, test_x) -> None:
+    def test_fit_predict_2obj(self, two_objective_training_data, test_x) -> None:
         s = SklearnXGBSurrogate(n_estimators=10, random_state=0, verbosity=0)
-        X, y = train_data_2obj
+        X, y = two_objective_training_data
         s.fit(X, y)
         assert s.predict(test_x).value.shape == (5, 2)
 
@@ -687,16 +662,16 @@ class TestSklearnXGBSurrogate:
 # SklearnLGBMSurrogate Tests
 # ===========================================================================
 class TestSklearnLGBMSurrogate:
-    def test_fit_predict_1obj(self, train_data_1obj, test_x) -> None:
+    def test_fit_predict_1obj(self, single_objective_training_data, test_x) -> None:
         s = SklearnLGBMSurrogate(n_estimators=10, random_state=0, verbose=-1)
-        X, y = train_data_1obj
+        X, y = single_objective_training_data
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 1)
 
-    def test_fit_predict_2obj(self, train_data_2obj, test_x) -> None:
+    def test_fit_predict_2obj(self, two_objective_training_data, test_x) -> None:
         s = SklearnLGBMSurrogate(n_estimators=10, random_state=0, verbose=-1)
-        X, y = train_data_2obj
+        X, y = two_objective_training_data
         s.fit(X, y)
         assert s.predict(test_x).value.shape == (5, 2)
 
@@ -721,7 +696,7 @@ class TestSklearnSurrogateIntegration:
         with _standalone(manager, problem, seed=0):
             prediction = manager.predict(candidates, archive_1obj)
         scores = acquisition.evaluate(
-            candidates, prediction, archive_1obj, **_acquisition_arguments()
+            candidates, prediction, archive_1obj, **acquisition_call_arguments()
         ).scores
         assert scores is not None
         assert scores.shape == (len(candidates),)
@@ -740,7 +715,7 @@ class TestSklearnSurrogateIntegration:
         with _standalone(manager, problem, seed=0):
             prediction = manager.predict(candidates, archive_1obj)
         scores = acquisition.evaluate(
-            candidates, prediction, archive_1obj, **_acquisition_arguments()
+            candidates, prediction, archive_1obj, **acquisition_call_arguments()
         ).scores
         assert scores is not None
         assert scores.shape == (len(candidates),)
@@ -758,7 +733,7 @@ class TestSklearnSurrogateIntegration:
         with _standalone(manager, problem, seed=0):
             prediction = manager.predict(candidates, archive_1obj)
         scores = acquisition.evaluate(
-            candidates, prediction, archive_1obj, **_acquisition_arguments()
+            candidates, prediction, archive_1obj, **acquisition_call_arguments()
         ).scores
         assert scores is not None
         assert scores.shape == (len(candidates),)
@@ -776,7 +751,7 @@ class TestSklearnSurrogateIntegration:
         with _standalone(manager, problem, seed=0):
             prediction = manager.predict(candidates, archive_1obj)
         scores = acquisition.evaluate(
-            candidates, prediction, archive_1obj, **_acquisition_arguments()
+            candidates, prediction, archive_1obj, **acquisition_call_arguments()
         ).scores
         assert scores is not None
         assert scores.shape == (len(candidates),)
@@ -788,20 +763,22 @@ class TestSklearnSurrogateIntegration:
 
 
 @pytest.fixture
-def binary_labels(train_data_1obj: tuple[np.ndarray, np.ndarray]) -> np.ndarray:
-    _, y = train_data_1obj
+def binary_labels(
+    single_objective_training_data: tuple[np.ndarray, np.ndarray],
+) -> np.ndarray:
+    _, y = single_objective_training_data
     return (y > np.median(y)).astype(float)
 
 
 class TestSklearnClassificationSurrogate:
     def test_fit_predict_proba_shape(
         self,
-        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        single_objective_training_data: tuple[np.ndarray, np.ndarray],
         binary_labels: np.ndarray,
     ) -> None:
         from sklearn.ensemble import RandomForestClassifier
 
-        X, _ = train_data_1obj
+        X, _ = single_objective_training_data
         sur = SklearnClassificationSurrogate(
             RandomForestClassifier(n_estimators=5, random_state=0)
         )
@@ -813,12 +790,12 @@ class TestSklearnClassificationSurrogate:
 
     def test_predict_delegates_to_predict_proba(
         self,
-        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        single_objective_training_data: tuple[np.ndarray, np.ndarray],
         binary_labels: np.ndarray,
     ) -> None:
         from sklearn.ensemble import RandomForestClassifier
 
-        X, _ = train_data_1obj
+        X, _ = single_objective_training_data
         sur = SklearnClassificationSurrogate(
             RandomForestClassifier(n_estimators=5, random_state=0)
         )
@@ -829,12 +806,12 @@ class TestSklearnClassificationSurrogate:
 
     def test_fit_twice_refits_model(
         self,
-        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        single_objective_training_data: tuple[np.ndarray, np.ndarray],
         binary_labels: np.ndarray,
     ) -> None:
         from sklearn.ensemble import RandomForestClassifier
 
-        X, _ = train_data_1obj
+        X, _ = single_objective_training_data
         sur = SklearnClassificationSurrogate(
             RandomForestClassifier(n_estimators=5, random_state=0)
         )
@@ -844,12 +821,12 @@ class TestSklearnClassificationSurrogate:
 
     def test_predict_proba_1d_input(
         self,
-        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        single_objective_training_data: tuple[np.ndarray, np.ndarray],
         binary_labels: np.ndarray,
     ) -> None:
         from sklearn.ensemble import RandomForestClassifier
 
-        X, _ = train_data_1obj
+        X, _ = single_objective_training_data
         sur = SklearnClassificationSurrogate(
             RandomForestClassifier(n_estimators=5, random_state=0)
         )
@@ -859,14 +836,14 @@ class TestSklearnClassificationSurrogate:
 
     def test_fit_never_fits_the_template_and_replaces_working_model(
         self,
-        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        single_objective_training_data: tuple[np.ndarray, np.ndarray],
         binary_labels: np.ndarray,
     ) -> None:
         from sklearn.ensemble import RandomForestClassifier
         from sklearn.exceptions import NotFittedError
         from sklearn.utils.validation import check_is_fitted
 
-        X, _ = train_data_1obj
+        X, _ = single_objective_training_data
         estimator = RandomForestClassifier(n_estimators=5, random_state=0)
         sur = SklearnClassificationSurrogate(estimator)
         sur.fit(X, binary_labels)
@@ -882,10 +859,10 @@ class TestSklearnClassificationSurrogate:
 
     def test_failed_fit_keeps_last_working_model(
         self,
-        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        single_objective_training_data: tuple[np.ndarray, np.ndarray],
         binary_labels: np.ndarray,
     ) -> None:
-        X, _ = train_data_1obj
+        X, _ = single_objective_training_data
         sur = SklearnClassificationSurrogate(_FailingEstimator())
         sur.fit(X, binary_labels)
         last_working = sur._model
@@ -900,18 +877,18 @@ class TestSklearnClassificationSurrogate:
 
     def test_bound_fit_seeds_unset_random_state_from_position_stream(
         self,
-        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        single_objective_training_data: tuple[np.ndarray, np.ndarray],
         binary_labels: np.ndarray,
     ) -> None:
         from sklearn.ensemble import RandomForestClassifier
 
-        X, _ = train_data_1obj
+        X, _ = single_objective_training_data
 
         def run(seed: int) -> np.ndarray:
             sur = SklearnClassificationSurrogate(RandomForestClassifier(n_estimators=5))
             reference = _RandomStreams(seed=seed).stream(Position.root())
             expected = _external_seed(reference)
-            with _standalone(sur, _ProblemDouble(), seed=seed):
+            with _standalone(sur, SingleObjectiveProblemStub(), seed=seed):
                 sur.fit(X, binary_labels)
                 assert sur.estimator.random_state is None
                 assert sur._model.random_state == expected
@@ -924,16 +901,16 @@ class TestSklearnClassificationSurrogate:
 
     def test_explicit_random_state_does_not_draw_in_classification(
         self,
-        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        single_objective_training_data: tuple[np.ndarray, np.ndarray],
         binary_labels: np.ndarray,
     ) -> None:
         from sklearn.ensemble import RandomForestClassifier
 
-        X, _ = train_data_1obj
+        X, _ = single_objective_training_data
         sur = SklearnClassificationSurrogate(
             RandomForestClassifier(n_estimators=5, random_state=0)
         )
-        with _standalone(sur, _ProblemDouble(), seed=17):
+        with _standalone(sur, SingleObjectiveProblemStub(), seed=17):
             before = sur.rng.bit_generator.state
             sur.fit(X, binary_labels)
             assert sur._model.random_state == 0
@@ -941,14 +918,14 @@ class TestSklearnClassificationSurrogate:
 
     def test_pipeline_seeds_nested_random_state_in_classification(
         self,
-        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        single_objective_training_data: tuple[np.ndarray, np.ndarray],
         binary_labels: np.ndarray,
     ) -> None:
         from sklearn.ensemble import RandomForestClassifier
         from sklearn.pipeline import Pipeline
         from sklearn.preprocessing import StandardScaler
 
-        X, _ = train_data_1obj
+        X, _ = single_objective_training_data
 
         def run(seed: int) -> np.ndarray:
             sur = SklearnClassificationSurrogate(
@@ -961,7 +938,7 @@ class TestSklearnClassificationSurrogate:
             )
             reference = _RandomStreams(seed=seed).stream(Position.root())
             expected = _external_seed(reference)
-            with _standalone(sur, _ProblemDouble(), seed=seed):
+            with _standalone(sur, SingleObjectiveProblemStub(), seed=seed):
                 sur.fit(X, binary_labels)
                 model = sur._model
                 assert model is not None
@@ -977,14 +954,14 @@ class TestSklearnClassificationSurrogate:
 
     def test_pipeline_explicit_nested_random_state_does_not_draw_in_classification(
         self,
-        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        single_objective_training_data: tuple[np.ndarray, np.ndarray],
         binary_labels: np.ndarray,
     ) -> None:
         from sklearn.ensemble import RandomForestClassifier
         from sklearn.pipeline import Pipeline
         from sklearn.preprocessing import StandardScaler
 
-        X, _ = train_data_1obj
+        X, _ = single_objective_training_data
         sur = SklearnClassificationSurrogate(
             Pipeline(
                 [
@@ -996,7 +973,7 @@ class TestSklearnClassificationSurrogate:
                 ]
             )
         )
-        with _standalone(sur, _ProblemDouble(), seed=17):
+        with _standalone(sur, SingleObjectiveProblemStub(), seed=17):
             before = sur.rng.bit_generator.state
             sur.fit(X, binary_labels)
             model = sur._model
@@ -1006,13 +983,13 @@ class TestSklearnClassificationSurrogate:
 
     def test_pipeline_ignores_disabled_step_named_like_random_state_in_classification(
         self,
-        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        single_objective_training_data: tuple[np.ndarray, np.ndarray],
         binary_labels: np.ndarray,
     ) -> None:
         from sklearn.ensemble import RandomForestClassifier
         from sklearn.pipeline import Pipeline
 
-        X, _ = train_data_1obj
+        X, _ = single_objective_training_data
         surrogate = SklearnClassificationSurrogate(
             Pipeline(
                 [
@@ -1025,7 +1002,7 @@ class TestSklearnClassificationSurrogate:
                 ]
             )
         )
-        with _standalone(surrogate, _ProblemDouble(), seed=19):
+        with _standalone(surrogate, SingleObjectiveProblemStub(), seed=19):
             before = surrogate.rng.bit_generator.state
             surrogate.fit(X, binary_labels)
             model = surrogate._model
@@ -1037,12 +1014,12 @@ class TestSklearnClassificationSurrogate:
 
     def test_unbound_fit_does_not_seed_and_uses_global_randomness(
         self,
-        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        single_objective_training_data: tuple[np.ndarray, np.ndarray],
         binary_labels: np.ndarray,
     ) -> None:
         from sklearn.ensemble import RandomForestClassifier
 
-        X, _ = train_data_1obj
+        X, _ = single_objective_training_data
         global_state = np.random.get_state()  # noqa: NPY002
         try:
             np.random.seed(3)  # noqa: NPY002
@@ -1072,10 +1049,10 @@ class TestSklearnClassificationSurrogate:
 class TestSklearnRFCClassificationSurrogate:
     def test_fit_predict_proba(
         self,
-        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        single_objective_training_data: tuple[np.ndarray, np.ndarray],
         binary_labels: np.ndarray,
     ) -> None:
-        X, _ = train_data_1obj
+        X, _ = single_objective_training_data
         sur = SklearnRFCClassificationSurrogate(n_estimators=5, random_state=0)
         sur.fit(X, binary_labels)
         pred = sur.predict_proba(X[:3])
@@ -1087,10 +1064,10 @@ class TestSklearnRFCClassificationSurrogate:
 class TestSklearnSVCClassificationSurrogate:
     def test_fit_predict_proba(
         self,
-        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        single_objective_training_data: tuple[np.ndarray, np.ndarray],
         binary_labels: np.ndarray,
     ) -> None:
-        X, _ = train_data_1obj
+        X, _ = single_objective_training_data
         sur = SklearnSVCClassificationSurrogate(random_state=0)
         sur.fit(X, binary_labels)
         pred = sur.predict_proba(X[:3])

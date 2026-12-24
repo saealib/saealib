@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.component_doubles import role_with_methods
 
 from saealib.component import (
     Component,
@@ -25,10 +26,6 @@ from saealib.component.roles import _REGISTRATIONS, _role_and_method
 from saealib.exceptions import ConfigurationError, ValidationError
 
 
-def _role(name: str, *methods: RoleMethod) -> Role:
-    return Role(name=name, methods=methods)
-
-
 def _method(name: str, *parameters: ParameterSpec) -> RoleMethod:
     return RoleMethod(
         name=name, parameters=parameters, returns="a value for the caller"
@@ -36,7 +33,7 @@ def _method(name: str, *parameters: ParameterSpec) -> RoleMethod:
 
 
 def _fitter_role() -> Role:
-    return _role("fitter", _method("fit", ParameterSpec("data")))
+    return role_with_methods("fitter", _method("fit", ParameterSpec("data")))
 
 
 def test_registering_a_role_binds_it_to_its_base_class() -> None:
@@ -44,7 +41,7 @@ def test_registering_a_role_binds_it_to_its_base_class() -> None:
         def fit(self, features, targets=None):
             return None
 
-    role = _role(
+    role = role_with_methods(
         "fitter",
         _method(
             "fit", ParameterSpec("features"), ParameterSpec("targets", default=None)
@@ -68,8 +65,8 @@ def test_roles_resolve_through_component_bases() -> None:
         def read(self, data):
             return None
 
-    fit_role = _role("fitter", _method("fit", ParameterSpec("data")))
-    read_role = _role("reader", _method("read", ParameterSpec("data")))
+    fit_role = role_with_methods("fitter", _method("fit", ParameterSpec("data")))
+    read_role = role_with_methods("reader", _method("read", ParameterSpec("data")))
     register_role(Fitter, fit_role)
     register_role(Reader, read_role)
 
@@ -93,7 +90,7 @@ def test_an_override_with_the_same_signature_is_accepted() -> None:
         def fit(self, features, targets=None):
             return None
 
-    role = _role(
+    role = role_with_methods(
         "fitter",
         _method(
             "fit", ParameterSpec("features"), ParameterSpec("targets", default=None)
@@ -113,7 +110,7 @@ def test_an_override_may_add_a_defaulted_parameter() -> None:
         def fit(self, features, targets=None):
             return None
 
-    role = _role(
+    role = role_with_methods(
         "fitter",
         _method(
             "fit", ParameterSpec("features"), ParameterSpec("targets", default=None)
@@ -133,7 +130,7 @@ def test_an_override_may_add_defaulted_keyword_only_parameters() -> None:
         def fit(self, features, *, targets=None):
             return None
 
-    role = _role(
+    role = role_with_methods(
         "fitter",
         _method(
             "fit",
@@ -205,7 +202,7 @@ def test_an_override_can_receive_the_receiver_with_var_positional() -> None:
         def fit(self):
             return None
 
-    role = _role("fitter", _method("fit"))
+    role = role_with_methods("fitter", _method("fit"))
     register_role(Fitter, role)
 
     class VarPositional(Fitter):
@@ -238,7 +235,7 @@ def test_an_override_that_absorbs_a_keyword_role_parameter_is_rejected() -> None
 
     register_role(
         Fitter,
-        _role(
+        role_with_methods(
             "fitter",
             _method("fit", ParameterSpec("data", kind=ParameterKind.KEYWORD_ONLY)),
         ),
@@ -258,7 +255,7 @@ def test_an_override_may_absorb_a_keyword_only_role_parameter_with_a_default() -
         def fit(self, data, *, weight=None):
             return data
 
-    role = _role(
+    role = role_with_methods(
         "fitter",
         _method(
             "fit",
@@ -286,7 +283,7 @@ def test_an_override_with_var_keyword_cannot_absorb_a_required_parameter() -> No
 
     register_role(
         Fitter,
-        _role(
+        role_with_methods(
             "fitter",
             _method(
                 "fit",
@@ -313,7 +310,7 @@ def test_a_receiver_named_after_an_absorbed_role_parameter_is_rejected() -> None
 
     register_role(
         Fitter,
-        _role(
+        role_with_methods(
             "fitter",
             _method(
                 "fit",
@@ -340,7 +337,7 @@ def test_a_variadic_receiver_named_after_a_role_parameter_is_rejected() -> None:
 
     register_role(
         Fitter,
-        _role(
+        role_with_methods(
             "fitter",
             _method(
                 "fit",
@@ -366,7 +363,7 @@ def test_an_override_that_renames_a_role_parameter_is_rejected() -> None:
 
     register_role(
         Fitter,
-        _role(
+        role_with_methods(
             "fitter",
             _method("fit", ParameterSpec("data"), ParameterSpec("model", default=None)),
         ),
@@ -388,7 +385,7 @@ def test_an_override_that_adds_a_required_parameter_is_rejected() -> None:
 
     register_role(
         Fitter,
-        _role(
+        role_with_methods(
             "fitter",
             _method("fit", ParameterSpec("data"), ParameterSpec("model", default=None)),
         ),
@@ -410,7 +407,7 @@ def test_an_override_that_makes_a_parameter_positional_only_is_rejected() -> Non
 
     register_role(
         Fitter,
-        _role(
+        role_with_methods(
             "fitter",
             _method("fit", ParameterSpec("data"), ParameterSpec("model", default=None)),
         ),
@@ -432,7 +429,7 @@ def test_an_override_that_removes_a_role_parameter_is_rejected() -> None:
 
     register_role(
         Fitter,
-        _role(
+        role_with_methods(
             "fitter",
             _method("fit", ParameterSpec("data"), ParameterSpec("model", default=None)),
         ),
@@ -455,8 +452,12 @@ def test_one_base_class_may_carry_two_roles_with_distinct_methods() -> None:
         def mutate(self, parents):
             return None
 
-    cross_role = _role("crossover", _method("cross", ParameterSpec("parents")))
-    mutate_role = _role("mutation", _method("mutate", ParameterSpec("parents")))
+    cross_role = role_with_methods(
+        "crossover", _method("cross", ParameterSpec("parents"))
+    )
+    mutate_role = role_with_methods(
+        "mutation", _method("mutate", ParameterSpec("parents"))
+    )
     register_role(Operator, cross_role)
     register_role(Operator, mutate_role)
 
@@ -500,8 +501,12 @@ def test_two_roles_that_define_the_same_method_name_are_rejected() -> None:
         def transform(self, values):
             return None
 
-    register_role(Left, _role("left", _method("transform", ParameterSpec("values"))))
-    register_role(Right, _role("right", _method("transform", ParameterSpec("values"))))
+    register_role(
+        Left, role_with_methods("left", _method("transform", ParameterSpec("values")))
+    )
+    register_role(
+        Right, role_with_methods("right", _method("transform", ParameterSpec("values")))
+    )
 
     with pytest.raises(ConfigurationError) as info:
 
@@ -525,7 +530,8 @@ def test_registering_a_role_that_conflicts_with_an_inherited_role_is_rejected() 
 
     with pytest.raises(ConfigurationError) as info:
         register_role(
-            Child, _role("child_fitter", _method("fit", ParameterSpec("data")))
+            Child,
+            role_with_methods("child_fitter", _method("fit", ParameterSpec("data"))),
         )
 
     assert info.value.code == "role_conflict"
@@ -559,7 +565,9 @@ def test_concurrent_registrations_publish_one_role_per_class() -> None:
             return None
 
     left_role = _fitter_role()
-    right_role = _role("other_fitter", _method("fit", ParameterSpec("data")))
+    right_role = role_with_methods(
+        "other_fitter", _method("fit", ParameterSpec("data"))
+    )
     barrier = threading.Barrier(2)
     outcomes: list[BaseException | None] = []
 
@@ -617,14 +625,16 @@ def test_a_role_rejected_at_class_creation_does_not_block_later_registrations() 
     rejected = Base.__subclasses__()[-1]
     assert rejected in Base.__subclasses__()
 
-    score_role = _role("scorer", _method("score", ParameterSpec("data")))
+    score_role = role_with_methods("scorer", _method("score", ParameterSpec("data")))
     register_role(Base, score_role)
     assert roles_of(Base) == (fit_role, score_role)
 
     del rejected
     gc.collect()
 
-    predict_role = _role("predictor", _method("predict", ParameterSpec("data")))
+    predict_role = role_with_methods(
+        "predictor", _method("predict", ParameterSpec("data"))
+    )
     register_role(Base, predict_role)
     assert roles_of(Base) == (fit_role, score_role, predict_role)
 
@@ -671,7 +681,9 @@ def test_a_conflict_diagnostic_reads_the_builtin_class_name() -> None:
             return None
 
     register_role(Left, _fitter_role())
-    register_role(Right, _role("other_fitter", _method("fit", ParameterSpec("data"))))
+    register_role(
+        Right, role_with_methods("other_fitter", _method("fit", ParameterSpec("data")))
+    )
 
     with pytest.raises(ConfigurationError) as info:
 
@@ -702,7 +714,9 @@ def test_default_containers_that_are_subclasses_are_rejected() -> None:
 
     register_role(
         Positional,
-        _role("fitter", _method("fit", ParameterSpec("data", default=None))),
+        role_with_methods(
+            "fitter", _method("fit", ParameterSpec("data", default=None))
+        ),
     )
 
     def positional(self, data=None):
@@ -725,7 +739,7 @@ def test_default_containers_that_are_subclasses_are_rejected() -> None:
 
     register_role(
         Keyword,
-        _role(
+        role_with_methods(
             "keyword_fitter",
             _method(
                 "fit",
@@ -766,7 +780,8 @@ def test_registering_a_role_rejects_a_base_with_an_existing_descendant() -> None
 
     with pytest.raises(ConfigurationError) as info:
         register_role(
-            Right, _role("other_fitter", _method("fit", ParameterSpec("data")))
+            Right,
+            role_with_methods("other_fitter", _method("fit", ParameterSpec("data"))),
         )
 
     assert info.value.code == "role_has_descendants"
@@ -1047,7 +1062,7 @@ def test_the_registry_holds_a_temporary_class_weakly() -> None:
         def fit(self, data):
             return None
 
-    role = _role("temporary_fitter", _method("fit", ParameterSpec("data")))
+    role = role_with_methods("temporary_fitter", _method("fit", ParameterSpec("data")))
     register_role(Temporary, role)
     identifier = id(Temporary)
     reference = weakref.ref(Temporary)
@@ -1218,7 +1233,7 @@ def test_a_failed_wrapper_installation_restores_earlier_wrappers() -> None:
         def score(self, parents):
             return parents
 
-    role = _role(
+    role = role_with_methods(
         "operator",
         _method("cross", ParameterSpec("parents")),
         _method("score", ParameterSpec("parents")),
@@ -1243,8 +1258,12 @@ def test_a_wrapper_of_another_method_cannot_alias_a_role_method() -> None:
         def tell(self, data):
             return ("tell", data)
 
-    register_role(Operator, _role("asker", _method("ask", ParameterSpec("data"))))
-    register_role(Operator, _role("teller", _method("tell", ParameterSpec("data"))))
+    register_role(
+        Operator, role_with_methods("asker", _method("ask", ParameterSpec("data")))
+    )
+    register_role(
+        Operator, role_with_methods("teller", _method("tell", ParameterSpec("data")))
+    )
 
     with pytest.raises(ConfigurationError) as info:
 
@@ -1260,13 +1279,17 @@ def test_a_wrapper_of_another_role_cannot_be_registered_as_a_role_method() -> No
         def ask(self, data):
             return data
 
-    register_role(Ask, _role("asker", _method("ask", ParameterSpec("data"))))
+    register_role(
+        Ask, role_with_methods("asker", _method("ask", ParameterSpec("data")))
+    )
 
     class Step(Component):
         step = Ask.__dict__["ask"]
 
     with pytest.raises(ConfigurationError) as info:
-        register_role(Step, _role("stepper", _method("step", ParameterSpec("data"))))
+        register_role(
+            Step, role_with_methods("stepper", _method("step", ParameterSpec("data")))
+        )
 
     assert info.value.code == "role_definition_location"
     assert roles_of(Step) == ()
@@ -1277,7 +1300,9 @@ def test_a_wrapper_of_another_role_on_a_mixin_is_rejected() -> None:
         def ask(self, data):
             return data
 
-    register_role(Ask, _role("asker", _method("ask", ParameterSpec("data"))))
+    register_role(
+        Ask, role_with_methods("asker", _method("ask", ParameterSpec("data")))
+    )
 
     class Mixin:
         step = Ask.__dict__["ask"]
@@ -1286,7 +1311,9 @@ def test_a_wrapper_of_another_role_on_a_mixin_is_rejected() -> None:
         def step(self, data):
             return data
 
-    register_role(Stepper, _role("stepper", _method("step", ParameterSpec("data"))))
+    register_role(
+        Stepper, role_with_methods("stepper", _method("step", ParameterSpec("data")))
+    )
 
     with pytest.raises(ConfigurationError) as info:
 
@@ -1308,7 +1335,7 @@ def test_a_keyword_only_population_default_is_rejected() -> None:
     with pytest.raises(ConfigurationError) as info:
         register_role(
             Fitter,
-            _role(
+            role_with_methods(
                 "fitter",
                 _method(
                     "fit",

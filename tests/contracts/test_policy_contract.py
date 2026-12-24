@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 from _algorithm_boundary import StandaloneState
+from _support.feedback_fixtures import feedback_call_arguments
 
 from saealib.acquisition import AcquisitionResult
 from saealib.acquisition.mean import MeanPrediction
@@ -71,15 +72,6 @@ def _state() -> StandaloneState:
         rng=np.random.default_rng(0),
         offspring=pop,
     )
-
-
-def _feedback_arguments(state):
-    """Return the borrowed values a run passes to a feedback builder."""
-    return {
-        "problem": state.problem,
-        "population": state.population,
-        "comparator": state.comparator,
-    }
 
 
 def test_selection_kernels_are_stable_and_non_mutating():
@@ -224,7 +216,7 @@ def test_feedback_sources_and_objective_channel_requirement():
         prediction,
         evaluation,
         np.array([10]),
-        **_feedback_arguments(state),
+        **feedback_call_arguments(state),
     )
     np.testing.assert_array_equal(mixed.candidate_ids, [10, 11])
     np.testing.assert_array_equal(mixed.f, [[4.0], [6.0]])
@@ -234,7 +226,7 @@ def test_feedback_sources_and_objective_channel_requirement():
         prediction,
         evaluation,
         np.array([10]),
-        **_feedback_arguments(state),
+        **feedback_call_arguments(state),
     )
     np.testing.assert_array_equal(true_only.candidate_ids, [10])
     assert (
@@ -245,7 +237,7 @@ def test_feedback_sources_and_objective_channel_requirement():
                 prediction,
                 evaluation,
                 [],
-                **_feedback_arguments(state),
+                **feedback_call_arguments(state),
             )
             .f
         )
@@ -257,12 +249,12 @@ def test_feedback_sources_and_objective_channel_requirement():
             SurrogatePrediction({"win_rate": PredictionChannel(np.ones((2, 1)))}),
             None,
             [],
-            **_feedback_arguments(state),
+            **feedback_call_arguments(state),
         )
     assert (
         len(
             TrueOnlyFeedback()
-            .build(state.offspring, None, None, [], **_feedback_arguments(state))
+            .build(state.offspring, None, None, [], **feedback_call_arguments(state))
             .f
         )
         == 0
@@ -273,7 +265,7 @@ def test_feedback_sources_and_objective_channel_requirement():
             SurrogatePrediction({"objective": PredictionChannel(np.ones((1, 1)))}),
             None,
             [],
-            **_feedback_arguments(state),
+            **feedback_call_arguments(state),
         )
     with pytest.raises(ValidationError, match="objective shape"):
         MixedFeedback().build(
@@ -281,7 +273,7 @@ def test_feedback_sources_and_objective_channel_requirement():
             SurrogatePrediction({"objective": PredictionChannel(np.ones((1, 2)))}),
             None,
             [],
-            **_feedback_arguments(state),
+            **feedback_call_arguments(state),
         )
 
 
@@ -300,7 +292,7 @@ def test_mixed_missing_rows_are_available_to_explicit_fallback():
         SurrogatePrediction({"win_rate": PredictionChannel(np.ones((2, 1)))}),
         evaluation,
         np.array([10]),
-        **_feedback_arguments(state),
+        **feedback_call_arguments(state),
     )
     np.testing.assert_array_equal(result.f, [[4.0], [3.0]])
     np.testing.assert_array_equal(result.source, [0, 2])

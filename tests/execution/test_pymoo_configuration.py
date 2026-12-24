@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.operator_fixtures import identity_operator
 from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.operators.crossover.sbx import SBX
 from pymoo.operators.mutation.pm import PM
@@ -55,10 +56,6 @@ class _ViewingHolder(Component):
 class _Setting:
     def __init__(self, hidden: Any) -> None:
         self.hidden = hidden
-
-
-def _toolbox_operator(individual: Any, eta: int = 15) -> Any:
-    return individual, eta
 
 
 def _capture(component: Component) -> Any:
@@ -110,16 +107,16 @@ def test_pymoo_configuration_spec_export_is_refused_with_position_and_argument(
 
 
 def test_external_settings_view_compares_partials_and_lists_opaque_values() -> None:
-    first = _capture(_ViewingHolder(functools.partial(_toolbox_operator, eta=15)))
-    same = _capture(_ViewingHolder(functools.partial(_toolbox_operator, eta=15)))
+    first = _capture(_ViewingHolder(functools.partial(identity_operator, eta=15)))
+    same = _capture(_ViewingHolder(functools.partial(identity_operator, eta=15)))
     other_keyword = _capture(
-        _ViewingHolder(functools.partial(_toolbox_operator, eta=20))
+        _ViewingHolder(functools.partial(identity_operator, eta=20))
     )
     first_arg = _capture(
-        _ViewingHolder(functools.partial(_toolbox_operator, 1, eta=15))
+        _ViewingHolder(functools.partial(identity_operator, 1, eta=15))
     )
     other_arg = _capture(
-        _ViewingHolder(functools.partial(_toolbox_operator, 2, eta=15))
+        _ViewingHolder(functools.partial(identity_operator, 2, eta=15))
     )
     assert first.unverified == ()
     assert first.fingerprint() == same.fingerprint()

@@ -118,6 +118,26 @@ def test_a_failed_operation_keeps_the_published_state_and_can_be_retried() -> No
     run_machine(RunFailureMachine)
 
 
+@pytest.mark.parametrize("kind", (InjectedError, KeyboardInterrupt))
+@pytest.mark.parametrize("place", ("request", "generation", "commit", "end"))
+def test_a_failing_handler_keeps_no_other_handler_from_its_events(place, kind) -> None:
+    run = CheckedRun(generations=2)
+    run.advance()
+    run.request(Change("replace", 0.4))
+    run.fail(place, kind(place))
+    outcomes = [run.advance() for _ in range(5)]
+    assert sum(isinstance(outcome, kind) for outcome in outcomes) == 1
+    run.finish()
+
+
+@pytest.mark.parametrize("failed", (1, 2, 3))
+def test_skipped_initial_rows_leave_the_others_or_name_the_failure(failed) -> None:
+    run = CheckedRun(on_failure="skip")
+    run.fail("evaluate", *(InjectedError(f"row {n}") for n in range(failed)))
+    run.advance()
+    run.close()
+
+
 class ResistingStrategy(AppendingStrategy):
     """Raise the next error of ``errors`` when a rollback resets ``level``."""
 

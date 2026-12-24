@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import enum
 import logging
 import threading
 from collections import OrderedDict, deque
@@ -10,6 +9,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.component_doubles import SHARED_DEFAULT, _DefaultMode
 
 from saealib import (
     IndividualBasedStrategy,
@@ -90,18 +90,6 @@ class _ProblemArgumentHolder(Component):
         self.label = "holder"
 
 
-class _DefaultMode(enum.Enum):
-    DEFAULT = 0
-
-
-class _SharedDefault:
-    def __reduce__(self) -> str:
-        return "_SHARED_DEFAULT"
-
-
-_SHARED_DEFAULT = _SharedDefault()
-
-
 @runtime_parameters("n")
 class _ModeDefaultHolder(Component):
     def __init__(self, n: int = 0, marker: Any = _DefaultMode.DEFAULT) -> None:
@@ -112,10 +100,10 @@ class _ModeDefaultHolder(Component):
 
 @runtime_parameters("n")
 class _ReduceDefaultHolder(Component):
-    def __init__(self, n: int = 0, marker: Any = _SHARED_DEFAULT) -> None:
+    def __init__(self, n: int = 0, marker: Any = SHARED_DEFAULT) -> None:
         self.n = n
         self.marker = marker
-        self.is_default = marker is _SHARED_DEFAULT
+        self.is_default = marker is SHARED_DEFAULT
 
 
 class _StrategyLessRoot(Optimizer):
@@ -592,7 +580,7 @@ def test_assignment_refusal_advice_runs_for_the_root_and_a_descendant() -> None:
     "holder_type, default",
     [
         (_ModeDefaultHolder, _DefaultMode.DEFAULT),
-        (_ReduceDefaultHolder, _SHARED_DEFAULT),
+        (_ReduceDefaultHolder, SHARED_DEFAULT),
     ],
 )
 def test_runtime_copy_and_rebuilds_keep_an_enum_or_reduce_default(

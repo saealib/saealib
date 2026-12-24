@@ -61,6 +61,7 @@ class InnerRunStrategy(AppendingStrategy):
             self.script.outcomes.append(self.solve(self.template, key="inner"))
             return
         copy = self.branch(self.template, key="inner")
+        assert copy.strategy.held is self.template.strategy.held
         while copy.step_once() is not StepStatus.FINISHED:
             pass
         self.script.outcomes.append(copy.observation)
@@ -140,6 +141,9 @@ class NestedRun:
                 problem=shared,
             )
         else:
+            # A problem that only a component holds is counted once, so copies share it.
+            holder: Any = children[0].strategy
+            holder.held = other
             strategy = InnerRunStrategy(
                 self.script,
                 children[0],

@@ -9,6 +9,7 @@ import pytest
 from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as algorithm_ask
 from _algorithm_boundary import tell as algorithm_tell
+from _support.algorithm_fixtures import PopulationCountingContext
 from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 
@@ -46,20 +47,6 @@ N_POP = 10
 class _DummyProvider:
     def dispatch(self, event):
         pass
-
-
-class _CountingContext:
-    def __init__(self, ctx: StandaloneState) -> None:
-        self._ctx = ctx
-        self.population_lookups = 0
-
-    @property
-    def population(self):
-        self.population_lookups += 1
-        return self._ctx.population
-
-    def __getattr__(self, name):
-        return getattr(self._ctx, name)
 
 
 def _make_problem(
@@ -227,7 +214,7 @@ class TestPymooAlgorithmAskTell:
         population = ctx.population
         algorithm_ask(algo, ctx, _DummyProvider())
 
-        counting_ctx = _CountingContext(ctx)
+        counting_ctx = PopulationCountingContext(ctx)
         algorithm_ask(algo, cast(StandaloneState, counting_ctx), _DummyProvider())
         assert counting_ctx.population_lookups == 1
         _mirror_engine_population(

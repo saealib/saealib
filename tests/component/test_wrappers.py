@@ -11,6 +11,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.component_doubles import SingleObjectiveProblemStub
 
 from saealib.component import (
     Component,
@@ -42,12 +43,6 @@ from saealib.mutation import (
 from saealib.surrogate import PostFitComparisonSurrogate, PostFitSurrogate
 from saealib.surrogate.base import ComparisonSurrogate, Surrogate
 from saealib.surrogate.prediction import SurrogatePrediction
-
-
-class _ProblemDouble:
-    direction = (-1.0,)
-    n_obj = 1
-
 
 PARENTS = np.array([[0.2, 0.4], [0.6, 0.8]])
 BATCH = np.stack([PARENTS, PARENTS[::-1]], axis=0)
@@ -152,7 +147,7 @@ def test_hooks_run_per_group_in_order_for_batch_and_single_calls(kind: str) -> N
         single_input = CANDIDATES[0]
         batch_method, single_method = "mutate_batch", "mutate"
     wrapper = wrapper_type(inner, (first, second_hook))
-    with _standalone(wrapper, _ProblemDouble(), seed=5):
+    with _standalone(wrapper, SingleObjectiveProblemStub(), seed=5):
         reference = np.random.default_rng()
         reference.bit_generator.state = copy.deepcopy(inner.rng.bit_generator.state)
         raw_batch = getattr(inner, batch_method)(batch_input, BOUNDS, rng=reference)
@@ -224,7 +219,7 @@ def test_surrogate_fit_hooks_run_after_inner_fit_in_order_with_wrapper_stream() 
         log.append(("second", rng))
 
     wrapper = PostFitSurrogate(inner, (first, second))
-    with _standalone(wrapper, _ProblemDouble(), seed=7):
+    with _standalone(wrapper, SingleObjectiveProblemStub(), seed=7):
         wrapper.fit(TRAIN_X, TRAIN_Y)
         assert log == [("first", wrapper.rng), ("second", wrapper.rng)]
     log.clear()
@@ -232,7 +227,7 @@ def test_surrogate_fit_hooks_run_after_inner_fit_in_order_with_wrapper_stream() 
         _RecordingComparison(),
         (lambda train_x, train_y, rng: log.append(("hook", rng)),),
     )
-    with _standalone(wrapper, _ProblemDouble(), seed=7):
+    with _standalone(wrapper, SingleObjectiveProblemStub(), seed=7):
         wrapper.fit(TRAIN_X, np.array([0, 1, 0]))
         assert log == [("hook", wrapper.rng)]
 
@@ -259,7 +254,7 @@ def test_wrapper_hooks_use_the_wrapper_stream_and_explicit_generator() -> None:
 
     inner = CrossoverBLXAlpha(prob=1.0, alpha=0.4)
     wrapper = PostCrossover(inner, (hook,))
-    with _standalone(wrapper, _ProblemDouble(), seed=9):
+    with _standalone(wrapper, SingleObjectiveProblemStub(), seed=9):
         assert wrapper.rng is not inner.rng
         inner_before = copy.deepcopy(inner.rng.bit_generator.state)
         wrapper_before = copy.deepcopy(wrapper.rng.bit_generator.state)
@@ -303,7 +298,7 @@ def test_wrapper_hooks_use_the_wrapper_stream_and_explicit_generator() -> None:
         MutationUniform(prob=1.0, prob_var=1.0),
         (lambda offspring, mutate_range, rng: mutation_seen.append(rng) or offspring,),
     )
-    with _standalone(mutation, _ProblemDouble(), seed=9):
+    with _standalone(mutation, SingleObjectiveProblemStub(), seed=9):
         mutation.mutate_batch(CANDIDATES, BOUNDS)
         assert mutation_seen == [mutation.rng] * len(CANDIDATES)
 
@@ -329,7 +324,7 @@ def test_ended_frames_in_copied_contexts_do_not_mark_calls_nested() -> None:
             store,
             wrapper_tree,
             _RandomStreams(5),
-            {position: _ProblemDouble() for position in wrapper_tree},
+            {position: SingleObjectiveProblemStub() for position in wrapper_tree},
         )
         wrapper.crossover_batch(BATCH, BOUNDS)
         events.clear()
@@ -447,7 +442,7 @@ def test_hook_result_shape_is_validated(kind: str, bad_shape: str, batch: bool) 
     )
     actual_shape = () if bad_shape == "scalar" else (1, 2)
     with (
-        _standalone(wrapper, _ProblemDouble(), seed=11),
+        _standalone(wrapper, SingleObjectiveProblemStub(), seed=11),
         pytest.raises(ValidationError) as raised,
     ):
         if batch:
@@ -477,7 +472,7 @@ def test_the_second_hook_result_is_validated(kind: str, batch: bool) -> None:
         kind, (first, second_hook)
     )
     with (
-        _standalone(wrapper, _ProblemDouble(), seed=13),
+        _standalone(wrapper, SingleObjectiveProblemStub(), seed=13),
         pytest.raises(ValidationError) as raised,
     ):
         if batch:

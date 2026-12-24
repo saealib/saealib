@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from typing import Any
 
 import numpy as np
@@ -133,3 +134,33 @@ def drive_bounded(runtime: Any) -> list[StepStatus]:
         if status is StepStatus.FINISHED:
             return statuses
     raise AssertionError("the run stayed open")
+
+
+def run_runtime_to_end(runtime) -> None:
+    try:
+        status = StepStatus.ADVANCED
+        for _ in range(50):
+            status = runtime.step()
+            if status is StepStatus.FINISHED:
+                break
+        assert status is StepStatus.FINISHED
+    finally:
+        runtime.close()
+
+
+def step_in_background_thread(
+    runtime: Any, timeout: float = 5.0
+) -> list[BaseException]:
+    errors: list[BaseException] = []
+
+    def run() -> None:
+        try:
+            runtime.step()
+        except BaseException as error:
+            errors.append(error)
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    thread.join(timeout)
+    assert not thread.is_alive()
+    return errors

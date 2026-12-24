@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import enum
 from typing import Any
 
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
 from _support.branch_templates import Caller, branch_template, run_branch_template
+from _support.component_doubles import SHARED_DEFAULT, _DefaultMode
 from _support.ledger_helpers import CandidateRows, ledger_owner
 from _support.problems import branch_sphere_problem
 from _support.runtime_control import drive_to_finish
@@ -42,18 +42,6 @@ def _problem_with_func(func: Any, **kwargs: Any) -> Problem:
     return branch_sphere_problem(2, func=func, **kwargs)
 
 
-class _DefaultMode(enum.Enum):
-    DEFAULT = 0
-
-
-class _SharedDefault:
-    def __reduce__(self) -> str:
-        return "_SHARED_DEFAULT"
-
-
-_SHARED_DEFAULT = _SharedDefault()
-
-
 class _ModeHolder(Component):
     def __init__(self, marker: Any = _DefaultMode.DEFAULT) -> None:
         self.marker = marker
@@ -61,9 +49,9 @@ class _ModeHolder(Component):
 
 
 class _ReduceHolder(Component):
-    def __init__(self, marker: Any = _SHARED_DEFAULT) -> None:
+    def __init__(self, marker: Any = SHARED_DEFAULT) -> None:
         self.marker = marker
-        self.is_default = marker is _SHARED_DEFAULT
+        self.is_default = marker is SHARED_DEFAULT
 
 
 class _Recorder:
@@ -1025,7 +1013,7 @@ def test_retry_with_another_source_record_uses_a_new_key() -> None:
 
 @pytest.mark.parametrize(
     "holder_type, default",
-    [(_ModeHolder, _DefaultMode.DEFAULT), (_ReduceHolder, _SHARED_DEFAULT)],
+    [(_ModeHolder, _DefaultMode.DEFAULT), (_ReduceHolder, SHARED_DEFAULT)],
 )
 def test_branch_copy_keeps_an_enum_or_reduce_default(
     holder_type: type[Component], default: Any

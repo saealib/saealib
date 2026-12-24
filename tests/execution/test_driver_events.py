@@ -17,6 +17,7 @@ from _support.driven_runtimes import scripted_optimizer_root
 from _support.driven_runtimes import scripted_runtime as _plain_make
 from _support.evaluation_plans import (
     promotion_request_plan,
+    repeated_evaluation_plan,
     replicated_request_plan,
     two_request_plan,
 )
@@ -2811,19 +2812,6 @@ class Refilling(_Editing, RefillNode):
         return outcome
 
 
-def _replicated(ids: Any) -> EvaluationPlan:
-    """Return a plan that evaluates every row twice."""
-    return EvaluationPlan(
-        requests=(
-            PlannedEvaluation(
-                candidate_ids=np.asarray(ids, dtype=np.int64),
-                replicates=2,
-                metadata={"replicate": 0},
-            ),
-        )
-    )
-
-
 def _split_refill_plan(ids: Any, progress: Any) -> EvaluationPlan:
     """Return one request, or two from the second step on."""
     candidate_ids = np.asarray(ids, dtype=np.int64)
@@ -3118,7 +3106,9 @@ def test_a_refilling_plan_event_reports_the_written_over_values() -> None:
 
 
 def test_a_refilling_plan_event_reports_folded_replicate_values() -> None:
-    node = Refilling(n=2, plan_factory=lambda ids, progress: _replicated(ids))
+    node = Refilling(
+        n=2, plan_factory=lambda ids, progress: repeated_evaluation_plan(ids)
+    )
     node.fill = -1.0
     node.register_plan = True
     runtime = _make(node, PollEvaluator(), max_pending=4)

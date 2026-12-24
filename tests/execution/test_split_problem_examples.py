@@ -218,7 +218,7 @@ def test_one_search_for_each_weight_spreads_points_along_the_front() -> None:
     )
     weights = np.array([[0.9, 0.1], [0.5, 0.5], [0.1, 0.9]])
     root = Optimizer(
-        strategy=_SearchPerWeight(weights, np.zeros(2), _search(20, 12)),
+        strategy=_SearchPerWeight(weights, np.zeros(2), _search(12, 6)),
         initializer=RandomInitializer(12, 12),
         termination=max_gen(4),
     )

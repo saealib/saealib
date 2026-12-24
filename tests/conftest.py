@@ -14,6 +14,10 @@ import _randomness_guard
 _randomness_guard.install()
 
 import _support.hypothesis_profiles  # noqa: E402, F401
+from _support.training_data import (  # noqa: E402, F401
+    single_objective_training_data,
+    two_objective_training_data,
+)
 
 _PAYLOAD_KEY = "randomness_guard"
 _missing_record = False

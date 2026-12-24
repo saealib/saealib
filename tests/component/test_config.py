@@ -11,6 +11,7 @@ from typing import Any, ClassVar, cast
 
 import numpy as np
 import pytest
+from _support.component_doubles import ConfigValue, SingleObjectiveProblemStub
 from _support.component_fixtures import SlotComponent as WithoutInit
 
 from saealib.component import (
@@ -29,11 +30,6 @@ from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import Optimizer
 from saealib.problem import Problem
-
-
-class _ProblemDouble:
-    direction = (-1.0,)
-    n_obj = 1
 
 
 class Leaf(Component):
@@ -81,11 +77,6 @@ class PositionalOnly(Component):
 class Mutable(Component):
     def __init__(self, values: list[int]) -> None:
         self.values = values
-
-
-class Value(Component):
-    def __init__(self, value: Any) -> None:
-        self.value = value
 
 
 class Choice(enum.Enum):
@@ -499,7 +490,10 @@ def test_a_run_never_records_the_construction_record_as_a_write() -> None:
     writes: list[Any] = []
     store = _BindingStore()
     store.bind(
-        component, rng=None, problem=_ProblemDouble(), on_external_write=writes.append
+        component,
+        rng=None,
+        problem=SingleObjectiveProblemStub(),
+        on_external_write=writes.append,
     )
 
     component.label = "changed"
@@ -558,7 +552,7 @@ def test_a_changed_value_changes_the_fingerprint() -> None:
 
 
 def test_parameter_types_are_kept_distinct() -> None:
-    digests = {_fingerprint(Value(value)) for value in (1, 1.0, True)}
+    digests = {_fingerprint(ConfigValue(value)) for value in (1, 1.0, True)}
 
     assert len(digests) == 3
 
@@ -568,21 +562,21 @@ def test_a_changed_child_class_changes_the_fingerprint() -> None:
 
 
 def test_dictionary_key_types_are_kept_distinct() -> None:
-    integer = _fingerprint(Value({1: "named"}))
-    number = _fingerprint(Value({1.0: "named"}))
-    text = _fingerprint(Value({"1": "named"}))
+    integer = _fingerprint(ConfigValue({1: "named"}))
+    number = _fingerprint(ConfigValue({1.0: "named"}))
+    text = _fingerprint(ConfigValue({"1": "named"}))
 
     assert len({integer, number, text}) == 3
 
 
 def test_a_changed_nested_container_value_changes_the_fingerprint() -> None:
-    first = _fingerprint(Value({"a": [1, {"b": 2}]}))
-    second = _fingerprint(Value({"a": [1, {"b": 3}]}))
-    extended = _fingerprint(Value({"a": [1, {"b": 2}], "c": 0}))
+    first = _fingerprint(ConfigValue({"a": [1, {"b": 2}]}))
+    second = _fingerprint(ConfigValue({"a": [1, {"b": 3}]}))
+    extended = _fingerprint(ConfigValue({"a": [1, {"b": 2}], "c": 0}))
 
     assert first != second
     assert first != extended
-    assert first == _fingerprint(Value({"a": [1, {"b": 2}]}))
+    assert first == _fingerprint(ConfigValue({"a": [1, {"b": 2}]}))
 
 
 def _nan(payload: int) -> float:
@@ -593,32 +587,36 @@ def test_a_dictionary_is_ordered_by_the_encodings_of_its_keys_and_values() -> No
     first_nan = _nan(0x7FF8000000000001)
     second_nan = _nan(0x7FF8000000000002)
 
-    first = _fingerprint(Value({first_nan: 1, second_nan: 2}))
-    second = _fingerprint(Value({second_nan: 2, first_nan: 1}))
+    first = _fingerprint(ConfigValue({first_nan: 1, second_nan: 2}))
+    second = _fingerprint(ConfigValue({second_nan: 2, first_nan: 1}))
 
     assert first == second
 
 
 def test_float_bits_are_encoded_exactly() -> None:
-    assert _fingerprint(Value(-0.0)) != _fingerprint(Value(0.0))
-    assert _fingerprint(Value(float("nan"))) == _fingerprint(Value(float("nan")))
-    assert _fingerprint(Value(_nan(0x7FF8000000000001))) == _fingerprint(
-        Value(_nan(0xFFF8000000000002))
+    assert _fingerprint(ConfigValue(-0.0)) != _fingerprint(ConfigValue(0.0))
+    assert _fingerprint(ConfigValue(float("nan"))) == _fingerprint(
+        ConfigValue(float("nan"))
     )
-    assert _fingerprint(Value(float("inf"))) != _fingerprint(Value(float("-inf")))
+    assert _fingerprint(ConfigValue(_nan(0x7FF8000000000001))) == _fingerprint(
+        ConfigValue(_nan(0xFFF8000000000002))
+    )
+    assert _fingerprint(ConfigValue(float("inf"))) != _fingerprint(
+        ConfigValue(float("-inf"))
+    )
 
 
 def test_an_opaque_value_keeps_its_place_in_the_digest() -> None:
-    first = _fingerprint(Value([object(), 1]))
-    second = _fingerprint(Value([1, object()]))
+    first = _fingerprint(ConfigValue([object(), 1]))
+    second = _fingerprint(ConfigValue([1, object()]))
 
     assert first != second
 
 
 def test_an_opaque_value_leaves_the_rest_of_the_digest_unchanged() -> None:
-    first = _capture(Value({"a": object(), "b": 1}))
-    second = _capture(Value({"a": object(), "b": 1}))
-    third = _capture(Value({"a": object(), "b": 2}))
+    first = _capture(ConfigValue({"a": object(), "b": 1}))
+    second = _capture(ConfigValue({"a": object(), "b": 1}))
+    third = _capture(ConfigValue({"a": object(), "b": 2}))
 
     assert first.fingerprint() == second.fingerprint()
     assert first.fingerprint() != third.fingerprint()
@@ -630,8 +628,8 @@ def test_an_opaque_value_leaves_the_rest_of_the_digest_unchanged() -> None:
 
 def test_unverified_values_are_listed_in_canonical_order() -> None:
     names = ["b", "a", "c"]
-    first = _capture(Value({name: object() for name in names}))
-    second = _capture(Value({name: object() for name in reversed(names)}))
+    first = _capture(ConfigValue({name: object() for name in names}))
+    second = _capture(ConfigValue({name: object() for name in reversed(names)}))
 
     assert len(first.unverified) == 3
     assert first.unverified == second.unverified
@@ -641,7 +639,7 @@ def test_unverified_values_are_listed_in_canonical_order() -> None:
 def test_a_cycle_in_an_argument_is_unverified() -> None:
     values: list[Any] = [1]
     values.append(values)
-    component = Value(values)
+    component = ConfigValue(values)
 
     configuration = _capture(component)
 
@@ -674,7 +672,7 @@ def test_a_type_with_an_equality_metaclass_is_matched_by_identity() -> None:
     class Unhashable(metaclass=UnhashableMeta):
         pass
 
-    component = Value([Weird(), Unhashable()])
+    component = ConfigValue([Weird(), Unhashable()])
     calls.clear()
 
     configuration = _capture(component)
@@ -699,7 +697,7 @@ def test_capture_does_not_hash_a_dictionary_key() -> None:
             calls.append("__eq__")
             return False
 
-    component = Value({Key(): 1})
+    component = ConfigValue({Key(): 1})
     calls.clear()
 
     configuration = _capture(component)
@@ -712,28 +710,34 @@ def test_capture_does_not_hash_a_dictionary_key() -> None:
 
 
 def test_numpy_values_are_encoded_by_dtype_shape_and_bytes() -> None:
-    base = _fingerprint(Value(np.array([1.0, 2.0])))
+    base = _fingerprint(ConfigValue(np.array([1.0, 2.0])))
 
-    assert _fingerprint(Value(np.array([1.0, 2.0]))) == base
-    assert _fingerprint(Value(np.array([1.0, 3.0]))) != base
-    assert _fingerprint(Value(np.array([1.0, 2.0], dtype=np.float32))) != base
-    assert _fingerprint(Value(np.array([[1.0, 2.0]]))) != base
-    assert _fingerprint(Value(np.array(3.0))) != _fingerprint(Value(np.array([3.0])))
-    assert _fingerprint(Value(np.float64(1.0))) == _fingerprint(Value(np.float64(1.0)))
-    assert _fingerprint(Value(np.float64(1.0))) != _fingerprint(Value(np.array(1.0)))
+    assert _fingerprint(ConfigValue(np.array([1.0, 2.0]))) == base
+    assert _fingerprint(ConfigValue(np.array([1.0, 3.0]))) != base
+    assert _fingerprint(ConfigValue(np.array([1.0, 2.0], dtype=np.float32))) != base
+    assert _fingerprint(ConfigValue(np.array([[1.0, 2.0]]))) != base
+    assert _fingerprint(ConfigValue(np.array(3.0))) != _fingerprint(
+        ConfigValue(np.array([3.0]))
+    )
+    assert _fingerprint(ConfigValue(np.float64(1.0))) == _fingerprint(
+        ConfigValue(np.float64(1.0))
+    )
+    assert _fingerprint(ConfigValue(np.float64(1.0))) != _fingerprint(
+        ConfigValue(np.array(1.0))
+    )
 
 
 def test_a_dtype_with_a_gap_between_fields_is_opaque() -> None:
     aligned = np.zeros(1, dtype=np.dtype([("a", "i4"), ("b", "f8")], align=True))
 
-    configuration = _capture(Value(aligned))
+    configuration = _capture(ConfigValue(aligned))
 
     assert [item.type_name for item in configuration.unverified] == ["numpy.ndarray"]
 
 
 def test_a_structured_dtype_is_encoded_by_its_fields() -> None:
-    first = _fingerprint(Value(np.zeros(1, dtype=[("a", "i4")])))
-    second = _fingerprint(Value(np.zeros(1, dtype=[("b", "i4")])))
+    first = _fingerprint(ConfigValue(np.zeros(1, dtype=[("a", "i4")])))
+    second = _fingerprint(ConfigValue(np.zeros(1, dtype=[("b", "i4")])))
 
     assert first != second
 
@@ -751,7 +755,7 @@ def test_a_numpy_spec_round_trip_keeps_the_shape_and_the_dtype() -> None:
     assert rebuilt.values["b"].tolist() == [0.0, 0.0]
     assert rebuilt.mask.shape == ()
     assert rebuilt.mask.dtype == np.dtype("float64")
-    zero = cast(Any, build_from_spec(_capture(Value(np.array(3.0))).to_spec()))
+    zero = cast(Any, build_from_spec(_capture(ConfigValue(np.array(3.0))).to_spec()))
     assert zero.value.shape == ()
     assert _fingerprint(rebuilt) == _fingerprint(component)
 
@@ -760,16 +764,16 @@ def test_a_masked_array_is_an_opaque_value() -> None:
     masked = np.ma.masked_array([1.0, 2.0], mask=[False, True])
     plain = np.array([1.0, 2.0])
 
-    first = _capture(Value(masked))
-    second = _capture(Value(np.ma.masked_array([1.0, 2.0], mask=[True, True])))
+    first = _capture(ConfigValue(masked))
+    second = _capture(ConfigValue(np.ma.masked_array([1.0, 2.0], mask=[True, True])))
 
     assert first.fingerprint() == second.fingerprint()
     assert [item.type_name for item in first.unverified] == ["numpy.ma.MaskedArray"]
-    assert first.fingerprint() != _fingerprint(Value(plain))
+    assert first.fingerprint() != _fingerprint(ConfigValue(plain))
 
 
 def test_an_object_array_is_unverified() -> None:
-    first = _capture(Value(np.array([object()], dtype=object)))
+    first = _capture(ConfigValue(np.array([object()], dtype=object)))
 
     assert [item.type_name for item in first.unverified] == ["numpy.ndarray"]
 
@@ -794,7 +798,7 @@ def test_the_encoder_never_calls_the_users_protocols() -> None:
             Counted.calls["iter"] += 1
             return iter(())
 
-    component = Value(Counted())
+    component = ConfigValue(Counted())
     for name in Counted.calls:
         Counted.calls[name] = 0
 
@@ -815,7 +819,7 @@ def test_a_child_is_inlined_as_a_nested_spec() -> None:
 
 
 def test_a_plain_dictionary_with_marker_keys_survives_a_spec_round_trip() -> None:
-    component = Value({"type": "x", "params": {}, "opaque": "plain"})
+    component = ConfigValue({"type": "x", "params": {}, "opaque": "plain"})
 
     spec = _capture(component).to_spec()
     pairs = spec["params"]["value"]["dict"]
@@ -881,7 +885,7 @@ def test_a_function_that_the_module_does_not_bind_is_opaque() -> None:
     unbound.__module__ = "test_config"
     unbound.__qualname__ = "not_bound_here"
 
-    configuration = _capture(Value(unbound))
+    configuration = _capture(ConfigValue(unbound))
 
     assert [item.type_name for item in configuration.unverified] == [
         "builtins.function"
@@ -890,13 +894,13 @@ def test_a_function_that_the_module_does_not_bind_is_opaque() -> None:
 
 
 def test_a_module_level_function_is_a_symbol() -> None:
-    specification = _capture(Value(_capture)).to_spec()
+    specification = _capture(ConfigValue(_capture)).to_spec()
 
     assert specification["params"]["value"] == {"symbol": "test_config._capture"}
 
 
 def test_an_opaque_value_is_a_marker_in_the_spec() -> None:
-    spec = _capture(Value(object())).to_spec()
+    spec = _capture(ConfigValue(object())).to_spec()
 
     assert spec["params"]["value"] == {"opaque": "builtins.object"}
     with pytest.raises(ValidationError, match="opaque"):
@@ -963,7 +967,7 @@ def test_an_unreachable_child_cannot_be_exported() -> None:
 
 def test_public_parameters_are_independent_of_the_record() -> None:
     values = np.arange(3)
-    component = Value(values)
+    component = ConfigValue(values)
     entry = _capture(component)[Position.root()]
     captured = entry.parameters["value"]
     assert isinstance(captured, np.ndarray)
@@ -981,7 +985,7 @@ def test_public_parameters_are_independent_of_the_record() -> None:
 
 
 def test_a_public_list_cannot_change_the_fingerprint_or_the_unverified_list() -> None:
-    component = Value([1])
+    component = ConfigValue([1])
     configuration = _capture(component)
     values = configuration[Position.root()].parameters["value"]
     assert isinstance(values, list)
@@ -1128,21 +1132,25 @@ def test_pickling_a_chain_of_components_calls_getstate_once_per_component() -> N
 def test_a_structured_scalar_with_an_object_field_is_unverified() -> None:
     scalar = np.array([("a",)], dtype=[("o", object)])[0]
 
-    configuration = _capture(Value(scalar))
+    configuration = _capture(ConfigValue(scalar))
 
     assert [item.type_name for item in configuration.unverified] == ["numpy.void"]
     assert configuration.to_spec()["params"]["value"] == {"opaque": "numpy.void"}
 
 
 def test_an_empty_void_array_is_unverified() -> None:
-    configuration = _capture(Value(np.empty(2, dtype="V0")))
+    configuration = _capture(ConfigValue(np.empty(2, dtype="V0")))
 
     assert [item.type_name for item in configuration.unverified] == ["numpy.ndarray"]
 
 
 def test_a_dtype_with_metadata_is_unverified() -> None:
-    first = _capture(Value(np.zeros(2, dtype=np.dtype("f8", metadata={"unit": "m"}))))
-    second = _capture(Value(np.zeros(2, dtype=np.dtype("f8", metadata={"unit": "cm"}))))
+    first = _capture(
+        ConfigValue(np.zeros(2, dtype=np.dtype("f8", metadata={"unit": "m"})))
+    )
+    second = _capture(
+        ConfigValue(np.zeros(2, dtype=np.dtype("f8", metadata={"unit": "cm"})))
+    )
 
     assert [item.type_name for item in first.unverified] == ["numpy.ndarray"]
     assert first.fingerprint() == second.fingerprint()
@@ -1151,7 +1159,7 @@ def test_a_dtype_with_metadata_is_unverified() -> None:
 def test_a_dictionary_whose_copied_key_cannot_be_inserted_keeps_the_original() -> None:
     key = HashKey()
     values = {key: 1}
-    component = Value(values)
+    component = ConfigValue(values)
 
     entry = _capture(component)[Position.root()]
 
@@ -1176,8 +1184,8 @@ def test_a_dictionary_keeps_its_order_in_the_record_and_the_spec() -> None:
 
 
 def test_a_dictionary_value_hashes_the_same_in_any_insertion_order() -> None:
-    first = _fingerprint(Value({"a": 1, "b": 2}))
-    second = _fingerprint(Value({"b": 2, "a": 1}))
+    first = _fingerprint(ConfigValue({"a": 1, "b": 2}))
+    second = _fingerprint(ConfigValue({"b": 2, "a": 1}))
 
     assert first == second
 
@@ -1190,7 +1198,7 @@ def test_a_dictionary_order_decides_the_positions_of_its_children() -> None:
 
 
 def test_pickle_drops_a_value_of_a_kind_it_cannot_carry() -> None:
-    component = Value(object())
+    component = ConfigValue(object())
 
     restored = pickle.loads(pickle.dumps(component))
 
@@ -1225,11 +1233,11 @@ def test_the_spec_of_a_dtype_does_not_share_the_captured_data() -> None:
 
 
 def test_enum_members_are_identified_by_name() -> None:
-    first = _fingerprint(Value(NaNChoice.FIRST))
-    second = _fingerprint(Value(NaNChoice.SECOND))
+    first = _fingerprint(ConfigValue(NaNChoice.FIRST))
+    second = _fingerprint(ConfigValue(NaNChoice.SECOND))
 
     assert first != second
-    spec = _capture(Value(NaNChoice.FIRST)).to_spec()
+    spec = _capture(ConfigValue(NaNChoice.FIRST)).to_spec()
     assert spec["params"]["value"] == {
         "enum": {"name": "FIRST", "type": f"{__name__}.NaNChoice"}
     }
@@ -1244,9 +1252,9 @@ def test_problem_arguments_are_recorded_by_reference_without_uncopied() -> None:
         item for item in _record(optimizer).arguments if item.name == "problem"
     )
     optimizer_entry = _capture(optimizer)[Position.root()]
-    listed = _capture(Value([problem]))[Position.root()]
-    tupled = _capture(Value((problem,)))[Position.root()]
-    mapped = _capture(Value({"problem": problem}))[Position.root()]
+    listed = _capture(ConfigValue([problem]))[Position.root()]
+    tupled = _capture(ConfigValue((problem,)))[Position.root()]
+    mapped = _capture(ConfigValue({"problem": problem}))[Position.root()]
 
     assert optimizer_entry.parameters["problem"] is problem
     assert optimizer_entry.uncopied == ()

@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import numpy as np
 from _support.driven_runtimes import scripted_runtime
+from _support.operator_fixtures import single_objective_comparator
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib.comparators import SingleObjectiveComparator
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import StepStatus
 from saealib.feedback import (
@@ -21,10 +21,6 @@ from saealib.feedback import (
 )
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import ProblemView
-
-
-def _comparator() -> SingleObjectiveComparator:
-    return SingleObjectiveComparator(direction=np.array([-1.0]))
 
 
 def _candidates() -> Population:
@@ -66,7 +62,7 @@ class Reading(ScriptedStrategy):
                 None,
                 [],
                 population=population,
-                comparator=_comparator(),
+                comparator=single_objective_comparator(),
             )
         except ConfigurationError as error:
             self.unbound = error.code
@@ -76,7 +72,7 @@ class Reading(ScriptedStrategy):
             None,
             [],
             population=population,
-            comparator=_comparator(),
+            comparator=single_objective_comparator(),
         )
         return super()._propose(population, progress, limit)
 
@@ -96,7 +92,7 @@ class Wrapping(ScriptedStrategy):
             None,
             [],
             population=candidates,
-            comparator=_comparator(),
+            comparator=single_objective_comparator(),
         )
         return super()._propose(population, progress, limit)
 

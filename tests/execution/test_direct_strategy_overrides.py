@@ -7,6 +7,7 @@ from typing import cast
 
 import numpy as np
 import pytest
+from _support.runtime_control import run_runtime_to_end
 
 import saealib.strategies.direct as direct_module
 from saealib import (
@@ -27,7 +28,6 @@ from saealib import (
 )
 from saealib.evaluators import SerialEvaluator
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import StepStatus
 from saealib.strategies import OptimizationStrategy as DrivingOptimizationStrategy
 from saealib.strategies.base import OptimizationStrategy as BaseOptimizationStrategy
 
@@ -50,18 +50,6 @@ def _ga(prob_var: float = 0.2) -> GA:
         parent_selection=SequentialSelection(),
         survivor_selection=TruncationSelection(),
     )
-
-
-def _run_to_end(runtime) -> None:
-    try:
-        status = StepStatus.ADVANCED
-        for _ in range(50):
-            status = runtime.step()
-            if status is StepStatus.FINISHED:
-                break
-        assert status is StepStatus.FINISHED
-    finally:
-        runtime.close()
 
 
 def test_root_and_runtime_optimization_strategy_are_the_same_class() -> None:
@@ -105,7 +93,7 @@ def test_direct_strategy_subclass_overrides_run_in_optimizer() -> None:
         termination=max_gen(2),
     )
     runtime = optimizer.create_runtime(evaluator=SerialEvaluator(), seed=7)
-    _run_to_end(runtime)
+    run_runtime_to_end(runtime)
     assert "propose" in calls
     assert "apply_results" in calls
 
@@ -145,7 +133,7 @@ def test_steady_state_strategy_subclass_overrides_run_in_optimizer() -> None:
         termination=max_gen(2),
     )
     runtime = optimizer.create_runtime(evaluator=SerialEvaluator(), seed=7)
-    _run_to_end(runtime)
+    run_runtime_to_end(runtime)
     assert "propose" in calls
     assert "apply_results" in calls
 
@@ -228,7 +216,7 @@ def test_user_strategy_with_direct_positions_runs_in_both_entries() -> None:
     assert user.algorithm is None
     assert optimizer.strategy is not user
     runtime = optimizer.create_runtime(evaluator=SerialEvaluator(), seed=7)
-    _run_to_end(runtime)
+    run_runtime_to_end(runtime)
 
     minimized = UserStrategy()
     result = minimize(

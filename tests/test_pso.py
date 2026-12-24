@@ -17,6 +17,7 @@ import pytest
 from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as _ask
 from _algorithm_boundary import tell as _tell
+from _support.algorithm_fixtures import PopulationCountingContext
 
 from saealib.algorithms.pso import PSO
 from saealib.execution._component_streams import _standalone
@@ -44,20 +45,6 @@ _PSO_ATTRS = [
     PopulationAttribute(name="objective_source", dtype=np.uint8, shape=(), default=0),
     PopulationAttribute(name="pbest_source", dtype=np.uint8, shape=(), default=255),
 ]
-
-
-class _CountingContext:
-    def __init__(self, ctx: StandaloneState) -> None:
-        self._ctx = ctx
-        self.population_lookups = 0
-
-    @property
-    def population(self):
-        self.population_lookups += 1
-        return self._ctx.population
-
-    def __getattr__(self, name):
-        return getattr(self._ctx, name)
 
 
 def _make_problem() -> Problem:
@@ -385,7 +372,7 @@ class TestPSOPbestUpdate:
             ctx, f_new=f_new, pbest_f=ctx.population.get_array("pbest_f").copy()
         )
         offspring.update_array("x", x_new)
-        counting_ctx = _CountingContext(ctx)
+        counting_ctx = PopulationCountingContext(ctx)
         _tell(pso, cast(StandaloneState, counting_ctx), offspring)
         assert counting_ctx.population_lookups == 1
         assert ctx.population is population

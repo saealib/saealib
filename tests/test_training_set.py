@@ -8,11 +8,11 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.surrogate_fixtures import acquisition_call_arguments
 
 from saealib.comparators import SingleObjectiveComparator
 from saealib.exceptions import ValidationError
 from saealib.execution._component_streams import _standalone
-from saealib.execution.driving import Progress
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.genome import PermutationBatch, VariableLengthBatch
 from saealib.problem import Problem
@@ -53,14 +53,6 @@ _ATTRS_G = [
     PopulationAttribute(name="g", dtype=np.float64, shape=(N_CONSTRAINTS,)),
     PopulationAttribute(name="cv", dtype=np.float64, shape=()),
 ]
-
-
-def _acquisition_arguments():
-    """Return the generator and counters an unbound acquisition call takes."""
-    return {
-        "rng": np.random.default_rng(0),
-        "progress": Progress(step=0, fe=0, decision_count=0, gen=0),
-    }
 
 
 def _make_problem(constraints=None) -> Problem:
@@ -957,7 +949,7 @@ class TestReferencePointComparisonSet:
                 comparator=SingleObjectiveComparator(),
             )
         scores = acquisition.evaluate(
-            candidates_x, prediction, arc, **_acquisition_arguments()
+            candidates_x, prediction, arc, **acquisition_call_arguments()
         ).scores
         assert scores is not None
         assert scores.shape == (5,)

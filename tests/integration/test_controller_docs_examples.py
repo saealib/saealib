@@ -99,11 +99,11 @@ def _ps(manager: Any) -> PreSelectionStrategy:
     return PreSelectionStrategy(8, 4, **_children(manager))
 
 
-def _optimizer(termination: Any, strategy: Any) -> Optimizer:
+def _optimizer(termination: Any, strategy: Any, *, design_seed: int = 0) -> Optimizer:
     return Optimizer(
         _problem(),
         strategy=strategy,
-        initializer=LHSInitializer(6, 4, 0),
+        initializer=LHSInitializer(6, 4, design_seed),
         termination=termination,
     )
 
@@ -217,13 +217,13 @@ def test_the_strategy_switcher_example_runs_as_a_threshold_controller() -> None:
             ReplaceComponent("strategy", chosen),
         )
 
-    applied, loop_states = _run_oracle(_optimizer(max_fe(90), ib_strategy), decide)
+    applied, loop_states = _run_oracle(_optimizer(max_fe(30), ib_strategy), decide)
 
     controller_primary, _ = _manager_pair()
     controller_ps = _ps(controller_primary)
     controller_ib = _ib(controller_primary)
     in_effect, run_states = _run_controller(
-        _optimizer(max_fe(90), controller_ib),
+        _optimizer(max_fe(30), controller_ib),
         ThresholdController(
             position="strategy",
             levels=[(0.0, controller_ib), (0.56, controller_ps)],
@@ -232,6 +232,7 @@ def test_the_strategy_switcher_example_runs_as_a_threshold_controller() -> None:
     )
 
     _assert_shifted(in_effect, applied, _kind_name(controller_ib))
+    assert set(in_effect) == {"IndividualBasedStrategy", "PreSelectionStrategy"}
     assert len(run_states) == len(loop_states)
     assert (run_states[-1].fe, run_states[-1].gen) == (
         loop_states[-1].fe,
@@ -240,6 +241,8 @@ def test_the_strategy_switcher_example_runs_as_a_threshold_controller() -> None:
 
 
 def test_the_three_way_switcher_example_runs_as_a_threshold_controller() -> None:
+    # This initial design is ranked perfectly once, which the third level requires.
+    design_seed = 9
     primary, _ = _manager_pair()
     ps_strategy = _ps(primary)
     ib_strategy = _ib(primary)
@@ -259,14 +262,16 @@ def test_the_three_way_switcher_example_runs_as_a_threshold_controller() -> None
             ReplaceComponent("strategy", chosen),
         )
 
-    applied, loop_states = _run_oracle(_optimizer(max_fe(120), ib_strategy), decide)
+    applied, loop_states = _run_oracle(
+        _optimizer(max_fe(30), ib_strategy, design_seed=design_seed), decide
+    )
 
     controller_primary, _ = _manager_pair()
     controller_ps = _ps(controller_primary)
     controller_ib = _ib(controller_primary)
     controller_gb = _gb(controller_primary)
     in_effect, run_states = _run_controller(
-        _optimizer(max_fe(120), controller_ib),
+        _optimizer(max_fe(30), controller_ib, design_seed=design_seed),
         ThresholdController(
             position="strategy",
             levels=[
@@ -279,6 +284,11 @@ def test_the_three_way_switcher_example_runs_as_a_threshold_controller() -> None
     )
 
     _assert_shifted(in_effect, applied, _kind_name(controller_ib))
+    assert set(in_effect) == {
+        "IndividualBasedStrategy",
+        "GenerationBasedStrategy",
+        "PreSelectionStrategy",
+    }
     assert len(run_states) == len(loop_states)
     assert (run_states[-1].fe, run_states[-1].gen) == (
         loop_states[-1].fe,

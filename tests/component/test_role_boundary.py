@@ -14,6 +14,8 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.component_bindings import BINDING_STORES, close_bindings  # noqa: F401
+from _support.component_doubles import SingleObjectiveProblemStub, role_with_methods
 from _support.narrowing import require
 
 import saealib.component.boundary as boundary
@@ -33,11 +35,6 @@ from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.identity import IDAllocator
 from saealib.population import Population, PopulationAttribute
-
-
-class _ProblemDouble:
-    direction = (-1.0,)
-    n_obj = 1
 
 
 class RecordingWrites:
@@ -72,21 +69,6 @@ SERIALIZABLE_ROLE = Role(
 )
 
 
-_STORES: list[_BindingStore] = []
-
-
-@pytest.fixture(autouse=True)
-def _close_bindings() -> Any:
-    yield
-    for store in _STORES:
-        store.close()
-    _STORES.clear()
-
-
-def _role(name: str, *methods: RoleMethod) -> Role:
-    return Role(name=name, methods=methods)
-
-
 def _method(name: str, *parameters: ParameterSpec) -> RoleMethod:
     return RoleMethod(name=name, parameters=parameters, returns="a value")
 
@@ -103,10 +85,10 @@ def _bind(
         component,
         position=position,
         rng=object(),
-        problem=_ProblemDouble(),
+        problem=SingleObjectiveProblemStub(),
         on_external_write=notifier,
     )
-    _STORES.append(store)
+    BINDING_STORES.append(store)
     return store
 
 
@@ -138,7 +120,9 @@ def test_a_bound_role_method_writes_inside_its_role_context() -> None:
             self.total += value
             return self.total
 
-    register_role(Worker, _role("worker", _method("step", ParameterSpec("value"))))
+    register_role(
+        Worker, role_with_methods("worker", _method("step", ParameterSpec("value")))
+    )
     writes = RecordingWrites()
     worker = Worker()
     _bind(worker, hooks=_RoleHooks(), notifier=writes)
@@ -159,7 +143,10 @@ def test_a_store_without_hooks_runs_only_the_role_context() -> None:
             self.total += 1
             return population
 
-    register_role(Worker, _role("worker", _method("step", ParameterSpec("population"))))
+    register_role(
+        Worker,
+        role_with_methods("worker", _method("step", ParameterSpec("population"))),
+    )
     writes = RecordingWrites()
     worker = Worker()
     _bind(worker, notifier=writes)
@@ -182,7 +169,7 @@ def test_a_handler_runs_with_the_role_context_suspended() -> None:
         def step(self, value):
             return self.child.step(value)
 
-    role = _role("worker", _method("step", ParameterSpec("value")))
+    role = role_with_methods("worker", _method("step", ParameterSpec("value")))
     register_role(Child, role)
     register_role(Parent, role)
     writes = RecordingWrites()
@@ -218,7 +205,7 @@ def test_a_role_entered_from_a_handler_gets_a_fresh_boundary_and_context() -> No
                 return self.child.step(value)
             return value
 
-    role = _role("worker", _method("step", ParameterSpec("value")))
+    role = role_with_methods("worker", _method("step", ParameterSpec("value")))
     register_role(Child, role)
     register_role(Parent, role)
     writes = RecordingWrites()
@@ -266,7 +253,9 @@ def test_a_call_through_another_component_is_a_new_boundary() -> None:
                 return self.written
             return target.step(self if self.side == "a" else None)
 
-    register_role(Node, _role("node", _method("step", ParameterSpec("target"))))
+    register_role(
+        Node, role_with_methods("node", _method("step", ParameterSpec("target")))
+    )
     writes = RecordingWrites()
     hooks = _RoleHooks(trace=[])
     first = Node("a")
@@ -294,7 +283,9 @@ def test_an_exception_in_a_role_method_leaves_the_next_call_working() -> None:
             self.seen = value
             return value
 
-    register_role(Breaker, _role("breaker", _method("step", ParameterSpec("value"))))
+    register_role(
+        Breaker, role_with_methods("breaker", _method("step", ParameterSpec("value")))
+    )
     writes = RecordingWrites()
     hooks = _RoleHooks(trace=[])
     events: list[RoleCallEvent] = []
@@ -321,7 +312,9 @@ def test_an_exception_in_a_handler_propagates() -> None:
         def step(self, value):
             return value
 
-    register_role(Worker, _role("worker", _method("step", ParameterSpec("value"))))
+    register_role(
+        Worker, role_with_methods("worker", _method("step", ParameterSpec("value")))
+    )
     hooks = _RoleHooks()
 
     def fail(event: RoleCallEvent) -> None:
@@ -346,7 +339,10 @@ def test_a_handler_exception_with_an_outer_role_restores_the_context() -> None:
             return None
 
     register_role(
-        Node, _role("node", _method("step", ParameterSpec("child", default=None)))
+        Node,
+        role_with_methods(
+            "node", _method("step", ParameterSpec("child", default=None))
+        ),
     )
     writes = RecordingWrites()
     hooks = _RoleHooks()
@@ -380,7 +376,9 @@ def test_a_saved_context_does_not_keep_the_invocation_active() -> None:
             if self.saved is None:
                 self.saved = copy_context()
 
-    register_role(Saves, _role("saves", _method("step", ParameterSpec("value"))))
+    register_role(
+        Saves, role_with_methods("saves", _method("step", ParameterSpec("value")))
+    )
     writes = RecordingWrites()
     hooks = _RoleHooks(trace=[])
     events: list[RoleCallEvent] = []
@@ -418,7 +416,7 @@ def test_an_unbound_component_runs_the_author_function(
 
     register_role(
         Fitter,
-        _role(
+        role_with_methods(
             "fitter",
             _method(
                 "fit", ParameterSpec("data"), ParameterSpec("weight", default=None)
@@ -451,7 +449,8 @@ def test_unassigned_ids_of_arguments_and_returns_use_the_hook_allocator() -> Non
             return _population([-1, -1])
 
     register_role(
-        Proposer, _role("proposer", _method("propose", ParameterSpec("population")))
+        Proposer,
+        role_with_methods("proposer", _method("propose", ParameterSpec("population"))),
     )
     hooks = _RoleHooks(allocator=IDAllocator(start=10))
     component = Proposer()
@@ -473,7 +472,8 @@ def test_two_runs_assign_the_same_ids_to_the_same_call_sequence() -> None:
             return _population([-1, -1])
 
     register_role(
-        Proposer, _role("proposer", _method("propose", ParameterSpec("population")))
+        Proposer,
+        role_with_methods("proposer", _method("propose", ParameterSpec("population"))),
     )
 
     def run() -> tuple[list[int], list[int]]:
@@ -495,13 +495,14 @@ def test_the_standalone_block_assigns_from_a_fresh_allocator() -> None:
             return _population([-1, -1])
 
     register_role(
-        Proposer, _role("proposer", _method("propose", ParameterSpec("population")))
+        Proposer,
+        role_with_methods("proposer", _method("propose", ParameterSpec("population"))),
     )
 
     assigned: list[tuple[list[int], list[int]]] = []
     for _ in range(2):
         component = Proposer()
-        with _standalone(component, _ProblemDouble(), seed=1):
+        with _standalone(component, SingleObjectiveProblemStub(), seed=1):
             returned = component.propose(_population([-1, -1]))
         assigned.append((component.entry_ids, _ids(returned)))
 
@@ -513,7 +514,9 @@ def test_assigned_ids_are_kept_and_fresh_ids_avoid_them() -> None:
         def step(self, population):
             return population
 
-    register_role(Echo, _role("echo", _method("step", ParameterSpec("population"))))
+    register_role(
+        Echo, role_with_methods("echo", _method("step", ParameterSpec("population")))
+    )
     hooks = _RoleHooks()
     component = Echo()
     _bind(component, hooks=hooks)
@@ -529,11 +532,13 @@ def test_a_retained_id_advances_the_allocator_without_a_cache() -> None:
         def step(self, population):
             return population
 
-    register_role(Echo, _role("echo", _method("step", ParameterSpec("population"))))
+    register_role(
+        Echo, role_with_methods("echo", _method("step", ParameterSpec("population")))
+    )
     component = Echo()
     carried = _population([0])
 
-    with _standalone(component, _ProblemDouble(), seed=1):
+    with _standalone(component, SingleObjectiveProblemStub(), seed=1):
         component.step(carried)
         fresh = _population([-1])
         component.step(fresh)
@@ -548,7 +553,7 @@ def test_an_allocated_id_avoids_ids_of_the_other_populations_of_the_call() -> No
 
     register_role(
         Merger,
-        _role(
+        role_with_methods(
             "merger",
             _method("merge", ParameterSpec("first"), ParameterSpec("second")),
         ),
@@ -568,7 +573,7 @@ def test_the_output_pass_scans_every_population_before_allocating() -> None:
         def make(self):
             return _population([-1]), _population([0])
 
-    register_role(Merger, _role("merger", _method("make")))
+    register_role(Merger, role_with_methods("merger", _method("make")))
     component = Merger()
     _bind(component, hooks=_RoleHooks())
 
@@ -585,7 +590,9 @@ def test_a_fully_assigned_population_is_not_checked_for_duplicates() -> None:
         def step(self, population):
             return self.output
 
-    register_role(Echo, _role("echo", _method("step", ParameterSpec("population"))))
+    register_role(
+        Echo, role_with_methods("echo", _method("step", ParameterSpec("population")))
+    )
     component = Echo()
     _bind(component, hooks=_RoleHooks())
     repeated = _population([5, 5], allow_duplicates=True)
@@ -600,7 +607,9 @@ def test_a_population_with_unassigned_rows_and_duplicate_ids_raises() -> None:
         def step(self, population):
             return population
 
-    register_role(Echo, _role("echo", _method("step", ParameterSpec("population"))))
+    register_role(
+        Echo, role_with_methods("echo", _method("step", ParameterSpec("population")))
+    )
     position = Position.root()
     component = Echo()
     _bind(component, hooks=_RoleHooks(), position=position)
@@ -619,7 +628,9 @@ def test_a_duplicate_diagnostic_names_a_non_root_position() -> None:
         def step(self, population):
             return population
 
-    register_role(Echo, _role("echo", _method("step", ParameterSpec("population"))))
+    register_role(
+        Echo, role_with_methods("echo", _method("step", ParameterSpec("population")))
+    )
     position = Position.root().child_attribute("algorithm")
     component = Echo()
     _bind(component, hooks=_RoleHooks(), position=position)
@@ -635,7 +646,9 @@ def test_an_id_column_that_is_not_a_signed_integer_raises() -> None:
         def step(self, population):
             return population
 
-    register_role(Echo, _role("echo", _method("step", ParameterSpec("population"))))
+    register_role(
+        Echo, role_with_methods("echo", _method("step", ParameterSpec("population")))
+    )
     component = Echo()
     _bind(component, hooks=_RoleHooks())
     population = _population([-1], dtype=np.float64)
@@ -651,7 +664,9 @@ def test_an_id_column_too_narrow_for_the_next_id_raises() -> None:
         def step(self, population):
             return population
 
-    register_role(Echo, _role("echo", _method("step", ParameterSpec("population"))))
+    register_role(
+        Echo, role_with_methods("echo", _method("step", ParameterSpec("population")))
+    )
     hooks = _RoleHooks(allocator=IDAllocator(start=128))
     component = Echo()
     _bind(component, hooks=hooks)
@@ -669,7 +684,9 @@ def test_the_largest_int64_id_is_kept_and_exhaustion_is_diagnosed() -> None:
         def step(self, population):
             return population
 
-    register_role(Echo, _role("echo", _method("step", ParameterSpec("population"))))
+    register_role(
+        Echo, role_with_methods("echo", _method("step", ParameterSpec("population")))
+    )
     last = int(np.iinfo(np.int64).max)
     component = Echo()
     hooks = _RoleHooks(allocator=IDAllocator(start=last))
@@ -693,7 +710,7 @@ def test_a_returned_named_tuple_of_populations_gets_ids() -> None:
         def propose(self):
             return Pair(_population([-1]), _population([-1]))
 
-    register_role(Proposer, _role("proposing", _method("propose")))
+    register_role(Proposer, role_with_methods("proposing", _method("propose")))
     component = Proposer()
     _bind(component, hooks=_RoleHooks())
 
@@ -709,7 +726,7 @@ def test_the_same_population_passed_twice_is_assigned_once() -> None:
 
     register_role(
         Merger,
-        _role(
+        role_with_methods(
             "merger",
             _method("merge", ParameterSpec("first"), ParameterSpec("second")),
         ),
@@ -728,10 +745,12 @@ def test_a_shallow_alias_does_not_keep_a_scanned_state() -> None:
         def step(self, population):
             return population
 
-    register_role(Echo, _role("echo", _method("step", ParameterSpec("population"))))
+    register_role(
+        Echo, role_with_methods("echo", _method("step", ParameterSpec("population")))
+    )
     component = Echo()
 
-    with _standalone(component, _ProblemDouble(), seed=1):
+    with _standalone(component, SingleObjectiveProblemStub(), seed=1):
         source = _population([-1])
         alias = copy.copy(source)
         source.truncate(0)
@@ -750,7 +769,9 @@ def test_a_super_call_runs_one_boundary() -> None:
             self.calls += 1
             return count
 
-    register_role(Base, _role("proposer", _method("ask", ParameterSpec("count"))))
+    register_role(
+        Base, role_with_methods("proposer", _method("ask", ParameterSpec("count")))
+    )
 
     class Child(Base):
         def ask(self, count):
@@ -784,7 +805,9 @@ def test_a_super_chain_without_hooks_enters_the_role_context_once(
         def step(self, value):
             return value
 
-    register_role(Base, _role("base", _method("step", ParameterSpec("value"))))
+    register_role(
+        Base, role_with_methods("base", _method("step", ParameterSpec("value")))
+    )
 
     class Child(Base):
         def step(self, value):
@@ -803,7 +826,8 @@ def test_a_recursive_role_call_runs_one_boundary() -> None:
             return 0 if count == 0 else 1 + self.countdown(count - 1)
 
     register_role(
-        Counter, _role("counting", _method("countdown", ParameterSpec("count")))
+        Counter,
+        role_with_methods("counting", _method("countdown", ParameterSpec("count"))),
     )
     hooks = _RoleHooks(trace=[])
     events: list[RoleCallEvent] = []
@@ -829,7 +853,7 @@ def test_a_nested_role_call_runs_no_second_id_pass() -> None:
 
     register_role(
         Counter,
-        _role(
+        role_with_methods(
             "counting",
             _method("countdown", ParameterSpec("population"), ParameterSpec("count")),
         ),
@@ -854,7 +878,9 @@ def test_a_call_through_another_role_method_is_not_recursive() -> None:
 
     register_role(
         Alternating,
-        _role("alternating", _method("a", ParameterSpec("count")), _method("b")),
+        role_with_methods(
+            "alternating", _method("a", ParameterSpec("count")), _method("b")
+        ),
     )
     hooks = _RoleHooks(trace=[])
     component = Alternating()
@@ -877,7 +903,7 @@ def test_a_parent_role_and_a_child_role_are_separate_boundaries() -> None:
         def step(self, value):
             return self.child.step(value)
 
-    role = _role("worker", _method("step", ParameterSpec("value")))
+    role = role_with_methods("worker", _method("step", ParameterSpec("value")))
     register_role(Child, role)
     register_role(Parent, role)
     hooks = _RoleHooks(trace=[])
@@ -908,7 +934,9 @@ def test_a_subclass_override_gets_its_own_wrapper() -> None:
         def step(self, value):
             return value
 
-    register_role(Base, _role("base", _method("step", ParameterSpec("value"))))
+    register_role(
+        Base, role_with_methods("base", _method("step", ParameterSpec("value")))
+    )
 
     class Override(Base):
         def step(self, value):
@@ -943,7 +971,9 @@ def test_events_are_built_only_for_a_subscriber(
         def step(self, value):
             return value
 
-    register_role(Worker, _role("worker", _method("step", ParameterSpec("value"))))
+    register_role(
+        Worker, role_with_methods("worker", _method("step", ParameterSpec("value")))
+    )
     hooks = _RoleHooks(trace=[])
     worker = Worker()
     _bind(worker, hooks=hooks)
@@ -964,7 +994,7 @@ def test_event_arrays_are_read_only_views_of_the_same_memory() -> None:
 
     register_role(
         Worker,
-        _role(
+        role_with_methods(
             "worker",
             _method(
                 "step",
@@ -998,7 +1028,7 @@ def test_event_variadic_arrays_are_read_only() -> None:
         def step(self, *values, **named):
             return None
 
-    register_role(Worker, _role("worker", _method("step")))
+    register_role(Worker, role_with_methods("worker", _method("step")))
     hooks = _RoleHooks()
 
     def handler(event: RoleCallEvent) -> None:
@@ -1026,7 +1056,9 @@ def test_event_arrays_deeper_in_a_container_are_not_protected() -> None:
         def step(self, values):
             return values
 
-    register_role(Worker, _role("worker", _method("step", ParameterSpec("values"))))
+    register_role(
+        Worker, role_with_methods("worker", _method("step", ParameterSpec("values")))
+    )
     hooks = _RoleHooks()
     events: list[RoleCallEvent] = []
     hooks.subscribe(events.append, role="worker")
@@ -1046,7 +1078,7 @@ def test_events_fill_in_the_defaults_of_omitted_parameters() -> None:
 
     register_role(
         Worker,
-        _role(
+        role_with_methods(
             "worker",
             _method(
                 "step",
@@ -1073,7 +1105,7 @@ def test_an_absorbed_keyword_only_role_argument_is_reported_by_its_role_name() -
 
     register_role(
         Producer,
-        _role(
+        role_with_methods(
             "producer",
             _method(
                 "step",
@@ -1131,7 +1163,7 @@ def test_a_variadic_receiver_with_another_name_reports_the_role_value() -> None:
 
     register_role(
         Worker,
-        _role(
+        role_with_methods(
             "producer",
             _method(
                 "step",
@@ -1169,7 +1201,7 @@ def test_a_positional_only_receiver_absorbs_the_keyword_that_has_its_name() -> N
 
     register_role(
         Keyword,
-        _role(
+        role_with_methods(
             "keyword",
             _method(
                 "accept",
@@ -1197,7 +1229,7 @@ def test_a_variadic_receiver_keeps_its_positional_arguments() -> None:
         def step(*values, **named):
             return values
 
-    register_role(Worker, _role("worker", _method("step")))
+    register_role(Worker, role_with_methods("worker", _method("step")))
     hooks = _RoleHooks()
     events: list[RoleCallEvent] = []
     hooks.subscribe(events.append, role="worker")
@@ -1213,7 +1245,9 @@ def test_overlapping_subscriptions_run_in_registration_order() -> None:
         def step(self, value):
             return value
 
-    register_role(Worker, _role("worker", _method("step", ParameterSpec("value"))))
+    register_role(
+        Worker, role_with_methods("worker", _method("step", ParameterSpec("value")))
+    )
     order: list[tuple[str, str]] = []
     hooks = _RoleHooks()
     position = Position.root()
@@ -1244,7 +1278,9 @@ def test_role_and_all_role_subscriptions_run_in_registration_order(
         def step(self, value):
             return value
 
-    register_role(Worker, _role("worker", _method("step", ParameterSpec("value"))))
+    register_role(
+        Worker, role_with_methods("worker", _method("step", ParameterSpec("value")))
+    )
     order: list[tuple[str, str]] = []
     hooks = _RoleHooks()
     labels = ("first", "second")
@@ -1276,7 +1312,9 @@ def test_a_role_specific_enabled_predicate_suppresses_events() -> None:
         def step(self, value):
             return value
 
-    register_role(Worker, _role("worker", _method("step", ParameterSpec("value"))))
+    register_role(
+        Worker, role_with_methods("worker", _method("step", ParameterSpec("value")))
+    )
     hooks = _RoleHooks()
     events: list[RoleCallEvent] = []
     hooks.subscribe(events.append, role="worker", enabled=lambda: False)
@@ -1294,7 +1332,9 @@ def test_observing_a_cyclic_container_does_not_recurse() -> None:
         def step(self, value):
             return value
 
-    register_role(Echo, _role("echo", _method("step", ParameterSpec("value"))))
+    register_role(
+        Echo, role_with_methods("echo", _method("step", ParameterSpec("value")))
+    )
     value: dict[str, Any] = {"data": np.arange(2)}
     value["cycle"] = [value]
     for mode in ("plain", "events", "trace"):
@@ -1312,7 +1352,8 @@ def test_a_keyword_that_names_the_receiver_reaches_the_author() -> None:
             return self
 
     register_role(
-        Methods, _role("methods", _method("collision", ParameterSpec("self")))
+        Methods,
+        role_with_methods("methods", _method("collision", ParameterSpec("self"))),
     )
     hooks = _RoleHooks(trace=[])
     component = Methods()
@@ -1329,7 +1370,7 @@ def test_the_author_signature_stays_visible() -> None:
 
     register_role(
         Fitter,
-        _role(
+        role_with_methods(
             "fitter",
             _method(
                 "fit", ParameterSpec("data"), ParameterSpec("weight", default=None)
@@ -1347,7 +1388,9 @@ def test_a_wrapper_is_recognized_by_code_identity() -> None:
         def step(self, value):
             return value
 
-    register_role(Parent, _role("parent", _method("step", ParameterSpec("value"))))
+    register_role(
+        Parent, role_with_methods("parent", _method("step", ParameterSpec("value")))
+    )
 
     with pytest.raises(ConfigurationError) as info:
 
@@ -1382,7 +1425,9 @@ def test_an_unhashable_metaclass_component_class_can_be_subclassed() -> None:
         def step(self, value):
             return value
 
-    register_role(Parent, _role("parent", _method("step", ParameterSpec("value"))))
+    register_role(
+        Parent, role_with_methods("parent", _method("step", ParameterSpec("value")))
+    )
 
     class Child(Parent):
         pass
@@ -1402,7 +1447,9 @@ def test_a_descriptor_with_a_sentinel_hash_is_rejected_without_hashing() -> None
         step = Descriptor()
 
     with pytest.raises(ConfigurationError) as info:
-        register_role(Parent, _role("parent", _method("step", ParameterSpec("value"))))
+        register_role(
+            Parent, role_with_methods("parent", _method("step", ParameterSpec("value")))
+        )
 
     assert info.value.code == "role_method_kind"
 
@@ -1412,7 +1459,9 @@ def test_an_override_with_a_renamed_role_parameter_is_still_rejected() -> None:
         def fit(self, data):
             return data
 
-    register_role(Fitter, _role("fitter", _method("fit", ParameterSpec("data"))))
+    register_role(
+        Fitter, role_with_methods("fitter", _method("fit", ParameterSpec("data")))
+    )
 
     with pytest.raises(ConfigurationError) as info:
 
@@ -1444,7 +1493,9 @@ def test_an_abstract_role_method_is_kept_abstract() -> None:
         def fit(self, data):
             return data
 
-    register_role(Fitter, _role("fitter", _method("fit", ParameterSpec("data"))))
+    register_role(
+        Fitter, role_with_methods("fitter", _method("fit", ParameterSpec("data")))
+    )
 
     class Abstract(Fitter):
         @abc.abstractmethod
@@ -1478,7 +1529,7 @@ def test_trace_records_follow_the_calls_in_order() -> None:
         def submit(self, population):
             return population
 
-    role = _role(
+    role = role_with_methods(
         "worker",
         _method(
             "prepare",
@@ -1523,7 +1574,8 @@ def test_trace_entry_facts_and_ids_survive_a_mutating_role() -> None:
             return population
 
     register_role(
-        Mutator, _role("mutating", _method("step", ParameterSpec("population")))
+        Mutator,
+        role_with_methods("mutating", _method("step", ParameterSpec("population"))),
     )
     hooks = _RoleHooks(trace=[])
     component = Mutator()
@@ -1550,7 +1602,9 @@ def test_trace_records_facts_and_ids_before_the_handlers() -> None:
         def step(self, value):
             return value
 
-    register_role(Echo, _role("echo", _method("step", ParameterSpec("value"))))
+    register_role(
+        Echo, role_with_methods("echo", _method("step", ParameterSpec("value")))
+    )
     hooks = _RoleHooks(trace=[])
 
     def change(event: RoleCallEvent) -> None:
@@ -1577,7 +1631,9 @@ def test_a_failed_call_keeps_a_failed_record() -> None:
         def step(self, value):
             raise RuntimeError("failed")
 
-    register_role(Breaker, _role("breaker", _method("step", ParameterSpec("value"))))
+    register_role(
+        Breaker, role_with_methods("breaker", _method("step", ParameterSpec("value")))
+    )
     hooks = _RoleHooks(trace=[])
     breaker = Breaker()
     _bind(breaker, hooks=hooks)
@@ -1602,7 +1658,7 @@ def test_a_mismatched_call_records_one_failed_trace_without_side_effects(
 
     register_role(
         Worker,
-        _role(
+        role_with_methods(
             "worker",
             _method(
                 "step",
@@ -1665,7 +1721,7 @@ def test_variadic_populations_get_ids_with_and_without_observation(
             self.seen = [_ids(values[0]), _ids(named["other"])]
             return None
 
-    register_role(Spread, _role("spread", _method("step")))
+    register_role(Spread, role_with_methods("spread", _method("step")))
     hooks = _RoleHooks(trace=[] if mode == "trace" else None)
     if mode == "events":
         hooks.subscribe(lambda event: None, role="spread")
@@ -1693,7 +1749,9 @@ def test_a_failed_wrapper_installation_rejects_the_class_at_creation() -> None:
         def score(self, data):
             return data
 
-    register_role(Fitter, _role("fitter", _method("fit", ParameterSpec("data"))))
+    register_role(
+        Fitter, role_with_methods("fitter", _method("fit", ParameterSpec("data")))
+    )
 
     with pytest.raises(ConfigurationError) as info:
 
@@ -1703,7 +1761,7 @@ def test_a_failed_wrapper_installation_rejects_the_class_at_creation() -> None:
 
     assert info.value.code == "role_install_failed"
 
-    scorer = _role("scorer", _method("score", ParameterSpec("data")))
+    scorer = role_with_methods("scorer", _method("score", ParameterSpec("data")))
     assert register_role(Fitter, scorer) is scorer
     assert Fitter().score(1) == 1
 
@@ -1724,7 +1782,9 @@ def test_a_call_that_assigns_nothing_accepts_a_population_holding_the_largest_id
         def step(self, population):
             return population
 
-    register_role(Echo, _role("echo", _method("step", ParameterSpec("population"))))
+    register_role(
+        Echo, role_with_methods("echo", _method("step", ParameterSpec("population")))
+    )
     hooks = _RoleHooks()
     component = Echo()
     _bind(component, hooks=hooks)
@@ -1743,7 +1803,7 @@ def test_a_shared_id_column_is_counted_once() -> None:
 
     register_role(
         Merger,
-        _role(
+        role_with_methods(
             "merger",
             _method("merge", ParameterSpec("first"), ParameterSpec("second")),
         ),
@@ -1779,7 +1839,9 @@ def test_a_negative_id_other_than_the_marker_is_rejected(ids: list[int]) -> None
         def step(self, population):
             return population
 
-    register_role(Echo, _role("echo", _method("step", ParameterSpec("population"))))
+    register_role(
+        Echo, role_with_methods("echo", _method("step", ParameterSpec("population")))
+    )
     component = Echo()
     _bind(component, hooks=_RoleHooks())
     population = _population(ids, allow_duplicates=True)
@@ -1796,7 +1858,9 @@ def test_an_id_column_that_is_not_one_dimensional_is_rejected() -> None:
         def step(self, population):
             return population
 
-    register_role(Echo, _role("echo", _method("step", ParameterSpec("population"))))
+    register_role(
+        Echo, role_with_methods("echo", _method("step", ParameterSpec("population")))
+    )
     hooks = _RoleHooks()
     component = Echo()
     _bind(component, hooks=hooks)
@@ -1817,7 +1881,7 @@ def test_a_later_population_that_overflows_leaves_the_earlier_one_unassigned() -
 
     register_role(
         Merger,
-        _role(
+        role_with_methods(
             "merger",
             _method("merge", ParameterSpec("first"), ParameterSpec("second")),
         ),
@@ -1847,7 +1911,8 @@ def test_the_event_binding_uses_the_real_signature_not_wrapped_metadata() -> Non
             return value
 
     register_role(
-        Decorated, _role("decorated", _method("step", ParameterSpec("value")))
+        Decorated,
+        role_with_methods("decorated", _method("step", ParameterSpec("value"))),
     )
     hooks = _RoleHooks()
     events: list[RoleCallEvent] = []
@@ -1863,7 +1928,9 @@ def test_the_event_binding_uses_the_real_signature_not_wrapped_metadata() -> Non
             return value
 
     Cyclic.__dict__["step"].__wrapped__ = Cyclic.__dict__["step"]
-    register_role(Cyclic, _role("cyclic", _method("step", ParameterSpec("value"))))
+    register_role(
+        Cyclic, role_with_methods("cyclic", _method("step", ParameterSpec("value")))
+    )
     cyclic_hooks = _RoleHooks(trace=[])
     cyclic = Cyclic()
     _bind(cyclic, hooks=cyclic_hooks)
@@ -1879,7 +1946,9 @@ def test_a_returned_named_tuple_output_is_rebuilt_from_make() -> None:
         def step(self, values):
             return Pair(values, "label")
 
-    register_role(Worker, _role("worker", _method("step", ParameterSpec("values"))))
+    register_role(
+        Worker, role_with_methods("worker", _method("step", ParameterSpec("values")))
+    )
     hooks = _RoleHooks()
     events: list[RoleCallEvent] = []
     hooks.subscribe(events.append, role="worker")
@@ -1923,7 +1992,9 @@ def test_a_tuple_subclass_output_is_rebuilt_through_make() -> None:
         def step(self, values):
             return Pair(values, "label", via="constructor")
 
-    register_role(Worker, _role("worker", _method("step", ParameterSpec("values"))))
+    register_role(
+        Worker, role_with_methods("worker", _method("step", ParameterSpec("values")))
+    )
     hooks = _RoleHooks()
     events: list[RoleCallEvent] = []
     hooks.subscribe(events.append, role="worker")
@@ -1955,7 +2026,9 @@ def test_a_returned_tuple_subclass_without_make_becomes_a_plain_tuple() -> None:
         def step(self, values):
             return Fields((values, "label"))
 
-    register_role(Worker, _role("worker", _method("step", ParameterSpec("values"))))
+    register_role(
+        Worker, role_with_methods("worker", _method("step", ParameterSpec("values")))
+    )
     hooks = _RoleHooks()
     events: list[RoleCallEvent] = []
     hooks.subscribe(events.append, role="worker")
@@ -1977,7 +2050,7 @@ def test_the_variadic_keyword_mapping_of_an_event_input_is_immutable() -> None:
         def step(self, **named):
             return named.get("flag")
 
-    register_role(Worker, _role("worker", _method("step")))
+    register_role(Worker, role_with_methods("worker", _method("step")))
     hooks = _RoleHooks()
     events: list[RoleCallEvent] = []
 
@@ -2005,7 +2078,9 @@ def test_a_returned_tuple_protects_its_arrays_in_the_after_event() -> None:
         def step(self, values):
             return (values, "label")
 
-    register_role(Worker, _role("worker", _method("step", ParameterSpec("values"))))
+    register_role(
+        Worker, role_with_methods("worker", _method("step", ParameterSpec("values")))
+    )
     hooks = _RoleHooks()
     events: list[RoleCallEvent] = []
     hooks.subscribe(events.append, role="worker")
@@ -2035,7 +2110,9 @@ def test_a_handler_exception_under_an_outer_role_restores_the_context(
                     self.internal = phase
             return None
 
-    role = _role("node", _method("step", ParameterSpec("child", default=None)))
+    role = role_with_methods(
+        "node", _method("step", ParameterSpec("child", default=None))
+    )
     register_role(Node, role)
     writes = RecordingWrites()
     hooks = _RoleHooks()
@@ -2074,7 +2151,7 @@ def test_a_record_of_another_run_is_not_a_parent() -> None:
         def step(self, value):
             return self.inner.step(value)
 
-    role = _role("worker", _method("step", ParameterSpec("value")))
+    role = role_with_methods("worker", _method("step", ParameterSpec("value")))
     register_role(Inner, role)
     register_role(Outer, role)
     outer = Outer(Inner())
@@ -2105,7 +2182,9 @@ def test_role_methods_with_a_deferred_body_are_rejected() -> None:
         def step(self, value):
             return value
 
-    register_role(Base, _role("deferred", _method("step", ParameterSpec("value"))))
+    register_role(
+        Base, role_with_methods("deferred", _method("step", ParameterSpec("value")))
+    )
 
     with pytest.raises(ConfigurationError) as creation:
 
@@ -2122,7 +2201,8 @@ def test_role_methods_with_a_deferred_body_are_rejected() -> None:
                 yield value
 
         register_role(
-            Generator, _role("deferred", _method("step", ParameterSpec("value")))
+            Generator,
+            role_with_methods("deferred", _method("step", ParameterSpec("value"))),
         )
 
     assert "runs synchronously" in str(registration.value)

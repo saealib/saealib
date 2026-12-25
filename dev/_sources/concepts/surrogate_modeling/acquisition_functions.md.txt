@@ -32,7 +32,27 @@ A class that defines `evaluate()` or `score()` declares two class attributes. Wi
 
 `create_runtime()` and changes during a run refuse an acquisition function that would get a kind it does not read, or no uncertainty when it needs it. `CompositeAcquisition` takes both values from its parts; a subclass with its own `evaluate()` declares them and is checked on its own channel as well as on its parts.
 
-The optional `channel` names the prediction channel that is read, `"objective"` by default. Set it in an acquisition function whose own `score()` or `evaluate()` reads another channel, as `WinRateAcquisition` does with `"win_rate"`; it is then refused when the surrogate manager is known not to provide that channel. A subclass that inherits a built-in scoring method reads the channel that method reads, whatever `channel` says. Each part of a `CompositeAcquisition` receives its channel under the name `"objective"` and therefore keeps the default.
+The optional `channel` names the prediction channel an acquisition function reads and defaults to `"objective"`. An acquisition function whose channel the surrogate manager is known not to provide is refused. Channel names and their contents never change. Every other channel stays readable by name. The bundled `evaluate()` methods read the declared channel wherever they are called. A user's own `evaluate()` reads the channel the prediction it is given points at. A direct call of `score()` also reads that channel. In a `CompositeAcquisition`, each part receives its channel under the name `"objective"`. A part that declares another channel is refused.
+
+A prediction built inside `score()` with `SurrogatePrediction(...)`, `dataclasses.replace(...)`, or `select_channel()` is a new prediction. Its `value` reads `"objective"` of that new prediction. Set `kind=` on a built channel when its values differ in kind from what is being scored.
+
+```python
+import numpy as np
+from saealib import MeanPrediction
+from saealib.surrogate import PredictionChannel, SurrogatePrediction
+
+class ValueMean(MeanPrediction):
+    channel = "value"
+
+prediction = SurrogatePrediction({
+    "objective": PredictionChannel(np.array([[10.0], [20.0]])),
+    "value": PredictionChannel(np.array([[2.0], [1.0]])),
+})
+scores = ValueMean().evaluate(
+    np.zeros((2, 1)), prediction, None, progress=None, rng=np.random.default_rng(0)
+).scores
+print(scores)  # [-2. -1.]
+```
 
 `direction_sensitive: bool` (default `True`) indicates whether the score follows the direction of the objectives.
 Acquisition functions with no notion of objective direction, such as feasibility probability, set `direction_sensitive = False`; the length of a `direction` passed to them is then not checked.

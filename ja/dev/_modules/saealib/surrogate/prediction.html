@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.prediction &#8212; saealib 0.1.1.dev262+g835624b15 ドキュメント</title>
+    <title>saealib.surrogate.prediction &#8212; saealib 0.1.1.dev263+g125f4059e ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=71b3440f"></script>
+    <script src="../../../_static/documentation_options.js?v=3c95a3e3"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -964,6 +964,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
@@ -1042,8 +1043,8 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    ``channels`` is the canonical representation: one named</span>
 <span class="sd">    :class:`PredictionChannel` per prediction output (e.g. ``&quot;objective&quot;``,</span>
-<span class="sd">    ``&quot;win_rate&quot;``). ``value``/``std`` are convenience properties delegating</span>
-<span class="sd">    to the ``&quot;objective&quot;`` channel and raise ``KeyError`` when it is absent.</span>
+<span class="sd">    ``&quot;win_rate&quot;``). ``value``/``std`` delegate to the channel the prediction</span>
+<span class="sd">    reads, ``&quot;objective&quot;`` by default, and raise ``KeyError`` when it is absent.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1069,6 +1070,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">label</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">metadata</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">_main</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="s2">&quot;objective&quot;</span><span class="p">,</span> <span class="n">init</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">compare</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="c1"># Values that are conventionally used should be implemented</span>
     <span class="c1"># as attributes rather than metadata.</span>
 
@@ -1100,18 +1102,18 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">value</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the ``&quot;objective&quot;`` channel&#39;s value. Raises KeyError if absent.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="s2">&quot;objective&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">value</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the value of the channel this prediction reads.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_main</span><span class="p">]</span><span class="o">.</span><span class="n">value</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">std</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the ``&quot;objective&quot;`` channel&#39;s std. Raises KeyError if absent.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="s2">&quot;objective&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">std</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the std of the channel this prediction reads.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_main</span><span class="p">]</span><span class="o">.</span><span class="n">std</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">has_uncertainty</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return True if the ``&quot;objective&quot;`` channel provides uncertainty.&quot;&quot;&quot;</span>
-        <span class="n">channel</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">channels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return True if the channel this prediction reads provides uncertainty.&quot;&quot;&quot;</span>
+        <span class="n">channel</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">channels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_main</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">channel</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">channel</span><span class="o">.</span><span class="n">std</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
 
     <span class="nd">@property</span>
@@ -1179,6 +1181,17 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_reading_channel</span><span class="p">(</span><span class="n">prediction</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``prediction`` reading channel ``name`` through ``value``/``std``.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="n">SurrogatePrediction</span><span class="p">)</span> <span class="ow">or</span> <span class="n">name</span> <span class="o">==</span> <span class="n">prediction</span><span class="o">.</span><span class="n">_main</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">prediction</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">prediction</span>
+    <span class="n">view</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">prediction</span><span class="p">)</span>
+    <span class="n">view</span><span class="o">.</span><span class="n">_main</span> <span class="o">=</span> <span class="n">name</span>
+    <span class="k">return</span> <span class="n">view</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_stored_kind</span><span class="p">(</span><span class="n">channel</span><span class="p">:</span> <span class="n">PredictionChannel</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the kind recorded on ``channel``.&quot;&quot;&quot;</span>
     <span class="k">return</span> <span class="n">channel</span><span class="o">.</span><span class="n">kind</span>
@@ -1197,8 +1210,12 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_target_kind_of_prediction</span><span class="p">(</span><span class="n">prediction</span><span class="p">:</span> <span class="n">SurrogatePrediction</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return what the ``&quot;objective&quot;`` channel of ``prediction`` holds.&quot;&quot;&quot;</span>
-    <span class="n">channel</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return what the channel ``prediction`` reads holds.&quot;&quot;&quot;</span>
+    <span class="n">channel</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="k">else</span> <span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="s2">&quot;_main&quot;</span><span class="p">,</span> <span class="s2">&quot;objective&quot;</span><span class="p">))</span>
+    <span class="p">)</span>
     <span class="k">return</span> <span class="n">_OBJECTIVE_TARGET</span> <span class="k">if</span> <span class="n">channel</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_channel_kind</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span>
 
 

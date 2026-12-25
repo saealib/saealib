@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Surrogate &#8212; saealib 0.1.1.dev262+g835624b15 documentation</title>
+    <title>Surrogate &#8212; saealib 0.1.1.dev263+g125f4059e documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e8a9ffa1"></script>
+    <script src="../../_static/documentation_options.js?v=a58f184d"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -632,7 +632,7 @@ The default is <code class="docutils literal notranslate"><span class="pre">Fals
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">value</span></code> and <code class="docutils literal notranslate"><span class="pre">std</span></code> are convenience properties for the <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> channel; <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction.objective(value,</span> <span class="pre">std=None)</span></code> builds a single-objective prediction.
+<p><code class="docutils literal notranslate"><span class="pre">value</span></code> and <code class="docutils literal notranslate"><span class="pre">std</span></code> are convenience properties for the channel the prediction points at, <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> by default. <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction.objective(value,</span> <span class="pre">std=None)</span></code> builds a single-objective prediction. The <a class="reference internal" href="acquisition_functions.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">channel</span></code> an acquisition function declares</span></a> says which channel it reads.
 When a surrogate’s prediction represents a quantity that isn’t the objective value (such as a novelty score), this mechanism prevents contaminating things like pbest.
 Archive-based criteria such as <code class="docutils literal notranslate"><span class="pre">NoveltyAcquisition</span></code> instead receive candidate and archive design points directly.</p>
 </section>

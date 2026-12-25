@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev262+g835624b15 documentation</title>
+    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev263+g125f4059e documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e8a9ffa1"></script>
+    <script src="../../_static/documentation_options.js?v=a58f184d"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -612,7 +612,25 @@ As with saealib’s overall convention, a higher score is better.</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code>: whether the scoring needs <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction.std</span></code>.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code> and changes during a run refuse an acquisition function that would get a kind it does not read, or no uncertainty when it needs it. <code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code> takes both values from its parts; a subclass with its own <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> declares them and is checked on its own channel as well as on its parts.</p>
-<p>The optional <code class="docutils literal notranslate"><span class="pre">channel</span></code> names the prediction channel that is read, <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> by default. Set it in an acquisition function whose own <code class="docutils literal notranslate"><span class="pre">score()</span></code> or <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> reads another channel, as <code class="docutils literal notranslate"><span class="pre">WinRateAcquisition</span></code> does with <code class="docutils literal notranslate"><span class="pre">&quot;win_rate&quot;</span></code>; it is then refused when the surrogate manager is known not to provide that channel. A subclass that inherits a built-in scoring method reads the channel that method reads, whatever <code class="docutils literal notranslate"><span class="pre">channel</span></code> says. Each part of a <code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code> receives its channel under the name <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> and therefore keeps the default.</p>
+<p>The optional <code class="docutils literal notranslate"><span class="pre">channel</span></code> names the prediction channel an acquisition function reads and defaults to <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>. An acquisition function whose channel the surrogate manager is known not to provide is refused. Channel names and their contents never change. Every other channel stays readable by name. The bundled <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> methods read the declared channel wherever they are called. A user’s own <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> reads the channel the prediction it is given points at. A direct call of <code class="docutils literal notranslate"><span class="pre">score()</span></code> also reads that channel. In a <code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>, each part receives its channel under the name <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>. A part that declares another channel is refused.</p>
+<p>A prediction built inside <code class="docutils literal notranslate"><span class="pre">score()</span></code> with <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction(...)</span></code>, <code class="docutils literal notranslate"><span class="pre">dataclasses.replace(...)</span></code>, or <code class="docutils literal notranslate"><span class="pre">select_channel()</span></code> is a new prediction. Its <code class="docutils literal notranslate"><span class="pre">value</span></code> reads <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> of that new prediction. Set <code class="docutils literal notranslate"><span class="pre">kind=</span></code> on a built channel when its values differ in kind from what is being scored.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeanPrediction</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">PredictionChannel</span><span class="p">,</span> <span class="n">SurrogatePrediction</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ValueMean</span><span class="p">(</span><span class="n">MeanPrediction</span><span class="p">):</span>
+    <span class="n">channel</span> <span class="o">=</span> <span class="s2">&quot;value&quot;</span>
+
+<span class="n">prediction</span> <span class="o">=</span> <span class="n">SurrogatePrediction</span><span class="p">({</span>
+    <span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="n">PredictionChannel</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">10.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">20.0</span><span class="p">]])),</span>
+    <span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="n">PredictionChannel</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">2.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">]])),</span>
+<span class="p">})</span>
+<span class="n">scores</span> <span class="o">=</span> <span class="n">ValueMean</span><span class="p">()</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span> <span class="n">prediction</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">progress</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<span class="p">)</span><span class="o">.</span><span class="n">scores</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span>  <span class="c1"># [-2. -1.]</span>
+</pre></div>
+</div>
 <p><code class="docutils literal notranslate"><span class="pre">direction_sensitive:</span> <span class="pre">bool</span></code> (default <code class="docutils literal notranslate"><span class="pre">True</span></code>) indicates whether the score follows the direction of the objectives.
 Acquisition functions with no notion of objective direction, such as feasibility probability, set <code class="docutils literal notranslate"><span class="pre">direction_sensitive</span> <span class="pre">=</span> <span class="pre">False</span></code>; the length of a <code class="docutils literal notranslate"><span class="pre">direction</span></code> passed to them is then not checked.</p>
 </section>

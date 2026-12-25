@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Surrogate &#8212; saealib 0.1.1.dev262+g835624b15 ドキュメント</title>
+    <title>Surrogate &#8212; saealib 0.1.1.dev263+g125f4059e ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=71b3440f"></script>
+    <script src="../../_static/documentation_options.js?v=3c95a3e3"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -633,7 +633,7 @@
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">value</span></code>と<code class="docutils literal notranslate"><span class="pre">std</span></code>は<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>チャンネル向けの便利なプロパティです。<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction.objective(value,</span> <span class="pre">std=None)</span></code>で単一目的の予測を作れます。
+<p><code class="docutils literal notranslate"><span class="pre">value</span></code>と<code class="docutils literal notranslate"><span class="pre">std</span></code>は、予測が指すチャンネル（既定は<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>）の便利なプロパティです。<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction.objective(value,</span> <span class="pre">std=None)</span></code>は単一目的の予測を作ります。獲得関数が宣言する<a class="reference internal" href="acquisition_functions.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">channel</span></code></span></a>が、読むチャンネルを決めます。
 サロゲートの予測が目的関数値ではない量（新規性スコアなど）を表す場合、この仕組みによってpbestのような値が汚染されるのを防ぎます。
 <code class="docutils literal notranslate"><span class="pre">NoveltyAcquisition</span></code>などのアーカイブベースの基準は、候補とアーカイブの設計点を直接受け取ります。</p>
 </section>

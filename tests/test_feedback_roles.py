@@ -160,6 +160,15 @@ def test_an_unbound_builder_without_a_problem_raises() -> None:
     assert mixed.value.code == "component_unbound"
 
 
+def test_predicted_feedback_marks_rows_unevaluated() -> None:
+    candidates = _population()
+    predicted = PredictedFeedback().build(
+        candidates, _prediction(), None, [], **_borrowed()
+    )
+    assert not np.any(predicted.evaluated_mask)
+    np.testing.assert_array_equal(predicted.source, [1, 1])
+
+
 def test_predicted_feedback_and_the_evaluation_width_need_no_problem() -> None:
     candidates = _population()
     predicted = PredictedFeedback().build(

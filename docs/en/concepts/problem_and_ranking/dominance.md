@@ -11,12 +11,13 @@ When you want to use a preference relation other than Pareto dominance, you only
 
 ## Dominator's role
 
-`Dominator` requires only one method, `dominance_matrix(f, direction=None)`, to be implemented.
-`f` is a matrix of objective values with shape `(n, n_obj)`; it returns a boolean matrix of shape `(n, n)` where `D[i, j]` indicates "does row `i` dominate row `j`."
-`f` is assumed to contain no NaN; the caller is responsible for guaranteeing this.
+`Dominator` requires two methods, `dominance_matrix(f, direction=None)` and `dominates_many(fa, f_matrix, direction=None)`, to be implemented.
+`f` is a matrix of objective values with shape `(n, n_obj)`; `dominance_matrix` returns a boolean matrix of shape `(n, n)` where `D[i, j]` indicates "does row `i` dominate row `j`."
+`dominates_many` compares one objective vector `fa` with each row of `f_matrix` and returns `(fa_dominates, dominates_fa)`, each a boolean array of shape `(n,)`.
+`f`, `fa`, and `f_matrix` are assumed to contain no NaN; the caller is responsible for guaranteeing this.
 
-There's also `dominates(fa, fb, direction=None) -> bool`, which compares just two points, but this is a default implementation derived from `dominance_matrix` — when implementing a custom `Dominator`, implementing `dominance_matrix` alone automatically guarantees consistency with `dominates`.
-Internally, it stacks `fa`/`fb` into two rows and calls `dominance_matrix`.
+There's also `dominates(fa, fb, direction=None) -> bool`, which compares just two points.
+It is a default implementation derived from `dominates_many`: it calls `dominates_many(fa, fb[None, :], direction)` and returns its first result.
 If `fa` contains NaN, it always returns `False` (does not dominate), while NaN on the `fb` side is replaced with `+inf` and treated as an individual that "is always dominated" — an asymmetric treatment.
 
 ## Built-in Dominators
@@ -42,7 +43,7 @@ For new code, use `ParetoDominator().dominates(...)`/`ParetoDominator().dominanc
 
 ## Implementing a custom Dominator
 
-If you need a custom dominance relation, subclass `Dominator` and implement only `dominance_matrix()`.
+If you need a custom dominance relation, subclass `Dominator` and implement both `dominance_matrix()` and `dominates_many()`.
 The following example applies a scaling factor to each objective before applying Pareto dominance.
 
 ```python
@@ -58,7 +59,16 @@ class WeightedDominator(Dominator):
         self._pareto = ParetoDominator()
 
     def dominance_matrix(self, f, direction=None):
-        return self._pareto.dominance_matrix(f * self.scale, direction)
+        return self._pareto.dominance_matrix(
+            np.asarray(f, dtype=float) * self.scale, direction
+        )
+
+    def dominates_many(self, fa, f_matrix, direction=None):
+        return self._pareto.dominates_many(
+            np.asarray(fa, dtype=float) * self.scale,
+            np.asarray(f_matrix, dtype=float) * self.scale,
+            direction,
+        )
 ```
 
 As with `EpsilonDominator`, delegating to the existing `ParetoDominator` on the converted values means you don't have to write the objective-value comparison logic yourself.

@@ -985,3 +985,177 @@ def test_pairwise_labels_do_not_follow_the_row_order(best_first, n_pairs) -> Non
     assert 0.3 < data.train_y.mean() < 0.7
     pairs = {tuple(sorted(row)) for row in data.train_x[:, [0, DIM]].tolist()}
     assert len(pairs) == len(data.train_y) == (n_pairs or 435)
+
+
+def _archive_with_infinite_targets(rows: list[list[float]]) -> Archive:
+    arc = Archive(_ATTRS, init_capacity=len(rows) + 2)
+    for index, target in enumerate(rows):
+        arc.add(
+            x=np.array([float(index) * 0.1, 0.0]),
+            f=np.array([target[0]], dtype=float),
+            cv=0.0,
+        )
+    return arc
+
+
+def test_knn_objective_leaves_out_infinite_targets_before_selecting_neighbours() -> (
+    None
+):
+    arc = Archive(_ATTRS, init_capacity=8)
+    for x, target in (
+        ([0.0, 0.0], 10.0),
+        ([0.05, 0.0], np.inf),
+        ([0.1, 0.0], 3.0),
+        ([5.0, 0.0], 4.0),
+    ):
+        arc.add(
+            x=np.array(x, dtype=float),
+            f=np.array([target]),
+            cv=0.0,
+        )
+    training_set = KNNObjectiveSet(2)
+    with (
+        pytest.warns(
+            RuntimeWarning, match="1 rows were left out of surrogate learning"
+        ),
+        _standalone(training_set, _make_problem(), seed=0),
+    ):
+        data = training_set.build(arc, None, candidate_x=np.array([0.0, 0.0]))
+    assert data.train_x[:, 0].tolist() == [0.0, 0.1]
+    assert data.train_y[:, 0].tolist() == [10.0, 3.0]
+
+
+def test_raw_objective_and_constraint_sets_leave_out_infinite_targets() -> None:
+    arc = _archive_with_infinite_targets([[1.0], [np.inf], [2.0], [-np.inf]])
+    objective_set = ArchiveObjectiveSet()
+    with (
+        pytest.warns(
+            RuntimeWarning, match="2 rows were left out of surrogate learning"
+        ),
+        _standalone(objective_set, _make_problem(), seed=0),
+    ):
+        objective = objective_set.build(arc, None)
+    assert objective.train_y[:, 0].tolist() == [1.0, 2.0]
+
+    constrained = Archive(_ATTRS_G, init_capacity=5)
+    for index, g in enumerate(([1.0, 0.0], [np.inf, 0.0], [0.0, -np.inf], [2.0, 3.0])):
+        constrained.add(
+            x=np.array([float(index), 0.0]),
+            f=np.array([1.0]),
+            g=np.array(g),
+            cv=0.0,
+        )
+    constraint_set = ConstraintObjectiveSet()
+    with (
+        pytest.warns(
+            RuntimeWarning, match="2 rows were left out of surrogate learning"
+        ),
+        _standalone(constraint_set, _make_problem(), seed=0),
+    ):
+        constraint = constraint_set.build(constrained, None)
+    assert constraint.train_y.tolist() == [[1.0, 0.0], [2.0, 3.0]]
+
+
+def test_knn_constraint_set_leaves_out_infinite_targets_before_selecting() -> None:
+    constrained = Archive(_ATTRS_G, init_capacity=6)
+    for index, g in enumerate(
+        ([0.0, 0.0], [0.05, 0.0], [0.1, 0.0]),
+    ):
+        constrained.add(
+            x=np.array([index * 0.1, 0.0]),
+            f=np.array([1.0]),
+            g=np.array([np.inf, 0.0]) if index == 1 else np.array(g),
+            cv=0.0,
+        )
+    training_set = KNNConstraintObjectiveSet(2)
+    with (
+        pytest.warns(
+            RuntimeWarning, match="1 rows were left out of surrogate learning"
+        ),
+        _standalone(training_set, _make_problem(), seed=0),
+    ):
+        data = training_set.build(constrained, None, candidate_x=np.array([0.0, 0.0]))
+    assert data.train_y[:, 0].tolist() == [0.0, 0.1]
+    assert data.train_x[:, 0].tolist() == [0.0, 0.2]
+
+
+def test_top_k_labels_retain_rows_with_infinite_objectives() -> None:
+    arc = Archive(_ATTRS, init_capacity=6)
+    for index, target in enumerate([np.inf, 2.0, -np.inf, 4.0]):
+        arc.add(
+            x=np.array([float(index), 0.5]),
+            f=np.array([target]),
+            cv=0.0,
+        )
+    training_set = TopKBipartitionSet(source="archive", top_ratio=0.5)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with _standalone(training_set, _make_problem(), seed=0):
+            data = training_set.build(arc, None, comparator=SingleObjectiveComparator())
+    assert data.train_x.shape[0] == 4
+    assert data.train_y.shape == (4,)
+    best_row = int(np.flatnonzero(data.train_x[:, 0] == 2.0)[0])
+    assert data.train_y[best_row] == 1.0
+
+
+def test_raw_sets_keep_nan_targets_and_exclude_only_infinite_targets() -> None:
+    arc = Archive(_ATTRS, init_capacity=6)
+    for index, target in enumerate([1.0, np.nan, np.inf, 4.0]):
+        arc.add(
+            x=np.array([float(index), 0.5]),
+            f=np.array([target]),
+            cv=0.0,
+        )
+    objective_set = ArchiveObjectiveSet()
+    with (
+        pytest.warns(
+            RuntimeWarning, match="1 rows were left out of surrogate learning"
+        ),
+        _standalone(objective_set, _make_problem(), seed=0),
+    ):
+        objective = objective_set.build(arc, None)
+    assert objective.train_x.shape[0] == 3
+    assert objective.train_y[0, 0] == 1.0
+    assert np.isnan(objective.train_y[1, 0])
+    assert objective.train_y[2, 0] == 4.0
+
+    constrained = Archive(_ATTRS_G, init_capacity=6)
+    for index, g in enumerate(([1.0, 0.0], [np.nan, 0.0], [np.inf, 0.0], [4.0, 0.0])):
+        constrained.add(
+            x=np.array([float(index), 0.5]),
+            f=np.array([1.0]),
+            g=np.array(g),
+            cv=0.0,
+        )
+    constraint_set = ConstraintObjectiveSet()
+    with (
+        pytest.warns(
+            RuntimeWarning, match="1 rows were left out of surrogate learning"
+        ),
+        _standalone(constraint_set, _make_problem(), seed=0),
+    ):
+        constraint = constraint_set.build(constrained, None)
+    assert constraint.train_x.shape[0] == 3
+    assert np.isnan(constraint.train_y[1, 0])
+    assert constraint.train_y[:, 0][[0, 2]].tolist() == [1.0, 4.0]
+
+
+def test_knn_constraint_set_keeps_nan_targets_and_excludes_only_infinite() -> None:
+    constrained = Archive(_ATTRS_G, init_capacity=6)
+    for index, g0 in enumerate([0.0, np.nan, np.inf, 0.2]):
+        constrained.add(
+            x=np.array([index * 0.1, 0.0]),
+            f=np.array([1.0]),
+            g=np.array([g0, 0.0]),
+            cv=0.0,
+        )
+    training_set = KNNConstraintObjectiveSet(3)
+    with (
+        pytest.warns(
+            RuntimeWarning, match="1 rows were left out of surrogate learning"
+        ),
+        _standalone(training_set, _make_problem(), seed=0),
+    ):
+        data = training_set.build(constrained, None, candidate_x=np.array([0.0, 0.0]))
+    np.testing.assert_allclose(data.train_x[:, 0], [0.0, 0.1, 0.3])
+    assert np.isnan(data.train_y[1, 0])

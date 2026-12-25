@@ -72,7 +72,9 @@ from saealib.surrogate.training_set import (
     TrainingData,
     TrainingSet,
     _collection_features,
+    _finite_training_data,
     _require_archive_rows,
+    _require_finite_training_rows,
     _target_kind_of,
     _uses_bundled_objective_kind,
 )
@@ -368,7 +370,15 @@ class SurrogateManager(Component):
             comparator=comparator,
             feature_encoder=feature_encoder,
         )
+        kind = _target_kind_of(self.training_set)
+        if kind in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET):
+            built = len(data.train_x)
+            data = _finite_training_data(data)
         if len(data.train_x) == 0:
+            if kind in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET):
+                _require_finite_training_rows(
+                    archive, type(self.training_set).__name__, kind, built > 0
+                )
             _require_archive_rows(archive, type(self.training_set).__name__)
         return data
 
@@ -677,7 +687,12 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
             return data.train_x, data.train_y, len(data.train_x)
         rows_x = _collection_features(archive, self.problem.space, feature_encoder)
         rows_y = archive.f if kind == _OBJECTIVE_TARGET else archive.g
-        return rows_x, rows_y, getattr(self.training_set, "n_neighbors", len(rows_x))
+        data = _finite_training_data(TrainingData(train_x=rows_x, train_y=rows_y))
+        return (
+            data.train_x,
+            data.train_y,
+            getattr(self.training_set, "n_neighbors", len(data.train_x)),
+        )
 
     def _predict(self, xs, archive, refit, population, comparator, encoder, progress):
         def build_data(x):

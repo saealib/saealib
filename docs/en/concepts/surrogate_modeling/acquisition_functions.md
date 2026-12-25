@@ -18,6 +18,7 @@ For pointwise criteria, the `PointwiseAcquisition` convenience base class splits
 
 **`compute_reference(archive, rng=None) -> Any`**: On `PointwiseAcquisition`, computes a reference value used for scoring (such as the current best value) from the archive.
 An acquisition function that doesn't use a reference value may return `None`.
+Built-in acquisitions that derive a reference from archive objectives use only rows inside the bounds with finite objective values; when no such row remains, they raise `ValidationError` saying there is no row inside the bounds with finite objective values. Infinite predictions remain unusable for objective scoring.
 
 **`score(prediction, reference, rng=None) -> np.ndarray`**: On `PointwiseAcquisition`, computes a score from `SurrogatePrediction` and the reference value.
 As with saealib's overall convention, a higher score is better.

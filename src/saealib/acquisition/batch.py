@@ -15,7 +15,7 @@ from saealib.acquisition.base import (
 )
 from saealib.component._direction import _refuse_direction
 from saealib.exceptions import ValidationError
-from saealib.population.population import _in_bounds_objectives
+from saealib.population.population import _finite_in_bounds_objectives
 from saealib.registry import register
 
 if TYPE_CHECKING:
@@ -101,7 +101,7 @@ class BatchExpectedImprovement(AcquisitionFunction):
         sign = float(
             np.asarray(direction_to_minimize_sign(self.direction)).reshape(-1)[0]
         )
-        best = float(np.min(_in_bounds_objectives(archive)[:, 0] * sign))
+        best = float(np.min(_finite_in_bounds_objectives(archive)[:, 0] * sign))
         order, marginal = _qei_order(draws * sign, best)
         scores = np.full(len(order), -np.inf, dtype=np.float64)
         scores[order] = np.arange(len(order), 0, -1, dtype=np.float64)

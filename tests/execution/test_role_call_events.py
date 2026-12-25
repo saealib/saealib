@@ -28,6 +28,7 @@ from _support.strategy_nodes import ScriptedStrategy
 from saealib import RandomInitializer, RoleCallEvent, SerialEvaluator, max_gen
 from saealib.component import Component, boundary, register_role, roles_of
 from saealib.component.position import Position
+from saealib.exceptions import ConfigurationError
 from saealib.execution._driver import _Runtime
 from saealib.execution.driving import (
     Optimizer,
@@ -218,7 +219,8 @@ def test_role_call_events_are_built_only_with_a_handler(
     monkeypatch.setattr(boundary, "RoleCallEvent", counting)
     without = _Runtime(RoleOnly(), problem, SerialEvaluator(), seed=1)
     try:
-        without.run()
+        with pytest.raises(ConfigurationError, match="RoleOnly"):
+            without.run()
     finally:
         without.close()
     assert built == []
@@ -227,7 +229,8 @@ def test_role_call_events_are_built_only_with_a_handler(
     with_handler = _Runtime(RoleOnly(), problem, SerialEvaluator(), seed=1)
     try:
         with_handler.callbacks.register(RoleCallEvent, received.append)
-        with_handler.run()
+        with pytest.raises(ConfigurationError, match="RoleOnly"):
+            with_handler.run()
     finally:
         with_handler.close()
     assert built

@@ -233,3 +233,70 @@ def test_j6_existing_builders_keep_visible_behavior():
     )
     np.testing.assert_array_equal(mixed.f, [[4.0], [6.0]])
     np.testing.assert_array_equal(mixed.source, [0, 1])
+
+
+def test_true_infinities_are_usable_but_infinite_predictions_are_not():
+    state = _state()
+    evaluation = EvaluationResult(
+        np.array([[np.inf], [-np.inf]]),
+        np.empty((2, 0)),
+        candidate_ids=np.array([10, 11]),
+    )
+    prediction = SurrogatePrediction(
+        {"objective": PredictionChannel(np.array([[7.0], [8.0]]))}
+    )
+    for builder in (TrueOnlyFeedback(), MixedFeedback()):
+        result = builder.build(
+            state.offspring,
+            prediction,
+            evaluation,
+            [],
+            **feedback_call_arguments(state),
+        )
+        np.testing.assert_array_equal(result.f[:, 0], [np.inf, -np.inf])
+        np.testing.assert_array_equal(result.evaluated_mask, [True, True])
+        np.testing.assert_array_equal(result.source, [0, 0])
+
+    batch = _batch(
+        [
+            _record(np.inf, source=TRUE, candidate=10),
+            _record(-np.inf, source=TRUE, candidate=11),
+        ]
+    )
+    observed = MixedFeedback().build(
+        state.offspring, prediction, batch, [], **feedback_call_arguments(state)
+    )
+    np.testing.assert_array_equal(observed.f[:, 0], [np.inf, -np.inf])
+    np.testing.assert_array_equal(observed.evaluated_mask, [True, True])
+
+    infinite_prediction = SurrogatePrediction(
+        {"objective": PredictionChannel(np.array([[np.inf], [6.0]]))}
+    )
+    predicted = MixedFeedback().build(
+        state.offspring,
+        infinite_prediction,
+        None,
+        [],
+        **feedback_call_arguments(state),
+    )
+    assert np.isnan(predicted.f[0, 0])
+    assert predicted.f[1, 0] == 6.0
+    np.testing.assert_array_equal(predicted.source, [2, 1])
+    np.testing.assert_array_equal(predicted.evaluated_mask, [False, False])
+
+
+def test_comparator_worst_fallback_uses_the_worst_finite_population_value() -> None:
+    state = _state()
+    state.population.update_rows(np.array([0, 1]), {"f": np.array([[1.0], [np.inf]])})
+    prediction = SurrogatePrediction(
+        {"objective": PredictionChannel(np.array([[np.nan], [np.nan]]))}
+    )
+    result = ComparatorWorstFallback().build(
+        state.offspring,
+        prediction,
+        None,
+        [],
+        **feedback_call_arguments(state),
+    )
+    np.testing.assert_array_equal(result.f[:, 0], [1.0, 1.0])
+    np.testing.assert_array_equal(result.source, [2, 2])

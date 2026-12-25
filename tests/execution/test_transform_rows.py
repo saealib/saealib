@@ -13,10 +13,23 @@ from _support.transform_probes import (
     probe_optimizer,
 )
 
-from saealib import KNNObjectiveSet
+from saealib import (
+    ExpectedImprovement,
+    IndividualBasedStrategy,
+    KNNObjectiveSet,
+    LHSInitializer,
+    MeanPrediction,
+    Optimizer,
+    ParEGOAcquisition,
+    Problem,
+    RBFSurrogate,
+    SklearnGPRSurrogate,
+    max_fe,
+)
 from saealib.acquisition import WinRateAcquisition
 from saealib.surrogate import (
     ComparisonSurrogate,
+    GaussianKernel,
     GlobalSurrogateManager,
     LocalSurrogateManager,
     PairwiseComparisonSet,
@@ -163,3 +176,175 @@ def test_nothing_measured_outlives_the_call(checked_runtime: Any) -> None:
     sizes = [len(rows) for rows in COUNTED]
     assert sizes[0] == sizes[1] == 12
     assert sizes[-1] > 12
+
+
+def _quarter_problem(
+    n_obj: int = 1, *, x_unit: float = 1.0, f_unit: float = 1.0
+) -> tuple[Problem, np.ndarray]:
+    """Return a problem whose objectives are infinite in one quarter of the box."""
+    size = np.array([1.0, x_unit])
+    units = np.array([1.0, f_unit])[-n_obj:]
+
+    def func(x: Any) -> np.ndarray:
+        u = np.asarray(x, dtype=float) / size
+        values = np.array([np.sum((u - 0.7) ** 2), np.sum((u - 0.3) ** 2)])[-n_obj:]
+        values = values * units
+        if u[0] < 0.5 and u[1] < 0.5:
+            values = values.copy()
+            values[0] = np.inf
+        return values
+
+    return (
+        Problem(
+            func=func,
+            dim=2,
+            n_obj=n_obj,
+            direction=-np.ones(n_obj),
+            lb=[0.0, 0.0],
+            ub=list(size),
+        ),
+        size,
+    )
+
+
+@pytest.mark.parametrize("encoded", [False, True], ids=["plain", "encoded"])
+def test_knn_uses_usable_rows_and_measures_the_whole_archive_scale(
+    encoded: bool, checked_runtime: Any
+) -> None:
+    problem, _ = _quarter_problem()
+    encoder = ScalingEncoder(SCALE) if encoded else None
+    optimizer = probe_optimizer(
+        manager=LocalSurrogateManager(
+            ProbeSurrogate().with_transform(x=None, f=None),
+            KNNObjectiveSet(3).with_transform(x=Counted()),
+        ),
+        problem=problem,
+        acquisition=ProbeAcquisition().with_transform(x=None, f=None),
+        feature_encoder=encoder,
+    )
+    with checked_runtime(optimizer, seed=0) as run:
+        strategy = run.optimizer.strategy
+        COUNTED.clear()
+        runtime_encoder = strategy.feature_encoder
+        if runtime_encoder is not None:
+            runtime_encoder.calls = 0
+            runtime_encoder.inputs.clear()
+        with pytest.warns(RuntimeWarning, match="left out of surrogate learning"):
+            run.run()
+        archive = run.optimizer.observation.archive
+        surrogate = strategy.surrogate_manager.surrogate
+        seen = strategy.acquisition.seen
+
+    assert len(COUNTED) == len(seen)
+    if runtime_encoder is not None:
+        assert runtime_encoder.calls == 3 * len(seen)
+    offset = 0
+    for index, called in enumerate(seen):
+        length = len(COUNTED[index])
+        raw_x = np.array(archive.x[:length])
+        raw_f = np.array(archive.f[:length, 0])
+        features = raw_x * SCALE if encoded else raw_x
+        np.testing.assert_array_equal(COUNTED[index], features)
+        assert np.isinf(raw_f).any()
+        usable = np.flatnonzero(~np.isinf(raw_f))
+        shift, width = RangeScaling().fit(features, None)
+        everywhere = (features - shift) / width
+        for candidate in called["candidates"]:
+            point = (candidate - shift) / width
+            distances = np.sum((everywhere[usable] - point) ** 2, axis=1)
+            nearest = usable[np.argsort(distances, kind="stable")[:3]]
+            train_x, train_y = surrogate.fitted[offset]
+            np.testing.assert_array_equal(train_x, features[nearest])
+            np.testing.assert_array_equal(train_y, raw_f[nearest][:, None])
+            assert np.isfinite(train_y).all()
+            offset += 1
+    assert offset == len(surrogate.fitted)
+
+
+def _gp_with_ei() -> dict[str, Any]:
+    return {
+        "strategy": IndividualBasedStrategy(
+            0.2,
+            surrogate_manager=GlobalSurrogateManager(SklearnGPRSurrogate()),
+            acquisition=ExpectedImprovement(xi=0.0),
+        )
+    }
+
+
+def _local_gp() -> dict[str, Any]:
+    return {
+        "strategy": IndividualBasedStrategy(
+            0.2,
+            surrogate_manager=LocalSurrogateManager(
+                SklearnGPRSurrogate(), KNNObjectiveSet(6)
+            ),
+            acquisition=ExpectedImprovement(xi=0.0),
+        )
+    }
+
+
+def _rbf() -> dict[str, Any]:
+    return {
+        "strategy": IndividualBasedStrategy(
+            0.2,
+            surrogate_manager=GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            acquisition=MeanPrediction(),
+        )
+    }
+
+
+def _parego() -> dict[str, Any]:
+    return {
+        "strategy": IndividualBasedStrategy(
+            0.2,
+            surrogate_manager=GlobalSurrogateManager(SklearnGPRSurrogate()),
+            acquisition=ParEGOAcquisition(),
+        )
+    }
+
+
+def _quarter_points(
+    checked_runtime: Any,
+    make: Any,
+    n_obj: int,
+    *,
+    x_unit: float = 1.0,
+    f_unit: float = 1.0,
+) -> np.ndarray:
+    problem, size = _quarter_problem(n_obj, x_unit=x_unit, f_unit=f_unit)
+    optimizer = Optimizer(
+        problem,
+        initializer=LHSInitializer(10, 10, 0),
+        termination=max_fe(24),
+        **make(),
+    )
+    with checked_runtime(optimizer, seed=0) as run:
+        with pytest.warns(RuntimeWarning, match="left out of surrogate learning"):
+            run.run()
+        return np.array(run.optimizer.observation.archive.x) / size
+
+
+STRATEGIES = [
+    (_gp_with_ei, 1),
+    (_local_gp, 1),
+    (_rbf, 1),
+    (_parego, 2),
+]
+
+
+@pytest.mark.parametrize("make, n_obj", STRATEGIES)
+def test_the_unit_of_a_variable_does_not_matter_with_infinite_objectives(
+    make: Any, n_obj: int, checked_runtime: Any
+) -> None:
+    base = _quarter_points(checked_runtime, make, n_obj)
+    other = _quarter_points(checked_runtime, make, n_obj, x_unit=1024.0)
+    np.testing.assert_array_equal(base, other)
+
+
+@pytest.mark.parametrize("make, n_obj", STRATEGIES)
+def test_the_unit_of_an_objective_does_not_matter_with_infinite_objectives(
+    make: Any, n_obj: int, checked_runtime: Any
+) -> None:
+    base = _quarter_points(checked_runtime, make, n_obj)
+    other = _quarter_points(checked_runtime, make, n_obj, f_unit=1024.0)
+    np.testing.assert_allclose(base, other, rtol=1e-6, atol=1e-6)

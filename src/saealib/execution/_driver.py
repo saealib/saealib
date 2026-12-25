@@ -555,7 +555,14 @@ def _take_from_component(component: Any, result: Any) -> None:
 
             x = collection_x(rows)
             rows.update_array("cv", owner.aggregate_cv(rows.get_array("g"), x))
-        _intake(rows, range(len(rows)), trial.archive, trial.pareto_archive)
+        _intake(
+            rows,
+            range(len(rows)),
+            trial.archive,
+            trial.pareto_archive,
+            run=run,
+            problem=owner.problem,
+        )
         owner._note_work()
 
 
@@ -1092,6 +1099,9 @@ class _Runtime:
         self.evaluator = evaluator
         self._skipped_failure_warned = False
         self._dropped_generation_warned = False
+        self._reevaluated_point_warned = False
+        self._infinite_training_rows_warned = False
+        self._infinite_best_side_warned = False
         self._outside_rows = {"initial": 0, "late": 0}
         self._outside_warned: set[str] = set()
         self.callbacks = CallbackManager() if callbacks is None else callbacks
@@ -2428,6 +2438,29 @@ class _Optimization:
         self._run._dispatch(GenerationStartEvent(ctx=self._observation))
         self._generation_started.add(step)
 
+    def _refuse_unstarted_empty_proposal(self, trial: _Trial) -> None:
+        """Refuse an empty proposal before any evaluation with an empty archive."""
+        if not self._owns_run:
+            return
+        if any(
+            record.charged > 0
+            for record in self.tables.ledger._problem_records.values()
+        ):
+            return
+        if len(trial.archive) != 0:
+            return
+        strategy = getattr(self.root, "strategy", None)
+        name = (
+            type(strategy).__name__
+            if strategy is not None
+            else type(self.root).__name__
+        )
+        raise ConfigurationError(
+            f"{name}: the population is empty and no candidates were proposed, "
+            "and nothing has been evaluated; use an initializer, or a strategy "
+            "that proposes candidates from an empty population"
+        )
+
     def _open_trial(self) -> StepStatus | None:
         """Run the commit point and begin, propose, and issue one trial."""
         step = self.step_index
@@ -2469,6 +2502,7 @@ class _Optimization:
             if trial.step == 0 or self._attempt_worked(trial):
                 self._publish(trial)
                 return StepStatus.ADVANCED
+            self._refuse_unstarted_empty_proposal(trial)
             self._stop_cause = "empty_proposal"
             self._publish(trial, finish_reason="empty_proposal")
             return self._finish("empty_proposal")
@@ -3388,6 +3422,7 @@ class _Optimization:
             if self._attempt_worked(trial):
                 self._publish_refill(trial, advance=True)
                 return StepStatus.ADVANCED
+            self._refuse_unstarted_empty_proposal(trial)
             self._stop_cause = "empty_proposal"
             return self._close_or_wait(trial)
         if not entry.plan.requests:
@@ -3693,6 +3728,8 @@ class _Optimization:
             rows_for(working, ids),
             trial.archive,
             trial.pareto_archive,
+            run=self._run,
+            problem=self.problem,
         )
         return {int(value) for value in ids}
 
@@ -3957,6 +3994,8 @@ class _Optimization:
             trial.archive,
             trial.pareto_archive,
             columns=None,
+            run=self._run,
+            problem=self.problem,
         )
         for candidate_id, archived_id in zip(ledger_ids, archived, strict=True):
             trial.orphan_mapping[(request_id, int(candidate_id))] = int(archived_id)
@@ -5569,6 +5608,8 @@ def _append_evaluated_rows(optimization: Any, trial: Any, requests: list[Any]) -
             population=(
                 trial.population if request.target == _POPULATION_TARGET else None
             ),
+            run=optimization._run,
+            problem=optimization.problem,
         )
         optimization._run._check_close()
         optimization._run._check_fatal()

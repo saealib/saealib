@@ -11,16 +11,21 @@ import saealib.initializers.initializer as initializer_module
 from saealib import (
     GA,
     CrossoverBLXAlpha,
+    DirectStrategy,
     LHSInitializer,
     MutationUniform,
+    Optimizer,
     SequentialSelection,
     TruncationSelection,
+    max_fe,
     max_gen,
     registry,
 )
 from saealib.exceptions import ValidationError
+from saealib.execution.driving import Proposal
 from saealib.initializers import (
     GenomeInitializer,
+    Initializer,
     RandomInitializer,
     SobolInitializer,
 )
@@ -243,3 +248,337 @@ def test_sobol_samples_are_scrambled_by_their_seed() -> None:
     other_seed = initializer_module._sobol_samples(problem, 1, count)
     assert not np.allclose(scrambled, raw)
     assert not np.array_equal(scrambled, other_seed)
+
+
+def _unbounded_problem() -> Problem:
+    return Problem(
+        func=lambda x: np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-np.inf, -np.inf],
+        ub=[np.inf, np.inf],
+    )
+
+
+def _ga() -> GA:
+    return GA(
+        CrossoverBLXAlpha(prob=0.9, alpha=0.4),
+        MutationUniform(prob_var=0.1),
+        SequentialSelection(),
+        TruncationSelection(),
+    )
+
+
+@pytest.mark.parametrize(
+    "initializer",
+    [
+        RandomInitializer(2, 2, seed=0),
+        LHSInitializer(2, 2, seed=0),
+        SobolInitializer(2, 2, seed=0),
+        GenomeInitializer(2, 2, seed=0),
+    ],
+    ids=["random", "lhs", "sobol", "genome"],
+)
+def test_bundled_initializers_refuse_infinite_bounds_before_evaluation(
+    checked_runtime, initializer
+) -> None:
+    calls = [0]
+
+    def objective(x):
+        calls[0] += 1
+        return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+    problem = Problem(
+        func=objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-np.inf, -np.inf],
+        ub=[np.inf, np.inf],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(2, algorithm=_ga()),
+        initializer=initializer,
+        termination=max_fe(4),
+    )
+    with (
+        pytest.raises(
+            ValidationError,
+            match=r"variables 0, 1 have no finite bounds.*finite bounds.*initializer",
+        ),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+    assert calls == [0]
+
+
+@pytest.mark.parametrize(
+    "initializer",
+    [
+        RandomInitializer(2, 2, seed=0),
+        LHSInitializer(2, 2, seed=0),
+        SobolInitializer(2, 2, seed=0),
+        GenomeInitializer(2, 2, seed=0),
+    ],
+    ids=["random", "lhs", "sobol", "genome"],
+)
+def test_bundled_initializers_name_the_one_sided_infinite_variable(
+    checked_runtime, initializer
+) -> None:
+    calls = [0]
+
+    def objective(x):
+        calls[0] += 1
+        return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+    problem = Problem(
+        func=objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0, 0.0],
+        ub=[1.0, np.inf],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(2, algorithm=_ga()),
+        initializer=initializer,
+        termination=max_fe(4),
+    )
+    with (
+        pytest.raises(ValidationError, match=r"variables 1 have no finite bounds"),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+    assert calls == [0]
+
+
+def test_genome_initializer_accepts_a_space_with_its_own_sampling(checked_runtime):
+    from saealib.population.genome import DenseVectorBatch
+    from saealib.space.vector import VectorSpace
+
+    class NormalSpace(VectorSpace):
+        def sample(self, n, rng=None):
+            generator = (
+                rng
+                if isinstance(rng, np.random.Generator)
+                else np.random.default_rng(rng)
+            )
+            return DenseVectorBatch(generator.normal(size=(n, self.dim)))
+
+    problem = Problem(
+        lambda x: np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=NormalSpace(2, [-np.inf, -np.inf], [np.inf, np.inf]),
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(2, algorithm=_ga()),
+        initializer=GenomeInitializer(4, 4, seed=0),
+        termination=max_fe(6),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        state = runtime.run()
+    assert state.fe == 6
+    assert state.finish_reason == "termination"
+    assert len(state.archive) == 6
+
+
+def test_an_unused_unbounded_template_in_the_tree_keeps_working(checked_runtime):
+    def objective(x):
+        return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+    def other(x):
+        return np.array([float(np.sum(np.abs(np.asarray(x, dtype=float))))])
+
+    direction = np.array([-1.0])
+    bounded = Problem(objective, 2, 1, direction, lb=[0.0, 0.0], ub=[1.0, 1.0])
+    unbounded = Problem(
+        other, 2, 1, direction, lb=[-np.inf, -np.inf], ub=[np.inf, np.inf]
+    )
+    template = Optimizer(
+        unbounded,
+        strategy=DirectStrategy(2, algorithm=_ga()),
+        initializer=RandomInitializer(4, 4, seed=0),
+        termination=max_gen(2),
+    )
+
+    class Holder(DirectStrategy):
+        def __init__(self, algorithm, held):
+            super().__init__(2, algorithm=algorithm)
+            self.template = held
+
+    optimizer = Optimizer(
+        bounded,
+        strategy=Holder(_ga(), template),
+        initializer=RandomInitializer(4, 4, seed=0),
+        termination=max_fe(6),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        state = runtime.run()
+    assert state.fe == 6
+    assert state.finish_reason == "termination"
+    assert len(state.archive) == 6
+
+
+def test_solving_an_unbounded_template_with_a_finite_problem_keeps_working(
+    checked_runtime,
+):
+    def objective(x):
+        return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+    def other(x):
+        return np.array([float(np.sum(np.abs(np.asarray(x, dtype=float))))])
+
+    direction = np.array([-1.0])
+    bounded = Problem(objective, 2, 1, direction, lb=[0.0, 0.0], ub=[1.0, 1.0])
+    inner_problem = Problem(other, 2, 1, direction, lb=[0.0, 0.0], ub=[1.0, 1.0])
+    template = Optimizer(
+        Problem(other, 2, 1, direction, lb=[-np.inf, -np.inf], ub=[np.inf, np.inf]),
+        strategy=DirectStrategy(2, algorithm=_ga()),
+        initializer=RandomInitializer(4, 4, seed=0),
+        termination=max_gen(2),
+    )
+
+    class Solver(DirectStrategy):
+        def __init__(self, algorithm, held, inner):
+            super().__init__(2, algorithm=algorithm)
+            self.template = held
+            self.inner_problem = inner
+            self.inner_results: list[tuple[int, str | None]] = []
+
+        def propose(self, population, archive, *, progress, limit, comparator=None):
+            result = self.solve(self.template, key=0, problem=self.inner_problem)
+            self.inner_results.append((result.fe, result.finish_reason))
+            return super().propose(
+                population,
+                archive,
+                progress=progress,
+                limit=limit,
+                comparator=comparator,
+            )
+
+    optimizer = Optimizer(
+        bounded,
+        strategy=Solver(_ga(), template, inner_problem),
+        initializer=RandomInitializer(4, 4, seed=0),
+        termination=max_fe(6),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        state = runtime.run()
+        inner_results = list(runtime.optimizer.strategy.inner_results)
+    assert state.fe == 6
+    assert state.finish_reason == "termination"
+    assert inner_results
+    assert inner_results[0][0] > 0
+    assert inner_results[0][1] is not None
+
+
+def test_solving_an_unbounded_template_from_a_population_keeps_working(
+    checked_runtime,
+):
+    class Fixed(Initializer):
+        def initial_candidates(self, population, archive, *, progress, limit):
+            del archive, progress, limit
+            candidates = population.empty_like(capacity=4)
+            candidates.extend(
+                {
+                    "x": self.rng.normal(size=(4, 2)),
+                }
+            )
+            return candidates
+
+    def objective(x):
+        return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+    direction = np.array([-1.0])
+    problem = Problem(
+        objective, 2, 1, direction, lb=[-np.inf, -np.inf], ub=[np.inf, np.inf]
+    )
+    template = Optimizer(
+        strategy=DirectStrategy(2, algorithm=_ga()),
+        initializer=RandomInitializer(4, 4, seed=0),
+        termination=max_gen(2),
+    )
+
+    class Solver(DirectStrategy):
+        def __init__(self, algorithm, held):
+            super().__init__(2, algorithm=algorithm)
+            self.template = held
+            self.inner_results: list[tuple[int, str | None]] = []
+
+        def propose(self, population, archive, *, progress, limit, comparator=None):
+            result = self.solve(self.template, key=0, population=population)
+            self.inner_results.append((result.fe, result.finish_reason))
+            return Proposal(
+                candidates=population.empty_like(capacity=0),
+                generations=1,
+            )
+
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ) -> None:
+            pass
+
+    optimizer = Optimizer(
+        problem,
+        strategy=Solver(_ga(), template),
+        initializer=Fixed(),
+        termination=max_gen(1),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        state = runtime.run()
+        inner_results = list(runtime.optimizer.strategy.inner_results)
+    assert state.finish_reason == "termination"
+    assert inner_results
+    assert inner_results[0][1] is not None
+
+
+def test_a_custom_initializer_that_does_not_sample_bounds_keeps_working(
+    checked_runtime,
+) -> None:
+    class FixedRows(Initializer):
+        def initial_candidates(self, population, archive, *, progress, limit):
+            del archive, progress, limit
+            candidates = population.empty_like(capacity=2)
+            candidates.extend({"x": np.array([[0.5, -0.5], [0.25, 0.75]])})
+            return candidates
+
+    optimizer = Optimizer(
+        _unbounded_problem(),
+        strategy=DirectStrategy(2, algorithm=_ga()),
+        initializer=FixedRows(),
+        termination=max_fe(2),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        state = runtime.run()
+    assert state.fe == 2
+    assert len(state.archive) == 2
+
+
+def test_a_space_sampling_initializer_refuses_infinite_bounds_before_evaluation(
+    checked_runtime,
+) -> None:
+    class SpaceSampling(Initializer):
+        def initial_candidates(self, population, archive, *, progress, limit):
+            del archive, progress, limit
+            batch = self.problem.space.sample(2, self.rng)
+            candidates = population.empty_like(capacity=2)
+            candidates.extend({"x": batch.array})
+            return candidates
+
+    optimizer = Optimizer(
+        _unbounded_problem(),
+        strategy=DirectStrategy(2, algorithm=_ga()),
+        initializer=SpaceSampling(),
+        termination=max_fe(2),
+    )
+    with (
+        pytest.raises(ValidationError, match=r"variables 0, 1 have no finite bounds"),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()

@@ -15,6 +15,7 @@ Tests cover:
   archive-based acquisitions
 """
 
+import warnings
 from typing import ClassVar
 
 import numpy as np
@@ -65,6 +66,7 @@ from saealib.surrogate.training_set import (
     KNNObjectiveSet,
     PairwiseComparisonSet,
     TrainingData,
+    TrainingSet,
 )
 
 # ---------------------------------------------------------------------------
@@ -1579,3 +1581,183 @@ def test_local_accuracy_during_predict_holds_out_a_training_row(training_set, ro
     with _standalone(manager, _manager_problem(), seed=0):
         manager.predict(np.array([[2.1, 0.0]]), archive, refit=True)
     np.testing.assert_array_equal(held[1], [[row, 0.0]])
+
+
+class _CaptureTargets(Surrogate):
+    def fit(self, train_x, train_y):
+        self.captured_x = np.array(train_x, copy=True)
+        self.captured_y = np.array(train_y, copy=True)
+
+    def predict(self, test_x):
+        return SurrogatePrediction.objective(value=np.zeros((len(test_x), 1)))
+
+
+class _UserRowsSet(TrainingSet):
+    target_kind = "objective"
+
+    def _build(self, archive, population, candidate_x, comparator, feature_encoder):
+        del population, candidate_x, comparator, feature_encoder
+        return TrainingData(archive.x.copy(), archive.f.copy())
+
+
+class _UserLabelSet(_UserRowsSet):
+    target_kind = "score"
+
+
+def test_manager_filters_infinite_targets_from_user_sets_by_declared_kind() -> None:
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]])
+    archive = archive_from_rows(x, f=np.array([[1.0], [np.inf], [3.0]]))
+    objective_manager = GlobalSurrogateManager(_CaptureTargets(), _UserRowsSet())
+    with (
+        pytest.warns(
+            RuntimeWarning, match="1 rows were left out of surrogate learning"
+        ),
+        _standalone(objective_manager, _manager_problem(), seed=0),
+    ):
+        objective_manager.fit(archive)
+    assert objective_manager.surrogate.captured_x[:, 0].tolist() == [0.0, 2.0]
+    assert objective_manager.surrogate.captured_y[:, 0].tolist() == [1.0, 3.0]
+
+    label_manager = GlobalSurrogateManager(_CaptureTargets(), _UserLabelSet())
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with _standalone(label_manager, _manager_problem(), seed=0):
+            label_manager.fit(archive)
+    assert label_manager.surrogate.captured_y[:, 0].tolist() == [1.0, np.inf, 3.0]
+
+
+def test_manager_with_only_infinite_objectives_refuses_all_infinite_message() -> None:
+    archive = archive_from_rows(
+        np.array([[0.0, 0.0], [1.0, 0.0]]),
+        f=np.array([[np.inf], [-np.inf]]),
+    )
+    manager = GlobalSurrogateManager(_CaptureTargets(), ArchiveObjectiveSet())
+    with (
+        _standalone(manager, _manager_problem(), seed=0),
+        pytest.raises(ValidationError, match="all objective values are infinite"),
+    ):
+        manager.fit(archive)
+
+
+class _NanObjectiveRows(TrainingSet):
+    target_kind = "objective"
+
+    def _build(self, archive, population, candidate_x, comparator, feature_encoder):
+        del population, candidate_x, comparator, feature_encoder
+        y = np.array(
+            [[1.0, np.nan], [np.nan, 2.0], [3.0, 3.0], [4.0, 4.0]], dtype=float
+        )
+        return TrainingData(archive.x.copy(), y)
+
+
+class _EmptyObjectiveRows(TrainingSet):
+    target_kind = "objective"
+
+    def _build(self, archive, population, candidate_x, comparator, feature_encoder):
+        del population, candidate_x, comparator, feature_encoder
+        return TrainingData(archive.x[:0].copy(), archive.f[:0].copy())
+
+
+class _EmptyConstraintRows(TrainingSet):
+    target_kind = "constraint"
+
+    def _build(self, archive, population, candidate_x, comparator, feature_encoder):
+        del population, candidate_x, comparator, feature_encoder
+        return TrainingData(archive.x[:0].copy(), archive.f[:0].copy())
+
+
+class _PartialInfiniteObjectiveRows(TrainingSet):
+    target_kind = "objective"
+
+    def _build(self, archive, population, candidate_x, comparator, feature_encoder):
+        del population, candidate_x, comparator, feature_encoder
+        y = np.array([[np.inf, 1.0], [2.0, np.inf]], dtype=float)
+        return TrainingData(archive.x[:2].copy(), y)
+
+
+def test_manager_keeps_nan_targets_in_custom_objective_data() -> None:
+    archive = archive_from_rows(
+        np.array([[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0]]),
+        f=np.array([[1.0], [2.0], [3.0], [4.0]]),
+    )
+    problem = Problem(
+        lambda x: np.zeros(2, dtype=float),
+        dim=2,
+        n_obj=2,
+        direction=np.array([-1.0, -1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+    )
+    manager = GlobalSurrogateManager(_CaptureTargets(), _NanObjectiveRows())
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with _standalone(manager, problem, seed=0):
+            manager.fit(archive)
+    assert manager.surrogate.captured_y.shape == (4, 2)
+    assert np.isnan(manager.surrogate.captured_y[:, 0][1])
+    assert manager.surrogate.captured_y[0, 0] == 1.0
+
+
+@pytest.mark.parametrize(
+    "training_set", (_EmptyObjectiveRows(), _EmptyConstraintRows())
+)
+def test_manager_allows_a_custom_training_set_that_returns_no_rows(
+    training_set: TrainingSet,
+) -> None:
+    archive = archive_from_rows(
+        np.array([[0.0, 0.0], [1.0, 0.0]]),
+        f=np.array([[1.0], [2.0]]),
+    )
+    manager = GlobalSurrogateManager(_CaptureTargets(), training_set)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.fit(archive)
+    assert manager.surrogate.captured_x.shape[0] == 0
+    assert manager.surrogate.captured_y.shape[0] == 0
+
+
+def test_manager_reports_all_objective_values_infinite_for_partial_infinite_rows() -> (
+    None
+):
+    archive = archive_from_rows(
+        np.array([[0.0, 0.0], [1.0, 0.0]]),
+        f=np.array([[1.0], [2.0]]),
+    )
+    manager = GlobalSurrogateManager(_CaptureTargets(), _PartialInfiniteObjectiveRows())
+    with (
+        _standalone(manager, _manager_problem(), seed=0),
+        pytest.raises(ValidationError, match="all objective values are infinite"),
+    ):
+        manager.fit(archive)
+
+
+class _DoubleFirstFeature(Surrogate):
+    def fit(self, train_x, train_y):
+        del train_x, train_y
+
+    def predict(self, test_x):
+        values = np.asarray(test_x, dtype=float)[:, :1] * 2.0
+        return SurrogatePrediction.objective(value=values)
+
+
+def test_local_accuracy_leaves_out_rows_with_infinite_targets() -> None:
+    x = np.column_stack([np.arange(8.0), np.zeros(8)])
+    y = np.array([[1.0], [np.inf], [3.0], [4.0], [5.0], [-np.inf], [7.0], [8.0]])
+    archive = archive_from_rows(x, f=y)
+    manager = LocalSurrogateManager(
+        _DoubleFirstFeature(),
+        KNNObjectiveSet(3),
+        LOOAccuracyEvaluator(metrics=[RMSE()]),
+    )
+    with (
+        pytest.warns(
+            RuntimeWarning, match="2 rows were left out of surrogate learning"
+        ),
+        _standalone(manager, _manager_problem(), seed=0),
+    ):
+        manager.fit(archive)
+    accuracy = manager.last_accuracy
+    assert accuracy is not None
+    assert accuracy.n_samples == 6
+    assert accuracy.metrics["rmse"] == pytest.approx(np.sqrt(76.0 / 6.0))

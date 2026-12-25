@@ -26,7 +26,7 @@ Problem(
 
 **`direction`**：目的ごとの最適化方向を示す`(n_obj,)`形状の配列です。各要素は`+1`（最大化）または`-1`（最小化）でなければなりません。それ以外の値を渡すと構築時に例外が発生します。
 
-**`lb`**/**`ub`**：ベクトル設計空間の下限と上限です。`variables`も`space`も表現を提供しない場合に必要です。`variables`が指定されると、境界は各変数の範囲から導出されます。
+**`lb`**/**`ub`**：ベクトル設計空間の下限と上限です。`variables`も`space`も表現を提供しない場合に必要です。`variables`が指定されると、境界は各変数の範囲から導出されます。組み込みのベクトル用Initializer（`LHSInitializer`、`RandomInitializer`、`SobolInitializer`）は境界の間をサンプリングするため、有限の境界が必要です。有限でない下限または上限を持つ変数があると最初の評価前に`ValidationError`を送出します。`GenomeInitializer`が有限の境界を必要とするのは、空間の`sample()`が境界の間を引く場合だけです。有限の境界を与えるか、境界の間をサンプリングしない独自のInitializerを使ってください。
 
 **`constraints`**：制約（`InequalityConstraint`と`EqualityConstraint`）のリストです。定義方法は[制約付き最適化](../../tutorials/constraints.md)で説明します。`Problem`は制約を評価し、制約定義から実行可能性を決めます。違反の集約や順位付けは行いません。
 

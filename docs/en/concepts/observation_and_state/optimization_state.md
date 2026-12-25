@@ -55,6 +55,8 @@ The runtime creates a new observation at each publication boundary. Use `runtime
 | `"children_finished"` | An optimization without a strategy of its own has no unfinished inner optimization left |
 | `"enclosing_finished"` | The optimization around this one finished first |
 
+A run that would finish with `"empty_proposal"` before any evaluation and with an empty archive raises `ConfigurationError` instead; use an initializer, or a strategy that proposes candidates from an empty population.
+
 By default each component position derives its stream from the run entropy, position, replacement number, and branch key. A component's explicit `seed` replaces that derived stream, so the component draws the same values under every run seed and branch key. Branches that one optimization makes in one step with the same `common` value draw the same random numbers even when their keys differ. For independent streams in each branch, leave out both `seed` and `common`, and use different keys.
 
 `runtime.histories` exposes the recorded `History` of the run separately from an observation.

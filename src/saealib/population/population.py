@@ -62,6 +62,36 @@ def _rows_with_value(collection: Any) -> np.ndarray:
     return np.asarray(~np.isnan(f).any(axis=tuple(range(1, f.ndim))))
 
 
+def _mapping_row_count(
+    other: Mapping[str, Any], schema: Mapping[str, PopulationAttribute]
+) -> int:
+    """Return the row count of a column mapping and check stored column lengths."""
+    genomes = other.get("genomes", other.get("genome"))
+    if genomes is not None:
+        size = len(genomes)
+    elif not other:
+        return 0
+    else:
+        size = np.asarray(next(iter(other.values()))).shape[0]
+    for key, value in other.items():
+        if key in ("genome", "genomes") or value is None or key not in schema:
+            continue
+        attr = schema[key]
+        array = np.asarray(value)
+        if array.ndim == 0 or array.shape == tuple(attr.shape):
+            continue
+        if array.shape[0] != size:
+            suffix = (
+                f"the genomes have {size}"
+                if genomes is not None
+                else f"the row count is {size}"
+            )
+            raise ValidationError(
+                f"extend() column {key!r} has {array.shape[0]} rows but {suffix}"
+            )
+    return size
+
+
 def _in_bounds_objectives(archive: Any) -> Any:
     """Return the objective rows an incumbent may be taken from."""
     if IN_BOUNDS_COLUMN not in getattr(archive, "schema", {}):
@@ -74,6 +104,23 @@ def _in_bounds_objectives(archive: Any) -> Any:
             "the archive holds no row inside the bounds, so it has no best value"
         )
     return archive.f[inside]
+
+
+def _finite_in_bounds_objectives(archive: Any) -> Any:
+    """Return the in-bounds objective rows whose every value is finite."""
+    rows = _in_bounds_objectives(archive)
+    if len(rows) == 0:
+        return rows
+    finite = np.isfinite(rows).all(axis=1)
+    if finite.all():
+        return rows
+    if not finite.any():
+        raise ValidationError(
+            "the archive holds no row inside the bounds with finite objective "
+            "values, so it has no best value; all objective values are infinite "
+            "or NaN"
+        )
+    return rows[finite]
 
 
 def _same_column_spec(left: PopulationAttribute, right: PopulationAttribute) -> bool:
@@ -487,7 +534,9 @@ class Population(Generic[T_Individual]):
         ----------
         other : Population or dict
             Source population or column-data mapping. A mapping may provide
-            ``genome`` or ``genomes`` for an opaque genome representation.
+            ``genome`` or ``genomes`` for an opaque genome representation;
+            the row count then comes from the genomes, and columns of another
+            length raise ``ValidationError``.
 
         Raises
         ------
@@ -601,7 +650,7 @@ class Population(Generic[T_Individual]):
                 other_genomes = other.genomes
                 other_data = {k: other.get_array(k) for k in other.schema}
         elif isinstance(other, dict):
-            other_size = np.asarray(next(iter(other.values()))).shape[0]
+            other_size = _mapping_row_count(other, self._schema)
             other_data = other
             other_genomes = other.get("genomes", other.get("genome"))
 
@@ -751,9 +800,11 @@ class Population(Generic[T_Individual]):
 
         Parameters
         ----------
-        indices : ndarray, list of int, or slice
+        indices : ndarray, list of int, boolean mask, or slice
             Indices into the active rows. Rows appear in the requested order;
-            a slice follows normal Python slicing semantics.
+            a slice follows normal Python slicing semantics. A boolean array
+            or list selects its True rows and must have one entry per active
+            row.
 
         Returns
         -------
@@ -765,10 +816,27 @@ class Population(Generic[T_Individual]):
         if isinstance(indices, slice):
             start, stop, step = indices.indices(self._size)
             n_extract = len(range(start, stop, step))
-            indices_arr = slice(start, stop, step)
+            indices_arr: Any = slice(start, stop, step)
         else:
-            indices_arr = np.array(indices)
-            n_extract = len(indices_arr)
+            raw = np.asarray(indices)
+            if raw.dtype == np.bool_:
+                if raw.ndim != 1:
+                    raise ValidationError(
+                        "extract() boolean mask must be one-dimensional"
+                    )
+                if len(raw) != self._size:
+                    raise ValidationError(
+                        "extract() boolean mask length must match the active "
+                        f"population size {self._size}, got {len(raw)}"
+                    )
+                indices_arr = np.flatnonzero(raw)
+                n_extract = len(indices_arr)
+            elif raw.size == 0:
+                indices_arr = np.empty(0, dtype=np.intp)
+                n_extract = 0
+            else:
+                indices_arr = raw
+                n_extract = len(indices_arr)
 
         new_pop = self.empty_like(capacity=n_extract)
 

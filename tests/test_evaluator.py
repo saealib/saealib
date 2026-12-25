@@ -12,6 +12,8 @@ Tests cover:
   empty-batch edge case
 """
 
+import os
+import threading
 from typing import Any, cast
 
 import numpy as np
@@ -330,6 +332,218 @@ class TestJoblibEvaluator:
         import saealib
 
         assert saealib.JoblibEvaluator is JoblibEvaluator
+
+
+class _AddingColumnAdapter:
+    """Append a marker column and record each transform query."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict[str, Any]] = []
+        self.pids: list[int] = []
+
+    def transform(self, genomes, request):
+        self.pids.append(os.getpid())
+        self.calls.append(
+            {
+                "x": np.array(genomes.array, copy=True),
+                "candidate_ids": np.array(request.candidate_ids, copy=True),
+                "metadata": dict(request.metadata),
+                "request_id": int(request.request_id),
+            }
+        )
+        return np.column_stack(
+            [genomes.array, np.full(len(genomes), 7.0, dtype=np.float64)]
+        )
+
+
+def _adapter_problem(adapter):
+    return Problem(
+        func=lambda x: np.array([float(len(x))]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-1.0, -1.0],
+        ub=[1.0, 1.0],
+        evaluation_adapter=adapter,
+    )
+
+
+def test_joblib_adapter_matches_serial_for_batch_and_request() -> None:
+    x = np.array([[1.0, 2.0], [3.0, 4.0]])
+    serial_adapter = _AddingColumnAdapter()
+    serial_problem = _adapter_problem(serial_adapter)
+    joblib_adapter = _AddingColumnAdapter()
+    joblib_problem = _adapter_problem(joblib_adapter)
+    serial_batch = SerialEvaluator().evaluate_batch(x, serial_problem)
+    parallel_batch = JoblibEvaluator(n_jobs=2, backend="loky").evaluate_batch(
+        x, joblib_problem
+    )
+    np.testing.assert_array_equal(parallel_batch.f, serial_batch.f)
+    assert len(serial_adapter.calls) == 1
+    assert len(joblib_adapter.calls) == 1
+    assert joblib_adapter.pids == [os.getpid()]
+    assert joblib_adapter.calls[0]["request_id"] == 0
+    np.testing.assert_array_equal(joblib_adapter.calls[0]["candidate_ids"], [0, 1])
+    assert joblib_adapter.calls[0]["metadata"] == {}
+    np.testing.assert_array_equal(joblib_adapter.calls[0]["x"], x)
+
+    request = EvaluationRequest(
+        np.int64(9),
+        np.array([21, 22], dtype=np.int64),
+        x.copy(),
+        metadata={"fidelity": 2},
+    )
+    serial_request_adapter = _AddingColumnAdapter()
+    serial_request_problem = _adapter_problem(serial_request_adapter)
+    joblib_request_adapter = _AddingColumnAdapter()
+    joblib_request_problem = _adapter_problem(joblib_request_adapter)
+    serial_request = SerialEvaluator().evaluate_request(request, serial_request_problem)
+    parallel_request = JoblibEvaluator(n_jobs=2, backend="threading").evaluate_request(
+        request, joblib_request_problem
+    )
+    np.testing.assert_array_equal(parallel_request.f, serial_request.f)
+    assert len(serial_request_adapter.calls) == 1
+    assert len(joblib_request_adapter.calls) == 1
+    assert joblib_request_adapter.pids == [os.getpid()]
+    assert joblib_request_adapter.calls[0]["request_id"] == 9
+    np.testing.assert_array_equal(
+        joblib_request_adapter.calls[0]["candidate_ids"], [21, 22]
+    )
+    assert joblib_request_adapter.calls[0]["metadata"] == {"fidelity": 2}
+
+
+def test_joblib_adapter_evaluates_object_batch_rows() -> None:
+    from saealib.population.genome import ObjectBatch
+
+    class PairAdapter:
+        def transform(self, genomes, request):
+            del request
+            return ObjectBatch(
+                [(float(row[0]), float(row[1])) for row in genomes.array]
+            )
+
+    x = np.array([[1.0, 2.0], [3.0, 4.0]])
+
+    def f(row):
+        return np.array([row[0] + row[1]])
+
+    serial_problem = Problem(
+        func=f,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-1.0, -1.0],
+        ub=[5.0, 5.0],
+        evaluation_adapter=PairAdapter(),
+    )
+    joblib_problem = Problem(
+        func=f,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-1.0, -1.0],
+        ub=[5.0, 5.0],
+        evaluation_adapter=PairAdapter(),
+    )
+    serial = SerialEvaluator().evaluate_batch(x, serial_problem)
+    parallel = JoblibEvaluator(n_jobs=2, backend="threading").evaluate_batch(
+        x, joblib_problem
+    )
+    np.testing.assert_array_equal(parallel.f, serial.f)
+
+
+def test_joblib_adapter_retries_and_async_match_serial(checked_runtime) -> None:
+    from saealib import (
+        GA,
+        AsyncEvaluator,
+        CrossoverBLXAlpha,
+        MutationUniform,
+        Optimizer,
+        RandomInitializer,
+        SequentialSelection,
+        TruncationSelection,
+        max_gen,
+    )
+    from saealib.strategies import DirectStrategy
+
+    results = []
+    for kind in ("serial", "joblib", "async"):
+        calls = [0]
+        lock = threading.Lock()
+
+        def f(x):
+            with lock:
+                calls[0] += 1
+                first = calls[0] == 1
+            if first:
+                raise RuntimeError("the first route call fails")
+            return np.array([float(len(x))])
+
+        adapter = _AddingColumnAdapter()
+        problem = Problem(
+            func=f,
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-1.0, -1.0],
+            ub=[1.0, 1.0],
+            evaluation_adapter=adapter,
+        )
+        inner = JoblibEvaluator(n_jobs=2, backend="threading")
+        if kind == "serial":
+            evaluator = SerialEvaluator(retry_limit=1)
+        elif kind == "joblib":
+            evaluator = JoblibEvaluator(n_jobs=2, backend="threading", retry_limit=1)
+        else:
+            evaluator = AsyncEvaluator(inner, max_workers=2, retry_limit=1)
+        strategy = DirectStrategy(
+            3,
+            algorithm=GA(
+                CrossoverBLXAlpha(prob=0.9, alpha=0.4),
+                MutationUniform(prob_var=0.1),
+                SequentialSelection(),
+                TruncationSelection(),
+            ),
+        )
+        optimizer = Optimizer(
+            problem,
+            strategy=strategy,
+            initializer=RandomInitializer(3, 3, seed=0),
+            termination=max_gen(0),
+        )
+        try:
+            with checked_runtime(optimizer, seed=0, evaluator=evaluator) as runtime:
+                state = runtime.run()
+                archived = state.archive
+                by_id = {
+                    int(identifier): (
+                        np.asarray(archived.get_array("x")[row], dtype=float),
+                        np.asarray(archived.get_array("f")[row], dtype=float),
+                    )
+                    for row, identifier in enumerate(
+                        archived.get_array("id")[: len(archived)]
+                    )
+                }
+            assert len(adapter.calls) >= 2
+            assert all(
+                len(call["candidate_ids"]) == len(call["x"]) for call in adapter.calls
+            )
+            assert all(pid == os.getpid() for pid in adapter.pids)
+            results.append(by_id)
+        finally:
+            close = getattr(evaluator, "close", None)
+            if callable(close):
+                close()
+    assert results[0]
+    for other in results[1:]:
+        assert set(other) == set(results[0])
+        for identifier in results[0]:
+            np.testing.assert_array_equal(
+                other[identifier][0], results[0][identifier][0]
+            )
+            np.testing.assert_array_equal(
+                other[identifier][1], results[0][identifier][1]
+            )
 
 
 def test_request_defaults_to_raw_outputs_and_result_options_are_keyword_only():

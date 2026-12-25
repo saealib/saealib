@@ -25,7 +25,7 @@ When you need new search, prediction, evaluation, or generation logic, choose th
 | Change | Extension point | Minimal implementation boundary |
 |---|---|---|
 | Generate candidates and update the working population | `Algorithm` | `ask(population, archive, *, n_offspring, comparator)` and `tell(population, offspring, feedback, *, comparator)` |
-| Predicted values to candidate scores | `AcquisitionFunction` | `prepare()` and `evaluate()`, or `PointwiseAcquisition.compute_reference()` and `score()` |
+| Predicted values to candidate scores | `AcquisitionFunction` | `reads` and `requires_uncertainty`, and `prepare()` and `evaluate()`, or `PointwiseAcquisition.compute_reference()` and `score()` |
 | Prediction model | `Surrogate` | `fit()` and `predict()` returning `SurrogatePrediction` |
 | Training data | `TrainingSet` | `target_kind`, which states what `train_y` holds, and `build()` returning `TrainingData` |
 | Evaluation backend | `Evaluator` | `evaluate_batch(x, problem) -> EvaluationResult` |

@@ -209,6 +209,9 @@ def test_preparation_reports_missing_encoder_as_error() -> None:
 
 
 class _RecordingDirection(MeanPrediction):
+    reads = ("objective", "score")
+    requires_uncertainty = False
+
     def __init__(self) -> None:
         super().__init__()
         self.read_directions: list[np.ndarray] = []

@@ -663,7 +663,7 @@ def test_constraint_values_are_not_read_in_the_direction_of_the_objectives(
                 acquisition=acquisition(),
             )
         ),
-        f"{acquisition.__name__} reads predictions in the direction",
+        f"{acquisition.__name__} reads only objective values",
     )
 
 
@@ -679,7 +679,7 @@ def test_the_default_acquisition_is_refused_for_constraint_values(
         else {"strategy": PreSelectionStrategy(6, 2, surrogate_manager=manager)}
     )
     root = Optimizer(_problem(sign, True, []), termination=max_gen(2), **parts)
-    _assert_refused(root, "reads predictions in the direction")
+    _assert_refused(root, "reads only objective values")
 
 
 @pytest.mark.parametrize("acquisition", DIRECTED)
@@ -712,6 +712,9 @@ def test_a_directed_acquisition_is_checked_per_channel(acquisition: Any) -> None
 
 class _SmallConstraint(PointwiseAcquisition):
     """A user-written criterion that prefers small constraint values."""
+
+    reads = ("constraint",)
+    requires_uncertainty = False
 
     def compute_reference(self, archive, rng=None):
         return None
@@ -766,7 +769,9 @@ def test_a_change_to_constraint_values_read_by_direction_is_refused(
         runtime.step()
         before = runtime.optimizer.strategy
         runtime.request(command)
-        with pytest.raises(ReplacementRejectedError, match="direction of the obj"):
+        with pytest.raises(
+            ReplacementRejectedError, match="reads only objective values"
+        ):
             runtime.step()
         assert runtime.optimizer.strategy is before
 
@@ -869,6 +874,9 @@ def test_a_pairwise_manager_without_a_strategy_gets_the_win_rate_acquisition() -
 class _Directed(PointwiseAcquisition):
     """A user-written criterion that follows ``self.direction``."""
 
+    reads = ("objective", "score")
+    requires_uncertainty = False
+
     seen: ClassVar[list[tuple[str, list[float]]]] = []
 
     def __init__(self, name: str = "", fail: bool = False) -> None:
@@ -894,6 +902,9 @@ def _no_directions_seen():
 class _DirectedEvaluate(AcquisitionFunction):
     """The same criterion written on the general base class."""
 
+    reads = ("objective", "score")
+    requires_uncertainty = False
+
     def evaluate(  # ty: ignore[incompatible-method-override]
         self, candidates_x, prediction, archive, rng=None, *, prepared=None, progress
     ):
@@ -902,6 +913,9 @@ class _DirectedEvaluate(AcquisitionFunction):
 
 class _Weighted(PointwiseAcquisition):
     """Leave the scoring to an acquisition inside."""
+
+    reads = ("objective", "score")
+    requires_uncertainty = False
 
     def __init__(self) -> None:
         self.inner = _Directed()
@@ -916,6 +930,9 @@ class _Weighted(PointwiseAcquisition):
 class _ReadsAnother(_Directed):
     """Read the direction of an acquisition that does not score the labels."""
 
+    reads = ("objective", "score")
+    requires_uncertainty = False
+
     other: ClassVar[_Directed]
 
     def score(self, prediction, reference=None, rng=None):
@@ -925,6 +942,9 @@ class _ReadsAnother(_Directed):
 
 class _NestedRun(_Directed):
     """Run an inner optimization that reads its own direction before scoring."""
+
+    reads = ("objective", "score")
+    requires_uncertainty = False
 
     def __init__(self, mode: str) -> None:
         super().__init__("outer")
@@ -958,6 +978,9 @@ class _NestedRun(_Directed):
 
 class _Threaded(_Directed):
     """Read the direction before handing the work to another thread."""
+
+    reads = ("objective", "score")
+    requires_uncertainty = False
 
     def score(self, prediction, reference=None, rng=None):
         direction = self.direction
@@ -1033,6 +1056,9 @@ def test_an_inner_run_reads_its_own_direction(mode: str) -> None:
 
 def test_a_general_acquisition_in_a_composite_follows_its_channel() -> None:
     class Recording(_DirectedEvaluate):
+        reads = ("objective", "score")
+        requires_uncertainty = False
+
         def __init__(self, name):
             self.name = name
 
@@ -1085,7 +1111,7 @@ def test_each_channel_of_nested_composites_has_its_own_direction() -> None:
 
 def test_one_acquisition_on_two_channels_follows_each_channel() -> None:
     label = PredictionChannel(np.array([[0.0], [1.0]]))
-    label._target_kind = "score"
+    label.kind = "score"
     prediction = SurrogatePrediction(
         channels={"label": label, "value": PredictionChannel(np.array([[1.0], [2.0]]))}
     )
@@ -1211,8 +1237,25 @@ def _own_build(base: Any, **attributes: Any) -> Any:
     return type("Own", (base,), {"build": _build, **attributes})
 
 
-@pytest.mark.parametrize("base", (TrainingSet, ArchiveObjectiveSet, TopKBipartitionSet))
-def test_a_set_that_builds_without_a_target_kind_is_refused(base: Any) -> None:
+@pytest.mark.parametrize(
+    ("base", "inherited"),
+    (
+        (TrainingSet, ""),
+        (
+            ArchiveObjectiveSet,
+            "\nIf it keeps what ArchiveObjectiveSet does, copy the parent's line: "
+            "target_kind = 'objective'",
+        ),
+        (
+            TopKBipartitionSet,
+            "\nIf it keeps what TopKBipartitionSet does, copy the parent's line: "
+            "target_kind = 'score'",
+        ),
+    ),
+)
+def test_a_set_that_builds_without_a_target_kind_is_refused(
+    base: Any, inherited: str
+) -> None:
     with pytest.raises(ConfigurationError) as refusal:
         _own_build(base)
     assert refusal.value.code == "missing_declaration"
@@ -1221,7 +1264,7 @@ def test_a_set_that_builds_without_a_target_kind_is_refused(base: Any) -> None:
         "Add one of these lines to the class:\n"
         "    target_kind = 'objective'  # objective values\n"
         "    target_kind = 'score'  # labels or ranks, larger is better\n"
-        "    target_kind = 'constraint'  # constraint values"
+        "    target_kind = 'constraint'  # constraint values" + inherited
     )
 
 
@@ -1260,6 +1303,8 @@ def _kind_removed() -> TrainingSet:
 
 def _build_assigned() -> TrainingSet:
     class Own(TopKBipartitionSet):
+        reads = ("objective", "score")
+        requires_uncertainty = False
         pass
 
     Own.build = _build
@@ -1537,6 +1582,9 @@ def test_negative_weights_set_after_construction_are_refused_at_the_start() -> N
 
 def test_weights_of_an_acquisition_with_its_own_scoring_are_left_alone() -> None:
     class Own(MeanPrediction):
+        reads = ("objective", "score")
+        requires_uncertainty = False
+
         def score(self, prediction, reference=None, rng=None):
             return prediction.value[:, 0]
 
@@ -1846,12 +1894,18 @@ def test_a_change_to_a_nested_reader_is_refused() -> None:
 class _Forwarding(GlobalSurrogateManager):
     """Forward ``predict``, so that its meaning is not known in advance."""
 
+    predicts = "unknown"
+    provides_uncertainty = "unknown"
+
     def predict(self, candidates_x, archive, **options):
         return super().predict(candidates_x, archive, **options)
 
 
 class _Holder(AcquisitionFunction):
     """Hand the prediction to an acquisition inside."""
+
+    reads = ("objective", "score", "constraint")
+    requires_uncertainty = False
 
     def __init__(self, inner: Any) -> None:
         self.inner = inner
@@ -1891,12 +1945,18 @@ def test_the_returned_channel_is_checked_when_the_manager_does_not_tell(
 
 
 class _SmallMean(MeanPrediction):
+    reads = ("constraint",)
+    requires_uncertainty = False
+
     def score(self, prediction, reference=None, rng=None):
         return -prediction.value[:, 0]
 
 
 class _OwnComparison(ExpectedImprovement):
     """Replace both the bundled score and the bundled reference."""
+
+    reads = ("score",)
+    requires_uncertainty = False
 
     def compute_reference(self, archive, rng=None):
         return 0.5
@@ -1926,6 +1986,9 @@ def test_a_subclass_with_its_own_scoring_is_not_refused(
 
 def _scaled(base: Any) -> Any:
     class Scaled(base):
+        reads = ("objective", "score", "constraint")
+        requires_uncertainty = True
+
         def score(self, prediction, reference=None, rng=None):
             return 2 * super().score(prediction, reference, rng)
 
@@ -1942,6 +2005,9 @@ def _fixed(base: Any) -> Any:
 
 def _own_score(base: Any) -> Any:
     class OwnScore(base):
+        reads = ("objective", "score", "constraint")
+        requires_uncertainty = False
+
         def score(self, prediction, reference=None, rng=None):
             return prediction.value[:, 0]
 
@@ -1999,6 +2065,9 @@ def test_entering_the_bundled_comparison_through_super_is_refused(
     class Entered(change(base)):
         """The start check cannot tell what these methods do."""
 
+        reads = ("objective", "score", "constraint")
+        requires_uncertainty = True
+
         def evaluate(
             self,
             candidates_x,
@@ -2024,6 +2093,9 @@ def test_entering_the_bundled_comparison_through_super_is_refused(
 
 def test_a_subclass_of_joint_improvement_calling_it_is_refused() -> None:
     class Joint(BatchExpectedImprovement):
+        reads = ("objective", "score", "constraint")
+        requires_uncertainty = True
+
         def evaluate(  # ty: ignore[incompatible-method-override]
             self,
             candidates_x,

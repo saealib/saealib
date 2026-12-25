@@ -27,11 +27,14 @@ rank_weighted_combine
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from inspect import getattr_static
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 import numpy as np
 
 from saealib.algorithms.base import _require_role
+from saealib.component._declared import _MISSING_CODE, _UNKNOWN_CODE, Declared
 from saealib.component.base import Component, _role_context
 from saealib.component.roles import (
     ParameterKind,
@@ -40,8 +43,9 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.registry import register
+from saealib.surrogate._prediction_meaning import _KIND_NAMES
 from saealib.surrogate.accuracy import (
     AccuracyEvaluator,
     SurrogateAccuracy,
@@ -56,8 +60,8 @@ from saealib.surrogate.prediction import (
     _SCORE_TARGET,
     PredictionChannel,
     SurrogatePrediction,
-    _target_kind_of_prediction,
-    _with_target_kind,
+    _stored_kind,
+    _with_kinds,
 )
 from saealib.surrogate.training_set import (
     ArchiveObjectiveSet,
@@ -244,6 +248,63 @@ def _pairwise_win_rates(
     return win_rates
 
 
+_FROM_TRAINING_SET = "training_set"
+_NOT_STATED = "unknown"
+
+
+@dataclass(frozen=True)
+class _StatedKind:
+    kind: str | None = None
+    needs_mark: bool = False
+    named: bool | None = None
+
+
+def _stated_kind(
+    stated: Any, name: str, channel_kind: str | None = None
+) -> _StatedKind:
+    """Interpret ``predicts`` for one channel ``name``."""
+    if isinstance(stated, Mapping):
+        if name not in stated:
+            return _StatedKind(named=False)
+        value = stated[name]
+        if value == _NOT_STATED:
+            return _StatedKind(needs_mark=True, named=True)
+        return _StatedKind(kind=value, named=True)
+    if name == "objective":
+        if stated == _NOT_STATED:
+            return _StatedKind(needs_mark=True, named=True)
+        return _StatedKind(kind=stated, named=True)
+    if channel_kind is None:
+        if stated == _NOT_STATED:
+            return _StatedKind(needs_mark=True, named=None)
+        return _StatedKind(kind=stated, named=None)
+    return _StatedKind(named=None)
+
+
+_PREDICTS = Declared(
+    {
+        _FROM_TRAINING_SET: "what the training set holds",
+        **_KIND_NAMES,
+        _NOT_STATED: "each PredictionChannel states its kind",
+    },
+    about=("predict",),
+    meaning="what its predictions hold",
+    by_channel=True,
+    derived=True,
+)
+_PROVIDES_UNCERTAINTY = Declared(
+    {
+        True: "returns uncertainty estimates (std)",
+        False: "returns none",
+        _NOT_STATED: "not known in advance",
+    },
+    about=("predict",),
+    meaning="whether it returns uncertainty estimates",
+    by_channel=True,
+    derived=True,
+)
+
+
 class SurrogateManager(Component):
     """Fit surrogates and predict candidates for a driven run.
 
@@ -256,12 +317,26 @@ class SurrogateManager(Component):
         the component's position.
     last_accuracy : SurrogateAccuracy or None
         Accuracy metrics computed after the most recent fit or prediction.
+    predicts : str or mapping
+        What the predictions hold: ``"objective"``, ``"score"``, or
+        ``"constraint"``, ``"training_set"`` for the ``target_kind`` of the
+        training set, ``"unknown"`` when every returned channel states its
+        ``kind``, or a mapping from the names of the returned channels to these. A
+        class that defines ``predict()`` states it. ``None`` as long as ``predict()``
+        is the one of this class: the value follows from the parts.
+    provides_uncertainty : bool, str, or mapping
+        Whether the predictions have uncertainty estimates: ``True``, ``False``,
+        ``"unknown"``, or a mapping from channel names. Stated like ``predicts``.
     """
 
     reports_surrogate_accuracy: ClassVar[bool] = True
     last_accuracy: SurrogateAccuracy | None = None
     surrogate: Any
     training_set: Any
+    predicts: str | Mapping[str, str] | None = cast(Any, _PREDICTS)
+    provides_uncertainty: bool | str | Mapping[str, bool | str] | None = cast(
+        Any, _PROVIDES_UNCERTAINTY
+    )
 
     def fit(
         self,
@@ -338,14 +413,98 @@ class SurrogateManager(Component):
     def on_generation_end(self, gen: int, archive: Archive) -> None:
         """End-of-generation hook; subclasses may forward or update state."""
 
+    def _finished_call(self, method: str, result: Any) -> Any:
+        return _recorded(self, result) if method == "predict" else result
+
     def _channel_kind(self, name: str = "objective") -> str | None:
         """Return what the prediction channel ``name`` will hold.
 
         ``None`` means that the manager does not tell, and ``""`` that it
         returns no ``"objective"`` channel.
         """
+        stated = _PREDICTS.read(self)
+        if stated is None:
+            return self._derived_channel_kind(name)
+        statement = _stated_kind(stated, name)
+        if statement.named is False:
+            return "" if name == "objective" else None
+        if statement.named is None or statement.needs_mark:
+            return None
+        if statement.kind == _FROM_TRAINING_SET:
+            return self._prediction_kind()
+        return statement.kind
+
+    def _derived_channel_kind(self, name: str) -> str | None:
+        """Return the kind of ``name`` when only the parts tell it."""
         del name
         return None
+
+    def _prediction_kind(self) -> str:
+        """Return what a surrogate fitted on the training set predicts."""
+        training_set = getattr(self, "training_set", None)
+        if training_set is None:
+            raise ConfigurationError(
+                f"{type(self).__name__}.{_PREDICTS.name} is {_FROM_TRAINING_SET!r}, "
+                "but the manager holds no training set. State 'unknown' if it returns "
+                "the predictions of another manager",
+                code=_UNKNOWN_CODE,
+            )
+        return _target_kind_of(training_set)
+
+
+def _predicted(manager: Any, *arguments: Any, **options: Any) -> SurrogatePrediction:
+    """Return what ``manager`` predicts, with the kinds it declares recorded."""
+    return _recorded(manager, manager.predict(*arguments, **options))
+
+
+def _recorded(manager: Any, prediction: Any) -> Any:
+    """Record the kinds ``manager`` declares on ``prediction``.
+
+    A single declared kind describes ``"objective"`` and every other channel that
+    does not state its own.
+    """
+    stated = _PREDICTS.read(manager) if isinstance(manager, SurrogateManager) else None
+    if stated is None or not isinstance(prediction, SurrogatePrediction):
+        return prediction
+    kinds: dict[str, str] = {}
+    for name, channel in prediction.channels.items():
+        channel_kind = _stored_kind(channel)
+        statement = _stated_kind(stated, name, channel_kind)
+        if statement.named is False:
+            raise ConfigurationError(
+                f"{type(manager).__name__} declares {_PREDICTS.name} = {stated!r}, "
+                f"but returns prediction channel {name!r}, which the mapping does "
+                f"not name. Add {name!r} with what it holds: "
+                f"{', '.join(map(repr, _KIND_NAMES))}",
+                code="prediction_kind_mismatch",
+            )
+        if statement.needs_mark:
+            if channel_kind is None:
+                raise ConfigurationError(
+                    f"{type(manager).__name__} declares {_PREDICTS.name} = "
+                    f"{stated!r}, but its channel {name!r} does not state what it "
+                    "holds. Return PredictionChannel(value, kind=...) with one of "
+                    f"{', '.join(map(repr, _KIND_NAMES))}",
+                    code=_MISSING_CODE,
+                )
+            continue
+        kind = statement.kind
+        if kind is None:
+            continue
+        if kind == _FROM_TRAINING_SET:
+            kind = manager._prediction_kind()
+        if channel_kind not in (None, kind) and (
+            kind == _OBJECTIVE_TARGET or channel_kind != _OBJECTIVE_TARGET
+        ):
+            raise ConfigurationError(
+                f"{type(manager).__name__} declares {_PREDICTS.name} = {stated!r}, "
+                f"but its channel {name!r} holds {_KIND_NAMES[channel_kind]}. Write "
+                f"{_PREDICTS.name} = {_FROM_TRAINING_SET!r} if predict() passes on "
+                "a prediction, or return a new PredictionChannel if it converts one",
+                code="prediction_kind_mismatch",
+            )
+        kinds[name] = kind
+    return _with_kinds(prediction, kinds)
 
 
 _KW = ParameterKind.KEYWORD_ONLY
@@ -422,7 +581,7 @@ class _SingleSurrogateManagerComponent(SurrogateManager):
             return _SCORE_TARGET
         return kind
 
-    def _channel_kind(self, name: str = "objective") -> str | None:
+    def _derived_channel_kind(self, name: str) -> str | None:
         own = type(self)
         if (
             name != "objective"
@@ -462,7 +621,9 @@ class GlobalSurrogateManager(_SingleSurrogateManagerComponent):
 
     def _predict(self, xs, archive, refit, population, comparator, encoder, progress):
         self._maybe_fit(refit, archive, population, comparator, encoder, progress)
-        return _with_target_kind(self.surrogate.predict(xs), self._prediction_kind())
+        return _with_kinds(
+            self.surrogate.predict(xs), {"objective": self._prediction_kind()}
+        )
 
 
 @register()
@@ -521,7 +682,7 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
         )
         if accuracy is not None:
             self.last_accuracy = accuracy
-        return _with_target_kind(prediction, self._prediction_kind())
+        return _with_kinds(prediction, {"objective": self._prediction_kind()})
 
 
 class CompositeSurrogateManager(SurrogateManager):
@@ -557,7 +718,8 @@ class CompositeSurrogateManager(SurrogateManager):
     def _predict(self, xs, archive, refit, population, comparator, encoder, progress):
         channels: dict[str, PredictionChannel] = {}
         for name, manager in self.managers.items():
-            child_pred = manager.predict(
+            child_pred = _predicted(
+                manager,
                 xs,
                 archive,
                 refit=refit,
@@ -566,12 +728,14 @@ class CompositeSurrogateManager(SurrogateManager):
                 feature_encoder=encoder,
                 progress=progress,
             )
-            channel = PredictionChannel(value=child_pred.value, std=child_pred.std)
-            channel._target_kind = _target_kind_of_prediction(child_pred)
-            channels[name] = channel
+            channels[name] = PredictionChannel(
+                value=child_pred.value,
+                std=child_pred.std,
+                kind=_stored_kind(child_pred.channels["objective"]),
+            )
         return SurrogatePrediction(channels=channels)
 
-    def _channel_kind(self, name: str = "objective") -> str | None:
+    def _derived_channel_kind(self, name: str) -> str | None:
         own = type(self)
         if (
             own.predict is not SurrogateManager.predict
@@ -630,11 +794,10 @@ class PairwiseSurrogateManager(SurrogateManager):
         win_rates = _pairwise_win_rates(
             self.surrogate, xs, archive_x, self.n_ref, self.rng
         )
-        channel = PredictionChannel(value=win_rates[:, None])
-        channel._target_kind = _SCORE_TARGET
+        channel = PredictionChannel(value=win_rates[:, None], kind=_SCORE_TARGET)
         return SurrogatePrediction(channels={"win_rate": channel})
 
-    def _channel_kind(self, name: str = "objective") -> str | None:
+    def _derived_channel_kind(self, name: str) -> str | None:
         own = type(self)
         if (
             own.predict is not SurrogateManager.predict
@@ -642,6 +805,159 @@ class PairwiseSurrogateManager(SurrogateManager):
         ):
             return None
         return {"objective": "", "win_rate": _SCORE_TARGET}.get(name)
+
+
+_MISSING_FIELD = object()
+
+
+@dataclass(frozen=True)
+class _ChannelStep:
+    """What one level of a composite manager says about a channel."""
+
+    channel: str
+    manager: Any
+    provider: Any
+    present: bool | None
+    whole: bool
+    kind: str | None
+    uncertainty: bool | None
+    uncertainty_from: str
+    providers: Mapping[str, Any] | None
+    lacks_objective: Any
+
+
+def _field(component: Any, name: str) -> tuple[Any, BaseException | None]:
+    """Read ``name`` from ``component`` without running a failing descriptor."""
+    try:
+        getattr_static(component, name)
+    except AttributeError:
+        return _MISSING_FIELD, None
+    except Exception as error:
+        return _MISSING_FIELD, error
+    try:
+        return getattr(component, name), None
+    except Exception as error:
+        return _MISSING_FIELD, error
+
+
+def _predicts_declared(manager: Any) -> Any:
+    """Return what ``manager`` declares to predict, ``None`` if not a manager."""
+    try:
+        return _PREDICTS.read(manager)
+    except Exception:
+        return None
+
+
+def _providers_of(manager: Any) -> Mapping[str, Any] | None:
+    """Return who provides each channel of ``manager``, if the names are known."""
+    predicts = _predicts_declared(manager)
+    if isinstance(predicts, Mapping):
+        return {
+            name: manager
+            for name in predicts
+            if _stated_kind(predicts, name).named is True
+        }
+    if predicts is not None:
+        return None
+    managers, error = _field(manager, "managers")
+    if error is None and isinstance(managers, Mapping):
+        return managers
+    return None
+
+
+def _uncertainty_of_provider(
+    provider: Any, channel: str = "objective"
+) -> tuple[bool | None, str]:
+    """Return whether ``provider`` gives uncertainty and which class says so."""
+    declared, error = _field(provider, "provides_uncertainty")
+    if isinstance(declared, Mapping):
+        if channel not in declared:
+            return None, type(provider).__name__
+        declared = declared[channel]
+    if error is not None or (declared is not _MISSING_FIELD and declared is not None):
+        known = declared if isinstance(declared, bool) else None
+        return known, type(provider).__name__
+    surrogate, error = _field(provider, "surrogate")
+    if error is None and surrogate is not _MISSING_FIELD:
+        declared, _ = _field(surrogate, "provides_uncertainty")
+        return (declared if isinstance(declared, bool) else None), type(
+            surrogate
+        ).__name__
+    managers, error = _field(provider, "managers")
+    if error is None and isinstance(managers, Mapping) and "objective" in managers:
+        return _uncertainty_of_provider(managers["objective"])
+    return None, type(provider).__name__
+
+
+def _lacking_objective_in(manager: Any) -> Any:
+    """Return a manager inside ``manager`` that has no objective channel."""
+    providers = _providers_of(manager)
+    if providers is None:
+        return None
+    if "objective" not in providers:
+        return manager
+    inner = providers["objective"]
+    return None if inner is manager else _lacking_objective_in(inner)
+
+
+def _channel_walk(manager: Any, channel: str = "objective", *, kind_known: bool = True):
+    """Yield channel, provider, kind and uncertainty from a manager inward."""
+    current, name = manager, channel
+    while True:
+        predicts = _predicts_declared(current)
+        providers = _providers_of(current)
+        kind = (
+            current._channel_kind(name)
+            if kind_known and isinstance(current, SurrogateManager)
+            else None
+        )
+        chosen = {"objective": current} if providers is None else providers
+        if providers is None and kind:
+            chosen = {name: current}
+        if (
+            providers is None
+            and isinstance(current, PairwiseSurrogateManager)
+            and isinstance(predicts, str)
+            and name == "objective"
+        ):
+            chosen = {}
+        if name not in chosen:
+            yield _ChannelStep(
+                name,
+                current,
+                current,
+                None if providers is None else False,
+                True,
+                None,
+                None,
+                "",
+                providers,
+                None,
+            )
+        else:
+            provider = chosen[name]
+            whole = provider is current
+            uncertainty, source = _uncertainty_of_provider(
+                provider, name if whole else "objective"
+            )
+            yield _ChannelStep(
+                name,
+                current,
+                provider,
+                True,
+                whole,
+                kind,
+                uncertainty,
+                source,
+                providers,
+                None if whole else _lacking_objective_in(provider),
+            )
+        if not (isinstance(current, CompositeSurrogateManager) and predicts is None):
+            return
+        if name not in current.managers:
+            return
+        child = current.managers[name]
+        current, name = child, "objective"
 
 
 def _split_prediction(prediction: SurrogatePrediction) -> list[SurrogatePrediction]:
@@ -669,6 +985,7 @@ def _split_prediction(prediction: SurrogatePrediction) -> list[SurrogatePredicti
                 covariance=channel.covariance,
                 samples=channel.samples,
                 metadata=channel.metadata,
+                kind=_stored_kind(channel),
             )
             for name, channel in prediction.channels.items()
         }
@@ -731,7 +1048,9 @@ def _stack_predictions(predictions: list[SurrogatePrediction]) -> SurrogatePredi
                 "predictions but not others."
             )
         channels[name] = PredictionChannel(
-            value=np.concatenate(values, axis=0), std=std
+            value=np.concatenate(values, axis=0),
+            std=std,
+            kind=_stored_kind(predictions[0].channels[name]),
         )
 
     x = None

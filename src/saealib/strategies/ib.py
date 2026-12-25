@@ -39,6 +39,7 @@ from saealib.strategies.direct import (
     _tell_algorithm,
     _with_candidate_cv,
 )
+from saealib.surrogate.manager import _predicted
 from saealib.surrogate.prediction import _objective_values_only
 
 if TYPE_CHECKING:
@@ -299,7 +300,8 @@ class _ScoredStrategyComponent(OptimizationStrategy):
         candidates_x = _encode_features(
             self.problem.space, candidates.genomes, feature_encoder
         )
-        prediction = self.surrogate_manager.predict(
+        prediction = _predicted(
+            self.surrogate_manager,
             candidates_x,
             archive,
             refit=True,

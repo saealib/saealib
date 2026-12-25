@@ -1,0 +1,355 @@
+"""Report where a component needs something else than what reaches it."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import Any, NamedTuple, TypeGuard
+
+from saealib._rules import _kind_is_read, _uncertainty_arrives, _weights_fit
+from saealib._weights import _validate_weights
+from saealib.component.position import Position
+from saealib.diagnostics import Diagnostic, Severity
+from saealib.exceptions import ValidationError
+from saealib.execution._optimization_parts import _OptimizationPart
+from saealib.execution.preparation._common import (
+    _cannot_verify_requirement,
+    _declared_flag,
+    _read_declaration,
+)
+from saealib.execution.preparation._flow import (
+    _Facts,
+    _facts_of,
+    _Flow,
+    _has_known_columns,
+    _has_one_column_per_constraint,
+    _Reading,
+    _role_positions,
+)
+from saealib.surrogate._prediction_meaning import (
+    _CHANNEL_ATTRIBUTE,
+    _advice,
+    _channel_hint,
+    _declares,
+    _mismatch_message,
+    _misreading,
+)
+from saealib.surrogate.manager import PairwiseSurrogateManager
+from saealib.surrogate.prediction import (
+    _CONSTRAINT_TARGET,
+    _OBJECTIVE_TARGET,
+    _SCORE_TARGET,
+)
+
+_PAIRWISE_PAIR = (
+    "For example, use PreSelectionStrategy or IndividualBasedStrategy with its "
+    "default feedback builder and WinRateAcquisition."
+)
+_OWN_WIN_RATE = (
+    f"Declare {_CHANNEL_ATTRIBUTE} = 'win_rate' in an acquisition function of your "
+    "own that reads the win rate."
+)
+
+
+class _Text(NamedTuple):
+    severity: Severity
+    code: str
+    message: str
+    resolution: str
+
+
+_CHANNEL_MISSING = _Text(
+    Severity.ERROR,
+    "missing_acquisition_channel",
+    "{owner} requires prediction channel {channel!r}, but {manager} does not "
+    "provide it.",
+    "Provide a surrogate-manager channel named {channel!r}, or configure an "
+    "acquisition channel that exists.",
+)
+_CHANNEL_UNKNOWN = _Text(
+    Severity.WARNING,
+    "cannot_verify_acquisition_channel",
+    "Prediction channel {channel!r} required by {owner} cannot be checked because "
+    "{manager} does not declare its channel names.",
+    "If {manager} defines predict(), name every channel it returns, as in "
+    "predicts = {{'objective': 'objective', {channel!r}: 'score'}}. Otherwise check "
+    "that its surrogate returns this channel.",
+)
+_NESTED_CHANNEL_MISSING = _Text(
+    Severity.ERROR,
+    "missing_acquisition_channel",
+    "{owner} requires prediction channel {channel!r}, but nested {nested} does not "
+    "provide the required 'objective' channel.",
+    "Provide an 'objective' channel from each nested composite manager, or remove "
+    "the nested manager.",
+)
+_CHANNEL_UNREACHABLE = _Text(
+    Severity.ERROR,
+    "missing_acquisition_channel",
+    "An acquisition inside {owner} requires prediction channel {name!r}, but it "
+    "gets only channel {channel!r}, under the name 'objective'.",
+    "Inside {owner}, name the part of a nested CompositeAcquisition 'objective' and "
+    "use acquisition functions that read the channel 'objective'.",
+)
+_UNCERTAINTY_MISSING = _Text(
+    Severity.ERROR,
+    "surrogate_uncertainty_mismatch",
+    "{reader} needs the standard deviation of prediction channel {channel!r}, but "
+    "{source} does not provide it.",
+    "Use a surrogate that provides the standard deviation, or choose an acquisition "
+    "function that does not need it.",
+)
+_UNCERTAINTY_UNKNOWN = _Text(
+    Severity.WARNING,
+    "cannot_verify_surrogate_uncertainty",
+    "Uncertainty support for prediction channel {channel!r} cannot be determined "
+    "from {source}.",
+    "Declare whether the surrogate or manager provides uncertainty estimates.",
+)
+_WEIGHTS_INVALID = _Text(
+    Severity.ERROR,
+    "invalid_acquisition_weights",
+    "{error}",
+    "Pass one finite, non-negative weight per objective.",
+)
+_WEIGHT_COUNT = _Text(
+    Severity.ERROR,
+    "{unit}_count_mismatch",
+    "{reader} weights ({count}) does not match problem.{name} ({expected}).",
+    "Pass one finite, non-negative weight per {unit}.",
+)
+
+
+def _diagnostic(
+    text: _Text, path: Position, *related: Position, **values: Any
+) -> Diagnostic:
+    return Diagnostic(
+        severity=text.severity,
+        code=text.code.format(**values),
+        message=text.message.format(**values),
+        path=path,
+        related=related,
+        resolutions=(text.resolution.format(**values),),
+    )
+
+
+def _kind_mismatch(
+    path: Position,
+    text: str,
+    provider: Any,
+    kind: str,
+    manager: Position,
+    reads: tuple[str, ...] = (_OBJECTIVE_TARGET,),
+    hint: str = "",
+) -> Diagnostic:
+    if not isinstance(provider, PairwiseSurrogateManager):
+        advice = _advice(kind, reads) + hint
+    else:
+        advice = _PAIRWISE_PAIR if _OBJECTIVE_TARGET in reads else _OWN_WIN_RATE
+    return Diagnostic(
+        severity=Severity.ERROR,
+        code="prediction_kind_mismatch",
+        message=_mismatch_message(text, type(provider).__name__, kind, advice, reads),
+        path=path,
+        related=(manager,),
+        resolutions=(advice,),
+    )
+
+
+def _check_predictions(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
+    """Return what is wrong with the predictions of one optimization."""
+    facts = _facts_of(part)
+    return (
+        *(
+            found
+            for flow in facts.flows
+            for path, readings in flow.readings
+            for reading in readings
+            for found in _missing_diagnostics(
+                type(part.tree[path]).__name__, path, flow, reading
+            )
+        ),
+        *_declaration_diagnostics(facts),
+        *(found for flow in facts.flows for found in _kind_diagnostics(part, flow)),
+    )
+
+
+def _declaration_diagnostics(facts: _Facts) -> Iterator[Diagnostic]:
+    for position, name, error in facts.broken_declarations:
+        yield Diagnostic(
+            severity=Severity.ERROR,
+            code=error.code or "unknown_declared_value",
+            message=str(error),
+            path=position,
+            resolutions=(f"State {name} in the class with a value it can have.",),
+        )
+
+
+def _missing_diagnostics(
+    owner: str, path: Position, flow: _Flow, reading: _Reading
+) -> Iterator[Diagnostic]:
+    """Report a channel, or an uncertainty estimate on it, that does not arrive."""
+
+    def found(text: _Text, **values: Any) -> Diagnostic:
+        return _diagnostic(
+            text,
+            path,
+            flow.manager_position,
+            owner=owner,
+            channel=reading.channel,
+            **values,
+        )
+
+    for name in reading.unreachable:
+        yield found(_CHANNEL_UNREACHABLE, name=name)
+    if not reading.present:
+        text = _CHANNEL_UNKNOWN if reading.present is None else _CHANNEL_MISSING
+        yield found(text, manager=type(flow.manager).__name__)
+        return
+    if reading.lacks_objective is not None:
+        nested = type(reading.lacks_objective).__name__
+        yield found(_NESTED_CHANNEL_MISSING, nested=nested)
+        return
+    required, unreadable = _declared_flag(reading.acquisition, "requires_uncertainty")
+    if unreadable is not None:
+        yield _cannot_verify_requirement(
+            reading.acquisition,
+            path,
+            requirement="uncertainty requirement",
+            declaration="requires_uncertainty",
+            unreadable=unreadable,
+        )
+        return
+    arrives = _uncertainty_arrives(required is True, reading.uncertainty)
+    if not arrives:
+        yield found(
+            _UNCERTAINTY_UNKNOWN if arrives is None else _UNCERTAINTY_MISSING,
+            reader=type(reading.acquisition).__name__,
+            source=reading.uncertainty_from,
+        )
+
+
+def _kind_diagnostics(part: _OptimizationPart, flow: _Flow) -> Iterator[Diagnostic]:
+    """Report everyone who gets predictions of a kind they do not read."""
+    used = getattr(flow.strategy, "surrogate_manager", flow.manager)
+    if used is flow.manager and _kind_is_read((_OBJECTIVE_TARGET,), flow.kind) is False:
+        yield from _objective_reader_diagnostics(part, flow, str(flow.kind))
+    for path, readings in flow.readings:
+        for reading in readings:
+            misreading = _misreading(reading.acquisition, reading.kind)
+            if misreading is not None:
+                text, reads = misreading
+                yield _kind_mismatch(
+                    path,
+                    text,
+                    reading.provider,
+                    str(reading.kind),
+                    flow.manager_position,
+                    reads,
+                    _channel_hint(reading.acquisition, reads),
+                )
+
+
+def _objective_reader_diagnostics(
+    part: _OptimizationPart, flow: _Flow, kind: str
+) -> Iterator[Diagnostic]:
+    """Check the strategy and the feedback, which read objective values only."""
+    from saealib.strategies.gb import GenerationBasedStrategy
+    from saealib.strategies.ib import (
+        IndividualBasedStrategy,
+        _needs_every_candidate,
+        _unevaluated_rows_message,
+    )
+
+    strategy, at = flow.strategy, flow.manager_position
+    if isinstance(strategy, GenerationBasedStrategy) and strategy.gen_ctrl > 0:
+        reads = (
+            f"{type(strategy).__name__} with gen_ctrl > 0 selects survivors by "
+            "predicted objective values"
+        )
+        yield _kind_mismatch(flow.position, reads, flow.manager, kind, at)
+    if (
+        isinstance(strategy, IndividualBasedStrategy)
+        and _needs_every_candidate(strategy)
+        and strategy._leaves_candidates_unevaluated()
+    ):
+        message = _unevaluated_rows_message(strategy.algorithm)
+        yield Diagnostic(
+            severity=Severity.ERROR,
+            code="prediction_kind_mismatch",
+            message=message,
+            path=flow.position,
+            related=(at,),
+            resolutions=(message[message.index("Evaluate every") :],),
+        )
+    for path in flow.feedback:
+        builder = part.tree[path]
+        if _declares(builder, "_requires_predictions", ("build",)):
+            reads = f"{type(builder).__name__} feeds predicted objective values back"
+            yield _kind_mismatch(path, reads, flow.manager, kind, at)
+
+
+def _check_weights(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic, ...]:
+    """Return an ERROR for weights that are no importance of what they weigh.
+
+    There is one weight per objective, or per constraint on a channel trained by
+    a bundled set of constraint values. The number of columns of any other
+    channel is not known in advance.
+    """
+    facts = _facts_of(part)
+    if facts.broken_declarations:
+        return ()
+    invalid: list[Diagnostic] = []
+    for path in _role_positions(part, "acquisition"):
+        acquisition = part.tree[path]
+        if _weighs_objectives(acquisition):
+            try:
+                _validate_weights(acquisition, acquisition.weights)
+            except ValidationError as error:
+                invalid.append(_diagnostic(_WEIGHTS_INVALID, path, error=error))
+    if invalid:
+        return tuple(invalid)
+    return tuple(
+        found
+        for flow in facts.flows
+        for path, readings in flow.readings
+        for reading in readings
+        for found in _weight_count_diagnostics(path, flow, reading, problem)
+    )
+
+
+def _weighs_objectives(acquisition: Any) -> TypeGuard[Any]:
+    return hasattr(acquisition, "weights") and _declares(
+        acquisition, "_weighs_objectives", ("evaluate", "score")
+    )
+
+
+def _weight_count_diagnostics(
+    path: Position, flow: _Flow, reading: _Reading, problem: Any
+) -> Iterator[Diagnostic]:
+    reader = reading.acquisition
+    if not _weighs_objectives(reader) or reader.weights is None:
+        return
+    if _misreading(reader, reading.kind) is not None:
+        return
+    if reading.kind is None or not _has_known_columns(flow.manager, reading.channel):
+        return
+    if reading.kind in (_OBJECTIVE_TARGET, _SCORE_TARGET):
+        unit, name = "objective", "n_obj"
+    elif reading.kind == _CONSTRAINT_TARGET and _has_one_column_per_constraint(
+        flow.manager, reading.channel
+    ):
+        unit, name = "constraint", "n_constraints"
+    else:
+        return
+    expected, _ = _read_declaration(problem, name)
+    count = len(reader.weights)
+    if _weights_fit(count, expected if isinstance(expected, int) else None) is False:
+        yield _diagnostic(
+            _WEIGHT_COUNT,
+            path,
+            unit=unit,
+            reader=type(reader).__name__,
+            count=count,
+            name=name,
+            expected=expected,
+        )

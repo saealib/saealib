@@ -94,6 +94,9 @@ def test_composite_rejects_missing_channel_before_combining() -> None:
 
 def test_pointwise_and_composite_validate_prediction_and_score_shapes() -> None:
     class BadPointwise(PointwiseAcquisition):
+        reads = ()
+        requires_uncertainty = False
+
         def compute_reference(self, archive: Any, rng: Any = None) -> Any:
             return "reference"
 
@@ -114,6 +117,9 @@ def test_pointwise_and_composite_validate_prediction_and_score_shapes() -> None:
         )
 
     class NoScores(AcquisitionFunction):
+        reads = ()
+        requires_uncertainty = False
+
         def evaluate(  # ty: ignore[incompatible-method-override]
             self,
             candidates_x: np.ndarray,
@@ -127,6 +133,9 @@ def test_pointwise_and_composite_validate_prediction_and_score_shapes() -> None:
             return AcquisitionResult(scores=None)
 
     class BadCombiner(AcquisitionFunction):
+        reads = ()
+        requires_uncertainty = False
+
         def evaluate(  # ty: ignore[incompatible-method-override]
             self,
             candidates_x: np.ndarray,

@@ -24,27 +24,35 @@ saealib全体の規約どおり、スコアは高いほど良いです。
 
 `compute_reference()`は`progress`を受け取らないため、その判断のカウンターが必要なサブクラス（`progress.decision_count`を読む`LowerConfidenceBound`の`beta_schedule`など）は代わりに`prepare(archive, rng=None, *, progress)`を直接オーバーライドします。その戻り値は`reference`として`score()`にそのまま渡されます。
 
-クラス属性`requires_uncertainty: bool`は、この獲得関数が`SurrogatePrediction.std`を必要とするかを示します。
+`evaluate()`か`score()`を定義するクラスは、クラス属性を2つ宣言します。宣言がなければ、クラスを定義した時点で`ConfigurationError`になり、選べる行がメッセージに表示されます。どちらのメソッドも上書きしないサブクラスは、値を継承します。
+
+- `reads`：採点で読める予測の種類のタプルです。`"objective"`は目的値、`"score"`は大きいほど良いラベルや順位、`"constraint"`は制約値です。予測を読まない場合は`()`にします。予測の種類は[TrainingSet](training_set.md)の`target_kind`で決まります。
+- `requires_uncertainty`：採点に`SurrogatePrediction.std`が必要かどうかです。
+
+読めない種類の予測が届く構成と、必要な不確実性が届かない構成は、`create_runtime()`と実行中の変更で拒否されます。`CompositeAcquisition`は、2つの値を中の獲得関数から求めます。`evaluate()`を上書きしたサブクラスでは宣言が必要で、そのチャンネルと各部品の両方で検査されます。
+
+省略できる`channel`は、読む予測チャンネルの名前です。既定は`"objective"`です。`WinRateAcquisition`が`"win_rate"`を読むように、独自の`score()`または`evaluate()`が別のチャンネルを読む獲得関数で指定します。サロゲートマネージャーがそのチャンネルを返さないと分かっている構成は拒否されます。組み込みの採点メソッドを継承したサブクラスは、`channel`の値にかかわらずそのメソッドが読むチャンネルを読みます。`CompositeAcquisition`の中の獲得関数は、担当するチャンネルを`"objective"`という名前で受け取るため、既定のままにします。
+
 `direction_sensitive: bool`（既定`True`）は、スコアが目的の方向に従うかどうかを示します。
 実行可能性確率のように目的の方向という概念を持たない獲得関数は、`direction_sensitive = False`にします。この場合、渡された`direction`の長さは検査しません。
 
 ## 組み込みAcquisitionFunction
 
-| クラス | 特徴 | `requires_uncertainty` |
-|---|---|---|
-| `MeanPrediction` | 予測平均のみを使う、最も単純な獲得関数 | `False` |
-| `ExpectedImprovement` | 期待改善量（EI）{cite}`jones1998ego` | `True` |
-| `BatchExpectedImprovement` | バッチの多様性を考慮したqEI風選択用の同時EI | `True` |
-| `LowerConfidenceBound` | 信頼下限（LCB）{cite}`srinivas2012gpucb` | `True` |
-| `MaxUncertainty` | 予測の不確実性が大きいほど良い（探索寄り） | `True` |
-| `EHVIAcquisition` | 期待ハイパーボリューム改善量{cite}`emmerich2006ehvi,hupkens2015ehvi,daulton2020ehvi`。多目的向け | `True` |
-| `SMSEGOAcquisition` | SMS-EMOA風のハイパーボリューム指標（SMS-EGO、Ponweiser et al., 2008）。多目的向け | `True` |
-| `ParEGOAcquisition` | ランダムスカラー化によるParEGO{cite}`knowles2006parego,chugh2020scalarizing`。多目的向け | `True` |
-| `ProbabilityOfFeasibility` | 単一制約の実行可能性確率{cite}`schonlau1997pof,gelbart2014pof` | `True` |
-| `ProductOfFeasibility` | 複数制約の実行可能性確率の積{cite}`gelbart2014pof` | `True` |
-| `NoveltyAcquisition` | アーカイブの最近傍点までの平均距離 | `False` |
-| `InverseDensityAcquisition` | アーカイブ近傍密度の逆数 | `False` |
-| `MaximinDistanceAcquisition` | 候補とアーカイブの多様性基準 | `False` |
+| クラス | 特徴 | `reads` | `requires_uncertainty` |
+|---|---|---|---|
+| `MeanPrediction` | 予測平均のみを使う、最も単純な獲得関数 | objective, score | `False` |
+| `ExpectedImprovement` | 期待改善量（EI）{cite}`jones1998ego` | objective | `True` |
+| `BatchExpectedImprovement` | バッチの多様性を考慮したqEI風選択用の同時EI | objective | `True` |
+| `LowerConfidenceBound` | 信頼下限（LCB）{cite}`srinivas2012gpucb` | objective, score | `True` |
+| `MaxUncertainty` | 予測の不確実性が大きいほど良い（探索寄り） | 3種類すべて | `True` |
+| `EHVIAcquisition` | 期待ハイパーボリューム改善量{cite}`emmerich2006ehvi,hupkens2015ehvi,daulton2020ehvi`。多目的向け | objective | `True` |
+| `SMSEGOAcquisition` | SMS-EMOA風のハイパーボリューム指標（SMS-EGO、Ponweiser et al., 2008）。多目的向け | objective | `True` |
+| `ParEGOAcquisition` | ランダムスカラー化によるParEGO{cite}`knowles2006parego,chugh2020scalarizing`。多目的向け | objective | `True` |
+| `ProbabilityOfFeasibility` | 単一制約の実行可能性確率{cite}`schonlau1997pof,gelbart2014pof` | 3種類すべて | `True` |
+| `ProductOfFeasibility` | 複数制約の実行可能性確率の積{cite}`gelbart2014pof` | 3種類すべて | `True` |
+| `NoveltyAcquisition` | アーカイブの最近傍点までの平均距離 | — | `False` |
+| `InverseDensityAcquisition` | アーカイブ近傍密度の逆数 | — | `False` |
+| `MaximinDistanceAcquisition` | 候補とアーカイブの多様性基準 | — | `False` |
 
 表の不確実性ベースの獲得関数は`requires_uncertainty=True`です。
 アーカイブベースの獲得関数（`NoveltyAcquisition`、`InverseDensityAcquisition`、`MaximinDistanceAcquisition`）は予測の不確実性を必要としません。
@@ -146,6 +154,9 @@ from saealib import PointwiseAcquisition
 class ThreadedMean(PointwiseAcquisition):
     """候補をいくつかに分け、複数のスレッドで採点する。"""
 
+    reads = ("objective", "score")
+    requires_uncertainty = False
+
     def compute_reference(self, archive, rng=None):
         return None
 
@@ -168,6 +179,9 @@ from saealib import PointwiseAcquisition
 
 class ThresholdAcquisition(PointwiseAcquisition):
     """Gives a higher score to candidates whose predictive mean falls further below a threshold (assumes minimization)."""
+
+    reads = ("objective",)
+    requires_uncertainty = False
 
     def __init__(self, threshold: float = 0.0):
         self.threshold = threshold

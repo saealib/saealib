@@ -155,6 +155,9 @@ def test_qei_correlation_changes_known_selection_order():
 
 def test_qei_optimizer_path_preserves_joint_covariance():
     class RecordingQEI(BatchExpectedImprovement):
+        reads = ("objective",)
+        requires_uncertainty = True
+
         def __init__(self):
             super().__init__(n_draws=64)
             self.covariances = []
@@ -302,6 +305,9 @@ def test_public_runtime_invokes_ehvi_acquisition(
     checked_runtime,
 ):
     class RecordingEHVI(EHVIAcquisition):
+        reads = ("objective",)
+        requires_uncertainty = True
+
         def evaluate(  # ty: ignore[incompatible-method-override]
             self,
             candidates_x,

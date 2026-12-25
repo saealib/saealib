@@ -364,6 +364,9 @@ def test_authors_do_not_have_to_declare_the_parameter() -> None:
             return super().order(group)
 
     class Own(AcquisitionFunction):
+        reads = ("objective", "score")
+        requires_uncertainty = False
+
         def evaluate(  # ty: ignore[incompatible-method-override]
             self,
             candidates_x,
@@ -378,6 +381,9 @@ def test_authors_do_not_have_to_declare_the_parameter() -> None:
             return AcquisitionResult(scores=prediction.value @ self.direction)
 
     class OwnPoint(PointwiseAcquisition):
+        reads = ("objective", "score")
+        requires_uncertainty = False
+
         def compute_reference(self, archive, rng=None):
             seen.append(self.direction.tolist())
 
@@ -415,7 +421,7 @@ def test_a_composite_hands_the_direction_to_its_parts() -> None:
 
 def test_a_passed_direction_is_obeyed_for_labels() -> None:
     channel = PredictionChannel(np.array([[0.0], [1.0]]))
-    channel._target_kind = "score"
+    channel.kind = "score"
     prediction = SurrogatePrediction(channels={"objective": channel})
     for direction, expected in ((None, [0.0, 1.0]), ([-1], [0.0, -1.0])):
         scores = score_in_direction(MeanPrediction(), prediction, direction)
@@ -432,6 +438,8 @@ def _delegating(*names: str) -> type[CompositeAcquisition]:
                 return super().prepare(archive, rng, progress=progress)
 
         if "evaluate" in names:
+            reads = ("objective", "score")
+            requires_uncertainty = False
 
             def evaluate(  # ty: ignore[incompatible-method-override]
                 self,
@@ -468,7 +476,7 @@ def test_a_composite_override_without_direction_still_hands_it_on(names: Any) ->
     assert len(seen) >= 2
     np.testing.assert_array_equal(seen, [[1.0, -1.0]] * len(seen))
     channel = PredictionChannel(np.array([[0.0], [1.0]]))
-    channel._target_kind = "score"
+    channel.kind = "score"
     labels = SurrogatePrediction(channels={"objective": channel})
     for direction, expected in ((None, [0.0, 1.0]), ([-1], [0.0, -1.0])):
         scores = score_in_direction(outer, labels, direction, _archive(_values(1)))
@@ -531,6 +539,9 @@ def test_a_part_may_be_used_twice_in_a_call_that_is_passed_a_direction() -> None
     class Holder(AcquisitionFunction):
         """Hand the received direction on, as an own acquisition does."""
 
+        reads = ("objective", "score")
+        requires_uncertainty = False
+
         def prepare(self, archive, rng=None, *, progress, direction=None):
             return part.prepare(archive, rng, progress=progress, direction=direction)
 
@@ -564,7 +575,7 @@ def test_a_part_may_be_used_twice_in_a_call_that_is_passed_a_direction() -> None
     ]
     channel = PredictionChannel(np.array([[1.0], [2.0]]))
     labels = PredictionChannel(np.array([[1.0], [2.0]]))
-    labels._target_kind = "score"
+    labels.kind = "score"
     # The archive has more objectives than the prediction has columns.
     archive = _archive(_values(2))
     for held, sign in ((channel, 1.0), (labels, -1.0)):
@@ -739,6 +750,9 @@ def test_a_run_follows_its_problem_and_passes_nothing(checked_runtime, sign) -> 
             return super().sort_population(population, direction=direction)
 
     class Acquiring(MeanPrediction):
+        reads = ("objective", "score")
+        requires_uncertainty = False
+
         def evaluate(
             self,
             candidates_x,
@@ -798,6 +812,9 @@ def test_a_run_follows_its_problem_and_passes_nothing(checked_runtime, sign) -> 
 
 def test_a_direction_passed_in_a_run_is_obeyed_for_objectives_and_labels() -> None:
     class Asking(MeanPrediction):
+        reads = ("objective", "score")
+        requires_uncertainty = False
+
         def evaluate(  # ty: ignore[incompatible-method-override]
             self,
             candidates_x,

@@ -40,7 +40,8 @@ class MeanPrediction(PointwiseAcquisition):
         objectives equally.
     """
 
-    _reads_objective_direction: bool = True
+    reads = ("objective", "score")
+    requires_uncertainty = False
     _weighs_objectives: bool = True
 
     @_refuse_direction(2)
@@ -166,7 +167,8 @@ class CORSDistance(PointwiseAcquisition):
     153-171.
     """
 
-    _reads_objective_direction: bool = True
+    reads = ("objective", "score")
+    requires_uncertainty = False
     _weighs_objectives: bool = True
 
     @_refuse_direction(3)

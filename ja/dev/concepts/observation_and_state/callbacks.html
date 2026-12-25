@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>CallbackManager &#8212; saealib 0.1.1.dev251+g52ed09499 ドキュメント</title>
+    <title>CallbackManager &#8212; saealib 0.1.1.dev252+g618e11e05 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=ab28e782"></script>
+    <script src="../../_static/documentation_options.js?v=497c0d13"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -715,6 +715,7 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 <p>公開とそのイベントの配信中（構成の公開と単独の実行終了を含む）は、既定のSIGINTハンドラーが保留されます。最初のSIGINTは到着順に失敗列へ加わり、2回目のSIGINTは即座に中断し、ハンドラーは失敗を送出する前に復元されます。独自のSIGINTハンドラーは変更されません。</p>
 <p>ハンドラーが<code class="docutils literal notranslate"><span class="pre">runtime.close()</span></code>を呼ぶと、そのイベントの後続ハンドラーと残りのイベントは実行されません。通常の最初の失敗がある場合、呼び出し元はその失敗を原因とする<code class="docutils literal notranslate"><span class="pre">runtime_closed</span></code>を受け取ります。最初の失敗が<code class="docutils literal notranslate"><span class="pre">KeyboardInterrupt</span></code>（保留されたSIGINTを含む）の場合は実行を閉じますが、<code class="docutils literal notranslate"><span class="pre">runtime_closed</span></code>ではなく割込みがそのまま伝播します。
 公開前に送られるイベント（試行中の翻訳済みロールイベント、試行前の世代開始、初期公開前の初期評価リクエストなど）とロールメソッドが送出した例外は、従来どおりフェイルファストです。試行はロールバックされ、初期リクエストのハンドラー失敗は致命的のままです。
+遷移が評価の後に失敗した場合、呼び出し元は遷移の例外を受け取り、その評価に対する<code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code>ハンドラーの失敗は<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>で報告されます。
 <code class="docutils literal notranslate"><span class="pre">CallbackManager.dispatch(event)</span></code>の直接呼び出しも最初のハンドラー例外で停止します。</p>
 </section>
 <section id="id4">

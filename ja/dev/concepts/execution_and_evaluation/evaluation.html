@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Evaluator &#8212; saealib 0.1.1.dev251+g52ed09499 ドキュメント</title>
+    <title>Evaluator &#8212; saealib 0.1.1.dev252+g618e11e05 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=ab28e782"></script>
+    <script src="../../_static/documentation_options.js?v=497c0d13"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -631,7 +631,7 @@
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">JoblibEvaluator</span></code>を使うには<code class="docutils literal notranslate"><span class="pre">parallel</span></code>追加機能（<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">saealib[parallel]</span></code>）が必要で、未インストールなら構築時に<code class="docutils literal notranslate"><span class="pre">ImportError</span></code>が発生します。<code class="docutils literal notranslate"><span class="pre">backend</span></code>の既定値<code class="docutils literal notranslate"><span class="pre">&quot;loky&quot;</span></code>はcloudpickleでシリアライズするプロセスプールですが、1つのパラメータ変更で<code class="docutils literal notranslate"><span class="pre">&quot;dask&quot;</span></code>/<code class="docutils literal notranslate"><span class="pre">&quot;ray&quot;</span></code>などのサードパーティ製バックエンドに切り替えられます（対応パッケージとクラスタは別途必要です）。複数の<code class="docutils literal notranslate"><span class="pre">JoblibEvaluator</span></code>を同時に使う構成（アイランドモデルなど）ではCPUコアを過剰予約することがあります。各アイランドの<code class="docutils literal notranslate"><span class="pre">n_jobs</span></code>を<code class="docutils literal notranslate"><span class="pre">1</span></code>に制限してアイランド間の並列性で全体を制御するか、<code class="docutils literal notranslate"><span class="pre">joblib.parallel_backend</span></code>をコンテキストマネージャとして使って内部ワーカー数を制限してください。</p>
+<p><code class="docutils literal notranslate"><span class="pre">JoblibEvaluator</span></code>を使うには<code class="docutils literal notranslate"><span class="pre">parallel</span></code>追加機能（<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">saealib[parallel]</span></code>）が必要で、未インストールなら構築時に<code class="docutils literal notranslate"><span class="pre">ImportError</span></code>が発生します。<code class="docutils literal notranslate"><span class="pre">backend</span></code>の既定値<code class="docutils literal notranslate"><span class="pre">&quot;loky&quot;</span></code>はcloudpickleでシリアライズするプロセスプールですが、<code class="docutils literal notranslate"><span class="pre">&quot;threading&quot;</span></code>、<code class="docutils literal notranslate"><span class="pre">&quot;multiprocessing&quot;</span></code>と、<code class="docutils literal notranslate"><span class="pre">&quot;dask&quot;</span></code>や<code class="docutils literal notranslate"><span class="pre">&quot;ray&quot;</span></code>のようにjoblibに登録したサードパーティ製バックエンドの名前も指定できます。saealibのテストの対象は最初の3つだけです。ワーカーが2つ以上の<code class="docutils literal notranslate"><span class="pre">&quot;multiprocessing&quot;</span></code>には<code class="docutils literal notranslate"><span class="pre">pickle</span></code>でシリアライズできる問題が必要なので、関数をモジュール直下に定義してください。それ以外の問題は<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>で拒否されます。ワーカープロセスから送り返せない例外は、型名とメッセージを持つ<code class="docutils literal notranslate"><span class="pre">EvaluationError</span></code>としてその行の失敗になります。<code class="docutils literal notranslate"><span class="pre">&quot;loky&quot;</span></code>でワーカープロセスが異常終了した場合は、原因の行が分からないためリクエストの全行が失敗になり、再試行は新しいワーカーで実行されます。<code class="docutils literal notranslate"><span class="pre">&quot;multiprocessing&quot;</span></code>はワーカーの異常終了を検出せず、リクエストが終わらなくなるため、評価が異常終了しうる場合は<code class="docutils literal notranslate"><span class="pre">&quot;loky&quot;</span></code>を使ってください。複数の<code class="docutils literal notranslate"><span class="pre">JoblibEvaluator</span></code>を同時に使う構成（アイランドモデルなど）ではCPUコアを過剰予約することがあります。<code class="docutils literal notranslate"><span class="pre">n_jobs</span></code>の合計が使えるコア数に収まるように、各Evaluatorの<code class="docutils literal notranslate"><span class="pre">n_jobs</span></code>を決めてください。Evaluatorは自身の<code class="docutils literal notranslate"><span class="pre">n_jobs</span></code>を渡すため、外側の<code class="docutils literal notranslate"><span class="pre">joblib.parallel_backend</span></code>ではワーカー数は変わりません。</p>
 <p>非同期評価では、バッチEvaluatorを包んだ<code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code>を<code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code>に渡し、<code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code>のような補充対応の戦略と組み合わせます。
 各候補は保留中のリクエストとして管理され、結果は届いた順にPopulationとArchiveへ反映されます。
 結果は到着順に反映されるため、同じシードでも完了順が変わるとPopulationの更新とその後の提案が変わることがあります。再現が必要な実行には直列評価と決定的な目的関数を使ってください。条件の全体は<a class="reference internal" href="../../framework/runtime.html"><span class="std std-doc">Runtime</span></a>を参照してください。
@@ -665,7 +665,7 @@ Evaluatorは独自の非同期統合のために<code class="docutils literal no
 <code class="docutils literal notranslate"><span class="pre">max_pending</span></code>や<code class="docutils literal notranslate"><span class="pre">max_reserved_fe</span></code>によってリクエストを分割するときは候補を分け、どの部分もすべての複製を評価します。<code class="docutils literal notranslate"><span class="pre">on_failure=&quot;skip&quot;</span></code>では、どの複製が失敗またはタイムアウトしても、どの順に届いても、候補の値は成功した複製の平均になります。候補が失われるのは、すべての複製が失敗した場合だけです。
 ハード評価予算が複製数より小さい場合は、実行を始める前に<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になります。
 リクエストの容量、予算、ライフサイクルはRuntimeが所有し、<code class="docutils literal notranslate"><span class="pre">EvaluationLimits</span></code>はEvaluatorがRuntimeに適用を求める上限を表します。
-失敗はその行に留まります。リクエストが計算済みの行は候補ID付きで保持され、残りの行だけが再試行・再課金されます。<code class="docutils literal notranslate"><span class="pre">on_failure=&quot;skip&quot;</span></code>または再試行では提出内の後続行も実行され、<code class="docutils literal notranslate"><span class="pre">on_failure=&quot;raise&quot;</span></code>かつ<code class="docutils literal notranslate"><span class="pre">retry_limit=0</span></code>では最初の失敗行で停止します。失敗になるのはNaNだけで、目的値または生の制約値のNaNがその行の失敗となり、正負の無限大は評価器の値としては有効なままで、既定の違反集約は<code class="docutils literal notranslate"><span class="pre">+inf</span></code>の違反を<code class="docutils literal notranslate"><span class="pre">+inf</span></code>のまま保持します。独自の集約も<code class="docutils literal notranslate"><span class="pre">+inf</span></code>は返せますが、NaNや負の値を返してはいけません。自作評価器が成功行を残すには、成功行を候補ID付きで<code class="docutils literal notranslate"><span class="pre">PARTIAL</span></code>更新、またはエラーを伴う終端<code class="docutils literal notranslate"><span class="pre">FAILED</span></code>更新として返します。リクエスト全体の例外は全行の失敗になります。</p>
+失敗はその行に留まります。リクエストが計算済みの行は候補ID付きで保持され、残りの行だけが再試行・再課金されます。<code class="docutils literal notranslate"><span class="pre">on_failure=&quot;skip&quot;</span></code>または再試行では提出内の後続行も実行され、<code class="docutils literal notranslate"><span class="pre">on_failure=&quot;raise&quot;</span></code>かつ<code class="docutils literal notranslate"><span class="pre">retry_limit=0</span></code>では、<code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code>は最初の失敗行で停止し、<code class="docutils literal notranslate"><span class="pre">JoblibEvaluator</span></code>はリクエストの全行を評価して計算済みの行を保持したうえで、行の順で最初の失敗を送出します。<code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code>と<code class="docutils literal notranslate"><span class="pre">JoblibEvaluator</span></code>では、目的値または制約値の個数が合わない行は失敗になり、1個の目的値が複数の目的に複写されることはありません。値そのもので失敗になるのはNaNだけで、目的値または生の制約値のNaNがその行の失敗となり、正負の無限大は評価器の値としては有効なままで、既定の違反集約は<code class="docutils literal notranslate"><span class="pre">+inf</span></code>の違反を<code class="docutils literal notranslate"><span class="pre">+inf</span></code>のまま保持します。独自の集約も<code class="docutils literal notranslate"><span class="pre">+inf</span></code>は返せますが、NaNや負の値を返してはいけません。自作評価器が成功行を残すには、成功行を候補ID付きで<code class="docutils literal notranslate"><span class="pre">PARTIAL</span></code>更新、またはエラーを伴う終端<code class="docutils literal notranslate"><span class="pre">FAILED</span></code>更新として返します。リクエスト全体の例外は全行の失敗になります。</p>
 </section>
 <section id="id3">
 <h2>独自Evaluatorの実装方法<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
@@ -690,9 +690,19 @@ Evaluatorは独自の非同期統合のために<code class="docutils literal no
 </pre></div>
 </div>
 <p>生の値だけを返します。<code class="docutils literal notranslate"><span class="pre">problem.evaluate()</span></code>は生の目的値、<code class="docutils literal notranslate"><span class="pre">problem.evaluate_constraints()</span></code>は生の制約値です。<code class="docutils literal notranslate"><span class="pre">cv</span></code>は実行側が後で最適化の<a class="reference internal" href="../problem_and_ranking/constraints.html"><span class="std std-doc">違反集約</span></a>を使って導出します。</p>
-</section>
 <section id="id4">
-<h2>関連コンポーネント<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<h3>どちらのメソッドを上書きするか<a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
+<p>Runtimeは常に<code class="docutils literal notranslate"><span class="pre">evaluate_request(request,</span> <span class="pre">problem)</span></code>を呼び、その既定の実装が<code class="docutils literal notranslate"><span class="pre">evaluate_batch(x,</span> <span class="pre">problem)</span></code>を呼びます。</p>
+<ul class="simple">
+<li><p>バッチの値を計算する場合は<code class="docutils literal notranslate"><span class="pre">evaluate_batch</span></code>を上書きします。</p></li>
+<li><p>リクエストの候補IDやmetadataが必要な場合は<code class="docutils literal notranslate"><span class="pre">evaluate_request</span></code>を上書きします。</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code>と<code class="docutils literal notranslate"><span class="pre">JoblibEvaluator</span></code>は、失敗したリクエストの成功した行を<code class="docutils literal notranslate"><span class="pre">evaluate_request</span></code>の中で残します。子クラスまたはインスタンスで<code class="docutils literal notranslate"><span class="pre">evaluate_batch</span></code>を上書きすると、これらの<code class="docutils literal notranslate"><span class="pre">evaluate_request</span></code>は代わりにその上書きを呼びます。<code class="docutils literal notranslate"><span class="pre">super().evaluate_request(request,</span> <span class="pre">problem)</span></code>や<code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code>を経由した場合も同じです。このとき上書きが送出した例外は、リクエストの全行の失敗になります。<code class="docutils literal notranslate"><span class="pre">super().evaluate_batch(x,</span> <span class="pre">problem)</span></code>が返す値を上書きが変えている可能性があるためです。成功した行を残すには、<code class="docutils literal notranslate"><span class="pre">evaluate_request</span></code>だけを上書きしてください。<code class="docutils literal notranslate"><span class="pre">evaluate_batch</span></code>の上書きから<code class="docutils literal notranslate"><span class="pre">super().evaluate_request()</span></code>を呼ぶと、上書きが際限なく呼び返されるため、呼ばないでください。</p>
+<p><code class="docutils literal notranslate"><span class="pre">evaluate_batch</span></code>の上書きが、受け取った<code class="docutils literal notranslate"><span class="pre">x</span></code>をそのまま同じスレッドで<code class="docutils literal notranslate"><span class="pre">super().evaluate_batch(x,</span> <span class="pre">problem)</span></code>に渡すと、問題の評価アダプターは実行中のリクエストを受け取ります。別の配列を渡すと、アダプターはリクエスト0と、候補IDとしての行番号を受け取ります。</p>
+</section>
+</section>
+<section id="id5">
+<h2>関連コンポーネント<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a>：<code class="docutils literal notranslate"><span class="pre">evaluate_batch</span></code>が評価する目的関数と制約関数の定義</p></li>
 <li><p><a class="reference internal" href="../problem_and_ranking/constraints.html"><span class="std std-doc">制約と違反の集約</span></a>：制約を定義し、実行側で生の<code class="docutils literal notranslate"><span class="pre">g</span></code>から<code class="docutils literal notranslate"><span class="pre">cv</span></code>へ変換します</p></li>
@@ -701,8 +711,8 @@ Evaluatorは独自の非同期統合のために<code class="docutils literal no
 <li><p><a class="reference internal" href="../observation_and_state/feedback.html"><span class="std std-doc">Feedback</span></a>：評価結果をAlgorithmへ渡すFeedbackの構成</p></li>
 </ul>
 </section>
-<section id="id5">
-<h2>参照<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<section id="id6">
+<h2>参照<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.Evaluator.html#saealib.Evaluator" title="saealib.Evaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Evaluator</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.SerialEvaluator.html#saealib.SerialEvaluator" title="saealib.SerialEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SerialEvaluator</span></code></a></p></li>
@@ -764,9 +774,12 @@ Evaluatorは独自の非同期統合のために<code class="docutils literal no
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">Evaluatorの役割</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">組み込みEvaluator</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">独自Evaluatorの実装方法</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">関連コンポーネント</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">参照</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">独自Evaluatorの実装方法</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">どちらのメソッドを上書きするか</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">関連コンポーネント</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">参照</a></li>
 </ul>
   </nav></div>
 

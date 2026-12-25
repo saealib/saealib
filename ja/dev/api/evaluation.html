@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>評価 &#8212; saealib 0.1.1.dev251+g52ed09499 ドキュメント</title>
+    <title>評価 &#8212; saealib 0.1.1.dev252+g618e11e05 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=ab28e782"></script>
+    <script src="../_static/documentation_options.js?v=497c0d13"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -904,7 +904,7 @@
 </table>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code>は別のEvaluatorを包む（または自身で評価する）ことができ、<code class="docutils literal notranslate"><span class="pre">max_workers</span></code>、<code class="docutils literal notranslate"><span class="pre">max_pending</span></code>、<code class="docutils literal notranslate"><span class="pre">timeout</span></code>、<code class="docutils literal notranslate"><span class="pre">retry_limit</span></code>、<code class="docutils literal notranslate"><span class="pre">on_failure</span></code>で送信する処理を制限します。
-失敗はその行に留まります。リクエストが計算済みの行は候補ID付きで保持され、残りの行だけが再試行・再課金されます。<code class="docutils literal notranslate"><span class="pre">on_failure=&quot;skip&quot;</span></code>または再試行では提出内の後続行も実行され、<code class="docutils literal notranslate"><span class="pre">on_failure=&quot;raise&quot;</span></code>かつ<code class="docutils literal notranslate"><span class="pre">retry_limit=0</span></code>では最初の失敗行で停止します。目的値、生の制約値、制約違反のいずれかのNaNがその行の失敗となり、正負の無限大は有効な値のままです。自作評価器が成功行を残すには、成功行を候補ID付きで<code class="docutils literal notranslate"><span class="pre">PARTIAL</span></code>更新、またはエラーを伴う終端<code class="docutils literal notranslate"><span class="pre">FAILED</span></code>更新として返します。リクエスト全体の例外は全行の失敗になります。</p>
+失敗はその行に留まります。リクエストが計算済みの行は候補ID付きで保持され、残りの行だけが再試行・再課金されます。<code class="docutils literal notranslate"><span class="pre">on_failure=&quot;skip&quot;</span></code>または再試行では提出内の後続行も実行され、<code class="docutils literal notranslate"><span class="pre">on_failure=&quot;raise&quot;</span></code>かつ<code class="docutils literal notranslate"><span class="pre">retry_limit=0</span></code>では、<code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code>は最初の失敗行で停止し、<code class="docutils literal notranslate"><span class="pre">JoblibEvaluator</span></code>はリクエストの全行を評価して計算済みの行を保持したうえで、行の順で最初の失敗を送出します。どちらの評価器でも、目的値または制約値の個数が合わない行は失敗になります。目的値、生の制約値、制約違反のいずれかのNaNがその行の失敗となり、正負の無限大は有効な値のままです。自作評価器が成功行を残すには、成功行を候補ID付きで<code class="docutils literal notranslate"><span class="pre">PARTIAL</span></code>更新、またはエラーを伴う終端<code class="docutils literal notranslate"><span class="pre">FAILED</span></code>更新として返します。リクエスト全体の例外は全行の失敗になります。</p>
 </section>
 <section id="id2">
 <h2>評価ポリシーと計画<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.EvaluationLimits &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
+    <title>saealib.EvaluationLimits &#8212; saealib 0.1.1.dev252+g618e11e05 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=32325c2c"></script>
+    <script src="../../_static/documentation_options.js?v=d066b6bd"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -864,7 +864,8 @@
 <p>A failure covers its own row: rows the request already computed are kept
 with their candidate IDs, and only the remaining rows are retried and
 charged again. With <code class="docutils literal notranslate"><span class="pre">on_failure=&quot;raise&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">retry_limit=0</span></code> evaluation
-stops at the first failing row; with <code class="docutils literal notranslate"><span class="pre">on_failure=&quot;skip&quot;</span></code> or retries the
+stops at the first failing row, except that <a class="reference internal" href="saealib.JoblibEvaluator.html#saealib.JoblibEvaluator" title="saealib.JoblibEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">JoblibEvaluator</span></code></a>
+evaluates the whole request first; with <code class="docutils literal notranslate"><span class="pre">on_failure=&quot;skip&quot;</span></code> or retries the
 later rows of the submission still run. A NaN objective or raw constraint
 value fails its row; positive and negative infinity stay valid values.</p>
 <dl class="field-list simple">

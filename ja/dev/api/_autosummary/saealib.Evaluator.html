@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.Evaluator &#8212; saealib 0.1.1.dev251+g52ed09499 ドキュメント</title>
+    <title>saealib.Evaluator &#8212; saealib 0.1.1.dev252+g618e11e05 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=ab28e782"></script>
+    <script src="../../_static/documentation_options.js?v=497c0d13"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1012,6 +1012,15 @@
 <dt class="sig sig-object py" id="saealib.Evaluator.evaluate_request">
 <span class="sig-prename descclassname"><span class="pre">Evaluator.</span></span><span class="sig-name descname"><span class="pre">evaluate_request</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">request</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problem</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/evaluators.html#Evaluator.evaluate_request"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.Evaluator.evaluate_request" title="Link to this definition">#</a></dt>
 <dd><p>Evaluate a request, including its public metadata boundary.</p>
+<p>The runtime always calls this method, which passes the payload to
+<a class="reference internal" href="#saealib.Evaluator.evaluate_batch" title="saealib.Evaluator.evaluate_batch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_batch()</span></code></a>.  Override it to read the candidate IDs or the
+metadata of a request; otherwise override <a class="reference internal" href="#saealib.Evaluator.evaluate_batch" title="saealib.Evaluator.evaluate_batch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_batch()</span></code></a>.</p>
+<p><a class="reference internal" href="saealib.SerialEvaluator.html#saealib.SerialEvaluator" title="saealib.SerialEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">SerialEvaluator</span></code></a> and <a class="reference internal" href="saealib.JoblibEvaluator.html#saealib.JoblibEvaluator" title="saealib.JoblibEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">JoblibEvaluator</span></code></a> keep the finished
+rows of a request here, unless <a class="reference internal" href="#saealib.Evaluator.evaluate_batch" title="saealib.Evaluator.evaluate_batch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_batch()</span></code></a> is overridden on
+the class or on the instance.  They then call the override, also through
+<code class="docutils literal notranslate"><span class="pre">super().evaluate_request(request,</span> <span class="pre">problem)</span></code>, and an exception it
+raises fails every row of the request, because the override may change
+the values of the finished rows.</p>
 <p>Wrappers should pass the submitted request through unchanged. A request
 rebuilt by a wrapper loses the runtime's private failure policy, so
 <a class="reference internal" href="saealib.SerialEvaluator.html#saealib.SerialEvaluator" title="saealib.SerialEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">SerialEvaluator</span></code></a> stops at the first failing row.</p>

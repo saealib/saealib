@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.SerialEvaluator &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
+    <title>saealib.SerialEvaluator &#8212; saealib 0.1.1.dev252+g618e11e05 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=32325c2c"></script>
+    <script src="../../_static/documentation_options.js?v=d066b6bd"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1016,6 +1016,9 @@ positive and negative infinity stay valid values.</p>
 <dt class="sig sig-object py" id="saealib.SerialEvaluator.evaluate_batch">
 <span class="sig-prename descclassname"><span class="pre">SerialEvaluator.</span></span><span class="sig-name descname"><span class="pre">evaluate_batch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problem</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/evaluators.html#SerialEvaluator.evaluate_batch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.SerialEvaluator.evaluate_batch" title="Link to this definition">#</a></dt>
 <dd><p>Evaluate a batch, using the problem’s optional evaluation adapter.</p>
+<p>The adapter receives the running request when <code class="docutils literal notranslate"><span class="pre">x</span></code> is its payload, as
+in an override that calls <code class="docutils literal notranslate"><span class="pre">super().evaluate_batch(x,</span> <span class="pre">problem)</span></code>.  For
+any other array it receives request 0 and row numbers as candidate IDs.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1036,7 +1039,8 @@ positive and negative infinity stay valid values.</p>
 <p>A request submitted by the runtime carries its failure policy. A
 request rebuilt by a wrapper loses that mark and stops at the first
 failing row; pass the submitted request through unchanged to keep the
-runtime’s policy.</p>
+runtime’s policy. An overridden <code class="docutils literal notranslate"><span class="pre">evaluate_batch</span></code> is used instead of
+the row handling, and an exception it raises fails every row.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

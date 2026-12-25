@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>CallbackManager &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
+    <title>CallbackManager &#8212; saealib 0.1.1.dev252+g618e11e05 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=32325c2c"></script>
+    <script src="../../_static/documentation_options.js?v=d066b6bd"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -714,6 +714,7 @@ Registration changes made during delivery affect later handlers as they do in di
 <p>During a publication and the delivery of its events, including configuration publications and a standalone run finish, the default SIGINT handler is deferred: the first SIGINT joins the failures in arrival order, a second SIGINT stops immediately, and the handler is restored before failures are raised. A custom SIGINT handler is left untouched.</p>
 <p>A handler that calls <code class="docutils literal notranslate"><span class="pre">runtime.close()</span></code> stops the later handlers of that event and the remaining events. With an ordinary first failure, the caller receives <code class="docutils literal notranslate"><span class="pre">runtime_closed</span></code> with that failure as its cause; if the first failure is a <code class="docutils literal notranslate"><span class="pre">KeyboardInterrupt</span></code> (including a deferred SIGINT), the run still closes but the interrupt propagates unchanged instead of <code class="docutils literal notranslate"><span class="pre">runtime_closed</span></code>.
 Events sent before a publication (for example a translated role event during a trial, a generation start before its trial, or the initial evaluation request before the initial publication) and exceptions raised by role methods keep fail-fast behavior: a trial rolls back, and an initial request handler failure remains fatal.
+When a transition fails after its evaluation, the caller receives the error of the transition, and a failure of a <code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code> handler for that evaluation is reported with a <code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>.
 Direct <code class="docutils literal notranslate"><span class="pre">CallbackManager.dispatch(event)</span></code> also stops at the first handler exception.</p>
 </section>
 <section id="default-logging-output">

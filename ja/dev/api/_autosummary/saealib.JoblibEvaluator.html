@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.JoblibEvaluator &#8212; saealib 0.1.1.dev251+g52ed09499 ドキュメント</title>
+    <title>saealib.JoblibEvaluator &#8212; saealib 0.1.1.dev252+g618e11e05 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=ab28e782"></script>
+    <script src="../../_static/documentation_options.js?v=497c0d13"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -866,7 +866,16 @@
 <code class="docutils literal notranslate"><span class="pre">Parallel</span></code> / <code class="docutils literal notranslate"><span class="pre">delayed</span></code> interface.  The default backend <code class="docutils literal notranslate"><span class="pre">&quot;loky&quot;</span></code>
 uses cloudpickle, so problem functions defined as lambdas or closures
 are handled without extra serialisation work.</p>
-<p>Switching to Dask or Ray is a single-parameter change:</p>
+<p>A failure covers its own row: every row of a request is evaluated, the
+computed rows are kept and only the failed rows are retried.  With
+<code class="docutils literal notranslate"><span class="pre">on_failure=&quot;raise&quot;</span></code> and no retry left, the first failure in row order is
+raised after the whole request.  An exception that cannot be sent back from
+a worker process is reported as <code class="xref py py-class docutils literal notranslate"><span class="pre">EvaluationError</span></code>
+with its type name and message.  With <code class="docutils literal notranslate"><span class="pre">&quot;loky&quot;</span></code>, a worker process that dies
+fails every row of its request, because the row that killed it is unknown.
+<code class="docutils literal notranslate"><span class="pre">&quot;multiprocessing&quot;</span></code> does not notice a dead worker, and the request never
+ends.</p>
+<p>The name of another registered joblib backend is passed on to joblib:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">JoblibEvaluator</span><span class="p">(</span><span class="n">n_jobs</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="s2">&quot;dask&quot;</span><span class="p">)</span>   <span class="c1"># Dask cluster</span>
 <span class="n">JoblibEvaluator</span><span class="p">(</span><span class="n">n_jobs</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="s2">&quot;ray&quot;</span><span class="p">)</span>    <span class="c1"># Ray cluster</span>
 </pre></div>
@@ -875,13 +884,15 @@ are handled without extra serialisation work.</p>
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>n_jobs</strong> (<em>int</em>) -- Number of parallel workers.  <code class="docutils literal notranslate"><span class="pre">-1</span></code> uses all available CPU cores
-(joblib convention).  <code class="docutils literal notranslate"><span class="pre">1</span></code> disables parallelism (equivalent to
-<a class="reference internal" href="saealib.SerialEvaluator.html#saealib.SerialEvaluator" title="saealib.SerialEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">SerialEvaluator</span></code></a> but with joblib overhead).</p></li>
+(joblib convention).  <code class="docutils literal notranslate"><span class="pre">1</span></code> disables parallelism.</p></li>
 <li><p><strong>backend</strong> (<em>str</em>) -- joblib backend name.  <code class="docutils literal notranslate"><span class="pre">&quot;loky&quot;</span></code> (default) launches fresh worker
 processes with cloudpickle serialisation.  Other built-in options:
-<code class="docutils literal notranslate"><span class="pre">&quot;threading&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;multiprocessing&quot;</span></code>.  Third-party backends
+<code class="docutils literal notranslate"><span class="pre">&quot;threading&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;multiprocessing&quot;</span></code>.  With more than one worker,
+<code class="docutils literal notranslate"><span class="pre">&quot;multiprocessing&quot;</span></code> needs a problem that <code class="docutils literal notranslate"><span class="pre">pickle</span></code> can serialize, so
+its functions must be defined at module level; any other problem is
+refused.  Third-party backends
 <code class="docutils literal notranslate"><span class="pre">&quot;dask&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;ray&quot;</span></code> require the corresponding packages and a
-running cluster.</p></li>
+running cluster; saealib is not tested with them.</p></li>
 <li><p><strong>**joblib_kwargs</strong> (<em>object</em>) -- Additional keyword arguments forwarded verbatim to
 <code class="docutils literal notranslate"><span class="pre">joblib.Parallel</span></code>.  Useful for <code class="docutils literal notranslate"><span class="pre">verbose</span></code>, <code class="docutils literal notranslate"><span class="pre">prefer</span></code>,
 <code class="docutils literal notranslate"><span class="pre">require</span></code>, <code class="docutils literal notranslate"><span class="pre">timeout</span></code>, etc.</p></li>
@@ -896,13 +907,11 @@ running cluster.</p></li>
 </dl>
 <p class="rubric">メモ</p>
 <p><strong>Island-model nested parallelism</strong>: when multiple islands each own a
-<code class="docutils literal notranslate"><span class="pre">JoblibEvaluator</span></code>, CPU cores may be over-subscribed.  Set
-<code class="docutils literal notranslate"><span class="pre">n_jobs=1</span></code> per island evaluator and let the island-level parallelism
-control concurrency, or use <code class="docutils literal notranslate"><span class="pre">joblib.parallel_backend</span></code> as a context
-manager to limit inner workers.</p>
-<p>Async evaluation is out of scope for this class.  Asynchronous
-candidate dispatch would require changes to the <code class="docutils literal notranslate"><span class="pre">Algorithm.ask</span></code> /
-<code class="docutils literal notranslate"><span class="pre">Algorithm.tell</span></code> interface and is tracked separately.</p>
+<code class="docutils literal notranslate"><span class="pre">JoblibEvaluator</span></code>, CPU cores may be over-subscribed.  Choose
+<code class="docutils literal notranslate"><span class="pre">n_jobs</span></code> so that the sum over the evaluators fits the available cores.
+A surrounding <code class="docutils literal notranslate"><span class="pre">joblib.parallel_backend</span></code> does not change the number of
+workers, because the evaluator passes its own <code class="docutils literal notranslate"><span class="pre">n_jobs</span></code>.</p>
+<p>Wrap the evaluator in <a class="reference internal" href="saealib.AsyncEvaluator.html#saealib.AsyncEvaluator" title="saealib.AsyncEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code></a> for asynchronous evaluation.</p>
 <p>This evaluator does not use <code class="docutils literal notranslate"><span class="pre">Problem.evaluate_batch</span></code> even when a
 <code class="docutils literal notranslate"><span class="pre">Problem</span></code> overrides it; combining per-row parallel dispatch (this
 class) with a single vectorized batch call is tracked separately.</p>
@@ -933,7 +942,7 @@ class) with a single vectorized batch call is tracked separately.</p>
 <td><p>Evaluate candidates in parallel using joblib.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.JoblibEvaluator.evaluate_request" title="saealib.JoblibEvaluator.evaluate_request"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate_request</span></code></a></p></td>
-<td><p>Evaluate a request, including its public metadata boundary.</p></td>
+<td><p>Evaluate every row of a request and keep the rows that succeed.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.JoblibEvaluator.has_partial_lifecycle_override" title="saealib.JoblibEvaluator.has_partial_lifecycle_override"><code class="xref py py-obj docutils literal notranslate"><span class="pre">has_partial_lifecycle_override</span></code></a></p></td>
 <td><p>Return whether lifecycle adapter methods are only partly overridden.</p></td>
@@ -1068,11 +1077,10 @@ class) with a single vectorized batch call is tracked separately.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.JoblibEvaluator.evaluate_request">
-<span class="sig-prename descclassname"><span class="pre">JoblibEvaluator.</span></span><span class="sig-name descname"><span class="pre">evaluate_request</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">request</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problem</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.JoblibEvaluator.evaluate_request" title="Link to this definition">#</a></dt>
-<dd><p>Evaluate a request, including its public metadata boundary.</p>
-<p>Wrappers should pass the submitted request through unchanged. A request
-rebuilt by a wrapper loses the runtime's private failure policy, so
-<a class="reference internal" href="saealib.SerialEvaluator.html#saealib.SerialEvaluator" title="saealib.SerialEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">SerialEvaluator</span></code></a> stops at the first failing row.</p>
+<span class="sig-prename descclassname"><span class="pre">JoblibEvaluator.</span></span><span class="sig-name descname"><span class="pre">evaluate_request</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">request</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problem</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/evaluators.html#JoblibEvaluator.evaluate_request"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.JoblibEvaluator.evaluate_request" title="Link to this definition">#</a></dt>
+<dd><p>Evaluate every row of a request and keep the rows that succeed.</p>
+<p>An overridden <code class="docutils literal notranslate"><span class="pre">evaluate_batch</span></code> is used instead, and an exception it
+raises fails every row.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

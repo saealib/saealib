@@ -63,6 +63,7 @@ During a publication and the delivery of its events, including configuration pub
 
 A handler that calls `runtime.close()` stops the later handlers of that event and the remaining events. With an ordinary first failure, the caller receives `runtime_closed` with that failure as its cause; if the first failure is a `KeyboardInterrupt` (including a deferred SIGINT), the run still closes but the interrupt propagates unchanged instead of `runtime_closed`.
 Events sent before a publication (for example a translated role event during a trial, a generation start before its trial, or the initial evaluation request before the initial publication) and exceptions raised by role methods keep fail-fast behavior: a trial rolls back, and an initial request handler failure remains fatal.
+When a transition fails after its evaluation, the caller receives the error of the transition, and a failure of a `PostEvaluationRequestEvent` handler for that evaluation is reported with a `RuntimeWarning`.
 Direct `CallbackManager.dispatch(event)` also stops at the first handler exception.
 
 ## Default logging output

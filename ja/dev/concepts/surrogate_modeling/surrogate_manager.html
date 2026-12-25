@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>サロゲート管理 &#8212; saealib 0.1.1.dev256+g00cfc14e4 ドキュメント</title>
+    <title>サロゲート管理 &#8212; saealib 0.1.1.dev257+g1d8c39fd9 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b1716315"></script>
+    <script src="../../_static/documentation_options.js?v=e62e58b3"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -638,7 +638,8 @@
 <p><code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">accuracy_evaluator=None)</span></code>は、<code class="docutils literal notranslate"><span class="pre">training_set</span></code>省略時に<code class="docutils literal notranslate"><span class="pre">KNNObjectiveSet(n_neighbors=50)</span></code>が使われます。<code class="docutils literal notranslate"><span class="pre">n_neighbors</span></code>は<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>自体のコンストラクタ引数ではなく、既定の<code class="docutils literal notranslate"><span class="pre">training_set</span></code>が持つパラメータです。候補間で同一の<code class="docutils literal notranslate"><span class="pre">surrogate</span></code>インスタンスを使い回して再フィットする実装のため、スレッドセーフではありません。</p>
 <p><code class="docutils literal notranslate"><span class="pre">CompositeSurrogateManager(managers)</span></code>は各名前付きマネージャーの<code class="docutils literal notranslate"><span class="pre">predict()</span></code>を呼び出し、複数チャンネルの<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>を返します。<code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>を使うとチャンネルごとにacquisitionを評価し、結果のスコア配列を<code class="docutils literal notranslate"><span class="pre">product_combine</span></code>または<code class="docutils literal notranslate"><span class="pre">rank_weighted_combine(weights=None)</span></code>で組み合わせられます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">PairwiseSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">n_ref=10)</span></code>は、<code class="docutils literal notranslate"><span class="pre">training_set</span></code>省略時に<code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet()</span></code>が使われます。</p>
-<p>各マネージャーの<code class="docutils literal notranslate"><span class="pre">training_set</span></code>/<code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code>引数の詳細は、それぞれ<a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>と<a class="reference internal" href="surrogate_switching.html"><span class="std std-doc">サロゲート精度評価と動的切り替え</span></a>を参照してください。</p>
+<p>各マネージャーの<code class="docutils literal notranslate"><span class="pre">training_set</span></code>/<code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code>引数の詳細は、それぞれ<a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>と<a class="reference internal" href="surrogate_switching.html"><span class="std std-doc">サロゲート精度評価と動的切り替え</span></a>を参照してください。
+フィットの前に、マネージャーは<code class="docutils literal notranslate"><span class="pre">target_kind</span></code>が<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>または<code class="docutils literal notranslate"><span class="pre">&quot;constraint&quot;</span></code>の学習データ集合から無限大の目的値を持つ行を除き、実行ごとに1回、その件数と、失敗した評価では例外を送出するかNaNを返して<code class="docutils literal notranslate"><span class="pre">on_failure=&quot;skip&quot;</span></code>を使う案内を含む警告を送出します。</p>
 <section id="acquisition">
 <h3>アーカイブベースのacquisition<a class="headerlink" href="#acquisition" title="Link to this heading">#</a></h3>
 <p>これらのacquisitionは候補の幾何学的な特徴をアーカイブと直接比較してスコア化するため、サロゲートの予測を必要としません。</p>

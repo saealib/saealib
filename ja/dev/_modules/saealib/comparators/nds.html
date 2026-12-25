@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.comparators.nds &#8212; saealib 0.1.1.dev256+g00cfc14e4 ドキュメント</title>
+    <title>saealib.comparators.nds &#8212; saealib 0.1.1.dev257+g1d8c39fd9 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=b1716315"></script>
+    <script src="../../../_static/documentation_options.js?v=e62e58b3"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -987,7 +987,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    NumPy dominance matrix accumulated one objective at a time (peak memory</span>
 <span class="sd">    O(N^2), no (N, N, M) tensor), replacing the original Python double loop.</span>
 
-<span class="sd">    NaN rows are treated as infinitely bad and placed in the last front.</span>
+<span class="sd">    Each NaN row forms its own sentinel front in ``fronts`` after the real</span>
+<span class="sd">    fronts, while all NaN rows share the sentinel rank in ``ranks``.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1304,7 +1305,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">cd</span><span class="p">[</span><span class="n">order</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span>
         <span class="n">cd</span><span class="p">[</span><span class="n">order</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span>
         <span class="n">f_range</span> <span class="o">=</span> <span class="n">f_front</span><span class="p">[</span><span class="n">order</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">obj</span><span class="p">]</span> <span class="o">-</span> <span class="n">f_front</span><span class="p">[</span><span class="n">order</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">obj</span><span class="p">]</span>
-        <span class="k">if</span> <span class="n">f_range</span> <span class="o">&lt;</span> <span class="mf">1e-12</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">f_range</span><span class="p">)</span> <span class="ow">or</span> <span class="n">f_range</span> <span class="o">&lt;</span> <span class="mf">1e-12</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>
             <span class="n">cd</span><span class="p">[</span><span class="n">order</span><span class="p">[</span><span class="n">k</span><span class="p">]]</span> <span class="o">+=</span> <span class="p">(</span>

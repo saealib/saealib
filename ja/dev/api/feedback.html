@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>フィードバックAPI &#8212; saealib 0.1.1.dev256+g00cfc14e4 ドキュメント</title>
+    <title>フィードバックAPI &#8212; saealib 0.1.1.dev257+g1d8c39fd9 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=b1716315"></script>
+    <script src="../_static/documentation_options.js?v=e62e58b3"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -866,7 +866,7 @@
 <td><p>Return completed true objective rows.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.PredictedFeedback.html#saealib.PredictedFeedback" title="saealib.PredictedFeedback"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.PredictedFeedback</span></code></a></p></td>
-<td><p>Return the objective prediction channel.</p></td>
+<td><p>Return the objective prediction channel with <code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code> false.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.MixedFeedback.html#saealib.MixedFeedback" title="saealib.MixedFeedback"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.MixedFeedback</span></code></a></p></td>
 <td><p>Prefer true rows and fill the remainder from objective predictions.</p></td>
@@ -875,12 +875,12 @@
 <td><p>Return an empty feedback batch.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.ComparatorWorstFallback.html#saealib.ComparatorWorstFallback" title="saealib.ComparatorWorstFallback"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.ComparatorWorstFallback</span></code></a></p></td>
-<td><p>Fill missing rows with the comparator's worst population objective.</p></td>
+<td><p>Fill missing rows with the comparator's worst finite population objective.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">TrueOnlyFeedback</span></code>は真の評価だけを使い、<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code>はサロゲートによる目的値予測を使い、<code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code>は真の値を優先して不足する行を予測で埋め、<code class="docutils literal notranslate"><span class="pre">NoFeedback</span></code>は空のフィードバック結果を返します。<code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback</span></code>は別のビルダーを包み、利用できる値がない候補にフォールバック方針を適用します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">TrueOnlyFeedback</span></code>は真の評価だけを使い、<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code>は各行の<code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code>をfalseにしてサロゲートによる目的値予測を使い、<code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code>は真の値を優先して不足する行を予測で埋め、<code class="docutils literal notranslate"><span class="pre">NoFeedback</span></code>は空のフィードバック結果を返します。<code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback</span></code>は別のビルダーを包み、利用できる値がない候補にフォールバック方針を適用します。</p>
 </section>
 <section id="id2">
 <h2>方針<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>

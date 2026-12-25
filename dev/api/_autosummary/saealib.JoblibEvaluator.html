@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.JoblibEvaluator &#8212; saealib 0.1.1.dev256+g00cfc14e4 documentation</title>
+    <title>saealib.JoblibEvaluator &#8212; saealib 0.1.1.dev257+g1d8c39fd9 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=286bd8bb"></script>
+    <script src="../../_static/documentation_options.js?v=7f34e31d"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -913,7 +913,9 @@ workers, because the evaluator passes its own <code class="docutils literal notr
 <p>Wrap the evaluator in <a class="reference internal" href="saealib.AsyncEvaluator.html#saealib.AsyncEvaluator" title="saealib.AsyncEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code></a> for asynchronous evaluation.</p>
 <p>This evaluator does not use <code class="docutils literal notranslate"><span class="pre">Problem.evaluate_batch</span></code> even when a
 <code class="docutils literal notranslate"><span class="pre">Problem</span></code> overrides it; combining per-row parallel dispatch (this
-class) with a single vectorized batch call is tracked separately.</p>
+class) with a single vectorized batch call is tracked separately.  When
+the problem has an <code class="docutils literal notranslate"><span class="pre">evaluation_adapter</span></code>, the adapter transforms the
+request once in the calling process and workers evaluate its rows.</p>
 </dd></dl>
 
 <p class="rubric">Methods</p>
@@ -1058,10 +1060,13 @@ class) with a single vectorized batch call is tracked separately.</p>
 <dt class="sig sig-object py" id="saealib.JoblibEvaluator.evaluate_batch">
 <span class="sig-prename descclassname"><span class="pre">JoblibEvaluator.</span></span><span class="sig-name descname"><span class="pre">evaluate_batch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problem</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/evaluators.html#JoblibEvaluator.evaluate_batch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.JoblibEvaluator.evaluate_batch" title="Link to this definition">#</a></dt>
 <dd><p>Evaluate candidates in parallel using joblib.</p>
+<p>With a problem evaluation adapter, the adapter transforms the batch
+once in this process as in <a class="reference internal" href="saealib.SerialEvaluator.html#saealib.SerialEvaluator" title="saealib.SerialEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">SerialEvaluator</span></code></a>; workers evaluate
+the transformed rows.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>x</strong> (<em>np.ndarray</em>) – Design vectors to evaluate.  shape = (n, dim)</p></li>
+<li><p><strong>x</strong> (<em>GenomeBatch</em><em> or </em><em>np.ndarray</em>) – Genomes or design vectors to evaluate.  shape = (n, dim)</p></li>
 <li><p><strong>problem</strong> (<a class="reference internal" href="saealib.Problem.html#saealib.Problem" title="saealib.Problem"><em>Problem</em></a>) – The optimization problem providing the objective and constraints.</p></li>
 </ul>
 </dd>
@@ -1079,7 +1084,9 @@ class) with a single vectorized batch call is tracked separately.</p>
 <span class="sig-prename descclassname"><span class="pre">JoblibEvaluator.</span></span><span class="sig-name descname"><span class="pre">evaluate_request</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">request</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problem</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/evaluators.html#JoblibEvaluator.evaluate_request"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.JoblibEvaluator.evaluate_request" title="Link to this definition">#</a></dt>
 <dd><p>Evaluate every row of a request and keep the rows that succeed.</p>
 <p>An overridden <code class="docutils literal notranslate"><span class="pre">evaluate_batch</span></code> is used instead, and an exception it
-raises fails every row.</p>
+raises fails every row.  With a problem evaluation adapter, the
+adapter transforms the request once in the calling process and workers
+evaluate the transformed rows.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

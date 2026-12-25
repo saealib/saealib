@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Population &#8212; saealib 0.1.1.dev256+g00cfc14e4 ドキュメント</title>
+    <title>Population &#8212; saealib 0.1.1.dev257+g1d8c39fd9 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b1716315"></script>
+    <script src="../../_static/documentation_options.js?v=e62e58b3"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -636,7 +636,7 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 <td><p>別の<code class="docutils literal notranslate"><span class="pre">Population</span></code>またはdictから個体群をまとめて追加する</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">extract(indices)</span></code></p></td>
-<td><p>インデックス配列/スライスで部分集合を新しい<code class="docutils literal notranslate"><span class="pre">Population</span></code>として取り出す</p></td>
+<td><p>インデックス配列、boolマスク、スライスで部分集合を新しい<code class="docutils literal notranslate"><span class="pre">Population</span></code>として取り出す。boolマスクは有効な行ごとに1要素必要</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">truncate(new_size)</span></code> / <code class="docutils literal notranslate"><span class="pre">delete(index)</span></code> / <code class="docutils literal notranslate"><span class="pre">clear()</span></code></p></td>
 <td><p>サイズ変更と削除</p></td>
@@ -667,7 +667,8 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">set_cache</span></code>/<code class="docutils literal notranslate"><span class="pre">get_cache</span></code>によるキャッシュは、<code class="docutils literal notranslate"><span class="pre">append</span></code>/<code class="docutils literal notranslate"><span class="pre">delete</span></code>/<code class="docutils literal notranslate"><span class="pre">update_array</span></code>/<code class="docutils literal notranslate"><span class="pre">add_columns</span></code>/<code class="docutils literal notranslate"><span class="pre">drop_columns</span></code>など個体群を変更する操作を呼ぶたびに自動的に無効化されます。
 <code class="docutils literal notranslate"><span class="pre">drop_columns</span></code>は、設計変数・目的関数・制約・制約違反・候補ID・目的値の出所・<code class="docutils literal notranslate"><span class="pre">in_bounds</span></code>の各列を残し、アーカイブでは<code class="docutils literal notranslate"><span class="pre">key_attr</span></code>列と<code class="docutils literal notranslate"><span class="pre">append</span></code>ポリシーのアーカイブの観測列も残します。これらを削除しようとすると<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。使用中の部品が要求する列を削除すると、その列を読む次の<code class="docutils literal notranslate"><span class="pre">ask</span></code>または<code class="docutils literal notranslate"><span class="pre">tell</span></code>が<code class="docutils literal notranslate"><span class="pre">KeyError</span></code>で失敗します。<code class="docutils literal notranslate"><span class="pre">append</span></code>や<code class="docutils literal notranslate"><span class="pre">truncate</span></code>と同じく、どちらの操作も有効な<code class="docutils literal notranslate"><span class="pre">Individual</span></code>ビューを無効化し、同じ個体群の並行変更は未対応です。
-<a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">NSGA2Comparator</span></a>がフロント分割と混雑度距離の計算結果を世代内で使い回す際に、この仕組みを利用しています。</p>
+<code class="docutils literal notranslate"><span class="pre">extend()</span></code>に<code class="docutils literal notranslate"><span class="pre">genome</span></code>または<code class="docutils literal notranslate"><span class="pre">genomes</span></code>を含む列マッピングを渡すと、行数はそのゲノムから数え、長さの異なる列は<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。</p>
+<p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">NSGA2Comparator</span></a>がフロント分割と混雑度距離の計算結果を世代内で使い回す際に、この仕組みを利用しています。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span><span class="p">,</span> <span class="n">PopulationAttribute</span>
 
@@ -700,7 +701,7 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 <section id="archive">
 <h2>Archive<a class="headerlink" href="#archive" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Archive</span></code>は、<code class="docutils literal notranslate"><span class="pre">ArchiveMixin</span></code>を<code class="docutils literal notranslate"><span class="pre">Population</span></code>にミックスインした具象クラスで、評価済み解を重複なく蓄積する目的で使います。</p>
-<p><code class="docutils literal notranslate"><span class="pre">add(element,</span> <span class="pre">**kwargs)</span></code>は<code class="docutils literal notranslate"><span class="pre">append</span></code>とほぼ同じ引数を取りますが、重複解を無視する点が異なります。
+<p><code class="docutils literal notranslate"><span class="pre">add(element,</span> <span class="pre">**kwargs)</span></code>は<code class="docutils literal notranslate"><span class="pre">append</span></code>とほぼ同じ引数を取りますが、重複解を無視する点が異なります。実行がすでにアーカイブにある点の真の評価を追加し、その<code class="docutils literal notranslate"><span class="pre">f</span></code>または<code class="docutils literal notranslate"><span class="pre">g</span></code>が保存値と異なる場合、実行ごとに1回<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>を送出します。アーカイブと<code class="docutils literal notranslate"><span class="pre">result()</span></code>は最初の値を保持し、後の値はPopulationまたはParetoアーカイブに残ることがあります。
 重複判定に使う属性は<code class="docutils literal notranslate"><span class="pre">key_attr</span></code>引数（既定<code class="docutils literal notranslate"><span class="pre">&quot;x&quot;</span></code>）で指定し、<code class="docutils literal notranslate"><span class="pre">atol</span></code>/<code class="docutils literal notranslate"><span class="pre">rtol</span></code>で許容誤差を調整します。
 <code class="docutils literal notranslate"><span class="pre">get_knn(x,</span> <span class="pre">k)</span></code>はkd-tree（初回呼び出し時に遅延構築される）による近傍検索を提供し、<a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">LocalSurrogateManager</span></a>の既定<code class="docutils literal notranslate"><span class="pre">training_set</span></code>が候補ごとの局所学習データを集める際に使います。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span>
@@ -718,7 +719,7 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 <h2>ParetoArchive<a class="headerlink" href="#paretoarchive" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code>は、<code class="docutils literal notranslate"><span class="pre">ParetoMixin</span></code>を<code class="docutils literal notranslate"><span class="pre">Population</span></code>にミックスインした具象クラスで、非優越解集合を常時維持します。</p>
 <p>新規解を追加するたびに、その解に支配される既存解を削除し、新規解自体が既存解に支配されている場合はその新規解を破棄します。
-<code class="docutils literal notranslate"><span class="pre">f</span></code>にNaNを含む行は格納されず、<code class="docutils literal notranslate"><span class="pre">add</span></code>は<code class="docutils literal notranslate"><span class="pre">-1</span></code>を返します。
+<code class="docutils literal notranslate"><span class="pre">f</span></code>にNaNを含む行は格納されず、<code class="docutils literal notranslate"><span class="pre">add</span></code>は<code class="docutils literal notranslate"><span class="pre">-1</span></code>を返します。無限大の目的値は値として格納され、そのまま順位付けに使われます。
 支配関係の判定は実行可能性優先方式で行われます。
 実行可能解は常に実行不可能解を支配し、両方が実行可能な場合にのみ<a class="reference internal" href="../problem_and_ranking/dominance.html"><span class="std std-doc">Dominator</span></a>の<code class="docutils literal notranslate"><span class="pre">dominates</span></code>が使われます。
 アーカイブがProblemの制約を<code class="docutils literal notranslate"><span class="pre">constraints</span></code>引数で受け取り、行が<code class="docutils literal notranslate"><span class="pre">g</span></code>列を持つ場合、実行可能性は制約定義から決まります。制約ごとの違反量が許容幅の内側ですべて0の行が実行可能であり、<code class="docutils literal notranslate"><span class="pre">Result</span></code>や履歴と同じ判定です。
@@ -730,15 +731,14 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 <section id="id4">
 <h2>Populationの拡張<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">ArchiveMixin</span></code>/<code class="docutils literal notranslate"><span class="pre">ParetoMixin</span></code>は、<code class="docutils literal notranslate"><span class="pre">Population</span></code>のサブクラスに多重継承でミックスインするという前提で設計されています。
-独自の個体群管理ロジックが必要な場合、これらのMixinを組み合わせた新しいクラス（<code class="docutils literal notranslate"><span class="pre">class</span> <span class="pre">MyArchive(ArchiveMixin,</span> <span class="pre">Population):</span> <span class="pre">...</span></code>）を定義できます。
-また<a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>の<code class="docutils literal notranslate"><span class="pre">population_class</span></code>/<code class="docutils literal notranslate"><span class="pre">archive_class</span></code>をオーバーライドすれば、<code class="docutils literal notranslate"><span class="pre">Initializer</span></code>が生成するPopulation/Archiveを独自サブクラスに差し替えられます。 どちらも標準の<code class="docutils literal notranslate"><span class="pre">Population</span></code>/<code class="docutils literal notranslate"><span class="pre">Archive</span></code>が既定のため、オーバーライドは任意です。</p>
+独自の個体群管理ロジックが必要な場合、これらのMixinを組み合わせた新しいクラス（<code class="docutils literal notranslate"><span class="pre">class</span> <span class="pre">MyArchive(ArchiveMixin,</span> <span class="pre">Population):</span> <span class="pre">...</span></code>）を定義できます。</p>
 </section>
 <section id="id5">
 <h2>関連コンポーネント<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../execution_and_evaluation/initialization.html"><span class="std std-doc">Initializer</span></a>：<code class="docutils literal notranslate"><span class="pre">Population</span></code>/<code class="docutils literal notranslate"><span class="pre">Archive</span></code>/<code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code>を実行開始時に構築する</p></li>
 <li><p><a class="reference internal" href="optimization_state.html"><span class="std std-doc">OptimizationState</span></a>：構築後の<code class="docutils literal notranslate"><span class="pre">Population</span></code>/<code class="docutils literal notranslate"><span class="pre">Archive</span></code>/<code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code>を保持する状態オブジェクト</p></li>
-<li><p><a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>：<code class="docutils literal notranslate"><span class="pre">population_class</span></code>/<code class="docutils literal notranslate"><span class="pre">archive_class</span></code>で具象クラスを差し替える</p></li>
+<li><p><a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>：作業用Populationと<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>を消費する</p></li>
 <li><p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">set_cache</span></code>/<code class="docutils literal notranslate"><span class="pre">get_cache</span></code>によるソート結果の使い回し</p></li>
 <li><p><a class="reference internal" href="../problem_and_ranking/dominance.html"><span class="std std-doc">Dominance</span></a>：<code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code>が非優越解判定に使う<code class="docutils literal notranslate"><span class="pre">Dominator</span></code></p></li>
 <li><p><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>：<code class="docutils literal notranslate"><span class="pre">Archive.get_knn</span></code>を使う局所学習データの収集</p></li>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.PymooProblem &#8212; saealib 0.1.1.dev256+g00cfc14e4 ドキュメント</title>
+    <title>saealib.PymooProblem &#8212; saealib 0.1.1.dev257+g1d8c39fd9 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b1716315"></script>
+    <script src="../../_static/documentation_options.js?v=e62e58b3"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -935,10 +935,14 @@ flip — both conventions agree on &quot;feasible when &lt;= 0&quot;); <code cla
 Each element must be +1 (maximize) or -1 (minimize).</p></li>
 <li><p><strong>lb</strong> (<em>array_like</em><em>, </em><em>optional</em>) -- Lower bounds for design variables. A scalar is broadcast to all
 dimensions; otherwise, the array must have length dim.
-Required when <em>variables</em> is not provided.</p></li>
+Required when <em>variables</em> is not provided. The bundled vector
+initializers sample between the bounds and need finite bounds;
+<code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code> needs them when the space samples them.</p></li>
 <li><p><strong>ub</strong> (<em>array_like</em><em>, </em><em>optional</em>) -- Upper bounds for design variables. A scalar is broadcast to all
 dimensions; otherwise, the array must have length dim.
-Required when <em>variables</em> is not provided.</p></li>
+Required when <em>variables</em> is not provided. The bundled vector
+initializers sample between the bounds and need finite bounds;
+<code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code> needs them when the space samples them.</p></li>
 <li><p><strong>constraints</strong> (<em>list</em><em>[</em><a class="reference internal" href="saealib.InequalityConstraint.html#saealib.InequalityConstraint" title="saealib.InequalityConstraint"><em>InequalityConstraint</em></a><em>]</em><em>, </em><em>optional</em>) -- List of inequality constraint definitions. Default: empty list.</p></li>
 <li><p><strong>variables</strong> (<em>list</em><em>[</em><a class="reference internal" href="saealib.Variable.html#saealib.Variable" title="saealib.Variable"><em>Variable</em></a><em>]</em><em>, </em><em>optional</em>) -- Per-dimension variable definitions.  When provided, <em>lb</em> and <em>ub</em>
 are derived from the variable bounds.  <code class="docutils literal notranslate"><span class="pre">len(variables)</span></code> must equal

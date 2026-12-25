@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev256+g00cfc14e4 documentation</title>
+    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev257+g1d8c39fd9 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=286bd8bb"></script>
+    <script src="../../_static/documentation_options.js?v=7f34e31d"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -600,7 +600,8 @@ An <code class="docutils literal notranslate"><span class="pre">rng</span></code
 <code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code> and <code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code> also accept a constructor <code class="docutils literal notranslate"><span class="pre">rng</span></code>. Only a direct call of the method that draws, without an <code class="docutils literal notranslate"><span class="pre">rng</span></code> argument, uses it: <code class="docutils literal notranslate"><span class="pre">compute_reference</span></code> for <code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code> and <code class="docutils literal notranslate"><span class="pre">score</span></code> for <code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code>. This also holds inside a run, so pass <code class="docutils literal notranslate"><span class="pre">rng</span></code> when you call these methods from your own component.
 For pointwise criteria, the <code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code> convenience base class splits this into two methods.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">compute_reference(archive,</span> <span class="pre">rng=None)</span> <span class="pre">-&gt;</span> <span class="pre">Any</span></code></strong>: On <code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>, computes a reference value used for scoring (such as the current best value) from the archive.
-An acquisition function that doesn’t use a reference value may return <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+An acquisition function that doesn’t use a reference value may return <code class="docutils literal notranslate"><span class="pre">None</span></code>.
+Built-in acquisitions that derive a reference from archive objectives use only rows inside the bounds with finite objective values; when no such row remains, they raise <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> saying there is no row inside the bounds with finite objective values. Infinite predictions remain unusable for objective scoring.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">score(prediction,</span> <span class="pre">reference,</span> <span class="pre">rng=None)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code></strong>: On <code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>, computes a score from <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code> and the reference value.
 As with saealib’s overall convention, a higher score is better.</p>
 <p><code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code> receives no <code class="docutils literal notranslate"><span class="pre">progress</span></code>, so a subclass that needs the decision’s counters (such as <code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code>’s optional <code class="docutils literal notranslate"><span class="pre">beta_schedule</span></code>, which reads <code class="docutils literal notranslate"><span class="pre">progress.decision_count</span></code>) overrides <code class="docutils literal notranslate"><span class="pre">prepare(archive,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">progress)</span></code> directly instead; whatever it returns still flows into <code class="docutils literal notranslate"><span class="pre">score()</span></code> as <code class="docutils literal notranslate"><span class="pre">reference</span></code>.</p>

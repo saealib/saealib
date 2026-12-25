@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Initializer &#8212; saealib 0.1.1.dev256+g00cfc14e4 documentation</title>
+    <title>Initializer &#8212; saealib 0.1.1.dev257+g1d8c39fd9 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=286bd8bb"></script>
+    <script src="../../_static/documentation_options.js?v=7f34e31d"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -634,6 +634,7 @@ With <code class="docutils literal notranslate"><span class="pre">RepeatedEvalua
 </table>
 </div>
 <p>All four share the constructor <code class="docutils literal notranslate"><span class="pre">(n_init_archive,</span> <span class="pre">n_init_population,</span> <span class="pre">seed=None)</span></code>.
+The three vector initializers sample between the bounds and need finite bounds: a variable without a finite lower or upper bound raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> before the first evaluation. <code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code> needs finite bounds only when the space’s <code class="docutils literal notranslate"><span class="pre">sample()</span></code> draws between the bounds. Use finite bounds or an initializer of your own that does not sample between the bounds.
 The vector initializers write candidates into the population’s <code class="docutils literal notranslate"><span class="pre">x</span></code> column; <code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code> writes <code class="docutils literal notranslate"><span class="pre">genome</span></code> through the problem’s <code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>.
 The runtime applies the archive and population sizes after ranking, using <code class="docutils literal notranslate"><span class="pre">n_init_population</span></code> to keep the top candidates.
 Rounding can turn several candidates of a small discrete space into the same row. The archive stores that row once, and the evaluated duplicates fill the initial population up to <code class="docutils literal notranslate"><span class="pre">n_init_population</span></code>.</p>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationState &#8212; saealib 0.1.1.dev256+g00cfc14e4 ドキュメント</title>
+    <title>OptimizationState &#8212; saealib 0.1.1.dev257+g1d8c39fd9 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b1716315"></script>
+    <script src="../../_static/documentation_options.js?v=e62e58b3"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -707,6 +707,7 @@
 </tbody>
 </table>
 </div>
+<p>評価を1回も行わず、空のアーカイブのまま<code class="docutils literal notranslate"><span class="pre">&quot;empty_proposal&quot;</span></code>で終了する実行は、代わりに<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。Initializerを使うか、空のPopulationから候補を提案する戦略を使ってください。</p>
 <p>既定では、各コンポーネント位置が実行エントロピー、位置、置換番号、branchキーから独自のストリームを導出します。コンポーネントに明示した<code class="docutils literal notranslate"><span class="pre">seed</span></code>はその導出ストリームを置き換えるため、実行シードやbranchキーが変わっても同じ値を引きます。1つの最適化が同じステップの中で同じ<code class="docutils literal notranslate"><span class="pre">common</span></code>を渡して作ったbranchは、キーが異なっても同じ乱数を引きます。branchごとに独立したストリームが必要なら、<code class="docutils literal notranslate"><span class="pre">seed</span></code>と<code class="docutils literal notranslate"><span class="pre">common</span></code>をどちらも省略し、異なるキーを使ってください。</p>
 <p>記録された実行の<code class="docutils literal notranslate"><span class="pre">History</span></code>は、観測とは別に<code class="docutils literal notranslate"><span class="pre">runtime.histories</span></code>から参照できます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">History.channel()</span></code>、<code class="docutils literal notranslate"><span class="pre">History.blocks()</span></code>、<code class="docutils literal notranslate"><span class="pre">History.get()</span></code>、<code class="docutils literal notranslate"><span class="pre">History.records()</span></code>が返す配列は読み取り専用です。Pythonのバッファ形式を持つdtypeでは記録メモリを共有し、<code class="docutils literal notranslate"><span class="pre">setflags(write=True)</span></code>は例外になります。datetimeとtimedeltaのブロックは独立した読み取り専用コピーです。</p>

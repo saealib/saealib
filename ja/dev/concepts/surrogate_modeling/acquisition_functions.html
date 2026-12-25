@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev256+g00cfc14e4 ドキュメント</title>
+    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev257+g1d8c39fd9 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b1716315"></script>
+    <script src="../../_static/documentation_options.js?v=e62e58b3"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -601,7 +601,8 @@
 <code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code>と<code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code>はコンストラクタでも<code class="docutils literal notranslate"><span class="pre">rng</span></code>を受け取ります。これが使われるのは、乱数を引くメソッドを<code class="docutils literal notranslate"><span class="pre">rng</span></code>なしで直接呼んだときだけです。該当するメソッドは、<code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code>では<code class="docutils literal notranslate"><span class="pre">compute_reference</span></code>、<code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code>では<code class="docutils literal notranslate"><span class="pre">score</span></code>です。実行内でも同じなので、独自のコンポーネントからこれらを直接呼ぶときは<code class="docutils literal notranslate"><span class="pre">rng</span></code>を渡してください。
 点ごとの基準には、便利な基底クラス<code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>がこの処理を2つのメソッドに分けます。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">compute_reference(archive,</span> <span class="pre">rng=None)</span> <span class="pre">-&gt;</span> <span class="pre">Any</span></code></strong>：<code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>で、スコアリングに使う参照値（現在の最良値など）をアーカイブから計算します。
-参照値を使わない獲得関数は<code class="docutils literal notranslate"><span class="pre">None</span></code>を返してよいです。</p>
+参照値を使わない獲得関数は<code class="docutils literal notranslate"><span class="pre">None</span></code>を返してよいです。
+目的値から参照値を求める組み込み獲得関数は、境界内にあり目的値がすべて有限の行だけを使います。そのような行が残らない場合は、境界内に有限の目的値を持つ行がないと示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。無限大の予測は目的値の採点では利用できない値のままです。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">score(prediction,</span> <span class="pre">reference,</span> <span class="pre">rng=None)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code></strong>：<code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>で、<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>と参照値からスコアを計算します。
 saealib全体の規約どおり、スコアは高いほど良いです。</p>
 <p><code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code>は<code class="docutils literal notranslate"><span class="pre">progress</span></code>を受け取らないため、その判断のカウンターが必要なサブクラス（<code class="docutils literal notranslate"><span class="pre">progress.decision_count</span></code>を読む<code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code>の<code class="docutils literal notranslate"><span class="pre">beta_schedule</span></code>など）は代わりに<code class="docutils literal notranslate"><span class="pre">prepare(archive,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">progress)</span></code>を直接オーバーライドします。その戻り値は<code class="docutils literal notranslate"><span class="pre">reference</span></code>として<code class="docutils literal notranslate"><span class="pre">score()</span></code>にそのまま渡されます。</p>

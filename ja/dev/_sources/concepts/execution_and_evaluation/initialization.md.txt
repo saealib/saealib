@@ -39,6 +39,7 @@ Initializerは候補行を返すだけです。評価や評価回数の計上は
 | `SobolInitializer` | ベクトル`x`形式で`scipy.stats.qmc.Sobol(scramble=True)`を使う |
 
 4クラスともコンストラクタ`(n_init_archive, n_init_population, seed=None)`を共有します。
+ベクトル用の3クラスは境界の間をサンプリングするため、有限の境界が必要です。有限でない下限または上限を持つ変数があると、最初の評価前に`ValidationError`を送出します。`GenomeInitializer`が有限の境界を必要とするのは、空間の`sample()`が境界の間を引く場合だけです。有限の境界を与えるか、境界の間をサンプリングしない独自の初期化子を使ってください。
 ベクトル用Initializerは候補をPopulationの`x`列に書き込み、`GenomeInitializer`は問題の`SearchSpace`を通じて`genome`に書き込みます。
 ランキング後のArchiveとPopulationのサイズはRuntimeが適用し、上位候補を残すために`n_init_population`を使います。
 小さい離散空間では、丸めた結果、複数の候補が同じ行になることがあります。Archiveはその行を1つだけ保存し、評価済みの重複した候補が`n_init_population`に届くまで初期Populationを埋めます。

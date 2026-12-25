@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Problem &#8212; saealib 0.1.1.dev256+g00cfc14e4 documentation</title>
+    <title>Problem &#8212; saealib 0.1.1.dev257+g1d8c39fd9 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=286bd8bb"></script>
+    <script src="../../_static/documentation_options.js?v=7f34e31d"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -614,7 +614,8 @@ It can be omitted when <code class="docutils literal notranslate"><span class="p
 Passing any other value raises an exception at construction time.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">lb</span></code></strong>/<strong><code class="docutils literal notranslate"><span class="pre">ub</span></code></strong>: The lower and upper bounds for a vector design space.
 They are required when neither <code class="docutils literal notranslate"><span class="pre">variables</span></code> nor <code class="docutils literal notranslate"><span class="pre">space</span></code> supplies the representation.
-When <code class="docutils literal notranslate"><span class="pre">variables</span></code> is provided, the bounds are derived from the variables’ ranges.</p>
+When <code class="docutils literal notranslate"><span class="pre">variables</span></code> is provided, the bounds are derived from the variables’ ranges.
+The bundled vector initializers (<code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code>, <code class="docutils literal notranslate"><span class="pre">RandomInitializer</span></code>, <code class="docutils literal notranslate"><span class="pre">SobolInitializer</span></code>) sample between the bounds and need finite bounds: a variable without a finite lower or upper bound raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> before the first evaluation. <code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code> needs finite bounds only when the space’s <code class="docutils literal notranslate"><span class="pre">sample()</span></code> draws between the bounds. Give finite bounds, or use an initializer of your own that does not sample between the bounds.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">constraints</span></code></strong>: A list of constraints (<code class="docutils literal notranslate"><span class="pre">InequalityConstraint</span></code> and <code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code>).
 How to define them is covered in <a class="reference internal" href="../../tutorials/constraints.html"><span class="std std-doc">Constrained Optimization</span></a>.
 <code class="docutils literal notranslate"><span class="pre">Problem</span></code> evaluates constraints and decides feasibility from their definitions. It does not aggregate violations or rank solutions.</p>

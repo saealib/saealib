@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>学習データ集合 &#8212; saealib 0.1.1.dev256+g00cfc14e4 ドキュメント</title>
+    <title>学習データ集合 &#8212; saealib 0.1.1.dev257+g1d8c39fd9 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b1716315"></script>
+    <script src="../../_static/documentation_options.js?v=e62e58b3"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -747,7 +747,9 @@
 <p><code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code>は、<code class="docutils literal notranslate"><span class="pre">g</span></code>の制約ごとの違反量が許容幅の内側ですべて0のサンプルを実行可能とラベル付けします。<code class="docutils literal notranslate"><span class="pre">Result</span></code>とsummary履歴が使うのと同じ判定です。結び付けられた問題に制約がない場合は<code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">&lt;=</span> <span class="pre">0</span></code>にフォールバックします。</p>
 <p><code class="docutils literal notranslate"><span class="pre">source</span></code>引数を持つクラス（<code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code>/<code class="docutils literal notranslate"><span class="pre">TopKBipartitionSet</span></code>/<code class="docutils literal notranslate"><span class="pre">LevelBasedSet</span></code>/<code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>）は、<code class="docutils literal notranslate"><span class="pre">source=&quot;population&quot;</span></code>を指定したときに<code class="docutils literal notranslate"><span class="pre">population=None</span></code>であれば、いずれも<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。
 順位付けを使う集合は、比較器が利用できない場合も<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。
-<code class="docutils literal notranslate"><span class="pre">source=&quot;population&quot;</span></code>と<code class="docutils literal notranslate"><span class="pre">ref_source=&quot;population_best&quot;</span></code>では、評価されなかった<code class="docutils literal notranslate"><span class="pre">PSO</span></code>の粒子のように値のない行を除きます。値のある行が1つもないときは、アーカイブを使います。</p>
+<code class="docutils literal notranslate"><span class="pre">source=&quot;population&quot;</span></code>と<code class="docutils literal notranslate"><span class="pre">ref_source=&quot;population_best&quot;</span></code>では、評価されなかった<code class="docutils literal notranslate"><span class="pre">PSO</span></code>の粒子のように値のない行を除きます。値のある行が1つもないときは、アーカイブを使います。
+無限大の目的値や制約値は評価された値ですが、数値の学習データ集合（<code class="docutils literal notranslate"><span class="pre">ArchiveObjectiveSet</span></code>、<code class="docutils literal notranslate"><span class="pre">KNNObjectiveSet</span></code>、<code class="docutils literal notranslate"><span class="pre">ConstraintObjectiveSet</span></code>、<code class="docutils literal notranslate"><span class="pre">KNNConstraintObjectiveSet</span></code>）は近傍を選ぶ前に無限大の目的値を持つ行を除くため、k近傍集合も有限の目的値を持つ<code class="docutils literal notranslate"><span class="pre">k</span></code>行を返します。ラベル、順位、ペアの集合はそのような行を残します。マネージャーは宣言された<code class="docutils literal notranslate"><span class="pre">target_kind</span></code>に従い、独自の学習データ集合にも同じ有限目的値の絞り込みを適用します。<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>と<code class="docutils literal notranslate"><span class="pre">&quot;constraint&quot;</span></code>は無限大の目的値を除き、<code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code>は残します。有限の行が1つも残らない場合は、すべての目的値が無限大であると示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。行を除いたときは実行ごとに1回、その件数と、失敗した評価では例外を送出するか、NaNを返して<code class="docutils literal notranslate"><span class="pre">on_failure=&quot;skip&quot;</span></code>を使う案内を含む<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>を送出します。
+数値を学習するモデルは無限大の値がどこにあるかを学習しないため、候補をその領域から遠ざけることもありません。そのような領域は制約として表すか、ラベルの学習データ集合を使ってください。</p>
 <p><code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>は、各ペア<code class="docutils literal notranslate"><span class="pre">(a,</span> <span class="pre">b)</span></code>について<code class="docutils literal notranslate"><span class="pre">train_x</span> <span class="pre">=</span> <span class="pre">[x_a,</span> <span class="pre">x_b]</span></code>を連結し、形状<code class="docutils literal notranslate"><span class="pre">(n_pairs,</span> <span class="pre">2*dim)</span></code>の配列を構築します。元の行全体に制約規則を1回適用し、段が異なる組は段で決め、同じ段の2行はその2行だけの集団として比較します。aがbに勝つか同点なら<code class="docutils literal notranslate"><span class="pre">1</span></code>、それ以外は<code class="docutils literal notranslate"><span class="pre">0</span></code>とラベル付けします。
 ペア内の順序はコンポーネントの乱数ストリームで決めるため、ラベルは元の行の並びに左右されません。同点の場合や<code class="docutils literal notranslate"><span class="pre">n_pairs</span></code>が小さい場合は、すべて同じラベルになることもあります。
 集合の他の行の混雑度が組のラベルを決めることはありません。

@@ -29,7 +29,8 @@ Any callable satisfying the signature `__call__(f, direction=None, *, dominator=
 `dda_non_dominated_sort` is guaranteed to return exactly the same `(ranks, fronts)` as `non_dominated_sort`, making it a drop-in alternative provided for scalability when the number of individuals `N` or objectives `M` is large (`M > 100`).
 
 Both handle rows containing NaN the same way.
-Rows containing NaN are excluded from normal front splitting, and are appended one individual at a time as a sentinel front after the final front.
+Rows containing NaN are excluded from normal front splitting.
+In `fronts`, each NaN row is appended as its own one-row sentinel front after the final real front, but in `ranks` all NaN rows share one number: the rank of that sentinel front, `len(real fronts)`.
 
 `sorter` and `dominator` are independent swap axes.
 Both `non_dominated_sort`/`dda_non_dominated_sort` merely call `dominator.dominance_matrix()` internally, and take no part in defining the dominance relation itself.

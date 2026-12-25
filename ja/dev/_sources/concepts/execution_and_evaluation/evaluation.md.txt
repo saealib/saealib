@@ -13,7 +13,7 @@ page_type: concept
 Evaluatorは`EvaluationRequest`を受け取り、`EvaluationResult`を返します。
 リクエストはリクエストID、候補ID、payload（`GenomeBatch`または密な配列）、要求する出力、メタデータを持ちます。Runtimeは返された行を候補IDで対応付けます。`EvaluationResult`の`f`と`g`は行数が一致する必要があり、`candidate_ids`を指定する場合は一意で結果の行数と一致しなければなりません。
 
-`Problem.evaluation_adapter`が設定されている場合、`SerialEvaluator`は`EvaluationAdapter.transform(genomes, request)`を呼び、その戻り値を`Problem.evaluate_batch()`に渡します。未設定でpayloadが`DenseVectorBatch`の場合は`DenseVectorBatch.array`をpayloadとして渡します。
+`Problem.evaluation_adapter`が設定されている場合、`SerialEvaluator`と`JoblibEvaluator`は呼び出し元プロセスでリクエストごとに1回`EvaluationAdapter.transform(genomes, request)`を呼びます。`SerialEvaluator`はその戻り値を`Problem.evaluate_batch()`に渡し、`JoblibEvaluator`はワーカー内でその行を評価します。未設定でpayloadが`DenseVectorBatch`の場合は`DenseVectorBatch.array`をpayloadとして渡します。
 
 `EvaluationResult`は次の値を保持するデータクラスです。
 
@@ -70,7 +70,7 @@ print(result.fe)
 `max_pending`や`max_reserved_fe`によってリクエストを分割するときは候補を分け、どの部分もすべての複製を評価します。`on_failure="skip"`では、どの複製が失敗またはタイムアウトしても、どの順に届いても、候補の値は成功した複製の平均になります。候補が失われるのは、すべての複製が失敗した場合だけです。
 ハード評価予算が複製数より小さい場合は、実行を始める前に`ConfigurationError`になります。
 リクエストの容量、予算、ライフサイクルはRuntimeが所有し、`EvaluationLimits`はEvaluatorがRuntimeに適用を求める上限を表します。
-失敗はその行に留まります。リクエストが計算済みの行は候補ID付きで保持され、残りの行だけが再試行・再課金されます。`on_failure="skip"`または再試行では提出内の後続行も実行され、`on_failure="raise"`かつ`retry_limit=0`では、`SerialEvaluator`は最初の失敗行で停止し、`JoblibEvaluator`はリクエストの全行を評価して計算済みの行を保持したうえで、行の順で最初の失敗を送出します。`SerialEvaluator`と`JoblibEvaluator`では、目的値または制約値の個数が合わない行は失敗になり、1個の目的値が複数の目的に複写されることはありません。値そのもので失敗になるのはNaNだけで、目的値または生の制約値のNaNがその行の失敗となり、正負の無限大は評価器の値としては有効なままで、既定の違反集約は`+inf`の違反を`+inf`のまま保持します。独自の集約も`+inf`は返せますが、NaNや負の値を返してはいけません。自作評価器が成功行を残すには、成功行を候補ID付きで`PARTIAL`更新、またはエラーを伴う終端`FAILED`更新として返します。リクエスト全体の例外は全行の失敗になります。
+失敗はその行に留まります。リクエストが計算済みの行は候補ID付きで保持され、残りの行だけが再試行・再課金されます。`on_failure="skip"`または再試行では提出内の後続行も実行され、`on_failure="raise"`かつ`retry_limit=0`では、`SerialEvaluator`は最初の失敗行で停止し、`JoblibEvaluator`はリクエストの全行を評価して計算済みの行を保持したうえで、行の順で最初の失敗を送出します。`SerialEvaluator`と`JoblibEvaluator`では、目的値または制約値の個数が合わない行は失敗になり、1個の目的値が複数の目的に複写されることはありません。値そのもので失敗になるのはNaNだけで、目的値または生の制約値のNaNがその行の失敗となり、正負の無限大は評価器の値としては有効なままで、既定の違反集約は`+inf`の違反を`+inf`のまま保持します。独自の集約も`+inf`は返せますが、NaNや負の値を返してはいけません。自作評価器が成功行を残すには、成功行を候補ID付きで`PARTIAL`更新、またはエラーを伴う終端`FAILED`更新として返します。リクエスト全体の例外は全行の失敗になります。無限大の目的値や生の制約値はフィードバック、アーカイブ、`Result`に値として保持され、最良側の無限大の目的値は最良として並び、制約を満たすときに答えとなり、実行ごとに1回`RuntimeWarning`を送出します。数値の学習データ集合は無限大の目的値を学習から除き、目的値からアーカイブの参照値を求める組み込み獲得関数は境界内にあり目的値が有限の行だけを使います。失敗した評価は無限大を返すのではなく、例外を送出するか、NaNを返して`on_failure="skip"`を使ってください。
 
 ## 独自Evaluatorの実装方法
 

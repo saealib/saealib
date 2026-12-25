@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>フィードバック &#8212; saealib 0.1.1.dev256+g00cfc14e4 ドキュメント</title>
+    <title>フィードバック &#8212; saealib 0.1.1.dev257+g1d8c39fd9 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b1716315"></script>
+    <script src="../../_static/documentation_options.js?v=e62e58b3"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -652,14 +652,15 @@
 <section id="id2">
 <h2>真値、予測値、混合、空のフィードバック<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">TrueOnlyFeedback</span></code>は真の評価で完了した行だけを返します。
-<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code>は候補全体に目的の予測チャンネルを返し、予測に<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>チャンネルが必要です。サロゲートがラベル、順位、制約値を予測する構成では、実行の開始時に拒否されます。
-<code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code>は真の評価を優先し、残りの行を目的予測で補います。
+<code class="docutils literal notranslate"><span class="pre">+inf</span></code>または<code class="docutils literal notranslate"><span class="pre">-inf</span></code>を返す真の評価も値として扱われます。<code class="docutils literal notranslate"><span class="pre">TrueOnlyFeedback</span></code>と<code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code>はその行を<code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code>がtrue、出所が真の値として保持し、真の値を利用できなくするのはNaNだけです。
+<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code>は候補全体に目的の予測チャンネルを返し、各行の<code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code>はfalseです。予測に<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>チャンネルが必要です。サロゲートがラベル、順位、制約値を予測する構成では、実行の開始時に拒否されます。
+<code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code>は真の評価を優先し、残りの行を目的予測で補います。無限大の予測は利用できない値のままなので<code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code>は使いません。<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code>は予測値をそのまま返します。
 サロゲートが目的値以外を予測する場合、ビルダーが受け取る予測に<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>チャンネルはありません。このとき<code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>は、値を持つ行だけを<code class="docutils literal notranslate"><span class="pre">Algorithm.tell()</span></code>へ渡し、評価した行がなければ呼び出しません。
 <code class="docutils literal notranslate"><span class="pre">PSO</span></code>には、どの戦略とビルダーでも、すべての粒子の行を渡します。ビルダーが値を返さなかった粒子の行は、<code class="docutils literal notranslate"><span class="pre">f</span></code>と<code class="docutils literal notranslate"><span class="pre">g</span></code>がNaN、<code class="docutils literal notranslate"><span class="pre">cv</span></code>が無限大です（<a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>を参照）。
 このようなサロゲートでは、<code class="docutils literal notranslate"><span class="pre">PymooAlgorithm</span></code>と<code class="docutils literal notranslate"><span class="pre">DeapGenerateUpdateAlgorithm</span></code>は、<code class="docutils literal notranslate"><span class="pre">allow_partial_tell=True</span></code>でない限り全候補の評価を必要とするため、評価しない候補が残る計画は拒否されます。DEAPの<code class="docutils literal notranslate"><span class="pre">cma.Strategy</span></code>と<code class="docutils literal notranslate"><span class="pre">cma.StrategyOnePlusLambda</span></code>は候補数が固定されています。組み込みの評価plannerとサロゲートマネージャを使う場合、<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>が評価の前に構成を拒否し、実行中の変更は適用時に拒否します。それ以外では、候補が決まった時点で<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。このとき初期点の評価は済んでいますが、その世代の候補はまだ評価していません。
 <code class="docutils literal notranslate"><span class="pre">evaluation_planner</span></code>を明示すると<code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code>より優先されるため、<code class="docutils literal notranslate"><span class="pre">evaluation_ratio=1.0</span></code>にしても全候補の評価にはなりません。その場合は<code class="docutils literal notranslate"><span class="pre">EvaluateAll()</span></code>を使います。アルゴリズムの<code class="docutils literal notranslate"><span class="pre">allow_partial_tell=True</span></code>や<code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback()</span></code>でも拒否を避けられます。
 <code class="docutils literal notranslate"><span class="pre">NoFeedback</span></code>は空のフィードバック結果を返します。
-<code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback</span></code>は別のビルダーを包み、不足する行を比較器から見たPopulationの最悪目的値で埋めます。値のないPopulationの行は使いません。</p>
+<code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback</span></code>は別のビルダーを包み、不足する行を比較器から見たPopulationの有限な最悪目的値で埋めます。目的値が有限でないPopulationの行は使いません。</p>
 <p>これらは利用可能な観測を選択して1つの<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>へ配置する方針であり、どの値が正しいかを判定する機能ではありません。
 <code class="docutils literal notranslate"><span class="pre">true</span></code>、<code class="docutils literal notranslate"><span class="pre">surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">human</span></code>、<code class="docutils literal notranslate"><span class="pre">simulator</span></code>などの出所は観測側に残るため、後続の契約や学習データが利用条件を検証できます。</p>
 </section>

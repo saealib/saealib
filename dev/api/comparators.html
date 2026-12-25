@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Comparators &#8212; saealib 0.1.1.dev256+g00cfc14e4 documentation</title>
+    <title>Comparators &#8212; saealib 0.1.1.dev257+g1d8c39fd9 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=286bd8bb"></script>
+    <script src="../_static/documentation_options.js?v=7f34e31d"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -950,7 +950,8 @@ dominance matrix accumulated one objective at a time.</p>
 <p>Time is O(MN^2), but the pairwise dominance relations are computed with a
 NumPy dominance matrix accumulated one objective at a time (peak memory
 O(N^2), no (N, N, M) tensor), replacing the original Python double loop.</p>
-<p>NaN rows are treated as infinitely bad and placed in the last front.</p>
+<p>Each NaN row forms its own sentinel front in <code class="docutils literal notranslate"><span class="pre">fronts</span></code> after the real
+fronts, while all NaN rows share the sentinel rank in <code class="docutils literal notranslate"><span class="pre">ranks</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

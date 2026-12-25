@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev256+g00cfc14e4 documentation</title>
+    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev257+g1d8c39fd9 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=286bd8bb"></script>
+    <script src="../../../_static/documentation_options.js?v=7f34e31d"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -982,6 +982,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">enum</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numbers</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">weakref</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Generator</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">contextmanager</span>
@@ -1004,6 +1005,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.tree</span><span class="w"> </span><span class="kn">import</span> <span class="n">_instance_dictionary</span><span class="p">,</span> <span class="n">_slot_values</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.diagnostics</span><span class="w"> </span><span class="kn">import</span> <span class="n">Diagnostic</span><span class="p">,</span> <span class="n">Severity</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span><span class="p">,</span> <span class="n">ValidationError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._active</span><span class="w"> </span><span class="kn">import</span> <span class="n">_current_optimization</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._archive_rows</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_STANDARD_COLUMNS</span><span class="p">,</span>
     <span class="n">add_owner_rows</span><span class="p">,</span>
@@ -1810,6 +1812,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">archive</span><span class="p">,</span>
             <span class="n">pareto_archive</span><span class="p">,</span>
             <span class="n">columns</span><span class="o">=</span><span class="p">(),</span>
+            <span class="n">problem</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">unstored</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_require_row_in_bounds</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
@@ -1836,6 +1839,12 @@ window.runMermaid = runMermaid;</script>
         <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">values</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
         <span class="n">_check_stored_rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">rows</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_derive_stored_cv</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">rows</span><span class="p">)</span>
+        <span class="n">_warn_infinite_best_side</span><span class="p">(</span>
+            <span class="nb">getattr</span><span class="p">(</span><span class="n">_current_optimization</span><span class="p">(),</span> <span class="s2">&quot;_run&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+            <span class="n">archive</span><span class="p">,</span>
+            <span class="n">rows</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="k">if</span> <span class="n">OBJECTIVE_SOURCE_COLUMN</span> <span class="ow">in</span> <span class="n">archive</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
             <span class="n">source</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="n">OBJECTIVE_SOURCE_COLUMN</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
             <span class="n">unknown</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="n">source</span><span class="p">[</span><span class="n">rows</span><span class="p">]</span> <span class="o">==</span> <span class="n">UNKNOWN_SOURCE_CODE</span><span class="p">]</span>
@@ -2208,6 +2217,71 @@ window.runMermaid = runMermaid;</script>
             <span class="n">archive</span><span class="o">.</span><span class="n">update_array</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">values</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_warn_reevaluated_point</span><span class="p">(</span>
+    <span class="n">run</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">entry</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Warn once per run when the archive keeps an earlier value for a point.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">run</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="s2">&quot;_reevaluated_point_warned&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+        <span class="k">return</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">same</span><span class="p">(</span><span class="n">left</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">right</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="n">left_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">right_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">right</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">left_arr</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="n">right_arr</span><span class="o">.</span><span class="n">shape</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">left_arr</span><span class="p">,</span> <span class="n">right_arr</span><span class="p">,</span> <span class="n">rtol</span><span class="o">=</span><span class="mf">1e-12</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">equal_nan</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="p">)</span>
+
+    <span class="n">differs</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">same</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[</span><span class="n">index</span><span class="p">],</span> <span class="n">entry</span><span class="p">[</span><span class="s2">&quot;f&quot;</span><span class="p">])</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">differs</span> <span class="ow">and</span> <span class="s2">&quot;g&quot;</span> <span class="ow">in</span> <span class="n">archive</span><span class="o">.</span><span class="n">schema</span> <span class="ow">and</span> <span class="s2">&quot;g&quot;</span> <span class="ow">in</span> <span class="n">entry</span><span class="p">:</span>
+        <span class="n">differs</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">same</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)[</span><span class="n">index</span><span class="p">],</span> <span class="n">entry</span><span class="p">[</span><span class="s2">&quot;g&quot;</span><span class="p">])</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">differs</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="n">run</span><span class="o">.</span><span class="n">_reevaluated_point_warned</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+        <span class="s2">&quot;a true evaluation of a point the archive already holds was dropped &quot;</span>
+        <span class="s2">&quot;because its objective or constraint values differ from the stored &quot;</span>
+        <span class="s2">&quot;values; the archive and result() keep the first value, and a later &quot;</span>
+        <span class="s2">&quot;value may remain in the population or the Pareto archive&quot;</span><span class="p">,</span>
+        <span class="ne">RuntimeWarning</span><span class="p">,</span>
+        <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_warn_infinite_best_side</span><span class="p">(</span>
+    <span class="n">run</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Any</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Warn once per run that a true objective is infinite on its best side.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">run</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="ow">or</span> <span class="n">problem</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="s2">&quot;_infinite_best_side_warned&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="k">return</span>
+    <span class="k">if</span> <span class="s2">&quot;f&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="s2">&quot;schema&quot;</span><span class="p">,</span> <span class="p">{})</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">):</span>
+        <span class="k">return</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">owner</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)[</span><span class="n">rows</span><span class="p">]</span>
+    <span class="n">signs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">signs</span><span class="p">):</span>
+        <span class="k">return</span>
+    <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">invalid</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">):</span>
+        <span class="n">best_side</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isposinf</span><span class="p">(</span><span class="n">values</span> <span class="o">*</span> <span class="n">signs</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">best_side</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+        <span class="k">return</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.commit</span><span class="w"> </span><span class="kn">import</span> <span class="n">same_evaluated_problem</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">same_evaluated_problem</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">run</span><span class="o">.</span><span class="n">optimization</span><span class="o">.</span><span class="n">problem</span><span class="p">):</span>
+        <span class="k">return</span>
+    <span class="n">run</span><span class="o">.</span><span class="n">_infinite_best_side_warned</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+        <span class="s2">&quot;an objective value is infinite on its best side (-inf for a minimized &quot;</span>
+        <span class="s2">&quot;objective, +inf for a maximized one); it ranks best and becomes the &quot;</span>
+        <span class="s2">&quot;answer when it satisfies the constraints, and probably comes from an &quot;</span>
+        <span class="s2">&quot;error in the objective function&quot;</span><span class="p">,</span>
+        <span class="ne">RuntimeWarning</span><span class="p">,</span>
+        <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_intake</span><span class="p">(</span>
     <span class="n">owner</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
     <span class="n">rows</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
@@ -2216,6 +2290,8 @@ window.runMermaid = runMermaid;</script>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">population</span><span class="p">:</span> <span class="n">Population</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">columns</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">run</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">problem</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Record evaluated rows of ``owner`` in an optimization node&#39;s collections.</span>
 
@@ -2236,6 +2312,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Further columns of ``owner`` to copy into an archive entry, read as</span>
 <span class="sd">        `append_archive_rows` reads them.  The empty iterable copies the</span>
 <span class="sd">        standard fields only, ``None`` every column the target declares.</span>
+<span class="sd">    run : run or None, optional</span>
+<span class="sd">        Run whose archive state is being recorded.  When given, a true</span>
+<span class="sd">        evaluation the archive drops because it already holds that point with</span>
+<span class="sd">        different objective or constraint values emits one ``RuntimeWarning``</span>
+<span class="sd">        per run.</span>
+<span class="sd">    problem : Problem or None, optional</span>
+<span class="sd">        Problem whose objective directions apply.  When given, a true objective</span>
+<span class="sd">        value infinite on its best side emits one ``RuntimeWarning`` per run</span>
+<span class="sd">        for the run&#39;s own problem.</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
@@ -2247,7 +2332,22 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    the archive&#39;s entry.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">chosen</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
-    <span class="n">append_archive_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">pareto_archive</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">chosen</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">columns</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">kept_existing</span><span class="p">(</span><span class="n">target</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">entry</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_warn_reevaluated_point</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span> <span class="n">entry</span><span class="p">)</span>
+
+    <span class="n">append_archive_rows</span><span class="p">(</span>
+        <span class="n">archive</span><span class="p">,</span>
+        <span class="n">pareto_archive</span><span class="p">,</span>
+        <span class="n">owner</span><span class="p">,</span>
+        <span class="n">chosen</span><span class="p">,</span>
+        <span class="n">columns</span><span class="o">=</span><span class="n">columns</span><span class="p">,</span>
+        <span class="n">on_kept_existing</span><span class="o">=</span><span class="n">kept_existing</span> <span class="k">if</span> <span class="n">run</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">warning_run</span> <span class="o">=</span> <span class="n">run</span>
+    <span class="k">if</span> <span class="n">warning_run</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">warning_run</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">_current_optimization</span><span class="p">(),</span> <span class="s2">&quot;_run&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">_warn_infinite_best_side</span><span class="p">(</span><span class="n">warning_run</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">chosen</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">population</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">population</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">owner</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">chosen</span><span class="p">),</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Dominator &#8212; saealib 0.1.1.dev256+g00cfc14e4 documentation</title>
+    <title>Dominator &#8212; saealib 0.1.1.dev257+g1d8c39fd9 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=286bd8bb"></script>
+    <script src="../../_static/documentation_options.js?v=7f34e31d"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -594,11 +594,12 @@
 When you want to use a preference relation other than Pareto dominance, you only need to swap out the <code class="docutils literal notranslate"><span class="pre">dominator</span></code> argument, not the Comparator itself.</p>
 <section id="dominator-s-role">
 <h2>Dominator’s role<a class="headerlink" href="#dominator-s-role" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Dominator</span></code> requires only one method, <code class="docutils literal notranslate"><span class="pre">dominance_matrix(f,</span> <span class="pre">direction=None)</span></code>, to be implemented.
-<code class="docutils literal notranslate"><span class="pre">f</span></code> is a matrix of objective values with shape <code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">n_obj)</span></code>; it returns a boolean matrix of shape <code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">n)</span></code> where <code class="docutils literal notranslate"><span class="pre">D[i,</span> <span class="pre">j]</span></code> indicates “does row <code class="docutils literal notranslate"><span class="pre">i</span></code> dominate row <code class="docutils literal notranslate"><span class="pre">j</span></code>.”
-<code class="docutils literal notranslate"><span class="pre">f</span></code> is assumed to contain no NaN; the caller is responsible for guaranteeing this.</p>
-<p>There’s also <code class="docutils literal notranslate"><span class="pre">dominates(fa,</span> <span class="pre">fb,</span> <span class="pre">direction=None)</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>, which compares just two points, but this is a default implementation derived from <code class="docutils literal notranslate"><span class="pre">dominance_matrix</span></code> — when implementing a custom <code class="docutils literal notranslate"><span class="pre">Dominator</span></code>, implementing <code class="docutils literal notranslate"><span class="pre">dominance_matrix</span></code> alone automatically guarantees consistency with <code class="docutils literal notranslate"><span class="pre">dominates</span></code>.
-Internally, it stacks <code class="docutils literal notranslate"><span class="pre">fa</span></code>/<code class="docutils literal notranslate"><span class="pre">fb</span></code> into two rows and calls <code class="docutils literal notranslate"><span class="pre">dominance_matrix</span></code>.
+<p><code class="docutils literal notranslate"><span class="pre">Dominator</span></code> requires two methods, <code class="docutils literal notranslate"><span class="pre">dominance_matrix(f,</span> <span class="pre">direction=None)</span></code> and <code class="docutils literal notranslate"><span class="pre">dominates_many(fa,</span> <span class="pre">f_matrix,</span> <span class="pre">direction=None)</span></code>, to be implemented.
+<code class="docutils literal notranslate"><span class="pre">f</span></code> is a matrix of objective values with shape <code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">n_obj)</span></code>; <code class="docutils literal notranslate"><span class="pre">dominance_matrix</span></code> returns a boolean matrix of shape <code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">n)</span></code> where <code class="docutils literal notranslate"><span class="pre">D[i,</span> <span class="pre">j]</span></code> indicates “does row <code class="docutils literal notranslate"><span class="pre">i</span></code> dominate row <code class="docutils literal notranslate"><span class="pre">j</span></code>.”
+<code class="docutils literal notranslate"><span class="pre">dominates_many</span></code> compares one objective vector <code class="docutils literal notranslate"><span class="pre">fa</span></code> with each row of <code class="docutils literal notranslate"><span class="pre">f_matrix</span></code> and returns <code class="docutils literal notranslate"><span class="pre">(fa_dominates,</span> <span class="pre">dominates_fa)</span></code>, each a boolean array of shape <code class="docutils literal notranslate"><span class="pre">(n,)</span></code>.
+<code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">fa</span></code>, and <code class="docutils literal notranslate"><span class="pre">f_matrix</span></code> are assumed to contain no NaN; the caller is responsible for guaranteeing this.</p>
+<p>There’s also <code class="docutils literal notranslate"><span class="pre">dominates(fa,</span> <span class="pre">fb,</span> <span class="pre">direction=None)</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>, which compares just two points.
+It is a default implementation derived from <code class="docutils literal notranslate"><span class="pre">dominates_many</span></code>: it calls <code class="docutils literal notranslate"><span class="pre">dominates_many(fa,</span> <span class="pre">fb[None,</span> <span class="pre">:],</span> <span class="pre">direction)</span></code> and returns its first result.
 If <code class="docutils literal notranslate"><span class="pre">fa</span></code> contains NaN, it always returns <code class="docutils literal notranslate"><span class="pre">False</span></code> (does not dominate), while NaN on the <code class="docutils literal notranslate"><span class="pre">fb</span></code> side is replaced with <code class="docutils literal notranslate"><span class="pre">+inf</span></code> and treated as an individual that “is always dominated” — an asymmetric treatment.</p>
 </section>
 <section id="built-in-dominators">
@@ -637,7 +638,7 @@ There are two quantization modes.</p>
 </section>
 <section id="implementing-a-custom-dominator">
 <h2>Implementing a custom Dominator<a class="headerlink" href="#implementing-a-custom-dominator" title="Link to this heading">#</a></h2>
-<p>If you need a custom dominance relation, subclass <code class="docutils literal notranslate"><span class="pre">Dominator</span></code> and implement only <code class="docutils literal notranslate"><span class="pre">dominance_matrix()</span></code>.
+<p>If you need a custom dominance relation, subclass <code class="docutils literal notranslate"><span class="pre">Dominator</span></code> and implement both <code class="docutils literal notranslate"><span class="pre">dominance_matrix()</span></code> and <code class="docutils literal notranslate"><span class="pre">dominates_many()</span></code>.
 The following example applies a scaling factor to each objective before applying Pareto dominance.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dominator</span><span class="p">,</span> <span class="n">ParetoDominator</span>
@@ -651,7 +652,16 @@ The following example applies a scaling factor to each objective before applying
         <span class="bp">self</span><span class="o">.</span><span class="n">_pareto</span> <span class="o">=</span> <span class="n">ParetoDominator</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">dominance_matrix</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pareto</span><span class="o">.</span><span class="n">dominance_matrix</span><span class="p">(</span><span class="n">f</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span> <span class="n">direction</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pareto</span><span class="o">.</span><span class="n">dominance_matrix</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span> <span class="n">direction</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">dominates_many</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fa</span><span class="p">,</span> <span class="n">f_matrix</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pareto</span><span class="o">.</span><span class="n">dominates_many</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">fa</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">f_matrix</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span>
+            <span class="n">direction</span><span class="p">,</span>
+        <span class="p">)</span>
 </pre></div>
 </div>
 <p>As with <code class="docutils literal notranslate"><span class="pre">EpsilonDominator</span></code>, delegating to the existing <code class="docutils literal notranslate"><span class="pre">ParetoDominator</span></code> on the converted values means you don’t have to write the objective-value comparison logic yourself.</p>

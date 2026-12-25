@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.feedback &#8212; saealib 0.1.1.dev256+g00cfc14e4 documentation</title>
+    <title>saealib.feedback &#8212; saealib 0.1.1.dev257+g1d8c39fd9 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=286bd8bb"></script>
+    <script src="../../_static/documentation_options.js?v=7f34e31d"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -995,7 +995,6 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">OBJECTIVE_SOURCE_COLUMN</span><span class="p">,</span>
     <span class="n">UNKNOWN_SOURCE_CODE</span><span class="p">,</span>
-    <span class="n">_rows_with_value</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
 
@@ -1434,7 +1433,10 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
     <span class="n">f</span><span class="p">,</span> <span class="n">selected_source</span><span class="p">,</span> <span class="n">evaluated</span> <span class="o">=</span> <span class="n">fallback_policy</span><span class="o">.</span><span class="n">initialize</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">)</span>
     <span class="n">selected_values</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="n">selected</span><span class="p">]</span>
-    <span class="n">usable</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">selected_values</span><span class="p">)</span>
+    <span class="n">selected_is_true</span> <span class="o">=</span> <span class="n">sources</span><span class="p">[</span><span class="n">selected</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span>
+    <span class="n">usable</span> <span class="o">=</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">selected_values</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span>
+        <span class="n">selected_is_true</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">selected_values</span><span class="p">)</span>
+    <span class="p">)</span>
     <span class="n">selected_positions</span> <span class="o">=</span> <span class="n">candidate_positions</span><span class="p">[</span><span class="n">selected</span><span class="p">]</span>
     <span class="n">selected_indices</span> <span class="o">=</span> <span class="n">quantity_indices</span><span class="p">[</span><span class="n">selected</span><span class="p">]</span>
     <span class="n">f</span><span class="p">[</span><span class="n">selected_positions</span><span class="p">[</span><span class="n">usable</span><span class="p">],</span> <span class="n">selected_indices</span><span class="p">[</span><span class="n">usable</span><span class="p">]]</span> <span class="o">=</span> <span class="n">selected_values</span><span class="p">[</span><span class="n">usable</span><span class="p">]</span>
@@ -1594,8 +1596,12 @@ window.runMermaid = runMermaid;</script>
         <span class="n">selected_index</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">all_index</span><span class="p">[</span><span class="n">selected</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
         <span class="n">selected_value</span> <span class="o">=</span> <span class="n">all_values</span><span class="p">[</span><span class="n">selected</span><span class="p">]</span>
         <span class="n">selected_ok</span> <span class="o">=</span> <span class="n">all_status</span><span class="p">[</span><span class="n">selected</span><span class="p">]</span> <span class="o">==</span> <span class="n">OK</span>
-        <span class="n">selected_finite</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">selected_value</span><span class="p">)</span>
-        <span class="n">usable</span> <span class="o">=</span> <span class="n">selected_ok</span> <span class="o">&amp;</span> <span class="n">selected_finite</span>
+        <span class="n">selected_is_true</span> <span class="o">=</span> <span class="n">all_source</span><span class="p">[</span><span class="n">selected</span><span class="p">]</span> <span class="o">==</span> <span class="n">TRUE</span>
+        <span class="n">usable</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">selected_ok</span>
+            <span class="o">&amp;</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">selected_value</span><span class="p">)</span>
+            <span class="o">&amp;</span> <span class="p">(</span><span class="n">selected_is_true</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">selected_value</span><span class="p">))</span>
+        <span class="p">)</span>
         <span class="n">objective</span> <span class="o">=</span> <span class="n">usable</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">selected_kind</span> <span class="o">==</span> <span class="n">OBJECTIVE</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">selected_index</span><span class="p">[</span><span class="n">objective</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">n_obj</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;feedback objective index exceeds n_obj&quot;</span><span class="p">)</span>
@@ -1820,7 +1826,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../api/_autosummary/saealib.PredictedFeedback.html#saealib.PredictedFeedback">[docs]</a>
 <span class="nd">@register</span><span class="p">()</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">PredictedFeedback</span><span class="p">(</span><span class="n">FeedbackBuilder</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the objective prediction channel.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the objective prediction channel with ``evaluated_mask`` false.&quot;&quot;&quot;</span>
 
     <span class="n">_requires_predictions</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
 
@@ -1851,7 +1857,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">values</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">value</span>
         <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">n</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;prediction rows do not match candidates&quot;</span><span class="p">)</span>
-        <span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+        <span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">FeedbackResult</span><span class="p">(</span>
             <span class="n">ids</span><span class="p">,</span>
             <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
@@ -1948,7 +1954,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">result</span><span class="o">.</span><span class="n">g</span><span class="p">,</span>
                 <span class="n">result</span><span class="o">.</span><span class="n">cv</span><span class="p">,</span>
                 <span class="n">result</span><span class="o">.</span><span class="n">evaluated_mask</span><span class="p">,</span>
-                <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">result</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">result</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">result</span></div>
 </div>
@@ -1992,7 +1998,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../api/_autosummary/saealib.ComparatorWorstFallback.html#saealib.ComparatorWorstFallback">[docs]</a>
 <span class="nd">@register</span><span class="p">()</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ComparatorWorstFallback</span><span class="p">(</span><span class="n">FeedbackBuilder</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fill missing rows with the comparator&#39;s worst population objective.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fill missing rows with the comparator&#39;s worst finite population objective.&quot;&quot;&quot;</span>
 
 <div class="viewcode-block" id="ComparatorWorstFallback.__init__">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.ComparatorWorstFallback.html#saealib.ComparatorWorstFallback.__init__">[docs]</a>
@@ -2034,7 +2040,10 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">result</span>
         <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">comparator</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">population</span><span class="p">))</span>
-        <span class="n">order</span> <span class="o">=</span> <span class="n">order</span><span class="p">[</span><span class="n">_rows_with_value</span><span class="p">(</span><span class="n">population</span><span class="p">)[</span><span class="n">order</span><span class="p">]]</span>
+        <span class="n">finite</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span>
+        <span class="p">)</span>
+        <span class="n">order</span> <span class="o">=</span> <span class="n">order</span><span class="p">[</span><span class="n">finite</span><span class="p">[</span><span class="n">order</span><span class="p">]]</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">order</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">result</span>
         <span class="n">fallback</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>

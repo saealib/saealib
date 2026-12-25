@@ -25,9 +25,9 @@ The Feedback namespace exposes the values a strategy builds for an algorithm's
 ```
 
 `TrueOnlyFeedback` uses only true evaluations, `PredictedFeedback` uses the
-surrogate objective predictions, `MixedFeedback` prefers true values and fills
-missing rows from predictions, and `NoFeedback` returns an empty feedback
-result. `ComparatorWorstFallback` wraps another builder and applies its
+surrogate objective predictions with `evaluated_mask` false for every row,
+`MixedFeedback` prefers true values and fills missing rows from predictions,
+and `NoFeedback` returns an empty feedback result. `ComparatorWorstFallback` wraps another builder and applies its
 fallback policy when a candidate has no usable value.
 
 ## Policies

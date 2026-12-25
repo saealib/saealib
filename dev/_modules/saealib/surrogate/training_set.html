@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.training_set &#8212; saealib 0.1.1.dev256+g00cfc14e4 documentation</title>
+    <title>saealib.surrogate.training_set &#8212; saealib 0.1.1.dev257+g1d8c39fd9 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=286bd8bb"></script>
+    <script src="../../../_static/documentation_options.js?v=7f34e31d"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -989,6 +989,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">cast</span>
 
@@ -1147,6 +1148,63 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_finite_target_mask</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the rows whose target values contain no infinity.&quot;&quot;&quot;</span>
+    <span class="n">array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">array</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">return</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isinf</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+        <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isinf</span><span class="p">(</span><span class="n">array</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">array</span><span class="o">.</span><span class="n">ndim</span><span class="p">))),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_warn_excluded_training_rows</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Warn once per run that infinite targets were left out of learning.&quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._active</span><span class="w"> </span><span class="kn">import</span> <span class="n">_current_optimization</span>
+
+    <span class="n">optimization</span> <span class="o">=</span> <span class="n">_current_optimization</span><span class="p">()</span>
+    <span class="n">run</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="p">,</span> <span class="s2">&quot;_run&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">run</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="s2">&quot;_infinite_training_rows_warned&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="n">run</span><span class="o">.</span><span class="n">_infinite_training_rows_warned</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">count</span><span class="si">}</span><span class="s2"> rows were left out of surrogate learning because their &quot;</span>
+        <span class="s2">&quot;objective or constraint target is infinite; if an evaluation failed, &quot;</span>
+        <span class="s1">&#39;raise an exception, or return NaN and use on_failure=&quot;skip&quot; to skip &#39;</span>
+        <span class="s2">&quot;the row&quot;</span><span class="p">,</span>
+        <span class="ne">RuntimeWarning</span><span class="p">,</span>
+        <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_exclude_nonfinite_target</span><span class="p">(</span><span class="n">collection</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return collection rows whose target values are all finite.&quot;&quot;&quot;</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">collection</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
+    <span class="n">mask</span> <span class="o">=</span> <span class="n">_finite_target_mask</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">mask</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">collection</span>
+    <span class="n">dropped</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">mask</span><span class="p">)</span> <span class="o">-</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">count_nonzero</span><span class="p">(</span><span class="n">mask</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+        <span class="n">_warn_excluded_training_rows</span><span class="p">(</span><span class="n">dropped</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">collection</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">mask</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_finite_training_data</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">TrainingData</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TrainingData</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Leave out training rows whose objective or constraint target is not finite.&quot;&quot;&quot;</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">train_y</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">mask</span> <span class="o">=</span> <span class="n">_finite_target_mask</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">mask</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">data</span>
+    <span class="n">dropped</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">mask</span><span class="p">)</span> <span class="o">-</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">count_nonzero</span><span class="p">(</span><span class="n">mask</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+        <span class="n">_warn_excluded_training_rows</span><span class="p">(</span><span class="n">dropped</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">TrainingData</span><span class="p">(</span>
+        <span class="n">train_x</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">train_x</span><span class="p">)[</span><span class="n">mask</span><span class="p">],</span>
+        <span class="n">train_y</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">train_y</span><span class="p">)[</span><span class="n">mask</span><span class="p">],</span>
+    <span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_knn_data</span><span class="p">(</span>
     <span class="n">collection</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
     <span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
@@ -1156,12 +1214,15 @@ window.runMermaid = runMermaid;</script>
     <span class="n">space</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="n">feature_encoder</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">exclude_nonfinite</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TrainingData</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return k nearest-neighbour rows in raw or encoded feature space.&quot;&quot;&quot;</span>
     <span class="k">if</span> <span class="n">candidate_x</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2"> requires candidate_x.&quot;</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">target</span> <span class="o">==</span> <span class="s2">&quot;g&quot;</span><span class="p">:</span>
         <span class="n">_constraint_values</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">owner</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">exclude_nonfinite</span><span class="p">:</span>
+        <span class="n">collection</span> <span class="o">=</span> <span class="n">_exclude_nonfinite_target</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
     <span class="n">effective</span> <span class="o">=</span> <span class="n">_effective_feature_encoder</span><span class="p">(</span><span class="n">space</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">_dense_feature_path</span><span class="p">(</span><span class="n">space</span><span class="p">,</span> <span class="n">effective</span><span class="p">):</span>
         <span class="n">idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
@@ -1189,6 +1250,22 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">&quot;The rows a branch() or solve() copy starts from with population= do not &quot;</span>
             <span class="s2">&quot;enter its archive; hand rows to the copy&#39;s receive() instead, or let the &quot;</span>
             <span class="s2">&quot;template&#39;s initializer evaluate them.&quot;</span>
+        <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_require_finite_training_rows</span><span class="p">(</span>
+    <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">dropped</span><span class="p">:</span> <span class="nb">bool</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse a non-empty archive whose training target has no finite row.&quot;&quot;&quot;</span>
+    <span class="n">_require_archive_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">owner</span><span class="p">)</span>
+    <span class="n">target</span> <span class="o">=</span> <span class="s2">&quot;f&quot;</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="n">_OBJECTIVE_TARGET</span> <span class="k">else</span> <span class="s2">&quot;g&quot;</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="n">target</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">noun</span> <span class="o">=</span> <span class="s2">&quot;objective&quot;</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="n">_OBJECTIVE_TARGET</span> <span class="k">else</span> <span class="s2">&quot;constraint&quot;</span>
+    <span class="k">if</span> <span class="n">dropped</span> <span class="ow">or</span> <span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">size</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_finite_target_mask</span><span class="p">(</span><span class="n">values</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">()):</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2"> has nothing to train on: all </span><span class="si">{</span><span class="n">noun</span><span class="si">}</span><span class="s2"> values are infinite &quot;</span>
+            <span class="s2">&quot;or NaN; a true evaluation keeps an infinite value, but surrogates &quot;</span>
+            <span class="s2">&quot;learn only from finite targets.&quot;</span>
         <span class="p">)</span>
 
 
@@ -1488,6 +1565,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">target_kind</span> <span class="o">=</span> <span class="n">_OBJECTIVE_TARGET</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_build</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">candidate_x</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">_target_kind_of</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="n">_OBJECTIVE_TARGET</span><span class="p">,</span> <span class="n">_CONSTRAINT_TARGET</span><span class="p">):</span>
+            <span class="n">archive</span> <span class="o">=</span> <span class="n">_exclude_nonfinite_target</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;f&quot;</span><span class="p">)</span>
         <span class="n">train_x</span> <span class="o">=</span> <span class="n">_collection_features</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">TrainingData</span><span class="p">(</span><span class="n">train_x</span><span class="o">=</span><span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="o">=</span><span class="n">archive</span><span class="o">.</span><span class="n">f</span><span class="p">)</span></div>
 
@@ -1516,6 +1595,8 @@ window.runMermaid = runMermaid;</script>
             <span class="n">space</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span>
             <span class="n">feature_encoder</span><span class="o">=</span><span class="n">feature_encoder</span><span class="p">,</span>
             <span class="n">owner</span><span class="o">=</span><span class="s2">&quot;KNNObjectiveSet&quot;</span><span class="p">,</span>
+            <span class="n">exclude_nonfinite</span><span class="o">=</span><span class="n">_target_kind_of</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+            <span class="ow">in</span> <span class="p">(</span><span class="n">_OBJECTIVE_TARGET</span><span class="p">,</span> <span class="n">_CONSTRAINT_TARGET</span><span class="p">),</span>
         <span class="p">)</span></div>
 
 
@@ -1528,11 +1609,12 @@ window.runMermaid = runMermaid;</script>
     <span class="n">target_kind</span> <span class="o">=</span> <span class="n">_CONSTRAINT_TARGET</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_build</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">candidate_x</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">):</span>
+        <span class="n">g</span> <span class="o">=</span> <span class="n">_constraint_values</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;ConstraintObjectiveSet&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">_target_kind_of</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="n">_OBJECTIVE_TARGET</span><span class="p">,</span> <span class="n">_CONSTRAINT_TARGET</span><span class="p">):</span>
+            <span class="n">archive</span> <span class="o">=</span> <span class="n">_exclude_nonfinite_target</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">)</span>
+            <span class="n">g</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">g</span>
         <span class="n">train_x</span> <span class="o">=</span> <span class="n">_collection_features</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">TrainingData</span><span class="p">(</span>
-            <span class="n">train_x</span><span class="o">=</span><span class="n">train_x</span><span class="p">,</span>
-            <span class="n">train_y</span><span class="o">=</span><span class="n">_constraint_values</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;ConstraintObjectiveSet&quot;</span><span class="p">),</span>
-        <span class="p">)</span></div>
+        <span class="k">return</span> <span class="n">TrainingData</span><span class="p">(</span><span class="n">train_x</span><span class="o">=</span><span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="o">=</span><span class="n">g</span><span class="p">)</span></div>
 
 
 
@@ -1558,6 +1640,8 @@ window.runMermaid = runMermaid;</script>
             <span class="n">space</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span>
             <span class="n">feature_encoder</span><span class="o">=</span><span class="n">feature_encoder</span><span class="p">,</span>
             <span class="n">owner</span><span class="o">=</span><span class="s2">&quot;KNNConstraintObjectiveSet&quot;</span><span class="p">,</span>
+            <span class="n">exclude_nonfinite</span><span class="o">=</span><span class="n">_target_kind_of</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+            <span class="ow">in</span> <span class="p">(</span><span class="n">_OBJECTIVE_TARGET</span><span class="p">,</span> <span class="n">_CONSTRAINT_TARGET</span><span class="p">),</span>
         <span class="p">)</span></div>
 
 

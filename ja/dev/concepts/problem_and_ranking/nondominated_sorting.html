@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>NonDominatedSorter &#8212; saealib 0.1.1.dev256+g00cfc14e4 ドキュメント</title>
+    <title>NonDominatedSorter &#8212; saealib 0.1.1.dev257+g1d8c39fd9 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b1716315"></script>
+    <script src="../../_static/documentation_options.js?v=e62e58b3"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -619,7 +619,7 @@
 </table>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">non_dominated_sort</span></code>の計算量はO(MN²)ですが、支配行列をNumPyでベクトル化して構築するため実測では高速に動作します。<code class="docutils literal notranslate"><span class="pre">dda_non_dominated_sort</span></code>は、<code class="docutils literal notranslate"><span class="pre">non_dominated_sort</span></code>と完全に同一の<code class="docutils literal notranslate"><span class="pre">(ranks,</span> <span class="pre">fronts)</span></code>を返すことが保証されているそのまま置き換え可能な代替関数であり、個体数<code class="docutils literal notranslate"><span class="pre">N</span></code>や目的数<code class="docutils literal notranslate"><span class="pre">M</span></code>が大きい場合（<code class="docutils literal notranslate"><span class="pre">M</span> <span class="pre">&gt;</span> <span class="pre">100</span></code>）のスケーラビリティ向けに用意されています。</p>
-<p>両者とも、NaNを含む行の扱いは共通しています。NaNを含む行は、通常のフロント分割から除外され、最終フロントの後にセンチネルフロントとして1個体ずつ追加されます。</p>
+<p>両者とも、NaNを含む行の扱いは共通しています。NaNを含む行は通常のフロント分割から除外されます。<code class="docutils literal notranslate"><span class="pre">fronts</span></code>では最終の実フロントの後に1行ずつのセンチネルフロントとして追加されますが、<code class="docutils literal notranslate"><span class="pre">ranks</span></code>ではすべてのNaN行が同じ番号（そのセンチネルフロントのランク、<code class="docutils literal notranslate"><span class="pre">len(real</span> <span class="pre">fronts)</span></code>）を共有します。</p>
 <p><code class="docutils literal notranslate"><span class="pre">sorter</span></code>と<code class="docutils literal notranslate"><span class="pre">dominator</span></code>は独立した差し替え軸です。<code class="docutils literal notranslate"><span class="pre">non_dominated_sort</span></code>/<code class="docutils literal notranslate"><span class="pre">dda_non_dominated_sort</span></code>はどちらも、内部で<code class="docutils literal notranslate"><span class="pre">dominator.dominance_matrix()</span></code>を呼ぶだけで、支配関係の定義自体には関与しません。<code class="docutils literal notranslate"><span class="pre">dominator</span></code>を省略すると<code class="docutils literal notranslate"><span class="pre">ParetoDominator</span></code>が既定として使われます。</p>
 </section>
 <section id="id4">

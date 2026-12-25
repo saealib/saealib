@@ -37,6 +37,7 @@ Passing any other value raises an exception at construction time.
 **`lb`**/**`ub`**: The lower and upper bounds for a vector design space.
 They are required when neither `variables` nor `space` supplies the representation.
 When `variables` is provided, the bounds are derived from the variables' ranges.
+The bundled vector initializers (`LHSInitializer`, `RandomInitializer`, `SobolInitializer`) sample between the bounds and need finite bounds: a variable without a finite lower or upper bound raises `ValidationError` before the first evaluation. `GenomeInitializer` needs finite bounds only when the space's `sample()` draws between the bounds. Give finite bounds, or use an initializer of your own that does not sample between the bounds.
 
 **`constraints`**: A list of constraints (`InequalityConstraint` and `EqualityConstraint`).
 How to define them is covered in [Constrained Optimization](../../tutorials/constraints.md).

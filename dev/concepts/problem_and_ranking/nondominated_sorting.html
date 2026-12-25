@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>NonDominatedSorter &#8212; saealib 0.1.1.dev256+g00cfc14e4 documentation</title>
+    <title>NonDominatedSorter &#8212; saealib 0.1.1.dev257+g1d8c39fd9 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=286bd8bb"></script>
+    <script src="../../_static/documentation_options.js?v=7f34e31d"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -622,7 +622,8 @@ Any callable satisfying the signature <code class="docutils literal notranslate"
 <p><code class="docutils literal notranslate"><span class="pre">non_dominated_sort</span></code>’s complexity is O(MN²), but because the dominance matrix is built vectorized with NumPy, it runs fast in practice.
 <code class="docutils literal notranslate"><span class="pre">dda_non_dominated_sort</span></code> is guaranteed to return exactly the same <code class="docutils literal notranslate"><span class="pre">(ranks,</span> <span class="pre">fronts)</span></code> as <code class="docutils literal notranslate"><span class="pre">non_dominated_sort</span></code>, making it a drop-in alternative provided for scalability when the number of individuals <code class="docutils literal notranslate"><span class="pre">N</span></code> or objectives <code class="docutils literal notranslate"><span class="pre">M</span></code> is large (<code class="docutils literal notranslate"><span class="pre">M</span> <span class="pre">&gt;</span> <span class="pre">100</span></code>).</p>
 <p>Both handle rows containing NaN the same way.
-Rows containing NaN are excluded from normal front splitting, and are appended one individual at a time as a sentinel front after the final front.</p>
+Rows containing NaN are excluded from normal front splitting.
+In <code class="docutils literal notranslate"><span class="pre">fronts</span></code>, each NaN row is appended as its own one-row sentinel front after the final real front, but in <code class="docutils literal notranslate"><span class="pre">ranks</span></code> all NaN rows share one number: the rank of that sentinel front, <code class="docutils literal notranslate"><span class="pre">len(real</span> <span class="pre">fronts)</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">sorter</span></code> and <code class="docutils literal notranslate"><span class="pre">dominator</span></code> are independent swap axes.
 Both <code class="docutils literal notranslate"><span class="pre">non_dominated_sort</span></code>/<code class="docutils literal notranslate"><span class="pre">dda_non_dominated_sort</span></code> merely call <code class="docutils literal notranslate"><span class="pre">dominator.dominance_matrix()</span></code> internally, and take no part in defining the dominance relation itself.
 If <code class="docutils literal notranslate"><span class="pre">dominator</span></code> is omitted, <code class="docutils literal notranslate"><span class="pre">ParetoDominator</span></code> is used as the default.</p>

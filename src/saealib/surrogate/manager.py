@@ -1025,11 +1025,11 @@ def _split_prediction(prediction: SurrogatePrediction) -> list[SurrogatePredicti
         }
         label_i = prediction.label[i : i + 1] if prediction.label is not None else None
         x_i = prediction.x[i : i + 1] if prediction.x is not None else None
-        part = SurrogatePrediction(
-            channels=channels_i, x=x_i, label=label_i, metadata=prediction.metadata
+        result.append(
+            SurrogatePrediction(
+                channels=channels_i, x=x_i, label=label_i, metadata=prediction.metadata
+            )
         )
-        part._main = prediction._main
-        result.append(part)
     return result
 
 
@@ -1101,10 +1101,7 @@ def _stack_predictions(predictions: list[SurrogatePrediction]) -> SurrogatePredi
             "Cannot stack predictions: label is present on some but not others."
         )
 
-    stacked = SurrogatePrediction(channels=channels, x=x, label=label)
-    if len({prediction._main for prediction in predictions}) == 1:
-        stacked._main = predictions[0]._main
-    return stacked
+    return SurrogatePrediction(channels=channels, x=x, label=label)
 
 
 def _rank_normalize(scores: np.ndarray) -> np.ndarray:

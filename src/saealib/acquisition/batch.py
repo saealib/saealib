@@ -10,6 +10,7 @@ from saealib._rng import _operator_rng
 from saealib.acquisition.base import (
     AcquisitionFunction,
     AcquisitionResult,
+    _reads_declared_channel,
     _require_comparable,
     direction_to_minimize_sign,
 )
@@ -17,6 +18,8 @@ from saealib.component._direction import _refuse_direction
 from saealib.exceptions import ValidationError
 from saealib.population.population import _finite_in_bounds_objectives
 from saealib.registry import register
+from saealib.surrogate._prediction_meaning import _channel_read
+from saealib.surrogate.prediction import _reading_channel
 
 if TYPE_CHECKING:
     from saealib.execution.driving import Progress
@@ -82,6 +85,7 @@ class BatchExpectedImprovement(AcquisitionFunction):
             raise ValidationError("n_draws must be positive")
         self.n_draws = n_draws
 
+    @_reads_declared_channel
     def evaluate(
         self,
         candidates_x,
@@ -96,6 +100,7 @@ class BatchExpectedImprovement(AcquisitionFunction):
         """Return greedy qEI marginal scores from joint normal draws."""
         if prediction is None:
             raise ValidationError("qEI requires a prediction")
+        prediction = _reading_channel(prediction, _channel_read(self))
         _require_comparable(self, prediction)
         draws = _normal_draws(prediction, _operator_rng(self, rng), self.n_draws)
         sign = float(

@@ -37,7 +37,7 @@ page_type: concept
 | `metadata` | SHAP値など実装固有の付加情報を格納する`dict` |
 | `x` | 任意のクエリ点。形状`(n_samples, n_features)` |
 
-`value`と`std`は予測が読むチャンネルの便利なプロパティで、既定は`"objective"`です。チャンネルの名前は改名も変更もされず、`select_channel(name)`は選んだチャンネルを`"objective"`として`value`で読む独立した予測を返し、`SurrogatePrediction.objective(value, std=None)`は単一目的の予測を作ります。実行の中と`PointwiseAcquisition.evaluate()`では、獲得関数は`value`と`std`が宣言した`channel`を読む予測の浅いビューを受け取り、元の予測とチャンネル名は変わりません。実行の外で`score()`や獲得関数独自の`evaluate()`を直接呼ぶと、渡した予測が指すチャンネルを読み、`select_channel()`を通さない予測は`"objective"`を指します。
+`value`と`std`は、予測が指すチャンネル（既定は`"objective"`）の便利なプロパティです。`SurrogatePrediction.objective(value, std=None)`は単一目的の予測を作ります。獲得関数が宣言する[`channel`](acquisition_functions.md)が、読むチャンネルを決めます。
 サロゲートの予測が目的関数値ではない量（新規性スコアなど）を表す場合、この仕組みによってpbestのような値が汚染されるのを防ぎます。
 `NoveltyAcquisition`などのアーカイブベースの基準は、候補とアーカイブの設計点を直接受け取ります。
 

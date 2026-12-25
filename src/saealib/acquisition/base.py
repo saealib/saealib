@@ -203,6 +203,39 @@ def _scoring(prediction: Any, readers: tuple[_Reader, ...]) -> Generator[None]:
         _SCORING.reset(token)
 
 
+def _scoring_kind(acquisition: Any, prediction: Any) -> str:
+    """Return what the prediction handed to the scoring holds."""
+    channel = getattr(prediction, "channels", {}).get(
+        getattr(prediction, "_main", "objective")
+    )
+    kind = None if channel is None else getattr(channel, "kind", None)
+    if kind is not None:
+        return kind
+    active = _SCORING.get()
+    for reader, read_kind, _ in () if active is None else active[1]:
+        if reader is acquisition:
+            return read_kind
+    return _OBJECTIVE_TARGET
+
+
+def _scoring_direction(
+    acquisition: Any, prediction: Any, columns: int
+) -> np.ndarray | None:
+    """Return the direction the scoring of ``prediction`` follows."""
+    passed = _passed_to(acquisition)
+    if passed is not None:
+        return passed
+    if _scoring_kind(acquisition, prediction) == _SCORE_TARGET:
+        return np.ones(columns)
+    return _unpassed_direction(acquisition)
+
+
+def _reads_declared_channel(function: Any) -> Any:
+    """Mark a bundled evaluate() that reads the declared channel first."""
+    setattr(function, "_reads_declared_channel", True)
+    return function
+
+
 @contextmanager
 def _reading(
     acquisition: Any, prediction: SurrogatePrediction | None
@@ -317,9 +350,10 @@ class AcquisitionFunction(_Directed, Component):
         prediction = arguments["prediction"]
         if prediction is None:
             return _objective_columns(arguments["archive"])
-        channel = getattr(prediction, "channels", {}).get(
-            getattr(prediction, "_main", "objective")
-        )
+        name = getattr(prediction, "_main", "objective")
+        if getattr(type(self).evaluate, "_reads_declared_channel", False):
+            name = _channel_read(self)
+        channel = getattr(prediction, "channels", {}).get(name)
         return None if channel is None else channel.value.shape[1]
 
     def prepare(
@@ -534,6 +568,7 @@ class PointwiseAcquisition(AcquisitionFunction):
         """
         return self.compute_reference(archive, rng=_operator_rng(self, rng))
 
+    @_reads_declared_channel
     def evaluate(
         self,
         candidates_x: np.ndarray,

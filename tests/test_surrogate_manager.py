@@ -37,7 +37,6 @@ from saealib.exceptions import ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, PopulationAttribute
 from saealib.problem import Problem
-from saealib.surrogate import prediction as prediction_module
 from saealib.surrogate.accuracy import (
     RMSE,
     KFoldAccuracyEvaluator,
@@ -57,7 +56,7 @@ from saealib.surrogate.manager import (
     product_combine,
     rank_weighted_combine,
 )
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
 from saealib.surrogate.sklearn_surrogate import SklearnRFCClassificationSurrogate
@@ -234,41 +233,6 @@ class TestSplitPrediction:
         np.testing.assert_array_equal(parts[0].value, [[10.0]])
         np.testing.assert_array_equal(parts[1].value, [[20.0]])
         np.testing.assert_array_equal(parts[2].value, [[30.0]])
-
-    def test_copies_splits_and_stacks_keep_the_read_channel(self) -> None:
-        pred = SurrogatePrediction(
-            {
-                "objective": PredictionChannel(np.array([[10.0], [20.0], [30.0]])),
-                "value": PredictionChannel(np.array([[1.0], [2.0], [3.0]])),
-            }
-        )
-        view = prediction_module._reading_channel(pred, "value")
-        marked = prediction_module._with_kinds(
-            view, {"objective": "objective", "value": "objective"}
-        )
-        parts = _split_prediction(view)
-        stacked = _stack_predictions(parts)
-        np.testing.assert_array_equal(marked.value, view.value)
-        np.testing.assert_array_equal(stacked.value, view.value)
-        for part, row in zip(parts, view.value, strict=True):
-            np.testing.assert_array_equal(part.value, row.reshape(1, -1))
-        scored = prediction_module._reading_channel(
-            SurrogatePrediction(
-                {
-                    "objective": PredictionChannel(
-                        np.array([[10.0], [20.0], [30.0]]), kind="score"
-                    ),
-                    "value": PredictionChannel(
-                        np.array([[1.0], [2.0], [3.0]]), kind="score"
-                    ),
-                }
-            ),
-            "value",
-        )
-        remaining = prediction_module._objective_values_only(scored)
-        assert remaining is not None
-        assert "objective" not in remaining.channels
-        np.testing.assert_array_equal(remaining.value, scored.value)
 
 
 class TestStackPredictions:

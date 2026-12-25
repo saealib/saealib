@@ -12,7 +12,11 @@ from scipy.spatial import distance
 
 from saealib._weights import _validate_weights
 from saealib.acquisition._weights import _directed_mean
-from saealib.acquisition.base import _UNSET, PointwiseAcquisition
+from saealib.acquisition.base import (
+    _UNSET,
+    PointwiseAcquisition,
+    _reads_declared_channel,
+)
 from saealib.component._direction import _refuse_direction
 from saealib.exceptions import ValidationError
 from saealib.registry import register
@@ -239,6 +243,7 @@ class CORSDistance(PointwiseAcquisition):
         beta = self.search_pattern[progress.decision_count % len(self.search_pattern)]
         return CORSReference(evaluated_x=archive.x, beta=beta)
 
+    @_reads_declared_channel
     def evaluate(
         self,
         candidates_x: np.ndarray,

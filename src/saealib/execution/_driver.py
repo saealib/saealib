@@ -774,6 +774,9 @@ class _OptimizationTables:
         self.optimizations: dict[Position, _Optimization] = {}
         self.store: Any = store
         self.hooks: Any = hooks
+        if hooks is not None:
+            hooks.progress_at = self._progress_at
+            hooks.finished_inner_generations_at = self._finished_inner_generations_at
         self.streams: Any = streams
         self.ledger: Any = ledger
         self.problem_scope = problem_scope
@@ -841,6 +844,29 @@ class _OptimizationTables:
         """Return the optimization whose part holds ``position``."""
         owner = self.position_owners.get(position)
         return None if owner is None else self.optimizations.get(owner)
+
+    def _started_optimization(self, position: Position) -> Any:
+        """Return the started optimization that owns ``position``."""
+        optimization = self._owning_optimization(position)
+        if optimization is None:
+            raise ConfigurationError(
+                f"{position}: its optimization has not started",
+                code="component_unbound",
+            )
+        return optimization
+
+    def _progress_at(self, position: Position) -> Any:
+        """Return the counters of the optimization that owns ``position``."""
+        return self._started_optimization(position)._progress()
+
+    def _finished_inner_generations_at(self, position: Position, count: int) -> None:
+        """Record finished inner generations while a trial is open."""
+        optimization = self._owning_optimization(position)
+        if optimization is None:
+            return
+        trial = optimization._trial
+        if trial is not None:
+            trial.inner_generations = count
 
     def _route_role_call(self, event: Any) -> None:
         """Send one role call to the optimization owning its position."""
@@ -2728,6 +2754,17 @@ class _Optimization:
         if rows:
             _append_evaluated_rows(self, trial, self._rows[:rows])
         return trial
+
+    def _progress(self) -> Progress:
+        """Return the counters of this optimization as they stand now."""
+        trial = self._trial
+        step = self._observation.step if trial is None else trial.step
+        return Progress(
+            step=step,
+            fe=self.tables.ledger.attempt_charged(self.problem),
+            decision_count=self.decision_count,
+            gen=self.gen + (0 if trial is None else trial.inner_generations),
+        )
 
     def _propose(self, trial: _Trial) -> None:
         """Call the root for the trial's proposal and check it."""
@@ -4964,6 +5001,7 @@ class _Trial:
     deferred_events: list[Any] = field(default_factory=list)
     worked: bool = False
     shortfall: bool = False
+    inner_generations: int = 0
 
 
 class _PublicationKind(enum.Enum):

@@ -9,7 +9,7 @@ from _support.narrowing import random_state_tuple
 from _support.surrogate_fixtures import UncopyableSurrogate
 from sklearn.linear_model import LinearRegression
 
-from saealib.component import Component
+from saealib.component import Component, standalone
 from saealib.execution._component_streams import _standalone
 from saealib.surrogate.accuracy import (
     RMSE,
@@ -562,6 +562,45 @@ def test_the_shuffle_follows_the_seed_without_advancing_the_stream() -> None:
 
     assert folds(1) == folds(1)
     assert folds(1) != folds(2)
+
+
+def test_the_folds_follow_the_standalone_rng_without_a_problem() -> None:
+    def folds(rng_seed: int) -> list[list[float]]:
+        held: list[list[float]] = []
+
+        def answer(train_x, train_y, test_x):
+            held.append(test_x[:, 0].tolist())
+            return test_x[:, 0]
+
+        x = np.arange(20.0)[:, None]
+        surrogate = _Scripted(answer)
+        with standalone(surrogate, rng=np.random.default_rng(rng_seed)):
+            KFoldAccuracyEvaluator(metrics=[RMSE()]).evaluate(surrogate, x, x)
+        return held
+
+    assert folds(1) == folds(1)
+    assert folds(1) != folds(2)
+
+
+def test_a_seeded_surrogate_sets_the_folds_whatever_the_standalone_rng_is() -> None:
+    def folds(rng_seed: int, problem: Any = None) -> list[list[float]]:
+        held: list[list[float]] = []
+
+        def answer(train_x, train_y, test_x):
+            held.append(test_x[:, 0].tolist())
+            return test_x[:, 0]
+
+        x = np.arange(20.0)[:, None]
+        surrogate = _Scripted(answer)
+        surrogate.seed = 7
+        options: dict[str, Any] = {} if problem is None else {"problem": problem}
+        with standalone(surrogate, rng=np.random.default_rng(rng_seed), **options):
+            KFoldAccuracyEvaluator(metrics=[RMSE()]).evaluate(surrogate, x, x)
+        return held
+
+    first = folds(1)
+    assert folds(99) == first
+    assert folds(1, _AccuracyProblem()) == first
 
 
 def test_kfold_accuracy_evaluator_n_splits_is_at_least_two() -> None:

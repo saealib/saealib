@@ -18,7 +18,11 @@ def _problem_hook_checks(
     for position in part.positions:
         component = part.tree[position]
         binding = _binding_of(component)
-        view = binding.problem if binding is not None else problem_view
+        view = (
+            binding.problem
+            if binding is not None and binding.problem is not None
+            else problem_view
+        )
         diagnostics.extend(
             _component_problem_diagnostics(component, position, view, None)
         )

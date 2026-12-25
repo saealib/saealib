@@ -33,7 +33,7 @@ Use the following public layers when choosing an import path.
   controls used to extend a run.
 
   ```python
-  from saealib.component import Component, Role, runtime_parameters
+  from saealib.component import Component, Role, runtime_parameters, standalone
   from saealib.execution import ReplaceComponent, Runtime, SetParameter
   ```
 

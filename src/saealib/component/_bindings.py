@@ -24,7 +24,7 @@ from __future__ import annotations
 import contextlib
 import itertools
 import weakref
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Iterator, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final, NamedTuple
@@ -488,7 +488,7 @@ class _BindingStore:
         self._discard(key)
         self._bindings[key] = _Binding(
             rng=rng,
-            problem=self.problem_view(problem),
+            problem=None if problem is None else self.problem_view(problem),
             on_external_write=on_external_write,
             generation=next(_GENERATIONS),
             position=position,
@@ -510,7 +510,8 @@ class _BindingStore:
         if position is not None:
             from saealib.component._direction import _remember_direction
 
-            _remember_direction(component, self._bindings[key].problem)
+            if self._bindings[key].problem is not None:
+                _remember_direction(component, self._bindings[key].problem)
 
     def unbind(self, component: Component) -> None:
         """Remove the binding of ``component``."""
@@ -585,7 +586,10 @@ def _bound_elsewhere(store: _BindingStore, component: Component) -> bool:
 
 
 def _already_bound(
-    component: Component, position: Position | None = None
+    component: Component,
+    position: Position | None = None,
+    *,
+    another_run: bool = True,
 ) -> ConfigurationError:
     """Return the refusal of a component that another store holds.
 
@@ -596,6 +600,9 @@ def _already_bound(
     position : Position or None, optional
         Absolute position of the component, named in the message when it has
         one.
+    another_run : bool, optional
+        Whether the holder is a run; the message names a run when it is
+        ``True``.
 
     Returns
     -------
@@ -606,11 +613,17 @@ def _already_bound(
     where = (
         inside if position is None or not position.parts else f"{position} ({inside})"
     )
-    return ConfigurationError(
-        f"{where} is already bound to another run; a component belongs to one "
-        "run, so build a fresh component for this run",
-        code=_ALREADY_BOUND,
-    )
+    if another_run:
+        message = (
+            f"{where} is already bound to another run; a component belongs to one "
+            "run, so build a fresh component for this run"
+        )
+    else:
+        message = (
+            f"{where} is already bound; a component belongs to one binding at a "
+            "time, so build a fresh component for this block"
+        )
+    return ConfigurationError(message, code=_ALREADY_BOUND)
 
 
 def _stored_binding(store: _BindingStore, component: Component) -> _Binding | None:
@@ -643,6 +656,27 @@ def _binding_of(component: Component) -> _Binding | None:
         del _BOUND_BY[key]
         return None
     return store._bindings.get(key)
+
+
+@contextlib.contextmanager
+def _bound_problem(component: Component, problem: Any) -> Generator[None]:
+    """Give a bound component ``problem`` for one call, restoring its binding."""
+    from dataclasses import replace
+
+    binding = _binding_of(component)
+    if binding is None:
+        yield
+        return
+    store_ref = _BOUND_BY.get(id(component))
+    store = None if store_ref is None else store_ref()
+    if store is None or store._bindings.get(id(component)) is not binding:
+        yield
+        return
+    store._bindings[id(component)] = replace(binding, problem=problem)
+    try:
+        yield
+    finally:
+        store._bindings[id(component)] = binding
 
 
 def _deliver(binding: _Binding, operation: _ExternalWrite) -> None:

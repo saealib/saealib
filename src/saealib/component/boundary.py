@@ -175,11 +175,18 @@ class _RoleHooks:
     journal : _TrialJournal or None
         Journal of the attributes written inside the trial the run keeps open,
         or ``None`` when no trial is open.
+    progress_at : callable or None
+        Returns the ``Progress`` of the optimization at one position.
+    finished_inner_generations_at : callable or None
+        Records the count of finished inner generations for the optimization
+        at one position while its trial is open.
     """
 
     allocator: IDAllocator = field(default_factory=IDAllocator)
     trace: list[_RoleCallRecord] | None = None
     journal: _TrialJournal | None = None
+    progress_at: Callable[[Any], Any] | None = None
+    finished_inner_generations_at: Callable[[Any, int], None] | None = None
     _sequence: int = 0
     _subscriptions: list[
         tuple[
@@ -328,7 +335,7 @@ def _call(
     contract: _Contract, component: Any, args: tuple[Any, ...], kwargs: dict[str, Any]
 ) -> Any:
     binding = _binding_of(component)
-    if binding is None:
+    if binding is None or binding.problem is None:
         _warn_unbound(component, contract.role, contract.method)
         return contract.function(component, *args, **kwargs)
     return _invoke(contract, binding, component, args, kwargs)

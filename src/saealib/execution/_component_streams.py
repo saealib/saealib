@@ -98,6 +98,7 @@ def _bind_tree(
     on_set_params: Callable[[Component, Mapping[str, Any]], None] | None = None,
     on_set_params_check: Callable[[], None] | None = None,
     on_pending: object | None = None,
+    another_run: bool = True,
 ) -> None:
     """Bind components of ``tree`` to the stream of their absolute position.
 
@@ -131,6 +132,9 @@ def _bind_tree(
     on_pending : object, optional
         Holder the ``pending`` view of a bound component asks for the run's
         held records, as accepted by `_BindingStore.bind`.
+    another_run : bool, optional
+        Whether such a holder is a run, named in the refusal of an already
+        bound component.
 
     Raises
     ------
@@ -172,7 +176,7 @@ def _bind_tree(
             gc.disable()
         for absolute, component, _, _ in planned:
             if _bound_elsewhere(store, component):
-                raise _already_bound(component, absolute)
+                raise _already_bound(component, absolute, another_run=another_run)
         replaced = [_stored_binding(store, component) for _, component, _, _ in planned]
         for absolute, component, generator, bound_problem in planned:
             store.bind(

@@ -418,11 +418,14 @@ def _accuracy_copy(surrogate: Surrogate, fold: int) -> Generator[Surrogate]:
     if binding is None:
         yield copied
         return
+    from saealib.component.boundary import _RoleHooks
     from saealib.component.position import Position
     from saealib.component.tree import build_tree
     from saealib.execution._component_streams import _bind_tree
 
-    store = _BindingStore(settings=binding.settings, placed=binding.placed)
+    hooks = _RoleHooks()
+    hooks.progress_at = None if binding.hooks is None else binding.hooks.progress_at
+    store = _BindingStore(hooks=hooks, settings=binding.settings, placed=binding.placed)
     position = binding.position if binding.position is not None else Position.root()
     streams = _accuracy_streams(binding.rng, fold)
     try:

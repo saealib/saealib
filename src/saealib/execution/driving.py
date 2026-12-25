@@ -155,18 +155,23 @@ class Proposal:
 
 @dataclass(frozen=True, kw_only=True)
 class Progress:
-    """Counters of a step, fixed when the first attempt of the step begins.
+    """Counters of an optimization.
+
+    A role method receives one value fixed when the first attempt of the step
+    begins.  ``Component.progress`` builds a fresh value on every read, with
+    the counters as they stand at that moment.
 
     Attributes
     ----------
     step : int
         Step number; step 0 runs the optimizer's ``initialize``.
     fe : int
-        Rows the ledger charged when the step's first attempt began.
+        Rows charged for submitted evaluations, including rows still in flight
+        with asynchronous evaluation.
     decision_count : int
-        Evaluated plans the run published before this step.
+        Evaluated plans the run published.
     gen : int
-        Generations the run counted when the step's first attempt began.
+        Finished generations.
     """
 
     step: int

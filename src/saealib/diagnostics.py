@@ -635,9 +635,10 @@ for _name, _severity, _description, _resolution in (
     (
         "component_unbound",
         Severity.ERROR,
-        "A reserved attribute was read on a component that no run has bound.",
-        "Read rng and problem only while a run drives the component, or through a "
-        "standalone call that binds them for the duration of the call.",
+        "A reserved attribute was read on a component that no run has bound, or "
+        "the optimization of the component has not started.",
+        "Read rng, problem, and progress only while a run drives the component, "
+        "or through a standalone call that binds the component for the block.",
     ),
     (
         "component_already_bound",
@@ -654,9 +655,10 @@ for _name, _severity, _description, _resolution in (
     (
         "reserved_attribute",
         Severity.ERROR,
-        "A component assigns or overrides a name the runtime reserves (rng, problem).",
-        "Treat rng and problem as read-only bindings, and pass constructor "
-        "settings such as seed through __init__.",
+        "A component assigns or overrides a name the runtime reserves (rng, "
+        "problem, pending, progress), or declares it as a runtime parameter.",
+        "Treat rng, problem, pending, and progress as reserved names, and pass "
+        "constructor settings such as seed through __init__.",
     ),
     (
         "configuration_not_captured",

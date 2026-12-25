@@ -36,9 +36,9 @@ from saealib.comparators import (
     RNSGA2Comparator,
     SPEA2Comparator,
 )
-from saealib.component import Component
+from saealib.component import Component, standalone
 from saealib.decomposition import DecompositionComparator, TchebycheffDecomposition
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive
 from saealib.registry import build, to_spec
@@ -1240,6 +1240,81 @@ def test_order_only_comparator_compares_a_group_by_its_order() -> None:
     group = _population([1.0, 3.0], [0.0, 0.0])
     assert comparator.compare(group, 0, 1) == 1
     assert comparator.compare(group, 1, 0) == -1
+
+
+def test_problem_free_standalone_rules_match_direct_calls_and_restore_binding() -> None:
+    single_f = np.array([[1.0], [2.0], [3.0], [0.5]])
+    single_cv = np.array([0.0, 2.0, 0.5, 0.0])
+    direct = SingleObjectiveComparator(constraint_rule=Penalty(2.0)).sort_population(
+        _population(single_f, single_cv)
+    )
+    comparator = SingleObjectiveComparator(constraint_rule=Penalty(2.0))
+    with standalone(comparator):
+        inside = comparator.sort_population(_population(single_f, single_cv))
+    np.testing.assert_array_equal(inside, direct)
+
+    def two_objective_factories():
+        return [
+            lambda: WeightedSumComparator(
+                np.array([0.4, 0.6]), constraint_rule=Penalty(2.0)
+            ),
+            lambda: ParetoComparator(constraint_rule=Penalty(2.0)),
+            lambda: NSGA2Comparator(constraint_rule=Penalty(2.0)),
+            lambda: SPEA2Comparator(constraint_rule=Penalty(2.0)),
+            lambda: HypervolumeComparator(constraint_rule=Penalty(2.0)),
+            lambda: EpsilonDominanceComparator(0.3, constraint_rule=Penalty(2.0)),
+            lambda: NSGA3Comparator(
+                _REFERENCE_POINTS, constraint_rule=Penalty(2.0), seed=0
+            ),
+            lambda: RNSGA2Comparator(
+                np.array([[0.2, 0.4], [0.8, 0.6]]), constraint_rule=Penalty(2.0)
+            ),
+            lambda: DecompositionComparator(
+                TchebycheffDecomposition(),
+                np.array([0.5, 0.5]),
+                constraint_rule=Penalty(2.0),
+            ),
+        ]
+
+    for factory in two_objective_factories():
+        f = np.array([[1.0, 3.0], [2.0, 1.0], [3.0, 2.0], [0.5, 4.0]])
+        cv = np.array([0.0, 2.0, 0.5, 0.0])
+        direct = factory().sort_population(_population(f, cv))
+        comparator = factory()
+        with standalone(comparator):
+            inside = comparator.sort_population(_population(f, cv))
+        np.testing.assert_array_equal(inside, direct)
+
+    class ReadsNobj(ConstraintRule):
+        def apply(self, population):
+            f = np.asarray(population.get_array("f"), dtype=float)
+            n_obj = int(self.problem.n_obj)
+            return np.zeros(len(f)), f * n_obj
+
+    f = np.array([[1.0, 3.0], [2.0, 1.0], [3.0, 2.0], [0.5, 4.0]])
+    cv = np.array([0.0, 2.0, 0.5, 0.0])
+    direct = ParetoComparator(constraint_rule=ReadsNobj()).sort_population(
+        _population(f, cv)
+    )
+    comparator = ParetoComparator(constraint_rule=ReadsNobj())
+    with standalone(comparator):
+        inside = comparator.sort_population(_population(f, cv))
+    np.testing.assert_array_equal(inside, direct)
+
+    class Raising(ConstraintRule):
+        def apply(self, population):
+            raise RuntimeError("rule failed")
+
+    comparator = ParetoComparator(constraint_rule=Raising())
+    rule = comparator.constraint_rule
+    block_rng = np.random.default_rng(9)
+    with standalone(comparator, rng=block_rng):
+        with pytest.raises(RuntimeError, match="rule failed"):
+            comparator.sort_population(_population(f, cv))
+        assert rule.rng is block_rng
+        with pytest.raises(ConfigurationError) as refused:
+            rule.problem
+        assert refused.value.code == "component_unbound"
 
 
 def test_rank_objectives_needs_a_comparator_applying_the_rule() -> None:

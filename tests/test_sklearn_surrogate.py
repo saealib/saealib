@@ -11,6 +11,7 @@ Covers:
 
 import sys
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -19,7 +20,7 @@ from _support.narrowing import random_state_tuple
 from _support.surrogate_fixtures import acquisition_call_arguments
 
 from saealib.acquisition import MeanPrediction
-from saealib.component import Position
+from saealib.component import Position, standalone
 from saealib.execution._component_streams import _standalone
 from saealib.execution._random_streams import (
     _external_seed,
@@ -290,6 +291,42 @@ class TestSklearnSurrogate:
         first = run(11)
         np.testing.assert_array_equal(run(11), first)
         assert not np.array_equal(run(12), first)
+
+    def test_standalone_rng_sets_unset_random_state_without_a_problem(
+        self, single_objective_training_data, test_x
+    ) -> None:
+        from sklearn.ensemble import RandomForestRegressor
+
+        X, y = single_objective_training_data
+
+        def run(seed: int) -> np.ndarray:
+            surrogate = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
+            with standalone(surrogate, rng=np.random.default_rng(seed)):
+                surrogate.fit(X, y)
+                return surrogate.predict(test_x).value.copy()
+
+        first = run(11)
+        np.testing.assert_array_equal(run(11), first)
+        assert not np.array_equal(run(12), first)
+
+    def test_a_seeded_surrogate_ignores_the_standalone_rng_and_problem(
+        self, single_objective_training_data, test_x
+    ) -> None:
+        from sklearn.ensemble import RandomForestRegressor
+
+        X, y = single_objective_training_data
+
+        def run(seed: int, problem: Any = None) -> np.ndarray:
+            surrogate = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
+            surrogate.seed = 7
+            options = {} if problem is None else {"problem": problem}
+            with standalone(surrogate, rng=np.random.default_rng(seed), **options):
+                surrogate.fit(X, y)
+                return surrogate.predict(test_x).value.copy()
+
+        first = run(11)
+        np.testing.assert_array_equal(run(99), first)
+        np.testing.assert_array_equal(run(11, SingleObjectiveProblemStub()), first)
 
     def test_multi_objective_draws_one_seed_per_objective_model(
         self, two_objective_training_data
@@ -768,6 +805,32 @@ def binary_labels(
 ) -> np.ndarray:
     _, y = single_objective_training_data
     return (y > np.median(y)).astype(float)
+
+
+def test_standalone_rng_sets_classifier_random_state_without_a_problem(
+    single_objective_training_data: tuple[np.ndarray, np.ndarray],
+    binary_labels: np.ndarray,
+    test_x: np.ndarray,
+) -> None:
+    from sklearn.ensemble import RandomForestClassifier
+
+    X, _ = single_objective_training_data
+
+    def run(seed: int, *, component_seed: int | None = None) -> np.ndarray:
+        surrogate = SklearnClassificationSurrogate(
+            RandomForestClassifier(n_estimators=5)
+        )
+        if component_seed is not None:
+            surrogate.seed = component_seed
+        with standalone(surrogate, rng=np.random.default_rng(seed)):
+            surrogate.fit(X, binary_labels)
+            return surrogate.predict_proba(test_x).value.copy()
+
+    first = run(11)
+    np.testing.assert_array_equal(run(11), first)
+    assert not np.array_equal(run(12), first)
+    seeded = run(11, component_seed=7)
+    np.testing.assert_array_equal(run(99, component_seed=7), seeded)
 
 
 class TestSklearnClassificationSurrogate:

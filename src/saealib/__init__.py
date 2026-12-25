@@ -42,7 +42,7 @@ from saealib.comparators import (
     SingleObjectiveComparator,
     StochasticRanking,
 )
-from saealib.component import runtime_parameters
+from saealib.component import runtime_parameters, standalone
 from saealib.component.boundary import RoleCallEvent
 from saealib.crossover import Crossover, CrossoverSBX, PostCrossover
 from saealib.diagnostics import Diagnostic, Severity
@@ -498,6 +498,7 @@ __all__ = [
     "spea2_fitness",
     "spread",
     "stalled",
+    "standalone",
     "strategies",
     "surrogate",
     "transforms",

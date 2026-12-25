@@ -107,7 +107,7 @@ def _checked_direction(value: Any, columns: int | None) -> np.ndarray:
 def _unpassed_direction(component: Any) -> Any:
     """Return the direction of the problem ``component`` belongs or belonged to."""
     binding = _binding_of(component)
-    if binding is not None:
+    if binding is not None and binding.problem is not None:
         return getattr(binding.problem, "direction", None)
     return component._last_direction
 

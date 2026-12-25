@@ -331,6 +331,7 @@ __all__ = [
     "spea2_fitness",
     "spread",
     "stalled",
+    "standalone",
     "strategies",
     "surrogate",
     "transforms",
@@ -694,6 +695,7 @@ from saealib.comparators import (
     spea2_fitness as spea2_fitness,
 )
 from saealib.component import runtime_parameters as runtime_parameters
+from saealib.component import standalone as standalone
 from saealib.component.boundary import RoleCallEvent as RoleCallEvent
 from saealib.controllers import (
     Controller as Controller,

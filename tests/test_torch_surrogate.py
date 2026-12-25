@@ -14,6 +14,7 @@ Covers:
 import copy
 import sys
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -23,7 +24,7 @@ from _support.component_doubles import SingleObjectiveProblemStub
 from _support.surrogate_fixtures import acquisition_call_arguments
 
 from saealib.acquisition import MeanPrediction
-from saealib.component import Position
+from saealib.component import Position, standalone
 from saealib.exceptions import ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.execution._random_streams import (
@@ -186,6 +187,41 @@ class TestTorchSurrogate:
         np.testing.assert_array_equal(run(11), first)
         assert not np.array_equal(run(12), first)
 
+    def test_standalone_rng_sets_dropout_predictions_without_a_problem(
+        self, single_objective_training_data, test_x
+    ) -> None:
+        X, y = single_objective_training_data
+        template = _make_dropout_model()
+
+        def run(seed: int, problem: Any = None) -> np.ndarray:
+            surrogate = TorchSurrogate(copy.deepcopy(template), epochs=10)
+            options = {} if problem is None else {"problem": problem}
+            with standalone(surrogate, rng=np.random.default_rng(seed), **options):
+                surrogate.fit(X, y)
+                return surrogate.predict(test_x).value.copy()
+
+        first = run(11)
+        np.testing.assert_array_equal(run(11), first)
+        assert not np.array_equal(run(12), first)
+
+    def test_a_seeded_torch_surrogate_ignores_the_standalone_rng_and_problem(
+        self, single_objective_training_data, test_x
+    ) -> None:
+        X, y = single_objective_training_data
+        template = _make_dropout_model()
+
+        def run(seed: int, problem: Any = None) -> np.ndarray:
+            surrogate = TorchSurrogate(copy.deepcopy(template), epochs=10)
+            surrogate.seed = 7
+            options = {} if problem is None else {"problem": problem}
+            with standalone(surrogate, rng=np.random.default_rng(seed), **options):
+                surrogate.fit(X, y)
+                return surrogate.predict(test_x).value.copy()
+
+        first = run(11)
+        np.testing.assert_array_equal(run(99), first)
+        np.testing.assert_array_equal(run(11, SingleObjectiveProblemStub()), first)
+
     def test_bound_fit_draws_one_seed_from_the_position_stream(
         self, single_objective_training_data
     ) -> None:
@@ -201,7 +237,6 @@ class TestTorchSurrogate:
         self, single_objective_training_data
     ) -> None:
         X, y = single_objective_training_data
-        torch.manual_seed(123)
         template = _make_dropout_model()
         saved = torch.get_rng_state().clone()
 

@@ -2443,7 +2443,7 @@ class _Optimization:
         self._generation_started.add(step)
 
     def _refuse_unstarted_empty_proposal(self, trial: _Trial) -> None:
-        """Refuse an empty proposal before any evaluation with an empty population."""
+        """Refuse an empty proposal with an empty archive or population."""
         if not self._owns_run:
             return
         if any(
@@ -2451,7 +2451,7 @@ class _Optimization:
             for record in self.tables.ledger._problem_records.values()
         ):
             return
-        if len(trial.population) != 0:
+        if len(trial.archive) != 0 and len(trial.population) != 0:
             return
         strategy = getattr(self.root, "strategy", None)
         name = (
@@ -2460,9 +2460,9 @@ class _Optimization:
             else type(self.root).__name__
         )
         raise ConfigurationError(
-            f"{name}: the population is empty and no candidates were proposed, "
-            "and nothing has been evaluated; use an initializer, or a strategy "
-            "that proposes candidates from an empty population"
+            f"{name}: the archive or the population is empty and no candidates "
+            "were proposed, and nothing has been evaluated; use an initializer, "
+            "or a strategy that proposes candidates from an empty population"
         )
 
     def _open_trial(self) -> StepStatus | None:

@@ -27,8 +27,10 @@ from saealib.component.position import Position
 from saealib.component.roles import ParameterKind, role_method, roles_of
 from saealib.crossover import (
     Crossover,
+    CrossoverBLXAlpha,
     CrossoverSBX,
     DeapCrossover,
+    PostCrossover,
     PymooCrossover,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
@@ -355,3 +357,11 @@ def test_a_selection_consumes_the_generator_of_its_caller(factory) -> None:
     if isinstance(selection, TruncationSelection):
         unshuffled = single_objective_comparator().rank_population(pool)[:3]
         assert not np.array_equal(expected_first, unshuffled)
+
+
+def test_post_crossover_prob_is_read_only_for_valid_and_invalid_values() -> None:
+    wrapper = PostCrossover(CrossoverBLXAlpha(prob=0.5, alpha=0.4))
+    for value in (0.3, 1.5):
+        with pytest.raises(AttributeError, match="prob"):
+            wrapper.set_params(prob=value)
+    assert wrapper.prob == 0.5

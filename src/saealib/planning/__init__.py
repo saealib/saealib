@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 
+from saealib._argument_checks import _integer_count, _non_negative_int, _positive_int
 from saealib.acquisition.base import AcquisitionResult
 from saealib.component.base import Component
 from saealib.component.parameters import updates
@@ -97,7 +98,7 @@ class EvaluateAll(EvaluationPlanner):
             return EvaluationPlan()
         if limit is None:
             return EvaluationPlan.of(ids)
-        bounded = _validate_non_negative_int(limit, "limit")
+        bounded = _non_negative_int("limit", limit)
         if bounded >= len(ids):
             return EvaluationPlan.of(ids)
         if not bounded:
@@ -130,13 +131,14 @@ def select_top_k(scores: np.ndarray, k: int) -> np.ndarray:
         raise ValidationError("scores must be a float64 vector")
     if not np.all(np.isfinite(scores)):
         raise ValidationError("acquisition scores must be finite")
-    if isinstance(k, bool) or not isinstance(k, (int, np.integer)):
-        raise ValidationError(f"k must be an integer >= 0, got {k!r}")
-    if k < 0 or k > len(scores):
+    count = _integer_count("k", k, None)
+    if count < 0 or count > len(scores):
         raise ValidationError(
             f"k must be within the score vector [0, {len(scores)}], got {k!r}"
         )
-    return np.array(np.argsort(-scores, kind="stable")[:k], dtype=np.intp, copy=True)
+    return np.array(
+        np.argsort(-scores, kind="stable")[:count], dtype=np.intp, copy=True
+    )
 
 
 def select_ratio(scores: np.ndarray, ratio: float) -> np.ndarray:
@@ -160,30 +162,6 @@ def _validate_ratio(value: Any) -> float:
     return ratio
 
 
-def _validate_non_negative_int(value: Any, name: str = "k") -> int:
-    """Return ``value`` as a non-negative integer count."""
-    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
-        raise ValidationError(
-            f"{name} must be a non-negative integer >= 0, got {value!r}"
-        )
-    count = int(value)
-    if count < 0:
-        raise ValidationError(
-            f"{name} must be a non-negative integer >= 0, got {value!r}"
-        )
-    return count
-
-
-def _validate_int_min(value: Any, minimum: int, message: str) -> int:
-    """Return ``value`` as an integer of at least ``minimum``."""
-    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
-        raise ValidationError(f"{message}; allowed >= {minimum}, got {value!r}")
-    count = int(value)
-    if count < minimum:
-        raise ValidationError(f"{message}; allowed >= {minimum}, got {value!r}")
-    return count
-
-
 def _validate_promotion_fraction(value: Any) -> float:
     """Return ``value`` as a finite promotion fraction in ``(0, 1]``."""
     if isinstance(value, bool) or not isinstance(value, numbers.Real):
@@ -201,15 +179,11 @@ class RepeatedEvaluation(EvaluationPlanner):
     _requires_acquisition_scores: bool = False
 
     def __init__(self, replicates: int = 2) -> None:
-        self.replicates = _validate_int_min(
-            replicates, 1, "replicates must be a positive integer"
-        )
+        self.replicates = _positive_int("replicates", replicates)
 
     @updates("replicates")
     def _change_replicates(self, replicates: int) -> None:
-        self.replicates = _validate_int_min(
-            replicates, 1, "replicates must be a positive integer"
-        )
+        self.replicates = _positive_int("replicates", replicates)
 
     def plan(
         self,
@@ -228,9 +202,7 @@ class FidelityEvaluation(EvaluationPlanner):
     _requires_acquisition_scores: bool = False
 
     def __init__(self, fidelity: int = 0) -> None:
-        self.fidelity = _validate_int_min(
-            fidelity, 0, "fidelity must be a non-negative integer"
-        )
+        self.fidelity = _non_negative_int("fidelity", fidelity)
 
     def plan(
         self,
@@ -258,18 +230,12 @@ class FidelityPromotion(FidelityEvaluation):
         self.next_fidelity = (
             None
             if next_fidelity is None
-            else _validate_int_min(
-                next_fidelity,
-                self.fidelity + 1,
-                "next_fidelity must exceed fidelity",
-            )
+            else _integer_count("next_fidelity", next_fidelity, self.fidelity + 1)
         )
         self.promotion_count = (
             None
             if promotion_count is None
-            else _validate_int_min(
-                promotion_count, 1, "promotion_count must be positive"
-            )
+            else _positive_int("promotion_count", promotion_count)
         )
         self.promotion_fraction = _validate_promotion_fraction(promotion_fraction)
 
@@ -324,7 +290,7 @@ class RatioEvaluation(EvaluationPlanner):
         effective = self.ratio if ratio is None else _validate_ratio(ratio)
         indices = select_ratio(scores, effective)
         if limit is not None:
-            indices = indices[:limit]
+            indices = indices[: _non_negative_int("limit", limit)]
         return EvaluationPlan.of(ids[indices])
 
 
@@ -346,7 +312,7 @@ class TopKEvaluation(EvaluationPlanner):
     _requires_acquisition_scores: bool = True
 
     def __init__(self, k: int, sanitize_nonfinite: bool = False) -> None:
-        self.k = _validate_non_negative_int(k, "k")
+        self.k = _non_negative_int("k", k)
         self.sanitize_nonfinite = bool(sanitize_nonfinite)
 
     def plan(
@@ -366,15 +332,10 @@ class TopKEvaluation(EvaluationPlanner):
             len(ids),
             sanitize_nonfinite=self.sanitize_nonfinite,
         )
-        effective = self.k if k is None else _validate_non_negative_int(k, "k")
-        bounded = None if limit is None else _validate_non_negative_int(limit, "limit")
-        if bounded is not None:
-            effective = min(effective, bounded)
-            if bounded <= len(scores):
-                effective = min(effective, len(scores))
+        effective = self.k if k is None else _non_negative_int("k", k)
+        if limit is not None:
+            effective = min(effective, _non_negative_int("limit", limit))
         indices = select_top_k(scores, effective)
-        if bounded is not None:
-            indices = indices[:bounded]
         if not len(indices):
             return EvaluationPlan()
         return EvaluationPlan.of(ids[indices])

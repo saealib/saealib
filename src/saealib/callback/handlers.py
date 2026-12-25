@@ -110,7 +110,12 @@ def logging_generation_hv(reference_point: np.ndarray):
     ----------
     reference_point : np.ndarray
         Reference (nadir) point, shape (n_obj,). Each component should be
-        strictly greater than the best achievable value per objective.
+        strictly greater than the best achievable value per objective. For a
+        single objective, a scalar or 0-d array is also accepted.
+
+    Notes
+    -----
+    The handler does nothing when INFO logging is disabled.
 
     Returns
     -------
@@ -127,21 +132,22 @@ def logging_generation_hv(reference_point: np.ndarray):
     ref = np.asarray(reference_point, dtype=float)
 
     def _callback(event: GenerationStartEvent) -> None:
+        if not logger.isEnabledFor(logging.INFO):
+            return
         ctx: _EventContext = event.ctx
-        if ref.shape != (ctx.n_obj,):
+        effective_ref = np.atleast_1d(ref) if ctx.n_obj == 1 and ref.ndim == 0 else ref
+        if effective_ref.shape != (ctx.n_obj,):
             raise ValidationError(
                 f"reference_point has shape {ref.shape}, but the problem has "
                 f"{ctx.n_obj} objectives; expected shape ({ctx.n_obj},)"
             )
-        if not logger.isEnabledFor(logging.INFO):
-            return
         if len(ctx.archive) == 0:
             return
         f_front1 = _best_front_rows(ctx.archive, ctx.problem)
         if not len(f_front1):
             return
         sign = -np.asarray(ctx.problem.direction, dtype=float)
-        hv = hypervolume(f_front1 * sign, ref * sign)
+        hv = hypervolume(f_front1 * sign, effective_ref * sign)
         logger.info("Generation %d. fe: %d. HV: %.6g", ctx.gen, ctx.fe, hv)
 
     return _callback

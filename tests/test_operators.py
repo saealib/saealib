@@ -21,7 +21,13 @@ from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as algorithm_ask
 from _support.operator_fixtures import two_parent_rows
 
-from saealib import GA, SequentialSelection, TruncationSelection, minimize
+from saealib import (
+    GA,
+    OrderCrossover,
+    SequentialSelection,
+    TruncationSelection,
+    minimize,
+)
 from saealib.comparators import NSGA2Comparator
 from saealib.crossover.crossover import (
     Crossover,
@@ -2591,3 +2597,59 @@ def test_bundled_probabilities_accept_fraction_scalars(value: int | float) -> No
     ]
     for operator, name in operators:
         assert float(getattr(operator, name)) == pytest.approx(float(fraction))
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda prob: CrossoverBLXAlpha(prob=prob, alpha=0.4),
+        lambda prob: CrossoverSBX(prob=prob, eta=15.0),
+        lambda prob: CrossoverUniform(prob=prob),
+        lambda prob: CrossoverOnePoint(prob=prob),
+        lambda prob: CrossoverTwoPoint(prob=prob),
+        lambda prob: CrossoverIntegerSBX(prob=prob, eta=2.0),
+        lambda prob: CrossoverCategorical(prob=prob),
+        lambda prob: OrderCrossover(prob=prob),
+    ],
+    ids=[
+        "blx",
+        "sbx",
+        "uniform",
+        "one-point",
+        "two-point",
+        "integer-sbx",
+        "categorical",
+        "order",
+    ],
+)
+def test_bundled_crossovers_check_prob_in_constructor_and_set_params(build) -> None:
+    from saealib.exceptions import ValidationError
+
+    for bad in (1.5, float("nan"), -0.1, True):
+        with pytest.raises(ValidationError, match="prob"):
+            build(bad)
+        operator = build(0.5)
+        with pytest.raises(ValidationError, match="prob"):
+            operator.set_params(prob=bad)
+        assert operator.prob == 0.5
+        operator.set_params(prob=np.float64(0.75))
+        assert operator.prob == pytest.approx(0.75)
+        assert type(operator.prob) is float
+
+
+def test_bundled_crossover_subclass_checks_prob_in_constructor_and_set_params() -> None:
+    from saealib.exceptions import ValidationError
+
+    class Derived(CrossoverSBX):
+        pass
+
+    for bad in (1.5, float("nan"), True):
+        with pytest.raises(ValidationError, match="prob"):
+            Derived(bad, 15.0)
+        operator = Derived(0.5, 15.0)
+        with pytest.raises(ValidationError, match="prob"):
+            operator.set_params(prob=bad)
+        assert operator.prob == 0.5
+    operator = Derived(0.5, 15.0)
+    operator.set_params(prob=0.75)
+    assert operator.prob == pytest.approx(0.75)

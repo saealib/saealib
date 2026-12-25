@@ -15,53 +15,33 @@ def _is_bool(value: Any) -> bool:
     return isinstance(value, (bool, np.bool_))
 
 
-def _integral_count(name: str, value: Any, minimum: int = 0) -> int:
-    """Return a non-boolean integer or integral float at least ``minimum``."""
+def _integer_count(name: str, value: Any, minimum: int | None = 0) -> int:
+    """Return a non-boolean integer or integral float meeting ``minimum``."""
+    if minimum == 0:
+        allowed = "a non-negative integer >= 0"
+    elif minimum == 1:
+        allowed = "a positive integer >= 1"
+    elif minimum is None:
+        allowed = "an integer"
+    else:
+        allowed = f"an integer >= {minimum}"
+
+    def fail() -> ValidationError:
+        return ValidationError(f"{name} must be {allowed}, got {value!r}")
+
     if _is_bool(value):
-        raise ValidationError(
-            f"{name} must be an integer or an integral float >= {minimum}, "
-            f"got {value!r}"
-        )
+        raise fail()
     if isinstance(value, numbers.Integral):
         count = int(value)
     elif isinstance(value, numbers.Real):
         number = float(value)
         if not math.isfinite(number) or not number.is_integer():
-            raise ValidationError(
-                f"{name} must be an integer or an integral float >= {minimum}, "
-                f"got {value!r}"
-            )
+            raise fail()
         count = int(number)
     else:
-        raise ValidationError(
-            f"{name} must be an integer or an integral float >= {minimum}, "
-            f"got {value!r}"
-        )
-    if count < minimum:
-        raise ValidationError(
-            f"{name} must be an integer or an integral float >= {minimum}, "
-            f"got {value!r}"
-        )
-    return count
-
-
-def _integer_count(name: str, value: Any, minimum: int = 1) -> int:
-    """Return a non-boolean integer or integral float at least ``minimum``."""
-    if _is_bool(value):
-        raise ValidationError(f"{name} must be an integer >= {minimum}, got {value!r}")
-    if isinstance(value, numbers.Integral):
-        count = int(value)
-    elif isinstance(value, numbers.Real):
-        number = float(value)
-        if not math.isfinite(number) or not number.is_integer():
-            raise ValidationError(
-                f"{name} must be an integer >= {minimum}, got {value!r}"
-            )
-        count = int(number)
-    else:
-        raise ValidationError(f"{name} must be an integer >= {minimum}, got {value!r}")
-    if count < minimum:
-        raise ValidationError(f"{name} must be an integer >= {minimum}, got {value!r}")
+        raise fail()
+    if minimum is not None and count < minimum:
+        raise fail()
     return count
 
 

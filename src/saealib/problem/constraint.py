@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -21,6 +21,13 @@ if TYPE_CHECKING:
     pass
 
 
+def _copy_bound(value: float) -> float:
+    """Return a private copy of an array bound, otherwise the bound itself."""
+    if isinstance(value, np.ndarray):
+        return cast(float, np.array(value, copy=True))
+    return value
+
+
 class InequalityConstraint:
     """
     A single inequality constraint: g(x) <= threshold.
@@ -33,19 +40,15 @@ class InequalityConstraint:
         Right-hand side of the constraint g(x) <= threshold. Default: 0.0.
     """
 
-    def __init__(self, func: Callable[..., Any], threshold: float | np.ndarray = 0.0):
+    def __init__(self, func: Callable[..., Any], threshold: float = 0.0):
         self.func = func
-        self.threshold: float | np.ndarray = (
-            np.array(threshold, copy=True)
-            if isinstance(threshold, np.ndarray)
-            else threshold
-        )
+        self.threshold: float = _copy_bound(threshold)
 
     def evaluate(self, x: np.ndarray) -> float:
         """Return the raw constraint value g(x)."""
         return float(self.func(x))
 
-    def violation_from_value(self, g: float) -> float | np.ndarray:
+    def violation_from_value(self, g: float) -> float:
         """
         Return the violation for an already-evaluated raw value g(x).
 
@@ -68,13 +71,11 @@ class InequalityConstraint:
         """
         return max(0.0, g - self.threshold)
 
-    def violation(self, x: np.ndarray) -> float | np.ndarray:
+    def violation(self, x: np.ndarray) -> float:
         """Return constraint violation: max(0, g(x) - threshold)."""
         return self.violation_from_value(self.evaluate(x))
 
-    def evaluate_with_violation(
-        self, x: np.ndarray
-    ) -> tuple[float, float | np.ndarray]:
+    def evaluate_with_violation(self, x: np.ndarray) -> tuple[float, float]:
         """
         Return the raw value and violation with a single function evaluation.
 
@@ -136,15 +137,11 @@ class EqualityConstraint(InequalityConstraint):
     ``∇h(x)``; this enables gradient-based repair.
     """
 
-    def __init__(self, func: Callable[..., Any], tolerance: float | np.ndarray = 1e-4):
+    def __init__(self, func: Callable[..., Any], tolerance: float = 1e-4):
         super().__init__(func, threshold=0.0)
-        self.tolerance: float | np.ndarray = (
-            np.array(tolerance, copy=True)
-            if isinstance(tolerance, np.ndarray)
-            else tolerance
-        )
+        self.tolerance: float = _copy_bound(tolerance)
 
-    def violation_from_value(self, g: float) -> float | np.ndarray:
+    def violation_from_value(self, g: float) -> float:
         """Return equality violation: max(0, abs(h(x)) - tolerance)."""
         return max(0.0, abs(g) - self.tolerance)
 

@@ -190,11 +190,31 @@ def test_problem_copies_direction_and_bounds_and_keeps_user_arrays_writable() ->
     assert not np.shares_memory(problem.ub, ub)
 
 
+def test_constraint_public_numeric_types_are_float() -> None:
+    from typing import get_type_hints
+
+    assert get_type_hints(InequalityConstraint.__init__)["threshold"] is float
+    assert get_type_hints(EqualityConstraint.__init__)["tolerance"] is float
+    for name in ("violation_from_value", "violation"):
+        for cls in (InequalityConstraint, EqualityConstraint):
+            assert get_type_hints(getattr(cls, name))["return"] is float
+    assert (
+        get_type_hints(InequalityConstraint.evaluate_with_violation)["return"]
+        == tuple[float, float]
+    )
+
+
 def test_constraint_copies_array_thresholds_and_tolerances() -> None:
     threshold = np.array([0.5])
     tolerance = np.array([0.1])
-    inequality = InequalityConstraint(lambda x: 0.0, threshold=threshold)
-    equality = EqualityConstraint(lambda x: 0.0, tolerance=tolerance)
+    inequality = InequalityConstraint(
+        lambda x: 0.0,
+        threshold=threshold,  # ty: ignore[invalid-argument-type]
+    )
+    equality = EqualityConstraint(
+        lambda x: 0.0,
+        tolerance=tolerance,  # ty: ignore[invalid-argument-type]
+    )
     threshold[0] = 9.0
     tolerance[0] = 9.0
     assert np.array_equal(np.asarray(inequality.threshold), [0.5])

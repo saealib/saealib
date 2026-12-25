@@ -92,7 +92,7 @@ result = minimize(
 
 ## Log hypervolume for multi-objective problems
 
-For multi-objective problems, registering the handler returned by `logging_generation_hv(reference_point)` records the hypervolume for each generation. The front and reference point are converted with the problem direction, so pass `reference_point` in raw objective space on the worse side of the front; its shape must be `(n_obj,)`, and another shape raises `ValidationError` naming both shapes. The handler logs nothing when no row is inside the bounds.
+For multi-objective problems, registering the handler returned by `logging_generation_hv(reference_point)` records the hypervolume for each generation. The front and reference point are converted with the problem direction, so pass `reference_point` in raw objective space on the worse side of the front; its shape must be `(n_obj,)` (a scalar or 0-d array is accepted for one objective), and another shape raises `ValidationError` naming both shapes when INFO logging is enabled. With logging disabled the handler does nothing, and it logs nothing when no row is inside the bounds.
 
 ```python
 import numpy as np

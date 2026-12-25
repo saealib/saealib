@@ -18,7 +18,7 @@ import numpy as np
 from saealib._argument_checks import (
     _finite_min,
     _integer_count,
-    _integral_count,
+    _non_negative_int,
     _not_nan_real,
 )
 from saealib.component.base import Component as _Component
@@ -194,13 +194,13 @@ class _MaxFe(TerminationCondition):
     """Stop when the evaluation count reaches ``value``."""
 
     def __init__(self, value: int | float) -> None:
-        self.value = _integral_count("max_fe value", value, 0)
+        self.value = _non_negative_int("max_fe value", value)
         self.__qualname__ = f"max_fe({value})"
         self.__doc__ = f"Terminate when fe >= {value}."
 
     @_updates("value")
     def _change_value(self, value: int | float) -> None:
-        self.value = _integral_count("max_fe value", value, 0)
+        self.value = _non_negative_int("max_fe value", value)
 
     @property
     def _registry_spec(self) -> dict[str, _Any]:
@@ -214,13 +214,13 @@ class _MaxGen(TerminationCondition):
     """Stop when the generation count reaches ``value``."""
 
     def __init__(self, value: int | float) -> None:
-        self.value = _integral_count("max_gen value", value, 0)
+        self.value = _non_negative_int("max_gen value", value)
         self.__qualname__ = f"max_gen({value})"
         self.__doc__ = f"Terminate when gen >= {value}."
 
     @_updates("value")
     def _change_value(self, value: int | float) -> None:
-        self.value = _integral_count("max_gen value", value, 0)
+        self.value = _non_negative_int("max_gen value", value)
 
     @property
     def _registry_spec(self) -> dict[str, _Any]:
@@ -234,13 +234,13 @@ class _MaxSteps(TerminationCondition):
     """Stop when the completed flow count reaches ``value``."""
 
     def __init__(self, value: int | float) -> None:
-        self.value = _integral_count("max_steps value", value, 0)
+        self.value = _non_negative_int("max_steps value", value)
         self.__qualname__ = f"max_steps({value})"
         self.__doc__ = f"Terminate when step >= {value}."
 
     @_updates("value")
     def _change_value(self, value: int | float) -> None:
-        self.value = _integral_count("max_steps value", value, 0)
+        self.value = _non_negative_int("max_steps value", value)
 
     @property
     def _registry_spec(self) -> dict[str, _Any]:

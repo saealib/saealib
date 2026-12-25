@@ -55,7 +55,7 @@ Runtimeは各公開境界で新しい観測を作ります。現在の観測を`
 | `"children_finished"` | 自身の戦略を持たない最適化で、内側の最適化がすべて終了した |
 | `"enclosing_finished"` | この最適化を囲む最適化が先に終了した |
 
-評価を1回も行わず、空のPopulationのまま`"empty_proposal"`で終了する実行は、アーカイブに行があっても代わりに`ConfigurationError`を送出します。Initializerを使うか、空のPopulationから候補を提案する戦略を使ってください。
+評価を1回も行わず、アーカイブまたはPopulationが空のまま`"empty_proposal"`で終了する実行は、代わりに`ConfigurationError`を送出します。Initializerを使うか、空のPopulationから候補を提案する戦略を使ってください。
 
 既定では、各コンポーネント位置が実行エントロピー、位置、置換番号、branchキーから独自のストリームを導出します。コンポーネントに明示した`seed`はその導出ストリームを置き換えるため、実行シードやbranchキーが変わっても同じ値を引きます。1つの最適化が同じステップの中で同じ`common`を渡して作ったbranchは、キーが異なっても同じ乱数を引きます。branchごとに独立したストリームが必要なら、`seed`と`common`をどちらも省略し、異なるキーを使ってください。
 

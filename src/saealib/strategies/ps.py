@@ -14,11 +14,6 @@ from saealib.strategies.ib import _ScoredStrategyComponent
 _OWNER = "a driven PreSelectionStrategy"
 
 
-def _validate_positive_int(value: Any, name: str) -> int:
-    """Return ``value`` as a positive integer count."""
-    return _positive_int(name, value)
-
-
 @register()
 class PreSelectionStrategy(_ScoredStrategyComponent):
     """Generate a candidate pool and truly evaluate its top-scoring members.
@@ -47,8 +42,8 @@ class PreSelectionStrategy(_ScoredStrategyComponent):
         feedback_builder: Any = None,
         feature_encoder: Any = None,
     ) -> None:
-        self.n_candidates = _validate_positive_int(n_candidates, "n_candidates")
-        self.n_select = _validate_positive_int(n_select, "n_select")
+        self.n_candidates = _positive_int("n_candidates", n_candidates)
+        self.n_select = _positive_int("n_select", n_select)
         provenance: list[tuple[str, str, str, int]] = []
         if evaluation_planner is None:
             evaluation_planner = _StrategyTopKPlanner(
@@ -87,8 +82,8 @@ class PreSelectionStrategy(_ScoredStrategyComponent):
 
     @updates("n_candidates", "n_select")
     def _change_counts(self, n_candidates: int, n_select: int) -> None:
-        candidates = _validate_positive_int(n_candidates, "n_candidates")
-        selected = _validate_positive_int(n_select, "n_select")
+        candidates = _positive_int("n_candidates", n_candidates)
+        selected = _positive_int("n_select", n_select)
         self.n_candidates = candidates
         self.n_select = selected
 

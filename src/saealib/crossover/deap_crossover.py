@@ -10,7 +10,7 @@ import numpy as np
 from saealib._argument_checks import _probability
 from saealib._external import _external_settings
 from saealib._rng import _operator_rng, seeded_global_random
-from saealib.crossover.crossover import Crossover
+from saealib.crossover.crossover import _CheckedProbabilityCrossover
 from saealib.exceptions import ValidationError
 
 
@@ -22,7 +22,7 @@ class _DeapCrossoverLike(Protocol):
     ) -> tuple[object, object]: ...
 
 
-class DeapCrossover(Crossover):
+class DeapCrossover(_CheckedProbabilityCrossover):
     """
     Wrap a registered DEAP crossover callable.
 

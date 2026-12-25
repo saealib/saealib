@@ -22,7 +22,7 @@ from saealib._wrappers import (
     _wrapper_state,
 )
 from saealib.component.base import Component
-from saealib.component.parameters import updates
+from saealib.component.parameters import runtime_parameters, updates
 from saealib.component.roles import (
     ParameterSpec,
     Role,
@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     from typing import Any
 
 
+@runtime_parameters("prob")
 class Crossover(Component):
     """Base class for crossover operators.
 
@@ -58,13 +59,6 @@ class Crossover(Component):
     n_parents: int = 2
     n_children: int = 2
     prob: float = 1.0
-
-    @updates("prob")
-    def _change_prob(self, prob: float) -> None:
-        """Validate and write the bundled crossover probability."""
-        if type(self).__module__.startswith("saealib."):
-            prob = _probability("prob", prob)
-        self.prob = prob
 
     def crossover(
         self,
@@ -277,8 +271,16 @@ register_role(
 )
 
 
+class _CheckedProbabilityCrossover(Crossover):
+    """Crossover whose bundled operator classes validate ``prob`` when set."""
+
+    @updates("prob")
+    def _change_prob(self, prob: float) -> None:
+        self.prob = _probability("prob", prob)
+
+
 @register()
-class CrossoverBLXAlpha(Crossover):
+class CrossoverBLXAlpha(_CheckedProbabilityCrossover):
     """
     BLX-alpha crossover operator.
 
@@ -369,7 +371,7 @@ class CrossoverBLXAlpha(Crossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverSBX(Crossover):
+class CrossoverSBX(_CheckedProbabilityCrossover):
     """
     Simulated Binary Crossover (SBX) operator.
 
@@ -509,7 +511,7 @@ class CrossoverSBX(Crossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverUniform(Crossover):
+class CrossoverUniform(_CheckedProbabilityCrossover):
     """
     Uniform crossover operator.
 
@@ -592,7 +594,7 @@ class CrossoverUniform(Crossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverOnePoint(Crossover):
+class CrossoverOnePoint(_CheckedProbabilityCrossover):
     """
     One-point crossover operator.
 
@@ -665,7 +667,7 @@ class CrossoverOnePoint(Crossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverTwoPoint(Crossover):
+class CrossoverTwoPoint(_CheckedProbabilityCrossover):
     """
     Two-point crossover operator.
 
@@ -755,7 +757,7 @@ class CrossoverTwoPoint(Crossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverIntegerSBX(Crossover):
+class CrossoverIntegerSBX(_CheckedProbabilityCrossover):
     """
     Simulated Binary Crossover (SBX) for integer-valued dimensions.
 
@@ -888,7 +890,7 @@ class CrossoverIntegerSBX(Crossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverCategorical(Crossover):
+class CrossoverCategorical(_CheckedProbabilityCrossover):
     """
     Uniform crossover for categorical dimensions.
 

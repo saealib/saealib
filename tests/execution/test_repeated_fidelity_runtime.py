@@ -189,13 +189,19 @@ def test_promotion_component_validates_strictly() -> None:
         ):
             FidelityPromotion(bad)
     for bad in (0, -1, 1, True, np.bool_(True), 1.5, "2"):
-        with pytest.raises(ValidationError, match="next_fidelity must exceed fidelity"):
+        with pytest.raises(
+            ValidationError, match="next_fidelity must be an integer >= 2"
+        ):
             FidelityPromotion(1, bad)
     for bad in (True, np.bool_(True)):
-        with pytest.raises(ValidationError, match="next_fidelity must exceed fidelity"):
+        with pytest.raises(
+            ValidationError, match="next_fidelity must be a positive integer >= 1"
+        ):
             FidelityPromotion(0, bad)
     for bad in (0, -1, True, np.bool_(True), 1.5, "2"):
-        with pytest.raises(ValidationError, match="promotion_count must be positive"):
+        with pytest.raises(
+            ValidationError, match="promotion_count must be a positive integer >= 1"
+        ):
             FidelityPromotion(0, 1, promotion_count=bad)
     for bad in (
         0.0,

@@ -7,6 +7,7 @@ from typing import Any, cast
 import numpy as np
 import scipy.stats
 
+from saealib._argument_checks import _non_negative_int
 from saealib.exceptions import ValidationError
 from saealib.initializers.base import Initializer
 from saealib.population import Population
@@ -18,32 +19,6 @@ from saealib.space.representation import (
 from saealib.space.vector import _require_finite_bounds
 
 _MAX_QMC_SEED = int(np.iinfo(np.int64).max)
-
-
-def _validate_size(name: str, value: Any) -> int:
-    """Return one initializer size as a non-negative integer."""
-    if isinstance(value, (bool, np.bool_)):
-        raise ValidationError(
-            f"{name} must be a non-negative integer >= 0, got {value!r}"
-        )
-    if isinstance(value, (int, np.integer)):
-        count = int(value)
-    elif isinstance(value, (float, np.floating)):
-        number = float(value)
-        if not np.isfinite(number) or not number.is_integer():
-            raise ValidationError(
-                f"{name} must be a non-negative integer >= 0, got {value!r}"
-            )
-        count = int(number)
-    else:
-        raise ValidationError(
-            f"{name} must be a non-negative integer >= 0, got {value!r}"
-        )
-    if count < 0:
-        raise ValidationError(
-            f"{name} must be a non-negative integer >= 0, got {value!r}"
-        )
-    return count
 
 
 def _qmc_seed(rng: np.random.Generator) -> int:
@@ -110,8 +85,8 @@ class GenomeInitializer(Initializer):
     def __init__(
         self, n_init_archive: int, n_init_population: int, seed: int | None = None
     ) -> None:
-        archive = _validate_size("n_init_archive", n_init_archive)
-        population = _validate_size("n_init_population", n_init_population)
+        archive = _non_negative_int("n_init_archive", n_init_archive)
+        population = _non_negative_int("n_init_population", n_init_population)
         if population > archive:
             raise ValidationError("n_init_population cannot exceed n_init_archive")
         self.n_init_archive = archive
@@ -155,8 +130,8 @@ class LHSInitializer(Initializer):
     def __init__(
         self, n_init_archive: int, n_init_population: int, seed: int | None = None
     ):
-        archive = _validate_size("n_init_archive", n_init_archive)
-        population = _validate_size("n_init_population", n_init_population)
+        archive = _non_negative_int("n_init_archive", n_init_archive)
+        population = _non_negative_int("n_init_population", n_init_population)
         if population > archive:
             raise ValidationError("n_init_population cannot exceed n_init_archive")
         self.n_init_archive = archive
@@ -199,8 +174,8 @@ class RandomInitializer(Initializer):
     def __init__(
         self, n_init_archive: int, n_init_population: int, seed: int | None = None
     ):
-        archive = _validate_size("n_init_archive", n_init_archive)
-        population = _validate_size("n_init_population", n_init_population)
+        archive = _non_negative_int("n_init_archive", n_init_archive)
+        population = _non_negative_int("n_init_population", n_init_population)
         if population > archive:
             raise ValidationError("n_init_population cannot exceed n_init_archive")
         self.n_init_archive = archive
@@ -242,8 +217,8 @@ class SobolInitializer(Initializer):
     def __init__(
         self, n_init_archive: int, n_init_population: int, seed: int | None = None
     ):
-        archive = _validate_size("n_init_archive", n_init_archive)
-        population = _validate_size("n_init_population", n_init_population)
+        archive = _non_negative_int("n_init_archive", n_init_archive)
+        population = _non_negative_int("n_init_population", n_init_population)
         if population > archive:
             raise ValidationError("n_init_population cannot exceed n_init_archive")
         self.n_init_archive = archive

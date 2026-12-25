@@ -230,6 +230,36 @@ def test_a_nonempty_archive_and_a_strategy_that_proposes_still_runs(
     assert len(state.archive) >= 2
 
 
+def test_an_unstarted_empty_proposal_with_population_only_is_refused(
+    checked_runtime,
+) -> None:
+    class PopulationOnly(Initializer):
+        def initial_candidates(self, population, archive, *, progress, limit):
+            del archive, progress, limit
+            for _ in range(2):
+                population.append({"x": np.zeros(2), "f": np.array([1.0]), "cv": 0.0})
+            return population.empty_like(capacity=0)
+
+    problem = sphere_problem_bounded_by_five()
+    node = ScriptedStrategy(
+        n=0, plan_factory=lambda strategy, offspring: EvaluationPlan()
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=node,
+        initializer=PopulationOnly(),
+        termination=max_gen(2),
+    )
+    with (
+        pytest.raises(
+            ConfigurationError,
+            match=r"ScriptedStrategy.*empty.*no candidates were proposed",
+        ),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+
+
 @pytest.mark.parametrize(
     "mode", ["empty_inner", "own_problem", "own_problem_with_population"]
 )

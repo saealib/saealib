@@ -9,7 +9,7 @@ import numpy as np
 from saealib._argument_checks import _probability
 from saealib._external import _external_settings
 from saealib._rng import _operator_rng
-from saealib.crossover.crossover import Crossover
+from saealib.crossover.crossover import _CheckedProbabilityCrossover
 
 
 class _PymooVariableLike(Protocol):
@@ -45,7 +45,7 @@ class _PymooCrossoverLike(Protocol):
         ...
 
 
-class PymooCrossover(Crossover):
+class PymooCrossover(_CheckedProbabilityCrossover):
     """
     Adapter wrapping a pymoo crossover operator as a saealib ``Crossover``.
 

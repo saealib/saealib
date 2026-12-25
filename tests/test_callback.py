@@ -777,3 +777,34 @@ def test_logging_generation_hv_refuses_a_reference_point_of_another_shape(
     message = str(raised.value)
     assert str(reference.shape) in message
     assert "(2,)" in message
+
+
+@pytest.mark.parametrize(
+    "reference",
+    [200.0, np.array(200.0)],
+    ids=["scalar", "zero-dimensional-array"],
+)
+def test_logging_generation_hv_accepts_one_objective_scalar_reference(
+    caplog, reference
+) -> None:
+    from saealib.callback import logging_generation_hv as log_hv
+
+    ctx = _make_ctx(archive=_make_archive())
+    handler = log_hv(reference)
+    with caplog.at_level(logging.INFO, logger="saealib.callback"):
+        handler(GenerationStartEvent(ctx=ctx))
+    assert "HV:" in caplog.text
+
+
+def test_logging_generation_hv_does_nothing_when_info_logging_is_disabled(
+    caplog, monkeypatch
+) -> None:
+    from saealib.callback import logging_generation_hv as log_hv
+
+    ctx = _two_objective_ctx()
+    spy = MagicMock()
+    monkeypatch.setattr("saealib.callback.handlers.hypervolume", spy)
+    handler = log_hv(np.array([1.0, 2.0, 3.0]))
+    with caplog.at_level(logging.WARNING, logger="saealib.callback.handlers"):
+        handler(GenerationStartEvent(ctx=ctx))
+    spy.assert_not_called()

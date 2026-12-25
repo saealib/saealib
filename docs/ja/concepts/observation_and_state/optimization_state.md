@@ -52,7 +52,7 @@ Runtimeは各公開境界で新しい観測を作ります。現在の観測を`
 | `"termination"` | 終了条件が成り立った |
 | `"hard_max_fe"` | 評価回数の上限`Problem.hard_max_fe`により、次のステップの評価が残っていない |
 | `"empty_proposal"` | 戦略が何も提案せず、内側の最適化も進まなかった |
-| `"no_evaluation"` | 評価が何も保留されていない状態で100ステップ連続して評価を発行せず、終了条件が評価なしでは変化しない場合。`RuntimeWarning`を1回送出し、戦略名と`max_steps`または`max_gen`による上限を案内する |
+| `"no_evaluation"` | 評価が何も保留されていない状態で100ステップ連続して評価を発行せず、新しい評価なしでは終了条件が成り立たなくなった場合。`RuntimeWarning`を1回送出し、戦略名と`max_steps`または`max_gen`による上限を案内する |
 | `"children_finished"` | 自身の戦略を持たない最適化で、内側の最適化がすべて終了した |
 | `"enclosing_finished"` | この最適化を囲む最適化が先に終了した |
 

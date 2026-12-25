@@ -15,6 +15,7 @@ Tests cover:
 
 import math
 import pickle
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
@@ -40,11 +41,11 @@ from saealib.acquisition import (
     gp_ucb_beta_schedule,
 )
 from saealib.acquisition.mean import CORSDistance
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
-from saealib.surrogate.prediction import SurrogatePrediction
+from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -1523,11 +1524,151 @@ def test_a_pointwise_acquisition_score_reads_its_declared_channel_directly() -> 
     np.testing.assert_array_equal(ValueScore().score(prediction), [10.0, 20.0])
 
 
-def test_a_composite_part_declaring_its_mapping_channel_reads_it() -> None:
-    from saealib.acquisition import CompositeAcquisition
-    from saealib.surrogate.prediction import PredictionChannel
+def test_mean_and_lcb_use_the_kind_and_direction_of_their_channel() -> None:
+    class ValueMean(MeanPrediction):
+        channel = "value"
 
-    class ValueChannel(PointwiseAcquisition):
+    class ValueLCB(LowerConfidenceBound):
+        channel = "value"
+
+    objective = PredictionChannel(np.array([[4.0], [3.0], [2.0], [1.0]]), kind="score")
+    value = PredictionChannel(
+        np.array([[1.0], [2.0], [3.0], [4.0]]),
+        std=np.zeros((4, 1)),
+        kind="objective",
+    )
+    prediction = SurrogatePrediction({"objective": objective, "value": value})
+    problem = _problem_with_constraints([])
+    for acquisition, expected in (
+        (ValueMean(), [-1.0, -2.0, -3.0, -4.0]),
+        (ValueLCB(kappa=0.0), [-1.0, -2.0, -3.0, -4.0]),
+        (ValueMean(weights=[2.0]), [-2.0, -4.0, -6.0, -8.0]),
+    ):
+        with _standalone(acquisition, problem, seed=0):
+            scores = acquisition.evaluate(
+                np.zeros((4, 1)),
+                prediction,
+                None,
+                rng=np.random.default_rng(0),
+                progress=_progress(0),
+            ).scores
+        np.testing.assert_array_equal(scores, expected)
+
+    score_only = PredictionChannel(
+        np.array([[1.0], [2.0], [3.0], [4.0]]),
+        std=np.zeros((4, 1)),
+        kind="score",
+    )
+    only_score = SurrogatePrediction({"value": score_only})
+    for acquisition in (ValueMean(), ValueLCB(kappa=0.0)):
+        with _standalone(acquisition, problem, seed=0):
+            scores = acquisition.evaluate(
+                np.zeros((4, 1)),
+                only_score,
+                None,
+                rng=np.random.default_rng(0),
+                progress=_progress(0),
+            ).scores
+        np.testing.assert_array_equal(scores, [1.0, 2.0, 3.0, 4.0])
+    weighted = ValueMean(weights=[2.0])
+    with _standalone(weighted, problem, seed=0):
+        scores = weighted.evaluate(
+            np.zeros((4, 1)),
+            only_score,
+            None,
+            rng=np.random.default_rng(0),
+            progress=_progress(0),
+        ).scores
+    np.testing.assert_array_equal(scores, [1.0, 2.0, 3.0, 4.0])
+
+
+def test_the_declared_channel_applies_only_to_the_prediction_handed_over() -> None:
+    from saealib.acquisition import AcquisitionResult
+
+    class Direct(PointwiseAcquisition):
+        channel = "value"
+        reads = ("objective",)
+        requires_uncertainty = False
+
+        def compute_reference(self, archive, rng=None):
+            return None
+
+        def score(self, prediction, reference=None, rng=None):
+            other = SurrogatePrediction(
+                {
+                    "objective": PredictionChannel(np.array([[100.0], [200.0]])),
+                    "value": PredictionChannel(np.array([[999.0], [999.0]])),
+                }
+            )
+            return prediction.value[:, 0] + other.value[:, 0]
+
+    class DirectEvaluate(AcquisitionFunction):
+        channel = "value"
+        reads = ("objective",)
+        requires_uncertainty = False
+
+        def evaluate(
+            self,
+            candidates_x,
+            prediction,
+            archive,
+            rng=None,
+            *,
+            prepared=None,
+            progress,
+            **options,
+        ):
+            del candidates_x, archive, rng, prepared, progress, options
+            other = SurrogatePrediction(
+                {
+                    "objective": PredictionChannel(np.array([[100.0], [200.0]])),
+                    "value": PredictionChannel(np.array([[999.0], [999.0]])),
+                }
+            )
+            return AcquisitionResult(scores=prediction.value[:, 0] + other.value[:, 0])
+
+    prediction = SurrogatePrediction(
+        {
+            "objective": PredictionChannel(np.array([[1.0], [2.0]])),
+            "value": PredictionChannel(np.array([[10.0], [20.0]])),
+        }
+    )
+    for acquisition in (Direct(), DirectEvaluate()):
+        result = acquisition.evaluate(
+            np.zeros((2, 1)),
+            prediction,
+            None,
+            rng=np.random.default_rng(0),
+            progress=_progress(0),
+        )
+        np.testing.assert_array_equal(result.scores, [110.0, 220.0])
+
+
+def test_the_declared_channel_reaches_threads_without_a_context_variable() -> None:
+    class Threaded(PointwiseAcquisition):
+        channel = "value"
+        reads = ("objective",)
+        requires_uncertainty = False
+
+        def compute_reference(self, archive, rng=None):
+            return None
+
+        def score(self, prediction, reference=None, rng=None):
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                return pool.submit(lambda: prediction.value[:, 0].copy()).result()
+
+    prediction = SurrogatePrediction(
+        {
+            "objective": PredictionChannel(np.array([[1.0], [2.0]])),
+            "value": PredictionChannel(np.array([[10.0], [20.0]])),
+        }
+    )
+    scores = Threaded().score(prediction)
+    np.testing.assert_array_equal(scores, [10.0, 20.0])
+
+
+def test_a_missing_declared_channel_raises_from_score_and_evaluate() -> None:
+    class ValueScore(PointwiseAcquisition):
         channel = "value"
         reads = ("objective",)
         requires_uncertainty = False
@@ -1539,18 +1680,48 @@ def test_a_composite_part_declaring_its_mapping_channel_reads_it() -> None:
             return prediction.value[:, 0]
 
     prediction = SurrogatePrediction(
-        channels={
-            "objective": PredictionChannel(np.array([[1.0], [2.0]])),
-            "value": PredictionChannel(np.array([[10.0], [20.0]])),
-        }
+        {"objective": PredictionChannel(np.array([[1.0], [2.0]]))}
     )
-    result = CompositeAcquisition(
-        {"value": ValueChannel()}, lambda parts: parts[0]
-    ).evaluate(
-        np.zeros((2, 1)),
-        prediction,
-        None,
-        rng=np.random.default_rng(0),
-        progress=_progress(0),
+    acquisition = ValueScore()
+    with pytest.raises(ConfigurationError) as direct:
+        acquisition.score(prediction)
+    with pytest.raises(ConfigurationError) as evaluated:
+        acquisition.evaluate(
+            np.zeros((2, 1)),
+            prediction,
+            None,
+            rng=np.random.default_rng(0),
+            progress=_progress(0),
+        )
+    assert direct.value.code == evaluated.value.code == "missing_acquisition_channel"
+
+
+def test_a_composite_part_declaring_another_channel_is_refused() -> None:
+    from saealib.acquisition import CompositeAcquisition
+
+    class WinRatePart(PointwiseAcquisition):
+        channel = "win_rate"
+        reads = ("score",)
+        requires_uncertainty = False
+
+        def compute_reference(self, archive, rng=None):
+            return None
+
+        def score(self, prediction, reference=None, rng=None):
+            return prediction.value[:, 0]
+
+    prediction = SurrogatePrediction(
+        {"c": PredictionChannel(np.array([[0.2], [0.8]]), kind="score")}
     )
-    np.testing.assert_array_equal(result.scores, [10.0, 20.0])
+    composite = CompositeAcquisition({"c": WinRatePart()}, lambda parts: parts[0])
+    for options in ({}, {"prepared": None}):
+        with pytest.raises(ConfigurationError) as raised:
+            composite.evaluate(
+                np.zeros((2, 1)),
+                prediction,
+                None,
+                rng=np.random.default_rng(0),
+                progress=_progress(0),
+                **options,
+            )
+        assert raised.value.code == "missing_acquisition_channel"

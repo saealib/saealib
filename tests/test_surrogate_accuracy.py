@@ -562,3 +562,15 @@ def test_the_shuffle_follows_the_seed_without_advancing_the_stream() -> None:
 
     assert folds(1) == folds(1)
     assert folds(1) != folds(2)
+
+
+def test_kfold_accuracy_evaluator_n_splits_is_at_least_two() -> None:
+    from saealib.exceptions import ValidationError
+
+    evaluator = KFoldAccuracyEvaluator(n_splits=2.0)
+    assert evaluator.n_splits == 2 and type(evaluator.n_splits) is int
+    for bad in (1, 0, -1, 1.5, True, float("nan"), None):
+        with pytest.raises(ValidationError) as raised:
+            KFoldAccuracyEvaluator(n_splits=bad)  # ty: ignore[invalid-argument-type]
+        message = str(raised.value)
+        assert "n_splits" in message and ">= 2" in message

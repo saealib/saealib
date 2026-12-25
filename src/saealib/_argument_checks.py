@@ -46,10 +46,20 @@ def _integral_count(name: str, value: Any, minimum: int = 0) -> int:
 
 
 def _integer_count(name: str, value: Any, minimum: int = 1) -> int:
-    """Return a non-boolean integer at least ``minimum``."""
-    if _is_bool(value) or not isinstance(value, numbers.Integral):
+    """Return a non-boolean integer or integral float at least ``minimum``."""
+    if _is_bool(value):
         raise ValidationError(f"{name} must be an integer >= {minimum}, got {value!r}")
-    count = int(value)
+    if isinstance(value, numbers.Integral):
+        count = int(value)
+    elif isinstance(value, numbers.Real):
+        number = float(value)
+        if not math.isfinite(number) or not number.is_integer():
+            raise ValidationError(
+                f"{name} must be an integer >= {minimum}, got {value!r}"
+            )
+        count = int(number)
+    else:
+        raise ValidationError(f"{name} must be an integer >= {minimum}, got {value!r}")
     if count < minimum:
         raise ValidationError(f"{name} must be an integer >= {minimum}, got {value!r}")
     return count
@@ -72,6 +82,49 @@ def _probability(name: str, value: Any) -> float:
     number = float(value)
     if not math.isfinite(number) or not 0.0 <= number <= 1.0:
         raise ValidationError(f"{name} must be a probability in [0, 1], got {value!r}")
+    return number
+
+
+def _variable_probability(name: str, value: Any) -> float | np.ndarray:
+    """Return a scalar or per-variable probability in ``[0, 1]``."""
+    if _is_bool(value):
+        raise ValidationError(f"{name} must be a probability in [0, 1], got {value!r}")
+    try:
+        array = np.asarray(value)
+    except (TypeError, ValueError):
+        array = None
+    try:
+        items = np.asarray(value, dtype=object).reshape(-1)
+    except (TypeError, ValueError):
+        items = ()
+    if any(isinstance(item, (bool, np.bool_)) for item in items):
+        raise ValidationError(f"{name} must be a probability in [0, 1], got {value!r}")
+    if array is not None and array.ndim == 0:
+        if array.dtype.kind not in "iuf":
+            raise ValidationError(
+                f"{name} must be a probability in [0, 1], got {value!r}"
+            )
+        return _probability(name, array.item())
+    if (
+        array is None
+        or array.ndim != 1
+        or not len(array)
+        or array.dtype.kind not in "iuf"
+    ):
+        raise ValidationError(f"{name} must be a probability in [0, 1], got {value!r}")
+    numbers_array = np.array(array, dtype=float, copy=True)
+    if not np.all(np.isfinite(numbers_array)) or np.any(
+        (numbers_array < 0.0) | (numbers_array > 1.0)
+    ):
+        raise ValidationError(f"{name} must be a probability in [0, 1], got {value!r}")
+    return numbers_array
+
+
+def _positive_probability(name: str, value: Any) -> float:
+    """Return a finite probability in ``(0, 1]``."""
+    number = _probability(name, value)
+    if number <= 0.0:
+        raise ValidationError(f"{name} must be in (0, 1], got {value!r}")
     return number
 
 

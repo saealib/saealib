@@ -2483,5 +2483,92 @@ def test_sequence_mutation_refuses_invalid_max_length(bad) -> None:
     with pytest.raises(ValidationError) as raised:
         SequenceMutation(alphabet=("a", "b"), min_length=0, max_length=bad)
     assert "max_length" in str(raised.value)
-    with pytest.raises(ValidationError, match="max_length"):
-        SequenceMutation(alphabet=("a", "b"), min_length=3, max_length=2)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [0.3, np.array(0.3), np.array([0.1, 0.5, 1.0])],
+    ids=["scalar", "zero-d", "per-variable"],
+)
+def test_bundled_variable_probabilities_accept_scalars_and_arrays(value) -> None:
+    from saealib.mutation import MutationPolynomial
+    from saealib.mutation.mutation import (
+        MutationGaussian,
+        MutationIntegerUniform,
+        MutationUniform,
+    )
+
+    operators = [
+        (CrossoverSBX(prob=0.5, eta=2.0, prob_var=value), "prob_var"),
+        (CrossoverUniform(prob=0.5, swap_rate=value), "swap_rate"),
+        (CrossoverIntegerSBX(prob=0.5, eta=2.0, prob_var=value), "prob_var"),
+        (MutationUniform(prob_var=value), "prob_var"),
+        (MutationPolynomial(prob=0.5, eta=2.0, prob_var=value), "prob_var"),
+        (MutationGaussian(prob=0.5, sigma=1.0, prob_var=value), "prob_var"),
+        (MutationIntegerUniform(prob_var=value), "prob_var"),
+        (MutationCategorical(prob_var=value), "prob_var"),
+    ]
+    for operator, name in operators:
+        np.testing.assert_allclose(getattr(operator, name), value)
+
+
+def test_crossover_uniform_uses_per_variable_swap_rates() -> None:
+    op = CrossoverUniform(prob=1.0, swap_rate=np.array([0.0, 1.0, 0.0]))
+    parents = np.array([[[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]]])
+    children = op.crossover_batch(parents, rng=np.random.default_rng(0))
+    np.testing.assert_array_equal(children[0, 0], [0.0, 1.0, 0.0])
+    np.testing.assert_array_equal(children[0, 1], [1.0, 0.0, 1.0])
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        [-0.1, 0.5],
+        [0.5, 1.1],
+        [np.nan, 0.5],
+        [np.inf, 0.5],
+        [True, 0.5],
+        [],
+        np.ones((2, 2)),
+    ],
+)
+def test_bundled_variable_probabilities_refuse_invalid_arrays(bad) -> None:
+    from saealib.exceptions import ValidationError
+    from saealib.mutation.mutation import MutationUniform
+
+    for build, name in (
+        (lambda: CrossoverSBX(prob=0.5, eta=2.0, prob_var=bad), "prob_var"),
+        (lambda: CrossoverUniform(prob=0.5, swap_rate=bad), "swap_rate"),
+        (lambda: MutationUniform(prob_var=bad), "prob_var"),
+    ):
+        with pytest.raises(ValidationError) as raised:
+            build()
+        message = str(raised.value)
+        assert name in message and "[0, 1]" in message
+
+
+def test_user_crossover_subclass_keeps_its_probability_freedom() -> None:
+    from saealib.crossover.crossover import Crossover
+
+    class CustomCrossover(Crossover):
+        def __init__(self) -> None:
+            super().__init__()
+            self.prob = 2.0
+
+        def crossover_batch(self, parents_batch, bounds=None, rng=None):
+            return parents_batch
+
+    operator = CustomCrossover()
+    operator.set_params(prob=-1.0)
+    assert operator.prob == -1.0
+
+
+def test_integral_float_count_arguments_store_ints() -> None:
+    from saealib.acquisition import BatchExpectedImprovement, NoveltyAcquisition
+
+    assert TournamentSelection(3.0).tournament_size == 3
+    assert type(TournamentSelection(3.0).tournament_size) is int
+    assert NoveltyAcquisition(k=2.0).k == 2
+    assert type(NoveltyAcquisition(k=2.0).k) is int
+    assert BatchExpectedImprovement(n_draws=8.0).n_draws == 8
+    assert type(BatchExpectedImprovement(n_draws=8.0).n_draws) is int

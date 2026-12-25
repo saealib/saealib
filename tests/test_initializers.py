@@ -593,3 +593,18 @@ def test_a_space_sampling_initializer_refuses_infinite_bounds_before_evaluation(
         checked_runtime(optimizer, seed=0) as runtime,
     ):
         runtime.run()
+
+
+@pytest.mark.parametrize(
+    "initializer_class",
+    [GenomeInitializer, RandomInitializer, SobolInitializer, LHSInitializer],
+    ids=["genome", "random", "sobol", "lhs"],
+)
+def test_initializer_sizes_accept_integral_floats_and_store_ints(
+    initializer_class,
+) -> None:
+    initializer = initializer_class(20.0, 10.0)
+    assert initializer.n_init_archive == 20
+    assert initializer.n_init_population == 10
+    assert type(initializer.n_init_archive) is int
+    assert type(initializer.n_init_population) is int

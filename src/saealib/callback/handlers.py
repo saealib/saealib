@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from saealib.callback.events import GenerationStartEvent, _EventContext
+from saealib.exceptions import ValidationError
 from saealib.indicators import hypervolume
 from saealib.result import (
     _default_front_indices,
@@ -19,8 +20,12 @@ logger = logging.getLogger(__name__)
 
 def _best_front_rows(archive: Any, problem: Any, direction: Any) -> np.ndarray:
     """Return the objective rows of the default best front."""
+    del direction
     f = np.asarray(archive.get_array("f"), dtype=float)
-    indices = _default_front_indices(archive, problem)
+    try:
+        indices = _default_front_indices(archive, problem)
+    except ValidationError:
+        return f[:0]
     return f[indices]
 
 
@@ -64,9 +69,13 @@ def logging_generation(event: GenerationStartEvent) -> None:
         return
     if ctx.n_obj == 1:
         f = np.asarray(archive.get_array("f"), dtype=float)
-        pool = _selection_indices(archive, ctx.problem)
-        scores = f[pool] @ np.asarray(ctx.problem.direction, dtype=float)
-        best_f = f[pool[int(np.argmax(scores))]]
+        try:
+            pool = _selection_indices(archive, ctx.problem)
+        except ValidationError:
+            best_f: Any = "n/a"
+        else:
+            scores = f[pool] @ np.asarray(ctx.problem.direction, dtype=float)
+            best_f = f[pool[int(np.argmax(scores))]]
         logger.info(
             "Generation %d started. fe: %d. Best f: %s",
             ctx.gen,
@@ -98,7 +107,9 @@ def logging_generation_hv(reference_point: np.ndarray):
     Return a handler that logs the hypervolume per generation.
 
     Computes the hypervolume of the first Pareto front in the archive with
-    respect to the given reference point (minimization convention).
+    respect to the given reference point. The front and reference are converted
+    with the direction of the problem, so ``reference_point`` is given in raw
+    objective space on the worse side of the front under that direction.
 
     Parameters
     ----------
@@ -130,7 +141,8 @@ def logging_generation_hv(reference_point: np.ndarray):
         f_front1 = _best_front_rows(ctx.archive, ctx.problem, ctx.problem.direction)
         if not len(f_front1):
             return
-        hv = hypervolume(f_front1, ref)
+        sign = -np.asarray(ctx.problem.direction, dtype=float)
+        hv = hypervolume(f_front1 * sign, ref * sign)
         logger.info("Generation %d. fe: %d. HV: %.6g", ctx.gen, ctx.fe, hv)
 
     return _callback

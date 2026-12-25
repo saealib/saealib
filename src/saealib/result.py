@@ -10,10 +10,19 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib.comparators import (
+    Comparator,
+    Dominator,
+    ParetoComparator,
+    non_dominated_sort,
+)
+from saealib.comparators.comparators import _extended_direction
+from saealib.component._direction import _passing
 from saealib.exceptions import ValidationError
+from saealib.population import population as _population
+from saealib.problem import constraint as _constraint
 
 if TYPE_CHECKING:
-    from saealib.comparators import Comparator
     from saealib.execution.history import History
     from saealib.execution.observation import OptimizationState
 
@@ -28,9 +37,7 @@ _HISTORY_X = frozenset(_HISTORY_X_NAMES)
 
 def _in_bounds_indices(archive: Any) -> np.ndarray:
     """Return the archive rows inside the bounds."""
-    from saealib.population.population import _in_bounds_rows
-
-    indices = np.flatnonzero(_in_bounds_rows(archive))
+    indices = np.flatnonzero(_population._in_bounds_rows(archive))
     if not len(indices):
         raise ValidationError(
             "Cannot select solutions from a result whose archive holds no row "
@@ -41,10 +48,9 @@ def _in_bounds_indices(archive: Any) -> np.ndarray:
 
 def _feasible_in_bounds_rows(archive: Any, problem: Any) -> np.ndarray:
     """Return the archive rows that are feasible and inside the bounds."""
-    from saealib.population.population import _in_bounds_rows
-    from saealib.problem.constraint import _feasible_rows
-
-    return _feasible_rows(archive, problem.constraints) & _in_bounds_rows(archive)
+    return _constraint._feasible_rows(
+        archive, problem.constraints
+    ) & _population._in_bounds_rows(archive)
 
 
 def _selection_indices(archive: Any, problem: Any) -> np.ndarray:
@@ -71,9 +77,6 @@ def _first_front_indices(
     ranking: Any = None,
 ) -> np.ndarray:
     """Return the first front indices of ``pool`` under ``criterion``."""
-    from saealib.comparators import Dominator, non_dominated_sort
-    from saealib.comparators.comparators import _extended_direction
-
     dominator = getattr(criterion, "dominator", None)
     if isinstance(dominator, Dominator):
         sorter = getattr(criterion, "sorter", None)
@@ -94,9 +97,6 @@ def _first_front_indices(
 
 def _default_front_indices(archive: Any, problem: Any) -> np.ndarray:
     """Return the first front rows under the default result criterion."""
-    from saealib.comparators import ParetoComparator
-    from saealib.component._direction import _passing
-
     criterion = ParetoComparator()
     f = np.asarray(archive.get_array("f"), dtype=float)
     pool = _selection_indices(archive, problem)

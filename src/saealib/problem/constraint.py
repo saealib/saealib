@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -33,9 +33,9 @@ class InequalityConstraint:
         Right-hand side of the constraint g(x) <= threshold. Default: 0.0.
     """
 
-    def __init__(self, func: Callable[..., Any], threshold: Any = 0.0):
+    def __init__(self, func: Callable[..., Any], threshold: float | np.ndarray = 0.0):
         self.func = func
-        self.threshold = (
+        self.threshold: float | np.ndarray = (
             np.array(threshold, copy=True)
             if isinstance(threshold, np.ndarray)
             else threshold
@@ -45,7 +45,7 @@ class InequalityConstraint:
         """Return the raw constraint value g(x)."""
         return float(self.func(x))
 
-    def violation_from_value(self, g: float) -> float:
+    def violation_from_value(self, g: float) -> float | np.ndarray:
         """
         Return the violation for an already-evaluated raw value g(x).
 
@@ -66,13 +66,15 @@ class InequalityConstraint:
         float
             Constraint violation: max(0, g - threshold).
         """
-        return cast(Any, max(0.0, g - self.threshold))
+        return max(0.0, g - self.threshold)
 
-    def violation(self, x: np.ndarray) -> float:
+    def violation(self, x: np.ndarray) -> float | np.ndarray:
         """Return constraint violation: max(0, g(x) - threshold)."""
         return self.violation_from_value(self.evaluate(x))
 
-    def evaluate_with_violation(self, x: np.ndarray) -> tuple[float, float]:
+    def evaluate_with_violation(
+        self, x: np.ndarray
+    ) -> tuple[float, float | np.ndarray]:
         """
         Return the raw value and violation with a single function evaluation.
 
@@ -134,17 +136,17 @@ class EqualityConstraint(InequalityConstraint):
     ``∇h(x)``; this enables gradient-based repair.
     """
 
-    def __init__(self, func: Callable[..., Any], tolerance: Any = 1e-4):
+    def __init__(self, func: Callable[..., Any], tolerance: float | np.ndarray = 1e-4):
         super().__init__(func, threshold=0.0)
-        self.tolerance = (
+        self.tolerance: float | np.ndarray = (
             np.array(tolerance, copy=True)
             if isinstance(tolerance, np.ndarray)
             else tolerance
         )
 
-    def violation_from_value(self, g: float) -> float:
+    def violation_from_value(self, g: float) -> float | np.ndarray:
         """Return equality violation: max(0, abs(h(x)) - tolerance)."""
-        return cast(Any, max(0.0, abs(g) - self.tolerance))
+        return max(0.0, abs(g) - self.tolerance)
 
 
 def _constraint_matrix(g: Any, width: int) -> np.ndarray:

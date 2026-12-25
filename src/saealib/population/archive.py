@@ -964,6 +964,57 @@ def _genome_rows_equal(
     )
 
 
+def _stored_row(spec: PopulationAttribute, value: Any) -> np.ndarray | None:
+    """Return one value converted as storage of ``spec`` converts it."""
+    try:
+        stored = np.empty(spec.shape, dtype=spec.dtype)
+        stored[...] = value
+    except (TypeError, ValueError):
+        return None
+    return stored
+
+
+def _row_key(value: Any) -> tuple[Any, ...] | None:
+    """Return a hashable exact key for an array row, or ``None`` if not hashable."""
+    if isinstance(value, np.ndarray):
+        if value.dtype == object:
+            return None
+        if np.issubdtype(value.dtype, np.inexact) and np.isnan(value).any():
+            return None
+        return (value.dtype.str, value.shape, value.tobytes())
+    try:
+        hash(value)
+    except TypeError:
+        return None
+    return (type(value), value)
+
+
+def _equal_all_rows(array: np.ndarray, row: Any) -> np.ndarray:
+    """Return the indices of ``array`` rows equal to ``row``."""
+    try:
+        flat = array.reshape(array.shape[0], -1)
+        target = np.asarray(row).reshape(1, -1)
+        equal = np.all(flat == target, axis=1)
+    except (TypeError, ValueError):
+        return np.empty(0, dtype=np.intp)
+    return np.flatnonzero(equal)
+
+
+def _equal_row_indices(
+    array: np.ndarray, row: Any, candidates: np.ndarray
+) -> np.ndarray:
+    """Return the indices in ``candidates`` whose ``array`` row equals ``row``."""
+    if not len(candidates):
+        return candidates
+    try:
+        selected = array[candidates].reshape(len(candidates), -1)
+        target = np.asarray(row).reshape(1, -1)
+        equal = np.all(selected == target, axis=1)
+    except (TypeError, ValueError):
+        return candidates[:0]
+    return candidates[np.asarray(equal, dtype=bool)]
+
+
 class ParetoMixin:
     """
     A mixin that maintains a Pareto-non-dominated archive.
@@ -1115,23 +1166,41 @@ class ParetoMixin:
         missing = np.isnan(stored.reshape(size, -1).astype(float))
         return np.asarray(missing.any(axis=1))
 
-    def _x_value(
-        self, element: Individual | dict[str, Any] | None, kwargs: dict[str, Any]
+    def _x_stored(
+        self,
+        element: Individual | dict[str, Any] | None,
+        kwargs: dict[str, Any],
+        archive: Any,
     ) -> np.ndarray | None:
-        """Return the incoming row's ``x`` value, if any."""
+        """Return the incoming row's stored ``x`` value, if any."""
         value = kwargs.get("x")
         if value is None:
             if isinstance(element, dict):
                 value = element.get("x")
             elif element is not None and hasattr(element, "x"):
                 value = getattr(element, "x")
-        return None if value is None else np.asarray(value, dtype=float).ravel()
+        if value is not None:
+            return _stored_row(archive.schema["x"], value)
+        incoming = _extract_genome(element, kwargs, archive)
+        if (
+            incoming is None
+            or not isinstance(archive.genomes, DenseVectorBatch)
+            or not isinstance(incoming, DenseVectorBatch)
+        ):
+            return None
+        try:
+            dense = np.asarray(archive._require_dense_view().get_view(incoming))[0]
+        except (TypeError, ValueError):
+            return None
+        return _stored_row(archive.schema["x"], dense)
 
     def _has_exact_duplicate(
         self,
         element: Individual | dict[str, Any] | None,
         kwargs: dict[str, Any],
         f_new: np.ndarray | None,
+        *,
+        skip: np.ndarray | None = None,
     ) -> bool:
         """Return whether a row with the same x and f is already stored."""
         if self._size == 0 or f_new is None:  # ty: ignore[missing-attribute]
@@ -1139,25 +1208,27 @@ class ParetoMixin:
         archive = cast(Any, self)
         if "f" not in archive.schema:
             return False
+        f_stored = _stored_row(archive.schema["f"], f_new)
+        if f_stored is None:
+            return False
         f_arr = archive.get_array("f")
+        matches = _equal_all_rows(f_arr, f_stored)
+        if skip is not None and len(matches):
+            matches = matches[~skip[matches]]
+        if not len(matches):
+            return False
         if "x" in archive.schema:
-            x_new = self._x_value(element, kwargs)
+            x_new = self._x_stored(element, kwargs, archive)
             if x_new is None:
                 return False
             x_arr = archive.get_array("x")
-            return any(
-                _exact_values_equal(x_arr[row], x_new)
-                and _exact_values_equal(f_arr[row], f_new)
-                for row in range(self._size)  # ty: ignore[missing-attribute]
-            )
+            return bool(len(_equal_row_indices(x_arr, x_new, matches)))
         incoming = _extract_genome(element, kwargs, archive)
         if incoming is None or len(incoming) != 1:
             return False
         genomes = archive.genomes
         return any(
-            _exact_values_equal(f_arr[row], f_new)
-            and _genome_rows_equal(genomes, row, incoming, 0)
-            for row in range(self._size)  # ty: ignore[missing-attribute]
+            _genome_rows_equal(genomes, int(row), incoming, 0) for row in matches
         )
 
     def _refuses_row(
@@ -1250,36 +1321,55 @@ class ParetoMixin:
             else:
                 genome_self = archive.genomes
                 genome_new = staging.genomes
+
+            def same_row(
+                left_new: bool, left_index: int, right_new: bool, right_index: int
+            ) -> bool:
+                if has_x:
+                    left = x_new[left_index] if left_new else x_self[left_index]
+                    right = x_new[right_index] if right_new else x_self[right_index]
+                    return _exact_values_equal(left, right)
+                left_genome = genome_new if left_new else genome_self
+                right_genome = genome_new if right_new else genome_self
+                return _genome_rows_equal(
+                    left_genome, left_index, right_genome, right_index
+                )
+
+            f_self_rows: dict[tuple[Any, ...], list[int]] = {}
+            for row in range(len(archive)):
+                key = _row_key(f_self[row])
+                if key is not None:
+                    f_self_rows.setdefault(key, []).append(row)
+            f_keep_rows: dict[tuple[Any, ...], list[int]] = {}
             for index in fit:
+                key = _row_key(f_new[index])
                 duplicate = False
-                for earlier in range(len(archive)):
-                    if not _exact_values_equal(f_new[index], f_self[earlier]):
-                        continue
-                    if has_x:
-                        same = _exact_values_equal(x_new[index], x_self[earlier])
-                    else:
-                        same = _genome_rows_equal(
-                            genome_new, int(index), genome_self, earlier
-                        )
-                    if same:
-                        duplicate = True
-                        break
+                if key is not None:
+                    for row in f_self_rows.get(key, ()):
+                        if same_row(True, int(index), False, row):
+                            duplicate = True
+                            break
+                    if not duplicate:
+                        for row in f_keep_rows.get(key, ()):
+                            if same_row(True, int(index), True, row):
+                                duplicate = True
+                                break
+                else:
+                    existing = _equal_all_rows(f_self, f_new[index])
+                    for row in existing:
+                        if same_row(True, int(index), False, int(row)):
+                            duplicate = True
+                            break
+                    if not duplicate:
+                        for row in keep:
+                            if same_row(True, int(index), True, row):
+                                duplicate = True
+                                break
                 if duplicate:
                     continue
-                for earlier in keep:
-                    if not _exact_values_equal(f_new[index], f_new[earlier]):
-                        continue
-                    if has_x:
-                        same = _exact_values_equal(x_new[index], x_new[earlier])
-                    else:
-                        same = _genome_rows_equal(
-                            genome_new, int(index), genome_new, earlier
-                        )
-                    if same:
-                        duplicate = True
-                        break
-                if not duplicate:
-                    keep.append(int(index))
+                keep.append(int(index))
+                if key is not None:
+                    f_keep_rows.setdefault(key, []).append(int(index))
         else:
             keep = [int(index) for index in fit]
         if not keep:
@@ -1455,8 +1545,6 @@ class ParetoMixin:
 
         if self._refuses_row(element, kwargs):
             return -1
-        if self._has_exact_duplicate(element, kwargs, f_new):
-            return -1
 
         # Check whether any existing solution dominates the new one.
         if self._size > 0:  # ty: ignore[missing-attribute]
@@ -1538,10 +1626,14 @@ class ParetoMixin:
                     ):
                         dominated_mask[i] = True
 
+            if self._has_exact_duplicate(element, kwargs, f_new, skip=dominated_mask):
+                return -1
             # Remove dominated solutions in one pass using delete().
             if np.any(dominated_mask):
                 dominated_indices = np.where(dominated_mask)[0]
                 self.delete(dominated_indices)  # ty: ignore[missing-attribute]
+        elif self._has_exact_duplicate(element, kwargs, f_new):
+            return -1
 
         # Append the new solution and return its index.
         new_idx: int = self._size  # ty: ignore[missing-attribute]

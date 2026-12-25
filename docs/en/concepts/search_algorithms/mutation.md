@@ -37,6 +37,8 @@ Passing `prob` by position raises `TypeError` naming both keywords.
 | `MutationIntegerUniform` | `*, prob=1.0, prob_var=None` | Replaces with a uniform random integer in `[lb[i], ub[i]]` (inclusive). For integer variables |
 | `MutationCategorical` | `*, prob=1.0, prob_var=None` | Replaces the category index with a uniform random integer from `{0, ..., n_categories-1}`. For categorical variables |
 
+`prob` is a scalar probability in `[0, 1]`. `prob_var` accepts `None`, a scalar, a 0-d array, or a per-variable 1-D array with every element in `[0, 1]`; invalid values raise `ValidationError`. User `Mutation` subclasses keep their own `prob` semantics.
+
 For problems with only continuous variables, pick one of these and pass it to `GA(mutation=..., ...)`.
 The basic decision is: choose `MutationUniform` if you want the search's coarseness matched to the variable's own value range, or `MutationGaussian` or `MutationPolynomial` if you want to perturb only the neighborhood of the existing value.
 `MutationGaussian` specifies the perturbation magnitude directly via `sigma`, whereas `MutationPolynomial` specifies the concentration of the perturbation via `eta` (the distribution index), with the perturbation width relative to the value range determined automatically.

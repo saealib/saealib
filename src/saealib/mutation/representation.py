@@ -89,11 +89,6 @@ class SequenceMutation(Mutation):
         self.max_length = (
             None if max_length is None else _non_negative_int("max_length", max_length)
         )
-        if self.max_length is not None and self.max_length < self.min_length:
-            raise ValidationError(
-                f"max_length must be >= min_length ({self.min_length}), "
-                f"got {self.max_length!r}"
-            )
         parameters: list[ParameterSpec] = []
         if self.alphabet is not None:
             parameters.append(

@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Mapping
-from contextlib import contextmanager
-from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -16,19 +14,6 @@ _OBJECTIVE_TARGET = "objective"
 _SCORE_TARGET = "score"
 _CONSTRAINT_TARGET = "constraint"
 _KINDS = (_OBJECTIVE_TARGET, _SCORE_TARGET, _CONSTRAINT_TARGET)
-_ACTIVE_CHANNEL: ContextVar[str | None] = ContextVar(
-    "saealib_prediction_channel", default=None
-)
-
-
-@contextmanager
-def _reading_prediction_channel(name: str | None):
-    """Resolve prediction value properties through ``name`` while active."""
-    token = _ACTIVE_CHANNEL.set(name)
-    try:
-        yield
-    finally:
-        _ACTIVE_CHANNEL.reset(token)
 
 
 @dataclass
@@ -123,6 +108,9 @@ class SurrogatePrediction:
     x: np.ndarray | None = None
     label: np.ndarray | None = None
     metadata: dict[str, object] = field(default_factory=dict)
+    _read_channel: str | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
     # Values that are conventionally used should be implemented
     # as attributes rather than metadata.
 
@@ -152,12 +140,17 @@ class SurrogatePrediction:
                 raise ValidationError("prediction label must have shape (n,)")
             self.label = np.array(label, copy=True)
 
+    def _with_read_channel(self, name: str) -> SurrogatePrediction:
+        """Return a shallow view whose value properties read channel ``name``."""
+        if self._read_channel == name:
+            return self
+        view = copy.copy(self)
+        view._read_channel = name
+        return view
+
     def _resolved_channel(self) -> PredictionChannel:
-        name = _ACTIVE_CHANNEL.get()
-        if name is not None:
-            channel = self.channels.get(name)
-            if channel is not None:
-                return channel
+        if self._read_channel is not None:
+            return self.channels[self._read_channel]
         return self.channels["objective"]
 
     @property
@@ -183,10 +176,9 @@ class SurrogatePrediction:
     @property
     def has_uncertainty(self) -> bool:
         """Return True if the active channel provides uncertainty."""
-        name = _ACTIVE_CHANNEL.get()
-        channel = self.channels.get(name) if name is not None else None
-        if channel is None:
-            channel = self.channels.get("objective")
+        channel = self.channels.get(
+            self._read_channel if self._read_channel is not None else "objective"
+        )
         return channel is not None and channel.std is not None
 
     @property

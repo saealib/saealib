@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from typing_extensions import Self
 
-from saealib._argument_checks import _probability
+from saealib._argument_checks import _probability, _variable_probability
 from saealib._rng import _operator_rng
 from saealib._wrappers import (
     _checked_hook_result,
@@ -52,7 +52,7 @@ class Mutation(Component):
     """
 
     prob: float = 1.0
-    prob_var: float | None = None
+    prob_var: float | np.ndarray | None = None
 
     def mutate(
         self,
@@ -295,7 +295,9 @@ class MutationUniform(Mutation):
     _representation_requirement = RepresentationSpec(kind="vector")
 
     @_keyword_only_prob_init
-    def __init__(self, *, prob: float = 1.0, prob_var: float | None = None):
+    def __init__(
+        self, *, prob: float = 1.0, prob_var: float | np.ndarray | None = None
+    ):
         """
         Initialize uniform mutation operator.
 
@@ -308,7 +310,9 @@ class MutationUniform(Mutation):
         """
         super().__init__()
         self.prob = _probability("prob", prob)
-        self.prob_var = None if prob_var is None else _probability("prob_var", prob_var)
+        self.prob_var = (
+            None if prob_var is None else _variable_probability("prob_var", prob_var)
+        )
 
     def mutate_batch(
         self,
@@ -430,7 +434,13 @@ class MutationPolynomial(Mutation):
     _representation_requirement = RepresentationSpec(kind="vector")
 
     @_keyword_only_prob_init
-    def __init__(self, *, prob: float = 1.0, eta: float, prob_var: float | None = None):
+    def __init__(
+        self,
+        *,
+        prob: float = 1.0,
+        eta: float,
+        prob_var: float | np.ndarray | None = None,
+    ):
         """
         Initialize polynomial mutation operator.
 
@@ -446,7 +456,9 @@ class MutationPolynomial(Mutation):
         super().__init__()
         self.prob = _probability("prob", prob)
         self.eta = eta
-        self.prob_var = None if prob_var is None else _probability("prob_var", prob_var)
+        self.prob_var = (
+            None if prob_var is None else _variable_probability("prob_var", prob_var)
+        )
 
     def mutate_batch(
         self,
@@ -573,7 +585,11 @@ class MutationGaussian(Mutation):
 
     @_keyword_only_prob_init
     def __init__(
-        self, *, prob: float = 1.0, sigma: float, prob_var: float | None = None
+        self,
+        *,
+        prob: float = 1.0,
+        sigma: float,
+        prob_var: float | np.ndarray | None = None,
     ):
         """
         Initialize Gaussian mutation operator.
@@ -590,7 +606,9 @@ class MutationGaussian(Mutation):
         super().__init__()
         self.prob = _probability("prob", prob)
         self.sigma = sigma
-        self.prob_var = None if prob_var is None else _probability("prob_var", prob_var)
+        self.prob_var = (
+            None if prob_var is None else _variable_probability("prob_var", prob_var)
+        )
 
     def mutate_batch(
         self,
@@ -679,10 +697,14 @@ class _MutationDiscreteUniform(Mutation):
     from ``[lb[i], ub[i]]`` (both inclusive).
     """
 
-    def __init__(self, *, prob: float = 1.0, prob_var: float | None = None):
+    def __init__(
+        self, *, prob: float = 1.0, prob_var: float | np.ndarray | None = None
+    ):
         super().__init__()
         self.prob = _probability("prob", prob)
-        self.prob_var = None if prob_var is None else _probability("prob_var", prob_var)
+        self.prob_var = (
+            None if prob_var is None else _variable_probability("prob_var", prob_var)
+        )
 
     def mutate_batch(
         self,
@@ -784,7 +806,9 @@ class MutationIntegerUniform(_MutationDiscreteUniform):
     _representation_requirement = RepresentationSpec(kind="vector")
 
     @_keyword_only_prob_init
-    def __init__(self, *, prob: float = 1.0, prob_var: float | None = None):
+    def __init__(
+        self, *, prob: float = 1.0, prob_var: float | np.ndarray | None = None
+    ):
         """
         Initialize integer uniform mutation operator.
 
@@ -818,7 +842,9 @@ class MutationCategorical(_MutationDiscreteUniform):
     _representation_requirement = RepresentationSpec(kind="vector")
 
     @_keyword_only_prob_init
-    def __init__(self, *, prob: float = 1.0, prob_var: float | None = None):
+    def __init__(
+        self, *, prob: float = 1.0, prob_var: float | np.ndarray | None = None
+    ):
         """
         Initialize categorical mutation operator.
 
@@ -868,7 +894,7 @@ class PostMutation(Mutation):
         return self.inner.prob
 
     @property
-    def prob_var(self) -> float | None:  # ty: ignore[incompatible-property-override]
+    def prob_var(self) -> float | np.ndarray | None:  # ty: ignore[incompatible-property-override]
         """Return the per-variable mutation probability of the wrapped mutation."""
         return self.inner.prob_var
 

@@ -22,11 +22,23 @@ _MAX_QMC_SEED = int(np.iinfo(np.int64).max)
 
 def _validate_size(name: str, value: Any) -> int:
     """Return one initializer size as a non-negative integer."""
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+    if isinstance(value, (bool, np.bool_)):
         raise ValidationError(
             f"{name} must be a non-negative integer >= 0, got {value!r}"
         )
-    count = int(value)
+    if isinstance(value, (int, np.integer)):
+        count = int(value)
+    elif isinstance(value, (float, np.floating)):
+        number = float(value)
+        if not np.isfinite(number) or not number.is_integer():
+            raise ValidationError(
+                f"{name} must be a non-negative integer >= 0, got {value!r}"
+            )
+        count = int(number)
+    else:
+        raise ValidationError(
+            f"{name} must be a non-negative integer >= 0, got {value!r}"
+        )
     if count < 0:
         raise ValidationError(
             f"{name} must be a non-negative integer >= 0, got {value!r}"

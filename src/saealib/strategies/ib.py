@@ -312,10 +312,10 @@ class _ScoredStrategyComponent(OptimizationStrategy):
             feature_encoder=feature_encoder,
             progress=progress,
         )
-        with _reading(self.acquisition, prediction):
+        with _reading(self.acquisition, prediction) as read_prediction:
             acquisition_result = self.acquisition.evaluate(
                 candidates_x,
-                prediction,
+                read_prediction,
                 _archive_like_candidates(archive, self.problem.space, feature_encoder),
                 progress=progress,
             )

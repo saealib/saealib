@@ -193,13 +193,13 @@ _register_role(TerminationCondition, _TERMINATION_ROLE)
 class _MaxFe(TerminationCondition):
     """Stop when the evaluation count reaches ``value``."""
 
-    def __init__(self, value: int) -> None:
+    def __init__(self, value: int | float) -> None:
         self.value = _integral_count("max_fe value", value, 0)
         self.__qualname__ = f"max_fe({value})"
         self.__doc__ = f"Terminate when fe >= {value}."
 
     @_updates("value")
-    def _change_value(self, value: int) -> None:
+    def _change_value(self, value: int | float) -> None:
         self.value = _integral_count("max_fe value", value, 0)
 
     @property
@@ -213,13 +213,13 @@ class _MaxFe(TerminationCondition):
 class _MaxGen(TerminationCondition):
     """Stop when the generation count reaches ``value``."""
 
-    def __init__(self, value: int) -> None:
+    def __init__(self, value: int | float) -> None:
         self.value = _integral_count("max_gen value", value, 0)
         self.__qualname__ = f"max_gen({value})"
         self.__doc__ = f"Terminate when gen >= {value}."
 
     @_updates("value")
-    def _change_value(self, value: int) -> None:
+    def _change_value(self, value: int | float) -> None:
         self.value = _integral_count("max_gen value", value, 0)
 
     @property
@@ -233,13 +233,13 @@ class _MaxGen(TerminationCondition):
 class _MaxSteps(TerminationCondition):
     """Stop when the completed flow count reaches ``value``."""
 
-    def __init__(self, value: int) -> None:
+    def __init__(self, value: int | float) -> None:
         self.value = _integral_count("max_steps value", value, 0)
         self.__qualname__ = f"max_steps({value})"
         self.__doc__ = f"Terminate when step >= {value}."
 
     @_updates("value")
-    def _change_value(self, value: int) -> None:
+    def _change_value(self, value: int | float) -> None:
         self.value = _integral_count("max_steps value", value, 0)
 
     @property
@@ -298,7 +298,7 @@ class _Stalled(TerminationCondition):
     combine it with a limit such as ``max_fe(...) | stalled(...)``.
     """
 
-    def __init__(self, window: int, tol: float = 1e-8) -> None:
+    def __init__(self, window: int | float, tol: float = 1e-8) -> None:
         self.window = _integer_count("stalled window", window, 1)
         self.tol = _finite_min("stalled tol", tol, 0.0)
         self._best: float | None = None
@@ -307,9 +307,11 @@ class _Stalled(TerminationCondition):
         self.__doc__ = f"Terminate after {window} generations without improvement."
 
     @_updates("window", "tol")
-    def _change_window_tol(self, window: int, tol: float) -> None:
-        self.window = _integer_count("stalled window", window, 1)
-        self.tol = _finite_min("stalled tol", tol, 0.0)
+    def _change_window_tol(self, window: int | float, tol: float) -> None:
+        checked_window = _integer_count("stalled window", window, 1)
+        checked_tol = _finite_min("stalled tol", tol, 0.0)
+        self.window = checked_window
+        self.tol = checked_tol
 
     @property
     def _registry_spec(self) -> dict[str, _Any]:
@@ -535,7 +537,7 @@ class _NotCondition(TerminationCondition):
 
 
 @register()
-def max_fe(value: int) -> TerminationCondition:
+def max_fe(value: int | float) -> TerminationCondition:
     """
     Create a termination condition based on maximum function evaluations.
 
@@ -558,7 +560,7 @@ def max_fe(value: int) -> TerminationCondition:
 
 
 @register()
-def max_gen(value: int) -> TerminationCondition:
+def max_gen(value: int | float) -> TerminationCondition:
     """
     Create a termination condition based on maximum generations.
 
@@ -581,7 +583,7 @@ def max_gen(value: int) -> TerminationCondition:
 
 
 @register()
-def max_steps(value: int) -> TerminationCondition:
+def max_steps(value: int | float) -> TerminationCondition:
     """Create a termination condition based on completed flow executions.
 
     Parameters
@@ -632,7 +634,7 @@ def f_target(value: float) -> TerminationCondition:
 
 
 @register()
-def stalled(window: int, tol: float = 1e-8) -> TerminationCondition:
+def stalled(window: int | float, tol: float = 1e-8) -> TerminationCondition:
     """
     Create a termination condition based on lack of improvement (stagnation).
 

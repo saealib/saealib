@@ -31,6 +31,7 @@ from saealib.population import (
     bind_property,
     bind_property_array,
 )
+from saealib.population.genome import DenseVectorBatch
 
 
 # ---------------------------------------------------------------------------
@@ -1677,4 +1678,55 @@ def test_pareto_archive_skips_a_duplicate_permutation_genome() -> None:
     )
     assert archive.add(genome=row, f=np.array([1.0]), id=1) == 0
     assert archive.add(genome=row, f=np.array([1.0]), id=2) == -1
+    assert len(archive) == 1
+
+
+def test_pareto_archive_add_compares_after_storage_dtype_conversion() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float32, (2,)),
+        PopulationAttribute("f", np.float64, (2,)),
+    ]
+    x = np.array([0.1, 0.2], dtype=np.float64)
+    f = np.array([1.0, 2.0])
+    added = ParetoArchive(attrs, direction=np.array([-1.0, -1.0]))
+    assert added.add(x=x, f=f) == 0
+    assert added.add(x=x, f=f) == -1
+    assert len(added) == 1
+    extended = ParetoArchive(attrs, direction=np.array([-1.0, -1.0]))
+    extended.extend({"x": np.stack([x, x]), "f": np.stack([f, f])})
+    assert len(extended) == 1
+    np.testing.assert_array_equal(added.get_array("x"), extended.get_array("x"))
+
+
+def test_pareto_archive_add_and_extend_agree_on_genome_with_x_schema() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+    ]
+    genome = DenseVectorBatch(np.array([[0.1, 0.2]]))
+    added = ParetoArchive(attrs, direction=np.array([-1.0]))
+    assert added.add(genome=genome, f=np.array([1.0])) == 0
+    assert added.add(genome=genome, f=np.array([1.0])) == -1
+    assert len(added) == 1
+    extended = ParetoArchive(attrs, direction=np.array([-1.0]))
+    batch = DenseVectorBatch(np.array([[0.1, 0.2], [0.1, 0.2]]))
+    extended.extend({"genome": batch, "f": np.array([[1.0], [1.0]])})
+    assert len(extended) == 1
+    np.testing.assert_array_equal(added.get_array("x"), extended.get_array("x"))
+
+
+def test_pareto_archive_duplicate_check_runs_after_dominance() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("cv", np.float64, ()),
+    ]
+    x = np.array([0.5, 0.5])
+    f = np.array([1.0])
+    archive = ParetoArchive(attrs, direction=np.array([-1.0]))
+    assert archive.add(x=x, f=f, cv=1.0) == 0
+    assert archive.add(x=x, f=f, cv=0.0) == 0
+    assert len(archive) == 1
+    assert archive.get_array("cv").tolist() == [0.0]
+    assert archive.add(x=x, f=f, cv=0.0) == -1
     assert len(archive) == 1

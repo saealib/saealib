@@ -60,7 +60,7 @@ termination = Termination(max_fe(2000), max_gen(100))
 
 ## 実行中のしきい値の変更
 
-`max_fe`、`max_gen`、`max_steps`、`f_target`の`value`と、`stalled`の`window`/`tol`はruntime parameterです。コントローラーや`runtime.request`が確定点で変更でき、変更はrunが次に参照する観測から適用されます。`max_fe`、`max_gen`、`max_steps`は0以上の整数または整数値の浮動小数を受け付け、`stalled`は1以上の整数の`window`と0以上の有限の`tol`を要求し、`f_target`はNaNを拒否します。無効な構築値やパラメータ書き込みは、パラメータ名、値、許容範囲を示す`ValidationError`になります。
+`max_fe`、`max_gen`、`max_steps`、`f_target`の`value`と、`stalled`の`window`/`tol`はruntime parameterです。コントローラーや`runtime.request`が確定点で変更でき、変更はrunが次に参照する観測から適用されます。回数は整数または整数値の浮動小数を受け付けて整数として保存します。`max_fe`、`max_gen`、`max_steps`は0以上、`stalled`は1以上の`window`と0以上の有限の`tol`を要求し、`f_target`はNaNを拒否します。複数パラメータの変更は、どれも代入する前にすべてを検証します。無効な構築値やパラメータ書き込みは、パラメータ名、値、許容範囲を示す`ValidationError`になります。
 
 ```python
 from saealib import SetParameter

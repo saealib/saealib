@@ -1018,3 +1018,19 @@ def test_f_target_refuses_nan_and_non_numbers(value) -> None:
     with pytest.raises(ValidationError, match="f_target"):
         condition.set_params(value=value)
     assert getattr(condition, "value") == 1.0
+
+
+def test_stalled_accepts_an_integral_float_and_stores_an_int() -> None:
+    condition = cast(_Stalled, stalled(10.0))
+    assert condition.window == 10
+    assert type(condition.window) is int
+
+
+def test_stalled_parameter_change_validates_all_before_assigning() -> None:
+    condition = cast(_Stalled, stalled(2, 0.5))
+    with pytest.raises(ValidationError, match="tol"):
+        condition.set_params(window=3, tol=-1.0)
+    assert (condition.window, condition.tol) == (2, 0.5)
+    with pytest.raises(ValidationError, match="window"):
+        condition.set_params(window=0, tol=0.0)
+    assert (condition.window, condition.tol) == (2, 0.5)

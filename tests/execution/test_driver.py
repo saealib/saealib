@@ -6102,19 +6102,29 @@ def test_the_stop_condition_is_decided_once_per_observation() -> None:
         runtime.close()
 
 
-def test_a_zero_window_condition_is_decided_once_per_observation() -> None:
+def test_a_condition_that_changes_on_a_second_check_is_decided_once() -> None:
+    calls: list[int] = []
+
+    def condition(observation: Any) -> bool:
+        calls.append(observation.step)
+        return len(calls) >= 2
+
     runtime = _runtime_configured(
-        scripted_optimizer_root(ScriptedStrategy(n=2), stalled(1)),
+        scripted_optimizer_root(ScriptedStrategy(n=2), condition),
         constant_problem(),
         ScriptedEvaluator(),
         seed=11,
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.optimization._stop_holds() is False
+        assert runtime.optimization._stop_holds() is False
+        assert calls == [0]
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.optimization.observation.step == 1
         assert runtime.step() is StepStatus.FINISHED
         assert runtime.optimization.observation.finish_reason == "termination"
+        assert calls == [0, 1]
     finally:
         runtime.close()
 

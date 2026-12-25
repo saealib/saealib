@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from typing_extensions import Self
 
-from saealib._argument_checks import _probability
+from saealib._argument_checks import _probability, _variable_probability
 from saealib._rng import _operator_rng
 from saealib._wrappers import (
     _checked_hook_result,
@@ -61,8 +61,10 @@ class Crossover(Component):
 
     @updates("prob")
     def _change_prob(self, prob: float) -> None:
-        """Validate and write the crossover probability."""
-        self.prob = _probability("prob", prob)
+        """Validate and write the bundled crossover probability."""
+        if type(self).__module__.startswith("saealib."):
+            prob = _probability("prob", prob)
+        self.prob = prob
 
     def crossover(
         self,
@@ -392,7 +394,7 @@ class CrossoverSBX(Crossover):
 
     _representation_requirement = RepresentationSpec(kind="vector")
 
-    def __init__(self, prob: float, eta: float, *, prob_var: float = 0.5):
+    def __init__(self, prob: float, eta: float, *, prob_var: float | np.ndarray = 0.5):
         """
         Initialize SBX crossover operator.
 
@@ -408,7 +410,7 @@ class CrossoverSBX(Crossover):
         super().__init__()
         self.prob = _probability("prob", prob)
         self.eta = eta
-        self.prob_var = _probability("prob_var", prob_var)
+        self.prob_var = _variable_probability("prob_var", prob_var)
 
     def crossover_batch(
         self,
@@ -530,7 +532,7 @@ class CrossoverUniform(Crossover):
 
     _representation_requirement = RepresentationSpec(kind="vector")
 
-    def __init__(self, prob: float, swap_rate: float = 0.5):
+    def __init__(self, prob: float, swap_rate: float | np.ndarray = 0.5):
         """
         Initialize uniform crossover operator.
 
@@ -543,7 +545,7 @@ class CrossoverUniform(Crossover):
         """
         super().__init__()
         self.prob = _probability("prob", prob)
-        self.swap_rate = _probability("swap_rate", swap_rate)
+        self.swap_rate = _variable_probability("swap_rate", swap_rate)
 
     def crossover_batch(
         self,
@@ -776,7 +778,7 @@ class CrossoverIntegerSBX(Crossover):
 
     _representation_requirement = RepresentationSpec(kind="vector")
 
-    def __init__(self, prob: float, eta: float, *, prob_var: float = 0.5):
+    def __init__(self, prob: float, eta: float, *, prob_var: float | np.ndarray = 0.5):
         """
         Initialize integer SBX crossover operator.
 
@@ -792,7 +794,7 @@ class CrossoverIntegerSBX(Crossover):
         super().__init__()
         self.prob = _probability("prob", prob)
         self.eta = eta
-        self.prob_var = _probability("prob_var", prob_var)
+        self.prob_var = _variable_probability("prob_var", prob_var)
 
     def crossover_batch(
         self,

@@ -40,7 +40,7 @@ Each condition passed to `Termination` is a component that derives from `Termina
 
 | Function | Termination condition |
 |---|---|
-| `max_fe(value)` | The evaluation count reaches `value` (`state.fe >= value`) |
+| `max_fe(value)` | The evaluation count reaches `value` (`state.fe >= value`); a loose limit checked between steps |
 | `max_gen(value)` | The generation count reaches `value` (`state.gen >= value`) |
 | `max_steps(value)` | The number of completed steps reaches `value` (`state.step >= value`) |
 | `f_target(value)` | The archive's best feasible objective value reaches `value`. For single-objective use; uses `state.direction` to handle minimize and maximize. Doesn't trigger while the archive is empty or has no feasible row |
@@ -55,6 +55,8 @@ With constraints, both `f_target` and `stalled` wait for the first feasible row 
 Neither condition stops on its own while a run has not reached feasibility, so combine it with a limit such as `max_fe(...) | f_target(...)` or `max_fe(...) | stalled(...)`.
 Combining with `&` or `Termination.all_of` does not provide that limit.
 Feasibility used by these conditions comes from the constraint definitions (each constraint's threshold or tolerance), not from the search-time `eps_cv` relaxation or the optimizer's `violation_aggregator`.
+
+`max_fe` is a loose limit checked between steps: a step that has begun is finished, so it can exceed `max_fe`, and all initial candidates are evaluated even when there are more of them than `max_fe`. `Problem.hard_max_fe` is never exceeded: evaluations that would go over the remaining hard budget are not run.
 
 ## Changing a threshold during a run
 

@@ -61,6 +61,8 @@ Runtimeは各公開境界で新しい観測を作ります。現在の観測を`
 
 記録された実行の`History`は、観測とは別に`runtime.histories`から参照できます。
 
+`history_channels`が受け付ける名前は次のとおりです。`"summary"`（進んだ公開ごとに1行のカウンターと要約統計）、`"front"`（Paretoアーカイブの目的値）、`"population"`（公開された個体群の目的値、可能なら密な`x`）、`"surrogate_accuracy"`（予測を伴う戦略ステップの確定した評価リクエストごとの予測値と真値）、`"decision_candidates"`（評価計画ごとの候補、選択マスク、獲得スコア、予測、可能なら密な候補行）、`"evaluation"`（確定した評価リクエストごとの候補ID、生の`f`と`g`、`cv`、`cost`、`noise`、状態、カウンター）。`None`は`("summary",)`を記録し、`()`は何も記録しません。未知の名前は受け付ける名前の一覧を示す`ValidationError`になります。
+
 `History.channel()`、`History.blocks()`、`History.get()`、`History.records()`が返す配列は読み取り専用です。Pythonのバッファ形式を持つdtypeでは記録メモリを共有し、`setflags(write=True)`は例外になります。datetimeとtimedeltaのブロックは独立した読み取り専用コピーです。
 
 ## 実行を読む

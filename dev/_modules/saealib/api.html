@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.api &#8212; saealib 0.1.1.dev258+g0693c06b8 documentation</title>
+    <title>saealib.api &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=17caa7b4"></script>
+    <script src="../../_static/documentation_options.js?v=fe9bf641"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1421,9 +1421,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        See :func:`saealib.load_preset`. Passing a preset key</span>
 <span class="sd">        together with an explicit argument for the same part is an error.</span>
 <span class="sd">    max_fe : int or None</span>
-<span class="sd">        Maximum true function evaluations, as the soft termination</span>
-<span class="sd">        ``max_fe(max_fe)``. Cannot be combined with ``termination`` or a</span>
-<span class="sd">        preset ``termination``.</span>
+<span class="sd">        Loose limit on true function evaluations, as the soft termination</span>
+<span class="sd">        ``max_fe(max_fe)`` checked between steps. A step that has begun is</span>
+<span class="sd">        finished and can exceed the limit, and all initial candidates are</span>
+<span class="sd">        evaluated even when there are more than ``max_fe``. Cannot be combined</span>
+<span class="sd">        with ``termination`` or a preset ``termination``.</span>
 <span class="sd">    pop_size : int or None</span>
 <span class="sd">        Population size. Uses an :class:`LHSInitializer` sized for the</span>
 <span class="sd">        population and authoritative archive when given.</span>
@@ -1569,9 +1571,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        See :func:`saealib.load_preset`. Passing a preset key</span>
 <span class="sd">        together with an explicit argument for the same part is an error.</span>
 <span class="sd">    max_fe : int or None</span>
-<span class="sd">        Maximum true function evaluations, as the soft termination</span>
-<span class="sd">        ``max_fe(max_fe)``. Cannot be combined with ``termination`` or a</span>
-<span class="sd">        preset ``termination``.</span>
+<span class="sd">        Loose limit on true function evaluations, as the soft termination</span>
+<span class="sd">        ``max_fe(max_fe)`` checked between steps. A step that has begun is</span>
+<span class="sd">        finished and can exceed the limit, and all initial candidates are</span>
+<span class="sd">        evaluated even when there are more than ``max_fe``. Cannot be combined</span>
+<span class="sd">        with ``termination`` or a preset ``termination``.</span>
 <span class="sd">    pop_size : int or None</span>
 <span class="sd">        Population size. Uses an :class:`LHSInitializer` sized for the</span>
 <span class="sd">        population and authoritative archive when given.</span>

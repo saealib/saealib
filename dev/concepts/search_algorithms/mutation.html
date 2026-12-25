@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Mutation &#8212; saealib 0.1.1.dev258+g0693c06b8 documentation</title>
+    <title>Mutation &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=17caa7b4"></script>
+    <script src="../../_static/documentation_options.js?v=fe9bf641"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -745,6 +745,40 @@ The following example replaces selected dimensions with the midpoint of their va
 <p>The individual-level gate must contain one draw per row and preserve every ungated row.
 The variable-level <code class="docutils literal notranslate"><span class="pre">prob_var</span></code> gate is operator-specific but follows the same convention as the built-in classes here.
 Omitting these checks results in an implementation where every dimension always mutates.</p>
+<section id="genome-native-mutation">
+<h3>Genome-native mutation<a class="headerlink" href="#genome-native-mutation" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">GenomeGA</span></code> calls <code class="docutils literal notranslate"><span class="pre">mutate_genomes(candidates,</span> <span class="pre">*,</span> <span class="pre">rng=None,</span> <span class="pre">space)</span></code> on the mutation operator when that method is defined, instead of <code class="docutils literal notranslate"><span class="pre">apply(candidates,</span> <span class="pre">rng=rng)</span></code>.
+<code class="docutils literal notranslate"><span class="pre">candidates</span></code> is the <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> returned by crossover and <code class="docutils literal notranslate"><span class="pre">space</span></code> is the problem’s <code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>; the method returns a mutated <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>.
+The example reverses each permutation row:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mutation</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.genome</span><span class="w"> </span><span class="kn">import</span> <span class="n">PermutationBatch</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space</span><span class="w"> </span><span class="kn">import</span> <span class="n">PermutationSpace</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ReverseMutation</span><span class="p">(</span><span class="n">Mutation</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Reverse every candidate permutation.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="mf">1.0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">mutate_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates_batch</span><span class="p">,</span> <span class="n">mutate_range</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">candidates_batch</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)[:,</span> <span class="p">::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">mutate_genomes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">space</span><span class="p">):</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">candidates</span><span class="o">.</span><span class="n">array</span><span class="p">[:,</span> <span class="p">::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">PermutationBatch</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">length</span><span class="o">=</span><span class="n">space</span><span class="o">.</span><span class="n">length</span><span class="p">)</span>
+
+
+<span class="n">candidates</span> <span class="o">=</span> <span class="n">PermutationBatch</span><span class="p">([[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">]],</span> <span class="n">length</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+<span class="n">mutated</span> <span class="o">=</span> <span class="n">ReverseMutation</span><span class="p">()</span><span class="o">.</span><span class="n">mutate_genomes</span><span class="p">(</span>
+    <span class="n">candidates</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">space</span><span class="o">=</span><span class="n">PermutationSpace</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">mutated</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
+</pre></div>
+</div>
+</section>
 </section>
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
@@ -822,7 +856,10 @@ Omitting these checks results in an implementation where every dimension always 
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#extension-hooks">Extension hooks</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#implementing-a-custom-mutation">Implementing a custom Mutation</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#implementing-a-custom-mutation">Implementing a custom Mutation</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#genome-native-mutation">Genome-native mutation</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#related-components">Related components</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#references">References</a></li>
 </ul>

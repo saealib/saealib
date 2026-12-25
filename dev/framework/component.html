@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Component &#8212; saealib 0.1.1.dev258+g0693c06b8 documentation</title>
+    <title>Component &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=17caa7b4"></script>
+    <script src="../_static/documentation_options.js?v=fe9bf641"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -609,7 +609,7 @@ If the default must be an instance of your own class, define <code class="docuti
 </section>
 <section id="invariants-and-diagnostics">
 <h2>Invariants and diagnostics<a class="headerlink" href="#invariants-and-diagnostics" title="Link to this heading">#</a></h2>
-<p>Reserved names cannot be declared by a subclass or assigned on an instance; violations raise <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> with code <code class="docutils literal notranslate"><span class="pre">reserved_attribute</span></code>. Reading <code class="docutils literal notranslate"><span class="pre">rng</span></code> or <code class="docutils literal notranslate"><span class="pre">problem</span></code> while a column declaration runs raises <code class="docutils literal notranslate"><span class="pre">declaration_reads_bound_name</span></code>. A write to an undeclared setting is refused with <code class="docutils literal notranslate"><span class="pre">parameter_not_settable</span></code>.</p>
+<p>Reserved names cannot be declared by a subclass or assigned on an instance; violations raise <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> with code <code class="docutils literal notranslate"><span class="pre">reserved_attribute</span></code>. Reading <code class="docutils literal notranslate"><span class="pre">rng</span></code> or <code class="docutils literal notranslate"><span class="pre">problem</span></code> while a column declaration runs raises <code class="docutils literal notranslate"><span class="pre">declaration_reads_bound_name</span></code>. A setting with no <code class="docutils literal notranslate"><span class="pre">&#64;runtime_parameters</span></code> or <code class="docutils literal notranslate"><span class="pre">&#64;updates</span></code> declaration is still changed by <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> or <code class="docutils literal notranslate"><span class="pre">pending</span></code>: the run rebuilds the component from its constructor arguments, so state the constructor does not restore is lost. Calling <code class="docutils literal notranslate"><span class="pre">component.set_params(name=...)</span></code> with an undeclared name raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> with code <code class="docutils literal notranslate"><span class="pre">parameter_not_settable</span></code>, and assigning a bound component’s attribute directly is refused with <code class="docutils literal notranslate"><span class="pre">component_write_needs_pending</span></code>.</p>
 <p>A component that changes a setting inside its own role method changes its ordinary attribute; a caller that wants a rollback-safe change uses <code class="docutils literal notranslate"><span class="pre">pending</span></code> or a runtime command so it is validated and recorded at the commit point.</p>
 </section>
 <section id="extension-points">

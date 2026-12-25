@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Acquisition Functions &#8212; saealib 0.1.1.dev258+g0693c06b8 documentation</title>
+    <title>Acquisition Functions &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=17caa7b4"></script>
+    <script src="../_static/documentation_options.js?v=fe9bf641"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -958,12 +958,15 @@ or <code class="docutils literal notranslate"><span class="pre">t</span> <span c
 <section id="corsdistance">
 <h2>CORSDistance<a class="headerlink" href="#corsdistance" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">CORSDistance</span></code> applies the CORS distance constraint to predicted-mean scores.
-<code class="docutils literal notranslate"><span class="pre">prepare(archive,</span> <span class="pre">*,</span> <span class="pre">ctx)</span></code> selects the beta value from <code class="docutils literal notranslate"><span class="pre">ctx.decision_count</span></code> and
-returns a <code class="docutils literal notranslate"><span class="pre">CORSReference</span></code> carrying it alongside the evaluated points, so the
-first decision uses the first search-pattern entry and later decisions repeat
-the pattern cyclically. The canonical source-faithful configuration sends one
-candidate to true evaluation per decision, for example with
-<code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy(...,</span> <span class="pre">n_select=1)</span></code> or <code class="docutils literal notranslate"><span class="pre">TopKEvaluation(1)</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">prepare(archive,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">progress)</span></code> selects the beta value from
+<code class="docutils literal notranslate"><span class="pre">progress.decision_count</span></code> and returns a <code class="docutils literal notranslate"><span class="pre">CORSReference</span></code> carrying it alongside
+the evaluated points, so the first decision uses the first search-pattern entry
+and later decisions repeat the pattern cyclically. <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> uses
+<code class="docutils literal notranslate"><span class="pre">prediction.x</span></code> when present and otherwise the candidate coordinates passed to
+<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>; a direct <code class="docutils literal notranslate"><span class="pre">score()</span></code> call requires <code class="docutils literal notranslate"><span class="pre">prediction.x</span></code>. The canonical
+source-faithful configuration sends one candidate to true evaluation per
+decision, for example with <code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy(...,</span> <span class="pre">n_select=1)</span></code> or
+<code class="docutils literal notranslate"><span class="pre">TopKEvaluation(1)</span></code>.</p>
 <p>With <code class="docutils literal notranslate"><span class="pre">delta=None</span></code>, the distance scale is approximated from the current
 candidate pool as the maximum minimum distance to the evaluated archive. A
 finite positive <code class="docutils literal notranslate"><span class="pre">delta</span></code> can be supplied for a fixed scale, in the units of the

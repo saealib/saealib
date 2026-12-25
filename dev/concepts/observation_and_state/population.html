@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Population &#8212; saealib 0.1.1.dev258+g0693c06b8 documentation</title>
+    <title>Population &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=17caa7b4"></script>
+    <script src="../../_static/documentation_options.js?v=fe9bf641"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -665,6 +665,7 @@ On the Genome-native path, the GenomeBatch and SearchSpace contracts own the rep
 </tbody>
 </table>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">objective_source</span></code> is a <code class="docutils literal notranslate"><span class="pre">uint8</span></code> column on populations and archives. Its values say where a row’s objective values came from: <code class="docutils literal notranslate"><span class="pre">0</span></code> a true evaluation, <code class="docutils literal notranslate"><span class="pre">1</span></code> a surrogate prediction, <code class="docutils literal notranslate"><span class="pre">2</span></code> an imputed value used when no usable observation was available (also used for feedback sources without their own code), and <code class="docutils literal notranslate"><span class="pre">255</span></code> an unknown or unrecorded source. <code class="docutils literal notranslate"><span class="pre">Result.population</span></code> exposes the published read-only population, so <code class="docutils literal notranslate"><span class="pre">result.population.get_array(&quot;objective_source&quot;)</span></code> reads these codes for its rows.</p>
 <p>The cache from <code class="docutils literal notranslate"><span class="pre">set_cache</span></code>/<code class="docutils literal notranslate"><span class="pre">get_cache</span></code> is automatically invalidated whenever an operation that changes the population — <code class="docutils literal notranslate"><span class="pre">append</span></code>/<code class="docutils literal notranslate"><span class="pre">delete</span></code>/<code class="docutils literal notranslate"><span class="pre">update_array</span></code>/<code class="docutils literal notranslate"><span class="pre">add_columns</span></code>/<code class="docutils literal notranslate"><span class="pre">drop_columns</span></code>, etc. — is called.
 <code class="docutils literal notranslate"><span class="pre">drop_columns</span></code> keeps the design-variable, objective, constraint, constraint-value, candidate-identity, objective-source, and <code class="docutils literal notranslate"><span class="pre">in_bounds</span></code> columns, and an archive also keeps its <code class="docutils literal notranslate"><span class="pre">key_attr</span></code> column and the observation columns of an <code class="docutils literal notranslate"><span class="pre">append</span></code> archive; asking to drop any of them raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>. Dropping a column that a component in use requires makes the next <code class="docutils literal notranslate"><span class="pre">ask</span></code> or <code class="docutils literal notranslate"><span class="pre">tell</span></code> that reads it fail with <code class="docutils literal notranslate"><span class="pre">KeyError</span></code>. Like <code class="docutils literal notranslate"><span class="pre">append</span></code> and <code class="docutils literal notranslate"><span class="pre">truncate</span></code>, both operations invalidate live <code class="docutils literal notranslate"><span class="pre">Individual</span></code> views, and concurrent mutation of the same population is not supported.
 When <code class="docutils literal notranslate"><span class="pre">extend()</span></code> receives a column mapping with <code class="docutils literal notranslate"><span class="pre">genome</span></code> or <code class="docutils literal notranslate"><span class="pre">genomes</span></code>, the row count comes from those genomes, and a column of another length raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>

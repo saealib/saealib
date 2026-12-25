@@ -41,7 +41,7 @@ importの方針は[Canonical Imports](../api/imports.md)にまとめています
 実装前に、基底クラスのメソッドと実行時に参照される属性を確認します。
 `Algorithm.ask()`は作業用PopulationとArchiveを受け取り候補の`Population`を返し、`tell()`は`offspring`と`FeedbackResult`から作業用Populationを直接更新します。
 `Surrogate`は配列を受け取り、`PredictionChannel`を持つ`SurrogatePrediction`を返します。
-`Evaluator.evaluate_batch(x, problem)`は`EvaluationResult`を返します。候補IDはランタイムが割り当て、返された行を対応付けます。
+`Evaluator.evaluate_batch(x, problem)`はリクエスト順の`EvaluationResult`を返します。候補IDはランタイムがリクエストに割り当て、結果の`candidate_ids`を指定する場合はリクエストの候補IDと順序どおりに一致しなければなりません。
 
 コンポーネントは`Component`を継承します。実行が予約済みの`rng`と`problem`を結び付け、`pending`はコミットポイントまで保留する変更に使います。
 コンポーネントは`Optimizer`コンストラクタ引数で渡すか、実行時に`ReplaceComponent`で置き換えます。

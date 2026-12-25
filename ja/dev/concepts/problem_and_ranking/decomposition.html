@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Decomposition &#8212; saealib 0.1.1.dev258+g0693c06b8 ドキュメント</title>
+    <title>Decomposition &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=8ed01c1a"></script>
+    <script src="../../_static/documentation_options.js?v=67814def"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -639,6 +639,7 @@ MOEA/D<span class="bibtex-citation" id="id1">[<a class="reference internal" href
 一方、2点だけを比較する<code class="docutils literal notranslate"><span class="pre">compare</span></code>では、その2点の目的関数値の最小値をローカルな理想点近似として使います。
 この2つの計算方法は完全には一致しない場合があります。
 <code class="docutils literal notranslate"><span class="pre">sort_population</span></code>はスコアを個体群のキャッシュに保存し、その鍵は<code class="docutils literal notranslate"><span class="pre">direction</span></code>、<code class="docutils literal notranslate"><span class="pre">weights</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>、分解オブジェクト、<code class="docutils literal notranslate"><span class="pre">ideal_point</span></code>、制約規則の基準を含む比較器の基準全体です。個体群が同じままこれらのいずれかを変えると順序を計算し直し、基準の異なる比較器どうしでキャッシュを共有しません。</p>
+<p>独自の<code class="docutils literal notranslate"><span class="pre">Decomposition</span></code>はオブジェクトの同一性でキャッシュを識別します。同じ分解オブジェクトの中の配列などの属性をその場で変えても、新しい配列をその属性へ代入しても検知されず、キャッシュされた順位が返ります。再計算させるには、<code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;decomposition&quot;,</span> <span class="pre">new_decomposition)</span></code>のように別の分解オブジェクトへ差し替えます。比較器自身が持つ<code class="docutils literal notranslate"><span class="pre">weights</span></code>と<code class="docutils literal notranslate"><span class="pre">ideal_point</span></code>の配列は値をキーにするため、その場での変更も新しい<code class="docutils literal notranslate"><span class="pre">weights</span></code>配列の代入も検知され、<code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;weights&quot;,</span> <span class="pre">...)</span></code>と<code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;ideal_point&quot;,</span> <span class="pre">...)</span></code>で更新できます。<code class="docutils literal notranslate"><span class="pre">ideal_point</span></code>に直接代入するsetterはありません。</p>
 <p><code class="docutils literal notranslate"><span class="pre">weights</span></code>は非負の大きさのみを持ち、符号（最小化/最大化）は<code class="docutils literal notranslate"><span class="pre">direction</span></code>が表現するという役割分担になっています。
 <a class="reference internal" href="problem.html"><span class="std std-doc">Problem</span></a>の<code class="docutils literal notranslate"><span class="pre">direction</span></code>/<code class="docutils literal notranslate"><span class="pre">weight</span></code>の役割分担と対応します。</p>
 </section>

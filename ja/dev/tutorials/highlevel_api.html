@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>高レベルAPIで最適化を実行する &#8212; saealib 0.1.1.dev258+g0693c06b8 ドキュメント</title>
+    <title>高レベルAPIで最適化を実行する &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=8ed01c1a"></script>
+    <script src="../_static/documentation_options.js?v=67814def"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -625,7 +625,7 @@
 </section>
 <section id="id1">
 <h2>実行を制御する<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">max_fe</span></code> は真の目的関数評価の上限です。 省略時は <code class="docutils literal notranslate"><span class="pre">200</span> <span class="pre">*</span> <span class="pre">dim</span></code> が使われます。 <code class="docutils literal notranslate"><span class="pre">pop_size</span></code> は集団サイズ、<code class="docutils literal notranslate"><span class="pre">seed</span></code> は初期化に使う乱数シード、<code class="docutils literal notranslate"><span class="pre">verbose=False</span></code> は世代ログの抑制に使います。</p>
+<p><code class="docutils literal notranslate"><span class="pre">max_fe</span></code> はステップの合間に確認する真の目的関数評価の緩い上限です。始まったステップは最後まで実行されて<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>を超えることがあり、初期候補が<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>より多い場合もすべての初期候補を評価します。省略時は <code class="docutils literal notranslate"><span class="pre">200</span> <span class="pre">*</span> <span class="pre">dim</span></code> が使われます。<code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code>は決して超えず、残りのハード予算を超える評価は実行しません。 <code class="docutils literal notranslate"><span class="pre">pop_size</span></code> は集団サイズ、<code class="docutils literal notranslate"><span class="pre">seed</span></code> は初期化に使う乱数シード、<code class="docutils literal notranslate"><span class="pre">verbose=False</span></code> は世代ログの抑制に使います。</p>
 <p>アルゴリズム、Surrogate、Strategyをビルトインコンポーネントから選ぶ場合は、文字列またはインスタンスを <code class="docutils literal notranslate"><span class="pre">algorithm</span></code>、<code class="docutils literal notranslate"><span class="pre">surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">strategy</span></code> に渡せます。 選択と差替えの手順は <a class="reference internal" href="component_swap.html"><span class="std std-doc">ビルトインコンポーネントを差し替える</span></a> に分けています。</p>
 <p><code class="docutils literal notranslate"><span class="pre">minimize</span></code>と<code class="docutils literal notranslate"><span class="pre">maximize</span></code>は<code class="docutils literal notranslate"><span class="pre">comparator=</span></code>、<code class="docutils literal notranslate"><span class="pre">repair=</span></code>、<code class="docutils literal notranslate"><span class="pre">violation_aggregator=</span></code>も受け取り、最適化へ渡します。<code class="docutils literal notranslate"><span class="pre">comparator</span></code>は順位付けの部品（子の制約規則が探索側の<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>を決めます）、<code class="docutils literal notranslate"><span class="pre">repair</span></code>は境界切り詰めと丸めの前に適用する<code class="docutils literal notranslate"><span class="pre">Repair</span></code>1つまたは並び、<code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>は行ごとの<code class="docutils literal notranslate"><span class="pre">cv</span></code>を導出する関数<code class="docutils literal notranslate"><span class="pre">f(violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code>または<code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code>です。
 3つともpresetに保存できます。presetが同じ部品を供給するときに明示引数も渡すとエラーになります。

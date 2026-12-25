@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>ParentSelection &#8212; saealib 0.1.1.dev258+g0693c06b8 ドキュメント</title>
+    <title>ParentSelection &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=8ed01c1a"></script>
+    <script src="../../_static/documentation_options.js?v=67814def"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -656,7 +656,7 @@
 </div>
 <div class="admonition note">
 <p class="admonition-title">注釈</p>
-<p><code class="docutils literal notranslate"><span class="pre">rng</span></code>の既定値は<code class="docutils literal notranslate"><span class="pre">None</span></code>で、runがその選択に束縛した生成器を使います。 そのため実行の外から単独で呼ぶときは自前の生成器を渡します。 <code class="docutils literal notranslate"><span class="pre">comparator</span></code>は末尾のキーワード専用・必須引数で、選択はそれを借用するだけで、保持も複製もしません。 両方の選択がこれを受け取り、文脈依存のフック（<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner</span></code>、<code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code>、<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>）は従来どおり末尾のキーワード専用・必須引数<code class="docutils literal notranslate"><span class="pre">ctx</span></code>を持ちます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">rng</span></code>の既定値は<code class="docutils literal notranslate"><span class="pre">None</span></code>で、runがその選択に束縛した生成器を使います。 そのため実行の外から単独で呼ぶときは自前の生成器を渡します。 <code class="docutils literal notranslate"><span class="pre">comparator</span></code>は末尾のキーワード専用・必須引数で、選択はそれを借用するだけで、保持も複製もしません。 両方の選択がこれを受け取ります。文脈依存のフックはそれぞれ名前付き引数を取り、<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan(candidates,</span> <span class="pre">acquisition)</span></code>、<code class="docutils literal notranslate"><span class="pre">TrainingSet.build(archive,</span> <span class="pre">population,</span> <span class="pre">candidate_x=None,</span> <span class="pre">*,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None)</span></code>、<code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code>はロールのページに記すとおり<code class="docutils literal notranslate"><span class="pre">population</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code>、<code class="docutils literal notranslate"><span class="pre">progress</span></code>を受け取ります。</p>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">comparator</span></code>で候補を比較する実装にすれば、<code class="docutils literal notranslate"><span class="pre">TournamentSelection</span></code>のように選択圧を持つ独自方式にもできます。</p>
 </section>

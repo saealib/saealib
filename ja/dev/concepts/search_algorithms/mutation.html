@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Mutation &#8212; saealib 0.1.1.dev258+g0693c06b8 ドキュメント</title>
+    <title>Mutation &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=8ed01c1a"></script>
+    <script src="../../_static/documentation_options.js?v=67814def"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -721,6 +721,40 @@
 </pre></div>
 </div>
 <p>個体レベルのゲートでは行ごとに1つの値を抽選し、通過しなかったすべての行を維持する必要があります。変数レベルの<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>ゲートは演算子ごとに異なりますが、ここでは組み込みクラスと同じ規約に従います。これらの判定を省略すると、常に全次元が変異する実装になります。</p>
+<section id="genome">
+<h3>Genomeネイティブの変異<a class="headerlink" href="#genome" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">GenomeGA</span></code>は変異演算子が<code class="docutils literal notranslate"><span class="pre">mutate_genomes(candidates,</span> <span class="pre">*,</span> <span class="pre">rng=None,</span> <span class="pre">space)</span></code>を定義していれば、<code class="docutils literal notranslate"><span class="pre">apply(candidates,</span> <span class="pre">rng=rng)</span></code>の代わりにそれを呼びます。
+<code class="docutils literal notranslate"><span class="pre">candidates</span></code>は交叉が返した<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>、<code class="docutils literal notranslate"><span class="pre">space</span></code>は問題の<code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>で、メソッドは変異後の<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>を返します。
+例は各順列の行を逆順にします。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mutation</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.genome</span><span class="w"> </span><span class="kn">import</span> <span class="n">PermutationBatch</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space</span><span class="w"> </span><span class="kn">import</span> <span class="n">PermutationSpace</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ReverseMutation</span><span class="p">(</span><span class="n">Mutation</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Reverse every candidate permutation.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="mf">1.0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">mutate_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates_batch</span><span class="p">,</span> <span class="n">mutate_range</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">candidates_batch</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)[:,</span> <span class="p">::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">mutate_genomes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">space</span><span class="p">):</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">candidates</span><span class="o">.</span><span class="n">array</span><span class="p">[:,</span> <span class="p">::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">PermutationBatch</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">length</span><span class="o">=</span><span class="n">space</span><span class="o">.</span><span class="n">length</span><span class="p">)</span>
+
+
+<span class="n">candidates</span> <span class="o">=</span> <span class="n">PermutationBatch</span><span class="p">([[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">]],</span> <span class="n">length</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+<span class="n">mutated</span> <span class="o">=</span> <span class="n">ReverseMutation</span><span class="p">()</span><span class="o">.</span><span class="n">mutate_genomes</span><span class="p">(</span>
+    <span class="n">candidates</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">space</span><span class="o">=</span><span class="n">PermutationSpace</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">mutated</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
+</pre></div>
+</div>
+</section>
 </section>
 <section id="id8">
 <h2>関連コンポーネント<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
@@ -798,7 +832,10 @@
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">拡張フック</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">独自Mutationの実装方法</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">独自Mutationの実装方法</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#genome">Genomeネイティブの変異</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">関連コンポーネント</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">参照</a></li>
 </ul>

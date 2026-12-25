@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Evaluation &#8212; saealib 0.1.1.dev258+g0693c06b8 documentation</title>
+    <title>Evaluation &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=17caa7b4"></script>
+    <script src="../_static/documentation_options.js?v=fe9bf641"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -866,7 +866,7 @@
 <h2>Evaluators and evaluation requests<a class="headerlink" href="#evaluators-and-evaluation-requests" title="Link to this heading">#</a></h2>
 <p>An evaluator receives an <code class="docutils literal notranslate"><span class="pre">EvaluationRequest</span></code> whose payload is a <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> (or a dense array) and returns an <code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code>.
 When <code class="docutils literal notranslate"><span class="pre">Problem.evaluation_adapter</span></code> is set, <code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code> calls <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter.transform(genomes,</span> <span class="pre">request)</span></code> once per request in the calling process and passes the return value to <code class="docutils literal notranslate"><span class="pre">Problem.evaluate_batch()</span></code>, while <code class="docutils literal notranslate"><span class="pre">JoblibEvaluator</span></code> calls it the same way and evaluates its rows in the workers. When it is unset and the payload is a <code class="docutils literal notranslate"><span class="pre">DenseVectorBatch</span></code>, <code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code> uses <code class="docutils literal notranslate"><span class="pre">DenseVectorBatch.array</span></code> as the payload.
-<code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code> carries raw <code class="docutils literal notranslate"><span class="pre">f</span></code> and <code class="docutils literal notranslate"><span class="pre">g</span></code> (no <code class="docutils literal notranslate"><span class="pre">cv</span></code>) and requires their shape and row-count consistency; when <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code> is provided, it must be unique and match the result row count. When <code class="docutils literal notranslate"><span class="pre">Evaluator.submit</span></code> returns <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>, they must exactly match the request’s candidate IDs.</p>
+<code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code> carries raw <code class="docutils literal notranslate"><span class="pre">f</span></code> and <code class="docutils literal notranslate"><span class="pre">g</span></code> (no <code class="docutils literal notranslate"><span class="pre">cv</span></code>) and requires their shape and row-count consistency; its rows must be in the request order, and when <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code> is provided it must be unique, match the result row count, and equal the request’s candidate IDs in that order. When <code class="docutils literal notranslate"><span class="pre">Evaluator.submit</span></code> returns <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>, they must exactly match the request’s candidate IDs in order.</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.Evaluator.html#saealib.Evaluator" title="saealib.Evaluator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.Evaluator</span></code></a></p></td>

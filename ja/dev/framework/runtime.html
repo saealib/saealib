@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Runtime &#8212; saealib 0.1.1.dev258+g0693c06b8 ドキュメント</title>
+    <title>Runtime &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=8ed01c1a"></script>
+    <script src="../_static/documentation_options.js?v=67814def"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -609,6 +609,7 @@
 </tbody>
 </table>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">on_failure=&quot;raise&quot;</span></code>での評価失敗は<code class="docutils literal notranslate"><span class="pre">step()</span></code>または<code class="docutils literal notranslate"><span class="pre">run()</span></code>から送出されます。もう一度<code class="docutils literal notranslate"><span class="pre">step()</span></code>または<code class="docutils literal notranslate"><span class="pre">run()</span></code>を呼ぶと、最後に公開された観測から続行します。すでに計算済みの行は候補IDと値を保ち、失敗した行と未評価の行だけが再試行されて再課金されます。後の呼び出しが成功するまで、<code class="docutils literal notranslate"><span class="pre">runtime.result()</span></code>と観測は最後の公開状態を表します。</p>
 <p><code class="docutils literal notranslate"><span class="pre">runtime.optimizer</span></code>は実行用に準備されたオプティマイザーのコピーです。<code class="docutils literal notranslate"><span class="pre">runtime.callbacks</span></code>は実行の<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>です。<code class="docutils literal notranslate"><span class="pre">runtime.histories</span></code>は実行の記録済み履歴を返します。</p>
 </section>
 <section id="id3">

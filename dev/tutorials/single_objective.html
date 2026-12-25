@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Single-Objective Optimization &#8212; saealib 0.1.1.dev258+g0693c06b8 documentation</title>
+    <title>Single-Objective Optimization &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=17caa7b4"></script>
+    <script src="../_static/documentation_options.js?v=fe9bf641"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -602,7 +602,7 @@ This page covers running single-objective optimization with <code class="docutil
 <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">gen</span><span class="p">)</span>  <span class="c1"># completed generations</span>
 </pre></div>
 </div>
-<p>If the maximum number of evaluations <code class="docutils literal notranslate"><span class="pre">max_fe</span></code> is omitted, <code class="docutils literal notranslate"><span class="pre">200</span> <span class="pre">*</span> <span class="pre">dim</span></code> is used as the default.</p>
+<p>If the maximum number of evaluations <code class="docutils literal notranslate"><span class="pre">max_fe</span></code> is omitted, <code class="docutils literal notranslate"><span class="pre">200</span> <span class="pre">*</span> <span class="pre">dim</span></code> is used as the default. <code class="docutils literal notranslate"><span class="pre">max_fe</span></code> is a loose limit checked between steps: a step that has begun finishes and can exceed it, and every initial candidate is evaluated even when there are more initial candidates than <code class="docutils literal notranslate"><span class="pre">max_fe</span></code>. <code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code>, on the other hand, is never exceeded.</p>
 <p>To explicitly limit the number of evaluations, specify it as follows.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span><span class="n">expensive_func</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">DIM</span><span class="p">,</span> <span class="n">lb</span><span class="o">=</span><span class="n">LB</span><span class="p">,</span> <span class="n">ub</span><span class="o">=</span><span class="n">UB</span><span class="p">,</span> <span class="n">max_fe</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 </pre></div>

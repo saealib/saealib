@@ -130,6 +130,41 @@ The individual-level gate must contain one draw per row and preserve every ungat
 The variable-level `prob_var` gate is operator-specific but follows the same convention as the built-in classes here.
 Omitting these checks results in an implementation where every dimension always mutates.
 
+### Genome-native mutation
+
+`GenomeGA` calls `mutate_genomes(candidates, *, rng=None, space)` on the mutation operator when that method is defined, instead of `apply(candidates, rng=rng)`.
+`candidates` is the `GenomeBatch` returned by crossover and `space` is the problem's `SearchSpace`; the method returns a mutated `GenomeBatch`.
+The example reverses each permutation row:
+
+```python
+import numpy as np
+from saealib import Mutation
+from saealib.population.genome import PermutationBatch
+from saealib.space import PermutationSpace
+
+
+class ReverseMutation(Mutation):
+    """Reverse every candidate permutation."""
+
+    def __init__(self):
+        self.prob = 1.0
+        self.prob_var = None
+
+    def mutate_batch(self, candidates_batch, mutate_range=None, rng=None):
+        return np.array(candidates_batch, copy=True)[:, ::-1]
+
+    def mutate_genomes(self, candidates, *, rng=None, space):
+        rows = candidates.array[:, ::-1]
+        return PermutationBatch(rows, length=space.length)
+
+
+candidates = PermutationBatch([[0, 1, 2], [2, 1, 0]], length=3)
+mutated = ReverseMutation().mutate_genomes(
+    candidates, rng=None, space=PermutationSpace(3)
+)
+print(mutated.array.tolist())
+```
+
 ## Related components
 
 - [Algorithm](algorithm.md): How `GA` combines `Mutation`

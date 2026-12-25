@@ -43,7 +43,7 @@ Similar names do not imply identical contracts, so a method from another compone
 Before implementing the component, inspect the methods on the base class and the attributes read at runtime.
 `Algorithm.ask()` receives the working population and archive and returns a candidate `Population`; its `tell()` updates the working population in place from `offspring` and `FeedbackResult`.
 `Surrogate` receives arrays and returns a `SurrogatePrediction` built from `PredictionChannel` values.
-`Evaluator.evaluate_batch(x, problem)` returns an `EvaluationResult`; the runtime assigns candidate IDs and matches returned rows.
+`Evaluator.evaluate_batch(x, problem)` returns an `EvaluationResult` in request order; the runtime assigns candidate IDs to requests, and provided result `candidate_ids` must match the request's IDs in order.
 
 Components subclass `Component`; the run binds the reserved `rng` and `problem` attributes and uses `pending` for changes held until a commit point.
 Pass through `Optimizer` constructor arguments, or replace a component at runtime with `ReplaceComponent`.

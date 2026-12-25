@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>ParentSelection &#8212; saealib 0.1.1.dev258+g0693c06b8 documentation</title>
+    <title>ParentSelection &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=17caa7b4"></script>
+    <script src="../../_static/documentation_options.js?v=fe9bf641"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -664,7 +664,7 @@ The following example is a selection scheme that chooses parents completely at r
 <p class="admonition-title">Note</p>
 <p><code class="docutils literal notranslate"><span class="pre">rng</span></code> defaults to the generator the run bound to the selection, so a standalone call passes its own generator.
 <code class="docutils literal notranslate"><span class="pre">comparator</span></code> is a trailing, keyword-only, required argument the selection borrows; it never stores or copies it.
-Both selections take it, and the context-dependent hooks (<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner</span></code>, <code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code>, <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>) keep their trailing, keyword-only, required <code class="docutils literal notranslate"><span class="pre">ctx</span></code>.</p>
+Both selections take it. The context-dependent hooks take their own named arguments: <code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan(candidates,</span> <span class="pre">acquisition)</span></code>, <code class="docutils literal notranslate"><span class="pre">TrainingSet.build(archive,</span> <span class="pre">population,</span> <span class="pre">candidate_x=None,</span> <span class="pre">*,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None)</span></code>, and <code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code> take <code class="docutils literal notranslate"><span class="pre">population</span></code>, <code class="docutils literal notranslate"><span class="pre">comparator</span></code>, <code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code>, and <code class="docutils literal notranslate"><span class="pre">progress</span></code> as documented on their role pages.</p>
 </div>
 <p>A custom scheme that compares candidates through <code class="docutils literal notranslate"><span class="pre">comparator</span></code> builds selection pressure, like <code class="docutils literal notranslate"><span class="pre">TournamentSelection</span></code>.</p>
 </section>

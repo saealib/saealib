@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev258+g0693c06b8 ドキュメント</title>
+    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=8ed01c1a"></script>
+    <script src="../../_static/documentation_options.js?v=67814def"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -765,6 +765,7 @@ Plannerがスコアを必要とする場合（<code class="docutils literal notr
 <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">Proposal.candidates</span></code>は<code class="docutils literal notranslate"><span class="pre">id</span></code>列を持つ<code class="docutils literal notranslate"><span class="pre">Population</span></code>でなければなりません。例は<code class="docutils literal notranslate"><span class="pre">self.algorithm.ask()</span></code>から候補を返しており、そのロール境界がすべての行に新しい候補IDを割り当てるため、<code class="docutils literal notranslate"><span class="pre">propose()</span></code>はそのIDを<code class="docutils literal notranslate"><span class="pre">EvaluationPlan</span></code>に書けます。独自の<code class="docutils literal notranslate"><span class="pre">propose()</span></code>が未割り当ての目印<code class="docutils literal notranslate"><span class="pre">-1</span></code>の行を自ら組み立てた場合、IDは<code class="docutils literal notranslate"><span class="pre">propose()</span></code>が返った後にだけ割り当てられます。そのため評価を要求する計画には、<code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code>が返す行のように、候補行がすでに持つIDを書く必要があります。</p>
 </section>
 <section id="id6">
 <h2>関連コンポーネント<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Component &#8212; saealib 0.1.1.dev258+g0693c06b8 ドキュメント</title>
+    <title>Component &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=8ed01c1a"></script>
+    <script src="../_static/documentation_options.js?v=67814def"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -610,7 +610,7 @@
 </section>
 <section id="id4">
 <h2>不変条件と診断<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
-<p>予約名はサブクラスで宣言できず、インスタンスにも代入できません。違反は<code class="docutils literal notranslate"><span class="pre">reserved_attribute</span></code>コードの<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になります。列宣言の実行中に<code class="docutils literal notranslate"><span class="pre">rng</span></code>または<code class="docutils literal notranslate"><span class="pre">problem</span></code>を読むと<code class="docutils literal notranslate"><span class="pre">declaration_reads_bound_name</span></code>になります。宣言されていない設定への書き込みは<code class="docutils literal notranslate"><span class="pre">parameter_not_settable</span></code>で拒否されます。</p>
+<p>予約名はサブクラスで宣言できず、インスタンスにも代入できません。違反は<code class="docutils literal notranslate"><span class="pre">reserved_attribute</span></code>コードの<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になります。列宣言の実行中に<code class="docutils literal notranslate"><span class="pre">rng</span></code>または<code class="docutils literal notranslate"><span class="pre">problem</span></code>を読むと<code class="docutils literal notranslate"><span class="pre">declaration_reads_bound_name</span></code>になります。<code class="docutils literal notranslate"><span class="pre">&#64;runtime_parameters</span></code>にも<code class="docutils literal notranslate"><span class="pre">&#64;updates</span></code>にも宣言されていない設定でも、<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>または<code class="docutils literal notranslate"><span class="pre">pending</span></code>では変更できます。実行は構築子の引数からコンポーネントを作り直すため、構築子が復元しない状態は失われます。宣言のない名前で<code class="docutils literal notranslate"><span class="pre">component.set_params(name=...)</span></code>を呼ぶと<code class="docutils literal notranslate"><span class="pre">parameter_not_settable</span></code>コードの<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になり、結び付け済みコンポーネントの属性への直接代入は<code class="docutils literal notranslate"><span class="pre">component_write_needs_pending</span></code>で拒否されます。</p>
 <p>コンポーネントがロールメソッドの中で設定を変えると通常の属性が変わります。ロールバック可能な変更を求める呼び出し側は、<code class="docutils literal notranslate"><span class="pre">pending</span></code>またはランタイムコマンドを使い、検証とコミットポイントでの記録を行います。</p>
 </section>
 <section id="id5">

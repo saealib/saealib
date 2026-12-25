@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.strategies.direct &#8212; saealib 0.1.1.dev258+g0693c06b8 documentation</title>
+    <title>saealib.strategies.direct &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=17caa7b4"></script>
+    <script src="../../../_static/documentation_options.js?v=fe9bf641"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -981,13 +981,15 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategies.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationStrategy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate._prediction_meaning</span><span class="w"> </span><span class="kn">import</span> <span class="n">_declares</span>
 
-<span class="n">_OWNER</span> <span class="o">=</span> <span class="s2">&quot;a driven Direct strategy&quot;</span>
-<span class="n">_REFILL_ALGORITHM_REFUSAL</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="s2">&quot;a refilling Direct strategy lets a plan outlive the step that proposed &quot;</span>
-    <span class="s2">&quot;it and cannot run an algorithm that has a single pending ask or updates &quot;</span>
-    <span class="s2">&quot;every row of the working population; DirectStrategy() waits for its &quot;</span>
-    <span class="s2">&quot;proposal and can run such an algorithm&quot;</span>
-<span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_refill_algorithm_refusal</span><span class="p">(</span><span class="n">strategy</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return why a refilling strategy refuses an algorithm.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;a refilling </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">strategy</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> lets a plan outlive the step &quot;</span>
+        <span class="s2">&quot;that proposed it and cannot run an algorithm that has a single &quot;</span>
+        <span class="s2">&quot;pending ask or updates every row of the working population; &quot;</span>
+        <span class="s2">&quot;DirectStrategy() waits for its proposal and can run such an algorithm&quot;</span>
+    <span class="p">)</span>
 
 
 <div class="viewcode-block" id="DirectStrategy">
@@ -1026,24 +1028,27 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">n_offspring</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">n_offspring</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;n_offspring must be positive&quot;</span><span class="p">)</span>
+        <span class="n">owner</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;a driven </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="n">strategy_name</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
         <span class="n">provenance</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="n">algorithm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">algorithm</span> <span class="o">=</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">algorithm</span><span class="p">,</span> <span class="s2">&quot;algorithm&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
+            <span class="n">algorithm</span> <span class="o">=</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">algorithm</span><span class="p">,</span> <span class="s2">&quot;algorithm&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">supports_async_refill</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_allows_refill</span><span class="p">(</span><span class="n">algorithm</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="n">_REFILL_ALGORITHM_REFUSAL</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="n">_refill_algorithm_refusal</span><span class="p">(</span><span class="bp">self</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">evaluation_planner</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">evaluation_planner</span> <span class="o">=</span> <span class="n">EvaluateAll</span><span class="p">()</span>
             <span class="n">provenance</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="p">(</span>
                     <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span>
                     <span class="s2">&quot;framework default&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;EvaluateAll is the default evaluation planner for DirectStrategy.&quot;</span><span class="p">,</span>
+                    <span class="sa">f</span><span class="s2">&quot;EvaluateAll is the default evaluation planner for &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">strategy_name</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">,</span>
                     <span class="nb">id</span><span class="p">(</span><span class="n">evaluation_planner</span><span class="p">),</span>
                 <span class="p">)</span>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">evaluation_planner</span> <span class="o">=</span> <span class="n">_require_role</span><span class="p">(</span>
-                <span class="n">evaluation_planner</span><span class="p">,</span> <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span>
+                <span class="n">evaluation_planner</span><span class="p">,</span> <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">feedback_builder</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">feedback_builder</span> <span class="o">=</span> <span class="n">TrueOnlyFeedback</span><span class="p">()</span>
@@ -1051,13 +1056,13 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">(</span>
                     <span class="s2">&quot;feedback_builder&quot;</span><span class="p">,</span>
                     <span class="s2">&quot;framework default&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;TrueOnlyFeedback is the default feedback builder &quot;</span>
-                    <span class="s2">&quot;for DirectStrategy.&quot;</span><span class="p">,</span>
+                    <span class="sa">f</span><span class="s2">&quot;TrueOnlyFeedback is the default feedback builder &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;for </span><span class="si">{</span><span class="n">strategy_name</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">,</span>
                     <span class="nb">id</span><span class="p">(</span><span class="n">feedback_builder</span><span class="p">),</span>
                 <span class="p">)</span>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">feedback_builder</span> <span class="o">=</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">feedback_builder</span><span class="p">,</span> <span class="s2">&quot;feedback&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
+            <span class="n">feedback_builder</span> <span class="o">=</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">feedback_builder</span><span class="p">,</span> <span class="s2">&quot;feedback&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_offspring</span> <span class="o">=</span> <span class="n">n_offspring</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span> <span class="o">=</span> <span class="n">algorithm</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span> <span class="o">=</span> <span class="n">evaluation_planner</span>
@@ -1078,7 +1083,7 @@ window.runMermaid = runMermaid;</script>
             <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
             <span class="ow">and</span> <span class="ow">not</span> <span class="n">_allows_refill</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">)</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="n">_REFILL_ALGORITHM_REFUSAL</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="n">_refill_algorithm_refusal</span><span class="p">(</span><span class="bp">self</span><span class="p">))</span>
         <span class="k">return</span> <span class="p">()</span></div>
 
 
@@ -1097,8 +1102,8 @@ window.runMermaid = runMermaid;</script>
         <span class="k">del</span> <span class="n">progress</span>
         <span class="k">if</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="s2">&quot;a driven Direct strategy ranks its survivors with the root&#39;s &quot;</span>
-                <span class="s2">&quot;comparator, and the run holds none&quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;a driven </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> ranks its survivors with the &quot;</span>
+                <span class="s2">&quot;root&#39;s comparator, and the run holds none&quot;</span>
             <span class="p">)</span>
         <span class="n">full</span> <span class="o">=</span> <span class="n">_requires_full_population</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">):</span>
@@ -1135,6 +1140,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">if</span> <span class="n">_needs_every_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">)</span>
                 <span class="k">else</span> <span class="kc">None</span>
             <span class="p">),</span>
+            <span class="n">owner</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;a driven </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span><span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span> <span class="n">plan</span><span class="o">=</span><span class="n">plan</span><span class="p">,</span> <span class="n">generations</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span></div>
 
@@ -1154,8 +1160,8 @@ window.runMermaid = runMermaid;</script>
         <span class="k">del</span> <span class="n">archive</span><span class="p">,</span> <span class="n">progress</span>
         <span class="k">if</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="s2">&quot;a driven Direct strategy selects its survivors with the root&#39;s &quot;</span>
-                <span class="s2">&quot;comparator, and the run holds none&quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;a driven </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> selects its survivors with the &quot;</span>
+                <span class="s2">&quot;root&#39;s comparator, and the run holds none&quot;</span>
             <span class="p">)</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">candidates</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
@@ -1221,8 +1227,14 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_require_plan</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse a plan a Direct step cannot run to completion.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_require_plan</span><span class="p">(</span>
+    <span class="n">plan</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;a driven strategy&quot;</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse a plan the strategy&#39;s step cannot run to completion.</span>
 
 <span class="sd">    ``ids`` are the candidates of a proposal whose every row the algorithm</span>
 <span class="sd">    updates; the plan must then evaluate exactly that set.</span>
@@ -1236,8 +1248,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">completion_rule</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;all_requests_completed&quot;</span><span class="p">,</span> <span class="s2">&quot;fidelity_promotion&quot;</span><span class="p">}:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="s2">&quot;a driven Direct strategy waits for every request of its plan or &quot;</span>
-            <span class="s2">&quot;continues a fidelity promotion, so its completion rule cannot be &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2"> waits for every request of its plan or continues a &quot;</span>
+            <span class="s2">&quot;fidelity promotion, so its completion rule cannot be &quot;</span>
             <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">completion_rule</span><span class="si">!r}</span><span class="s2">&quot;</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">completion_rule</span> <span class="o">==</span> <span class="s2">&quot;fidelity_promotion&quot;</span><span class="p">:</span>
@@ -1259,9 +1271,9 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">request</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">requests</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;a driven Direct step returns EvaluationPlan() when its &quot;</span>
-                <span class="s2">&quot;proposal has nothing to evaluate, so a request cannot carry &quot;</span>
-                <span class="s2">&quot;an empty candidate ID list&quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2"> returns EvaluationPlan() when its proposal has &quot;</span>
+                <span class="s2">&quot;nothing to evaluate, so a request cannot carry an empty &quot;</span>
+                <span class="s2">&quot;candidate ID list&quot;</span>
             <span class="p">)</span>
         <span class="n">rows</span> <span class="o">+=</span> <span class="nb">len</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">)</span> <span class="o">*</span> <span class="n">request</span><span class="o">.</span><span class="n">replicates</span>
     <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">rows</span> <span class="o">&gt;</span> <span class="n">limit</span><span class="p">:</span>

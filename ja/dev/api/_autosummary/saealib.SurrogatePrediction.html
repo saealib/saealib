@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.SurrogatePrediction &#8212; saealib 0.1.1.dev258+g0693c06b8 ドキュメント</title>
+    <title>saealib.SurrogatePrediction &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=8ed01c1a"></script>
+    <script src="../../_static/documentation_options.js?v=67814def"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -901,9 +901,10 @@ strings.</p>
 <dt class="sig sig-object py" id="saealib.SurrogatePrediction.x">
 <span class="sig-name descname"><span class="pre">x</span></span><a class="headerlink" href="#saealib.SurrogatePrediction.x" title="Link to this definition">#</a></dt>
 <dd><p>The query points passed to <code class="docutils literal notranslate"><span class="pre">predict()</span></code>. shape: (n_samples,
-n_features). None unless the surrogate populates it. Needed by
+n_features). None unless the surrogate populates it. Used by
 acquisition functions that have no other channel to the points
-being scored (e.g. <a class="reference internal" href="saealib.CORSDistance.html#saealib.CORSDistance" title="saealib.acquisition.mean.CORSDistance"><code class="xref py py-class docutils literal notranslate"><span class="pre">CORSDistance</span></code></a>).</p>
+being scored (e.g. <a class="reference internal" href="saealib.CORSDistance.html#saealib.CORSDistance" title="saealib.acquisition.mean.CORSDistance"><code class="xref py py-class docutils literal notranslate"><span class="pre">CORSDistance</span></code></a>,
+which otherwise takes the candidate vectors passed to <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>np.ndarray or None</p>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Termination &#8212; saealib 0.1.1.dev258+g0693c06b8 ドキュメント</title>
+    <title>Termination &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=8ed01c1a"></script>
+    <script src="../../_static/documentation_options.js?v=67814def"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -640,7 +640,7 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_fe(value)</span></code></p></td>
-<td><p>評価回数が<code class="docutils literal notranslate"><span class="pre">value</span></code>に到達（<code class="docutils literal notranslate"><span class="pre">state.fe</span> <span class="pre">&gt;=</span> <span class="pre">value</span></code>）</p></td>
+<td><p>評価回数が<code class="docutils literal notranslate"><span class="pre">value</span></code>に到達（<code class="docutils literal notranslate"><span class="pre">state.fe</span> <span class="pre">&gt;=</span> <span class="pre">value</span></code>）。ステップの合間に確認する緩い上限</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">max_gen(value)</span></code></p></td>
 <td><p>世代数が<code class="docutils literal notranslate"><span class="pre">value</span></code>に到達（<code class="docutils literal notranslate"><span class="pre">state.gen</span> <span class="pre">&gt;=</span> <span class="pre">value</span></code>）</p></td>
@@ -665,6 +665,7 @@
 実行がまだ実行可能性に到達していない間、これらの条件だけでは停止しないため、<code class="docutils literal notranslate"><span class="pre">max_fe(...)</span> <span class="pre">|</span> <span class="pre">f_target(...)</span></code>や<code class="docutils literal notranslate"><span class="pre">max_fe(...)</span> <span class="pre">|</span> <span class="pre">stalled(...)</span></code>のように上限と組み合わせてください。
 <code class="docutils literal notranslate"><span class="pre">&amp;</span></code>や<code class="docutils literal notranslate"><span class="pre">Termination.all_of</span></code>で組み合わせても上限にはなりません。
 これらの条件が使う実行可能性は、探索時の<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>緩和や独自の<code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>ではなく、制約の定義（各制約のしきい値または許容幅）で決まります。</p>
+<p><code class="docutils literal notranslate"><span class="pre">max_fe</span></code>はステップの合間に確認する緩い上限です。始まったステップは最後まで実行されるため<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>を超えることがあり、初期候補が<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>より多い場合もすべての初期候補を評価します。<code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code>は決して超えません。残りのハード予算を超える評価は実行しません。</p>
 </section>
 <section id="id3">
 <h2>実行中のしきい値の変更<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>

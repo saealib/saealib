@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Runtime &#8212; saealib 0.1.1.dev258+g0693c06b8 documentation</title>
+    <title>Runtime &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=17caa7b4"></script>
+    <script src="../_static/documentation_options.js?v=fe9bf641"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -608,6 +608,7 @@ Use it as a context manager so resources and bindings are closed:</p>
 </tbody>
 </table>
 </div>
+<p>An evaluation failure with <code class="docutils literal notranslate"><span class="pre">on_failure=&quot;raise&quot;</span></code> raises from <code class="docutils literal notranslate"><span class="pre">step()</span></code> or <code class="docutils literal notranslate"><span class="pre">run()</span></code>. Calling <code class="docutils literal notranslate"><span class="pre">step()</span></code> or <code class="docutils literal notranslate"><span class="pre">run()</span></code> again continues from the last published observation: rows that had already been computed keep their candidate IDs and values, while the failing row and rows not yet evaluated are retried and charged again. Until a later call succeeds, <code class="docutils literal notranslate"><span class="pre">runtime.result()</span></code> and the observation still describe the last publication.</p>
 <p><code class="docutils literal notranslate"><span class="pre">runtime.optimizer</span></code> is the run’s prepared copy of the optimizer. <code class="docutils literal notranslate"><span class="pre">runtime.callbacks</span></code> is the run’s <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>. <code class="docutils literal notranslate"><span class="pre">runtime.histories</span></code> returns the recorded histories of the run.</p>
 </section>
 <section id="construction-time-and-use-time">

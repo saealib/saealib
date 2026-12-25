@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev258+g0693c06b8 documentation</title>
+    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=17caa7b4"></script>
+    <script src="../../_static/documentation_options.js?v=fe9bf641"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -764,6 +764,7 @@ Use <code class="docutils literal notranslate"><span class="pre">Optimizer.descr
 <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">Proposal.candidates</span></code> must be a <code class="docutils literal notranslate"><span class="pre">Population</span></code> with an <code class="docutils literal notranslate"><span class="pre">id</span></code> column. The example returns candidates from <code class="docutils literal notranslate"><span class="pre">self.algorithm.ask()</span></code>, whose role boundary assigns a fresh candidate ID to every row, so <code class="docutils literal notranslate"><span class="pre">propose()</span></code> can name those IDs in its <code class="docutils literal notranslate"><span class="pre">EvaluationPlan</span></code>. Rows a custom <code class="docutils literal notranslate"><span class="pre">propose()</span></code> builds itself with the unassigned sentinel <code class="docutils literal notranslate"><span class="pre">-1</span></code> receive IDs only after <code class="docutils literal notranslate"><span class="pre">propose()</span></code> returns; a plan that requests evaluation must therefore name IDs the candidate rows already carry, as rows from <code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code> do.</p>
 </section>
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>

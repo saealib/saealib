@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Crossover &#8212; saealib 0.1.1.dev258+g0693c06b8 ドキュメント</title>
+    <title>Crossover &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=8ed01c1a"></script>
+    <script src="../../_static/documentation_options.js?v=67814def"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -693,6 +693,36 @@
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">n_parents</span></code>/<code class="docutils literal notranslate"><span class="pre">n_children</span></code>を2以外にする場合や、<code class="docutils literal notranslate"><span class="pre">bounds</span></code>を使う独自の丸め処理が必要な場合は、クラス属性を上書きして<code class="docutils literal notranslate"><span class="pre">crossover_batch()</span></code>内で<code class="docutils literal notranslate"><span class="pre">bounds</span></code>を使います。継承した<code class="docutils literal notranslate"><span class="pre">crossover()</span></code>が1つの親グループを自動的に処理します。<code class="docutils literal notranslate"><span class="pre">crossover()</span></code>だけの上書きが有効なのは、実装済みの具体的な交叉を<code class="docutils literal notranslate"><span class="pre">variation_execution=&quot;sequential&quot;</span></code>専用に拡張する場合です。</p>
+<section id="genome">
+<h3>Genomeネイティブの交叉<a class="headerlink" href="#genome" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">GenomeGA</span></code>は密な配列ではなく<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>の値を変化させます。
+<code class="docutils literal notranslate"><span class="pre">crossover_genomes(parents,</span> <span class="pre">*,</span> <span class="pre">n_pair,</span> <span class="pre">n_parents,</span> <span class="pre">rng=None)</span></code>を定義する交叉は<code class="docutils literal notranslate"><span class="pre">apply()</span></code>の代わりに呼ばれます。<code class="docutils literal notranslate"><span class="pre">parents</span></code>は<code class="docutils literal notranslate"><span class="pre">n_parents</span></code>行の連続するグループを<code class="docutils literal notranslate"><span class="pre">n_pair</span></code>個持つ<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>で、メソッドは各グループの子を1行ずつ持つ<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>（通常は<code class="docutils literal notranslate"><span class="pre">n_pair</span> <span class="pre">*</span> <span class="pre">n_children</span></code>行）を返します。
+<code class="docutils literal notranslate"><span class="pre">crossover_genomes</span></code>がなければ、<code class="docutils literal notranslate"><span class="pre">GenomeGA</span></code>は<code class="docutils literal notranslate"><span class="pre">apply(parents,</span> <span class="pre">rng=rng)</span></code>へフォールバックします。
+例は<code class="docutils literal notranslate"><span class="pre">PermutationBatch</span></code>の行を使います。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Crossover</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.genome</span><span class="w"> </span><span class="kn">import</span> <span class="n">PermutationBatch</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ReverseParentsCrossover</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Swap the two parent rows of every group.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">crossover_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parents_batch</span><span class="p">,</span> <span class="n">bounds</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">parents_batch</span><span class="p">[:,</span> <span class="p">::</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="p">:]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">crossover_genomes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parents</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">n_pair</span><span class="p">,</span> <span class="n">n_parents</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">parents</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">n_pair</span><span class="p">,</span> <span class="n">n_parents</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)[:,</span> <span class="p">::</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="p">:]</span>
+        <span class="k">return</span> <span class="n">PermutationBatch</span><span class="p">(</span><span class="n">rows</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">rows</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]),</span> <span class="n">length</span><span class="o">=</span><span class="n">parents</span><span class="o">.</span><span class="n">length</span><span class="p">)</span>
+
+
+<span class="n">parents</span> <span class="o">=</span> <span class="n">PermutationBatch</span><span class="p">([[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">]],</span> <span class="n">length</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+<span class="n">children</span> <span class="o">=</span> <span class="n">ReverseParentsCrossover</span><span class="p">()</span><span class="o">.</span><span class="n">crossover_genomes</span><span class="p">(</span>
+    <span class="n">parents</span><span class="p">,</span> <span class="n">n_pair</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">n_parents</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span>
+<span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">children</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
+</pre></div>
+</div>
+</section>
 </section>
 <section id="id8">
 <h2>関連コンポーネント<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
@@ -773,7 +803,10 @@
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">拡張フック</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">独自Crossoverの実装方法</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">独自Crossoverの実装方法</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#genome">Genomeネイティブの交叉</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">関連コンポーネント</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">参照</a></li>
 </ul>

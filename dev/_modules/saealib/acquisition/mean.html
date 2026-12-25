@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition.mean &#8212; saealib 0.1.1.dev258+g0693c06b8 documentation</title>
+    <title>saealib.acquisition.mean &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=17caa7b4"></script>
+    <script src="../../../_static/documentation_options.js?v=fe9bf641"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -960,6 +960,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
@@ -969,7 +970,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._weights</span><span class="w"> </span><span class="kn">import</span> <span class="n">_validate_weights</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition._weights</span><span class="w"> </span><span class="kn">import</span> <span class="n">_directed_mean</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointwiseAcquisition</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">_UNSET</span><span class="p">,</span> <span class="n">PointwiseAcquisition</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._direction</span><span class="w"> </span><span class="kn">import</span> <span class="n">_refuse_direction</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
@@ -1111,8 +1112,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Because neither ``prediction.value`` nor the archive-derived</span>
 <span class="sd">    ``reference`` carries candidate coordinates, this class reads the</span>
-<span class="sd">    candidate design vectors from ``prediction.x``; the surrogate&#39;s</span>
-<span class="sd">    ``predict()`` must populate that field.</span>
+<span class="sd">    candidate design vectors from ``prediction.x`` when it is present, and</span>
+<span class="sd">    otherwise from the ``candidates_x`` argument of ``evaluate()``. A direct</span>
+<span class="sd">    ``score()`` call needs ``prediction.x``.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1221,6 +1223,40 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">CORSReference</span><span class="p">(</span><span class="n">evaluated_x</span><span class="o">=</span><span class="n">archive</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">beta</span><span class="o">=</span><span class="n">beta</span><span class="p">)</span></div>
 
 
+<div class="viewcode-block" id="CORSDistance.evaluate">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.CORSDistance.html#saealib.CORSDistance.evaluate">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">candidates_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">prediction</span><span class="p">:</span> <span class="n">SurrogatePrediction</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
+        <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">prepared</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_UNSET</span><span class="p">,</span>
+        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Score candidates, taking missing coordinates from ``candidates_x``.</span>
+
+<span class="sd">        When ``prediction`` carries ``x``, scoring is unchanged. Otherwise a</span>
+<span class="sd">        shallow copy of the prediction receives a copy of ``candidates_x`` as</span>
+<span class="sd">        ``x`` for this call; the prediction held by the surrogate manager is</span>
+<span class="sd">        not changed.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">prediction</span><span class="o">.</span><span class="n">x</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">prediction</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">prediction</span><span class="p">)</span>
+            <span class="n">prediction</span><span class="o">.</span><span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
+            <span class="n">candidates_x</span><span class="p">,</span>
+            <span class="n">prediction</span><span class="p">,</span>
+            <span class="n">archive</span><span class="p">,</span>
+            <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">,</span>
+            <span class="n">prepared</span><span class="o">=</span><span class="n">prepared</span><span class="p">,</span>
+            <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span>
+            <span class="n">direction</span><span class="o">=</span><span class="n">direction</span><span class="p">,</span>
+        <span class="p">)</span></div>
+
+
 <div class="viewcode-block" id="CORSDistance.score">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CORSDistance.html#saealib.CORSDistance.score">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">score</span><span class="p">(</span>
@@ -1236,9 +1272,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ----------</span>
 <span class="sd">        prediction : SurrogatePrediction</span>
 <span class="sd">            Surrogate predictions. prediction.value shape: (n_samples, n_obj).</span>
-<span class="sd">            prediction.x must hold the candidate design vectors,</span>
+<span class="sd">            prediction.x holds the candidate design vectors when present,</span>
 <span class="sd">            shape: (n_samples, n_features), aligned row-for-row with</span>
-<span class="sd">            prediction.value.</span>
+<span class="sd">            prediction.value. ``evaluate()`` supplies the candidate vectors</span>
+<span class="sd">            when prediction.x is missing; a direct ``score()`` call requires</span>
+<span class="sd">            prediction.x.</span>
 <span class="sd">        reference : CORSReference</span>
 <span class="sd">            The reference returned by :meth:`prepare` or</span>
 <span class="sd">            :meth:`compute_reference`, including the current beta constraint.</span>

@@ -118,6 +118,37 @@ If you want `n_parents`/`n_children` to be something other than 2, or want custo
 The inherited `crossover()` automatically handles a single parent group.
 An override of `crossover()` alone is only useful when extending an already concrete crossover specifically for `variation_execution="sequential"`.
 
+### Genome-native crossover
+
+`GenomeGA` varies `GenomeBatch` values instead of dense arrays.
+A crossover that defines `crossover_genomes(parents, *, n_pair, n_parents, rng=None)` is called instead of `apply()`: `parents` is a `GenomeBatch` with `n_pair` groups of `n_parents` consecutive rows, and the method returns a `GenomeBatch` with one row per child for each group (normally `n_pair * n_children` rows).
+Without `crossover_genomes`, `GenomeGA` falls back to `apply(parents, rng=rng)`.
+The example uses `PermutationBatch` rows:
+
+```python
+import numpy as np
+from saealib import Crossover
+from saealib.population.genome import PermutationBatch
+
+
+class ReverseParentsCrossover(Crossover):
+    """Swap the two parent rows of every group."""
+
+    def crossover_batch(self, parents_batch, bounds=None, rng=None):
+        return parents_batch[:, ::-1, :]
+
+    def crossover_genomes(self, parents, *, n_pair, n_parents, rng=None):
+        rows = parents.array.reshape(n_pair, n_parents, -1)[:, ::-1, :]
+        return PermutationBatch(rows.reshape(-1, rows.shape[-1]), length=parents.length)
+
+
+parents = PermutationBatch([[0, 1, 2], [2, 1, 0]], length=3)
+children = ReverseParentsCrossover().crossover_genomes(
+    parents, n_pair=1, n_parents=2, rng=None
+)
+print(children.array.tolist())
+```
+
 ## Related components
 
 - [Algorithm](algorithm.md): How `GA` combines `Crossover`

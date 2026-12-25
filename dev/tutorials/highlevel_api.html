@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Run an optimization with the high-level API &#8212; saealib 0.1.1.dev258+g0693c06b8 documentation</title>
+    <title>Run an optimization with the high-level API &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=17caa7b4"></script>
+    <script src="../_static/documentation_options.js?v=fe9bf641"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -629,8 +629,7 @@ By default, <code class="docutils literal notranslate"><span class="pre">minimiz
 </section>
 <section id="control-the-run">
 <h2>Control the run<a class="headerlink" href="#control-the-run" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">max_fe</span></code> is the upper bound on true objective evaluations.
-When omitted, the default is <code class="docutils literal notranslate"><span class="pre">200</span> <span class="pre">*</span> <span class="pre">dim</span></code>.
+<p><code class="docutils literal notranslate"><span class="pre">max_fe</span></code> is a loose upper limit on true objective evaluations checked between steps: a step that has begun finishes and can exceed <code class="docutils literal notranslate"><span class="pre">max_fe</span></code>, and all initial candidates are evaluated even when there are more of them than <code class="docutils literal notranslate"><span class="pre">max_fe</span></code>. When omitted, the default is <code class="docutils literal notranslate"><span class="pre">200</span> <span class="pre">*</span> <span class="pre">dim</span></code>. <code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code> is never exceeded; evaluations that would go over the remaining hard budget are not run.
 <code class="docutils literal notranslate"><span class="pre">pop_size</span></code> sets the population size, <code class="docutils literal notranslate"><span class="pre">seed</span></code> sets the initialization seed, and <code class="docutils literal notranslate"><span class="pre">verbose=False</span></code> suppresses generation logs.</p>
 <p>To choose built-in Algorithm, Surrogate, and Strategy components, pass strings or instances to <code class="docutils literal notranslate"><span class="pre">algorithm</span></code>, <code class="docutils literal notranslate"><span class="pre">surrogate</span></code>, and <code class="docutils literal notranslate"><span class="pre">strategy</span></code>.
 The <a class="reference internal" href="component_swap.html"><span class="std std-doc">Swap built-in components</span></a> page covers the selection and swapping procedure.</p>

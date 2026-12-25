@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Population &#8212; saealib 0.1.1.dev258+g0693c06b8 ドキュメント</title>
+    <title>Population &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=8ed01c1a"></script>
+    <script src="../../_static/documentation_options.js?v=67814def"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -666,6 +666,7 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 </tbody>
 </table>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">objective_source</span></code>は個体群とアーカイブが持つ<code class="docutils literal notranslate"><span class="pre">uint8</span></code>列です。値はその行の目的値の出所を表します。<code class="docutils literal notranslate"><span class="pre">0</span></code>は真の評価、<code class="docutils literal notranslate"><span class="pre">1</span></code>はサロゲート予測、<code class="docutils literal notranslate"><span class="pre">2</span></code>は利用できる観測がなかったときに使う補完値（固有のコードを持たないフィードバック元にも使う）、<code class="docutils literal notranslate"><span class="pre">255</span></code>は不明または未記録の出所です。<code class="docutils literal notranslate"><span class="pre">Result.population</span></code>は公開された読み取り専用の個体群なので、<code class="docutils literal notranslate"><span class="pre">result.population.get_array(&quot;objective_source&quot;)</span></code>でその行のコードを読めます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">set_cache</span></code>/<code class="docutils literal notranslate"><span class="pre">get_cache</span></code>によるキャッシュは、<code class="docutils literal notranslate"><span class="pre">append</span></code>/<code class="docutils literal notranslate"><span class="pre">delete</span></code>/<code class="docutils literal notranslate"><span class="pre">update_array</span></code>/<code class="docutils literal notranslate"><span class="pre">add_columns</span></code>/<code class="docutils literal notranslate"><span class="pre">drop_columns</span></code>など個体群を変更する操作を呼ぶたびに自動的に無効化されます。
 <code class="docutils literal notranslate"><span class="pre">drop_columns</span></code>は、設計変数・目的関数・制約・制約違反・候補ID・目的値の出所・<code class="docutils literal notranslate"><span class="pre">in_bounds</span></code>の各列を残し、アーカイブでは<code class="docutils literal notranslate"><span class="pre">key_attr</span></code>列と<code class="docutils literal notranslate"><span class="pre">append</span></code>ポリシーのアーカイブの観測列も残します。これらを削除しようとすると<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。使用中の部品が要求する列を削除すると、その列を読む次の<code class="docutils literal notranslate"><span class="pre">ask</span></code>または<code class="docutils literal notranslate"><span class="pre">tell</span></code>が<code class="docutils literal notranslate"><span class="pre">KeyError</span></code>で失敗します。<code class="docutils literal notranslate"><span class="pre">append</span></code>や<code class="docutils literal notranslate"><span class="pre">truncate</span></code>と同じく、どちらの操作も有効な<code class="docutils literal notranslate"><span class="pre">Individual</span></code>ビューを無効化し、同じ個体群の並行変更は未対応です。
 <code class="docutils literal notranslate"><span class="pre">extend()</span></code>に<code class="docutils literal notranslate"><span class="pre">genome</span></code>または<code class="docutils literal notranslate"><span class="pre">genomes</span></code>を含む列マッピングを渡すと、行数はそのゲノムから数え、長さの異なる列は<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。</p>

@@ -23,6 +23,7 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 
 イベントの`ctx`は、`archive`、`comparator`、`n_obj`、`gen`、`fe`、`problem`、`population`などを公開する読み取り専用の観測プロトコルです。
 ランタイムイベントでは実体が`OptimizationState`です。
+公開されたコレクションは読み取り専用ビューです。`ctx.population`、`ctx.archive`、`ctx.pareto_archive`は要素代入と反復を拒否し、`get_array()`が返す配列も読み取り専用です。
 `ctx`は読み取り専用として扱い、振る舞いを変えるには`with_post`、コントローラー、`pending`、`runtime.request`を使います。
 
 ## 利用可能なイベント一覧
@@ -49,6 +50,16 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 `PostEvaluationRequestEvent`は確認された各評価リクエストを、リクエストID、候補ID、件数、状態、`origin_kind`（フローのリクエストは`0`、遷移のリクエストは`1`）とともに報告します。
 `ConfigurationCommittedEvent.changes`は置き換えられた位置ごとの`ConfigurationChange(slot, previous, current, source, position)`を保持します。
 構成が変わらないコミットポイントは何も公開せず、構成イベントも発火しません。
+
+`RunStartEvent`と`RunEndEvent`は実行ごとに1回発火します。
+`InitialEvaluationStartEvent`と`InitialEvaluationEndEvent`は、初期候補の評価が必要なとき、その前後に1回ずつ発火します。
+戦略を回す各ステップでは、提案前に`GenerationStartEvent`、公開後に`GenerationEndEvent`が1回ずつ発火します。`DirectStrategy`、`SteadyStateStrategy`、`IndividualBasedStrategy`、`PreSelectionStrategy`は1ステップで数える世代を1つ進め、`GenerationBasedStrategy(gen_ctrl)`は1ステップで`gen_ctrl + 1`世代を進めますが、どちらのイベントも1ステップに1回だけ発火します。
+`DirectStrategy`と`SteadyStateStrategy`はサロゲートと獲得関数のイベントを発火しません。
+`IndividualBasedStrategy`と`PreSelectionStrategy`は`PostSurrogateFitEvent`をステップごとに1回、`SurrogateStartEvent`と`SurrogateEndEvent`をサロゲート予測ごとに1回、`AcquisitionStartEvent`と`AcquisitionEndEvent`を獲得関数の評価ごとに1回発火します。
+`GenerationBasedStrategy(gen_ctrl)`は`gen_ctrl > 0`のときステップごとに1回フィットし、内側の`gen_ctrl`世代それぞれで予測と獲得関数の評価を1回行い、最後の世代を予測または採点する場合はもう1回行います。`gen_ctrl = 0`のときは、Planner、フィードバックビルダー、または精度計測が必要とする場合だけフィット・予測・採点します。予測の中で再フィットする場合も`PostSurrogateFitEvent`が発火します。
+`PostAskEvent`は密な`x`候補を返す`Algorithm.ask()`呼び出しごとに1回発火するため、`GenerationBasedStrategy(gen_ctrl)`では1ステップに`gen_ctrl + 1`回発火します。`PostCrossoverEvent`と`PostMutationEvent`は交叉または変異の呼び出しごとに1回発火するため、`GA`では`PostAskEvent`とともに発火し、`PSO`では`PostAskEvent`だけが発火します。
+`PostEvaluationEvent`は公開された評価計画ごとに1回発火し、遷移が要求する評価では発火しません。`PostEvaluationRequestEvent`は、初期リクエストと遷移リクエストを含む計上対象の評価リクエストごとに1回発火します。
+`ConfigurationCommittedEvent`は構成を変える公開のときだけ発火し、`RoleCallEvent`は観測対象のロールメソッド呼び出しの前後に1回ずつ発火します。
 
 ## ハンドラーの失敗とクローズ
 
@@ -167,9 +178,8 @@ with optimizer.create_runtime(seed=0) as runtime:
 
 ## candidatesフィールドは観測専用
 
-`PostCrossoverEvent`/`PostMutationEvent`/`PostAskEvent`の`candidates`フィールドは観測用です。ハンドラー内で再代入しても（`event.candidates = new_array`）、アルゴリズムの出力には影響しません。
-イベント発火後も`GA`は自身のローカルな配列参照を使い続けるため、インプレースの変更（`event.candidates[:] = ...`）は`GA`に反映されます。
-一方、`PSO`は`Population.extend()`が候補をコピーし終えた後にこのイベントを発火するため、インプレースの変更でも遅すぎてまったく影響しません。
+`PostCrossoverEvent`/`PostMutationEvent`/`PostAskEvent`の`candidates`フィールドは、その境界時点の候補を表す読み取り専用の配列ビューです。
+ハンドラー内で再代入しても（`event.candidates = new_array`）アルゴリズムの出力には影響せず、インプレースの変更（`event.candidates[:] = ...`）は配列が読み取り専用のため`ValueError`になります。
 
 候補配列そのものを差し替えたい場合は、`CallbackManager`ではなく[Crossover](../search_algorithms/crossover.md)/[Mutation](../search_algorithms/mutation.md)の`with_post(fn)`を使ってください。
 `CallbackManager`は設計上、観測（ログ、記録、条件付きの分岐判断）のための仕組みであり、アルゴリズムのデータを書き換える手段ではありません。

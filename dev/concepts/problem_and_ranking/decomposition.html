@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Decomposition &#8212; saealib 0.1.1.dev258+g0693c06b8 documentation</title>
+    <title>Decomposition &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=17caa7b4"></script>
+    <script src="../../_static/documentation_options.js?v=fe9bf641"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -640,6 +640,7 @@ A larger value applies a stronger penalty to solutions that deviate from the wei
 <code class="docutils literal notranslate"><span class="pre">compare</span></code>, which compares only two points, on the other hand, uses the minimum of those two points’ objective values as a local approximation of the ideal point.
 These two computation methods may not fully agree.
 <code class="docutils literal notranslate"><span class="pre">sort_population</span></code> caches scores on the population under the full comparator criterion, including <code class="docutils literal notranslate"><span class="pre">direction</span></code>, <code class="docutils literal notranslate"><span class="pre">weights</span></code>, <code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>, the decomposition object, <code class="docutils literal notranslate"><span class="pre">ideal_point</span></code>, and the constraint rule criterion; changing any of these on an unchanged population recomputes the order, and comparators with different criteria do not share entries.</p>
+<p>A custom <code class="docutils literal notranslate"><span class="pre">Decomposition</span></code> is keyed by object identity: changing an array or other attribute inside the same decomposition in place, or assigning a new array to one of its attributes, is not noticed and the cached order is reused. Replace the decomposition with another object, for example with <code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;decomposition&quot;,</span> <span class="pre">new_decomposition)</span></code>, to recompute. The comparator’s own <code class="docutils literal notranslate"><span class="pre">weights</span></code> and <code class="docutils literal notranslate"><span class="pre">ideal_point</span></code> arrays are keyed by value: changing either in place or assigning a new <code class="docutils literal notranslate"><span class="pre">weights</span></code> array is noticed, and <code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;weights&quot;,</span> <span class="pre">...)</span></code> and <code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;ideal_point&quot;,</span> <span class="pre">...)</span></code> update them; <code class="docutils literal notranslate"><span class="pre">ideal_point</span></code> has no direct setter.</p>
 <p><code class="docutils literal notranslate"><span class="pre">weights</span></code> carries only non-negative magnitude, with the sign (minimize/maximize) expressed by <code class="docutils literal notranslate"><span class="pre">direction</span></code> — a role split corresponding to the <code class="docutils literal notranslate"><span class="pre">direction</span></code>/<code class="docutils literal notranslate"><span class="pre">weight</span></code> role split described in <a class="reference internal" href="problem.html"><span class="std std-doc">Problem</span></a>.</p>
 </section>
 <section id="implementing-a-custom-decomposition">

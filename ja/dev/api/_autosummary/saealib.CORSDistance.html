@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.CORSDistance &#8212; saealib 0.1.1.dev258+g0693c06b8 ドキュメント</title>
+    <title>saealib.CORSDistance &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=8ed01c1a"></script>
+    <script src="../../_static/documentation_options.js?v=67814def"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -908,8 +908,9 @@ leave no executable candidate and force an arbitrary choice.
 Passing a numeric <code class="docutils literal notranslate"><span class="pre">delta</span></code> opts into the legacy fixed distance scale.</p>
 <p>Because neither <code class="docutils literal notranslate"><span class="pre">prediction.value</span></code> nor the archive-derived
 <code class="docutils literal notranslate"><span class="pre">reference</span></code> carries candidate coordinates, this class reads the
-candidate design vectors from <code class="docutils literal notranslate"><span class="pre">prediction.x</span></code>; the surrogate's
-<code class="docutils literal notranslate"><span class="pre">predict()</span></code> must populate that field.</p>
+candidate design vectors from <code class="docutils literal notranslate"><span class="pre">prediction.x</span></code> when it is present, and
+otherwise from the <code class="docutils literal notranslate"><span class="pre">candidates_x</span></code> argument of <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>. A direct
+<code class="docutils literal notranslate"><span class="pre">score()</span></code> call needs <code class="docutils literal notranslate"><span class="pre">prediction.x</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -953,7 +954,7 @@ radial basis functions. <em>Journal of Global Optimization</em>, 31(1),
 <td><p>Return the archive reference using the first beta phase.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.CORSDistance.evaluate" title="saealib.CORSDistance.evaluate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate</span></code></a></p></td>
-<td><p>Reject <code class="docutils literal notranslate"><span class="pre">prediction</span> <span class="pre">is</span> <span class="pre">None</span></code>, resolve the reference, then <code class="docutils literal notranslate"><span class="pre">score()</span></code>.</p></td>
+<td><p>Score candidates, taking missing coordinates from <code class="docutils literal notranslate"><span class="pre">candidates_x</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.CORSDistance.prepare" title="saealib.CORSDistance.prepare"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prepare</span></code></a></p></td>
 <td><p>Resolve the CORS reference for the current runtime decision.</p></td>
@@ -1118,14 +1119,12 @@ mutable cycle state.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.CORSDistance.evaluate">
-<span class="sig-prename descclassname"><span class="pre">CORSDistance.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">candidates_x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prediction</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prepared=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction=None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.CORSDistance.evaluate" title="Link to this definition">#</a></dt>
-<dd><p>Reject <code class="docutils literal notranslate"><span class="pre">prediction</span> <span class="pre">is</span> <span class="pre">None</span></code>, resolve the reference, then <code class="docutils literal notranslate"><span class="pre">score()</span></code>.</p>
-<p>An <code class="docutils literal notranslate"><span class="pre">rng</span></code> argument is used as given. <code class="docutils literal notranslate"><span class="pre">None</span></code> takes the generator the
-run bound to the component, and raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> (code
-<code class="docutils literal notranslate"><span class="pre">component_unbound</span></code>) when no run bound it.</p>
-<p>See <a class="reference internal" href="saealib.AcquisitionFunction.html#saealib.AcquisitionFunction.evaluate" title="saealib.AcquisitionFunction.evaluate"><code class="xref py py-meth docutils literal notranslate"><span class="pre">AcquisitionFunction.evaluate()</span></code></a> for the shared parameter
-contract, including the <code class="docutils literal notranslate"><span class="pre">_UNSET</span></code> vs. explicit <code class="docutils literal notranslate"><span class="pre">prepared=None</span></code>
-distinction.</p>
+<span class="sig-prename descclassname"><span class="pre">CORSDistance.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">candidates_x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prediction</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prepared=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction=None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/mean.html#CORSDistance.evaluate"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.CORSDistance.evaluate" title="Link to this definition">#</a></dt>
+<dd><p>Score candidates, taking missing coordinates from <code class="docutils literal notranslate"><span class="pre">candidates_x</span></code>.</p>
+<p>When <code class="docutils literal notranslate"><span class="pre">prediction</span></code> carries <code class="docutils literal notranslate"><span class="pre">x</span></code>, scoring is unchanged. Otherwise a
+shallow copy of the prediction receives a copy of <code class="docutils literal notranslate"><span class="pre">candidates_x</span></code> as
+<code class="docutils literal notranslate"><span class="pre">x</span></code> for this call; the prediction held by the surrogate manager is
+not changed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1134,12 +1133,12 @@ distinction.</p>
 <li><p><strong>archive</strong> (<a class="reference internal" href="saealib.Archive.html#saealib.Archive" title="saealib.Archive"><em>Archive</em></a>)</p></li>
 <li><p><strong>rng</strong> (<em>np.random.Generator</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>prepared</strong> (<em>Any</em>)</p></li>
-<li><p><strong>progress</strong> (<em>Progress</em>)</p></li>
+<li><p><strong>progress</strong> (<em>Any</em>)</p></li>
 <li><p><strong>direction</strong> (<em>np.ndarray</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">戻り値の型<span class="colon">:</span></dt>
-<dd class="field-even"><p>AcquisitionResult</p>
+<dd class="field-even"><p>Any</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1174,9 +1173,11 @@ one for each new synchronous or asynchronous decision.</p>
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>prediction</strong> (<a class="reference internal" href="saealib.SurrogatePrediction.html#saealib.SurrogatePrediction" title="saealib.SurrogatePrediction"><em>SurrogatePrediction</em></a>) -- Surrogate predictions. prediction.value shape: (n_samples, n_obj).
-prediction.x must hold the candidate design vectors,
+prediction.x holds the candidate design vectors when present,
 shape: (n_samples, n_features), aligned row-for-row with
-prediction.value.</p></li>
+prediction.value. <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> supplies the candidate vectors
+when prediction.x is missing; a direct <code class="docutils literal notranslate"><span class="pre">score()</span></code> call requires
+prediction.x.</p></li>
 <li><p><strong>reference</strong> (<a class="reference internal" href="saealib.acquisition.CORSReference.html#saealib.acquisition.CORSReference" title="saealib.acquisition.CORSReference"><em>CORSReference</em></a>) -- The reference returned by <a class="reference internal" href="#saealib.CORSDistance.prepare" title="saealib.CORSDistance.prepare"><code class="xref py py-meth docutils literal notranslate"><span class="pre">prepare()</span></code></a> or
 <a class="reference internal" href="#saealib.CORSDistance.compute_reference" title="saealib.CORSDistance.compute_reference"><code class="xref py py-meth docutils literal notranslate"><span class="pre">compute_reference()</span></code></a>, including the current beta constraint.</p></li>
 <li><p><strong>rng</strong> (<em>Generator</em><em> | </em><em>None</em>)</p></li>

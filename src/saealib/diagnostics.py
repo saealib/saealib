@@ -113,6 +113,7 @@ for _name, _description in (
         "feature_encoder_default_selected",
         "A default FeatureEncoder was selected during execution preparation.",
     ),
+    ("transform_during_run", "with_transform() was called on a component of a run."),
     ("uninitialized_state_write", "A state write has no initialized predecessor."),
     ("concurrent_state_write", "Two state writes are not ordered."),
     ("unreachable_state_read", "A state read has no reachable initialized writer."),

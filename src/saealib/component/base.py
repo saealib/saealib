@@ -61,11 +61,13 @@ from __future__ import annotations
 import contextlib
 import contextvars
 from abc import ABCMeta
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import cached_property
 from inspect import Signature, getattr_static, signature
 from types import MethodType
-from typing import TYPE_CHECKING, Any, Final, NoReturn, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Final, NoReturn, cast
+
+from typing_extensions import Self
 
 from saealib.component._bindings import (
     _APPLYING,
@@ -77,6 +79,7 @@ from saealib.component._bindings import (
 from saealib.component._declared import _check_class_declarations
 from saealib.component._direction import _drop_unset_direction
 from saealib.component._pending import _PendingView
+from saealib.component._transforms import _UNSET, _check_default, _set_transform
 from saealib.component.config import (
     _CONSTRUCTION_KEY,
     _ConstructionRecord,
@@ -394,6 +397,7 @@ class ComponentMeta(ABCMeta):
         _refuse_reserved_in_mro(cls, base=base)
         _check_class_roles(cls)
         _check_class_declarations(cls)
+        _check_default(cls)
         component_class = cast(Any, cls)
         if declarations:
             from saealib.component.parameters import _adopt_handler_declarations
@@ -443,6 +447,9 @@ class Component(metaclass=ComponentMeta):
     ----------
     seed : int or None
         Explicit seed of the component, ``None`` until the author sets one.
+    default_transform : dict
+        What :meth:`with_transform` is taken to say when neither the component nor
+        anything above it says something, such as ``{"f": StandardScaling()}``.
     """
 
     rng: Any = _RESERVED_DESCRIPTORS["rng"]
@@ -450,6 +457,8 @@ class Component(metaclass=ComponentMeta):
 
     seed: Any = None
     pending: Any = _RESERVED_DESCRIPTORS["pending"]
+
+    default_transform: ClassVar[Mapping[str, Any]] = {}
 
     def __setattr__(self, name: str, value: Any) -> None:
         if name in _RESERVED_NAMES:
@@ -631,6 +640,44 @@ class Component(metaclass=ComponentMeta):
             solve=True,
             population=population,
         )
+
+    def with_transform(self, *, x: Any = _UNSET, f: Any = _UNSET) -> Self:
+        """Set how values are transformed right before a component reads them.
+
+        The setting counts for this component and everything below it that has no
+        setting of its own; on an ``Optimizer`` it counts for the whole run.
+        Components keep handing each other values in the units of the problem.
+
+        Parameters
+        ----------
+        x : None, step, or list of steps, optional
+            Steps for the variables, applied in order, such as
+            ``[LogTransform(columns=[0]), BoundsScaling()]``. ``None`` keeps the
+            units of the problem.
+        f : None, step, or list of steps, optional
+            Steps for the objectives. Only steps that subtract and divide are
+            possible.
+
+        Returns
+        -------
+        Component
+            This component, changed in place. A part that is not given keeps its
+            setting.
+
+        Raises
+        ------
+        ConfigurationError
+            If a run holds the component.
+        """
+        if _binding_of(self) is not None:
+            raise ConfigurationError(
+                f"{type(self).__name__}.with_transform() cannot be called while a run "
+                "holds the component. Build a new component, call with_transform() on "
+                "it, and hand it over with ReplaceComponent.",
+                code="transform_during_run",
+            )
+        _set_transform(self, {"x": x, "f": f})
+        return self
 
     def set_params(self, /, **changes: Any) -> None:
         """Change the values the component declares as settable during a run.

@@ -48,6 +48,7 @@ from saealib.component.roles import (
     register_role,
 )
 from saealib.exceptions import ValidationError
+from saealib.population._replaced import _ReplacedColumns
 from saealib.population.archive import Archive
 from saealib.population.genome import DenseVectorBatch
 from saealib.population.population import _in_bounds_rows, _rows_with_value
@@ -161,6 +162,17 @@ def _collection_features(
     if _dense_feature_path(space, effective):
         return collection.get_array("x")
     return _encode_features(space, collection.genomes, effective)
+
+
+def _archive_like_candidates(archive: Any, space: Any, feature_encoder: Any) -> Any:
+    """Return ``archive`` with ``x`` in the coordinates of encoded candidates."""
+    if _dense_feature_path(space, _effective_feature_encoder(space, feature_encoder)):
+        return archive
+    return _ReplacedColumns(
+        archive,
+        {"x": lambda: _collection_features(archive, space, feature_encoder)},
+        encoded=True,
+    )
 
 
 def _rows_for_indices(

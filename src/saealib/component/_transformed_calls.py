@@ -76,7 +76,7 @@ class _Source:
         self.replaced = getattr(archive, "_encoded", False)
         self.encoded = self.replaced or not _dense_feature_path(space, self.encoder)
         self.parts: dict[Any, dict[str, _Part]] = {}
-        self.fitted: dict[tuple[Any, str, int], _Fitted] = {}
+        self.fitted: dict[tuple[Any, str, int], _Fitted | None] = {}
         self._searched: tuple[_Fitted, np.ndarray] | None = None
 
     @cached_property
@@ -117,6 +117,13 @@ def _source_of(frame: Any) -> _Source | None:
             return frame.source
         frame = frame.parent
     return None
+
+
+def _running_source() -> _Source | None:
+    """Return the source of the nearest running surrogate manager call."""
+    from saealib.component.base import _ACTIVE_ROLE
+
+    return _source_of(_ACTIVE_ROLE.get())
 
 
 def _parts_of(component: Any, binding: Any, source: _Source | None) -> dict[str, _Part]:
@@ -204,24 +211,59 @@ def _measured(
         return source.fitted[key]
     rows = None
     if _needs_rows(steps):
-        rows = np.empty((0, count)) if source is None else source.rows(name)[:, columns]
-        if not len(rows) and own is not None:
-            source = None
+        if source is not None:
+            rows = source.rows(name)[:, columns]
+            if not len(rows):
+                if position is not None:
+                    source.fitted[key] = None
+                return None
+        else:
+            if own is None:
+                return None
             rows = np.asarray(own, dtype=float).reshape(-1, count)
             rows = rows[np.isfinite(rows).all(axis=1)]
-        if not len(rows):
-            return None
+            if not len(rows):
+                return None
     fitted = _Fitted(steps, rows, bounds, count)
     if source is not None and position is not None:
         source.fitted[key] = fitted
     return fitted
 
 
-def _change_prediction(prediction: Any, fitted: _Fitted, *, back: bool) -> Any:
+def _declared_channel_kind(outer: Any, name: str) -> str | None:
+    """Return what the manager around the surrogate explicitly declares for ``name``."""
+    from saealib.surrogate.manager import (
+        _FROM_TRAINING_SET,
+        _KIND_NAMES,
+        _PREDICTS,
+        SurrogateManager,
+        _stated_kind,
+    )
+
+    frame = outer
+    while frame is not None and getattr(frame, "_open", False):
+        manager = getattr(frame, "component", None)
+        if isinstance(manager, SurrogateManager):
+            stated = _PREDICTS.read(manager)
+            if isinstance(stated, Mapping) and name in stated:
+                statement = _stated_kind(stated, name)
+                if statement.kind in _KIND_NAMES:
+                    return statement.kind
+                if statement.kind == _FROM_TRAINING_SET:
+                    return manager._prediction_kind()
+            return None
+        frame = frame.parent
+    return None
+
+
+def _change_prediction(
+    prediction: Any, fitted: _Fitted, *, back: bool, outer: Any = None
+) -> Any:
     """Return ``prediction`` with every channel of objectives rescaled.
 
     A channel that does not say what it holds counts as objectives, like everywhere,
-    unless it has other columns than they do.
+    unless it has other columns than they do. A non-objective channel without a
+    kind follows what the manager around the surrogate declares for its name.
     """
     from saealib.surrogate.prediction import _OBJECTIVE_TARGET, _channel_kind
 
@@ -229,11 +271,15 @@ def _change_prediction(prediction: Any, fitted: _Fitted, *, back: bool) -> Any:
     changed = copy.copy(prediction)
     changed.channels = dict(prediction.channels)
     for name, channel in prediction.channels.items():
-        if _channel_kind(channel) != _OBJECTIVE_TARGET:
+        declared = None
+        if back and channel.kind is None and name != "objective":
+            declared = _declared_channel_kind(outer, name)
+        kind = declared if declared is not None else _channel_kind(channel)
+        if kind != _OBJECTIVE_TARGET:
             continue
         count = channel.value.shape[1]
         if count != len(width):
-            if channel.kind is None and name != "objective":
+            if channel.kind is None and name != "objective" and declared is None:
                 continue
             raise ValidationError(
                 f"prediction channel {name!r} holds {count} columns, but the "
@@ -319,7 +365,7 @@ def _predict_surrogate(
         call.replace("test_x", fitted_x.forward(given))
     prediction = run()
     if fitted_f is not None:
-        prediction = _change_prediction(prediction, fitted_f, back=True)
+        prediction = _change_prediction(prediction, fitted_f, back=True, outer=outer)
     if fitted_x is not None and prediction.x is not None:
         prediction = copy.copy(prediction)
         prediction.x = np.atleast_2d(np.asarray(given, dtype=float))

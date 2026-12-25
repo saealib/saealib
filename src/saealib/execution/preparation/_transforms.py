@@ -55,9 +55,10 @@ def _probe(lower: np.ndarray, upper: np.ndarray) -> np.ndarray:
     return np.linspace(low, high, 33)
 
 
-def _problem_with_steps(steps: tuple[Any, ...], problem: Any) -> str | None:
-    """Return why ``steps`` cannot be applied inside the bounds, if so."""
-    bounds = np.asarray(problem.lb, float), np.asarray(problem.ub, float)
+def _problem_with_steps(
+    steps: tuple[Any, ...], bounds: tuple[np.ndarray, np.ndarray]
+) -> str | None:
+    """Return why ``steps`` cannot be applied inside ``bounds``, if so."""
     rows = _probe(*bounds)
     for count in range(1, len(steps) + 1):
         try:
@@ -121,7 +122,7 @@ def _check_transforms(part: _OptimizationPart, problem: Any) -> Iterator[Diagnos
         label = f"{type(component).__name__} at {position}"
         text = read.refusal
         if text is None and read.steps and read.bounds is not None:
-            text = _problem_with_steps(read.steps, problem)
+            text = _problem_with_steps(read.steps, read.bounds)
         if text == _NO_OBJECTIVE_TEXT:
             yield _error(
                 position, f"{label} {text}.", "Remove f from with_transform()."

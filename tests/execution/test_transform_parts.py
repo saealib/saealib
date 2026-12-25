@@ -6,13 +6,19 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.component_fakes import ScalingEncoder, archive_from_rows
 from _support.transform_probes import (
     ProbeSurrogate,
     probe_optimizer,
     probe_problem,
 )
 
-from saealib import ConfigurationError, KNNObjectiveSet, SklearnGPRSurrogate
+from saealib import (
+    ConfigurationError,
+    KNNObjectiveSet,
+    Optimizer,
+    SklearnGPRSurrogate,
+)
 from saealib.acquisition import MeanPrediction
 from saealib.surrogate import (
     ArchiveObjectiveSet,
@@ -23,7 +29,12 @@ from saealib.surrogate import (
     PostFitSurrogate,
     SurrogatePrediction,
 )
-from saealib.transforms import LogTransform, RangeScaling
+from saealib.transforms import (
+    BoundsScaling,
+    LogTransform,
+    RangeScaling,
+    StandardScaling,
+)
 
 
 def _found(optimizer: Any, code: str) -> list[str]:
@@ -132,3 +143,77 @@ def test_no_warning_for_a_default_that_labels_would_not_use() -> None:
     optimizer = probe_optimizer(manager=manager, acquisition=MeanPrediction())
     optimizer.with_transform(f=None)
     assert not _found(optimizer, "transform_default_switched_off")
+
+
+class _PositionalPredict(GlobalSurrogateManager):
+    predicts = "objective"
+    provides_uncertainty = True
+
+    def predict(
+        self,
+        candidates_x: Any,
+        archive: Any,
+        feature_encoder: Any = None,
+        refit: bool = True,
+        population: Any = None,
+        comparator: Any = None,
+        progress: Any = None,
+    ) -> SurrogatePrediction:
+        assert feature_encoder is not None
+        features = np.asarray(feature_encoder.encode(archive.genomes), dtype=float)
+        self.surrogate.fit(features, archive.f)
+        return self.surrogate.predict(candidates_x)
+
+
+def test_a_positional_override_reads_arguments_at_its_own_places(
+    checked_runtime: Any,
+) -> None:
+    encoder = ScalingEncoder([3.0, 1.0])
+    archive = archive_from_rows(
+        np.array([[10.0, 0.0], [14.0, 0.0]]),
+        f=np.array([[0.0], [1.0]]),
+    )
+    manager = _PositionalPredict(ProbeSurrogate(), ArchiveObjectiveSet())
+    candidates = np.array([[30.0, 0.0]])
+    optimizer = probe_optimizer(manager=manager)
+    with checked_runtime(optimizer, seed=0) as run:
+        held = run.optimizer.strategy.surrogate_manager
+        held.predict(candidates, archive, encoder)
+        asked = held.surrogate.asked
+    np.testing.assert_array_equal(asked[0], candidates)
+
+
+@pytest.mark.parametrize("lb_mode", ["raises", "none"])
+@pytest.mark.parametrize("factory", ["default", "probe"])
+def test_unreadable_bounds_do_not_break_diagnosis(lb_mode: str, factory: str) -> None:
+    problem = probe_problem()
+
+    def lb(self: Any) -> Any:
+        if lb_mode == "raises":
+            raise RuntimeError("no lower bounds")
+        return None
+
+    problem.__class__ = type("OwnProblem", (type(problem),), {"lb": property(lb)})
+    optimizer = (
+        Optimizer(problem) if factory == "default" else probe_optimizer(problem=problem)
+    )
+    diagnostics = optimizer.diagnose()
+    assert not [
+        d
+        for d in diagnostics
+        if d.code in ("transform_not_applicable", "transform_not_applicable")
+    ]
+
+    for step in (BoundsScaling(), LogTransform()):
+        checked = probe_optimizer(problem=problem)
+        surrogate = checked.strategy.surrogate_manager.surrogate
+        surrogate.with_transform(x=step)
+        errors = [d for d in checked.diagnose() if d.code == "transform_not_applicable"]
+        assert errors and "bounds" in errors[0].message
+    for step in (RangeScaling(), StandardScaling()):
+        checked = probe_optimizer(problem=problem)
+        surrogate = checked.strategy.surrogate_manager.surrogate
+        surrogate.with_transform(x=step)
+        assert not [
+            d for d in checked.diagnose() if d.code == "transform_not_applicable"
+        ]

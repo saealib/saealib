@@ -38,7 +38,11 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 
 from saealib.component._declared import Declared, _stating_class
-from saealib.component._transformed_calls import _search_transform, _Source
+from saealib.component._transformed_calls import (
+    _running_source,
+    _search_transform,
+    _Source,
+)
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterKind,
@@ -164,6 +168,24 @@ def _collection_features(
     return _encode_features(space, collection.genomes, effective)
 
 
+def _usable_features(
+    collection: Any, space: Any, feature_encoder: Any, mask: Any = None
+) -> np.ndarray:
+    """Return feature rows, reusing the running call's encoded archive rows."""
+    effective = _effective_feature_encoder(space, feature_encoder)
+    source = _running_source()
+    if (
+        source is not None
+        and source.archive is collection
+        and source.encoder is effective
+    ):
+        features = source.features
+        return features if mask is None else features[mask]
+    if mask is not None:
+        collection = collection.extract(np.flatnonzero(mask))
+    return _collection_features(collection, space, feature_encoder)
+
+
 def _archive_like_candidates(archive: Any, space: Any, feature_encoder: Any) -> Any:
     """Return ``archive`` with ``x`` in the coordinates of encoded candidates."""
     if _dense_feature_path(space, _effective_feature_encoder(space, feature_encoder)):
@@ -195,6 +217,16 @@ def _finite_target_mask(values: Any) -> np.ndarray:
     return np.asarray(
         ~np.isinf(array).any(axis=tuple(range(1, array.ndim))), dtype=bool
     )
+
+
+def _usable_target_mask(values: Any) -> np.ndarray | None:
+    """Return the rows with finite targets, warning for dropped infinite ones."""
+    mask = _finite_target_mask(values)
+    if mask.all():
+        return None
+    if mask.any():
+        _warn_excluded_training_rows(len(mask) - int(np.count_nonzero(mask)))
+    return mask
 
 
 def _warn_excluded_training_rows(count: int) -> None:
@@ -585,7 +617,7 @@ class TrainingSet(Component):
 
     def _source_features(self, archive, population, feature_encoder):
         src = _source_collection(archive, population, self.source, owner=self._label)
-        return src, _collection_features(src, self.problem.space, feature_encoder)
+        return src, _usable_features(src, self.problem.space, feature_encoder)
 
 
 _KW = ParameterKind.KEYWORD_ONLY
@@ -617,10 +649,15 @@ class ArchiveObjectiveSet(TrainingSet):
     target_kind = _OBJECTIVE_TARGET
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
-        if _target_kind_of(self) in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET):
-            archive = _exclude_nonfinite_target(archive, "f")
-        train_x = _collection_features(archive, self.problem.space, feature_encoder)
-        return TrainingData(train_x=train_x, train_y=archive.f)
+        values = archive.get_array("f")
+        mask = (
+            _usable_target_mask(values)
+            if _target_kind_of(self) in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET)
+            else None
+        )
+        train_x = _usable_features(archive, self.problem.space, feature_encoder, mask)
+        train_y = values if mask is None else values[mask]
+        return TrainingData(train_x=train_x, train_y=train_y)
 
 
 @register()
@@ -652,11 +689,14 @@ class ConstraintObjectiveSet(TrainingSet):
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
         g = _constraint_values(archive, "ConstraintObjectiveSet")
-        if _target_kind_of(self) in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET):
-            archive = _exclude_nonfinite_target(archive, "g")
-            g = archive.g
-        train_x = _collection_features(archive, self.problem.space, feature_encoder)
-        return TrainingData(train_x=train_x, train_y=g)
+        mask = (
+            _usable_target_mask(g)
+            if _target_kind_of(self) in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET)
+            else None
+        )
+        train_x = _usable_features(archive, self.problem.space, feature_encoder, mask)
+        train_y = g if mask is None else g[mask]
+        return TrainingData(train_x=train_x, train_y=train_y)
 
 
 class KNNConstraintObjectiveSet(TrainingSet):
@@ -753,7 +793,7 @@ class ReferencePointComparisonSet(TrainingSet):
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
         comparator = _require_comparator(comparator, "ReferencePointComparisonSet")
         _require_archive_rows(archive, "ReferencePointComparisonSet")
-        train_x = _collection_features(archive, self.problem.space, feature_encoder)
+        train_x = _usable_features(archive, self.problem.space, feature_encoder)
         return _reference_point_data(
             archive, train_x, population, self.ref_source, comparator
         )

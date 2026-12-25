@@ -130,10 +130,52 @@ def _holds(component: Any, role: str) -> bool:
     return False
 
 
+def _read_bounds(
+    problem: Any,
+) -> tuple[tuple[np.ndarray, np.ndarray] | None, str | None]:
+    """Return the bounds of ``problem`` once, or why they cannot be used."""
+    try:
+        lb = problem.lb
+        ub = problem.ub
+    except Exception as error:
+        return None, (
+            "the bounds of the variables could not be read: "
+            f"{type(error).__name__}: {error}"
+        )
+    if lb is None or ub is None:
+        return None, (
+            "the bounds of the variables are missing: lb and ub must be two "
+            "one-dimensional vectors of equal length"
+        )
+    try:
+        lower = np.asarray(lb, dtype=float)
+        upper = np.asarray(ub, dtype=float)
+    except Exception as error:
+        return None, (
+            "the bounds of the variables could not be read: "
+            f"{type(error).__name__}: {error}"
+        )
+    if (
+        lower.ndim != 1
+        or upper.ndim != 1
+        or lower.shape != upper.shape
+        or not lower.size
+    ):
+        return None, (
+            "the bounds of the variables must be two one-dimensional vectors "
+            "of equal length"
+        )
+    return (lower, upper), None
+
+
 def _variables(chosen: _Chosen, problem: Any, encoded: bool) -> _Part:
-    if not encoded and hasattr(problem, "lb"):
-        bounds = np.asarray(problem.lb, float), np.asarray(problem.ub, float)
-        return _Part(chosen, chosen.steps, bounds)
+    if not encoded:
+        bounds, reason = _read_bounds(problem)
+        if bounds is not None:
+            return _Part(chosen, chosen.steps, bounds)
+        steps = chosen.steps if chosen.explicit else ()
+        refusal = reason if _uses_bounds(steps) else None
+        return _Part(chosen, steps, default_counts=False, refusal=refusal)
     steps = chosen.steps if chosen.explicit else ()
     refusal = _ENCODED_TEXT.format(steps=_text(steps)) if _uses_bounds(steps) else None
     return _Part(chosen, steps, default_counts=False, refusal=refusal)
@@ -142,6 +184,15 @@ def _variables(chosen: _Chosen, problem: Any, encoded: bool) -> _Part:
 def _objectives(
     chosen: _Chosen, component: Any, around: list[Any], manager: Any, problem: Any
 ) -> _Part:
+    from saealib.surrogate.base import ComparisonSurrogate
+
+    if isinstance(component, ComparisonSurrogate):
+        refused = chosen.source == "own setting" and chosen.steps
+        return _Part(
+            chosen,
+            default_counts=False,
+            refusal=_NO_OBJECTIVE_TEXT if refused else None,
+        )
     count = int(getattr(problem, "n_obj", 1))
     objectives = tuple(range(count))
     known = True

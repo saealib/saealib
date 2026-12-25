@@ -6,11 +6,12 @@ from typing import Any
 
 import numpy as np
 import pytest
-from _support.component_fakes import ScalingEncoder
+from _support.component_fakes import ScalingEncoder, archive_from_rows
 from _support.transform_probes import (
     ProbeAcquisition,
     ProbeSurrogate,
     probe_optimizer,
+    probe_problem,
 )
 
 from saealib import (
@@ -28,6 +29,7 @@ from saealib import (
 )
 from saealib.acquisition import WinRateAcquisition
 from saealib.surrogate import (
+    ArchiveObjectiveSet,
     ComparisonSurrogate,
     GaussianKernel,
     GlobalSurrogateManager,
@@ -348,3 +350,68 @@ def test_the_unit_of_an_objective_does_not_matter_with_infinite_objectives(
     base = _quarter_points(checked_runtime, make, n_obj)
     other = _quarter_points(checked_runtime, make, n_obj, f_unit=1024.0)
     np.testing.assert_allclose(base, other, rtol=1e-6, atol=1e-6)
+
+
+def test_no_valid_archive_row_leaves_data_steps_off(
+    checked_runtime: Any,
+) -> None:
+    from saealib.population import Archive, PopulationAttribute
+    from saealib.population.population import IN_BOUNDS_COLUMN
+
+    attrs = [
+        PopulationAttribute("x", float, (2,)),
+        PopulationAttribute("f", float, (1,)),
+        PopulationAttribute("g", float, (0,)),
+        PopulationAttribute("cv", float, (), default=0.0),
+        PopulationAttribute(IN_BOUNDS_COLUMN, bool, (), default=True),
+    ]
+    archive = Archive(attrs, init_capacity=8)
+    rows = (
+        ([6.0, 0.0], 0.0, False),
+        ([7.0, 100.0], 10.0, False),
+        ([20.0, 0.0], 20.0, False),
+        ([12.0, 0.0], np.inf, True),
+    )
+    for x, value, _inside in rows:
+        archive.add(
+            x=np.array(x, dtype=float),
+            f=np.array([value], dtype=float),
+            g=np.empty(0),
+            cv=0.0,
+        )
+    archive.update_array(
+        IN_BOUNDS_COLUMN, np.array([inside for _, _, inside in rows], dtype=bool)
+    )
+    surrogate = ProbeSurrogate().with_transform(x=RangeScaling(), f=RangeScaling())
+    manager = LocalSurrogateManager(
+        surrogate, KNNObjectiveSet(2).with_transform(x=RangeScaling())
+    )
+    candidates = np.array([[10.0, 90.0], [14.0, 0.0]])
+    optimizer = probe_optimizer(manager=manager, problem=probe_problem())
+    with checked_runtime(optimizer, seed=0) as run:
+        held = run.optimizer.strategy.surrogate_manager
+        with pytest.warns(RuntimeWarning, match="left out of surrogate learning"):
+            prediction = held.predict(candidates, archive)
+        values = np.array(prediction.value)[:, 0]
+    np.testing.assert_array_equal(values, [0.5, 0.5])
+
+
+def test_a_full_row_objective_set_encodes_the_archive_once_per_fit(
+    checked_runtime: Any,
+) -> None:
+    encoder = ScalingEncoder(SCALE)
+    archive = archive_from_rows(
+        np.array([[10.0, 0.0], [11.0, 100.0], [14.0, 0.0]]),
+        f=np.array([[0.0], [10.0], [np.inf]]),
+    )
+    surrogate = ProbeSurrogate().with_transform(x=RangeScaling(), f=None)
+    manager = GlobalSurrogateManager(surrogate, ArchiveObjectiveSet())
+    optimizer = probe_optimizer(manager=manager, problem=probe_problem())
+    with checked_runtime(optimizer, seed=0) as run:
+        held = run.optimizer.strategy.surrogate_manager
+        with pytest.warns(RuntimeWarning, match="left out of surrogate learning"):
+            held.fit(archive, feature_encoder=encoder)
+        fitted = held.surrogate.fitted
+    assert encoder.calls == 1
+    assert [len(rows) for rows in encoder.inputs] == [len(archive)]
+    assert fitted[0][0].shape == (2, 2)

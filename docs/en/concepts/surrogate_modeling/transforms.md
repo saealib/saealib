@@ -69,7 +69,7 @@ surrogate.with_transform(f=None)
 
 Steps run in order, and each one measures what the earlier steps left, including the bounds.
 `RangeScaling` and `StandardScaling` measure the archive rows that are finite and inside the bounds, also for a surrogate that is trained on a few neighbors and for encoded rows.
-Each call of a surrogate manager measures them once.
+Each call of a surrogate manager measures them once, and when the archive has no such row these steps are not applied.
 
 `columns` counts from 0. For `f`, a setting on the `Optimizer` or on a component above names the objectives of the problem, and a surrogate that learns one objective, as in `PerObjectiveSurrogate`, takes the part that concerns it.
 A setting on that surrogate itself names its own columns, so its only objective is column 0.
@@ -83,7 +83,7 @@ A component called outside a run reads the values as given.
 
 - `f` takes only steps that subtract and divide, because a predicted mean and standard deviation cannot be changed back exactly through another function. Return the logarithm of an objective from `func` instead.
 - Before the first evaluation, each step for `x` is tried at 33 evenly spaced values between the bounds of each variable. A step that has no finite value there, such as a logarithm of 0 at a bound, or that is not strictly increasing or decreasing is refused. A gap between these values is found only when a component reads such a value, and stops the run.
-- Every prediction channel that holds objectives is changed back, and one that states no `kind` counts as objectives. For several objectives, `samples` need exactly one axis, besides the first, as long as the number of objectives, and `covariance` cannot be rescaled. The error names the component to call `with_transform(f=None)` on.
+- Every prediction channel that holds objectives is changed back. A channel that states no `kind` counts as objectives unless a `predicts` mapping of the manager around the surrogate names another kind for that channel, while the `objective` channel stays objectives. For several objectives, `samples` need exactly one axis, besides the first, as long as the number of objectives, and `covariance` cannot be rescaled. The error names the component to call `with_transform(f=None)` on.
 - Labels, ranks, win rates, and constraint values are never transformed.
 - `with_transform` changes what components read, not where candidates are generated. Sampling, crossover, and mutation still work in the units of the problem.
 - Comparators are not affected. `SPEA2Comparator` and `WeightedSumComparator` use the objectives as `func` returns them.

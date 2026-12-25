@@ -72,7 +72,6 @@ from saealib.component.base import (
 )
 from saealib.component.position import Position
 from saealib.component.roles import (
-    ParameterKind,
     ParameterSpec,
     Role,
     RoleMethod,
@@ -266,6 +265,18 @@ def _make_contract(
         if name not in signature.parameters
         or (name == first.name and first.kind is inspect.Parameter.POSITIONAL_ONLY)
     )
+    places: dict[str, int] = {}
+    for index, parameter in enumerate(signature.parameters.values()):
+        if index == 0:
+            continue
+        if parameter.kind in (
+            inspect.Parameter.POSITIONAL_ONLY,
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        ):
+            places[parameter.name] = index - 1
+    for place, parameter in enumerate(parameters):
+        if parameter.name not in signature.parameters:
+            places[parameter.name] = place
     return _Contract(
         role=role,
         method=method,
@@ -276,11 +287,7 @@ def _make_contract(
         keyword_variadic=keyword_variadic,
         absorbed=absorbed,
         directed=method in _DIRECTED_METHODS.get(role, ()),
-        places={
-            parameter.name: place
-            for place, parameter in enumerate(parameters)
-            if parameter.kind is not ParameterKind.KEYWORD_ONLY
-        },
+        places=places,
     )
 
 
@@ -442,6 +449,22 @@ _ACTIVE_INVOCATION: Final[ContextVar[_Invocation | None]] = ContextVar(
 )
 
 
+def _same_manager_call(
+    frame: Any,
+    contract: _Contract,
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+) -> bool:
+    """Return whether ``args`` name the archive and encoder of ``frame``."""
+    current = _Arguments(contract.places, args, kwargs)
+    running = frame.arguments
+    for name in ("archive", "feature_encoder"):
+        held = running.get(name) if running is not None else None
+        if held is not current.get(name):
+            return False
+    return True
+
+
 def _invoke(
     contract: _Contract,
     binding: _Binding,
@@ -452,6 +475,10 @@ def _invoke(
     """Run one role-method call of a bound component through the boundary."""
     frame = _ACTIVE_ROLE.get()
     if frame is not None and frame.owns(component) and frame.method == contract.method:
+        if contract.role == "surrogate_manager" and not _same_manager_call(
+            frame, contract, args, kwargs
+        ):
+            return _run_body(contract, component, binding, args, kwargs)
         return contract.function(component, *args, **kwargs)
     hooks = binding.hooks
     if hooks is None:

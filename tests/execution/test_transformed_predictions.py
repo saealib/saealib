@@ -6,6 +6,11 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.component_fakes import (
+    RecordingComparison,
+    ScalingEncoder,
+    archive_from_rows,
+)
 from _support.transform_probes import (
     ProbeAcquisition,
     ProbeSurrogate,
@@ -13,8 +18,16 @@ from _support.transform_probes import (
     probe_problem,
 )
 
-from saealib import ValidationError
-from saealib.surrogate import PredictionChannel, SurrogatePrediction
+from saealib import KNNObjectiveSet, LocalSurrogateManager, ValidationError
+from saealib.acquisition import MeanPrediction
+from saealib.surrogate import (
+    ArchiveObjectiveSet,
+    GlobalSurrogateManager,
+    PredictionChannel,
+    SurrogatePrediction,
+    TrainingData,
+    TrainingSet,
+)
 from saealib.transforms import RangeScaling
 
 
@@ -142,3 +155,190 @@ def test_an_unknown_layout_names_the_component_to_switch_off(
         _first(checked_runtime, surrogate, acquisition, 2)
     held.with_transform(f=None)
     assert _first(checked_runtime, surrogate, acquisition, 2)
+
+
+class _ObjectiveRows(TrainingSet):
+    target_kind = "objective"
+
+    def _build(self, archive, population, candidate_x, comparator, feature_encoder):
+        return TrainingData(archive.x.copy(), archive.f.copy())
+
+
+@pytest.mark.parametrize(
+    "training_set, kind",
+    [(ArchiveObjectiveSet, "score"), (_ObjectiveRows, "objective")],
+    ids=["bundled", "declared"],
+)
+def test_a_comparison_surrogate_reads_no_objective_steps(
+    training_set: Any, kind: str, checked_runtime: Any
+) -> None:
+    manager = GlobalSurrogateManager(
+        RecordingComparison([]), training_set()
+    ).with_transform(f=RangeScaling())
+    archive = archive_from_rows(
+        np.array([[10.0, 0.0], [11.0, 100.0], [14.0, 0.0]]),
+        f=np.array([[0.0], [10.0], [20.0]]),
+    )
+    optimizer = probe_optimizer(manager=manager, acquisition=MeanPrediction())
+    with checked_runtime(optimizer, seed=0) as run:
+        held = run.optimizer.strategy.surrogate_manager
+        held.fit(archive)
+        prediction = held.predict(np.array([[10.0, 90.0]]), archive, refit=False)
+        events = list(held.surrogate.events)
+    fit = next(event for event in events if event[0] == "fit")
+    np.testing.assert_array_equal(fit[2][:, 0], [0.0, 10.0, 20.0])
+    assert prediction.channels["objective"].kind == kind
+    assert prediction.channels["objective"].value[0, 0] == 0.75
+
+    own = RecordingComparison().with_transform(f=RangeScaling())
+    optimizer = probe_optimizer(manager=GlobalSurrogateManager(own, training_set()))
+    errors = [d for d in optimizer.diagnose() if d.code == "transform_not_applicable"]
+    assert errors and "does not learn objective values" in errors[0].message
+
+
+class _TwoUnmarkedChannels(ProbeSurrogate):
+    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+        half = np.full((len(test_x), 1), 0.5)
+        return SurrogatePrediction(
+            {
+                "objective": PredictionChannel(half),
+                "prob": PredictionChannel(half),
+            }
+        )
+
+
+class _DeclaresProbScore(GlobalSurrogateManager):
+    predicts = {"objective": "objective", "prob": "score"}  # noqa: RUF012
+    provides_uncertainty = False
+
+
+def test_an_unmarked_auxiliary_channel_follows_the_manager_declaration(
+    checked_runtime: Any,
+) -> None:
+    manager = _DeclaresProbScore(
+        _TwoUnmarkedChannels().with_transform(f=RangeScaling()),
+        ArchiveObjectiveSet(),
+    )
+    optimizer = probe_optimizer(manager=manager, acquisition=_Keeps())
+    with checked_runtime(optimizer, seed=0) as run:
+        run.run()
+        seen = run.optimizer.strategy.acquisition.seen[0]
+    channels = seen["prediction"]
+    middle = (seen["f"].min() + seen["f"].max()) / 2.0
+    assert channels["objective"].value[0, 0] == pytest.approx(middle)
+    assert channels["prob"].value[0, 0] == 0.5
+
+
+class _NarrowedLocal(LocalSurrogateManager):
+    predicts = "objective"
+    provides_uncertainty = True
+
+    def predict(self, candidates_x, archive, *, refit=True, **options):
+        return super().predict(
+            candidates_x,
+            archive.extract(np.array([0, 1])),
+            refit=refit,
+            **options,
+        )
+
+
+def test_a_nested_manager_call_with_another_archive_uses_its_own_source(
+    checked_runtime: Any,
+) -> None:
+    archive = archive_from_rows(
+        np.array([[10.0, 0.0], [11.0, 100.0], [14.0, 0.0]]),
+        f=np.array([[0.0], [10.0], [20.0]]),
+    )
+    surrogate = ProbeSurrogate().with_transform(x=None, f=None)
+    manager = _NarrowedLocal(
+        surrogate, KNNObjectiveSet(1).with_transform(x=RangeScaling())
+    )
+    optimizer = probe_optimizer(manager=manager)
+    with checked_runtime(optimizer, seed=0) as run:
+        held = run.optimizer.strategy.surrogate_manager
+        held.predict(np.array([[10.0, 90.0]]), archive)
+        fitted = held.surrogate.fitted
+    np.testing.assert_array_equal(fitted[0][0], [[10.0, 0.0]])
+
+
+class _ForwardingKwarg(LocalSurrogateManager):
+    predicts = "objective"
+    provides_uncertainty = True
+
+    def predict(self, candidates_x, archive, **options):
+        return self._predict(
+            candidates_x,
+            archive,
+            options.get("refit", True),
+            options.get("population"),
+            options.get("comparator"),
+            options.get("feature_encoder"),
+            options.get("progress"),
+        )
+
+
+class _KwargLocal(_ForwardingKwarg):
+    predicts = "objective"
+    provides_uncertainty = True
+
+    def predict(self, candidates_x, archive, **options):
+        return super().predict(
+            candidates_x,
+            archive,
+            feature_encoder=ScalingEncoder([3.0, 1.0]),
+            **options,
+        )
+
+
+def test_a_kwargs_override_passing_an_encoder_uses_a_new_frame(
+    checked_runtime: Any,
+) -> None:
+    archive = archive_from_rows(
+        np.array([[10.0, 0.0], [14.0, 0.0]]),
+        f=np.array([[0.0], [1.0]]),
+    )
+    manager = _KwargLocal(ProbeSurrogate(), ArchiveObjectiveSet())
+    optimizer = probe_optimizer(manager=manager)
+    candidates = np.array([[30.0, 0.0]])
+    with checked_runtime(optimizer, seed=0) as run:
+        held = run.optimizer.strategy.surrogate_manager
+        held.predict(candidates, archive)
+        asked = list(held.surrogate.asked)
+        fitted = list(held.surrogate.fitted)
+    np.testing.assert_array_equal(asked[0], candidates)
+    np.testing.assert_array_equal(fitted[0][0], [[30.0, 0.0], [42.0, 0.0]])
+
+
+class _KeepsScores(_Keeps):
+    reads = ("score",)
+
+
+class _ScoreOutput(GlobalSurrogateManager):
+    predicts = "score"
+    provides_uncertainty = False
+
+    def predict(self, candidates_x, archive, **options):
+        prediction = super().predict(candidates_x, archive, **options)
+        return SurrogatePrediction(
+            {
+                name: PredictionChannel(channel.value, channel.std, kind="score")
+                for name, channel in prediction.channels.items()
+            }
+        )
+
+
+def test_a_single_predicts_value_does_not_describe_unmarked_channels(
+    checked_runtime: Any,
+) -> None:
+    manager = _ScoreOutput(
+        _TwoUnmarkedChannels().with_transform(f=RangeScaling()),
+        ArchiveObjectiveSet(),
+    )
+    optimizer = probe_optimizer(manager=manager, acquisition=_KeepsScores())
+    with checked_runtime(optimizer, seed=0) as run:
+        run.run()
+        seen = run.optimizer.strategy.acquisition.seen[0]
+    channels = seen["prediction"]
+    middle = (seen["f"].min() + seen["f"].max()) / 2.0
+    assert channels["objective"].value[0, 0] == pytest.approx(middle)
+    assert channels["prob"].value[0, 0] == pytest.approx(middle)

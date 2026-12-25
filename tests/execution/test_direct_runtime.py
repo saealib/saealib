@@ -13,7 +13,7 @@ from _support.component_fakes import TwoCandidatesAlgorithm
 from _support.component_fixtures import FixedRows
 from _support.driven_runtimes import algorithm_runtime
 from _support.evaluation_plans import ContractPlanner, EmptyPlan, SplitPlanner
-from _support.invariants import assert_published
+from _support.invariants import assert_pareto_rows_in_archive, assert_published
 from _support.operator_fixtures import (
     MeanCrossover,
     ShiftMutation,
@@ -669,7 +669,7 @@ def _genome_rows(batch: Any) -> list[list[float]]:
     return array.round(12).tolist()
 
 
-def test_driven_pareto_archive_uses_candidate_identity_keys() -> None:
+def test_a_duplicate_offspring_stays_out_of_the_pareto_archive() -> None:
     problem = sphere_problem_bounded_by_five()
     runtime = algorithm_runtime(
         problem,
@@ -686,11 +686,10 @@ def test_driven_pareto_archive_uses_candidate_identity_keys() -> None:
         archive = runtime.optimization.published.archive
         pareto = runtime.optimization.published.pareto_archive
         assert len(archive) == 8
-        assert len(pareto) == 3
-        offspring = [8, 9, 10]
-        for candidate_id in offspring[:2]:
-            assert candidate_id not in collection_ids(archive)
-            assert candidate_id in collection_ids(pareto)
+        assert len(pareto) == 1
+        assert set(range(8, 11)).isdisjoint(collection_ids(archive))
+        assert set(range(8, 11)).isdisjoint(collection_ids(pareto))
+        assert_pareto_rows_in_archive(archive, pareto)
     finally:
         runtime.close()
     runtime = algorithm_runtime(
@@ -707,12 +706,11 @@ def test_driven_pareto_archive_uses_candidate_identity_keys() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert collection_ids(runtime.optimization.published.pareto_archive) == [0]
         assert runtime.step() is StepStatus.ADVANCED
+        archive = runtime.optimization.published.archive
         pareto = runtime.optimization.published.pareto_archive
-        assert 0 not in collection_ids(pareto)
-        assert set(collection_ids(pareto)) == {5, 6}
-        assert set(range(5)) <= set(
-            collection_ids(runtime.optimization.published.archive)
-        )
+        assert collection_ids(pareto) == [5]
+        assert set(range(6)) <= set(collection_ids(archive))
+        assert_pareto_rows_in_archive(archive, pareto)
     finally:
         runtime.close()
 

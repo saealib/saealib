@@ -4,6 +4,7 @@ import json
 import numpy as np
 import pytest
 from _support.builders import sphere_optimizer
+from _support.component_fixtures import FixedRows
 
 from saealib import Optimizer, Problem
 from saealib.algorithms import GenomeGA
@@ -101,6 +102,36 @@ def test_run_trial_records_the_requested_history_channels(tmp_path):
 
     meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
     assert meta["history_channels"] == ["front", "summary"]
+
+
+def test_run_trial_counts_a_repeated_point_once_in_pareto_size(tmp_path):
+    problem = Problem(
+        func=lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(),
+        initializer=FixedRows([[1.0, 0.0], [1.0, 0.0]]),
+        termination=max_gen(0),
+    )
+    out = tmp_path / "repeated"
+    run_trial(
+        optimizer,
+        seed=3,
+        output_dir=out,
+        history_channels=("summary", "front"),
+    )
+    meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
+    assert meta["archive_size"] == 1
+    assert meta["pareto_size"] == 1
+    header, *rows = _read_csv(out / "archive.csv")
+    assert header[:2] == ["id", "x0"]
+    assert len(rows) == 1
 
 
 def test_run_trial_seed_argument_drives_reproducibility(tmp_path):

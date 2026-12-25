@@ -622,7 +622,7 @@ def test_take_warns_when_an_inner_row_was_already_archived_with_another_value(
         pytest.warns(
             RuntimeWarning,
             match=r"archive and result\(\) keep the first value, and a later "
-            r"value may remain in the population or the Pareto archive",
+            r"value may remain in the population$",
         ) as recorded,
         checked_runtime(optimizer, seed=0) as runtime,
     ):

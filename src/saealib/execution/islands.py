@@ -11,6 +11,10 @@ from saealib.component.roles import roles_of
 from saealib.component.tree import build_tree
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ValidationError
+from saealib.execution._derivation import (
+    hand_over_personal_bests,
+    handover_columns,
+)
 from saealib.execution.commit import (
     ReplaceInPopulation,
     position_problems,
@@ -24,6 +28,7 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.execution.observation import OptimizationState
+from saealib.population.population import _rows_with_value
 from saealib.problem import Problem
 from saealib.registry import register
 
@@ -325,12 +330,8 @@ class Islands(Optimizer):
             generation -= generation % self.migration_interval
             edge = (source_index, target_index)
             if generation > last.get(edge, 0):
-                source_population = _copy_population(
-                    observations[source_index].population
-                )
-                target_population = _copy_population(
-                    observations[target_index].population
-                )
+                source_population = self._handed_over_population(source_index)
+                target_population = self._handed_over_population(target_index)
                 target_ids = np.asarray(
                     target_population.get_array("id"), dtype=np.int64
                 )
@@ -342,15 +343,17 @@ class Islands(Optimizer):
                     [idx for idx in ranked_target if int(target_ids[idx]) not in used],
                     dtype=np.intp,
                 )
+                valued = _rows_with_value(source_population)
                 count = min(
                     self.migration_size,
-                    len(source_population),
+                    int(np.count_nonzero(valued)),
                     len(available),
                 )
                 if count:
-                    best = self.islands[source_index].comparator.sort_population(
+                    ranked = self.islands[source_index].comparator.sort_population(
                         source_population
-                    )[:count]
+                    )
+                    best = ranked[valued[ranked]][:count]
                     worst = available[-count:]
                     rows = source_population.extract(best)
                     ids = target_ids[worst].copy()
@@ -364,6 +367,16 @@ class Islands(Optimizer):
         self.migration_events = events
         for target_index, command in migrations:
             self.islands[target_index].request(command)
+
+    def _handed_over_population(self, index: int) -> Any:
+        """Return an island's rows, those without a value as their personal best."""
+        island = self.islands[index]
+        population = _copy_population(island.observation.population)
+        hand_over_personal_bests(
+            population,
+            handover_columns(build_tree(island).values(), population.schema),
+        )
+        return population
 
 
 def _copy_population(population: Any) -> Any:

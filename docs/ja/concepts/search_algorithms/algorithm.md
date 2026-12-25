@@ -78,6 +78,10 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 
 `GA`と異なり、演算子を注入して組み立てるものではありません。`ask()`/`tell()`が速度と位置の更新を直接行い、各粒子のpbestを追跡します。群最良値（リーダー）は、ロールメソッドに渡された比較器を使って全粒子のpbestから選ぶため、任意の単目的`Comparator`を自動的に利用できます。多目的PSO（MOPSO）には、非劣解集合を管理する専用サブクラスが必要です。組み込みの`PSO`は単目的の連続問題を対象とします。
 
+評価されなかった粒子も動きます。Plannerが選ばなかった粒子と、評価に失敗した粒子がこれに当たります。pbestが変わるのは、その粒子の値をアルゴリズムが受け取ったときだけです。値のない粒子の行は、`f`と`g`がNaN、`cv`が無限大になり、順位は最後になります。`Result`の解とアーカイブにこの行は入りませんが、`Result.population`と履歴の`population`チャンネルには入ることがあります。多くの戦略の既定である`TrueOnlyFeedback`では、真の評価だけがpbestに反映されます。予測値も反映させるには`feedback_builder=MixedFeedback()`を渡します。
+
+別のアルゴリズムが`PSO`を置き換えるとき、島の間で行が移住するとき、`branch()`や`solve()`がその行から始めるときは、値のない粒子をpbestの位置と値で渡します。同じ粒子を続ける群には、そのまま渡します。
+
 ### 外部ライブラリアダプタ
 
 `PymooAlgorithm(pymoo_algorithm, *, allow_partial_tell=False)`は、構築済みの[pymoo](https://pymoo.org/)アルゴリズム（例：`NSGA2()`、`DE()`）をラップし、pymooアルゴリズムでsaealibのask-tellループとサロゲート支援戦略を動かせるようにします。
@@ -103,6 +107,7 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 追加のPopulation列が必要な組み込みアルゴリズムは`get_required_attrs(problem)`をオーバーライドして`PopulationAttribute`定義を返します。標準の`x`/`f`/`g`/`cv`/`id`スキーマは実行準備とInitializerが構築します。
 
 新しい実装では、`ask()`は候補IDを持たない候補行の`Population`を返し、`tell()`は`offspring`と`feedback`から作業用`Population`を直接更新します。
+`tell()`が受け取るのは、値のある行だけです。`PSO`は値のない行も受け取り、`PSO`のサブクラスも`tell()`をオーバーライドしなければ同じです。`tell()`をオーバーライドしたサブクラスには、フィードバックビルダーがすべての粒子の行を返した世代だけが渡ります。それ以外の世代は捨てられ、実行ごとに1回警告が出ます。独自の`ask()`では`comparator`で行を順位付けします。`f`の`np.argmin`は値のない行を返すためです。
 PSOのpbestのような永続的な補助情報は、`get_required_attrs()`で宣言した`Population`属性として扱います。PSOは各pbestの目的値の由来も`pbest_source`に記録するため、集約変更時は真の評価由来のパーソナルベストだけを再導出します。
 
 次の例は、現在のPopulationの行を再評価のため再提出し、フィードバック後も作業用Populationを保つ最小アルゴリズムです。

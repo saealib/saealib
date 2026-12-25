@@ -181,11 +181,5 @@ def test_pso_generation_with_missing_row_updates_swarm(checked_runtime: Any) -> 
     ):
         initial, moved = list(runtime.iterate())
     assert (len(initial.population), len(moved.archive), calls[0]) == (3, 5, 6)
-
-    def action() -> None:
-        arrived = set(moved.archive.candidate_ids) - set(initial.archive.candidate_ids)
-        assert arrived <= set(moved.population.candidate_ids), (
-            "PSO generation with a missing row dropped the rows that arrived"
-        )
-
-    _expect(case.as_dict(), action)
+    arrived = set(moved.archive.candidate_ids) - set(initial.archive.candidate_ids)
+    assert arrived <= set(moved.population.candidate_ids)

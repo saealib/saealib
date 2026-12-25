@@ -13,6 +13,7 @@ from _support.collection_helpers import (
     SAMPLE_GENOMES,
     SURROGATE_SOURCE_CODE,
     TRUE_SOURCE_CODE,
+    UNKNOWN_SOURCE_CODE,
     assert_same_collections,
     collection_ids,
     objective_source_codes,
@@ -292,7 +293,7 @@ def test_local_and_constrained_composite_managers_complete() -> None:
                 assert obs.population.get_array("cv")[row] == 0.0
 
 
-def test_pso_mixed_tells_all_and_true_only_skips_tell() -> None:
+def test_pso_receives_predictions_or_rows_without_value() -> None:
     problem = optional_constraint_sphere_problem()
     with strategy_runtime_context(
         problem,
@@ -326,10 +327,12 @@ def test_pso_mixed_tells_all_and_true_only_skips_tell() -> None:
         initial_population = collection_ids(skip.optimization.observation.population)
         initial_archive = collection_ids(skip.optimization.observation.archive)
         assert skip.step() is StepStatus.ADVANCED
-        assert (
-            collection_ids(skip.optimization.observation.population)
-            == initial_population
-        )
+        population = skip.optimization.observation.population
+        assert set(initial_population).isdisjoint(collection_ids(population))
+        assert set(objective_source_codes(population)) == {
+            TRUE_SOURCE_CODE,
+            UNKNOWN_SOURCE_CODE,
+        }
         assert len(skip.optimization.observation.archive) > len(initial_archive)
         assert set(initial_archive) < set(
             collection_ids(skip.optimization.observation.archive)

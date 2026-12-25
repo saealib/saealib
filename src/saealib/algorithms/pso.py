@@ -53,8 +53,8 @@ def _pbest_state(rows: Population) -> tuple[Any, ...]:
 def _initialised_pbest(
     current: tuple[Any, ...], pbest: tuple[Any, ...]
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Return the personal bests with unevaluated particles taken from the swarm."""
-    uninit = np.isnan(pbest[1]).any(axis=-1)
+    """Return the personal bests, the unset ones taken from particles with a value."""
+    uninit = np.isnan(pbest[1]).any(axis=-1) & ~np.isnan(current[1]).any(axis=-1)
     result = [np.array(array, copy=True) for array in pbest]
     for target, value in zip(result, current, strict=True):
         target[uninit] = value[uninit]
@@ -169,6 +169,11 @@ class PSO(Algorithm):
     particles using ``ctx.comparator``, so the ranking adapts automatically
     to any single-objective Comparator.
 
+    A particle that got no value still moves. It keeps its personal best, and
+    its row holds NaN in ``f`` and ``g`` and an infinite ``cv``. A subclass that
+    overrides :meth:`tell` receives only generations in which the feedback
+    builder returns a row for every particle.
+
     Multi-objective PSO (MOPSO) requires a dedicated subclass with a
     separate Pareto archive for leader selection.
 
@@ -199,12 +204,13 @@ class PSO(Algorithm):
         "pbest_cv": ("pbest_g", "pbest_x", "pbest_f", "pbest_source")
     }
 
-    # PSO's tell operation updates particle state row-for-row.  A
-    # pre-selection strategy may evaluate only a subset, but shrinking the
-    # particle population to that subset would silently change the algorithm's
-    # state dimension.  The canonical tell view therefore retains the full
-    # proposal for this built-in algorithm.
-    tell_requires_full_proposal = True
+    _handover_columns: ClassVar[dict[str, str]] = {
+        "x": "pbest_x",
+        "f": "pbest_f",
+        "g": "pbest_g",
+        "cv": "pbest_cv",
+        "objective_source": "pbest_source",
+    }
 
     def __init__(
         self,
@@ -234,6 +240,7 @@ class PSO(Algorithm):
         self.v_max = v_max
 
     _requires_full_population = True
+    _takes_rows_without_value = True
     _representation_requirement = RepresentationSpec(kind="vector")
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
@@ -269,7 +276,12 @@ class PSO(Algorithm):
         n_offspring: int | None,
         comparator: Comparator,
     ) -> Population:
-        """Return one moved particle per row of the working population."""
+        """Return one moved particle per row of the working population.
+
+        Particles without a value hold NaN in ``f`` and an infinite ``cv``, so
+        an override ranks rows with ``comparator``; ``np.argmin`` of ``f`` would
+        return such a row.
+        """
         del archive, n_offspring
         popsize = len(population)
         x, f, g, cv = (
@@ -283,6 +295,8 @@ class PSO(Algorithm):
         leader = self._leader(
             population, pbest_x, pbest_f, pbest_cv, pbest_g, comparator
         )
+        unset = np.isnan(pbest_f).any(axis=1, keepdims=True)
+        attraction = np.where(unset, x, pbest_x)
 
         r1 = self.rng.uniform(0.0, 1.0, size=(popsize, self.problem.dim))
         r2 = self.rng.uniform(0.0, 1.0, size=(popsize, self.problem.dim))
@@ -290,8 +304,8 @@ class PSO(Algorithm):
         v_new, x_new = _moved_positions(
             v,
             x,
-            pbest_x,
-            leader,
+            attraction,
+            x if leader is None else leader,
             r1,
             r2,
             w=self.w,
@@ -326,7 +340,11 @@ class PSO(Algorithm):
         *,
         comparator: Comparator,
     ) -> None:
-        """Write the next particle state in particle order into the population."""
+        """Write the next particle state in particle order into the population.
+
+        A particle without a value takes its new position and velocity and keeps
+        its personal best.
+        """
         del feedback
         ids = np.asarray(offspring.get_array("id"), dtype=np.int64)
         if len(offspring) != len(population):
@@ -373,23 +391,25 @@ class PSO(Algorithm):
         pbest_cv: np.ndarray,
         pbest_g: np.ndarray,
         comparator: Comparator,
-    ) -> np.ndarray:
-        """Return the position of the best personal best of the swarm.
+    ) -> np.ndarray | None:
+        """Return the position of the best personal best, or ``None`` if none is set.
 
         The ranking population carries the particle ids, so ranking one
         generation's personal bests consumes no candidate ids.
         """
-        popsize = len(pbest_x)
-        ranking = population.empty_like(capacity=popsize)
+        known = np.flatnonzero(~np.isnan(pbest_f).any(axis=1))
+        if not len(known):
+            return None
+        ranking = population.empty_like(capacity=len(known))
         ranking._extend_internal(
             {
-                "x": pbest_x,
-                "f": pbest_f,
-                "g": pbest_g,
-                "cv": pbest_cv,
-                "id": population.get_array("id"),
+                "x": pbest_x[known],
+                "f": pbest_f[known],
+                "g": pbest_g[known],
+                "cv": pbest_cv[known],
+                "id": population.get_array("id")[known],
             },
             preserve_ids=True,
         )
         sorted_idx = comparator.sort_population(ranking)
-        return pbest_x[sorted_idx[0]]
+        return pbest_x[known[sorted_idx[0]]]

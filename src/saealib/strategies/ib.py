@@ -34,9 +34,9 @@ from saealib.registry import register
 from saealib.space.space import _encode_features
 from saealib.strategies.base import OptimizationStrategy
 from saealib.strategies.direct import (
-    _offspring_for_feedback,
     _require_plan,
     _requires_full_population,
+    _tell_algorithm,
     _with_candidate_cv,
 )
 from saealib.surrogate.prediction import _objective_values_only
@@ -181,15 +181,14 @@ def _apply_completed_results(
     ):
         feedback = _without_valueless_rows(feedback)
     feedback = _with_candidate_cv(feedback, candidates)
-    if len(feedback.candidate_ids):
-        offspring = _offspring_for_feedback(
-            candidates, ids, np.arange(len(ids)), feedback
-        )
-        if not (
-            _requires_full_population(algorithm)
-            and len(feedback.candidate_ids) != len(candidates)
-        ):
-            algorithm.tell(population, offspring, feedback, comparator=comparator)
+    _tell_algorithm(
+        algorithm,
+        population,
+        candidates,
+        np.arange(len(ids)),
+        feedback,
+        comparator=comparator,
+    )
     return True
 
 

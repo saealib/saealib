@@ -91,6 +91,8 @@ Specifying `v_max` clamps each dimension's velocity magnitude to that value.
 
 Unlike `GA`, it isn't assembled by injecting operators — `ask()`/`tell()` directly perform the velocity and position updates and track each particle's pbest (personal best).
 The swarm best (leader) is chosen from all particles' pbests using the comparator passed to the role method, so any single-objective `Comparator` is automatically supported.
+A particle that was not evaluated, because the planner left it out or its evaluation failed, still moves. Its pbest changes only when the algorithm receives a value for it, and until then its row in the population holds NaN in `f` and `g` and an infinite `cv`, which ranks it last. The solutions of a `Result` and the archive never contain such a row; `Result.population` and the `population` history channel can. With the default `TrueOnlyFeedback` of most strategies only true evaluations count; pass `feedback_builder=MixedFeedback()` to let predicted values count too.
+When another algorithm replaces `PSO`, when rows migrate between islands, or when `branch()` or `solve()` starts from the rows, a particle without a value is handed over at the position and with the value of its pbest. A swarm that continues the same particles keeps them as they are.
 Multi-objective PSO (MOPSO) requires a dedicated subclass that manages a non-dominated solution set; the built-in `PSO` targets single-objective continuous problems.
 
 ### External library adapters
@@ -118,6 +120,7 @@ The base carries the `algorithm` role, so the Optimizer constructor and `Replace
 A built-in algorithm that needs extra population columns overrides `get_required_attrs(problem)` and returns `PopulationAttribute` definitions; the standard `x`/`f`/`g`/`cv`/`id` schema is built by execution preparation and the initializer.
 
 In a new implementation, `ask()` returns a `Population` of candidate rows without candidate IDs, and `tell()` updates the working `Population` in place from `offspring` and `feedback`.
+`tell()` receives only the rows that have a value. `PSO` also receives the rows without one, and a subclass of `PSO` keeps this unless it overrides `tell()`. Such a subclass gets only generations in which the feedback builder returns a row for every particle; the run drops the others and warns once. An `ask()` of your own ranks the rows with `comparator`, because `np.argmin` of `f` would return a row without a value.
 Persistent auxiliary information such as PSO's pbest is handled as a `Population` attribute declared with `get_required_attrs()`; PSO also records the objective source of each pbest in `pbest_source` so an aggregator change re-derives only personal bests from true evaluations.
 
 The following example implements a minimal algorithm that proposes copies of the current population for re-evaluation and keeps the working population after feedback:

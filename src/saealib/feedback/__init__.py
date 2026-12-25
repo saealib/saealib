@@ -37,6 +37,7 @@ from saealib.exceptions import ValidationError
 from saealib.population.population import (
     OBJECTIVE_SOURCE_COLUMN,
     UNKNOWN_SOURCE_CODE,
+    _rows_with_value,
 )
 from saealib.registry import register
 
@@ -1004,7 +1005,10 @@ class ComparatorWorstFallback(FeedbackBuilder):
         )
         if len(missing) == 0:
             return result
-        order = comparator.sort_population(population)
+        order = np.asarray(comparator.sort_population(population))
+        order = order[_rows_with_value(population)[order]]
+        if not len(order):
+            return result
         fallback = np.array(
             population.get_array("f")[order[-1]], dtype=np.float64, copy=True
         )

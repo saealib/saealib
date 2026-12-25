@@ -101,6 +101,46 @@ def derived_cv_columns(
     return derived
 
 
+def handover_columns(components: Iterable[Any], schema: Any) -> dict[str, str]:
+    """Return which columns of ``schema`` hold a row's personal best.
+
+    The mapping of the first component whose columns ``schema`` all holds counts;
+    it is empty when no component declares one.
+    """
+    for component in components:
+        mapping = getattr(component, "_handover_columns", None)
+        if mapping and all(name in schema for name in mapping.values()):
+            return dict(mapping)
+    return {}
+
+
+def _rows_to_hand_over(population: Any, columns: Mapping[str, str]) -> np.ndarray:
+    """Return the rows without a value whose personal best has one."""
+    from saealib.population.population import _rows_with_value
+
+    if not columns:
+        return np.empty(0, dtype=np.intp)
+    best = np.asarray(population.get_array(columns["f"]), dtype=float)
+    known = ~np.isnan(best).any(axis=1)
+    return np.flatnonzero(~_rows_with_value(population) & known)
+
+
+def hand_over_personal_bests(population: Any, columns: Mapping[str, str]) -> bool:
+    """Give rows without a value their personal best; return whether any changed."""
+    rows = _rows_to_hand_over(population, columns)
+    if not len(rows):
+        return False
+    population.update_rows(
+        rows,
+        {
+            name: population.get_array(source)[rows].copy()
+            for name, source in columns.items()
+            if name in population.schema
+        },
+    )
+    return True
+
+
 def rederive_collection_cv(
     collection: Any,
     *,

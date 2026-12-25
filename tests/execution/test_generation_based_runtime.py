@@ -11,6 +11,7 @@ from _support.collection_helpers import (
     IMPUTED_SOURCE_CODE,
     SURROGATE_SOURCE_CODE,
     TRUE_SOURCE_CODE,
+    UNKNOWN_SOURCE_CODE,
     assert_same_collections,
     collection_ids,
     objective_source_codes,
@@ -57,6 +58,7 @@ from _support.strategy_builders import (
 from _support.warnings import allows_skipped_evaluation
 
 from saealib import (
+    PSO,
     DirectStrategy,
     GenerationBasedStrategy,
     IndividualBasedStrategy,
@@ -787,11 +789,12 @@ def test_partial_and_full_failure_with_true_only_feedback(kind: str, mode: str) 
             if mode == "partial":
                 assert len(algorithm.tells[-1]) == 3
         else:
-            assert algorithm.tells == 2
-            assert all(
-                source == SURROGATE_SOURCE_CODE
-                for source in objective_source_codes(obs.population)
-            )
+            assert algorithm.tells == 3
+            evaluated = 3 if mode == "partial" else 0
+            assert sorted(objective_source_codes(obs.population)) == [
+                *[TRUE_SOURCE_CODE] * evaluated,
+                *[UNKNOWN_SOURCE_CODE] * (5 - evaluated),
+            ]
 
 
 @allows_skipped_evaluation
@@ -1022,6 +1025,11 @@ def test_hard_budget_ga_and_pso() -> None:
         assert acquisition.calls == []
 
 
+class _SwarmThatNeedsEveryValue(PSO):
+    def tell(self, population, offspring, feedback, *, comparator):
+        super().tell(population, offspring, feedback, comparator=comparator)
+
+
 def test_candidates_over_budget_and_explicit_planner_refusals() -> None:
     problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
@@ -1118,7 +1126,7 @@ def test_candidates_over_budget_and_explicit_planner_refusals() -> None:
         problem,
         generation_strategy(
             problem,
-            algorithm=configured_swarm(problem),
+            algorithm=configured_swarm(problem, cls=_SwarmThatNeedsEveryValue),
             evaluation_planner=ContractPlanner(
                 lambda ids: LedgerEvaluationPlan.of(ids[:2])
             ),
@@ -1139,7 +1147,7 @@ def test_candidates_over_budget_and_explicit_planner_refusals() -> None:
         problem,
         generation_strategy(
             problem,
-            algorithm=configured_swarm(problem),
+            algorithm=configured_swarm(problem, cls=_SwarmThatNeedsEveryValue),
             evaluation_planner=EmptyPlan(),
         ),
         evaluator,

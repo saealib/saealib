@@ -522,3 +522,17 @@ def test_minimize_records_specified_history_channels() -> None:
     assert "evaluation" in result.history.enabled
     assert "summary" in result.history.enabled
     assert result.history.channel("evaluation")["request_id"].shape[0] >= 1
+
+
+def test_summary_leaves_out_population_rows_without_value() -> None:
+    state = _empty_state()
+    state.population.extend(
+        {
+            "x": np.zeros((2, 2)),
+            "f": np.array([[1.0], [np.nan]]),
+            "g": np.empty((2, 0)),
+            "cv": np.array([0.5, 0.25]),
+            "id": np.array([-1, -1]),
+        }
+    )
+    assert _summary(state)["min_cv"] == 0.5

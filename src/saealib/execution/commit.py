@@ -265,7 +265,8 @@ class ReplaceInPopulation:
         Each ID must be unique and present in the target population.
     rows : Population
         Evaluated rows from a source optimization, in the same order as
-        ``ids``.  The target rows keep their candidate IDs.
+        ``ids``.  The target rows keep their candidate IDs, and a column the
+        given rows do not have returns to its declared default.
     """
 
     ids: Any
@@ -590,18 +591,28 @@ class _PreparedOptimization:
         declared: dict[Position, frozenset[str]],
         first: dict[str, Position],
     ) -> None:
+        from saealib.execution._derivation import (
+            _rows_to_hand_over,
+            hand_over_personal_bests,
+            handover_columns,
+        )
         from saealib.execution._driver import _copy_collection
 
         declared_now = (
             frozenset().union(*declared.values()) if declared else frozenset()
         )
         declared_before: set[str] = set()
+        outgoing: list[Any] = []
         for component in self.commit.leaving:
             position = self.tables.tree.position_of(component)
             if self.tables.position_owners.get(position) != self.position:
                 continue
             declared_before |= self.owner._declared_names.get(position, frozenset())
+            outgoing.append(component)
         leaving = declared_before - declared_now
+        columns = handover_columns(outgoing, self.owner.published.population.schema)
+        if not leaving.issuperset(columns.values()):
+            columns = {}
         copies = bool(self.values)
         replaced: dict[str, Any] = {}
         for slot in ("population", "archive", "pareto_archive"):
@@ -614,8 +625,13 @@ class _PreparedOptimization:
             staged = self.staged.get(slot)
             operations = () if staged is None else staged._operations
             copy = None
-            if operations:
+            handed_over = False
+            if operations or (
+                slot == "population" and len(_rows_to_hand_over(base, columns))
+            ):
                 copy = _copy_collection(base)
+                if slot == "population":
+                    handed_over = hand_over_personal_bests(copy, columns)
                 self._apply_staged_operations(operations, copy, declared_now)
             schema = dict(base.schema) if copy is None else copy.schema
             add, drop = self._merge_declarations(
@@ -644,7 +660,11 @@ class _PreparedOptimization:
                     kind is not _ADD and any(name in base_schema for name in payload)
                     for kind, payload, _position in operations
                 )
-                if not dropped and set(copy.schema) == set(base_schema):
+                if (
+                    not dropped
+                    and not handed_over
+                    and set(copy.schema) == set(base_schema)
+                ):
                     copy = None
             if copy is not None:
                 replaced[slot] = copy
@@ -2345,8 +2365,13 @@ class _CommitPoint:
             aggregator = getattr(root, "violation_aggregator", None)
             constraints = owner.problem.constraints
             derived = derived_cv_columns(
-                parts[owner_position].tree[position]
-                for position in parts[owner_position].positions
+                [
+                    *(
+                        parts[owner_position].tree[position]
+                        for position in parts[owner_position].positions
+                    ),
+                    *self.leaving,
+                ]
             )
 
             def base(slot: str) -> Any:

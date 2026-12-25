@@ -148,6 +148,7 @@ from saealib.execution._ledger import (
     _EvaluationLedger,
     _HandleWalk,
     _PlanTicket,
+    _ProblemCount,
     _Request,
     _RequestState,
     _source_chain_budget,
@@ -1182,6 +1183,7 @@ class _Runtime:
         self._own_components: dict[int, Callable[[], Any]] = {}
         streams = _RandomStreams(seed)
         self._problem_counts: Any = weakref.WeakKeyDictionary()
+        self._total_count = _ProblemCount()
         ledger = _EvaluationLedger(
             evaluator,
             problem,
@@ -1193,6 +1195,7 @@ class _Runtime:
             retry_limit=limits.retry_limit,
             on_failure=limits.on_failure,
             counts=self._problem_counts,
+            total_count=self._total_count,
         )
         self._tables = _OptimizationTables(
             run=self,
@@ -1932,7 +1935,7 @@ class _Runtime:
         last, steps, warned = self._idle
         if warned:
             return
-        charged = sum(count.value for count in self._problem_counts.values())
+        charged = self._total_count.value
         steps = steps + 1 if charged == last and not self.ledger.outstanding() else 0
         if steps >= 100:
             self._idle = (charged, steps, True)

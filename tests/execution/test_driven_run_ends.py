@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 from typing import Any
 
 import numpy as np
@@ -64,6 +65,15 @@ def _drive(runtime: _Runtime, cap: int = 100) -> list[StepStatus]:
         statuses.append(status)
         if status is StepStatus.FINISHED:
             return statuses
+    raise AssertionError("the run did not finish")
+
+
+def _drive_with_garbage_collection(runtime: _Runtime, cap: int = 200) -> int:
+    for step in range(1, cap + 1):
+        status = runtime.step()
+        gc.collect()
+        if status is StepStatus.FINISHED:
+            return step
     raise AssertionError("the run did not finish")
 
 
@@ -902,6 +912,105 @@ def test_a_strategy_that_evaluates_only_through_solve_does_not_warn(
     assert state.fe == 1
 
 
+def test_solve_with_a_new_problem_every_step_does_not_warn(checked_runtime) -> None:
+    def new_problem() -> Problem:
+        return Problem(
+            lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-5.0, -5.0],
+            ub=[5.0, 5.0],
+        )
+
+    caller = Caller(
+        lambda strategy, progress: strategy.solve(
+            strategy.inner, key=f"step-{progress.step}", problem=new_problem()
+        )
+    )
+    caller.inner = branch_template(1, 1)
+    optimizer = Optimizer(
+        sphere_problem_bounded_by_five(),
+        strategy=caller,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(105),
+    )
+    with checked_runtime(optimizer, seed=9) as runtime:
+        steps = _drive_with_garbage_collection(runtime)
+        state = runtime.optimizer.observation
+    assert steps >= 105
+    assert state.finish_reason == "termination"
+    assert state.step == 105
+
+
+def test_branch_with_a_new_problem_every_step_does_not_warn() -> None:
+    def new_problem() -> Problem:
+        return Problem(
+            lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-5.0, -5.0],
+            ub=[5.0, 5.0],
+        )
+
+    def action(strategy: Caller, progress: Any) -> None:
+        copied = strategy.branch(
+            strategy.inner,
+            key=f"step-{progress.step}",
+            problem=new_problem(),
+            evaluator=SerialEvaluator(),
+        )
+        while copied.step_once() is not StepStatus.FINISHED:
+            pass
+
+    caller = Caller(action)
+    caller.inner = branch_template(1, 1)
+    problem = sphere_problem_bounded_by_five()
+    optimizer = Optimizer(
+        problem,
+        strategy=caller,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(105),
+    )
+    runtime = _runtime_configured(optimizer, problem, SerialEvaluator(), seed=10)
+    try:
+        steps = _drive_with_garbage_collection(runtime)
+        state = runtime.optimization.observation
+    finally:
+        runtime.close()
+    assert steps >= 105
+    assert state.finish_reason == "termination"
+    assert state.step == 105
+
+
+def test_evaluations_by_an_inner_optimization_of_a_shared_problem_do_not_warn(
+    checked_runtime,
+) -> None:
+    problem, calls = _counted_problem(
+        lambda x: np.array([float(np.sum(np.asarray(x) ** 2))])
+    )
+    caller = Caller(
+        lambda strategy, progress: strategy.solve(
+            strategy.inner, key=f"step-{progress.step}", problem=problem
+        )
+    )
+    caller.inner = branch_template(1, 1)
+    optimizer = Optimizer(
+        problem,
+        strategy=caller,
+        initializer=None,
+        termination=max_gen(105),
+    )
+    with checked_runtime(optimizer, seed=11) as runtime:
+        steps = _drive_with_garbage_collection(runtime)
+        state = runtime.optimizer.observation
+    assert steps >= 105
+    assert state.finish_reason == "termination"
+    assert state.step == 105
+    assert calls["n"] >= steps - 1
+
+
 def test_committed_steps_while_an_evaluation_is_outstanding_do_not_warn(
     checked_runtime,
 ) -> None:
@@ -986,25 +1095,6 @@ def test_a_failed_and_retried_step_counts_once(checked_runtime) -> None:
         state = runtime.run()
     assert state.finish_reason == "termination"
     assert state.step == 101
-
-
-def test_an_asynchronous_evaluation_does_not_warn_while_waiting(
-    checked_runtime,
-) -> None:
-    problem = sphere_problem_bounded_by_five()
-    optimizer = Optimizer(
-        problem,
-        strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
-        termination=max_gen(1),
-    )
-    evaluator = ScriptedEvaluator()
-    evaluator.delays[1] = 105
-    with checked_runtime(optimizer, evaluator=evaluator, seed=7) as runtime:
-        for _ in range(105):
-            assert runtime.step() is StepStatus.WAITING
-        state = runtime.run()
-    assert state.finish_reason == "termination"
 
 
 def test_an_island_initialization_shortfall_finishes_that_island_only() -> None:

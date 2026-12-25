@@ -77,7 +77,7 @@ import numpy as np
 import saealib.diagnostics as _diagnostics
 from saealib.component._bindings import _binding_of
 from saealib.component._direction import _DIRECTION
-from saealib.component._transforms import _given_steps, _own_setting
+from saealib.component._transforms import _given_steps, _own_setting, _store_setting
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 
@@ -800,7 +800,9 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
                     f"{_type_name(cls)} takes {parameter_name!r} as a dictionary"
                 )
             keywords.update(supplied)
-    return cls(*arguments, **keywords)
+    rebuilt = cls(*arguments, **keywords)
+    _store_setting(rebuilt, _own_setting(component))
+    return rebuilt
 
 
 def _snapshot_construction(

@@ -9,10 +9,12 @@ from typing import Any, Final
 
 import numpy as np
 
+from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.transforms import BoundsScaling, Scaling, _Step
 
 _KEY: Final = "_transform_setting"
+_ABOVE: Final = None
 _DEFAULT: Final[dict[str, tuple[Any, ...]]] = {
     "x": (),
     "f": (),
@@ -125,15 +127,52 @@ class _Chosen:
         return self.source not in ("class default", "default")
 
 
-def _choose(component: Any, name: str) -> _Chosen:
-    """Return the steps the component is told to use, else the default ones."""
-    own = _own_setting(component)
-    if own is not None and getattr(own, name) is not _UNSET:
-        return _Chosen(getattr(own, name), "own setting")
+def _choose(
+    settings: Mapping[Any, _Setting], position: Any, component: Any, name: str
+) -> _Chosen:
+    """Return the steps of the nearest setting, else the default ones.
+
+    ``settings`` holds the setting of each position that has one.
+    """
+    held = _nearest_setting(settings, position, name) if settings else None
+    if held is not None:
+        return held
     declared = type(component).default_transform
     if name in declared:
         return _Chosen(_as_steps(declared[name]), "class default")
     return _Chosen(_DEFAULT[name], "default")
+
+
+def _nearest_setting(
+    settings: Mapping[Any, _Setting], position: Any, name: str
+) -> _Chosen | None:
+    """Return what the nearest setting at or above ``position`` says."""
+    parts = () if position is None else position.parts
+    for length in range(len(parts), -1, -1):
+        place = Position(*parts[:length])
+        setting = settings.get(place)
+        if setting is not None and getattr(setting, name) is not _UNSET:
+            own = length == len(parts)
+            where = str(place) if length else "Optimizer"
+            return _Chosen(
+                getattr(setting, name), "own setting" if own else f"set on {where}"
+            )
+    above = settings.get(_ABOVE)
+    if above is not None and getattr(above, name) is not _UNSET:
+        return _Chosen(getattr(above, name), "set above the copy")
+    return None
+
+
+def _setting_above_copy(
+    settings: Mapping[Any, _Setting], position: Any
+) -> dict[Any, _Setting]:
+    """Return what a copy of the optimization at ``position`` inherits."""
+    found = {name: _nearest_setting(settings, position, name) for name in ("x", "f")}
+    return {
+        _ABOVE: _Setting(
+            **{name: held.steps for name, held in found.items() if held is not None}
+        )
+    }
 
 
 class _Fitted:
@@ -205,6 +244,13 @@ class _Fitted:
         for step in self.maps:
             rows = self._one(step, rows)
         return rows.reshape(values.shape)
+
+    def shift_and_width(self) -> tuple[np.ndarray, np.ndarray]:
+        """Return one shift and width that equal all steps, for scalings only."""
+        shift, width = np.zeros(self.columns), np.ones(self.columns)
+        for later_shift, later_width in self.maps:
+            shift, width = shift + width * later_shift, width * later_width
+        return shift, width
 
 
 def _used_columns(step: Any, columns: int) -> np.ndarray:

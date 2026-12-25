@@ -421,7 +421,7 @@ def _accuracy_copy(surrogate: Surrogate, fold: int) -> Generator[Surrogate]:
     from saealib.component.tree import build_tree
     from saealib.execution._component_streams import _bind_tree
 
-    store = _BindingStore()
+    store = _BindingStore(settings=binding.settings)
     position = binding.position if binding.position is not None else Position.root()
     streams = _accuracy_streams(binding.rng, fold)
     try:

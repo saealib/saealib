@@ -17,13 +17,19 @@ import numpy as np
 
 from saealib.component._transforms import (
     _choose,
+    _Chosen,
     _Fitted,
     _own_setting,
 )
-from saealib.exceptions import ConfigurationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.transforms import BoundsScaling, Scaling, Transform
 
 _FITTED: Final = "_fitted_transform"
+_OBJECTIVE: Final = "objective"
+
+
+def _chosen(component: Any, binding: Any, name: str) -> _Chosen:
+    return _choose(binding.settings, binding.position, component, name)
 
 
 def _same_role_inside(component: Any, role: str) -> bool:
@@ -91,7 +97,7 @@ def _fit_x(
     component: Any, binding: Any, rows: Any, width: int, *, encoded: bool
 ) -> _Fitted | None:
     """Measure the steps for variables; ``rows`` returns the rows to measure."""
-    chosen = _choose(component, "x")
+    chosen = _chosen(component, binding, "x")
     if not chosen.steps:
         return None
     problem = binding.problem
@@ -135,8 +141,98 @@ def _text(steps: tuple[Any, ...]) -> str:
     return ", ".join(map(repr, steps)) if steps else "none"
 
 
+def _finite_objectives(archive: Any) -> np.ndarray:
+    """Return the objectives of the rows inside the bounds that are finite."""
+    from saealib.population.population import _in_bounds_rows
+
+    f = np.asarray(archive.get_array("f"), dtype=float)
+    return f[_in_bounds_rows(archive) & np.isfinite(f).all(axis=1)]
+
+
+def _fit_f(component: Any, binding: Any, rows: np.ndarray) -> _Fitted | None:
+    chosen = _chosen(component, binding, "f")
+    if not chosen.steps or not len(rows):
+        return None
+    return _Fitted(chosen.steps, rows, None, rows.shape[1])
+
+
+def _change_f(values: Any, fitted: _Fitted) -> np.ndarray:
+    shift, width = fitted.shift_and_width()
+    return (np.asarray(values, dtype=float) - shift) / width
+
+
+def _change_prediction(prediction: Any, names: Any, fitted: _Fitted) -> Any:
+    """Return ``prediction`` with the channels ``names`` in problem units."""
+    shift, width = fitted.shift_and_width()
+    changed = copy.copy(prediction)
+    changed.channels = dict(prediction.channels)
+    for name in names:
+        channel = changed.channels.get(name)
+        if channel is None:
+            continue
+        if channel.value.shape[1] != len(width):
+            raise ValidationError(
+                f"the prediction holds {channel.value.shape[1]} columns, but the "
+                f"objectives were transformed in {len(width)}"
+            )
+        new = copy.copy(channel)
+        new.value = channel.value * width + shift
+        if channel.std is not None:
+            new.std = channel.std * width
+        if channel.covariance is not None or channel.samples is not None:
+            if len(width) != 1:
+                raise ValidationError(
+                    "covariance and samples can be changed back only for one "
+                    "objective; use with_transform(f=None) for this surrogate"
+                )
+            if channel.covariance is not None:
+                new.covariance = channel.covariance * width[0] ** 2
+            if channel.samples is not None:
+                new.samples = channel.samples * width[0] + shift[0]
+        changed.channels[name] = new
+    return changed
+
+
+def _objective_rows(frame: Any, component: Any, data: _Data | None, y: np.ndarray):
+    """Return the rows whose objectives set the scale of a surrogate."""
+    if data is not None:
+        rows = _finite_objectives(data.archive)
+        if len(rows):
+            if rows.shape[1] == y.shape[1]:
+                return rows
+            column = _objective_of(frame, component)
+            if column is not None and y.shape[1] == 1:
+                return rows[:, [column]]
+    return y[np.isfinite(y).all(axis=1)]
+
+
+def _learned_kind(manager: Any) -> str | None:
+    """Return what the surrogates of ``manager`` are trained on, if it tells."""
+    from saealib.surrogate.manager import SurrogateManager
+    from saealib.surrogate.training_set import _target_kind_of
+
+    training_set = getattr(manager, "training_set", None)
+    if training_set is not None:
+        return _target_kind_of(training_set)
+    if isinstance(manager, SurrogateManager):
+        return manager._channel_kind()
+    return None
+
+
+def _objective_of(frame: Any, component: Any) -> int | None:
+    """Return the objective ``component`` learns below a parent with one each."""
+    parent = None if frame is None else frame.component
+    name = getattr(type(parent), "_one_child_per_objective", None)
+    if name is None:
+        return None
+    for index, child in enumerate(getattr(parent, name)):
+        if child is component:
+            return index
+    return None
+
+
 def _fit_surrogate(run: Any, component: Any, binding: Any, a: dict, outer: Any) -> Any:
-    from saealib.surrogate.training_set import _collection_features
+    from saealib.surrogate.training_set import _OBJECTIVE_TARGET, _collection_features
 
     data = _call_data(outer)
     x = np.asarray(a["train_x"], dtype=float)
@@ -148,29 +244,40 @@ def _fit_surrogate(run: Any, component: Any, binding: Any, a: dict, outer: Any) 
             _collection_features(data.archive, binding.problem.space, None), float
         )
 
-    fitted = _fit_x(
+    kind = _OBJECTIVE_TARGET if data is None else _learned_kind(data.manager)
+    fitted_x = _fit_x(
         component,
         binding,
         rows,
         x.shape[1],
         encoded=data is not None and data.encoded,
     )
-    if fitted is not None:
-        a["train_x"] = fitted.forward(x)
+    fitted_f = None
+    y = np.asarray(a["train_y"])
+    if kind == _OBJECTIVE_TARGET:
+        column = np.asarray(y, dtype=float).reshape(len(y), -1)
+        fitted_f = _fit_f(
+            component, binding, _objective_rows(outer, component, data, column)
+        )
+        if fitted_f is not None:
+            a["train_y"] = _change_f(column, fitted_f).reshape(y.shape)
+    if fitted_x is not None:
+        a["train_x"] = fitted_x.forward(x)
     result = run(a)
-    if fitted is not None or _FITTED in vars(component):
-        setattr(component, _FITTED, fitted)
+    if fitted_x is not None or fitted_f is not None or _FITTED in vars(component):
+        setattr(component, _FITTED, (fitted_x, fitted_f))
     return result
 
 
 def _predict_surrogate(run: Any, component: Any, binding: Any, a: dict, outer: Any):
-    fitted = vars(component).get(_FITTED)
-    if fitted is None:
-        return run(a)
+    fitted_x, fitted_f = vars(component).get(_FITTED, (None, None))
     given = a["test_x"]
-    a["test_x"] = fitted.forward(given)
+    if fitted_x is not None:
+        a["test_x"] = fitted_x.forward(given)
     prediction = run(a)
-    if prediction.x is not None:
+    if fitted_f is not None:
+        prediction = _change_prediction(prediction, (_OBJECTIVE,), fitted_f)
+    if fitted_x is not None and prediction.x is not None:
         prediction = copy.copy(prediction)
         prediction.x = np.atleast_2d(np.asarray(given, dtype=float))
     return prediction

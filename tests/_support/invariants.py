@@ -26,6 +26,33 @@ from saealib.callback import (
 )
 
 
+def assert_pareto_rows_in_archive(archive, pareto_archive):
+    """Check that every Pareto row is an archive row with the same values."""
+    archive_ids = np.asarray(archive.get_array("id"), dtype=np.int64)
+    columns = tuple(name for name in ("f", "g", "cv") if name in pareto_archive.schema)
+    pareto_columns = {
+        name: np.asarray(pareto_archive.get_array(name))[: len(pareto_archive)]
+        for name in columns
+    }
+    archive_columns = {
+        name: np.asarray(archive.get_array(name))[: len(archive)] for name in columns
+    }
+    for row in range(len(pareto_archive)):
+        candidate_id = int(pareto_archive.get_array("id")[row])
+        matches = np.flatnonzero(archive_ids == candidate_id)
+        assert len(matches), f"pareto row id={candidate_id} is missing from the archive"
+        same = any(
+            all(
+                np.array_equal(archive_columns[name][index], pareto_columns[name][row])
+                for name in columns
+            )
+            for index in matches
+        )
+        assert same, (
+            f"pareto row id={candidate_id} differs from the archive row with that id"
+        )
+
+
 def assert_published(state):
     """Check the budget and the row identity contract at a publication."""
     assert state.fe >= 0
@@ -45,6 +72,8 @@ def assert_published(state):
         assert len(np.unique(ids)) == len(rows)
         np.testing.assert_array_equal(ids, rows.get_array("id"))
         assert not ids.flags.writeable
+    if getattr(state.archive, "duplicate_policy", None) != "replace":
+        assert_pareto_rows_in_archive(state.archive, state.pareto_archive)
 
 
 def assert_same_publication(left, right):

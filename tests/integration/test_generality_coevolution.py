@@ -82,7 +82,7 @@ def test_coevolution_optimizes_all_coordinate_blocks(checked_runtime) -> None:
         with pytest.warns(
             RuntimeWarning,
             match=r"archive and result\(\) keep the first value, and a later "
-            r"value may remain in the population or the Pareto archive",
+            r"value may remain in the population$",
         ) as recorded:
             for index, iterator in enumerate(iterators):
                 states.append(next(iterator))

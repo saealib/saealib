@@ -14,6 +14,7 @@ from _support.branch_templates import Caller
 from _support.collection_helpers import collection_ids
 from _support.driven_runtimes import strategy_runtime_context
 from _support.scripted_evaluators import HeldEvaluator
+from _support.strategy_nodes import ScriptedStrategy
 from _support.values import recorded_problem
 
 from saealib import (
@@ -69,6 +70,7 @@ from saealib.callback import (
     logging_generation_hv,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution.driving import StepStatus
 from saealib.experiment import read_hdf5_trial, run_trial
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf_kernels import GaussianKernel
@@ -1020,6 +1022,46 @@ def test_a_mix_of_stored_and_new_rows_needs_g_only_for_the_stored(
         runtime.step()
         assert runtime.optimizer.observation.fe == 2
         runtime.run()
+
+
+def test_a_rebuilt_pareto_archive_matches_the_running_archive(checked_runtime) -> None:
+    problem, recorder = recorded_problem(
+        _problem(constraints=[InequalityConstraint(lambda x: float(x[0]) - 5.0)])
+    )
+    x = np.array([[0.5, 0.5], [0.5, 0.5], [1.0, 0.0]])
+    f = _values(_distance, x)
+    g = np.array([[float(row[0] - 5.0)] for row in x])
+    optimizer = Optimizer(
+        problem,
+        strategy=ScriptedStrategy(n=0),
+        initializer=Rows(x, f, g),
+        termination=max_gen(2),
+        violation_aggregator=_Weighted(1.0),
+    )
+    with checked_runtime(
+        optimizer,
+        seed=1,
+        recorder=recorder,
+        history_channels=("summary", "front"),
+    ) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        before = runtime.optimizer.observation
+        assert collection_ids(before.archive) == [0, 2]
+        assert collection_ids(before.pareto_archive) == [0]
+        runtime.request(SetParameter("violation_aggregator", "weight", 2.0))
+        assert runtime.step() is StepStatus.ADVANCED
+        after = runtime.optimizer.observation
+        assert collection_ids(after.archive) == [0, 2]
+        assert collection_ids(after.pareto_archive) == [0]
+        for name in ("id", "x", "f", "g", "cv"):
+            np.testing.assert_array_equal(
+                np.asarray(after.pareto_archive.get_array(name))[
+                    : len(after.pareto_archive)
+                ],
+                np.asarray(before.pareto_archive.get_array(name))[
+                    : len(before.pareto_archive)
+                ],
+            )
 
 
 @pytest.mark.parametrize("returned", [4, 0])

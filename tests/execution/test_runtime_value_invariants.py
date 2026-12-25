@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.strategy_nodes import ScriptedStrategy
 from _support.values import (
     ValuePolicy,
     Verification,
@@ -45,6 +46,7 @@ from saealib import (
     runtime_parameters,
 )
 from saealib.evaluators import EvaluationResult, JoblibEvaluator
+from saealib.execution.driving import StepStatus
 from saealib.feedback import IMPUTED, OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
 from saealib.space import VectorSpace
 from saealib.surrogate.rbf_kernels import GaussianKernel
@@ -258,6 +260,152 @@ def test_warm_start_with_complete_stored_rows_matches_truth(
         termination=max_gen(generations),
     )
     assert verification.restricted == []
+
+
+def _equal_problem(n_obj: int, constrained: bool) -> Problem:
+    def objective(x: Any) -> np.ndarray:
+        values = np.asarray(x, dtype=float)
+        return np.asarray([float(values[0] ** 2), float(values[1] ** 2)])[:n_obj]
+
+    return Problem(
+        objective,
+        dim=2,
+        n_obj=n_obj,
+        direction=np.full(n_obj, -1.0),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[InequalityConstraint(lambda x: -1.0)] if constrained else None,
+    )
+
+
+class _RepeatingPoint(ScriptedStrategy):
+    """Propose one candidate at the given point on every step."""
+
+    def __init__(self, point: list[float]) -> None:
+        super().__init__(n=1)
+        self.point = np.asarray(point, dtype=float)
+
+    def _candidates(self, population, attempt):
+        offspring = super()._candidates(population, attempt)
+        offspring.update_array(
+            "x", np.repeat(self.point.reshape(1, -1), len(offspring), axis=0)
+        )
+        return offspring
+
+
+@pytest.mark.parametrize("n_obj", [1, 2])
+@pytest.mark.parametrize("constrained", [False, True])
+def test_different_points_with_equal_objectives_stay_in_both_archives(
+    checked_runtime, n_obj, constrained
+) -> None:
+    problem, recorder = recorded_problem(_equal_problem(n_obj, constrained))
+    points = np.array([[1.0, 0.0], [-1.0, 0.0]])
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(),
+        initializer=_StoredRows(points),
+        termination=max_gen(0),
+    )
+    with checked_runtime(
+        optimizer,
+        seed=0,
+        history_channels=("summary", "front"),
+        recorder=recorder,
+    ) as runtime:
+        runtime.run()
+        archive = runtime.optimizer.observation.archive
+        pareto = runtime.optimizer.observation.pareto_archive
+        assert np.asarray(archive.get_array("id")[: len(archive)]).tolist() == [0, 1]
+        assert np.asarray(pareto.get_array("id")[: len(pareto)]).tolist() == [0, 1]
+        np.testing.assert_array_equal(
+            archive.get_array("f")[: len(archive)],
+            pareto.get_array("f")[: len(pareto)],
+        )
+
+
+def test_a_repeated_evaluation_keeps_one_pareto_row_and_history_block(
+    checked_runtime,
+) -> None:
+    problem, recorder = recorded_problem(_problem())
+    point = [1.0, 0.0]
+    optimizer = Optimizer(
+        problem,
+        strategy=_RepeatingPoint(point),
+        initializer=_StoredRows(np.array([point])),
+        termination=max_gen(3),
+    )
+    with checked_runtime(
+        optimizer,
+        seed=0,
+        history_channels=("summary", "front"),
+        recorder=recorder,
+    ) as runtime:
+        runtime.run()
+        archive = runtime.optimizer.observation.archive
+        pareto = runtime.optimizer.observation.pareto_archive
+        assert np.asarray(archive.get_array("id")[: len(archive)]).tolist() == [0]
+        assert np.asarray(pareto.get_array("id")[: len(pareto)]).tolist() == [0]
+        history = runtime.histories[0].history
+        summary = history.channel("summary")
+        assert np.all(np.asarray(summary["front_size"]) == 1)
+        blocks = history.blocks("front", "f")
+        assert blocks
+        for block in blocks:
+            np.testing.assert_array_equal(block, np.asarray([[1.0]]))
+
+
+def test_an_asynchronous_repeated_evaluation_keeps_one_pareto_row(
+    checked_runtime,
+) -> None:
+    problem, recorder = recorded_problem(_problem())
+    point = [1.0, 0.0]
+    optimizer = Optimizer(
+        problem,
+        strategy=_RepeatingPoint(point),
+        initializer=_StoredRows(np.array([point])),
+        termination=max_gen(2),
+    )
+    with checked_runtime(
+        optimizer,
+        seed=0,
+        history_channels=("summary", "front"),
+        recorder=recorder,
+        evaluator=AsyncEvaluator(SerialEvaluator(), max_workers=2),
+    ) as runtime:
+        runtime.run()
+        archive = runtime.optimizer.observation.archive
+        pareto = runtime.optimizer.observation.pareto_archive
+        assert np.asarray(archive.get_array("id")[: len(archive)]).tolist() == [0]
+        assert np.asarray(pareto.get_array("id")[: len(pareto)]).tolist() == [0]
+
+
+def test_a_failed_retried_repeated_evaluation_keeps_one_pareto_row(
+    checked_runtime,
+) -> None:
+    problem, recorder = recorded_problem(_problem())
+    point = [1.0, 0.0]
+    node = _RepeatingPoint(point)
+    node.fail_apply_on[1] = RuntimeError("the node refused")
+    optimizer = Optimizer(
+        problem,
+        strategy=node,
+        initializer=_StoredRows(np.array([point])),
+        termination=max_gen(1),
+    )
+    with checked_runtime(
+        optimizer,
+        seed=0,
+        history_channels=("summary", "front"),
+        recorder=recorder,
+    ) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        with pytest.raises(RuntimeError, match="the node refused"):
+            runtime.step()
+        assert runtime.step() is StepStatus.ADVANCED
+        archive = runtime.optimizer.observation.archive
+        pareto = runtime.optimizer.observation.pareto_archive
+        assert np.asarray(archive.get_array("id")[: len(archive)]).tolist() == [0]
+        assert np.asarray(pareto.get_array("id")[: len(pareto)]).tolist() == [0]
 
 
 @runtime_parameters("weight")

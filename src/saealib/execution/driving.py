@@ -1238,7 +1238,7 @@ def _warn_reevaluated_point(
         "a true evaluation of a point the archive already holds was dropped "
         "because its objective or constraint values differ from the stored "
         "values; the archive and result() keep the first value, and a later "
-        "value may remain in the population or the Pareto archive",
+        "value may remain in the population",
         RuntimeWarning,
         stacklevel=3,
     )

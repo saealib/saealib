@@ -103,7 +103,7 @@ opt = Optimizer(
 with opt.create_runtime(seed=0) as runtime:
     runtime.run()
     result = runtime.result()
-pareto_f = result.pareto_archive.get_array("f")
+_, pareto_f = result.front()
 ```
 
 The `comparator=NSGA3Comparator(reference_points)` argument cannot be omitted.

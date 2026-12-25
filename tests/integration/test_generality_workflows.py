@@ -365,5 +365,5 @@ def test_public_runtime_invokes_ehvi_acquisition(
         np.all(np.isfinite(scores)) for _shape, scores in active_acquisition.calls
     )
     pareto_f = result.ctx.pareto_archive.get_array("f")
-    assert len(pareto_f) >= 4
-    assert len(np.unique(pareto_f, axis=0)) >= 2
+    assert len(pareto_f) == 2
+    assert len(np.unique(pareto_f, axis=0)) == 2

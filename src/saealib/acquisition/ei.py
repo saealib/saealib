@@ -13,7 +13,7 @@ from saealib.acquisition.base import (
     direction_to_minimize_sign,
 )
 from saealib.component._direction import _refuse_direction
-from saealib.population.population import _in_bounds_objectives
+from saealib.population.population import _finite_in_bounds_objectives
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
@@ -76,7 +76,7 @@ class ExpectedImprovement(PointwiseAcquisition):
             )
         _require_comparable(self)
         s = direction_to_minimize_sign(self.direction)
-        return (_in_bounds_objectives(archive) * s).min(axis=0)
+        return (_finite_in_bounds_objectives(archive) * s).min(axis=0)
 
     def score(
         self,

@@ -114,6 +114,7 @@ def test_logging_generation_allows_an_empty_single_objective_archive(
         direction=np.array([-1.0]),
         lb=[-1.0, -1.0],
         ub=[1.0, 1.0],
+        hard_max_fe=0,
     )
     optimizer = Optimizer(
         problem,
@@ -124,6 +125,7 @@ def test_logging_generation_allows_an_empty_single_objective_archive(
     with checked_runtime(optimizer, seed=1) as runtime:
         state = runtime.run()
 
+    assert state.finish_reason == "hard_max_fe"
     assert len(state.archive) == 0
     with caplog.at_level(logging.INFO, logger="saealib"):
         logging_generation(GenerationStartEvent(ctx=state))

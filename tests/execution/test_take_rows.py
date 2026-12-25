@@ -559,3 +559,72 @@ def test_take_skips_existing_identifier_with_a_different_genome() -> None:
         assert len(after_ids) > len(before_ids)
     finally:
         runtime.close()
+
+
+def test_take_warns_when_an_inner_row_was_already_archived_with_another_value(
+    checked_runtime,
+) -> None:
+    from _support.strategy_builders import baseline_ga
+
+    from saealib import DirectStrategy, max_fe
+    from saealib.execution.driving import Proposal
+
+    calls = [0]
+
+    def objective(x):
+        calls[0] += 1
+        return np.array([float(x[0]) + (10.0 if calls[0] > 3 else 0.0)])
+
+    problem = Problem(
+        objective,
+        1,
+        1,
+        np.array([-1.0]),
+        lb=[0.0],
+        ub=[1.0],
+    )
+
+    class Fixed(Initializer):
+        def initial_candidates(self, population, archive, *, progress, limit):
+            del archive, progress, limit
+            candidates = population.empty_like(capacity=3)
+            candidates.extend({"x": np.array([[0.1], [0.2], [0.3]])})
+            return candidates
+
+    inner = Optimizer(
+        strategy=DirectStrategy(2, algorithm=baseline_ga(problem)),
+        initializer=Fixed(),
+        termination=max_gen(0),
+    )
+
+    class Taker(DirectStrategy):
+        def __init__(self, algorithm, template):
+            super().__init__(2, algorithm=algorithm)
+            self.template = template
+
+        def propose(self, population, archive, *, progress, limit, comparator=None):
+            del archive, progress, limit, comparator
+            self.take(self.solve(self.template, key=0))
+            return Proposal(candidates=population.empty_like(capacity=0), generations=1)
+
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ) -> None:
+            del results, population, archive, progress, comparator
+
+    optimizer = Optimizer(
+        problem,
+        strategy=Taker(baseline_ga(problem), inner),
+        initializer=Fixed(),
+        termination=max_fe(6),
+    )
+    with (
+        pytest.warns(
+            RuntimeWarning,
+            match=r"archive and result\(\) keep the first value, and a later "
+            r"value may remain in the population or the Pareto archive",
+        ) as recorded,
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+    assert len(recorded) == 1

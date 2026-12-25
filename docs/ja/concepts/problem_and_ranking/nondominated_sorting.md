@@ -25,7 +25,7 @@ page_type: concept
 
 `non_dominated_sort`の計算量はO(MN²)ですが、支配行列をNumPyでベクトル化して構築するため実測では高速に動作します。`dda_non_dominated_sort`は、`non_dominated_sort`と完全に同一の`(ranks, fronts)`を返すことが保証されているそのまま置き換え可能な代替関数であり、個体数`N`や目的数`M`が大きい場合（`M > 100`）のスケーラビリティ向けに用意されています。
 
-両者とも、NaNを含む行の扱いは共通しています。NaNを含む行は、通常のフロント分割から除外され、最終フロントの後にセンチネルフロントとして1個体ずつ追加されます。
+両者とも、NaNを含む行の扱いは共通しています。NaNを含む行は通常のフロント分割から除外されます。`fronts`では最終の実フロントの後に1行ずつのセンチネルフロントとして追加されますが、`ranks`ではすべてのNaN行が同じ番号（そのセンチネルフロントのランク、`len(real fronts)`）を共有します。
 
 `sorter`と`dominator`は独立した差し替え軸です。`non_dominated_sort`/`dda_non_dominated_sort`はどちらも、内部で`dominator.dominance_matrix()`を呼ぶだけで、支配関係の定義自体には関与しません。`dominator`を省略すると`ParetoDominator`が既定として使われます。
 

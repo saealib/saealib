@@ -1285,7 +1285,9 @@ class JoblibEvaluator(_BundledEvaluator):
 
     This evaluator does not use ``Problem.evaluate_batch`` even when a
     ``Problem`` overrides it; combining per-row parallel dispatch (this
-    class) with a single vectorized batch call is tracked separately.
+    class) with a single vectorized batch call is tracked separately.  When
+    the problem has an ``evaluation_adapter``, the adapter transforms the
+    request once in the calling process and workers evaluate its rows.
     """
 
     def __init__(
@@ -1327,10 +1329,14 @@ class JoblibEvaluator(_BundledEvaluator):
         """
         Evaluate candidates in parallel using joblib.
 
+        With a problem evaluation adapter, the adapter transforms the batch
+        once in this process as in :class:`SerialEvaluator`; workers evaluate
+        the transformed rows.
+
         Parameters
         ----------
-        x : np.ndarray
-            Design vectors to evaluate.  shape = (n, dim)
+        x : GenomeBatch or np.ndarray
+            Genomes or design vectors to evaluate.  shape = (n, dim)
         problem : Problem
             The optimization problem providing the objective and constraints.
 
@@ -1339,9 +1345,28 @@ class JoblibEvaluator(_BundledEvaluator):
         EvaluationResult
             Batched raw objective values and raw constraint values.
         """
-        x = np.atleast_2d(np.asarray(x, dtype=float))
-        ids = np.arange(len(x), dtype=np.int64)
-        result, failure = self._run_rows(x, problem, ids, detect_nan=False)
+        if problem.evaluation_adapter is None:
+            x = np.atleast_2d(np.asarray(x, dtype=float))
+            ids = np.arange(len(x), dtype=np.int64)
+            result, failure = self._run_rows(x, problem, ids, detect_nan=False)
+        else:
+            genomes = (
+                x
+                if isinstance(x, GenomeBatch)
+                else DenseVectorBatch(np.atleast_2d(np.asarray(x, dtype=float)))
+            )
+            running = _RUNNING_REQUEST.get()
+            if running is not None and x is running.payload:
+                query = _request_query(running)
+            else:
+                query = EvaluationQuery(
+                    request_id=np.int64(0),
+                    candidate_ids=np.arange(len(genomes), dtype=np.int64),
+                )
+            payload = problem.evaluation_adapter.transform(genomes, query)
+            rows = [_payload_value(payload, i) for i in range(len(genomes))]
+            ids = np.asarray(query.candidate_ids, dtype=np.int64)
+            result, failure = self._run_rows(rows, problem, ids, detect_nan=False)
         if failure is not None:
             raise failure
         assert result is not None
@@ -1353,18 +1378,26 @@ class JoblibEvaluator(_BundledEvaluator):
         """Evaluate every row of a request and keep the rows that succeed.
 
         An overridden ``evaluate_batch`` is used instead, and an exception it
-        raises fails every row.
+        raises fails every row.  With a problem evaluation adapter, the
+        adapter transforms the request once in the calling process and workers
+        evaluate the transformed rows.
         """
         if self._overrides_batch(JoblibEvaluator):
             return Evaluator.evaluate_request(self, request, problem)
-        x = np.atleast_2d(np.asarray(request.payload, dtype=float))
         ids = np.asarray(request.candidate_ids, dtype=np.int64)
-        result, failure = self._run_rows(x, problem, ids, detect_nan=True)
+        if problem.evaluation_adapter is None:
+            x = np.atleast_2d(np.asarray(request.payload, dtype=float))
+            result, failure = self._run_rows(x, problem, ids, detect_nan=True)
+        else:
+            query = _request_query(request)
+            payload = problem.evaluation_adapter.transform(request.payload, query)
+            rows = [_payload_value(payload, i) for i in range(len(request.payload))]
+            result, failure = self._run_rows(rows, problem, ids, detect_nan=True)
         return _request_result(request, result, failure)
 
     def _run_rows(
         self,
-        x: np.ndarray,
+        x: Any,
         problem: Problem,
         candidate_ids: np.ndarray,
         *,

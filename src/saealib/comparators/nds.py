@@ -26,7 +26,8 @@ def non_dominated_sort(
     NumPy dominance matrix accumulated one objective at a time (peak memory
     O(N^2), no (N, N, M) tensor), replacing the original Python double loop.
 
-    NaN rows are treated as infinitely bad and placed in the last front.
+    Each NaN row forms its own sentinel front in ``fronts`` after the real
+    fronts, while all NaN rows share the sentinel rank in ``ranks``.
 
     Parameters
     ----------
@@ -334,7 +335,7 @@ def crowding_distance(f_front: np.ndarray) -> np.ndarray:
         cd[order[0]] = np.inf
         cd[order[-1]] = np.inf
         f_range = f_front[order[-1], obj] - f_front[order[0], obj]
-        if f_range < 1e-12:
+        if not np.isfinite(f_range) or f_range < 1e-12:
             continue
         for k in range(1, n - 1):
             cd[order[k]] += (

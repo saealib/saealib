@@ -10,9 +10,9 @@ page_type: concept
 
 ## Dominatorの役割
 
-`Dominator`が実装を要求するメソッドは`dominance_matrix(f, direction=None)`の1つだけです。`f`はshape `(n, n_obj)`の目的関数値の行列で、`D[i, j]`が「行`i`が行`j`を支配するか」を示すshape `(n, n)`のブール行列を返します。`f`はNaNを含まない前提であり、呼び出し側がその保証を担います。
+`Dominator`が実装を要求するメソッドは`dominance_matrix(f, direction=None)`と`dominates_many(fa, f_matrix, direction=None)`の2つです。`f`はshape `(n, n_obj)`の目的関数値の行列で、`dominance_matrix`は`D[i, j]`が「行`i`が行`j`を支配するか」を示すshape `(n, n)`のブール行列を返します。`dominates_many`は1つの目的ベクトル`fa`を`f_matrix`の各行と比較し、`(fa_dominates, dominates_fa)`というそれぞれshape `(n,)`のブール配列を返します。`f`、`fa`、`f_matrix`はNaNを含まない前提であり、呼び出し側がその保証を担います。
 
-2点だけを比較する`dominates(fa, fb, direction=None) -> bool`も持ちますが、これは`dominance_matrix`から導出される既定実装であり、独自に`Dominator`を実装する際は`dominance_matrix`さえ実装すれば`dominates`との整合性が自動的に保証されます。内部では`fa`/`fb`を2行のスタックにして`dominance_matrix`を呼びます。`fa`にNaNが含まれる場合は常に`False`（支配しない）を返す一方、`fb`側のNaNは`+inf`に置き換えられ「常に支配される」個体として扱われる、という非対称な扱いになっています。
+2点だけを比較する`dominates(fa, fb, direction=None) -> bool`も持ちます。これは`dominates_many`から導出される既定実装で、`dominates_many(fa, fb[None, :], direction)`を呼び、その最初の結果を返します。`fa`にNaNが含まれる場合は常に`False`（支配しない）を返す一方、`fb`側のNaNは`+inf`に置き換えられ「常に支配される」個体として扱われる、という非対称な扱いになっています。
 
 ## 組み込みDominator
 
@@ -36,7 +36,7 @@ page_type: concept
 
 ## 独自Dominatorの実装方法
 
-独自の支配関係が必要な場合は、`Dominator`を継承して`dominance_matrix()`だけを実装すればよいです。次の例は、各目的にスケーリング係数をかけてからPareto支配を適用します。
+独自の支配関係が必要な場合は、`Dominator`を継承して`dominance_matrix()`と`dominates_many()`の両方を実装します。次の例は、各目的にスケーリング係数をかけてからPareto支配を適用します。
 
 ```python
 import numpy as np
@@ -51,7 +51,16 @@ class WeightedDominator(Dominator):
         self._pareto = ParetoDominator()
 
     def dominance_matrix(self, f, direction=None):
-        return self._pareto.dominance_matrix(f * self.scale, direction)
+        return self._pareto.dominance_matrix(
+            np.asarray(f, dtype=float) * self.scale, direction
+        )
+
+    def dominates_many(self, fa, f_matrix, direction=None):
+        return self._pareto.dominates_many(
+            np.asarray(fa, dtype=float) * self.scale,
+            np.asarray(f_matrix, dtype=float) * self.scale,
+            direction,
+        )
 ```
 
 `EpsilonDominator`と同様に、既存の`ParetoDominator`へ変換後の値を委譲する実装にすると、直接目的関数値を比較するロジックを自分で書かずに済みます。

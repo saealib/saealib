@@ -17,6 +17,7 @@ from saealib.population.population import (
     Individual,
     Population,
     PopulationAttribute,
+    _mapping_row_count,
 )
 from saealib.space.services import (
     DenseNumericView,
@@ -1123,7 +1124,7 @@ class ParetoMixin:
         """Append the rows of ``other`` without the ones that hold NaN in ``f``."""
         if isinstance(other, dict):
             values = other
-            size = np.asarray(next(iter(other.values()))).shape[0]
+            size = _mapping_row_count(other, cast(Any, self)._schema)
         else:
             size = len(other)
             names = [name for name in ("f", "id") if name in other.schema]

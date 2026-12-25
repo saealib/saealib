@@ -24,6 +24,7 @@ from __future__ import annotations
 import enum
 import numbers
 import re
+import warnings
 import weakref
 from collections.abc import Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
@@ -46,6 +47,7 @@ from saealib.component.roles import (
 from saealib.component.tree import _instance_dictionary, _slot_values
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution._active import _current_optimization
 from saealib.execution._archive_rows import (
     _STANDARD_COLUMNS,
     add_owner_rows,
@@ -821,6 +823,7 @@ class Optimizer(Component):
             archive,
             pareto_archive,
             columns=(),
+            problem=self.problem,
         )
         if not unstored.any():
             self._require_row_in_bounds(archive)
@@ -846,6 +849,12 @@ class Optimizer(Component):
         rows = np.flatnonzero(~np.isnan(values).any(axis=1))
         _check_stored_rows(self.problem, archive, rows)
         self._derive_stored_cv(archive, rows)
+        _warn_infinite_best_side(
+            getattr(_current_optimization(), "_run", None),
+            archive,
+            rows,
+            self.problem,
+        )
         if OBJECTIVE_SOURCE_COLUMN in archive.schema:
             source = archive.get_array(OBJECTIVE_SOURCE_COLUMN).copy()
             unknown = rows[source[rows] == UNKNOWN_SOURCE_CODE]
@@ -1205,6 +1214,71 @@ def _copy_declared_columns(candidates: Population, archive: Any) -> None:
             archive.update_array(name, values)
 
 
+def _warn_reevaluated_point(
+    run: Any, archive: Any, index: int, entry: Mapping[str, Any]
+) -> None:
+    """Warn once per run when the archive keeps an earlier value for a point."""
+    if run is None or getattr(run, "_reevaluated_point_warned", False):
+        return
+
+    def same(left: Any, right: Any) -> bool:
+        left_arr = np.asarray(left, dtype=float)
+        right_arr = np.asarray(right, dtype=float)
+        return left_arr.shape == right_arr.shape and bool(
+            np.allclose(left_arr, right_arr, rtol=1e-12, atol=0.0, equal_nan=True)
+        )
+
+    differs = not same(archive.get_array("f")[index], entry["f"])
+    if not differs and "g" in archive.schema and "g" in entry:
+        differs = not same(archive.get_array("g")[index], entry["g"])
+    if not differs:
+        return
+    run._reevaluated_point_warned = True
+    warnings.warn(
+        "a true evaluation of a point the archive already holds was dropped "
+        "because its objective or constraint values differ from the stored "
+        "values; the archive and result() keep the first value, and a later "
+        "value may remain in the population or the Pareto archive",
+        RuntimeWarning,
+        stacklevel=3,
+    )
+
+
+def _warn_infinite_best_side(
+    run: Any, owner: Any, rows: np.ndarray, problem: Any
+) -> None:
+    """Warn once per run that a true objective is infinite on its best side."""
+    if (
+        run is None
+        or problem is None
+        or getattr(run, "_infinite_best_side_warned", False)
+    ):
+        return
+    if "f" not in getattr(owner, "schema", {}) or not len(rows):
+        return
+    values = np.asarray(owner.get_array("f"), dtype=float)[rows]
+    signs = np.asarray(problem.direction, dtype=float)
+    if values.ndim != 2 or values.shape[1] != len(signs):
+        return
+    with np.errstate(invalid="ignore"):
+        best_side = np.isposinf(values * signs)
+    if not best_side.any():
+        return
+    from saealib.execution.commit import same_evaluated_problem
+
+    if not same_evaluated_problem(problem, run.optimization.problem):
+        return
+    run._infinite_best_side_warned = True
+    warnings.warn(
+        "an objective value is infinite on its best side (-inf for a minimized "
+        "objective, +inf for a maximized one); it ranks best and becomes the "
+        "answer when it satisfies the constraints, and probably comes from an "
+        "error in the objective function",
+        RuntimeWarning,
+        stacklevel=3,
+    )
+
+
 def _intake(
     owner: Population,
     rows: Any,
@@ -1213,6 +1287,8 @@ def _intake(
     *,
     population: Population | None = None,
     columns: Iterable[str] | None = (),
+    run: Any = None,
+    problem: Any = None,
 ) -> None:
     """Record evaluated rows of ``owner`` in an optimization node's collections.
 
@@ -1233,6 +1309,15 @@ def _intake(
         Further columns of ``owner`` to copy into an archive entry, read as
         `append_archive_rows` reads them.  The empty iterable copies the
         standard fields only, ``None`` every column the target declares.
+    run : run or None, optional
+        Run whose archive state is being recorded.  When given, a true
+        evaluation the archive drops because it already holds that point with
+        different objective or constraint values emits one ``RuntimeWarning``
+        per run.
+    problem : Problem or None, optional
+        Problem whose objective directions apply.  When given, a true objective
+        value infinite on its best side emits one ``RuntimeWarning`` per run
+        for the run's own problem.
 
     Notes
     -----
@@ -1244,7 +1329,22 @@ def _intake(
     the archive's entry.
     """
     chosen = np.asarray(tuple(rows), dtype=np.intp)
-    append_archive_rows(archive, pareto_archive, owner, chosen, columns=columns)
+
+    def kept_existing(target: Any, index: int, entry: Mapping[str, Any]) -> None:
+        _warn_reevaluated_point(run, target, index, entry)
+
+    append_archive_rows(
+        archive,
+        pareto_archive,
+        owner,
+        chosen,
+        columns=columns,
+        on_kept_existing=kept_existing if run is not None else None,
+    )
+    warning_run = run
+    if warning_run is None:
+        warning_run = getattr(_current_optimization(), "_run", None)
+    _warn_infinite_best_side(warning_run, owner, chosen, problem)
     if population is not None:
         population._extend_internal(owner.extract(chosen), preserve_ids=True)
 

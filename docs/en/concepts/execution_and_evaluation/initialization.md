@@ -39,6 +39,7 @@ With `RepeatedEvaluation(k)` as the strategy's planner, every initial candidate 
 | `SobolInitializer` | `scipy.stats.qmc.Sobol(scramble=True)` samples in vector `x` form |
 
 All four share the constructor `(n_init_archive, n_init_population, seed=None)`.
+The three vector initializers sample between the bounds and need finite bounds: a variable without a finite lower or upper bound raises `ValidationError` before the first evaluation. `GenomeInitializer` needs finite bounds only when the space's `sample()` draws between the bounds. Use finite bounds or an initializer of your own that does not sample between the bounds.
 The vector initializers write candidates into the population's `x` column; `GenomeInitializer` writes `genome` through the problem's `SearchSpace`.
 The runtime applies the archive and population sizes after ranking, using `n_init_population` to keep the top candidates.
 Rounding can turn several candidates of a small discrete space into the same row. The archive stores that row once, and the evaluated duplicates fill the initial population up to `n_init_population`.

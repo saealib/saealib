@@ -23,7 +23,7 @@ Feedback名前空間は、戦略がアルゴリズムの`tell()`呼び出しに�
    saealib.ComparatorWorstFallback
 ```
 
-`TrueOnlyFeedback`は真の評価だけを使い、`PredictedFeedback`はサロゲートによる目的値予測を使い、`MixedFeedback`は真の値を優先して不足する行を予測で埋め、`NoFeedback`は空のフィードバック結果を返します。`ComparatorWorstFallback`は別のビルダーを包み、利用できる値がない候補にフォールバック方針を適用します。
+`TrueOnlyFeedback`は真の評価だけを使い、`PredictedFeedback`は各行の`evaluated_mask`をfalseにしてサロゲートによる目的値予測を使い、`MixedFeedback`は真の値を優先して不足する行を予測で埋め、`NoFeedback`は空のフィードバック結果を返します。`ComparatorWorstFallback`は別のビルダーを包み、利用できる値がない候補にフォールバック方針を適用します。
 
 ## 方針
 

@@ -103,6 +103,7 @@ def append_archive_rows(
     rows: Any,
     *,
     columns: Iterable[str] | None = (),
+    on_kept_existing: Any = None,
 ) -> None:
     """Append the rows of ``owner`` to the archive and to the Pareto archive.
 
@@ -144,17 +145,24 @@ def append_archive_rows(
     labelled = IN_BOUNDS_COLUMN in archive.schema
     for row in rows:
         individual = owner[int(row)]
-        archive.add(
-            _row_entry(
-                main,
-                main_source,
-                owner,
-                int(row),
-                individual,
-                has_id,
-                main_constraints,
-            )
+        entry = _row_entry(
+            main,
+            main_source,
+            owner,
+            int(row),
+            individual,
+            has_id,
+            main_constraints,
         )
+        before = len(archive)
+        kept_index = archive.add(entry)
+        if (
+            on_kept_existing is not None
+            and getattr(archive, "duplicate_policy", None) == "keep_first"
+            and kept_index is not None
+            and 0 <= int(kept_index) < before
+        ):
+            on_kept_existing(archive, int(kept_index), entry)
         if labelled and not archive._genomes_in_bounds(individual.genome)[0]:
             continue
         if not has_id or int(individual.id) not in set(

@@ -28,6 +28,7 @@ from scipy.stats import norm
 from saealib import EqualityConstraint, InequalityConstraint, Problem
 from saealib.acquisition import (
     AcquisitionFunction,
+    BatchExpectedImprovement,
     CORSReference,
     ExpectedImprovement,
     LowerConfidenceBound,
@@ -1336,3 +1337,73 @@ class TestDirectionSensitiveOptOut:
     def test_ei_lcb_parego_smsego_ehvi_are_direction_sensitive(self) -> None:
         assert ExpectedImprovement.direction_sensitive is True
         assert LowerConfidenceBound.direction_sensitive is True
+
+
+def test_ei_reference_uses_only_finite_archive_rows() -> None:
+    archive = _archive([[2.0], [-np.inf], [np.inf], [3.0]])
+    acquisition = ExpectedImprovement()
+    with _standalone(acquisition, _problem_with_constraints([]), seed=0):
+        reference = acquisition.compute_reference(archive)
+    np.testing.assert_array_equal(reference, [2.0])
+
+
+def test_batch_ei_scores_ignore_infinite_archive_rows() -> None:
+    with_infinities = _archive([[-np.inf], [2.0], [np.inf]])
+    finite_only = _archive([[2.0]])
+    prediction = objective_prediction(value=[[1.0], [3.0]], std=[[0.5], [0.5]])
+    candidates = np.zeros((2, 1))
+    acquisition = BatchExpectedImprovement(n_draws=8)
+    with _standalone(acquisition, _problem_with_constraints([]), seed=0):
+        with_infinite_result = acquisition.evaluate(
+            candidates,
+            prediction,
+            with_infinities,
+            np.random.default_rng(4),
+            prepared=None,
+            progress=_progress(0),
+        )
+        finite_result = acquisition.evaluate(
+            candidates,
+            prediction,
+            finite_only,
+            np.random.default_rng(4),
+            prepared=None,
+            progress=_progress(0),
+        )
+    np.testing.assert_allclose(with_infinite_result.scores, finite_result.scores)
+    np.testing.assert_array_equal(
+        with_infinite_result.artifacts["order"], finite_result.artifacts["order"]
+    )
+    np.testing.assert_allclose(
+        with_infinite_result.artifacts["qei"], finite_result.artifacts["qei"]
+    )
+
+
+def test_ei_and_batch_ei_refuse_an_archive_with_only_infinite_objectives() -> None:
+    archive = _archive([[np.inf], [-np.inf]])
+    ei = ExpectedImprovement()
+    with (
+        _standalone(ei, _problem_with_constraints([]), seed=0),
+        pytest.raises(
+            ValidationError,
+            match="no row inside the bounds with finite objective values",
+        ),
+    ):
+        ei.compute_reference(archive)
+    batch = BatchExpectedImprovement(n_draws=4)
+    prediction = objective_prediction(value=[[1.0]], std=[[0.5]])
+    with (
+        _standalone(batch, _problem_with_constraints([]), seed=0),
+        pytest.raises(
+            ValidationError,
+            match="no row inside the bounds with finite objective values",
+        ),
+    ):
+        batch.evaluate(
+            np.zeros((1, 1)),
+            prediction,
+            archive,
+            np.random.default_rng(0),
+            prepared=None,
+            progress=_progress(0),
+        )

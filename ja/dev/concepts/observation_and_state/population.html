@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Population &#8212; saealib 0.1.1.dev261+gf06b376a3 ドキュメント</title>
+    <title>Population &#8212; saealib 0.1.1.dev262+g835624b15 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=67f9fdc1"></script>
+    <script src="../../_static/documentation_options.js?v=71b3440f"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -703,7 +703,7 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 <section id="archive">
 <h2>Archive<a class="headerlink" href="#archive" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Archive</span></code>は、<code class="docutils literal notranslate"><span class="pre">ArchiveMixin</span></code>を<code class="docutils literal notranslate"><span class="pre">Population</span></code>にミックスインした具象クラスで、評価済み解を重複なく蓄積する目的で使います。</p>
-<p><code class="docutils literal notranslate"><span class="pre">add(element,</span> <span class="pre">**kwargs)</span></code>は<code class="docutils literal notranslate"><span class="pre">append</span></code>とほぼ同じ引数を取りますが、重複解を無視する点が異なります。実行がすでにアーカイブにある点の真の評価を追加し、その<code class="docutils literal notranslate"><span class="pre">f</span></code>または<code class="docutils literal notranslate"><span class="pre">g</span></code>が保存値と異なる場合、実行ごとに1回<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>を送出します。アーカイブと<code class="docutils literal notranslate"><span class="pre">result()</span></code>は最初の値を保持し、後の値はPopulationまたはParetoアーカイブに残ることがあります。
+<p><code class="docutils literal notranslate"><span class="pre">add(element,</span> <span class="pre">**kwargs)</span></code>は<code class="docutils literal notranslate"><span class="pre">append</span></code>とほぼ同じ引数を取りますが、重複解を無視する点が異なります。実行がすでにアーカイブにある点の真の評価を追加し、その<code class="docutils literal notranslate"><span class="pre">f</span></code>または<code class="docutils literal notranslate"><span class="pre">g</span></code>が保存値と異なる場合、実行ごとに1回<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>を送出します。アーカイブと<code class="docutils literal notranslate"><span class="pre">result()</span></code>は最初の値を保持します。
 重複判定に使う属性は<code class="docutils literal notranslate"><span class="pre">key_attr</span></code>引数（既定<code class="docutils literal notranslate"><span class="pre">&quot;x&quot;</span></code>）で指定し、<code class="docutils literal notranslate"><span class="pre">atol</span></code>/<code class="docutils literal notranslate"><span class="pre">rtol</span></code>で許容誤差を調整します。
 <code class="docutils literal notranslate"><span class="pre">get_knn(x,</span> <span class="pre">k)</span></code>はkd-tree（初回呼び出し時に遅延構築される）による近傍検索を、問題の単位で行います。<a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">LocalSurrogateManager</span></a>の既定<code class="docutils literal notranslate"><span class="pre">training_set</span></code>は、変数を<a class="reference internal" href="../surrogate_modeling/transforms.html"><span class="std std-doc">変換しない</span></a>ときにこれを使います。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span>
@@ -720,6 +720,7 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 <section id="paretoarchive">
 <h2>ParetoArchive<a class="headerlink" href="#paretoarchive" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code>は、<code class="docutils literal notranslate"><span class="pre">ParetoMixin</span></code>を<code class="docutils literal notranslate"><span class="pre">Population</span></code>にミックスインした具象クラスで、非優越解集合を常時維持します。</p>
+<p>実行中の<code class="docutils literal notranslate"><span class="pre">pareto_archive</span></code>は、メインアーカイブの非劣解の行を記録します。同じ点は1回だけ現れ、目的値が等しい異なる点は両方残ります。最終的な答えには<code class="docutils literal notranslate"><span class="pre">result.front()</span></code>を使ってください。</p>
 <p>新規解を追加するたびに、その解に支配される既存解を削除し、新規解自体が既存解に支配されている場合はその新規解を破棄します。
 <code class="docutils literal notranslate"><span class="pre">f</span></code>にNaNを含む行は格納されず、<code class="docutils literal notranslate"><span class="pre">add</span></code>は<code class="docutils literal notranslate"><span class="pre">-1</span></code>を返します。無限大の目的値は値として格納され、そのまま順位付けに使われます。
 支配関係の判定は実行可能性優先方式で行われます。

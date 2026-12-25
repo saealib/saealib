@@ -98,7 +98,7 @@ opt = Optimizer(
 with opt.create_runtime(seed=0) as runtime:
     runtime.run()
     result = runtime.result()
-pareto_f = result.pareto_archive.get_array("f")
+_, pareto_f = result.front()
 ```
 
 `comparator=NSGA3Comparator(reference_points)`の指定は省略できません。 NSGA-IIでは`NSGA2Comparator`が`n_obj > 1`のときの既定値なので同じ呼び出しを省略できましたが、NSGA-IIIではSPEA2と同様に明示的なcomparatorの設定が必要になります。

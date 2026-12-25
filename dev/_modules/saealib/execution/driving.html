@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev261+gf06b376a3 documentation</title>
+    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev262+g835624b15 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=fee3466f"></script>
+    <script src="../../../_static/documentation_options.js?v=e8a9ffa1"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -2241,7 +2241,7 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">&quot;a true evaluation of a point the archive already holds was dropped &quot;</span>
         <span class="s2">&quot;because its objective or constraint values differ from the stored &quot;</span>
         <span class="s2">&quot;values; the archive and result() keep the first value, and a later &quot;</span>
-        <span class="s2">&quot;value may remain in the population or the Pareto archive&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;value may remain in the population&quot;</span><span class="p">,</span>
         <span class="ne">RuntimeWarning</span><span class="p">,</span>
         <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
     <span class="p">)</span>
@@ -2304,7 +2304,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    archive : Archive</span>
 <span class="sd">        Archive that receives every row.</span>
 <span class="sd">    pareto_archive : Archive or ParetoArchive</span>
-<span class="sd">        Pareto archive that receives every row it does not carry yet.</span>
+<span class="sd">        Pareto archive that receives every row whose candidate ID it does not</span>
+<span class="sd">        carry yet, except that under ``&quot;keep_first&quot;`` it receives only a row the</span>
+<span class="sd">        archive added as a new one.  A point the archive already holds adds no</span>
+<span class="sd">        row to either archive under ``&quot;keep_first&quot;``.</span>
 <span class="sd">    population : Population or None, optional</span>
 <span class="sd">        Population that also receives the rows, each with its candidate ID;</span>
 <span class="sd">        ``None`` records the rows in the archives only.</span>
@@ -2329,7 +2332,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    passes the rows it means, and the rows enter in the order given.  Two rows</span>
 <span class="sd">    with the same genome are not merged here: the archive&#39;s duplicate policy</span>
 <span class="sd">    decides between them, so under ``keep_first`` the row taken in earlier wins</span>
-<span class="sd">    the archive&#39;s entry.</span>
+<span class="sd">    the archive&#39;s entry and a point the archive already holds adds no row to</span>
+<span class="sd">    either archive.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">chosen</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
 

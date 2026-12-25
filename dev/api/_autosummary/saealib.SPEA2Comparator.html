@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.SPEA2Comparator &#8212; saealib 0.1.1.dev261+gf06b376a3 documentation</title>
+    <title>saealib.SPEA2Comparator &#8212; saealib 0.1.1.dev262+g835624b15 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=fee3466f"></script>
+    <script src="../../_static/documentation_options.js?v=e8a9ffa1"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1267,14 +1267,15 @@ minimizes outside a run.</p></li>
 <dt class="sig sig-object py" id="saealib.SPEA2Comparator.take">
 <span class="sig-prename descclassname"><span class="pre">SPEA2Comparator.</span></span><span class="sig-name descname"><span class="pre">take</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.SPEA2Comparator.take" title="Link to this definition">#</a></dt>
 <dd><p>Take the evaluated rows of an inner optimization into this one.</p>
-<p>Every row of <code class="docutils literal notranslate"><span class="pre">result.archive</span></code> enters the archive and the Pareto
+<p>Each row of <code class="docutils literal notranslate"><span class="pre">result.archive</span></code> is offered to the archive and the Pareto
 archive of the optimization this component belongs to, in order and with
 its identifier.  A row whose identifier the archive already holds is
 skipped; a genome the archive already holds follows the archive’s
-duplicate policy.  The population does not change: whether a row belongs
-there is for the strategy to decide.  <code class="docutils literal notranslate"><span class="pre">fe</span></code> does not change either,
-because the rows were counted when they were evaluated.  Call this where
-<a class="reference internal" href="#saealib.SPEA2Comparator.branch" title="saealib.SPEA2Comparator.branch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">branch()</span></code></a> may be called.</p>
+duplicate policy.  Under <code class="docutils literal notranslate"><span class="pre">keep_first</span></code> a point the archive already
+holds adds no row to either archive.  The population does not change:
+whether a row belongs there is for the strategy to decide.  <code class="docutils literal notranslate"><span class="pre">fe</span></code> does
+not change either, because the rows were counted when they were
+evaluated.  Call this where <a class="reference internal" href="#saealib.SPEA2Comparator.branch" title="saealib.SPEA2Comparator.branch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">branch()</span></code></a> may be called.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>result</strong> (<em>OptimizationState</em>) – What <a class="reference internal" href="#saealib.SPEA2Comparator.solve" title="saealib.SPEA2Comparator.solve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">solve()</span></code></a> returned, or the <code class="docutils literal notranslate"><span class="pre">observation</span></code> of an inner or a

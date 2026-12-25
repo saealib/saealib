@@ -7,10 +7,16 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Final
 
+import numpy as np
+
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.transforms import BoundsScaling, Scaling, _Step
 
 _KEY: Final = "_transform_setting"
+_DEFAULT: Final[dict[str, tuple[Any, ...]]] = {
+    "x": (),
+    "f": (),
+}
 
 
 class _Unset:
@@ -105,3 +111,131 @@ def _set_transform(component: Any, given: Mapping[str, Any]) -> None:
         if value is not _UNSET
     }
     _store_setting(component, replace(_own_setting(component) or _Setting(), **changes))
+
+
+@dataclass(frozen=True)
+class _Chosen:
+    """The steps in effect for one component and who chose them."""
+
+    steps: tuple[Any, ...]
+    source: str
+
+    @property
+    def explicit(self) -> bool:
+        return self.source not in ("class default", "default")
+
+
+def _choose(component: Any, name: str) -> _Chosen:
+    """Return the steps the component is told to use, else the default ones."""
+    own = _own_setting(component)
+    if own is not None and getattr(own, name) is not _UNSET:
+        return _Chosen(getattr(own, name), "own setting")
+    declared = type(component).default_transform
+    if name in declared:
+        return _Chosen(_as_steps(declared[name]), "class default")
+    return _Chosen(_DEFAULT[name], "default")
+
+
+class _Fitted:
+    """Steps with their measured shifts and widths."""
+
+    def __init__(
+        self,
+        steps: tuple[Any, ...],
+        rows: np.ndarray | None,
+        bounds: tuple[np.ndarray, np.ndarray] | None,
+        columns: int,
+    ) -> None:
+        self.columns = columns
+        self.maps: list[Any] = []
+        for step in steps:
+            used = _used_columns(step, columns)
+            if isinstance(step, Scaling):
+                part = np.empty((0, len(used))) if rows is None else rows[:, used]
+                limits = None if bounds is None else tuple(b[used] for b in bounds)
+                shift, width = _checked_fit(step, part, limits, len(used))
+                full_shift, full_width = np.zeros(columns), np.ones(columns)
+                full_shift[used], full_width[used] = shift, width
+                self.maps.append((full_shift, full_width))
+            else:
+                self.maps.append((step, used))
+            if rows is not None:
+                rows = self._one(self.maps[-1], rows)
+            if bounds is not None:
+                ends = [self._one(self.maps[-1], b[None, :])[0] for b in bounds]
+                bounds = np.minimum(*ends), np.maximum(*ends)
+
+    @staticmethod
+    def _one(step: Any, values: np.ndarray) -> np.ndarray:
+        first, second = step
+        if isinstance(first, np.ndarray):
+            return (values - first) / second
+        out = np.array(values, dtype=float)
+        changed = np.asarray(first.apply(out[:, second]), dtype=float)
+        if changed.shape != (len(out), len(second)):
+            raise ValidationError(
+                f"{type(first).__name__}.apply() returned shape {changed.shape}, "
+                f"expected {(len(out), len(second))}"
+            )
+        before = out[:, second]
+        bad = np.isfinite(before) & ~np.isfinite(changed)
+        bad |= np.isnan(changed) & ~np.isnan(before)
+        if bad.any():
+            row, column = np.argwhere(bad)[0]
+            raise ValidationError(
+                f"{type(first).__name__} has no finite value for "
+                f"{out[row, second[column]]:g} in column {second[column]}"
+            )
+        out[:, second] = changed
+        return out
+
+    def forward(self, values: np.ndarray) -> np.ndarray:
+        """Return ``values`` transformed; paired columns are transformed alike."""
+        values = np.asarray(values, dtype=float)
+        rows = values.reshape(1, -1) if values.ndim == 1 else values
+        pairs = rows.shape[1] == 2 * self.columns
+        if pairs:
+            rows = rows.reshape(-1, self.columns)
+        elif rows.shape[1] != self.columns:
+            raise ValidationError(
+                f"the transform was measured on {self.columns} columns, but the "
+                f"values have {rows.shape[1]}. Use with_transform(x=None) for a "
+                "component whose columns are not the variables."
+            )
+        for step in self.maps:
+            rows = self._one(step, rows)
+        return rows.reshape(values.shape)
+
+
+def _used_columns(step: Any, columns: int) -> np.ndarray:
+    if step.columns is None:
+        return np.arange(columns)
+    used = np.asarray(step.columns)
+    if used.size and (
+        used.dtype.kind not in "iu"
+        or used.min() < 0
+        or used.max() >= columns
+        or len(set(used.tolist())) != len(used)
+    ):
+        raise ValidationError(
+            f"{type(step).__name__}(columns={step.columns}) does not fit "
+            f"{columns} columns, which are numbered from 0"
+        )
+    return used.astype(int)
+
+
+def _checked_fit(
+    step: Any, values: np.ndarray, bounds: Any, columns: int
+) -> tuple[np.ndarray, np.ndarray]:
+    shift, width = (np.asarray(v, dtype=float) for v in step.fit(values, bounds))
+    if (
+        shift.shape != (columns,)
+        or width.shape != (columns,)
+        or not (np.isfinite(shift).all() and np.isfinite(width).all())
+        or (width < 0).any()
+    ):
+        raise ValidationError(
+            f"{type(step).__name__}.fit() must return two finite arrays of shape "
+            f"({columns},), the second without a negative value"
+        )
+    return shift, np.where(width > 0, width, 1.0)

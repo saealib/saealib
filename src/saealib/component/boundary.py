@@ -64,6 +64,7 @@ from saealib.component._direction import (
 from saealib.component._transformed_calls import (
     _ADAPTERS,
     _same_role_inside,
+    _warn_unbound,
 )
 from saealib.component.base import (
     _ACTIVE_ROLE,
@@ -296,6 +297,7 @@ def _call(
 ) -> Any:
     binding = _binding_of(component)
     if binding is None:
+        _warn_unbound(component, contract.role, contract.method)
         return contract.function(component, *args, **kwargs)
     return _invoke(contract, binding, component, args, kwargs)
 
@@ -479,7 +481,7 @@ def _run_body(
         def run(values: dict[str, Any]) -> Any:
             return _call_with(contract, component, values)
 
-        return adapter(run, component, binding, given)
+        return adapter(run, component, binding, given, outer)
 
 
 def _call_with(

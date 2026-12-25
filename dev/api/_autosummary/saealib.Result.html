@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.Result &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
+    <title>saealib.Result &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
+    <script src="../../_static/documentation_options.js?v=32325c2c"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1064,9 +1064,9 @@ ones, and feasible solutions are ranked by Pareto dominance. When
 no solution is feasible, the default criterion uses the first row
 with the minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code> for a single-objective problem and the
 non-dominated rows among the minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code> rows for a
-multi-objective problem. A supplied criterion keeps its own
-<code class="docutils literal notranslate"><span class="pre">direction</span></code> and constraint rule: the rows with the smallest rule
-tier are ranked by the criterion.</p>
+multi-objective problem. A supplied criterion ranks in the direction
+of this result’s problem and keeps its own constraint rule: the rows
+with the smallest rule tier are ranked by the criterion.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>Design variables with shape <code class="docutils literal notranslate"><span class="pre">(dim,)</span></code> and objective values with
@@ -1096,9 +1096,9 @@ Pareto dominance with the criterion’s own sorter. When no solution
 is feasible, the default criterion returns the first row with the
 minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code> for a single-objective problem and the non-dominated
 rows among the minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code> rows for a multi-objective problem.
-A supplied criterion keeps its own <code class="docutils literal notranslate"><span class="pre">direction</span></code> and constraint
-rule: the rows with the smallest rule tier are filtered by the
-criterion.</p>
+A supplied criterion works in the direction of this result’s problem
+and keeps its own constraint rule: the rows with the smallest rule
+tier are filtered by the criterion.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>Design variables with shape <code class="docutils literal notranslate"><span class="pre">(n_front,</span> <span class="pre">dim)</span></code> and objective values

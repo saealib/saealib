@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.ConstraintRule &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
+    <title>saealib.ConstraintRule &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
+    <script src="../../_static/documentation_options.js?v=32325c2c"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -859,8 +859,21 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="saealib.ConstraintRule">
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">ConstraintRule</span></span><a class="reference internal" href="../../_modules/saealib/comparators/rules.html#ConstraintRule"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.ConstraintRule" title="Link to this definition">#</a></dt>
-<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Component</span></code></p>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">_Directed</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Component</span></code></p>
 <p>Decide which rows come first and by which values they are compared.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="saealib.ConstraintRule.direction">
+<span class="sig-name descname"><span class="pre">direction</span></span><a class="headerlink" href="#saealib.ConstraintRule.direction" title="Link to this definition">#</a></dt>
+<dd><p>Per-objective direction (+1 = maximize, -1 = minimize) the comparator
+that applies this rule ranks in.  Read-only.  Inside <a class="reference internal" href="#saealib.ConstraintRule.apply" title="saealib.ConstraintRule.apply"><code class="xref py py-meth docutils literal notranslate"><span class="pre">apply()</span></code></a> it is
+always an array.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray or None</p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <p class="rubric">Methods</p>
@@ -1177,7 +1190,10 @@ optimization; its bounds may differ.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.ConstraintRule"><code class="docutils literal notranslate"><span class="pre">ConstraintRule</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.ConstraintRule"><code class="docutils literal notranslate"><span class="pre">ConstraintRule</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.ConstraintRule.direction"><code class="docutils literal notranslate"><span class="pre">ConstraintRule.direction</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.ConstraintRule.__init__"><code class="docutils literal notranslate"><span class="pre">ConstraintRule.__init__()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.ConstraintRule.apply"><code class="docutils literal notranslate"><span class="pre">ConstraintRule.apply()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.ConstraintRule.branch"><code class="docutils literal notranslate"><span class="pre">ConstraintRule.branch()</span></code></a></li>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>CORS-RBF (Constrained Optimization using Response Surfaces) &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
+    <title>CORS-RBF (Constrained Optimization using Response Surfaces) &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=65fb74a3"></script>
+    <script src="../_static/documentation_options.js?v=32325c2c"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1102,7 +1102,7 @@ It has been proven that, as long as the search pattern contains at least one non
 <span class="p">)</span>
 <span class="n">surrogate_manager</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span><span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">()))</span>
 <span class="c1"># delta=None uses the candidate-pool maximin approximation</span>
-<span class="n">acquisition</span> <span class="o">=</span> <span class="n">CORSDistance</span><span class="p">(</span><span class="n">delta</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span>
+<span class="n">acquisition</span> <span class="o">=</span> <span class="n">CORSDistance</span><span class="p">(</span><span class="n">delta</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
 <span class="c1"># n_select=1: source-faithful one-candidate-per-decision cadence</span>
 <span class="n">strategy</span> <span class="o">=</span> <span class="n">PreSelectionStrategy</span><span class="p">(</span><span class="n">n_candidates</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">n_select</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 

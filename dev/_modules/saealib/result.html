@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.result &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
+    <title>saealib.result &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
+    <script src="../../_static/documentation_options.js?v=32325c2c"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -962,6 +962,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">AbstractContextManager</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
 
@@ -1095,9 +1096,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            no solution is feasible, the default criterion uses the first row</span>
 <span class="sd">            with the minimum ``cv`` for a single-objective problem and the</span>
 <span class="sd">            non-dominated rows among the minimum ``cv`` rows for a</span>
-<span class="sd">            multi-objective problem. A supplied criterion keeps its own</span>
-<span class="sd">            ``direction`` and constraint rule: the rows with the smallest rule</span>
-<span class="sd">            tier are ranked by the criterion.</span>
+<span class="sd">            multi-objective problem. A supplied criterion ranks in the direction</span>
+<span class="sd">            of this result&#39;s problem and keeps its own constraint rule: the rows</span>
+<span class="sd">            with the smallest rule tier are ranked by the criterion.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -1114,6 +1115,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">is_default</span> <span class="o">=</span> <span class="n">criterion</span> <span class="ow">is</span> <span class="kc">None</span>
         <span class="n">criterion</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_criterion</span><span class="p">(</span><span class="n">criterion</span><span class="p">)</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ranking_in_problem_direction</span><span class="p">(</span><span class="n">criterion</span><span class="p">):</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_best_row</span><span class="p">(</span><span class="n">criterion</span><span class="p">,</span> <span class="n">is_default</span><span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_best_row</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">criterion</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span> <span class="n">is_default</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
         <span class="n">f</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_archive_values</span><span class="p">()</span>
         <span class="n">inside</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_in_bounds_indices</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">is_default</span><span class="p">:</span>
@@ -1130,13 +1138,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators.rules</span><span class="w"> </span><span class="kn">import</span> <span class="n">_rule_binding</span>
                 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._bindings</span><span class="w"> </span><span class="kn">import</span> <span class="n">_binding_of</span>
 
-                <span class="n">direction</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">criterion</span><span class="p">,</span> <span class="s2">&quot;direction&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
                 <span class="k">with</span> <span class="p">(</span>
                     <span class="n">_rule_binding</span><span class="p">(</span>
                         <span class="n">rule</span><span class="p">,</span>
-                        <span class="kc">None</span>
-                        <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span>
-                        <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span>
+                        <span class="n">criterion</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span>
                         <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">),</span>
                         <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span>
                     <span class="p">)</span>
@@ -1147,8 +1152,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">order</span> <span class="o">=</span> <span class="n">criterion</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
             <span class="n">index</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">inside</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">order</span><span class="p">[</span><span class="mi">0</span><span class="p">])])</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_archive_row</span><span class="p">(</span><span class="n">index</span><span class="p">)</span></div>
-
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_archive_row</span><span class="p">(</span><span class="n">index</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Result.front">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.Result.html#saealib.Result.front">[docs]</a>
@@ -1167,9 +1171,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            is feasible, the default criterion returns the first row with the</span>
 <span class="sd">            minimum ``cv`` for a single-objective problem and the non-dominated</span>
 <span class="sd">            rows among the minimum ``cv`` rows for a multi-objective problem.</span>
-<span class="sd">            A supplied criterion keeps its own ``direction`` and constraint</span>
-<span class="sd">            rule: the rows with the smallest rule tier are filtered by the</span>
-<span class="sd">            criterion.</span>
+<span class="sd">            A supplied criterion works in the direction of this result&#39;s problem</span>
+<span class="sd">            and keeps its own constraint rule: the rows with the smallest rule</span>
+<span class="sd">            tier are filtered by the criterion.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -1186,6 +1190,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">is_default</span> <span class="o">=</span> <span class="n">criterion</span> <span class="ow">is</span> <span class="kc">None</span>
         <span class="n">criterion</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_criterion</span><span class="p">(</span><span class="n">criterion</span><span class="p">)</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ranking_in_problem_direction</span><span class="p">(</span><span class="n">criterion</span><span class="p">):</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_front_rows</span><span class="p">(</span><span class="n">criterion</span><span class="p">,</span> <span class="n">is_default</span><span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_front_rows</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">criterion</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span> <span class="n">is_default</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
         <span class="n">f</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_archive_values</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">is_default</span><span class="p">:</span>
             <span class="n">pool</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_selection_pool</span><span class="p">()</span>
@@ -1207,19 +1218,23 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">ranking</span><span class="o">=</span><span class="n">ranking</span><span class="p">,</span>
                 <span class="p">)</span>
             <span class="p">]</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_archive_rows</span><span class="p">(</span><span class="n">indices</span><span class="p">)</span></div>
-
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_archive_rows</span><span class="p">(</span><span class="n">indices</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_resolve_criterion</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">criterion</span><span class="p">:</span> <span class="n">Comparator</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Comparator</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span><span class="p">,</span> <span class="n">ParetoComparator</span>
 
         <span class="k">if</span> <span class="n">criterion</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">ParetoComparator</span><span class="p">(</span>
-                <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span>
-            <span class="p">)</span>
+            <span class="k">return</span> <span class="n">ParetoComparator</span><span class="p">()</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">criterion</span><span class="p">,</span> <span class="n">Comparator</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;criterion must be a Comparator instance or None.&quot;</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">criterion</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_ranking_in_problem_direction</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">criterion</span><span class="p">:</span> <span class="n">Comparator</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AbstractContextManager</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._direction</span><span class="w"> </span><span class="kn">import</span> <span class="n">_passing</span>
+
+        <span class="k">return</span> <span class="n">_passing</span><span class="p">(</span><span class="n">criterion</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_archive_values</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
         <span class="n">archive</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span>
@@ -1282,7 +1297,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">sorter</span><span class="p">):</span>
                 <span class="n">sorter</span> <span class="o">=</span> <span class="n">non_dominated_sort</span>
             <span class="n">feature</span> <span class="o">=</span> <span class="n">f</span><span class="p">[</span><span class="n">pool</span><span class="p">]</span> <span class="k">if</span> <span class="n">values</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">values</span><span class="p">[</span><span class="n">pool</span><span class="p">]</span>
-            <span class="n">direction</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">criterion</span><span class="p">,</span> <span class="s2">&quot;direction&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="n">direction</span> <span class="o">=</span> <span class="n">criterion</span><span class="o">.</span><span class="n">direction</span>
             <span class="k">if</span> <span class="n">values</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">direction</span> <span class="o">=</span> <span class="n">_extended_direction</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">feature</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
             <span class="n">ranks</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">sorter</span><span class="p">(</span>

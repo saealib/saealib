@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Problem &#8212; saealib 0.1.1.dev250+gd0425ba46 ドキュメント</title>
+    <title>Problem &#8212; saealib 0.1.1.dev251+g52ed09499 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=fce1cf0d"></script>
+    <script src="../../_static/documentation_options.js?v=ab28e782"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -665,7 +665,7 @@
 <p>3つとも<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>、<code class="docutils literal notranslate"><span class="pre">minimize</span></code>、<code class="docutils literal notranslate"><span class="pre">maximize</span></code>が受け取り、presetに保存でき、実行時の位置（<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>、<code class="docutils literal notranslate"><span class="pre">repair</span></code>、または<code class="docutils literal notranslate"><span class="pre">repair[0]</span></code>、<code class="docutils literal notranslate"><span class="pre">islands[0].repair</span></code>など）から<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>と<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>で変更できます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">direction</span></code>は、符号だけを表すsaealib全体で統一された<code class="docutils literal notranslate"><span class="pre">±1</span></code>配列です。
 <code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>が受け取る<code class="docutils literal notranslate"><span class="pre">weights</span></code>は、複数の目的をスカラー値へ集約する非負の重みであり、方向とは独立しています。
-<code class="docutils literal notranslate"><span class="pre">WeightedSumComparator</span></code>は<code class="docutils literal notranslate"><span class="pre">weights</span></code>パラメータを持たず、符号付き重みベクトルとして<code class="docutils literal notranslate"><span class="pre">direction</span></code>を使います。</p>
+<code class="docutils literal notranslate"><span class="pre">WeightedSumComparator</span></code>と、<code class="docutils literal notranslate"><span class="pre">weights</span></code>を取る獲得関数も同様に、<code class="docutils literal notranslate"><span class="pre">weights</span></code>を負でない重要度として読みます。独自の方向を保持するcomparatorや獲得関数はありません（<a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>を参照）。</p>
 <p><code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>では<code class="docutils literal notranslate"><span class="pre">weights</span></code>が集約時の配分を表します。
 目的関数値のスケールを調整したい場合は<code class="docutils literal notranslate"><span class="pre">func</span></code>の内部でスケーリングします。
 <code class="docutils literal notranslate"><span class="pre">direction</span></code>は符号を、<code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>の<code class="docutils literal notranslate"><span class="pre">weights</span></code>は集約配分を表します。</p>

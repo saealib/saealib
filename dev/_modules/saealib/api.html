@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.api &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
+    <title>saealib.api &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
+    <script src="../../_static/documentation_options.js?v=32325c2c"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1074,9 +1074,7 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
         <span class="n">spec</span> <span class="o">=</span> <span class="n">preset</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;algorithm&quot;</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;type&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">name</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">build</span><span class="p">(</span>
-                <span class="n">_inject_params</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span>
-            <span class="p">)</span>
+            <span class="k">return</span> <span class="n">build</span><span class="p">(</span><span class="n">_inject_params</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)()</span>
     <span class="k">return</span> <span class="n">algorithm</span>
 
@@ -1094,14 +1092,12 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">SurrogateManager</span><span class="p">):</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">build</span>
 
-        <span class="n">acquisition</span> <span class="o">=</span> <span class="n">build</span><span class="p">(</span>
-            <span class="n">_default_acquisition_spec</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">surrogate</span><span class="p">),</span> <span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span>
-        <span class="p">)</span>
+        <span class="n">acquisition</span> <span class="o">=</span> <span class="n">build</span><span class="p">(</span><span class="n">_default_acquisition_spec</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">surrogate</span><span class="p">)))</span>
         <span class="k">return</span> <span class="n">surrogate</span><span class="p">,</span> <span class="n">acquisition</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">surrogate</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">&quot;rbf&quot;</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">_build_components_from_spec_static</span><span class="p">(</span>
-                <span class="n">preset</span><span class="p">[</span><span class="s2">&quot;surrogate_manager&quot;</span><span class="p">],</span> <span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">direction</span>
+                <span class="n">preset</span><span class="p">[</span><span class="s2">&quot;surrogate_manager&quot;</span><span class="p">],</span> <span class="n">problem</span><span class="o">.</span><span class="n">dim</span>
             <span class="p">)</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">&quot;Unknown surrogate: </span><span class="si">{</span><span class="n">surrogate</span><span class="si">!r}</span><span class="s2">. &quot;</span>
@@ -1110,7 +1106,6 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">_build_components_from_spec_static</span><span class="p">(</span>
         <span class="n">preset</span><span class="p">[</span><span class="s2">&quot;surrogate_manager&quot;</span><span class="p">],</span>
         <span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span>
-        <span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span>
         <span class="n">surrogate</span><span class="o">=</span><span class="n">surrogate</span><span class="p">,</span>
     <span class="p">)</span>
 
@@ -1134,7 +1129,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;type&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">type_name</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">_inject_params</span><span class="p">,</span> <span class="n">build</span>
 
-        <span class="k">return</span> <span class="n">build</span><span class="p">(</span><span class="n">_inject_params</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">build</span><span class="p">(</span><span class="n">_inject_params</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;ib&quot;</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">IndividualBasedStrategy</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;gb&quot;</span><span class="p">:</span>
@@ -1170,7 +1165,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="n">spec</span> <span class="o">=</span> <span class="n">bundled_preset</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;strategy&quot;</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">build</span><span class="p">(</span><span class="n">_inject_params</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">build</span><span class="p">(</span><span class="n">_inject_params</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">IndividualBasedStrategy</span><span class="p">()</span>
 
 

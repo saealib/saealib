@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.LowerConfidenceBound &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
+    <title>saealib.LowerConfidenceBound &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
+    <script src="../../_static/documentation_options.js?v=32325c2c"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -858,7 +858,7 @@
 <h1>saealib.LowerConfidenceBound<a class="headerlink" href="#saealib-lowerconfidencebound" title="Link to this heading">#</a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="saealib.LowerConfidenceBound">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">LowerConfidenceBound</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kappa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">obj_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">beta_schedule</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/lcb.html#LowerConfidenceBound"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.LowerConfidenceBound" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">LowerConfidenceBound</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kappa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">obj_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">beta_schedule</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/lcb.html#LowerConfidenceBound"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.LowerConfidenceBound" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code></p>
 <p>Lower Confidence Bound (LCB) acquisition function.</p>
 <p>LCB trades off exploitation (low predicted mean) and exploration
@@ -888,11 +888,6 @@ makes <code class="docutils literal notranslate"><span class="pre">t</span></cod
 synchronous, single-point-per-decision execution; see
 <a class="reference internal" href="../acquisition.html#saealib.gp_ucb_beta_schedule" title="saealib.gp_ucb_beta_schedule"><code class="xref py py-func docutils literal notranslate"><span class="pre">gp_ucb_beta_schedule()</span></code></a>. <code class="docutils literal notranslate"><span class="pre">None</span></code> (default) keeps <code class="docutils literal notranslate"><span class="pre">kappa</span></code>
 fixed.</p></li>
-<li><p><strong>direction</strong> (<em>np.ndarray</em><em> or </em><em>None</em>) – Per-objective optimization direction (+1 = maximize, -1 = minimize).
-shape: (n_obj,). The predicted mean is converted to minimize-space
-via <code class="docutils literal notranslate"><span class="pre">direction_to_minimize_sign</span></code> before the (minimize-only) LCB
-formula above runs. <code class="docutils literal notranslate"><span class="pre">None</span></code> (default) uses the direction of the
-problem being solved.</p></li>
 </ul>
 </dd>
 </dl>
@@ -942,14 +937,13 @@ Information Theory</em>, 58(5), 3250-3265.</p>
 <p class="rubric">Method Details</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.LowerConfidenceBound.__init__">
-<span class="sig-prename descclassname"><span class="pre">LowerConfidenceBound.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kappa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">obj_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">beta_schedule</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/lcb.html#LowerConfidenceBound.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.LowerConfidenceBound.__init__" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">LowerConfidenceBound.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kappa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">obj_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">beta_schedule</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/lcb.html#LowerConfidenceBound.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.LowerConfidenceBound.__init__" title="Link to this definition">#</a></dt>
 <dd><dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>kappa</strong> (<em>float</em>)</p></li>
 <li><p><strong>obj_idx</strong> (<em>int</em>)</p></li>
 <li><p><strong>beta_schedule</strong> (<em>Callable</em><em>[</em><em>[</em><em>int</em><em>]</em><em>, </em><em>float</em><em>] </em><em>| </em><em>None</em>)</p></li>
-<li><p><strong>direction</strong> (<em>ndarray</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 </dl>
@@ -1076,7 +1070,7 @@ reported without refusing.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.LowerConfidenceBound.evaluate">
-<span class="sig-prename descclassname"><span class="pre">LowerConfidenceBound.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">candidates_x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prediction</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prepared=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.LowerConfidenceBound.evaluate" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">LowerConfidenceBound.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">candidates_x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prediction</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prepared=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction=None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.LowerConfidenceBound.evaluate" title="Link to this definition">#</a></dt>
 <dd><p>Reject <code class="docutils literal notranslate"><span class="pre">prediction</span> <span class="pre">is</span> <span class="pre">None</span></code>, resolve the reference, then <code class="docutils literal notranslate"><span class="pre">score()</span></code>.</p>
 <p>An <code class="docutils literal notranslate"><span class="pre">rng</span></code> argument is used as given. <code class="docutils literal notranslate"><span class="pre">None</span></code> takes the generator the
 run bound to the component, and raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> (code
@@ -1093,6 +1087,7 @@ distinction.</p>
 <li><p><strong>rng</strong> (<em>np.random.Generator</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>prepared</strong> (<em>Any</em>)</p></li>
 <li><p><strong>progress</strong> (<em>Progress</em>)</p></li>
+<li><p><strong>direction</strong> (<em>np.ndarray</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -1103,7 +1098,7 @@ distinction.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.LowerConfidenceBound.prepare">
-<span class="sig-prename descclassname"><span class="pre">LowerConfidenceBound.</span></span><span class="sig-name descname"><span class="pre">prepare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/lcb.html#LowerConfidenceBound.prepare"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.LowerConfidenceBound.prepare" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">LowerConfidenceBound.</span></span><span class="sig-name descname"><span class="pre">prepare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/lcb.html#LowerConfidenceBound.prepare"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.LowerConfidenceBound.prepare" title="Link to this definition">#</a></dt>
 <dd><p>Resolve the <code class="docutils literal notranslate"><span class="pre">beta_schedule</span></code>-driven <code class="docutils literal notranslate"><span class="pre">kappa</span></code> for this decision, if set.</p>
 <p>Overrides <code class="xref py py-meth docutils literal notranslate"><span class="pre">PointwiseAcquisition.prepare()</span></code> (rather than only
 <code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code>) because resolving <code class="docutils literal notranslate"><span class="pre">beta_schedule</span></code> needs
@@ -1126,6 +1121,7 @@ to. When <code class="docutils literal notranslate"><span class="pre">beta_sched
 <li><p><strong>archive</strong> (<a class="reference internal" href="saealib.Archive.html#saealib.Archive" title="saealib.Archive"><em>Archive</em></a>)</p></li>
 <li><p><strong>rng</strong> (<em>np.random.Generator</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>progress</strong> (<em>Progress</em>)</p></li>
+<li><p><strong>direction</strong> (<em>np.ndarray</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 </dl>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Problem &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
+    <title>Problem &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
+    <script src="../../_static/documentation_options.js?v=32325c2c"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -685,11 +685,10 @@ Candidate repair parts and the runtime’s final clipping and rounding are confi
 </ul>
 <p>All three are accepted by <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>, <code class="docutils literal notranslate"><span class="pre">minimize</span></code>, and <code class="docutils literal notranslate"><span class="pre">maximize</span></code>, can be saved in presets, and have runtime positions (<code class="docutils literal notranslate"><span class="pre">comparator</span></code>, <code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>, <code class="docutils literal notranslate"><span class="pre">repair</span></code>, or <code class="docutils literal notranslate"><span class="pre">repair[0]</span></code>, <code class="docutils literal notranslate"><span class="pre">islands[0].repair</span></code>, and so on).</p>
 <p><code class="docutils literal notranslate"><span class="pre">direction</span></code> is a <code class="docutils literal notranslate"><span class="pre">±1</span></code> array, unified across all of saealib, representing sign only.
-<code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code> accepts <code class="docutils literal notranslate"><span class="pre">weights</span></code>, non-negative weights for aggregating multiple objectives into a scalar value, independent of direction.
-<code class="docutils literal notranslate"><span class="pre">WeightedSumComparator</span></code> has no <code class="docutils literal notranslate"><span class="pre">weights</span></code> parameter and uses <code class="docutils literal notranslate"><span class="pre">direction</span></code> as a signed weight vector.</p>
+No comparator or acquisition function stores a direction of its own; see <a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>.
+Weights are a separate concept: <code class="docutils literal notranslate"><span class="pre">WeightedSumComparator</span></code>, <code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>, and the acquisition functions that take <code class="docutils literal notranslate"><span class="pre">weights</span></code> read them as the non-negative importance of each objective.</p>
 <p>With <code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>, <code class="docutils literal notranslate"><span class="pre">weights</span></code> represents the allocation used for aggregation.
-To adjust the scale of objective values, scale them inside <code class="docutils literal notranslate"><span class="pre">func</span></code>.
-<code class="docutils literal notranslate"><span class="pre">direction</span></code> represents sign, and <code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>’s <code class="docutils literal notranslate"><span class="pre">weights</span></code> represents aggregation weights.</p>
+To adjust the scale of objective values, scale them inside <code class="docutils literal notranslate"><span class="pre">func</span></code>.</p>
 </section>
 <section id="read-only-problem-views">
 <h2>Read-only problem views<a class="headerlink" href="#read-only-problem-views" title="Link to this heading">#</a></h2>

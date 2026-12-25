@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev250+gd0425ba46 ドキュメント</title>
+    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev251+g52ed09499 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=fce1cf0d"></script>
+    <script src="../../_static/documentation_options.js?v=ab28e782"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -606,8 +606,8 @@
 saealib全体の規約どおり、スコアは高いほど良いです。</p>
 <p><code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code>は<code class="docutils literal notranslate"><span class="pre">progress</span></code>を受け取らないため、その判断のカウンターが必要なサブクラス（<code class="docutils literal notranslate"><span class="pre">progress.decision_count</span></code>を読む<code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code>の<code class="docutils literal notranslate"><span class="pre">beta_schedule</span></code>など）は代わりに<code class="docutils literal notranslate"><span class="pre">prepare(archive,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">progress)</span></code>を直接オーバーライドします。その戻り値は<code class="docutils literal notranslate"><span class="pre">reference</span></code>として<code class="docutils literal notranslate"><span class="pre">score()</span></code>にそのまま渡されます。</p>
 <p>クラス属性<code class="docutils literal notranslate"><span class="pre">requires_uncertainty:</span> <span class="pre">bool</span></code>は、この獲得関数が<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction.std</span></code>を必要とするかを示します。
-<code class="docutils literal notranslate"><span class="pre">direction_sensitive:</span> <span class="pre">bool</span></code>（既定<code class="docutils literal notranslate"><span class="pre">True</span></code>）は、runtimeが問題の<code class="docutils literal notranslate"><span class="pre">direction</span></code>をこの獲得関数へ自動注入する対象かどうかを示します。
-実行可能性確率のように目的の方向という概念を持たない獲得関数は、<code class="docutils literal notranslate"><span class="pre">direction_sensitive</span> <span class="pre">=</span> <span class="pre">False</span></code>にしてこの自動注入を無効化します。</p>
+<code class="docutils literal notranslate"><span class="pre">direction_sensitive:</span> <span class="pre">bool</span></code>（既定<code class="docutils literal notranslate"><span class="pre">True</span></code>）は、スコアが目的の方向に従うかどうかを示します。
+実行可能性確率のように目的の方向という概念を持たない獲得関数は、<code class="docutils literal notranslate"><span class="pre">direction_sensitive</span> <span class="pre">=</span> <span class="pre">False</span></code>にします。この場合、渡された<code class="docutils literal notranslate"><span class="pre">direction</span></code>の長さは検査しません。</p>
 </section>
 <section id="id2">
 <h2>組み込みAcquisitionFunction<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
@@ -742,8 +742,8 @@ saealib全体の規約どおり、スコアは高いほど良いです。</p>
 </pre></div>
 </div>
 </section>
-<section id="weights-direction">
-<h2>weights/direction引数の意味<a class="headerlink" href="#weights-direction" title="Link to this heading">#</a></h2>
+<section id="weightsdirection">
+<h2>weightsとdirectionの意味<a class="headerlink" href="#weightsdirection" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">weights</span></code>は各目的の重要度を表し、<code class="docutils literal notranslate"><span class="pre">direction</span></code>は目的を最大化するか（<code class="docutils literal notranslate"><span class="pre">+1</span></code>）最小化するか（<code class="docutils literal notranslate"><span class="pre">-1</span></code>）を表します。
 <code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code>と<code class="docutils literal notranslate"><span class="pre">CORSDistance</span></code>は、方向 × 重み × 予測平均を全目的について合計します。
 2目的とも最小化する問題で<code class="docutils literal notranslate"><span class="pre">MeanPrediction(weights=[2.0,</span> <span class="pre">1.0])</span></code>を使うと、予測が<code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">4)</span></code>の候補のスコアは<code class="docutils literal notranslate"><span class="pre">-6</span></code>、<code class="docutils literal notranslate"><span class="pre">(3,</span> <span class="pre">1)</span></code>の候補は<code class="docutils literal notranslate"><span class="pre">-7</span></code>となり、前者を優先します。重みがなければ後者を優先します。
@@ -752,10 +752,10 @@ saealib全体の規約どおり、スコアは高いほど良いです。</p>
 重み<code class="docutils literal notranslate"><span class="pre">0</span></code>の目的は、予測が<code class="docutils literal notranslate"><span class="pre">nan</span></code>や無限大でも合計から除かれます。少なくとも1つは正の値にします。
 それ以外の値は<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。重みの数が違う場合は、<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>または変更の適用時に拒否されます。独自のサロゲートマネージャーや、制約値を返す独自の学習データの集合では、最初の採点で予測の列数と比べ、<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。
 予測値がラベルまたは順位の場合、列は目的に対応しないため、重みは使いません。</p>
-<p><code class="docutils literal notranslate"><span class="pre">direction</span></code>を明示しない場合、<code class="docutils literal notranslate"><span class="pre">direction_sensitive</span></code>が<code class="docutils literal notranslate"><span class="pre">True</span></code>の獲得関数には問題の<code class="docutils literal notranslate"><span class="pre">direction</span></code>が自動的に注入されます。
-<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>の外で<code class="docutils literal notranslate"><span class="pre">score()</span></code>を直接呼び出す場合は注入元の問題がないため、小さいほど良いときは<code class="docutils literal notranslate"><span class="pre">direction</span></code>を渡します。</p>
+<p>実行の中の方向は<code class="docutils literal notranslate"><span class="pre">Problem.direction</span></code>だけが決めます。獲得関数のコンストラクタは<code class="docutils literal notranslate"><span class="pre">direction</span></code>を取りません。<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>は読めますが、代入はできません。
+自分で作って直接呼び出す獲得関数にはProblemがないため、<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>は<code class="docutils literal notranslate"><span class="pre">None</span></code>になり、全目的を最小化します。実行が使ったコピーは、実行が終わった後もそのProblemの方向を保ちます。直接の呼び出しで最大化する場合や、別の方向で採点する場合は、<code class="docutils literal notranslate"><span class="pre">prepare()</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>に<code class="docutils literal notranslate"><span class="pre">direction</span></code>を渡します。目的ごとに<code class="docutils literal notranslate"><span class="pre">+1</span></code>または<code class="docutils literal notranslate"><span class="pre">-1</span></code>を渡し、効果はその呼び出しに限られます。ラベルの採点でも、渡した値に従います。独自の<code class="docutils literal notranslate"><span class="pre">evaluate</span></code>、<code class="docutils literal notranslate"><span class="pre">score</span></code>、<code class="docutils literal notranslate"><span class="pre">compute_reference</span></code>が<code class="docutils literal notranslate"><span class="pre">direction</span></code>を宣言する必要はありません。静的型検査に指摘される場合は、<code class="docutils literal notranslate"><span class="pre">prepare</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate</span></code>に<code class="docutils literal notranslate"><span class="pre">direction=None</span></code>を宣言します。<code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>は、受け取った値を各獲得関数に渡します。ほかの獲得関数を内部に持つ独自の獲得関数は、<code class="docutils literal notranslate"><span class="pre">direction=self.direction</span></code>を渡します。</p>
 <p>予測値がラベルまたは順位の場合（<a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>を参照）、戦略が候補を採点する間の<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>は全列で<code class="docutils literal notranslate"><span class="pre">+1</span></code>です。ラベルはどの問題でも大きいほど良いためです。<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>に従う獲得関数は、組み込みでも独自でも、ラベルのために変更する必要はありません。</p>
-<p>これは、獲得関数を呼び出したスレッドで<code class="docutils literal notranslate"><span class="pre">score()</span></code>または<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>を実行している間だけ成り立ちます。ほかのスレッドに処理を渡すコードでは、先に<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>を読み、その値を渡します。ほかのスレッドの中で読むと、問題の方向になります。</p>
+<p>これは、獲得関数を呼び出したスレッドで<code class="docutils literal notranslate"><span class="pre">score()</span></code>または<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>を実行している間だけ成り立ちます。ほかのスレッドに処理を渡すコードでは、先に<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>を読み、その値を渡します。ほかのスレッドの中で読むと問題の方向になり、呼び出しに渡された<code class="docutils literal notranslate"><span class="pre">direction</span></code>は見えません。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ThreadPoolExecutor</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -882,7 +882,7 @@ saealib全体の規約どおり、スコアは高いほど良いです。</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">AcquisitionFunctionの役割</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">組み込みAcquisitionFunction</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#weights-direction">weights/direction引数の意味</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#weightsdirection">weightsとdirectionの意味</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">独自AcquisitionFunctionの実装方法</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id10">関連コンポーネント</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id11">参照</a></li>

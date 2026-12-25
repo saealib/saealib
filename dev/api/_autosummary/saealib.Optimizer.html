@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.Optimizer &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
+    <title>saealib.Optimizer &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
+    <script src="../../_static/documentation_options.js?v=32325c2c"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -887,11 +887,9 @@ write; a plain callable given at run time is refused and points to
 observation the run consults, and an unusable component is refused at
 the commit point.</p></li>
 <li><p><strong>comparator</strong> (<a class="reference internal" href="saealib.Comparator.html#saealib.Comparator" title="saealib.Comparator"><em>Comparator</em></a><em> or </em><em>None</em><em>, </em><em>optional</em>) – Comparator the run ranks the initial archive with.  The runtime places
-it at this node’s <code class="docutils literal notranslate"><span class="pre">comparator</span></code> position before the first step; a
-comparator that names no direction takes the problem’s direction in
-the run’s copy.  <code class="docutils literal notranslate"><span class="pre">None</span></code> chooses one from the problem’s objective
-count, direction, and tolerances, and a run of another problem chooses
-again.</p></li>
+it at this node’s <code class="docutils literal notranslate"><span class="pre">comparator</span></code> position before the first step; it
+ranks in the direction of the problem.  <code class="docutils literal notranslate"><span class="pre">None</span></code> chooses one from the
+problem’s objective count, and a run of another problem chooses again.</p></li>
 <li><p><strong>repair</strong> (<a class="reference internal" href="saealib.Repair.html#saealib.Repair" title="saealib.Repair"><em>Repair</em></a><em>, </em><em>sequence</em><em> of </em><a class="reference internal" href="saealib.Repair.html#saealib.Repair" title="saealib.Repair"><em>Repair</em></a><em>, or </em><em>None</em><em>, </em><em>optional</em>) – Repair parts applied in order to each candidate, followed by clipping
 to the bounds and rounding integer and categorical variables.  <code class="docutils literal notranslate"><span class="pre">None</span></code>
 applies the projection alone.</p></li>

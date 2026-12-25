@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithms.pymoo_algorithm &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
+    <title>saealib.algorithms.pymoo_algorithm &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=65fb74a3"></script>
+    <script src="../../../_static/documentation_options.js?v=32325c2c"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -961,6 +961,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">nullcontext</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ClassVar</span><span class="p">,</span> <span class="n">Protocol</span><span class="p">,</span> <span class="n">cast</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -975,6 +976,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">_driver_bounds</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._bindings</span><span class="w"> </span><span class="kn">import</span> <span class="n">_binding_of</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._direction</span><span class="w"> </span><span class="kn">import</span> <span class="n">_passing</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.diagnostics</span><span class="w"> </span><span class="kn">import</span> <span class="n">ContractPath</span><span class="p">,</span> <span class="n">Diagnostic</span><span class="p">,</span> <span class="n">Severity</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span><span class="p">,</span> <span class="n">Population</span><span class="p">,</span> <span class="n">PopulationAttribute</span>
@@ -1250,14 +1252,16 @@ window.runMermaid = runMermaid;</script>
     <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the comparator rule&#39;s tier and values for ``collection``.&quot;&quot;&quot;</span>
+    <span class="n">standalone</span> <span class="o">=</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_comparator</span>
 
-        <span class="n">comparator</span> <span class="o">=</span> <span class="n">default_comparator</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span>
+        <span class="n">comparator</span> <span class="o">=</span> <span class="n">default_comparator</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">)</span>
     <span class="n">rule</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">comparator</span><span class="p">,</span> <span class="s2">&quot;constraint_rule&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">_pymoo_rule_supported</span><span class="p">(</span><span class="n">rule</span><span class="p">):</span>
         <span class="k">raise</span> <span class="n">_pymoo_rule_error</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span>
-    <span class="n">tier</span><span class="p">,</span> <span class="n">values</span> <span class="o">=</span> <span class="n">comparator</span><span class="o">.</span><span class="n">_rule_result</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">_passing</span><span class="p">(</span><span class="n">comparator</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span> <span class="k">if</span> <span class="n">standalone</span> <span class="k">else</span> <span class="n">nullcontext</span><span class="p">():</span>
+        <span class="n">tier</span><span class="p">,</span> <span class="n">values</span> <span class="o">=</span> <span class="n">comparator</span><span class="o">.</span><span class="n">_rule_result</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
     <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>

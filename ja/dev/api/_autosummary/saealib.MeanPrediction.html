@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.MeanPrediction &#8212; saealib 0.1.1.dev250+gd0425ba46 ドキュメント</title>
+    <title>saealib.MeanPrediction &#8212; saealib 0.1.1.dev251+g52ed09499 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=fce1cf0d"></script>
+    <script src="../../_static/documentation_options.js?v=ab28e782"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -859,7 +859,7 @@
 <h1>saealib.MeanPrediction<a class="headerlink" href="#saealib-meanprediction" title="Link to this heading">#</a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="saealib.MeanPrediction">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">MeanPrediction</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">weights</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/mean.html#MeanPrediction"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.MeanPrediction" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">MeanPrediction</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">weights</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/mean.html#MeanPrediction"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.MeanPrediction" title="Link to this definition">#</a></dt>
 <dd><p>ベースクラス: <code class="xref py py-class docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code></p>
 <p>Acquisition function based on predicted mean value (exploitation).</p>
 <p>The score is the sum over the objectives of direction x weight x predicted
@@ -872,10 +872,6 @@ direction x weight x predicted mean. Values are finite and not negative;
 an objective with weight 0 is ignored, and at least one weight is
 positive. Not applied to predicted labels or ranks. <code class="docutils literal notranslate"><span class="pre">None</span></code> weighs all
 objectives equally.</p></li>
-<li><p><strong>direction</strong> (<em>np.ndarray</em><em> or </em><em>None</em>) -- Per-objective optimization directions (+1 = maximize, -1 = minimize).
-When unset, it is the direction of the problem being solved. Outside a
-run nothing sets it: with <code class="docutils literal notranslate"><span class="pre">weights</span></code> larger predictions then score
-higher, and without them the first objective is the score.</p></li>
 <li><p><strong>reference</strong> (<em>Any</em>)</p></li>
 </ul>
 </dd>
@@ -921,13 +917,12 @@ higher, and without them the first objective is the score.</p></li>
 <p class="rubric">Method Details</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.MeanPrediction.__init__">
-<span class="sig-prename descclassname"><span class="pre">MeanPrediction.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">weights</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/mean.html#MeanPrediction.__init__"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.MeanPrediction.__init__" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">MeanPrediction.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">weights</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/mean.html#MeanPrediction.__init__"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.MeanPrediction.__init__" title="Link to this definition">#</a></dt>
 <dd><dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>weights</strong> (<em>ndarray</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>reference</strong> (<em>Any</em>)</p></li>
-<li><p><strong>direction</strong> (<em>ndarray</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 </dl>
@@ -1054,7 +1049,7 @@ reported without refusing.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.MeanPrediction.evaluate">
-<span class="sig-prename descclassname"><span class="pre">MeanPrediction.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">candidates_x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prediction</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prepared=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.MeanPrediction.evaluate" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">MeanPrediction.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">candidates_x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prediction</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prepared=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction=None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.MeanPrediction.evaluate" title="Link to this definition">#</a></dt>
 <dd><p>Reject <code class="docutils literal notranslate"><span class="pre">prediction</span> <span class="pre">is</span> <span class="pre">None</span></code>, resolve the reference, then <code class="docutils literal notranslate"><span class="pre">score()</span></code>.</p>
 <p>An <code class="docutils literal notranslate"><span class="pre">rng</span></code> argument is used as given. <code class="docutils literal notranslate"><span class="pre">None</span></code> takes the generator the
 run bound to the component, and raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> (code
@@ -1071,6 +1066,7 @@ distinction.</p>
 <li><p><strong>rng</strong> (<em>np.random.Generator</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>prepared</strong> (<em>Any</em>)</p></li>
 <li><p><strong>progress</strong> (<em>Progress</em>)</p></li>
+<li><p><strong>direction</strong> (<em>np.ndarray</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">戻り値の型<span class="colon">:</span></dt>
@@ -1081,7 +1077,7 @@ distinction.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.MeanPrediction.prepare">
-<span class="sig-prename descclassname"><span class="pre">MeanPrediction.</span></span><span class="sig-name descname"><span class="pre">prepare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.MeanPrediction.prepare" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">MeanPrediction.</span></span><span class="sig-name descname"><span class="pre">prepare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.MeanPrediction.prepare" title="Link to this definition">#</a></dt>
 <dd><p>Delegate to <code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code> with a resolved generator.</p>
 <p>An <code class="docutils literal notranslate"><span class="pre">rng</span></code> argument is used as given. <code class="docutils literal notranslate"><span class="pre">None</span></code> takes the generator the
 run bound to the component, and raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> (code
@@ -1092,6 +1088,7 @@ run bound to the component, and raises <code class="docutils literal notranslate
 <li><p><strong>archive</strong> (<a class="reference internal" href="saealib.Archive.html#saealib.Archive" title="saealib.Archive"><em>Archive</em></a>)</p></li>
 <li><p><strong>rng</strong> (<em>np.random.Generator</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>progress</strong> (<em>Progress</em>)</p></li>
+<li><p><strong>direction</strong> (<em>np.ndarray</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">戻り値の型<span class="colon">:</span></dt>

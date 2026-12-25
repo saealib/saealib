@@ -53,7 +53,7 @@ build(
 ラベルと制約値は、どの候補を評価するかを決めるために使い、目的値としては保存しません。
 目的値を必要とする部品と組み合わせると、`create_runtime()`は`ConfigurationError`を送出し、実行中の変更は拒否されます。該当するのは、`gen_ctrl > 0`の`GenerationBasedStrategy`、`PredictedFeedback`、予測値をアーカイブの目的値と比べる獲得関数（`ExpectedImprovement`、`BatchExpectedImprovement`、`EHVIAcquisition`、`SMSEGOAcquisition`、`ParEGOAcquisition`）です。
 `PreSelectionStrategy`または`IndividualBasedStrategy`と組み合わせ、ラベルには`MeanPrediction`などを、制約値には`ProbabilityOfFeasibility`または`ProductOfFeasibility`を使います。
-`MeanPrediction`、`CORSDistance`、`LowerConfidenceBound`と制約値の組み合わせは拒否されます。`MeanPrediction`が既定で使われる場合や、`direction`を指定した場合も同じです。目的の方向に従うため、最大化問題では違反が最も大きい候補を選んでしまうからです。
+`MeanPrediction`、`CORSDistance`、`LowerConfidenceBound`と制約値の組み合わせは拒否されます。`MeanPrediction`が既定で使われる場合も同じです。目的の方向に従うため、最大化問題では違反が最も大きい候補を選んでしまうからです。
 `CompositeAcquisition`の中では、獲得関数ごとに、読むチャンネルとの組み合わせを確認します。目的値のチャンネルに`MeanPrediction`、制約値のチャンネルに`ProbabilityOfFeasibility`を使う組み合わせは動きます。
 独自の獲得関数は拒否されません。`MeanPrediction`、`CORSDistance`、`LowerConfidenceBound`を継承して`score()`か`evaluate()`を上書きしたものも同じです。制約値を読む場合は、小さい値ほど高いスコアを返すようにします。
 アーカイブと比べる獲得関数を継承したものは、組み込みの`score()`か、アーカイブから求める組み込みの基準値を使う限り、`super()`経由でも拒否されます。`score()`と`compute_reference()`の両方を上書きし、組み込みの処理を呼ばなければ、独自の獲得関数として扱います。

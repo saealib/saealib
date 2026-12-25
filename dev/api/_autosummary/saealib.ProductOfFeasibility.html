@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.ProductOfFeasibility &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
+    <title>saealib.ProductOfFeasibility &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
+    <script src="../../_static/documentation_options.js?v=32325c2c"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1045,7 +1045,7 @@ template that keeps its population elsewhere is refused.</p></li>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.ProductOfFeasibility.evaluate">
-<span class="sig-prename descclassname"><span class="pre">ProductOfFeasibility.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">candidates_x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prediction</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prepared=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.ProductOfFeasibility.evaluate" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">ProductOfFeasibility.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">candidates_x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prediction</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prepared=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction=None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.ProductOfFeasibility.evaluate" title="Link to this definition">#</a></dt>
 <dd><p>Reject <code class="docutils literal notranslate"><span class="pre">prediction</span> <span class="pre">is</span> <span class="pre">None</span></code>, resolve the reference, then <code class="docutils literal notranslate"><span class="pre">score()</span></code>.</p>
 <p>An <code class="docutils literal notranslate"><span class="pre">rng</span></code> argument is used as given. <code class="docutils literal notranslate"><span class="pre">None</span></code> takes the generator the
 run bound to the component, and raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> (code
@@ -1062,6 +1062,7 @@ distinction.</p>
 <li><p><strong>rng</strong> (<em>np.random.Generator</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>prepared</strong> (<em>Any</em>)</p></li>
 <li><p><strong>progress</strong> (<em>Progress</em>)</p></li>
+<li><p><strong>direction</strong> (<em>np.ndarray</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -1072,7 +1073,7 @@ distinction.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.ProductOfFeasibility.prepare">
-<span class="sig-prename descclassname"><span class="pre">ProductOfFeasibility.</span></span><span class="sig-name descname"><span class="pre">prepare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.ProductOfFeasibility.prepare" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">ProductOfFeasibility.</span></span><span class="sig-name descname"><span class="pre">prepare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.ProductOfFeasibility.prepare" title="Link to this definition">#</a></dt>
 <dd><p>Delegate to <code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code> with a resolved generator.</p>
 <p>An <code class="docutils literal notranslate"><span class="pre">rng</span></code> argument is used as given. <code class="docutils literal notranslate"><span class="pre">None</span></code> takes the generator the
 run bound to the component, and raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> (code
@@ -1083,6 +1084,7 @@ run bound to the component, and raises <code class="docutils literal notranslate
 <li><p><strong>archive</strong> (<a class="reference internal" href="saealib.Archive.html#saealib.Archive" title="saealib.Archive"><em>Archive</em></a>)</p></li>
 <li><p><strong>rng</strong> (<em>np.random.Generator</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>progress</strong> (<em>Progress</em>)</p></li>
+<li><p><strong>direction</strong> (<em>np.ndarray</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>

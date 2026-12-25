@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition.ei &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
+    <title>saealib.acquisition.ei &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=65fb74a3"></script>
+    <script src="../../../_static/documentation_options.js?v=32325c2c"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -970,6 +970,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">_require_comparable</span><span class="p">,</span>
     <span class="n">direction_to_minimize_sign</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._direction</span><span class="w"> </span><span class="kn">import</span> <span class="n">_refuse_direction</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_in_bounds_objectives</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.prediction</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurrogatePrediction</span>
 
@@ -1002,13 +1003,6 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    obj_idx : int</span>
 <span class="sd">        Index of the objective to optimize. Used for multi-objective</span>
 <span class="sd">        problems where EI is applied to a single objective. Default: 0.</span>
-<span class="sd">    direction : np.ndarray or None</span>
-<span class="sd">        Per-objective optimization direction (+1 = maximize, -1 = minimize).</span>
-<span class="sd">        shape: (n_obj,). ``archive.f``, a user-supplied ``reference``, and</span>
-<span class="sd">        the predicted mean are converted to minimize-space via</span>
-<span class="sd">        ``direction_to_minimize_sign`` before the (minimize-only) EI formula</span>
-<span class="sd">        above runs. ``None`` (default) uses the direction of the problem</span>
-<span class="sd">        being solved.</span>
 
 <span class="sd">    References</span>
 <span class="sd">    ----------</span>
@@ -1022,17 +1016,16 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="ExpectedImprovement.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ExpectedImprovement.html#saealib.ExpectedImprovement.__init__">[docs]</a>
+    <span class="nd">@_refuse_direction</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">xi</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.01</span><span class="p">,</span>
         <span class="n">obj_idx</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
         <span class="n">reference</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">xi</span> <span class="o">=</span> <span class="n">xi</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">obj_idx</span> <span class="o">=</span> <span class="n">obj_idx</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">reference</span> <span class="o">=</span> <span class="n">reference</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">direction</span> <span class="o">=</span> <span class="n">direction</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reference</span> <span class="o">=</span> <span class="n">reference</span></div>
 
 
 <div class="viewcode-block" id="ExpectedImprovement.compute_reference">

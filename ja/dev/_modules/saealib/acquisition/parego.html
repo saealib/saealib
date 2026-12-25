@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition.parego &#8212; saealib 0.1.1.dev250+gd0425ba46 ドキュメント</title>
+    <title>saealib.acquisition.parego &#8212; saealib 0.1.1.dev251+g52ed09499 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=fce1cf0d"></script>
+    <script src="../../../_static/documentation_options.js?v=ab28e782"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -971,6 +971,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">_require_comparable</span><span class="p">,</span>
     <span class="n">direction_to_minimize_sign</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._direction</span><span class="w"> </span><span class="kn">import</span> <span class="n">_refuse_direction</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_in_bounds_objectives</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.prediction</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurrogatePrediction</span>
 
@@ -1016,12 +1017,6 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        that passes no ``rng``, inside a run as well. ``prepare`` and</span>
 <span class="sd">        ``evaluate`` never use it: without an ``rng`` argument they use the</span>
 <span class="sd">        generator the run bound to the component.</span>
-<span class="sd">    direction : np.ndarray or None</span>
-<span class="sd">        Per-objective optimization direction (+1 = maximize, -1 = minimize).</span>
-<span class="sd">        shape: (n_obj,). ``archive.f`` and the predicted mean are converted</span>
-<span class="sd">        to minimize-space via ``direction_to_minimize_sign`` before the</span>
-<span class="sd">        (minimize-only) scalarisation above runs. ``None`` (default) uses the</span>
-<span class="sd">        direction of the problem being solved.</span>
 
 <span class="sd">    References</span>
 <span class="sd">    ----------</span>
@@ -1041,19 +1036,18 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="ParEGOAcquisition.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ParEGOAcquisition.html#saealib.ParEGOAcquisition.__init__">[ドキュメント]</a>
+    <span class="nd">@_refuse_direction</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">alpha</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.05</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">=</span> <span class="n">alpha</span>
         <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._random_streams</span><span class="w"> </span><span class="kn">import</span> <span class="n">_standalone_generator</span>
 
             <span class="n">rng</span> <span class="o">=</span> <span class="n">_standalone_generator</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_rng</span> <span class="o">=</span> <span class="n">rng</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">direction</span> <span class="o">=</span> <span class="n">direction</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_rng</span> <span class="o">=</span> <span class="n">rng</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_scalarize</span><span class="p">(</span>

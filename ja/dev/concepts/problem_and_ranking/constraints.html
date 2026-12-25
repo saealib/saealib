@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>制約と違反の集約 &#8212; saealib 0.1.1.dev250+gd0425ba46 ドキュメント</title>
+    <title>制約と違反の集約 &#8212; saealib 0.1.1.dev251+g52ed09499 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=fce1cf0d"></script>
+    <script src="../../_static/documentation_options.js?v=ab28e782"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -756,7 +756,7 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
 </section>
 <section id="id8">
 <h2>制約規則<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
-<p>比較器は制約の扱いを子コンポーネントの<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>に委ねます。規則は<code class="docutils literal notranslate"><span class="pre">apply(population)</span></code>から<code class="docutils literal notranslate"><span class="pre">(tier,</span> <span class="pre">values)</span></code>を返します。段が小さい行が常に勝ち、同じ段の行は<code class="docutils literal notranslate"><span class="pre">values</span></code>で比べます。<code class="docutils literal notranslate"><span class="pre">values</span></code>の先頭<code class="docutils literal notranslate"><span class="pre">n_obj</span></code>列は問題の方向に従い、それより右の列は小さいほど良いです。1目的問題に追加の違反列を付けると、<code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>では2目的のPareto順位付けになります。</p>
+<p>比較器は制約の扱いを子コンポーネントの<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>に委ねます。規則は<code class="docutils literal notranslate"><span class="pre">apply(population)</span></code>から<code class="docutils literal notranslate"><span class="pre">(tier,</span> <span class="pre">values)</span></code>を返します。段が小さい行が常に勝ち、同じ段の行は<code class="docutils literal notranslate"><span class="pre">values</span></code>で比べます。<code class="docutils literal notranslate"><span class="pre">values</span></code>の先頭<code class="docutils literal notranslate"><span class="pre">n_obj</span></code>列は<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>に従い、それより右の列は小さいほど良いです。<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>は比較器が順位付けに使っている方向で、読み取り専用です。1目的問題に追加の違反列を付けると、<code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>では2目的のPareto順位付けになります。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ConstraintRule</span><span class="p">,</span>
@@ -793,7 +793,6 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
     <span class="n">problem</span><span class="p">,</span>
     <span class="n">strategy</span><span class="o">=</span><span class="n">DirectStrategy</span><span class="p">(),</span>
     <span class="n">comparator</span><span class="o">=</span><span class="n">NSGA2Comparator</span><span class="p">(</span>
-        <span class="n">direction</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span>
         <span class="n">constraint_rule</span><span class="o">=</span><span class="n">ViolationAsObjective</span><span class="p">(),</span>
     <span class="p">),</span>
     <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span>
@@ -848,7 +847,7 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
         <span class="n">c</span> <span class="o">=</span> <span class="n">g</span> <span class="o">-</span> <span class="n">thresholds</span>
         <span class="n">term</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">lam</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">mu</span> <span class="o">*</span> <span class="n">c</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">lam</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
         <span class="n">penalty</span> <span class="o">=</span> <span class="n">term</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">mu</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)),</span> <span class="n">f</span> <span class="o">-</span> <span class="n">penalty</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)),</span> <span class="n">f</span> <span class="o">-</span> <span class="n">penalty</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">UpdateMultipliers</span><span class="p">(</span><span class="n">Controller</span><span class="p">):</span>
@@ -871,7 +870,6 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
     <span class="n">problem</span><span class="p">,</span>
     <span class="n">strategy</span><span class="o">=</span><span class="n">DirectStrategy</span><span class="p">(),</span>
     <span class="n">comparator</span><span class="o">=</span><span class="n">SingleObjectiveComparator</span><span class="p">(</span>
-        <span class="n">direction</span><span class="o">=-</span><span class="mf">1.0</span><span class="p">,</span>
         <span class="n">constraint_rule</span><span class="o">=</span><span class="n">AugmentedLagrangian</span><span class="p">([</span><span class="mf">0.0</span><span class="p">]),</span>
     <span class="p">),</span>
     <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">20</span><span class="p">),</span>

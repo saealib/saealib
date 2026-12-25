@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.comparators.comparators &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
+    <title>saealib.comparators.comparators &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=65fb74a3"></script>
+    <script src="../../../_static/documentation_options.js?v=32325c2c"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -963,10 +963,12 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">operator</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">ABC</span><span class="p">,</span> <span class="n">abstractmethod</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._weights</span><span class="w"> </span><span class="kn">import</span> <span class="n">_validate_weights</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators.dominance</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">Dominator</span><span class="p">,</span>
     <span class="n">EpsilonDominator</span><span class="p">,</span>
@@ -991,6 +993,12 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators.rules</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_IdentityKey</span> <span class="k">as</span> <span class="n">_IdentityKey</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._direction</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_Directed</span><span class="p">,</span>
+    <span class="n">_direction_key</span><span class="p">,</span>
+    <span class="n">_passed_to</span><span class="p">,</span>
+    <span class="n">_refuse_direction</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.parameters</span><span class="w"> </span><span class="kn">import</span> <span class="n">updates</span>
@@ -1281,7 +1289,7 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Comparator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Comparator.html#saealib.Comparator">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">Comparator</span><span class="p">(</span><span class="n">Component</span><span class="p">,</span> <span class="n">ABC</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Comparator</span><span class="p">(</span><span class="n">_Directed</span><span class="p">,</span> <span class="n">Component</span><span class="p">,</span> <span class="n">ABC</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Base class for comparators.</span>
 
 <span class="sd">    A comparator applies its ``constraint_rule`` to the whole population once</span>
@@ -1291,12 +1299,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    weights : np.ndarray</span>
-<span class="sd">        Weights or direction values for objectives. shape = (n_obj, )</span>
+<span class="sd">        Importance of each objective, for a comparator that weighs them.</span>
+<span class="sd">        shape = (n_obj, )</span>
 <span class="sd">    eps_obj : float</span>
 <span class="sd">        Epsilon for objective value equality comparison.</span>
 <span class="sd">    direction : np.ndarray or None</span>
-<span class="sd">        Per-objective optimization directions (+1 = maximize, -1 = minimize).</span>
-<span class="sd">        None means all objectives are minimized.</span>
+<span class="sd">        Per-objective direction (+1 = maximize, -1 = minimize), read-only: the</span>
+<span class="sd">        ``direction`` passed to the current call, else the direction of the</span>
+<span class="sd">        problem being solved. None, outside a run, minimizes every objective.</span>
 <span class="sd">    constraint_rule : ConstraintRule</span>
 <span class="sd">        Rule that maps rows to a tier and comparison values.</span>
 <span class="sd">    accepts_extra_values : bool</span>
@@ -1332,17 +1342,16 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Comparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Comparator.html#saealib.Comparator.__init__">[docs]</a>
     <span class="nd">@abstractmethod</span>
+    <span class="nd">@_refuse_direction</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">weights</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">weights</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">eps_obj</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
-        <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">constraint_rule</span><span class="p">:</span> <span class="n">ConstraintRule</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">weights</span> <span class="o">=</span> <span class="n">weights</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">weights</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">eps_obj</span> <span class="o">=</span> <span class="n">eps_obj</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">direction</span> <span class="o">=</span> <span class="n">direction</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">constraint_rule</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">FeasibilityFirst</span><span class="p">()</span> <span class="k">if</span> <span class="n">constraint_rule</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">constraint_rule</span>
         <span class="p">)</span></div>
@@ -1350,7 +1359,11 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_criterion_key</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a hashable key of everything affecting this comparator&#39;s order.&quot;&quot;&quot;</span>
-        <span class="n">excluded</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;_written_parameters&quot;</span><span class="p">,</span> <span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_volatile_key_attributes</span><span class="p">}</span>
+        <span class="n">excluded</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">&quot;_written_parameters&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;_last_direction&quot;</span><span class="p">,</span>
+            <span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_volatile_key_attributes</span><span class="p">,</span>
+        <span class="p">}</span>
         <span class="n">attributes</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
             <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;__&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">excluded</span><span class="p">:</span>
@@ -1363,7 +1376,18 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_criterion_key</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_ranking_key</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">(</span><span class="s2">&quot;comparator_sort&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cache_identity</span><span class="p">())</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="s2">&quot;comparator_sort&quot;</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_cache_identity</span><span class="p">(),</span>
+            <span class="n">_direction_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">),</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_direction_columns</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">method</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">arguments</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">del</span> <span class="n">method</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">arguments</span><span class="p">[</span><span class="s2">&quot;population&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">2</span> <span class="k">else</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_evaluate_rule</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1481,7 +1505,12 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_group_value</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">group</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">compute</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Compute and cache one value on the group population.&quot;&quot;&quot;</span>
-        <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;comparator_group_value&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cache_identity</span><span class="p">(),</span> <span class="n">name</span><span class="p">)</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">&quot;comparator_group_value&quot;</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_cache_identity</span><span class="p">(),</span>
+            <span class="n">_direction_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">),</span>
+            <span class="n">name</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">cached</span> <span class="o">=</span> <span class="n">group</span><span class="o">.</span><span class="n">get_cache</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">AttributeError</span><span class="p">:</span>
@@ -1634,13 +1663,19 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Comparator.sort_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Comparator.html#saealib.Comparator.sort_population">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">sort_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">sort_population</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Apply the constraint rule, then order each tier.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        population : Population</span>
 <span class="sd">            The population to sort.</span>
+<span class="sd">        direction : np.ndarray or None, optional</span>
+<span class="sd">            Per-objective direction (+1 = maximize, -1 = minimize) for this</span>
+<span class="sd">            call. ``None`` uses the direction of the problem being solved, and</span>
+<span class="sd">            minimizes outside a run.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -1652,7 +1687,14 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Comparator.compare_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Comparator.html#saealib.Comparator.compare_population">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">compare_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">idx_a</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">idx_b</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">compare_population</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
+        <span class="n">idx_a</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">idx_b</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Compare rows a and b using the cached ranking of the population.</span>
 
 <span class="sd">        Parameters</span>
@@ -1663,6 +1705,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Index of the first individual.</span>
 <span class="sd">        idx_b : int</span>
 <span class="sd">            Index of the second individual.</span>
+<span class="sd">        direction : np.ndarray or None, optional</span>
+<span class="sd">            Per-objective direction (+1 = maximize, -1 = minimize) for this</span>
+<span class="sd">            call. ``None`` uses the direction of the problem being solved, and</span>
+<span class="sd">            minimizes outside a run.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -1736,13 +1782,19 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Comparator.rank_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Comparator.html#saealib.Comparator.rank_population">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">rank_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">rank_population</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Prepare population-relative ranking state, then sort.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        population : Population</span>
 <span class="sd">            The population to rank.</span>
+<span class="sd">        direction : np.ndarray or None, optional</span>
+<span class="sd">            Per-objective direction (+1 = maximize, -1 = minimize) for this</span>
+<span class="sd">            call. ``None`` uses the direction of the problem being solved, and</span>
+<span class="sd">            minimizes outside a run.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -1846,9 +1898,6 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    direction : float or None</span>
-<span class="sd">        Optimization direction: ``-1`` minimizes and ``+1`` maximizes.</span>
-<span class="sd">        ``None`` minimizes.</span>
 <span class="sd">    eps_obj : float</span>
 <span class="sd">        Epsilon for objective-value equality comparison.</span>
 <span class="sd">    constraint_rule : ConstraintRule or None</span>
@@ -1858,34 +1907,19 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="SingleObjectiveComparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SingleObjectiveComparator.html#saealib.SingleObjectiveComparator.__init__">[docs]</a>
+    <span class="nd">@_refuse_direction</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">direction</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">eps_obj</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">,</span>
         <span class="n">constraint_rule</span><span class="p">:</span> <span class="n">ConstraintRule</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
-        <span class="n">direction_arr</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
-            <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="kc">None</span>
-        <span class="p">)</span>
-        <span class="n">weights</span> <span class="o">=</span> <span class="n">direction_arr</span> <span class="k">if</span> <span class="n">direction_arr</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
-            <span class="n">weights</span><span class="p">,</span>
-            <span class="n">eps_obj</span><span class="p">,</span>
-            <span class="n">direction</span><span class="o">=</span><span class="n">direction_arr</span><span class="p">,</span>
-            <span class="n">constraint_rule</span><span class="o">=</span><span class="n">constraint_rule</span><span class="p">,</span>
-        <span class="p">)</span></div>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">eps_obj</span><span class="p">,</span> <span class="n">constraint_rule</span><span class="o">=</span><span class="n">constraint_rule</span><span class="p">)</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_direction_value</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
         <span class="n">direction</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span>
-        <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="o">-</span><span class="mf">1.0</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
-            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">direction</span><span class="o">.</span><span class="n">flat</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">direction</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="k">return</span> <span class="o">-</span><span class="mf">1.0</span> <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">direction</span><span class="p">)</span><span class="o">.</span><span class="n">flat</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_single_f</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">group</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
         <span class="n">f</span> <span class="o">=</span> <span class="n">group</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
@@ -1963,52 +1997,68 @@ window.runMermaid = runMermaid;</script>
 <span class="k">class</span><span class="w"> </span><span class="nc">WeightedSumComparator</span><span class="p">(</span><span class="n">Comparator</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Comparator for multi-objective optimization via weighted scalarization.</span>
 
-<span class="sd">    Aggregates multiple objectives into a single scalar using a weighted</span>
-<span class="sd">    dot product: score = f @ direction. Use negative entries for</span>
-<span class="sd">    minimization (e.g., direction=np.array([-1.0, -1.0])).</span>
+<span class="sd">    The score of a row is the sum over the objectives of direction x weight x</span>
+<span class="sd">    value, and a higher score is better.</span>
 
 <span class="sd">    Also supports single-objective problems (n_obj == 1).</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
+<span class="sd">    weights : np.ndarray or None</span>
+<span class="sd">        Importance of each objective, shape: (n_obj,). Values are finite and not</span>
+<span class="sd">        negative; an objective with weight 0 is ignored, and at least one weight</span>
+<span class="sd">        is positive. ``None`` weighs all objectives equally.</span>
+<span class="sd">    eps_obj : float</span>
+<span class="sd">        Scores that differ by at most this are equal in a pairwise comparison.</span>
 <span class="sd">    constraint_rule : ConstraintRule or None</span>
 <span class="sd">        Rule mapping rows to tiers and values. ``None`` creates</span>
 <span class="sd">        :class:`FeasibilityFirst`.</span>
-<span class="sd">    direction : np.ndarray</span>
-<span class="sd">        Per-objective optimization directions (±1). shape = (n_obj,)</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
 <div class="viewcode-block" id="WeightedSumComparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.WeightedSumComparator.html#saealib.WeightedSumComparator.__init__">[docs]</a>
+    <span class="nd">@_refuse_direction</span><span class="p">()</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">weights</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">eps_obj</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">,</span>
         <span class="n">constraint_rule</span><span class="p">:</span> <span class="n">ConstraintRule</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
-        <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
-                <span class="s2">&quot;WeightedSumComparator() missing required argument: &#39;direction&#39;&quot;</span>
-            <span class="p">)</span>
-        <span class="n">_dir</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
-            <span class="n">_dir</span><span class="p">,</span>
-            <span class="n">eps_obj</span><span class="p">,</span>
-            <span class="n">direction</span><span class="o">=</span><span class="n">_dir</span><span class="p">,</span>
-            <span class="n">constraint_rule</span><span class="o">=</span><span class="n">constraint_rule</span><span class="p">,</span>
+            <span class="n">_validate_weights</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">weights</span><span class="p">),</span> <span class="n">eps_obj</span><span class="p">,</span> <span class="n">constraint_rule</span><span class="o">=</span><span class="n">constraint_rule</span>
         <span class="p">)</span></div>
 
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_scalar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">group</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-        <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">group</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_weighted_sum</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return one score per row of ``values``.&quot;&quot;&quot;</span>
+        <span class="n">weights</span> <span class="o">=</span> <span class="n">_validate_weights</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">)</span>
+        <span class="n">direction</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span>
+        <span class="n">expected</span> <span class="o">=</span> <span class="n">weights</span> <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">direction</span>
+        <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="p">(</span>
+            <span class="n">expected</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">expected</span><span class="p">)</span>
+        <span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;WeightedSumComparator expects </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span><span class="si">}</span><span class="s2"> value &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;column(s), got </span><span class="si">{</span><span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">f</span><span class="o">.</span><span class="n">ndim</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="mi">0</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> expects &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;some&#39;</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">expected</span><span class="w"> </span><span class="ow">is</span><span class="w"> </span><span class="kc">None</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="n">expected</span><span class="p">)</span><span class="si">}</span><span class="s2"> value &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;column(s), got </span><span class="si">{</span><span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">values</span><span class="o">.</span><span class="n">ndim</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="mi">0</span><span class="si">}</span><span class="s2">&quot;</span>
             <span class="p">)</span>
-        <span class="k">return</span> <span class="n">f</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span>
+        <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">direction</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">weights</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">values</span> <span class="o">@</span> <span class="n">direction</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">weights</span><span class="p">)</span> <span class="o">!=</span> <span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.weights has </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">weights</span><span class="p">)</span><span class="si">}</span><span class="s2"> entries, but &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;there are </span><span class="si">{</span><span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> objectives&quot;</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">weights</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">values</span> <span class="o">@</span> <span class="p">(</span><span class="n">direction</span> <span class="o">*</span> <span class="n">weights</span><span class="p">)</span>
+        <span class="n">used</span> <span class="o">=</span> <span class="n">weights</span> <span class="o">&gt;</span> <span class="mi">0</span>
+        <span class="k">return</span> <span class="n">values</span><span class="p">[:,</span> <span class="n">used</span><span class="p">]</span> <span class="o">@</span> <span class="p">(</span><span class="n">direction</span><span class="p">[</span><span class="n">used</span><span class="p">]</span> <span class="o">*</span> <span class="n">weights</span><span class="p">[</span><span class="n">used</span><span class="p">])</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_scalar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">group</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_weighted_sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">group</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
 
 <div class="viewcode-block" id="WeightedSumComparator.order">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.WeightedSumComparator.html#saealib.WeightedSumComparator.order">[docs]</a>
@@ -2035,7 +2085,7 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="p">,</span> <span class="n">first</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">second</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_scalar_signs</span><span class="p">(</span>
-            <span class="n">first</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span> <span class="n">second</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_obj</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_weighted_sum</span><span class="p">(</span><span class="n">first</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_weighted_sum</span><span class="p">(</span><span class="n">second</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_obj</span>
         <span class="p">)</span></div>
 
 
@@ -2066,33 +2116,22 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    constraint_rule : ConstraintRule or None</span>
 <span class="sd">        Rule mapping rows to tiers and values. ``None`` creates</span>
 <span class="sd">        :class:`FeasibilityFirst`.</span>
-<span class="sd">    direction : np.ndarray or None</span>
-<span class="sd">        Per-objective optimization directions (+1 = maximize, -1 = minimize).</span>
-<span class="sd">        None means all objectives are minimized (standard Pareto dominance).</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">accepts_extra_values</span> <span class="o">=</span> <span class="kc">True</span>
 
 <div class="viewcode-block" id="ParetoComparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ParetoComparator.html#saealib.ParetoComparator.__init__">[docs]</a>
+    <span class="nd">@_refuse_direction</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">eps_obj</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">,</span>
         <span class="n">sorter</span><span class="p">:</span> <span class="n">NonDominatedSorter</span> <span class="o">=</span> <span class="n">non_dominated_sort</span><span class="p">,</span>
         <span class="n">dominator</span><span class="p">:</span> <span class="n">Dominator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">constraint_rule</span><span class="p">:</span> <span class="n">ConstraintRule</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
-        <span class="n">direction_arr</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span> <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-        <span class="p">)</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
-            <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
-            <span class="n">eps_obj</span><span class="p">,</span>
-            <span class="n">direction</span><span class="o">=</span><span class="n">direction_arr</span><span class="p">,</span>
-            <span class="n">constraint_rule</span><span class="o">=</span><span class="n">constraint_rule</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">eps_obj</span><span class="p">,</span> <span class="n">constraint_rule</span><span class="o">=</span><span class="n">constraint_rule</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_sorter</span> <span class="o">=</span> <span class="n">sorter</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="p">:</span> <span class="n">Dominator</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">dominator</span> <span class="k">if</span> <span class="n">dominator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ParetoDominator</span><span class="p">()</span>
@@ -2170,16 +2209,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    constraint_rule : ConstraintRule or None</span>
 <span class="sd">        Rule mapping rows to tiers and values. ``None`` creates</span>
 <span class="sd">        :class:`FeasibilityFirst`.</span>
-<span class="sd">    direction : np.ndarray or None</span>
-<span class="sd">        Per-objective optimization directions (+1 = maximize, -1 = minimize).</span>
-<span class="sd">        None means all objectives are minimized.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
 <div class="viewcode-block" id="NSGA2Comparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.NSGA2Comparator.html#saealib.NSGA2Comparator.__init__">[docs]</a>
+    <span class="nd">@_refuse_direction</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">eps_obj</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">,</span>
         <span class="n">sorter</span><span class="p">:</span> <span class="n">NonDominatedSorter</span> <span class="o">=</span> <span class="n">non_dominated_sort</span><span class="p">,</span>
@@ -2187,7 +2223,6 @@ window.runMermaid = runMermaid;</script>
         <span class="n">constraint_rule</span><span class="p">:</span> <span class="n">ConstraintRule</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
-            <span class="n">direction</span><span class="p">,</span>
             <span class="n">eps_obj</span><span class="o">=</span><span class="n">eps_obj</span><span class="p">,</span>
             <span class="n">sorter</span><span class="o">=</span><span class="n">sorter</span><span class="p">,</span>
             <span class="n">dominator</span><span class="o">=</span><span class="n">dominator</span><span class="p">,</span>
@@ -2303,9 +2338,6 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    direction : np.ndarray or None</span>
-<span class="sd">        Per-objective optimization directions (+1 = maximize, -1 = minimize).</span>
-<span class="sd">        None defaults to minimization for all objectives.</span>
 <span class="sd">    eps_obj : float</span>
 <span class="sd">        Epsilon for objective-value equality (stored for interface compatibility).</span>
 <span class="sd">    dominator : Dominator or None</span>
@@ -2326,23 +2358,15 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="SPEA2Comparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SPEA2Comparator.html#saealib.SPEA2Comparator.__init__">[docs]</a>
+    <span class="nd">@_refuse_direction</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">eps_obj</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">,</span>
         <span class="n">dominator</span><span class="p">:</span> <span class="n">Dominator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">constraint_rule</span><span class="p">:</span> <span class="n">ConstraintRule</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
-        <span class="n">direction_arr</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span> <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-        <span class="p">)</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
-            <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
-            <span class="n">eps_obj</span><span class="p">,</span>
-            <span class="n">direction</span><span class="o">=</span><span class="n">direction_arr</span><span class="p">,</span>
-            <span class="n">constraint_rule</span><span class="o">=</span><span class="n">constraint_rule</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">eps_obj</span><span class="p">,</span> <span class="n">constraint_rule</span><span class="o">=</span><span class="n">constraint_rule</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_dominator</span><span class="p">:</span> <span class="n">Dominator</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">dominator</span> <span class="k">if</span> <span class="n">dominator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ParetoDominator</span><span class="p">()</span>
         <span class="p">)</span></div>
@@ -2356,8 +2380,13 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SPEA2Comparator.get_required_attrs">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SPEA2Comparator.html#saealib.SPEA2Comparator.get_required_attrs">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">get_required_attrs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Declare persistent SPEA2 fitness storage.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;spea2_fitness&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">(),</span> <span class="n">default</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)]</span></div>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Declare storage for the fitness and the direction it was computed in.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;spea2_fitness&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">(),</span> <span class="n">default</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">),</span>
+            <span class="n">PopulationAttribute</span><span class="p">(</span>
+                <span class="s2">&quot;spea2_direction&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">,),</span> <span class="n">default</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+            <span class="p">),</span>
+        <span class="p">]</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_compute_fitness_f</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">f_arr</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
@@ -2372,13 +2401,22 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SPEA2Comparator.prepare_population">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SPEA2Comparator.html#saealib.SPEA2Comparator.prepare_population">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">prepare_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compute fitness from each tier&#39;s values and write the column.</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compute fitness from each tier&#39;s values and write the columns.</span>
+
+<span class="sd">        A call that was passed a direction leaves rows with the fitness of</span>
+<span class="sd">        another direction as they are.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        population : Population</span>
 <span class="sd">            The population whose ranking state is prepared.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">recorded</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_recorded_direction</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
+        <span class="n">counting</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fitness_direction</span><span class="p">(</span><span class="n">recorded</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">_passed_to</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">recorded</span> <span class="o">!=</span> <span class="n">counting</span><span class="p">)</span> <span class="o">&amp;</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">recorded</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="k">return</span>
         <span class="n">ranking</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ranking</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
         <span class="n">fitness_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">ranking</span><span class="o">.</span><span class="n">_entries</span><span class="p">:</span>
@@ -2388,12 +2426,53 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
         <span class="k">if</span> <span class="s2">&quot;spea2_fitness&quot;</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
             <span class="n">population</span><span class="o">.</span><span class="n">update_array</span><span class="p">(</span><span class="s2">&quot;spea2_fitness&quot;</span><span class="p">,</span> <span class="n">fitness_all</span><span class="p">)</span>
+            <span class="k">if</span> <span class="s2">&quot;spea2_direction&quot;</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+                <span class="n">population</span><span class="o">.</span><span class="n">update_array</span><span class="p">(</span>
+                    <span class="s2">&quot;spea2_direction&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">counting</span><span class="p">,</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">),</span> <span class="mi">1</span><span class="p">))</span>
+                <span class="p">)</span>
             <span class="n">ranking</span><span class="o">.</span><span class="n">reset_derived</span><span class="p">()</span>
             <span class="n">population</span><span class="o">.</span><span class="n">set_cache</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ranking_key</span><span class="p">(),</span> <span class="n">ranking</span><span class="p">)</span></div>
 
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fitness_direction</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">columns</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the direction that counts now, one entry per column.&quot;&quot;&quot;</span>
+        <span class="n">direction</span> <span class="o">=</span> <span class="n">_extended_direction</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span> <span class="n">columns</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">columns</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">)</span> <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">direction</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_recorded_direction</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the direction the stored fitness of each row was computed in.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="s2">&quot;spea2_direction&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span>
+                <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">),</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;spea2_direction&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_has_other_fitness</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether a row lacks fitness of the direction that counts now.&quot;&quot;&quot;</span>
+        <span class="n">recorded</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_recorded_direction</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">recorded</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fitness_direction</span><span class="p">(</span><span class="n">recorded</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_make_group</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
+        <span class="n">rows</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">values_are_f</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
+        <span class="n">group</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_make_group</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">rows</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">values_are_f</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">group</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">population</span>
+            <span class="ow">and</span> <span class="s2">&quot;spea2_fitness&quot;</span> <span class="ow">in</span> <span class="n">group</span><span class="o">.</span><span class="n">schema</span>
+            <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_other_fitness</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="c1"># One tier must not use stored fitness while another computes its own.</span>
+            <span class="n">group</span><span class="o">.</span><span class="n">update_array</span><span class="p">(</span><span class="s2">&quot;spea2_fitness&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">group</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">group</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_assigned_fitness</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">if</span> <span class="s2">&quot;spea2_fitness&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+        <span class="k">if</span> <span class="s2">&quot;spea2_fitness&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_other_fitness</span><span class="p">(</span>
+            <span class="n">population</span>
+        <span class="p">):</span>
             <span class="k">return</span> <span class="kc">None</span>
         <span class="n">values</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;spea2_fitness&quot;</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">values</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
@@ -2556,9 +2635,6 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    direction : np.ndarray or None</span>
-<span class="sd">        Per-objective optimization directions (+1 = maximize, -1 = minimize).</span>
-<span class="sd">        None defaults to minimization for all objectives.</span>
 <span class="sd">    eps_obj : float</span>
 <span class="sd">        Epsilon for objective-value equality (stored for interface</span>
 <span class="sd">        compatibility).</span>
@@ -2601,9 +2677,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="HypervolumeComparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.HypervolumeComparator.html#saealib.HypervolumeComparator.__init__">[docs]</a>
+    <span class="nd">@_refuse_direction</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">eps_obj</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">,</span>
         <span class="n">reference_point</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -2614,7 +2690,6 @@ window.runMermaid = runMermaid;</script>
         <span class="n">constraint_rule</span><span class="p">:</span> <span class="n">ConstraintRule</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
-            <span class="n">direction</span><span class="p">,</span>
             <span class="n">eps_obj</span><span class="o">=</span><span class="n">eps_obj</span><span class="p">,</span>
             <span class="n">sorter</span><span class="o">=</span><span class="n">sorter</span><span class="p">,</span>
             <span class="n">dominator</span><span class="o">=</span><span class="n">dominator</span><span class="p">,</span>
@@ -2818,8 +2893,6 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ``&quot;additive&quot;`` (default): box index = ``floor(f_i / eps_i)``.</span>
 <span class="sd">        ``&quot;multiplicative&quot;``: box index = ``floor(log f_i / log(1 + eps_i))``;</span>
 <span class="sd">        requires strictly positive objective values.</span>
-<span class="sd">    direction : np.ndarray or None</span>
-<span class="sd">        See :class:`ParetoComparator`.</span>
 <span class="sd">    eps_obj : float</span>
 <span class="sd">        See :class:`ParetoComparator`.</span>
 <span class="sd">    sorter : NonDominatedSorter</span>
@@ -2830,18 +2903,17 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="EpsilonDominanceComparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EpsilonDominanceComparator.html#saealib.EpsilonDominanceComparator.__init__">[docs]</a>
+    <span class="nd">@_refuse_direction</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">eps</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;additive&quot;</span><span class="p">,</span>
-        <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">eps_obj</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">,</span>
         <span class="n">sorter</span><span class="p">:</span> <span class="n">NonDominatedSorter</span> <span class="o">=</span> <span class="n">non_dominated_sort</span><span class="p">,</span>
         <span class="n">constraint_rule</span><span class="p">:</span> <span class="n">ConstraintRule</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
-            <span class="n">direction</span><span class="p">,</span>
             <span class="n">eps_obj</span><span class="o">=</span><span class="n">eps_obj</span><span class="p">,</span>
             <span class="n">sorter</span><span class="o">=</span><span class="n">sorter</span><span class="p">,</span>
             <span class="n">dominator</span><span class="o">=</span><span class="n">EpsilonDominator</span><span class="p">(</span><span class="n">eps</span><span class="p">,</span> <span class="n">mode</span><span class="p">),</span>
@@ -3035,9 +3107,6 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Shape ``(n_ref, n_obj)``. Reference points on the unit simplex.</span>
 <span class="sd">        Typically generated by</span>
 <span class="sd">        :func:`~saealib.indicators.weight_vectors.uniform_weight_vectors`.</span>
-<span class="sd">    direction : np.ndarray or None</span>
-<span class="sd">        Per-objective optimization directions (``+1`` maximize, ``-1`` minimize).</span>
-<span class="sd">        ``None`` means all objectives are minimized.</span>
 <span class="sd">    eps_obj : float</span>
 <span class="sd">        Objective tolerance (passed to base class).</span>
 <span class="sd">    sorter : NonDominatedSorter</span>
@@ -3061,10 +3130,10 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="NSGA3Comparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.NSGA3Comparator.html#saealib.NSGA3Comparator.__init__">[docs]</a>
+    <span class="nd">@_refuse_direction</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">reference_points</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">eps_obj</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">,</span>
         <span class="n">sorter</span><span class="p">:</span> <span class="n">NonDominatedSorter</span> <span class="o">=</span> <span class="n">non_dominated_sort</span><span class="p">,</span>
@@ -3073,7 +3142,6 @@ window.runMermaid = runMermaid;</script>
         <span class="n">constraint_rule</span><span class="p">:</span> <span class="n">ConstraintRule</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
-            <span class="n">direction</span><span class="p">,</span>
             <span class="n">eps_obj</span><span class="o">=</span><span class="n">eps_obj</span><span class="p">,</span>
             <span class="n">sorter</span><span class="o">=</span><span class="n">sorter</span><span class="p">,</span>
             <span class="n">dominator</span><span class="o">=</span><span class="n">dominator</span><span class="p">,</span>
@@ -3190,9 +3258,6 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ε-clearing radius in normalized objective space. Solutions within</span>
 <span class="sd">        ``epsilon`` of a better-ranked solution sharing the same reference</span>
 <span class="sd">        point are deprioritized.</span>
-<span class="sd">    direction : np.ndarray or None</span>
-<span class="sd">        Per-objective optimization directions (``+1`` maximize, ``-1`` minimize).</span>
-<span class="sd">        ``None`` means all objectives are minimized.</span>
 <span class="sd">    eps_obj : float</span>
 <span class="sd">        Objective tolerance (passed to base class).</span>
 <span class="sd">    sorter : NonDominatedSorter</span>
@@ -3211,11 +3276,11 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="RNSGA2Comparator.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.RNSGA2Comparator.html#saealib.RNSGA2Comparator.__init__">[docs]</a>
+    <span class="nd">@_refuse_direction</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">reference_points</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">epsilon</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.001</span><span class="p">,</span>
-        <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">eps_obj</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">,</span>
         <span class="n">sorter</span><span class="p">:</span> <span class="n">NonDominatedSorter</span> <span class="o">=</span> <span class="n">non_dominated_sort</span><span class="p">,</span>
@@ -3223,7 +3288,6 @@ window.runMermaid = runMermaid;</script>
         <span class="n">constraint_rule</span><span class="p">:</span> <span class="n">ConstraintRule</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
-            <span class="n">direction</span><span class="p">,</span>
             <span class="n">eps_obj</span><span class="o">=</span><span class="n">eps_obj</span><span class="p">,</span>
             <span class="n">sorter</span><span class="o">=</span><span class="n">sorter</span><span class="p">,</span>
             <span class="n">dominator</span><span class="o">=</span><span class="n">dominator</span><span class="p">,</span>
@@ -3359,9 +3423,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="default_comparator">
 <a class="viewcode-back" href="../../../api/comparators.html#saealib.default_comparator">[docs]</a>
+<span class="nd">@_refuse_direction</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">default_comparator</span><span class="p">(</span>
     <span class="n">n_obj</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-    <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">eps_obj</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">,</span>
     <span class="n">constraint_rule</span><span class="p">:</span> <span class="n">ConstraintRule</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -3372,8 +3436,6 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    n_obj : int</span>
 <span class="sd">        Number of objectives of the problem.</span>
-<span class="sd">    direction : np.ndarray or None</span>
-<span class="sd">        Per-objective optimization directions. shape = (n_obj, )</span>
 <span class="sd">    eps_obj : float, optional</span>
 <span class="sd">        Objective-value tolerance of the returned comparator.</span>
 
@@ -3385,12 +3447,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="k">if</span> <span class="n">n_obj</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">SingleObjectiveComparator</span><span class="p">(</span>
-            <span class="n">direction</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">direction</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
             <span class="n">eps_obj</span><span class="o">=</span><span class="n">eps_obj</span><span class="p">,</span>
             <span class="n">constraint_rule</span><span class="o">=</span><span class="n">constraint_rule</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">NSGA2Comparator</span><span class="p">(</span>
-        <span class="n">direction</span><span class="o">=</span><span class="n">direction</span><span class="p">,</span>
         <span class="n">eps_obj</span><span class="o">=</span><span class="n">eps_obj</span><span class="p">,</span>
         <span class="n">constraint_rule</span><span class="o">=</span><span class="n">constraint_rule</span><span class="p">,</span>
     <span class="p">)</span></div>

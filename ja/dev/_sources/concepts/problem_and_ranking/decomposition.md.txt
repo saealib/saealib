@@ -34,7 +34,7 @@ MOEA/D{cite}`zhang2007moead`のようにサブ問題ごとの重みベクトル�
 
 ## DecompositionComparator
 
-`DecompositionComparator(decomposition, weights, ideal_point=None, direction=None, *, eps_obj=1e-6, constraint_rule=None)`は、[Comparator](comparators.md)のサブクラスとしてMOEA/D風の順位付けを実装します。実行可能性の段は制約規則が扱います。
+`DecompositionComparator(decomposition, weights, ideal_point=None, *, eps_obj=1e-6, constraint_rule=None)`は、[Comparator](comparators.md)のサブクラスとしてMOEA/D風の順位付けを実装します。実行可能性の段は制約規則が扱います。
 
 順序付けの規則は、実行可能性を優先（実行可能性優先{cite}`deb2000feasibility`）した上で、集約スコアの昇順で並べます。
 

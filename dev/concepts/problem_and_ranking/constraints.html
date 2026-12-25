@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Constraints and violation aggregation &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
+    <title>Constraints and violation aggregation &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
+    <script src="../../_static/documentation_options.js?v=32325c2c"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -758,9 +758,9 @@ The default is <code class="docutils literal notranslate"><span class="pre">max(
 <p>A comparator delegates the treatment of constraints to its <code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>
 child component. A rule returns <code class="docutils literal notranslate"><span class="pre">(tier,</span> <span class="pre">values)</span></code> from <code class="docutils literal notranslate"><span class="pre">apply(population)</span></code>:
 smaller tiers always win, and rows of one tier are compared by <code class="docutils literal notranslate"><span class="pre">values</span></code>. The
-first <code class="docutils literal notranslate"><span class="pre">n_obj</span></code> columns of <code class="docutils literal notranslate"><span class="pre">values</span></code> follow the problem’s direction; extra columns
-are smaller-better. A one-objective problem with an extra violation column runs
-as a two-objective Pareto ranking when paired with <code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>.</p>
+first <code class="docutils literal notranslate"><span class="pre">n_obj</span></code> columns of <code class="docutils literal notranslate"><span class="pre">values</span></code> follow <code class="docutils literal notranslate"><span class="pre">self.direction</span></code>, the read-only
+direction the comparator ranks in; extra columns are smaller-better. A
+one-objective problem with an extra violation column runs as a two-objective Pareto ranking when paired with <code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ConstraintRule</span><span class="p">,</span>
@@ -797,7 +797,6 @@ as a two-objective Pareto ranking when paired with <code class="docutils literal
     <span class="n">problem</span><span class="p">,</span>
     <span class="n">strategy</span><span class="o">=</span><span class="n">DirectStrategy</span><span class="p">(),</span>
     <span class="n">comparator</span><span class="o">=</span><span class="n">NSGA2Comparator</span><span class="p">(</span>
-        <span class="n">direction</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span>
         <span class="n">constraint_rule</span><span class="o">=</span><span class="n">ViolationAsObjective</span><span class="p">(),</span>
     <span class="p">),</span>
     <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span>
@@ -855,7 +854,7 @@ points with <code class="docutils literal notranslate"><span class="pre">SetPara
         <span class="n">c</span> <span class="o">=</span> <span class="n">g</span> <span class="o">-</span> <span class="n">thresholds</span>
         <span class="n">term</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">lam</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">mu</span> <span class="o">*</span> <span class="n">c</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">lam</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
         <span class="n">penalty</span> <span class="o">=</span> <span class="n">term</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">mu</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)),</span> <span class="n">f</span> <span class="o">-</span> <span class="n">penalty</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)),</span> <span class="n">f</span> <span class="o">-</span> <span class="n">penalty</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">UpdateMultipliers</span><span class="p">(</span><span class="n">Controller</span><span class="p">):</span>
@@ -878,7 +877,6 @@ points with <code class="docutils literal notranslate"><span class="pre">SetPara
     <span class="n">problem</span><span class="p">,</span>
     <span class="n">strategy</span><span class="o">=</span><span class="n">DirectStrategy</span><span class="p">(),</span>
     <span class="n">comparator</span><span class="o">=</span><span class="n">SingleObjectiveComparator</span><span class="p">(</span>
-        <span class="n">direction</span><span class="o">=-</span><span class="mf">1.0</span><span class="p">,</span>
         <span class="n">constraint_rule</span><span class="o">=</span><span class="n">AugmentedLagrangian</span><span class="p">([</span><span class="mf">0.0</span><span class="p">]),</span>
     <span class="p">),</span>
     <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">20</span><span class="p">),</span>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.AcquisitionFunction &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
+    <title>saealib.AcquisitionFunction &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
+    <script src="../../_static/documentation_options.js?v=32325c2c"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -859,13 +859,39 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="saealib.AcquisitionFunction">
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">AcquisitionFunction</span></span><a class="reference internal" href="../../_modules/saealib/acquisition/base.html#AcquisitionFunction"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.AcquisitionFunction" title="Link to this definition">#</a></dt>
-<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Component</span></code></p>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">_Directed</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Component</span></code></p>
 <p>Abstract base class for acquisition functions (infill criteria).</p>
 <p>An acquisition function converts a SurrogatePrediction (and/or the
 Archive) into a scalar score per candidate, which is used to rank
 candidates for true evaluation. It is completely decoupled from
 Surrogate/SurrogateManager: it knows nothing about how predictions are
 generated.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="saealib.AcquisitionFunction.direction">
+<span class="sig-name descname"><span class="pre">direction</span></span><a class="headerlink" href="#saealib.AcquisitionFunction.direction" title="Link to this definition">#</a></dt>
+<dd><p>Per-objective direction (+1 = maximize, -1 = minimize), read-only: the
+<code class="docutils literal notranslate"><span class="pre">direction</span></code> passed to the current call, else +1 per output while labels
+or ranks are scored, else the direction of the problem being solved.
+None, outside a run, minimizes every objective.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="saealib.AcquisitionFunction.direction_sensitive">
+<span class="sig-name descname"><span class="pre">direction_sensitive</span></span><a class="headerlink" href="#saealib.AcquisitionFunction.direction_sensitive" title="Link to this definition">#</a></dt>
+<dd><p>Whether scoring reads <code class="docutils literal notranslate"><span class="pre">direction</span></code>. Only then is the length of a
+direction passed to a call checked.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>bool</p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <p class="rubric">Methods</p>
@@ -1008,7 +1034,7 @@ reported without refusing.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.AcquisitionFunction.evaluate">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">AcquisitionFunction.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">candidates_x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prediction</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prepared=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/base.html#AcquisitionFunction.evaluate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.AcquisitionFunction.evaluate" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">AcquisitionFunction.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">candidates_x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prediction</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prepared=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction=None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/base.html#AcquisitionFunction.evaluate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.AcquisitionFunction.evaluate" title="Link to this definition">#</a></dt>
 <dd><p>Compute acquisition scores for a set of candidates.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1025,6 +1051,9 @@ it now via <code class="docutils literal notranslate"><span class="pre">prepare(
 explicit <code class="docutils literal notranslate"><span class="pre">None</span></code> is a valid prepared value in its own right and
 skips <code class="docutils literal notranslate"><span class="pre">prepare()</span></code>.</p></li>
 <li><p><strong>progress</strong> (<em>Progress</em>) – Counters of the decision being made.</p></li>
+<li><p><strong>direction</strong> (<em>np.ndarray</em><em> or </em><em>None</em><em>, </em><em>optional</em>) – Per-objective direction (+1 = maximize, -1 = minimize) for this
+call, also for labels and ranks. <code class="docutils literal notranslate"><span class="pre">None</span></code> uses <code class="docutils literal notranslate"><span class="pre">self.direction</span></code>.
+Pass the same one to <code class="docutils literal notranslate"><span class="pre">prepare()</span></code> and <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1039,7 +1068,7 @@ is better.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.AcquisitionFunction.prepare">
-<span class="sig-prename descclassname"><span class="pre">AcquisitionFunction.</span></span><span class="sig-name descname"><span class="pre">prepare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/base.html#AcquisitionFunction.prepare"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.AcquisitionFunction.prepare" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">AcquisitionFunction.</span></span><span class="sig-name descname"><span class="pre">prepare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/base.html#AcquisitionFunction.prepare"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.AcquisitionFunction.prepare" title="Link to this definition">#</a></dt>
 <dd><p>Compute a generation-scoped reference value shared across <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> calls.</p>
 <p>Concrete hook returning <code class="docutils literal notranslate"><span class="pre">None</span></code> by default. <code class="xref py py-class docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>
 overrides it with the <code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code> behavior; archive-only
@@ -1051,6 +1080,9 @@ acquisitions need not override it.</p>
 <li><p><strong>rng</strong> (<em>numpy.random.Generator</em><em> or </em><em>None</em><em>, </em><em>optional</em>) – Random number generator. <code class="docutils literal notranslate"><span class="pre">None</span></code> draws from the generator the
 run bound to the component.</p></li>
 <li><p><strong>progress</strong> (<em>Progress</em>) – Counters of the decision being made.</p></li>
+<li><p><strong>direction</strong> (<em>np.ndarray</em><em> or </em><em>None</em><em>, </em><em>optional</em>) – Per-objective direction (+1 = maximize, -1 = minimize) for this
+call, also for labels and ranks. <code class="docutils literal notranslate"><span class="pre">None</span></code> uses <code class="docutils literal notranslate"><span class="pre">self.direction</span></code>.
+Pass the same one to <code class="docutils literal notranslate"><span class="pre">prepare()</span></code> and <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1208,7 +1240,11 @@ optimization; its bounds may differ.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.AcquisitionFunction"><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.AcquisitionFunction"><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.AcquisitionFunction.direction"><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.direction</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.AcquisitionFunction.direction_sensitive"><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.direction_sensitive</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.AcquisitionFunction.__init__"><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.__init__()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.AcquisitionFunction.branch"><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.branch()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.AcquisitionFunction.check_problem"><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.check_problem()</span></code></a></li>

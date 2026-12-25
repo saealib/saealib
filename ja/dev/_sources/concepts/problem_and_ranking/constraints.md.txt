@@ -186,7 +186,7 @@ GA（交叉後と突然変異後）、PSO、pymoo、DEAPはすべてこの共通
 
 ## 制約規則
 
-比較器は制約の扱いを子コンポーネントの`constraint_rule`に委ねます。規則は`apply(population)`から`(tier, values)`を返します。段が小さい行が常に勝ち、同じ段の行は`values`で比べます。`values`の先頭`n_obj`列は問題の方向に従い、それより右の列は小さいほど良いです。1目的問題に追加の違反列を付けると、`NSGA2Comparator`では2目的のPareto順位付けになります。
+比較器は制約の扱いを子コンポーネントの`constraint_rule`に委ねます。規則は`apply(population)`から`(tier, values)`を返します。段が小さい行が常に勝ち、同じ段の行は`values`で比べます。`values`の先頭`n_obj`列は`self.direction`に従い、それより右の列は小さいほど良いです。`self.direction`は比較器が順位付けに使っている方向で、読み取り専用です。1目的問題に追加の違反列を付けると、`NSGA2Comparator`では2目的のPareto順位付けになります。
 
 ```python
 import numpy as np
@@ -225,7 +225,6 @@ optimizer = Optimizer(
     problem,
     strategy=DirectStrategy(),
     comparator=NSGA2Comparator(
-        direction=problem.direction,
         constraint_rule=ViolationAsObjective(),
     ),
     initializer=LHSInitializer(12, 8),
@@ -282,7 +281,7 @@ class AugmentedLagrangian(ConstraintRule):
         c = g - thresholds
         term = (np.maximum(0.0, self.lam + self.mu * c) ** 2 - self.lam**2)
         penalty = term.sum(axis=1) / (2.0 * self.mu)
-        return np.zeros(len(c)), f - penalty[:, None] * self.problem.direction
+        return np.zeros(len(c)), f - penalty[:, None] * self.direction
 
 
 class UpdateMultipliers(Controller):
@@ -305,7 +304,6 @@ optimizer = Optimizer(
     problem,
     strategy=DirectStrategy(),
     comparator=SingleObjectiveComparator(
-        direction=-1.0,
         constraint_rule=AugmentedLagrangian([0.0]),
     ),
     initializer=LHSInitializer(20, 20),

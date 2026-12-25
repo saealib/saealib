@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
+    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev251+g52ed09499 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=65fb74a3"></script>
+    <script src="../../../_static/documentation_options.js?v=32325c2c"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1268,11 +1268,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        the commit point.</span>
 <span class="sd">    comparator : Comparator or None, optional</span>
 <span class="sd">        Comparator the run ranks the initial archive with.  The runtime places</span>
-<span class="sd">        it at this node&#39;s ``comparator`` position before the first step; a</span>
-<span class="sd">        comparator that names no direction takes the problem&#39;s direction in</span>
-<span class="sd">        the run&#39;s copy.  ``None`` chooses one from the problem&#39;s objective</span>
-<span class="sd">        count, direction, and tolerances, and a run of another problem chooses</span>
-<span class="sd">        again.</span>
+<span class="sd">        it at this node&#39;s ``comparator`` position before the first step; it</span>
+<span class="sd">        ranks in the direction of the problem.  ``None`` chooses one from the</span>
+<span class="sd">        problem&#39;s objective count, and a run of another problem chooses again.</span>
 <span class="sd">    repair : Repair, sequence of Repair, or None, optional</span>
 <span class="sd">        Repair parts applied in order to each candidate, followed by clipping</span>
 <span class="sd">        to the bounds and rounding integer and categorical variables.  ``None``</span>

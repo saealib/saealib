@@ -367,11 +367,12 @@ class SurrogateManager(Component):
         )
         kind = _target_kind_of(self.training_set)
         if kind in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET):
+            built = len(data.train_x)
             data = _finite_training_data(data)
         if len(data.train_x) == 0:
             if kind in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET):
                 _require_finite_training_rows(
-                    archive, type(self.training_set).__name__, kind
+                    archive, type(self.training_set).__name__, kind, built > 0
                 )
             _require_archive_rows(archive, type(self.training_set).__name__)
         return data

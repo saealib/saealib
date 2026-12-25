@@ -823,7 +823,7 @@ class Optimizer(Component):
             archive,
             pareto_archive,
             columns=(),
-            direction=self.problem.direction,
+            problem=self.problem,
         )
         if not unstored.any():
             self._require_row_in_bounds(archive)
@@ -849,6 +849,12 @@ class Optimizer(Component):
         rows = np.flatnonzero(~np.isnan(values).any(axis=1))
         _check_stored_rows(self.problem, archive, rows)
         self._derive_stored_cv(archive, rows)
+        _warn_infinite_best_side(
+            getattr(_current_optimization(), "_run", None),
+            archive,
+            rows,
+            self.problem,
+        )
         if OBJECTIVE_SOURCE_COLUMN in archive.schema:
             source = archive.get_array(OBJECTIVE_SOURCE_COLUMN).copy()
             unknown = rows[source[rows] == UNKNOWN_SOURCE_CODE]
@@ -1239,30 +1245,35 @@ def _warn_reevaluated_point(
 
 
 def _warn_infinite_best_side(
-    run: Any, owner: Any, rows: np.ndarray, direction: Any
+    run: Any, owner: Any, rows: np.ndarray, problem: Any
 ) -> None:
     """Warn once per run that a true objective is infinite on its best side."""
     if (
         run is None
-        or direction is None
+        or problem is None
         or getattr(run, "_infinite_best_side_warned", False)
     ):
         return
     if "f" not in getattr(owner, "schema", {}) or not len(rows):
         return
     values = np.asarray(owner.get_array("f"), dtype=float)[rows]
-    signs = np.asarray(direction, dtype=float)
+    signs = np.asarray(problem.direction, dtype=float)
     if values.ndim != 2 or values.shape[1] != len(signs):
         return
     with np.errstate(invalid="ignore"):
         best_side = np.isposinf(values * signs)
     if not best_side.any():
         return
+    from saealib.execution.commit import same_evaluated_problem
+
+    if not same_evaluated_problem(problem, run.optimization.problem):
+        return
     run._infinite_best_side_warned = True
     warnings.warn(
         "an objective value is infinite on its best side (-inf for a minimized "
         "objective, +inf for a maximized one); it ranks best and becomes the "
-        "answer, and probably comes from an error in the objective function",
+        "answer when it satisfies the constraints, and probably comes from an "
+        "error in the objective function",
         RuntimeWarning,
         stacklevel=3,
     )
@@ -1277,7 +1288,7 @@ def _intake(
     population: Population | None = None,
     columns: Iterable[str] | None = (),
     run: Any = None,
-    direction: Any = None,
+    problem: Any = None,
 ) -> None:
     """Record evaluated rows of ``owner`` in an optimization node's collections.
 
@@ -1303,9 +1314,10 @@ def _intake(
         evaluation the archive drops because it already holds that point with
         different objective or constraint values emits one ``RuntimeWarning``
         per run.
-    direction : array-like or None, optional
-        Per-objective optimization directions.  When given, a true objective
-        value infinite on its best side emits one ``RuntimeWarning`` per run.
+    problem : Problem or None, optional
+        Problem whose objective directions apply.  When given, a true objective
+        value infinite on its best side emits one ``RuntimeWarning`` per run
+        for the run's own problem.
 
     Notes
     -----
@@ -1332,7 +1344,7 @@ def _intake(
     warning_run = run
     if warning_run is None:
         warning_run = getattr(_current_optimization(), "_run", None)
-    _warn_infinite_best_side(warning_run, owner, chosen, direction)
+    _warn_infinite_best_side(warning_run, owner, chosen, problem)
     if population is not None:
         population._extend_internal(owner.extract(chosen), preserve_ids=True)
 

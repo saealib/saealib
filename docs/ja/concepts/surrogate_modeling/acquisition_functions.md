@@ -18,7 +18,7 @@ page_type: concept
 
 **`compute_reference(archive, rng=None) -> Any`**：`PointwiseAcquisition`で、スコアリングに使う参照値（現在の最良値など）をアーカイブから計算します。
 参照値を使わない獲得関数は`None`を返してよいです。
-目的値から参照値を求める組み込み獲得関数は、境界内にあり目的値がすべて有限の行だけを使います。そのような行が残らない場合は、すべての目的値が無限大であると示す`ValidationError`を送出します。無限大の予測は目的値の採点では利用できない値のままです。
+目的値から参照値を求める組み込み獲得関数は、境界内にあり目的値がすべて有限の行だけを使います。そのような行が残らない場合は、境界内に有限の目的値を持つ行がないと示す`ValidationError`を送出します。無限大の予測は目的値の採点では利用できない値のままです。
 
 **`score(prediction, reference, rng=None) -> np.ndarray`**：`PointwiseAcquisition`で、`SurrogatePrediction`と参照値からスコアを計算します。
 saealib全体の規約どおり、スコアは高いほど良いです。

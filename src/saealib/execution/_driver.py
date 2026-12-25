@@ -561,7 +561,7 @@ def _take_from_component(component: Any, result: Any) -> None:
             trial.archive,
             trial.pareto_archive,
             run=run,
-            direction=owner.problem.direction,
+            problem=owner.problem,
         )
         owner._note_work()
 
@@ -3729,7 +3729,7 @@ class _Optimization:
             trial.archive,
             trial.pareto_archive,
             run=self._run,
-            direction=self.problem.direction,
+            problem=self.problem,
         )
         return {int(value) for value in ids}
 
@@ -3995,7 +3995,7 @@ class _Optimization:
             trial.pareto_archive,
             columns=None,
             run=self._run,
-            direction=self.problem.direction,
+            problem=self.problem,
         )
         for candidate_id, archived_id in zip(ledger_ids, archived, strict=True):
             trial.orphan_mapping[(request_id, int(candidate_id))] = int(archived_id)
@@ -5609,7 +5609,7 @@ def _append_evaluated_rows(optimization: Any, trial: Any, requests: list[Any]) -
                 trial.population if request.target == _POPULATION_TARGET else None
             ),
             run=optimization._run,
-            direction=optimization.problem.direction,
+            problem=optimization.problem,
         )
         optimization._run._check_close()
         optimization._run._check_fatal()

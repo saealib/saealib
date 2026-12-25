@@ -116,8 +116,9 @@ def _finite_in_bounds_objectives(archive: Any) -> Any:
         return rows
     if not finite.any():
         raise ValidationError(
-            "the archive holds no row with finite objective values, so it has "
-            "no best value; all objective values are infinite or NaN"
+            "the archive holds no row inside the bounds with finite objective "
+            "values, so it has no best value; all objective values are infinite "
+            "or NaN"
         )
     return rows[finite]
 

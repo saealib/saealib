@@ -283,3 +283,20 @@ def test_true_infinities_are_usable_but_infinite_predictions_are_not():
     assert predicted.f[1, 0] == 6.0
     np.testing.assert_array_equal(predicted.source, [2, 1])
     np.testing.assert_array_equal(predicted.evaluated_mask, [False, False])
+
+
+def test_comparator_worst_fallback_uses_the_worst_finite_population_value() -> None:
+    state = _state()
+    state.population.update_rows(np.array([0, 1]), {"f": np.array([[1.0], [np.inf]])})
+    prediction = SurrogatePrediction(
+        {"objective": PredictionChannel(np.array([[np.nan], [np.nan]]))}
+    )
+    result = ComparatorWorstFallback().build(
+        state.offspring,
+        prediction,
+        None,
+        [],
+        **feedback_call_arguments(state),
+    )
+    np.testing.assert_array_equal(result.f[:, 0], [1.0, 1.0])
+    np.testing.assert_array_equal(result.source, [2, 2])

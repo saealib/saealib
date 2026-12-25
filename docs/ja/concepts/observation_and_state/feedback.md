@@ -58,7 +58,7 @@ build(
 このようなサロゲートでは、`PymooAlgorithm`と`DeapGenerateUpdateAlgorithm`は、`allow_partial_tell=True`でない限り全候補の評価を必要とするため、評価しない候補が残る計画は拒否されます。DEAPの`cma.Strategy`と`cma.StrategyOnePlusLambda`は候補数が固定されています。組み込みの評価plannerとサロゲートマネージャを使う場合、`create_runtime()`が評価の前に構成を拒否し、実行中の変更は適用時に拒否します。それ以外では、候補が決まった時点で`ConfigurationError`を送出します。このとき初期点の評価は済んでいますが、その世代の候補はまだ評価していません。
 `evaluation_planner`を明示すると`evaluation_ratio`より優先されるため、`evaluation_ratio=1.0`にしても全候補の評価にはなりません。その場合は`EvaluateAll()`を使います。アルゴリズムの`allow_partial_tell=True`や`ComparatorWorstFallback()`でも拒否を避けられます。
 `NoFeedback`は空のフィードバック結果を返します。
-`ComparatorWorstFallback`は別のビルダーを包み、不足する行を比較器から見たPopulationの最悪目的値で埋めます。値のないPopulationの行は使いません。
+`ComparatorWorstFallback`は別のビルダーを包み、不足する行を比較器から見たPopulationの有限な最悪目的値で埋めます。目的値が有限でないPopulationの行は使いません。
 
 これらは利用可能な観測を選択して1つの`FeedbackResult`へ配置する方針であり、どの値が正しいかを判定する機能ではありません。
 `true`、`surrogate`、`human`、`simulator`などの出所は観測側に残るため、後続の契約や学習データが利用条件を検証できます。

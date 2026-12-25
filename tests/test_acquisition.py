@@ -1384,14 +1384,20 @@ def test_ei_and_batch_ei_refuse_an_archive_with_only_infinite_objectives() -> No
     ei = ExpectedImprovement()
     with (
         _standalone(ei, _problem_with_constraints([]), seed=0),
-        pytest.raises(ValidationError, match="all objective values are infinite"),
+        pytest.raises(
+            ValidationError,
+            match="no row inside the bounds with finite objective values",
+        ),
     ):
         ei.compute_reference(archive)
     batch = BatchExpectedImprovement(n_draws=4)
     prediction = objective_prediction(value=[[1.0]], std=[[0.5]])
     with (
         _standalone(batch, _problem_with_constraints([]), seed=0),
-        pytest.raises(ValidationError, match="all objective values are infinite"),
+        pytest.raises(
+            ValidationError,
+            match="no row inside the bounds with finite objective values",
+        ),
     ):
         batch.evaluate(
             np.zeros((1, 1)),

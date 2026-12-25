@@ -427,5 +427,7 @@ def test_moo_acquisition_references_ignore_infinite_archive_rows() -> None:
 )
 def test_moo_acquisition_refuses_archive_with_only_infinite_objectives(factory) -> None:
     archive = _archive([np.inf, np.inf], [-np.inf, np.inf])
-    with pytest.raises(ValidationError, match="all objective values are infinite"):
+    with pytest.raises(
+        ValidationError, match="no row inside the bounds with finite objective values"
+    ):
         factory().compute_reference(archive)

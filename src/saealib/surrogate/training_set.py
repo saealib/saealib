@@ -176,12 +176,12 @@ def _rows_for_indices(
 
 
 def _finite_target_mask(values: Any) -> np.ndarray:
-    """Return the rows whose target values are all finite."""
+    """Return the rows whose target values contain no infinity."""
     array = np.asarray(values, dtype=float)
     if array.ndim <= 1:
-        return np.isfinite(array)
+        return ~np.isinf(array)
     return np.asarray(
-        np.isfinite(array).all(axis=tuple(range(1, array.ndim))), dtype=bool
+        ~np.isinf(array).any(axis=tuple(range(1, array.ndim))), dtype=bool
     )
 
 
@@ -280,21 +280,20 @@ def _require_archive_rows(archive: Any, owner: str) -> None:
         )
 
 
-def _require_finite_training_rows(archive: Any, owner: str, kind: str) -> None:
+def _require_finite_training_rows(
+    archive: Any, owner: str, kind: str, dropped: bool
+) -> None:
     """Refuse a non-empty archive whose training target has no finite row."""
     _require_archive_rows(archive, owner)
     target = "f" if kind == _OBJECTIVE_TARGET else "g"
     values = np.asarray(archive.get_array(target), dtype=float)
     noun = "objective" if kind == _OBJECTIVE_TARGET else "constraint"
-    if len(values) and np.isinf(values).all():
+    if dropped or (values.size and not _finite_target_mask(values).any()):
         raise ValidationError(
             f"{owner} has nothing to train on: all {noun} values are infinite "
             "or NaN; a true evaluation keeps an infinite value, but surrogates "
             "learn only from finite targets."
         )
-    raise ValidationError(
-        f"{owner} has nothing to train on: no row has finite {noun} values."
-    )
 
 
 def _valued_rows(population: Any) -> Any | None:

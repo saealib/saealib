@@ -37,7 +37,6 @@ from saealib.exceptions import ValidationError
 from saealib.population.population import (
     OBJECTIVE_SOURCE_COLUMN,
     UNKNOWN_SOURCE_CODE,
-    _rows_with_value,
 )
 from saealib.registry import register
 
@@ -976,7 +975,7 @@ class NoFeedback(FeedbackBuilder):
 
 @register()
 class ComparatorWorstFallback(FeedbackBuilder):
-    """Fill missing rows with the comparator's worst population objective."""
+    """Fill missing rows with the comparator's worst finite population objective."""
 
     def __init__(self, inner: FeedbackBuilder | None = None) -> None:
         self.inner = inner or MixedFeedback()
@@ -1013,7 +1012,10 @@ class ComparatorWorstFallback(FeedbackBuilder):
         if len(missing) == 0:
             return result
         order = np.asarray(comparator.sort_population(population))
-        order = order[_rows_with_value(population)[order]]
+        finite = np.asarray(
+            np.isfinite(population.get_array("f")).all(axis=1), dtype=bool
+        )
+        order = order[finite[order]]
         if not len(order):
             return result
         fallback = np.array(

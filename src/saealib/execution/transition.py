@@ -580,7 +580,7 @@ def _apply_arrival(values: dict[str, Any], arrival: Any, optimization: Any) -> N
         pareto_archive,
         columns=None,
         run=optimization._run,
-        direction=optimization.problem.direction,
+        problem=optimization.problem,
     )
     values["population"] = population
     values["archive"] = archive

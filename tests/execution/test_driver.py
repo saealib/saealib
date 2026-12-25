@@ -2590,7 +2590,7 @@ def _reevaluated_point_run(checked_runtime, mode: str):
         pytest.warns(
             RuntimeWarning,
             match=r"archive and result\(\) keep the first value, and a later "
-            r"value may remain in the population or the Pareto archive",
+            r"value may remain in the population$",
         ) as recorded,
         checked_runtime(optimizer, seed=0) as runtime,
     ):
@@ -2599,11 +2599,16 @@ def _reevaluated_point_run(checked_runtime, mode: str):
     assert len(recorded) == 1
     assert len(state.archive) == 3
     assert len(result.f) == 1
+    assert len(result.pareto_archive) >= 1
     if mode == "f":
         assert np.all(np.asarray(state.archive.get_array("f")) >= 10.0)
         assert np.all(np.asarray(result.f) >= 10.0)
+        assert np.all(np.asarray(result.pareto_archive.get_array("f"))[:, 0] >= 10.0)
     else:
         assert np.all(np.asarray(state.archive.get_array("g")).reshape(-1) >= 10.0)
+        assert np.all(
+            np.asarray(result.pareto_archive.get_array("g")).reshape(-1) >= 10.0
+        )
 
 
 @pytest.mark.parametrize("mode", ["f", "g"])
@@ -2694,7 +2699,7 @@ def test_a_reevaluated_point_with_a_tiny_value_difference_warns(
         pytest.warns(
             RuntimeWarning,
             match=r"archive and result\(\) keep the first value, and a later "
-            r"value may remain in the population or the Pareto archive",
+            r"value may remain in the population$",
         ) as recorded,
         checked_runtime(optimizer, seed=0) as runtime,
     ):
@@ -3375,7 +3380,7 @@ def test_a_retry_that_returns_replicates_keeps_the_split() -> None:
         runtime.close()
 
 
-def test_the_archive_update_keeps_its_field_selection_for_declared_columns() -> None:
+def test_the_archive_update_keeps_declared_columns_and_policy_rows() -> None:
     from saealib.execution._archive_rows import append_archive_rows
     from saealib.population import Archive, ParetoArchive
 
@@ -3407,6 +3412,44 @@ def test_the_archive_update_keeps_its_field_selection_for_declared_columns() -> 
         append_archive_rows(archive, pareto, owner, [0])
         assert archive.get_array("score").tolist() == [wanted]
         assert pareto.get_array("score").tolist() == [wanted]
+    attrs = [
+        PopulationAttribute("x", float, (2,)),
+        PopulationAttribute("f", float, (1,)),
+        PopulationAttribute("g", float, (0,)),
+        PopulationAttribute("cv", float, (), default=0.0),
+        PopulationAttribute("id", np.int64, (), default=-1),
+        PopulationAttribute("request_id", np.int64, (), default=0),
+    ]
+
+    def run(policy: str, second: float) -> tuple[list[int], list[int], list[float]]:
+        owner = Population(attrs, 4)
+        for index, value in enumerate((99.0, second)):
+            owner._append_internal(
+                dict(
+                    x=np.array([1.0, 1.0]),
+                    f=np.array([value]),
+                    g=np.empty(0),
+                    cv=0.0,
+                    id=index,
+                    request_id=index,
+                ),
+                preserve_ids=True,
+            )
+        archive = Archive(attrs, 4, duplicate_policy=policy)
+        pareto = ParetoArchive(attrs, 4, key_attr="id")
+        append_archive_rows(archive, pareto, owner, [0, 1], columns=None)
+        return (
+            np.asarray(archive.get_array("id")).tolist(),
+            np.asarray(pareto.get_array("id")).tolist(),
+            np.asarray(pareto.get_array("f"))[:, 0].tolist(),
+        )
+
+    assert run("keep_first", 0.0) == ([0], [0], [99.0])
+    assert run("keep_first", 99.0) == ([0], [0], [99.0])
+    assert run("append", 0.0) == ([0, 1], [1], [0.0])
+    assert run("append", 99.0) == ([0, 1], [0, 1], [99.0, 99.0])
+    assert run("replace", 0.0) == ([1], [1], [0.0])
+    assert run("replace", 99.0) == ([1], [0, 1], [99.0, 99.0])
 
 
 class AlternatingNode(ScriptedStrategy):
@@ -5880,7 +5923,7 @@ def test_a_duplicate_genome_leaves_the_first_intake_row_in_the_archive() -> None
         with pytest.warns(
             RuntimeWarning,
             match=r"archive and result\(\) keep the first value, and a later "
-            r"value may remain in the population or the Pareto archive",
+            r"value may remain in the population$",
         ):
             assert runtime.step() is StepStatus.ADVANCED
         assert runtime.ledger.charged == 1
@@ -5888,8 +5931,8 @@ def test_a_duplicate_genome_leaves_the_first_intake_row_in_the_archive() -> None
         assert len(archived["id"]) == 1
         assert archived["f"] == [[99.0]]
         pareto = collection_rows(runtime.optimization.published.pareto_archive)
-        assert len(pareto["id"]) == 1
-        assert pareto["f"] == [[0.0]]
+        assert pareto["id"] == [0]
+        assert pareto["f"] == [[99.0]]
     finally:
         runtime.close()
 

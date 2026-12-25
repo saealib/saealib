@@ -1098,7 +1098,7 @@ def test_receive_warns_when_a_received_row_repeats_an_archived_point(
         pytest.warns(
             RuntimeWarning,
             match=r"archive and result\(\) keep the first value, and a later "
-            r"value may remain in the population or the Pareto archive",
+            r"value may remain in the population$",
         ) as recorded,
         checked_runtime(optimizer, seed=0) as runtime,
     ):

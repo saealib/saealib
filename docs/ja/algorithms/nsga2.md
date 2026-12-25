@@ -97,7 +97,7 @@ opt = Optimizer(
 with opt.create_runtime(seed=0) as runtime:
     runtime.run()
     result = runtime.result()
-pareto_f = result.pareto_archive.get_array("f")
+_, pareto_f = result.front()
 ```
 
 `NSGA2Comparator`は`n_obj > 1`のときの既定値なので、明示的に設定する必要はありません。サロゲートを一切使わないため、`Optimizer`に`surrogate`引数を渡す必要はありません。

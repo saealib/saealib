@@ -107,7 +107,7 @@ opt = Optimizer(
 with opt.create_runtime(seed=0, evaluator=evaluator) as runtime:
     runtime.run()
     result = runtime.result()
-pareto_f = result.pareto_archive.get_array("f")
+_, pareto_f = result.front()
 ```
 
 The `comparator=HypervolumeComparator()` argument cannot be omitted.

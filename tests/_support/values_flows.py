@@ -123,7 +123,7 @@ def _best_rows(checker, gs, cvs):
 
 
 def check_front(checker, observation):
-    """Compare the Pareto archive, by id, with the front of every row known so far."""
+    """Compare the Pareto archive with the front of the main archive rows."""
     archive, pareto = observation.archive, observation.pareto_archive
     checker.check_collection("pareto_archive", pareto, require_true=True)
     rows = {
@@ -136,22 +136,17 @@ def check_front(checker, observation):
         for ids, xs, fs, gs, _, _ in map(checker.arrays, (archive, pareto))
     )
     for row_id, row in archived.items():
-        known = rows.setdefault(row_id, row)
-        if not all(map(np.array_equal, row, known)):
+        known = rows.get(row_id)
+        if known is not None and not all(map(np.array_equal, row, known)):
             checker.fail("archive", row_id, "x, f, g", row, known)
     for row_id, row in stored.items():
-        known = rows.get(row_id)
-        if known is None and not checker.recorder.delivered:
-            # The main archive drops a repeated candidate; the front keeps its id.
-            same_x = (_same_candidate(checker, r[0], row[0]) for r in rows.values())
-            known = row if any(same_x) else None
+        known = archived.get(row_id)
         if known is None or not all(map(np.array_equal, row, known)):
             checker.fail("pareto_archive", row_id, "x, f, g", row, known)
-        rows[row_id] = row
-    if not rows:
+    if not archived:
         return
-    ids = np.array(list(rows))
-    xs, fs, gs = (np.array(column) for column in zip(*rows.values(), strict=True))
+    ids = np.array(list(archived))
+    xs, fs, gs = (np.array(column) for column in zip(*archived.values(), strict=True))
     inside = checker.inside(xs)
     if not inside.any():
         if len(pareto):

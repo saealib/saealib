@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import yaml
 
 from saealib.component._direction import _Directed
@@ -17,6 +18,9 @@ from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.registry import (
     _contains_literal_dict,
     _find_registered_name,
+    _numpy_array_is_plain,
+    _numpy_array_values,
+    _numpy_scalar_value,
     _strip_params,
     _to_spec_with_unknown,
     build,
@@ -401,6 +405,7 @@ def save_preset(opt: Any, path: str | Path) -> Path:
         preset["optimizer"] = _strip_params(root_spec, *_STRIPPED_PARAMS)
     else:
         preset.update(_optimizer_params(opt, Position.root(), policy))
+        preset = _serialize_spec_values(preset, Position.root(), policy)
         for message in policy.events:
             warnings.warn(message, UserWarning, stacklevel=2)
     version = 3 if _contains_literal_dict(preset) else 2
@@ -466,6 +471,14 @@ def _serialize_spec_values(
     if policy.is_component_object(node):
         spec = _to_spec_with_unknown(node, position=position, policy=policy)
         return _serialize_spec_values(spec, position, policy)
+    if isinstance(node, np.generic):
+        return _numpy_scalar_value(node, (), str(position) or "value")
+    if isinstance(node, np.ndarray):
+        if _numpy_array_is_plain(node):
+            return node.tolist()
+        return _serialize_spec_values(
+            _numpy_array_values(node, (), str(position) or "value"), position, policy
+        )
     return node
 
 

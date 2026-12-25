@@ -160,6 +160,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`LocalSurrogateManager`** passes rows of shape `(1, n_features)` to `Surrogate.predict()`, and a held-out row whose prediction cannot be read is left out together with its true value.
 - **Controllers that yield commands** have their generator closed when a command is refused with `on_rejection="stop"`.
 - **Crowding distance with infinite objectives**: an infinite objective range is skipped instead of producing NaN for interior rows of an NSGA-II front.
+- **Component specs with NumPy scalars**: a NumPy scalar such as `np.float32(5)`, `np.int64(5)`, or `np.bool_(True)`, including inside lists, tuples, dictionaries, and object arrays, is written as its Python value, so `saealib.registry.to_spec` and presets round-trip it. A scalar without a number, bool, or string value, such as `datetime64`, `void`, or `complex`, raises `ValidationError` naming its path, and a complex or datetime64 array is refused the same way.
 
 ## [0.1.0] - 2026-09-03
 

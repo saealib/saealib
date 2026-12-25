@@ -264,6 +264,54 @@ def _path_text(path: tuple[object, ...], root: str = "value") -> str:
     return root + "".join(f"[{part!r}]" for part in path)
 
 
+_LONGDOUBLE_DTYPE = np.dtype(np.longdouble)
+
+
+def _numpy_plain_kind(dtype: np.dtype) -> bool:
+    """Return whether a NumPy dtype holds numbers, bools, or strings."""
+    return dtype.kind in "biufU"
+
+
+def _numpy_array_is_plain(value: np.ndarray) -> bool:
+    """Return whether ``tolist()`` gives only Python numbers, bools, and strings."""
+    return _numpy_plain_kind(value.dtype) and value.dtype != _LONGDOUBLE_DTYPE
+
+
+def _numpy_array_values(
+    value: np.ndarray, path: tuple[object, ...] = (), root: str = "value"
+) -> list[Any]:
+    """Return the array as a list, refusing dtypes with no plain elements."""
+    dtype = value.dtype
+    if dtype.kind != "O" and not _numpy_plain_kind(dtype):
+        raise _UnrepresentableSpecError(
+            f"Cannot serialize {_path_text(path, root)} "
+            f"(numpy.ndarray of dtype {dtype}): a NumPy array must hold numbers, "
+            "bools, or strings"
+        )
+    return value.tolist()
+
+
+def _numpy_scalar_value(
+    value: np.generic, path: tuple[object, ...] = (), root: str = "value"
+) -> bool | int | float | str:
+    """Return the Python value of a NumPy scalar, or refuse its kind."""
+    dtype = value.dtype
+    if not _numpy_plain_kind(dtype):
+        raise _UnrepresentableSpecError(
+            f"Cannot serialize {_path_text(path, root)} "
+            f"({type(value).__module__}.{type(value).__qualname__}): a NumPy scalar "
+            "must be a number, bool, or string"
+        )
+    kind = dtype.kind
+    if kind == "b":
+        return bool(value)
+    if kind in "iu":
+        return int(value)
+    if kind == "f":
+        return float(value)
+    return str(value)
+
+
 def _attribute_position(position: Position | None, name: str) -> Position | None:
     if position is None:
         return None
@@ -592,9 +640,15 @@ def _to_spec(
     references throughout traversal. ``root`` names the source of the reported
     path.
     """
-    if policy is not None and isinstance(obj, np.generic):
+    if isinstance(obj, np.generic):
+        return _numpy_scalar_value(obj, path, root)
+    if obj is None or isinstance(obj, bool | int | float | str):
+        return obj
+    if isinstance(obj, np.ndarray):
+        if _numpy_array_is_plain(obj):
+            return obj.tolist()
         return _to_spec(
-            obj.item(),
+            _numpy_array_values(obj, path, root),
             path,
             active,
             seen,
@@ -602,10 +656,6 @@ def _to_spec(
             position=position,
             policy=policy,
         )
-    if obj is None or isinstance(obj, bool | int | float | str):
-        return obj
-    if isinstance(obj, np.ndarray):
-        return obj.tolist()
     if isinstance(obj, list | tuple | dict):
         identity = id(obj)
         if identity in active:
@@ -615,19 +665,25 @@ def _to_spec(
         active.add(identity)
         try:
             if isinstance(obj, dict):
-                converted = {
-                    k: _to_spec(
+                converted = {}
+                for k, v in obj.items():
+                    key = (
+                        _numpy_scalar_value(k, (*path, k), root)
+                        if isinstance(k, np.generic)
+                        else k
+                    )
+                    converted[key] = _to_spec(
                         v,
-                        (*path, k),
+                        (*path, key),
                         active,
                         seen,
                         root,
-                        position=_mapping_position(position, k),
+                        position=_mapping_position(position, key),
                         policy=policy,
                     )
-                    for k, v in obj.items()
-                }
-                if any(type(key) is str and key in _LITERAL_DICT_KEYS for key in obj):
+                if any(
+                    type(key) is str and key in _LITERAL_DICT_KEYS for key in converted
+                ):
                     return {
                         "type": _LITERAL_DICT_TYPE,
                         _LITERAL_DICT_VALUE_KEY: converted,

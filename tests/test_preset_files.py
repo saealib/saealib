@@ -100,6 +100,55 @@ def test_saved_preset_round_trips_each_strategy_composition(
     assert to_spec(reloaded) == to_spec(optimizer)
 
 
+def test_saved_preset_round_trips_numpy_scalars_in_containers(tmp_path: Path) -> None:
+    problem = _problem()
+    settings = {
+        "rate": np.float32(0.25),
+        "count": np.int64(3),
+        "flag": np.bool_(True),
+        "name": np.str_("plain"),
+        "items": [np.float64(1.5), (np.int32(2),)],
+        "mapping": {"value": np.float32(0.5)},
+        "array": np.array([np.int64(4)], dtype=object),
+    }
+    optimizer = driving.Optimizer(problem, strategy=_SettingsStrategy(settings))
+
+    path = save_preset(optimizer, tmp_path / "numpy_scalars.yaml")
+    text = path.read_text("utf-8")
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+
+    assert "!!python" not in text
+    assert reloaded.strategy.settings == {
+        "rate": 0.25,
+        "count": 3,
+        "flag": True,
+        "name": "plain",
+        "items": [1.5, [2]],
+        "mapping": {"value": 0.5},
+        "array": [4],
+    }
+    assert type(reloaded.strategy.settings["rate"]) is float
+    assert type(reloaded.strategy.settings["count"]) is int
+    assert type(reloaded.strategy.settings["flag"]) is bool
+    assert type(reloaded.strategy.settings["name"]) is str
+    assert to_spec(reloaded) == to_spec(optimizer)
+
+
+def test_saved_preset_refuses_numpy_scalar_without_plain_python_value(
+    tmp_path: Path,
+) -> None:
+    optimizer = driving.Optimizer(
+        _problem(),
+        strategy=_SettingsStrategy({"value": np.complex128(1 + 2j)}),
+    )
+    destination = tmp_path / "refused.yaml"
+
+    with pytest.raises(ValidationError, match=r"value\['settings'\]\['value'\]"):
+        save_preset(optimizer, destination)
+
+    assert not destination.exists()
+
+
 def test_saved_preset_writes_live_value_when_same_named_attribute_exists(
     tmp_path: Path,
 ) -> None:
@@ -197,6 +246,23 @@ def test_saved_preset_with_spec_like_user_dictionary_uses_schema_version_three(
     assert saved["schema_version"] == 3
     reloaded = driving.Optimizer(problem, **load_preset(path))
     assert reloaded.strategy.settings == {"type": "custom", "x": 1}
+
+
+def test_saved_preset_uses_schema_version_three_for_literal_in_registry_spec(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(
+        problem,
+        strategy=_RegistrySpecStrategy(_SettingsStrategy({"type": "custom", "x": 1})),
+    )
+
+    path = save_preset(optimizer, tmp_path / "registry_spec.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+
+    assert saved["schema_version"] == 3
+    assert reloaded.strategy.inner.settings == {"type": "custom", "x": 1}
 
 
 def test_save_preset_refuses_explicit_generator_for_reserved_argument(
@@ -342,6 +408,22 @@ class _SettingsStrategy(DirectStrategy):
             feedback_builder=feedback_builder,
         )
         self.settings = settings
+
+
+@register("PresetRegistrySpecStrategy")
+class _RegistrySpecStrategy(OptimizationStrategy):
+    def __init__(self, inner: Any) -> None:
+        self.inner = inner
+        self._registry_spec = {
+            "type": "PresetRegistrySpecStrategy",
+            "params": {"inner": inner},
+        }
+
+    def propose(self, population, archive, *, progress, limit, comparator=None):
+        raise NotImplementedError
+
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
+        raise NotImplementedError
 
 
 @register("PresetTemplateHolderStrategy")

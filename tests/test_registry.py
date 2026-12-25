@@ -1,5 +1,7 @@
 """Unit tests for saealib.registry: register/get/build/to_spec resolution."""
 
+import json
+
 import numpy as np
 import pytest
 
@@ -16,6 +18,19 @@ from saealib.registry import (
     register,
     to_spec,
 )
+
+
+def _contains_numpy_scalar(value) -> bool:
+    if isinstance(value, np.generic):
+        return True
+    if isinstance(value, dict):
+        return any(
+            _contains_numpy_scalar(key) or _contains_numpy_scalar(item)
+            for key, item in value.items()
+        )
+    if isinstance(value, list | tuple):
+        return any(_contains_numpy_scalar(item) for item in value)
+    return False
 
 
 class Engine:
@@ -294,6 +309,66 @@ class TestToSpec:
 
     def test_numpy_array_becomes_list(self):
         assert to_spec(np.array([1.0, 2.0])) == [1.0, 2.0]
+
+    @pytest.mark.parametrize(
+        ("scalar", "python_value"),
+        [
+            pytest.param(np.float32(5.5), 5.5, id="float32"),
+            pytest.param(np.float64(5.5), 5.5, id="float64"),
+            pytest.param(np.int32(-2), -2, id="int32"),
+            pytest.param(np.int64(5), 5, id="int64"),
+            pytest.param(np.bool_(True), True, id="bool"),
+            pytest.param(np.str_("label"), "label", id="str"),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "container", ["direct", "list", "tuple", "dict", "object_array"]
+    )
+    def test_numpy_scalars_round_trip_through_json_and_build(
+        self, scalar, python_value, container
+    ):
+        if container == "direct":
+            value, expected = scalar, python_value
+        elif container == "list":
+            value, expected = [scalar], [python_value]
+        elif container == "tuple":
+            value, expected = (scalar,), [python_value]
+        elif container == "dict":
+            value, expected = {"item": scalar}, {"item": python_value}
+        else:
+            value = np.array([scalar], dtype=object)
+            expected = [python_value]
+
+        spec = to_spec(SettingsHolder(value))
+        loaded = json.loads(json.dumps(spec))
+        rebuilt = build(loaded)
+
+        assert not _contains_numpy_scalar(spec)
+        assert not _contains_numpy_scalar(loaded)
+        assert not _contains_numpy_scalar(rebuilt.settings)
+        assert rebuilt.settings == expected
+
+    @pytest.mark.parametrize(
+        "scalar",
+        [
+            pytest.param(np.complex128(1 + 2j), id="complex"),
+            pytest.param(np.array([1 + 2j]), id="complex_array"),
+            pytest.param(np.datetime64("2020-01-01"), id="datetime64"),
+            pytest.param(np.datetime64("2020-01-01", "ns"), id="datetime64_ns"),
+            pytest.param(
+                np.array(["2020-01-01"], dtype="datetime64[D]"),
+                id="datetime64_array",
+            ),
+            pytest.param(np.timedelta64(5, "ns"), id="timedelta64_ns"),
+            pytest.param(np.void(b"abc"), id="void"),
+        ],
+    )
+    def test_numpy_value_without_plain_python_value_is_refused_with_path(self, scalar):
+        with pytest.raises(
+            ValidationError,
+            match=r"value\['settings'\]\['items'\]\[0\].*NumPy (scalar|array)",
+        ):
+            to_spec(SettingsHolder({"items": [scalar]}))
 
     def test_function_becomes_callable_ref(self):
         import math

@@ -105,6 +105,41 @@ class MidpointMutation(Mutation):
 
 個体レベルのゲートでは行ごとに1つの値を抽選し、通過しなかったすべての行を維持する必要があります。変数レベルの`prob_var`ゲートは演算子ごとに異なりますが、ここでは組み込みクラスと同じ規約に従います。これらの判定を省略すると、常に全次元が変異する実装になります。
 
+### Genomeネイティブの変異
+
+`GenomeGA`は変異演算子が`mutate_genomes(candidates, *, rng=None, space)`を定義していれば、`apply(candidates, rng=rng)`の代わりにそれを呼びます。
+`candidates`は交叉が返した`GenomeBatch`、`space`は問題の`SearchSpace`で、メソッドは変異後の`GenomeBatch`を返します。
+例は各順列の行を逆順にします。
+
+```python
+import numpy as np
+from saealib import Mutation
+from saealib.population.genome import PermutationBatch
+from saealib.space import PermutationSpace
+
+
+class ReverseMutation(Mutation):
+    """Reverse every candidate permutation."""
+
+    def __init__(self):
+        self.prob = 1.0
+        self.prob_var = None
+
+    def mutate_batch(self, candidates_batch, mutate_range=None, rng=None):
+        return np.array(candidates_batch, copy=True)[:, ::-1]
+
+    def mutate_genomes(self, candidates, *, rng=None, space):
+        rows = candidates.array[:, ::-1]
+        return PermutationBatch(rows, length=space.length)
+
+
+candidates = PermutationBatch([[0, 1, 2], [2, 1, 0]], length=3)
+mutated = ReverseMutation().mutate_genomes(
+    candidates, rng=None, space=PermutationSpace(3)
+)
+print(mutated.array.tolist())
+```
+
 ## 関連コンポーネント
 
 - [Algorithm](algorithm.md)：`GA`が`Mutation`をどう組み合わせるか

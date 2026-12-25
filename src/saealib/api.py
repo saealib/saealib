@@ -461,9 +461,11 @@ def minimize(
         See :func:`saealib.load_preset`. Passing a preset key
         together with an explicit argument for the same part is an error.
     max_fe : int or None
-        Maximum true function evaluations, as the soft termination
-        ``max_fe(max_fe)``. Cannot be combined with ``termination`` or a
-        preset ``termination``.
+        Loose limit on true function evaluations, as the soft termination
+        ``max_fe(max_fe)`` checked between steps. A step that has begun is
+        finished and can exceed the limit, and all initial candidates are
+        evaluated even when there are more than ``max_fe``. Cannot be combined
+        with ``termination`` or a preset ``termination``.
     pop_size : int or None
         Population size. Uses an :class:`LHSInitializer` sized for the
         population and authoritative archive when given.
@@ -606,9 +608,11 @@ def maximize(
         See :func:`saealib.load_preset`. Passing a preset key
         together with an explicit argument for the same part is an error.
     max_fe : int or None
-        Maximum true function evaluations, as the soft termination
-        ``max_fe(max_fe)``. Cannot be combined with ``termination`` or a
-        preset ``termination``.
+        Loose limit on true function evaluations, as the soft termination
+        ``max_fe(max_fe)`` checked between steps. A step that has begun is
+        finished and can exceed the limit, and all initial candidates are
+        evaluated even when there are more than ``max_fe``. Cannot be combined
+        with ``termination`` or a preset ``termination``.
     pop_size : int or None
         Population size. Uses an :class:`LHSInitializer` sized for the
         population and authoritative archive when given.

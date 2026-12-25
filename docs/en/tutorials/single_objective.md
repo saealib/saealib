@@ -60,7 +60,7 @@ print(result.fe)  # true function evaluations
 print(result.gen)  # completed generations
 ```
 
-If the maximum number of evaluations `max_fe` is omitted, `200 * dim` is used as the default.
+If the maximum number of evaluations `max_fe` is omitted, `200 * dim` is used as the default. `max_fe` is a loose limit checked between steps: a step that has begun finishes and can exceed it, and every initial candidate is evaluated even when there are more initial candidates than `max_fe`. `Problem.hard_max_fe`, on the other hand, is never exceeded.
 
 To explicitly limit the number of evaluations, specify it as follows.
 

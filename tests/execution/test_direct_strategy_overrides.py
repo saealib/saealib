@@ -257,3 +257,33 @@ def test_minimize_accepts_direct_strategy_with_algorithm() -> None:
             pop_size=4,
             seed=11,
         )
+
+
+def test_refill_refusals_name_the_strategy_and_the_working_alternative() -> None:
+    message = ""
+    with pytest.raises(ConfigurationError) as raised:
+        SteadyStateStrategy(algorithm=PSO())
+    message = str(raised.value)
+    assert "SteadyStateStrategy" in message
+    assert "DirectStrategy()" in message
+    assert "Direct strategy" not in message
+    assert "refilling SteadyStateStrategy" in message
+
+    strategy = SteadyStateStrategy(algorithm=_ga())
+    strategy.algorithm = PSO()
+    optimizer = Optimizer(
+        problem=_sphere_problem(),
+        strategy=strategy,
+        initializer=RandomInitializer(6, 4),
+        termination=max_gen(2),
+    )
+    with pytest.raises(ConfigurationError) as runtime_error:
+        optimizer.create_runtime(evaluator=SerialEvaluator(), seed=5)
+    assert "SteadyStateStrategy" in str(runtime_error.value)
+    assert "DirectStrategy()" in str(runtime_error.value)
+
+    steady = SteadyStateStrategy()
+    provenance = getattr(steady, "_default_component_provenance", ())
+    messages = " ".join(reason for _, _, reason, _ in provenance)
+    assert "SteadyStateStrategy" in messages
+    assert "DirectStrategy" not in messages

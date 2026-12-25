@@ -23,13 +23,15 @@ from saealib.registry import register
 from saealib.strategies.base import OptimizationStrategy
 from saealib.surrogate._prediction_meaning import _declares
 
-_OWNER = "a driven Direct strategy"
-_REFILL_ALGORITHM_REFUSAL = (
-    "a refilling Direct strategy lets a plan outlive the step that proposed "
-    "it and cannot run an algorithm that has a single pending ask or updates "
-    "every row of the working population; DirectStrategy() waits for its "
-    "proposal and can run such an algorithm"
-)
+
+def _refill_algorithm_refusal(strategy: Any) -> str:
+    """Return why a refilling strategy refuses an algorithm."""
+    return (
+        f"a refilling {type(strategy).__name__} lets a plan outlive the step "
+        "that proposed it and cannot run an algorithm that has a single "
+        "pending ask or updates every row of the working population; "
+        "DirectStrategy() waits for its proposal and can run such an algorithm"
+    )
 
 
 @register()
@@ -64,24 +66,27 @@ class DirectStrategy(OptimizationStrategy):
     ) -> None:
         if n_offspring is not None and n_offspring < 1:
             raise ValidationError("n_offspring must be positive")
+        owner = f"a driven {type(self).__name__}"
+        strategy_name = type(self).__name__
         provenance: list[tuple[str, str, str, int]] = []
         if algorithm is not None:
-            algorithm = _require_role(algorithm, "algorithm", owner=_OWNER)
+            algorithm = _require_role(algorithm, "algorithm", owner=owner)
             if self.supports_async_refill and not _allows_refill(algorithm):
-                raise ConfigurationError(_REFILL_ALGORITHM_REFUSAL)
+                raise ConfigurationError(_refill_algorithm_refusal(self))
         if evaluation_planner is None:
             evaluation_planner = EvaluateAll()
             provenance.append(
                 (
                     "evaluation_planner",
                     "framework default",
-                    "EvaluateAll is the default evaluation planner for DirectStrategy.",
+                    f"EvaluateAll is the default evaluation planner for "
+                    f"{strategy_name}.",
                     id(evaluation_planner),
                 )
             )
         else:
             evaluation_planner = _require_role(
-                evaluation_planner, "evaluation_planner", owner=_OWNER
+                evaluation_planner, "evaluation_planner", owner=owner
             )
         if feedback_builder is None:
             feedback_builder = TrueOnlyFeedback()
@@ -89,13 +94,13 @@ class DirectStrategy(OptimizationStrategy):
                 (
                     "feedback_builder",
                     "framework default",
-                    "TrueOnlyFeedback is the default feedback builder "
-                    "for DirectStrategy.",
+                    f"TrueOnlyFeedback is the default feedback builder "
+                    f"for {strategy_name}.",
                     id(feedback_builder),
                 )
             )
         else:
-            feedback_builder = _require_role(feedback_builder, "feedback", owner=_OWNER)
+            feedback_builder = _require_role(feedback_builder, "feedback", owner=owner)
         self.n_offspring = n_offspring
         self.algorithm = algorithm
         self.evaluation_planner = evaluation_planner
@@ -113,7 +118,7 @@ class DirectStrategy(OptimizationStrategy):
             and self.algorithm is not None
             and not _allows_refill(self.algorithm)
         ):
-            raise ConfigurationError(_REFILL_ALGORITHM_REFUSAL)
+            raise ConfigurationError(_refill_algorithm_refusal(self))
         return ()
 
     def propose(
@@ -129,8 +134,8 @@ class DirectStrategy(OptimizationStrategy):
         del progress
         if comparator is None:
             raise ConfigurationError(
-                "a driven Direct strategy ranks its survivors with the root's "
-                "comparator, and the run holds none"
+                f"a driven {type(self).__name__} ranks its survivors with the "
+                "root's comparator, and the run holds none"
             )
         full = _requires_full_population(self.algorithm)
         if not len(population):
@@ -167,6 +172,7 @@ class DirectStrategy(OptimizationStrategy):
                 if _needs_every_value(self.algorithm)
                 else None
             ),
+            owner=f"a driven {type(self).__name__}",
         )
         return Proposal(candidates=candidates, plan=plan, generations=1)
 
@@ -183,8 +189,8 @@ class DirectStrategy(OptimizationStrategy):
         del archive, progress
         if comparator is None:
             raise ConfigurationError(
-                "a driven Direct strategy selects its survivors with the root's "
-                "comparator, and the run holds none"
+                f"a driven {type(self).__name__} selects its survivors with the "
+                "root's comparator, and the run holds none"
             )
         candidates = results.candidates
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
@@ -242,8 +248,14 @@ class SteadyStateStrategy(DirectStrategy):
         )
 
 
-def _require_plan(plan: Any, limit: int | None, ids: np.ndarray | None = None) -> None:
-    """Refuse a plan a Direct step cannot run to completion.
+def _require_plan(
+    plan: Any,
+    limit: int | None,
+    ids: np.ndarray | None = None,
+    *,
+    owner: str = "a driven strategy",
+) -> None:
+    """Refuse a plan the strategy's step cannot run to completion.
 
     ``ids`` are the candidates of a proposal whose every row the algorithm
     updates; the plan must then evaluate exactly that set.
@@ -257,8 +269,8 @@ def _require_plan(plan: Any, limit: int | None, ids: np.ndarray | None = None) -
     """
     if plan.completion_rule not in {"all_requests_completed", "fidelity_promotion"}:
         raise ValidationError(
-            "a driven Direct strategy waits for every request of its plan or "
-            "continues a fidelity promotion, so its completion rule cannot be "
+            f"{owner} waits for every request of its plan or continues a "
+            "fidelity promotion, so its completion rule cannot be "
             f"{plan.completion_rule!r}"
         )
     if plan.completion_rule == "fidelity_promotion":
@@ -280,9 +292,9 @@ def _require_plan(plan: Any, limit: int | None, ids: np.ndarray | None = None) -
     for request in plan.requests:
         if not len(request.candidate_ids):
             raise ValidationError(
-                "a driven Direct step returns EvaluationPlan() when its "
-                "proposal has nothing to evaluate, so a request cannot carry "
-                "an empty candidate ID list"
+                f"{owner} returns EvaluationPlan() when its proposal has "
+                "nothing to evaluate, so a request cannot carry an empty "
+                "candidate ID list"
             )
         rows += len(request.candidate_ids) * request.replicates
     if limit is not None and rows > limit:

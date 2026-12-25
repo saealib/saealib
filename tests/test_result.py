@@ -22,6 +22,7 @@ from saealib.crossover import OrderCrossover
 from saealib.exceptions import ValidationError
 from saealib.execution.observation import OptimizationState as DrivenObservation
 from saealib.mutation import SwapMutation
+from saealib.population.genome import PermutationBatch
 from saealib.result import _result_from_observation
 from saealib.space import PermutationSpace, VectorSpace
 
@@ -400,6 +401,10 @@ def test_public_runtime_result_has_no_x_for_non_dense_spaces(checked_runtime, n_
 
     assert result.x is None
     assert result.f.ndim == (1 if n_obj == 1 else 2)
+    genomes = result.archive.extract(np.arange(len(result.archive))).genomes
+    assert isinstance(genomes, PermutationBatch)
+    assert len(genomes) == len(result.archive)
+    assert all(sorted(row.tolist()) == list(range(5)) for row in genomes.array)
 
 
 def test_public_runtime_result_stays_stable_after_continuing(

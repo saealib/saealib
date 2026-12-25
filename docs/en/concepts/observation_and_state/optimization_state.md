@@ -61,6 +61,8 @@ By default each component position derives its stream from the run entropy, posi
 
 `runtime.histories` exposes the recorded `History` of the run separately from an observation.
 
+`history_channels` accepts these names: `"summary"` (one row per advancing publication with counters and summary statistics), `"front"` (Pareto archive objective values), `"population"` (published population objective values, and dense `x` when available), `"surrogate_accuracy"` (predicted and true objective values from confirmed evaluation requests of strategy steps that carried predictions), `"decision_candidates"` (each evaluated plan's candidates, selected mask, acquisition scores, predictions, and dense candidate rows when available), and `"evaluation"` (each confirmed evaluation request with candidate IDs, raw `f` and `g`, `cv`, `cost`, `noise`, status, and counters). `None` records `("summary",)` and `()` records nothing. An unknown name raises `ValidationError` listing these accepted names.
+
 Arrays returned by `History.channel()`, `History.blocks()`, `History.get()`, and `History.records()` are read-only. For dtypes with a Python buffer format they share recorded memory and `setflags(write=True)` raises; datetime and timedelta blocks are independent read-only copies.
 
 ## Reading a run

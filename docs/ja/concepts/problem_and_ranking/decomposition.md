@@ -43,6 +43,8 @@ MOEA/D{cite}`zhang2007moead`のようにサブ問題ごとの重みベクトル�
 この2つの計算方法は完全には一致しない場合があります。
 `sort_population`はスコアを個体群のキャッシュに保存し、その鍵は`direction`、`weights`、`eps_obj`、分解オブジェクト、`ideal_point`、制約規則の基準を含む比較器の基準全体です。個体群が同じままこれらのいずれかを変えると順序を計算し直し、基準の異なる比較器どうしでキャッシュを共有しません。
 
+独自の`Decomposition`はオブジェクトの同一性でキャッシュを識別します。同じ分解オブジェクトの中の配列などの属性をその場で変えても、新しい配列をその属性へ代入しても検知されず、キャッシュされた順位が返ります。再計算させるには、`SetParameter("comparator", "decomposition", new_decomposition)`のように別の分解オブジェクトへ差し替えます。比較器自身が持つ`weights`と`ideal_point`の配列は値をキーにするため、その場での変更も新しい`weights`配列の代入も検知され、`SetParameter("comparator", "weights", ...)`と`SetParameter("comparator", "ideal_point", ...)`で更新できます。`ideal_point`に直接代入するsetterはありません。
+
 `weights`は非負の大きさのみを持ち、符号（最小化/最大化）は`direction`が表現するという役割分担になっています。
 [Problem](problem.md)の`direction`/`weight`の役割分担と対応します。
 

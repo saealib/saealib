@@ -335,6 +335,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
             ids=np.asarray(candidates.get_array("id"), dtype=np.int64)
             if _needs_every_value(self.algorithm)
             else None,
+            owner=f"a driven {type(self).__name__}",
         )
         return Proposal(
             candidates=candidates,

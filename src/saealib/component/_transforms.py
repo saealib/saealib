@@ -80,6 +80,15 @@ def _own_setting(component: Any) -> _Setting | None:
     return getattr(component, "__dict__", {}).get(_KEY)
 
 
+def _given_steps(setting: _Setting) -> dict[str, tuple[Any, ...]]:
+    """Return the parts of ``setting`` that are set."""
+    return {
+        name: getattr(setting, name)
+        for name in ("x", "f")
+        if getattr(setting, name) is not _UNSET
+    }
+
+
 def _store_setting(component: Any, setting: _Setting | None) -> None:
     held = component.__dict__
     if setting is None:

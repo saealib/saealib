@@ -799,14 +799,24 @@ class _RoleFrame:
     exit, so a context copied while the role ran keeps no live invocation.
     """
 
-    __slots__ = ("_open", "component", "method", "parent", "role", "token")
+    __slots__ = (
+        "_open",
+        "arguments",
+        "component",
+        "method",
+        "parent",
+        "role",
+        "token",
+    )
 
     def __init__(
         self,
         component: Component,
         method: str | None = None,
         role: str | None = None,
+        arguments: Callable[[], Mapping[str, Any]] | None = None,
     ) -> None:
+        self.arguments = arguments
         self.component: Component | None = component
         self.method = method
         self.role = role
@@ -834,6 +844,7 @@ class _RoleFrame:
     def end(self) -> None:
         """End the role, so the writes that follow count as external."""
         self._open = False
+        self.arguments = None
         self.component = None
         self.parent = None
 

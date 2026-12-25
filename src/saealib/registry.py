@@ -56,9 +56,16 @@ from typing import Any, Protocol, TypeVar, cast
 import numpy as np
 
 from saealib.component._direction import _Directed
+from saealib.component._transforms import _given_steps, _own_setting
 from saealib.component.base import _RESERVED_DESCRIPTORS, Component
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
+from saealib.transforms import (
+    BoundsScaling,
+    LogTransform,
+    RangeScaling,
+    StandardScaling,
+)
 
 _REGISTRY: dict[str, Any] = {}
 
@@ -115,6 +122,10 @@ def register(name: str | None = None) -> Callable[[T], T]:
         return cls
 
     return _decorator
+
+
+for _step in (BoundsScaling, LogTransform, RangeScaling, StandardScaling):
+    register()(_step)
 
 
 def get(name: str) -> Any:
@@ -222,13 +233,17 @@ def build(spec: Any) -> Any:
                 result = cls(*args)
             except TypeError as e:
                 raise ValidationError(f"Cannot construct {spec['type']!r}: {e}") from e
-            return _restore_metadata(result, metadata, spec["type"])
+            return _with_built_setting(
+                _restore_metadata(result, metadata, spec["type"]), spec
+            )
         built_params = {k: _build_value(v) for k, v in params.items()}
         try:
             result = cls(**built_params)
         except TypeError as e:
             raise ValidationError(f"Cannot construct {spec['type']!r}: {e}") from e
-        return _restore_metadata(result, metadata, spec["type"])
+        return _with_built_setting(
+            _restore_metadata(result, metadata, spec["type"]), spec
+        )
     if isinstance(spec, (list, tuple, dict)):
         return _build_value(spec)
     return spec
@@ -329,6 +344,30 @@ def _recorded_arguments(obj: Any) -> dict[str, Any] | None:
     return {argument.name: argument for argument in record.arguments}
 
 
+def _with_setting_spec(
+    spec: dict[str, Any],
+    obj: Any,
+    path: tuple[object, ...],
+    active: set[int],
+    seen: dict[int, tuple[Any, str]],
+    root: str,
+) -> dict[str, Any]:
+    """Return ``spec`` with what ``with_transform`` stored on ``obj``."""
+    setting = _own_setting(obj)
+    if setting is not None:
+        spec["transform"] = {
+            name: _to_spec(list(steps), (*path, "transform"), active, seen, root)
+            for name, steps in _given_steps(setting).items()
+        }
+    return spec
+
+
+def _with_built_setting(result: Any, spec: Mapping[str, Any]) -> Any:
+    if "transform" in spec:
+        result.with_transform(**_build_value(spec["transform"]))
+    return result
+
+
 def _constructor_spec(
     obj: Any,
     path: tuple[object, ...],
@@ -342,7 +381,8 @@ def _constructor_spec(
     cls = type(obj)
     type_name = _find_registered_name(cls) or _dotted_path(cls)
     if cls.__init__ is object.__init__:
-        return {"type": type_name, "params": {}}
+        spec = {"type": type_name, "params": {}}
+        return _with_setting_spec(spec, obj, path, active, seen, root)
 
     parameters = [
         parameter
@@ -523,7 +563,7 @@ def _constructor_spec(
             params[name] = parameter_spec(parameter, value, reserved)
         spec = {"type": type_name, "params": params}
 
-    return spec
+    return _with_setting_spec(spec, obj, path, active, seen, root)
 
 
 def _to_spec(

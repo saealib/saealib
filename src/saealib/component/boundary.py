@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import inspect
 import types
+from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -59,6 +60,10 @@ from saealib.component._direction import (
     _DIRECTED_METHODS,
     _checked_direction,
     _passing,
+)
+from saealib.component._transformed_calls import (
+    _ADAPTERS,
+    _same_role_inside,
 )
 from saealib.component.base import (
     _ACTIVE_ROLE,
@@ -440,10 +445,62 @@ def _invoke(
         return contract.function(component, *args, **kwargs)
     hooks = binding.hooks
     if hooks is None:
-        with _RoleFrame(component, contract.method, contract.role):
-            result = contract.function(component, *args, **kwargs)
+        result = _run_body(contract, component, binding, args, kwargs)
         return component._finished_call(contract.method, result)
     return _invoke_with_hooks(hooks, contract, component, binding, args, kwargs)
+
+
+def _run_body(
+    contract: _Contract,
+    component: Component,
+    binding: _Binding,
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+) -> Any:
+    """Run the role method on the values its transform setting asks for."""
+    outer = _ACTIVE_ROLE.get()
+
+    def arguments() -> dict[str, Any]:
+        return _bound_arguments(contract, component, args, kwargs)
+
+    with _RoleFrame(component, contract.method, contract.role, arguments):
+        adapter = _ADAPTERS.get((contract.role, contract.method))
+        if (
+            adapter is None
+            or (outer is not None and outer.owns(component))
+            or _same_role_inside(component, contract.role)
+        ):
+            return contract.function(component, *args, **kwargs)
+        try:
+            given = arguments()
+        except TypeError:
+            return contract.function(component, *args, **kwargs)
+
+        def run(values: dict[str, Any]) -> Any:
+            return _call_with(contract, component, values)
+
+        return adapter(run, component, binding, given)
+
+
+def _call_with(
+    contract: _Contract, component: Component, values: dict[str, Any]
+) -> Any:
+    """Call the role method with arguments that ``_bound_arguments`` returned."""
+    values = dict(values)
+    extra = (
+        {}
+        if contract.keyword_variadic is None
+        else dict(values.pop(contract.keyword_variadic))
+    )
+    extra.update({n: values.pop(n) for n in contract.absorbed if n in values})
+    bound = inspect.BoundArguments(
+        contract.signature, OrderedDict({contract.receiver: component, **values})
+    )
+    if contract.variadic_receiver:
+        bound.arguments[contract.receiver] = (component, *values[contract.receiver])
+    if contract.keyword_variadic is not None:
+        bound.arguments[contract.keyword_variadic] = extra
+    return contract.function(*bound.args, **bound.kwargs)
 
 
 def _role_nesting(
@@ -545,8 +602,7 @@ def _invoke_with_hooks(
         if invocation is not None:
             token = _ACTIVE_INVOCATION.set(invocation)
         try:
-            with _RoleFrame(component, contract.method, contract.role):
-                result = contract.function(component, *args, **kwargs)
+            result = _run_body(contract, component, binding, args, kwargs)
         finally:
             if invocation is not None:
                 _ACTIVE_INVOCATION.reset(token)

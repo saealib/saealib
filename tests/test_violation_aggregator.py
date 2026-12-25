@@ -716,7 +716,6 @@ def test_a_rejected_aggregator_change_undoes_every_parameter_write(
     on_rejection: str,
 ) -> None:
     comparator = SingleObjectiveComparator(
-        direction=-1.0,
         constraint_rule=__import__(
             "saealib.comparators", fromlist=["FeasibilityFirst"]
         ).FeasibilityFirst(eps_cv=0.0),
@@ -773,16 +772,14 @@ def test_a_transition_failure_after_parameter_writes_stops_the_run(
 ) -> None:
     with _constrained_runtime(
         _Scaled(1.0),
-        comparator=SingleObjectiveComparator(direction=-1.0),
+        comparator=SingleObjectiveComparator(),
         on_rejection=on_rejection,
     ) as runtime:
         runtime.step()
         runtime.request(SetParameter("violation_aggregator", "scale", 5.0))
         transition = _Raising()
         runtime.request(
-            ReplaceComponent(
-                "comparator", SingleObjectiveComparator(direction=-1.0), transition
-            )
+            ReplaceComponent("comparator", SingleObjectiveComparator(), transition)
         )
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()

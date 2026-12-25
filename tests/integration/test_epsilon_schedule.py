@@ -42,10 +42,10 @@ _SCHEDULE = linear_epsilon_schedule(eps0=0.4, n_gen=5)
 
 class _RecordingComparator(SingleObjectiveComparator):
     def __init__(self) -> None:
-        super().__init__(direction=-1.0)
+        super().__init__()
         self.selections: list[float] = []
 
-    def sort_population(self, population: Any) -> Any:
+    def sort_population(self, population: Any) -> Any:  # ty: ignore[incompatible-method-override]
         rule = self.constraint_rule
         assert isinstance(rule, FeasibilityFirst)
         self.selections.append(round(float(rule.eps_cv), 9))
@@ -268,11 +268,7 @@ def test_replacing_the_comparator_follows_the_running_schedule(
     def on_end(event: Any) -> None:
         if event.ctx.gen == 1:
             replaced_from.append(runtime.optimizer.comparator)
-            runtime.request(
-                ReplaceComponent(
-                    "comparator", SingleObjectiveComparator(direction=-1.0)
-                )
-            )
+            runtime.request(ReplaceComponent("comparator", SingleObjectiveComparator()))
 
     runtime.callbacks.register(GenerationStartEvent, on_start)
     runtime.callbacks.register(GenerationEndEvent, on_end)
@@ -328,9 +324,7 @@ def test_epsilon_schedule_refuses_a_rule_without_eps_cv_at_registration() -> Non
         strategy=DirectStrategy(),
         initializer=LHSInitializer(6, 4, 7),
         termination=max_gen(2),
-        comparator=SingleObjectiveComparator(
-            direction=-1.0, constraint_rule=NoRelaxation()
-        ),
+        comparator=SingleObjectiveComparator(constraint_rule=NoRelaxation()),
     )
     runtime = optimizer.create_runtime(seed=7)
     try:

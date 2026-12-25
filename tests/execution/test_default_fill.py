@@ -256,7 +256,7 @@ def test_nsga3_defaults_align_population_and_archive_to_reference_points() -> No
     optimizer = driving.Optimizer(
         problem,
         strategy=IndividualBasedStrategy(0.1),
-        comparator=NSGA3Comparator(points, direction=problem.direction),
+        comparator=NSGA3Comparator(points),
     )
 
     _fill_defaults(optimizer, problem)
@@ -312,9 +312,8 @@ def test_filling_does_not_change_a_reused_strategy() -> None:
     assert second.strategy is not first.strategy
     first_acquisition = _normalized(to_spec(first.strategy.acquisition))
     second_acquisition = _normalized(to_spec(second.strategy.acquisition))
-    assert first_acquisition != second_acquisition
-    assert first_acquisition["params"]["direction"] == [-1.0]
-    assert second_acquisition["params"]["direction"] == [-1.0, -1.0]
+    assert first.strategy.acquisition is not second.strategy.acquisition
+    assert "direction" not in first_acquisition["params"]
 
     fresh = driving.Optimizer(second_problem, strategy=IndividualBasedStrategy(0.1))
     _fill_defaults(fresh, second_problem)

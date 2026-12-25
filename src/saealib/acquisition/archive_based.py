@@ -46,6 +46,7 @@ class NoveltyAcquisition(AcquisitionFunction):
         *,
         prepared: Any = _UNSET,
         progress: Progress,
+        direction: np.ndarray | None = None,
     ) -> AcquisitionResult:
         """Compute mean k-NN distance from each candidate to the archive."""
         if len(archive) == 0:
@@ -83,6 +84,7 @@ class InverseDensityAcquisition(AcquisitionFunction):
         *,
         prepared: Any = _UNSET,
         progress: Progress,
+        direction: np.ndarray | None = None,
     ) -> AcquisitionResult:
         """Compute inverse eps-NN density for each candidate."""
         if len(archive) == 0:
@@ -116,6 +118,7 @@ class MaximinDistanceAcquisition(AcquisitionFunction):
         *,
         prepared: Any = _UNSET,
         progress: Progress,
+        direction: np.ndarray | None = None,
     ) -> AcquisitionResult:
         """Compute min intra-candidate distance plus min archive distance."""
         n = len(candidates_x)

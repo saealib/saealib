@@ -139,11 +139,11 @@ class CountingComparator(SingleObjectiveComparator):
     """Record the size of every ranking it answers, and refuse the first one."""
 
     def __init__(self, sizes: list[int], *, refuse: bool = False) -> None:
-        super().__init__(direction=-1.0)
+        super().__init__()
         self.sizes = sizes
         self.refuse = refuse
 
-    def sort_population(self, population: Population) -> np.ndarray:
+    def sort_population(self, population: Population) -> np.ndarray:  # ty: ignore[incompatible-method-override]
         self.sizes.append(len(population))
         if self.refuse and len(self.sizes) == 1:
             raise RuntimeError("the comparison refused")
@@ -154,9 +154,9 @@ class ReversingRank(SingleObjectiveComparator):
     """Order the rows from the last one to the first, ignoring their values."""
 
     def __init__(self) -> None:
-        super().__init__(direction=-1.0)
+        super().__init__()
 
-    def rank_population(self, population: Population) -> np.ndarray:
+    def rank_population(self, population: Population) -> np.ndarray:  # ty: ignore[incompatible-method-override]
         return np.arange(len(population))[::-1]
 
 
@@ -164,9 +164,9 @@ class DuplicatingRank(SingleObjectiveComparator):
     """Return the first row index once per row instead of a permutation."""
 
     def __init__(self) -> None:
-        super().__init__(direction=-1.0)
+        super().__init__()
 
-    def sort_population(self, population: Population) -> np.ndarray:
+    def sort_population(self, population: Population) -> np.ndarray:  # ty: ignore[incompatible-method-override]
         return np.zeros(len(population), dtype=np.int64)
 
 
@@ -174,9 +174,9 @@ class FractionalRank(SingleObjectiveComparator):
     """Return fractional indices that truncate to a permutation."""
 
     def __init__(self) -> None:
-        super().__init__(direction=-1.0)
+        super().__init__()
 
-    def sort_population(self, population: Population) -> np.ndarray:
+    def sort_population(self, population: Population) -> np.ndarray:  # ty: ignore[incompatible-method-override]
         return np.arange(len(population))[::-1] + 0.9
 
 
@@ -284,7 +284,7 @@ def test_a_genome_run_samples_the_space_without_an_x_column() -> None:
 
 
 def test_a_spea2_run_declares_its_fitness_at_the_comparator_position() -> None:
-    comparator = SPEA2Comparator(direction=np.array([-1.0, -1.0]))
+    comparator = SPEA2Comparator()
     _, runtime = recording_initializer_runtime(
         LHSInitializer(6, 3, seed=5),
         multi_objective_sphere_problem(2),
@@ -293,7 +293,7 @@ def test_a_spea2_run_declares_its_fitness_at_the_comparator_position() -> None:
     try:
         position = Position.parse("comparator")
         assert runtime.optimization._declared_names[position] == frozenset(
-            {"spea2_fitness"}
+            {"spea2_fitness", "spea2_direction"}
         )
         assert runtime.step() is StepStatus.ADVANCED
         archive = runtime.optimization.published.archive
@@ -617,9 +617,9 @@ def test_an_order_that_is_not_a_permutation_is_refused_at_step_zero(
 def test_an_order_shorter_than_the_archive_is_refused_at_step_zero() -> None:
     class ShortRank(SingleObjectiveComparator):
         def __init__(self) -> None:
-            super().__init__(direction=-1.0)
+            super().__init__()
 
-        def sort_population(self, population: Population) -> np.ndarray:
+        def sort_population(self, population: Population) -> np.ndarray:  # ty: ignore[incompatible-method-override]
             return np.arange(len(population) - 1)
 
     rows = [
@@ -658,7 +658,6 @@ def test_an_initializer_seed_gives_the_same_candidates_under_other_masters() -> 
 
 def test_an_explicit_comparator_seed_ranks_the_niche_tie_from_its_position() -> None:
     reference_points = np.array([[1.0, 0.0], [0.0, 1.0]])
-    direction = np.array([-1.0, -1.0])
     rows = [
         {"x": [0.0, 1.0], "f": [0.0, 1.0]},
         {"x": [1.0, 0.0], "f": [1.0, 0.0]},
@@ -666,7 +665,7 @@ def test_an_explicit_comparator_seed_ranks_the_niche_tie_from_its_position() -> 
     bound_states: list[Any] = []
     orders: list[list[int]] = []
     for master in (91, 92):
-        comparator = NSGA3Comparator(reference_points, direction=direction, seed=0)
+        comparator = NSGA3Comparator(reference_points, seed=0)
         _, runtime = recording_initializer_runtime(
             PreparedRows(rows),
             multi_objective_sphere_problem(2),
@@ -693,7 +692,7 @@ def test_an_explicit_comparator_seed_ranks_the_niche_tie_from_its_position() -> 
             }
             bound_states.append(_stream_state(before, position))
             order = visible_collection_ids(runtime.optimization.published.archive)
-            probe = NSGA3Comparator(reference_points, direction=direction, seed=0)
+            probe = NSGA3Comparator(reference_points, seed=0)
             generator = np.random.default_rng()
             generator.bit_generator.state = initial
             probe._rng = generator
@@ -750,7 +749,7 @@ def test_a_qmc_run_exports_its_streams_and_repeats_its_sample_after_a_failure(
 
 
 def test_a_tolerance_change_before_step_zero_flips_the_adopted_order() -> None:
-    comparator = SingleObjectiveComparator(direction=-1.0)
+    comparator = SingleObjectiveComparator()
     root = Optimizer(
         strategy=RecordingStepStrategy(),
         initializer=PreparedRows(
@@ -781,7 +780,7 @@ def test_a_tolerance_change_before_step_zero_flips_the_adopted_order() -> None:
 
 def test_a_one_sided_tolerance_write_keeps_the_other_tolerance() -> None:
     problem = multi_objective_sphere_problem()
-    component = SingleObjectiveComparator(direction=-1.0)
+    component = SingleObjectiveComparator()
     store = _BindingStore()
     store.bind(
         component,
@@ -812,10 +811,7 @@ def test_a_one_sided_tolerance_write_keeps_the_other_tolerance() -> None:
 
 def test_a_nsga3_ranking_reuses_its_cache_and_follows_a_tolerance_change() -> None:
     problem = multi_objective_sphere_problem(2)
-    component = NSGA3Comparator(
-        np.array([[1.0, 0.0], [0.0, 1.0]]),
-        direction=np.array([-1.0, -1.0]),
-    )
+    component = NSGA3Comparator(np.array([[1.0, 0.0], [0.0, 1.0]]))
     store = _BindingStore()
     store.bind(
         component,
@@ -866,7 +862,6 @@ def test_a_ranking_uses_the_comparators_own_rank_population() -> None:
 def test_the_comparator_uses_its_configured_tolerances(maximization: bool) -> None:
     problem = _maximize() if maximization else multi_objective_sphere_problem()
     comparator = SingleObjectiveComparator(
-        direction=1.0 if maximization else -1.0,
         eps_obj=0.25,
         constraint_rule=FeasibilityFirst(eps_cv=0.5),
     )
@@ -894,10 +889,7 @@ def test_the_comparator_uses_its_configured_tolerances(maximization: bool) -> No
 
 def test_a_nsga3_ranking_keys_its_order_by_the_generator_of_its_position() -> None:
     problem = multi_objective_sphere_problem(2)
-    public = NSGA3Comparator(
-        np.array([[1.0, 0.0], [0.0, 1.0]]),
-        direction=np.array([-1.0, -1.0]),
-    )
+    public = NSGA3Comparator(np.array([[1.0, 0.0], [0.0, 1.0]]))
     from copy import copy
 
     first = copy(public)
@@ -929,7 +921,6 @@ def test_a_nsga3_ranking_keys_its_order_by_the_generator_of_its_position() -> No
         same.extend({"f": np.array([[0.0, 1.0], [1.0, 0.0]]), "cv": np.zeros(2)})
         seeded = NSGA3Comparator(
             np.array([[1.0, 0.0], [0.0, 1.0]]),
-            direction=np.array([-1.0, -1.0]),
             seed=3,
         )
         assert seeded.sort_population(same).tolist() == first_order.tolist()
@@ -964,7 +955,7 @@ def test_a_failure_in_the_publication_preparation_restores_the_step(
     root = RecordingRoot(
         RecordingStepStrategy(),
         LHSInitializer(6, 3, seed=5),
-        comparator=NSGA3Comparator(REFS, direction=np.array([-1.0, -1.0]), seed=0),
+        comparator=NSGA3Comparator(REFS, seed=0),
     )
     runtime = _runtime_configured(
         root, multi_objective_sphere_problem(2), evaluator, seed=91
@@ -1075,32 +1066,29 @@ def test_a_closed_root_chooses_its_comparator_again_for_another_problem() -> Non
 
 
 @pytest.mark.parametrize(
-    ("direction", "expected"),
-    [(None, [[1.0], [2.0]]), (1.0, [[2.0], [1.0]])],
-    ids=["no-direction", "maximize"],
+    ("problem", "sign", "expected"),
+    [
+        (multi_objective_sphere_problem(), -1.0, [[1.0], [2.0]]),
+        (_maximize(), 1.0, [[2.0], [1.0]]),
+    ],
+    ids=["minimize", "maximize"],
 )
 def test_an_explicit_comparator_enters_the_run_as_its_own_copy(
-    direction: Any, expected: list[list[float]]
+    problem: Problem, sign: float, expected: list[list[float]]
 ) -> None:
-    comparator = SingleObjectiveComparator(direction=direction)
+    comparator = SingleObjectiveComparator()
     rows = [{"x": [0.0, 0.0], "f": [1.0]}, {"x": [2.0, 2.0], "f": [2.0]}]
     _, runtime = recording_initializer_runtime(
-        PreparedRows(rows), multi_objective_sphere_problem(), comparator=comparator
+        PreparedRows(rows), problem, comparator=comparator
     )
     try:
-        if direction is None:
-            assert comparator.direction is None
-        else:
-            assert comparator.direction.tolist() == [direction]
         component = runtime.optimization.root.comparator
         settings = component
         assert settings is not comparator
-        assert settings.direction.tolist() == [1.0 if direction is not None else -1.0]
-        comparator.direction = np.array([-1.0])
+        assert settings.direction.tolist() == [sign]
         comparator.constraint_rule.eps_cv = 9.0
-        assert settings.direction.tolist() == [1.0 if direction is not None else -1.0]
         assert component.constraint_rule.eps_cv == 0.0
-        assert comparator.direction.tolist() == [-1.0]
+        assert comparator.direction is None
         assert runtime.step() is StepStatus.ADVANCED
         assert (
             runtime.optimization.published.population.get_array("f")[:2].tolist()
@@ -1257,7 +1245,7 @@ def test_the_chosen_default_ranks_a_multi_objective_archive_by_pareto_front() ->
 def test_a_public_nsga3_subclass_keeps_its_own_helper_method_names() -> None:
     class UserComparator(NSGA3Comparator):
         def __init__(self) -> None:
-            super().__init__(REFS, direction=np.array([-1.0, -1.0]), seed=0)
+            super().__init__(REFS, seed=0)
 
         def _ranked(self, indices):
             return list(enumerate(indices))

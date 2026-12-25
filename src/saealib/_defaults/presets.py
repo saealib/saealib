@@ -10,6 +10,7 @@ from typing import Any
 
 import yaml
 
+from saealib.component._direction import _Directed
 from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ValidationError
@@ -88,10 +89,8 @@ class _PresetWritePolicy:
         self, name: str, value: object, component: object | None = None
     ) -> bool:
         """Return whether a constructor parameter is left out of the file."""
-        if name == "direction":
-            from saealib.comparators import Comparator
-
-            return not isinstance(component, Comparator)
+        if name == "direction" and isinstance(component, _Directed):
+            return True
         return name in _STRIPPED_PARAMS or self._is_problem(value)
 
     def unknown_value(self, value: object, position: Position | None) -> dict[str, str]:
@@ -130,7 +129,7 @@ def _bundled_default_strategy(strategy_position: Position, problem: Any) -> Any:
             "bundled composition has no strategy specification."
         )
     if problem is not None and isinstance(spec, Mapping):
-        spec = _inject_params(spec, dim=problem.dim, direction=problem.direction)
+        spec = _inject_params(spec, dim=problem.dim)
     try:
         return build(spec)
     except (ConfigurationError, ValidationError) as error:

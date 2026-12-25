@@ -25,8 +25,8 @@ saealib全体の規約どおり、スコアは高いほど良いです。
 `compute_reference()`は`progress`を受け取らないため、その判断のカウンターが必要なサブクラス（`progress.decision_count`を読む`LowerConfidenceBound`の`beta_schedule`など）は代わりに`prepare(archive, rng=None, *, progress)`を直接オーバーライドします。その戻り値は`reference`として`score()`にそのまま渡されます。
 
 クラス属性`requires_uncertainty: bool`は、この獲得関数が`SurrogatePrediction.std`を必要とするかを示します。
-`direction_sensitive: bool`（既定`True`）は、runtimeが問題の`direction`をこの獲得関数へ自動注入する対象かどうかを示します。
-実行可能性確率のように目的の方向という概念を持たない獲得関数は、`direction_sensitive = False`にしてこの自動注入を無効化します。
+`direction_sensitive: bool`（既定`True`）は、スコアが目的の方向に従うかどうかを示します。
+実行可能性確率のように目的の方向という概念を持たない獲得関数は、`direction_sensitive = False`にします。この場合、渡された`direction`の長さは検査しません。
 
 ## 組み込みAcquisitionFunction
 
@@ -117,7 +117,7 @@ optimizer = Optimizer(
 )
 ```
 
-## weights/direction引数の意味
+## weightsとdirectionの意味
 
 `weights`は各目的の重要度を表し、`direction`は目的を最大化するか（`+1`）最小化するか（`-1`）を表します。
 `MeanPrediction`と`CORSDistance`は、方向 × 重み × 予測平均を全目的について合計します。
@@ -129,12 +129,12 @@ optimizer = Optimizer(
 それ以外の値は`ValidationError`になります。重みの数が違う場合は、`create_runtime()`または変更の適用時に拒否されます。独自のサロゲートマネージャーや、制約値を返す独自の学習データの集合では、最初の採点で予測の列数と比べ、`ValidationError`を送出します。
 予測値がラベルまたは順位の場合、列は目的に対応しないため、重みは使いません。
 
-`direction`を明示しない場合、`direction_sensitive`が`True`の獲得関数には問題の`direction`が自動的に注入されます。
-`Optimizer`の外で`score()`を直接呼び出す場合は注入元の問題がないため、小さいほど良いときは`direction`を渡します。
+実行の中の方向は`Problem.direction`だけが決めます。獲得関数のコンストラクタは`direction`を取りません。`self.direction`は読めますが、代入はできません。
+自分で作って直接呼び出す獲得関数にはProblemがないため、`self.direction`は`None`になり、全目的を最小化します。実行が使ったコピーは、実行が終わった後もそのProblemの方向を保ちます。直接の呼び出しで最大化する場合や、別の方向で採点する場合は、`prepare()`と`evaluate()`に`direction`を渡します。目的ごとに`+1`または`-1`を渡し、効果はその呼び出しに限られます。ラベルの採点でも、渡した値に従います。独自の`evaluate`、`score`、`compute_reference`が`direction`を宣言する必要はありません。静的型検査に指摘される場合は、`prepare`と`evaluate`に`direction=None`を宣言します。`CompositeAcquisition`は、受け取った値を各獲得関数に渡します。ほかの獲得関数を内部に持つ独自の獲得関数は、`direction=self.direction`を渡します。
 
 予測値がラベルまたは順位の場合（[TrainingSet](training_set.md)を参照）、戦略が候補を採点する間の`self.direction`は全列で`+1`です。ラベルはどの問題でも大きいほど良いためです。`self.direction`に従う獲得関数は、組み込みでも独自でも、ラベルのために変更する必要はありません。
 
-これは、獲得関数を呼び出したスレッドで`score()`または`evaluate()`を実行している間だけ成り立ちます。ほかのスレッドに処理を渡すコードでは、先に`self.direction`を読み、その値を渡します。ほかのスレッドの中で読むと、問題の方向になります。
+これは、獲得関数を呼び出したスレッドで`score()`または`evaluate()`を実行している間だけ成り立ちます。ほかのスレッドに処理を渡すコードでは、先に`self.direction`を読み、その値を渡します。ほかのスレッドの中で読むと問題の方向になり、呼び出しに渡された`direction`は見えません。
 
 ```python
 from concurrent.futures import ThreadPoolExecutor

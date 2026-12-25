@@ -648,7 +648,7 @@ def test_ordinary_start_keeps_defaults_for_archive_rows_absent_from_candidates()
 
 
 def test_ordinary_start_keeps_a_comparator_column_from_the_archive() -> None:
-    comparator = SPEA2Comparator(direction=np.array([-1.0, -1.0]))
+    comparator = SPEA2Comparator()
 
     def objective(x: Any) -> np.ndarray:
         values = np.asarray(x, dtype=float)

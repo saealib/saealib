@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from saealib.acquisition._weights import _validate_weights, _weights_for
+from saealib._weights import _validate_weights
+from saealib.acquisition._weights import _weights_for
 from saealib.acquisition.base import PointwiseAcquisition
 from saealib.surrogate.prediction import SurrogatePrediction
 

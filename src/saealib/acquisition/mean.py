@@ -9,8 +9,10 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from scipy.spatial import distance
 
-from saealib.acquisition._weights import _directed_mean, _validate_weights
+from saealib._weights import _validate_weights
+from saealib.acquisition._weights import _directed_mean
 from saealib.acquisition.base import PointwiseAcquisition
+from saealib.component._direction import _refuse_direction
 from saealib.exceptions import ValidationError
 from saealib.registry import register
 from saealib.surrogate.prediction import SurrogatePrediction
@@ -36,25 +38,19 @@ class MeanPrediction(PointwiseAcquisition):
         an objective with weight 0 is ignored, and at least one weight is
         positive. Not applied to predicted labels or ranks. ``None`` weighs all
         objectives equally.
-    direction : np.ndarray or None
-        Per-objective optimization directions (+1 = maximize, -1 = minimize).
-        When unset, it is the direction of the problem being solved. Outside a
-        run nothing sets it: with ``weights`` larger predictions then score
-        higher, and without them the first objective is the score.
     """
 
     _reads_objective_direction: bool = True
     _weighs_objectives: bool = True
 
+    @_refuse_direction(2)
     def __init__(
         self,
         weights: np.ndarray | None = None,
         reference: Any = None,
-        direction: np.ndarray | None = None,
     ):
         _validate_weights(self, weights)
         self.weights = weights
-        self.direction = direction
         self.reference = reference
 
     def compute_reference(
@@ -161,10 +157,6 @@ class CORSDistance(PointwiseAcquisition):
         an objective with weight 0 is ignored, and at least one weight is
         positive. Not applied to predicted labels or ranks. ``None`` weighs all
         objectives equally.
-    direction : np.ndarray or None
-        Per-objective optimization direction (+1 = maximize, -1 =
-        minimize). See :class:`MeanPrediction`. When unset, it is the
-        direction of the problem being solved.
 
     References
     ----------
@@ -177,12 +169,12 @@ class CORSDistance(PointwiseAcquisition):
     _reads_objective_direction: bool = True
     _weighs_objectives: bool = True
 
+    @_refuse_direction(3)
     def __init__(
         self,
         delta: float | None = None,
         search_pattern: Sequence[float] = (0.95, 0.25, 0.05, 0.03, 0.0),
         weights: np.ndarray | None = None,
-        direction: np.ndarray | None = None,
     ):
         if delta is not None:
             try:
@@ -210,7 +202,6 @@ class CORSDistance(PointwiseAcquisition):
         self.search_pattern = pattern
         _validate_weights(self, weights)
         self.weights = weights
-        self.direction = direction
 
     def compute_reference(
         self, archive: Archive, rng: np.random.Generator | None = None
@@ -233,6 +224,7 @@ class CORSDistance(PointwiseAcquisition):
         rng: np.random.Generator | None = None,
         *,
         progress: Progress,
+        direction: np.ndarray | None = None,
     ) -> CORSReference:
         """Resolve the CORS reference for the current runtime decision.
 

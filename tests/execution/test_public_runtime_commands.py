@@ -259,7 +259,7 @@ def test_a_public_comparator_enters_as_an_explicit_comparator_component(
     from saealib.comparators.comparators import _is_framework_default_comparator
 
     runtime = _optimizer().create_runtime(seed=1)
-    replacement = SingleObjectiveComparator(direction=1.0)
+    replacement = SingleObjectiveComparator()
     try:
         assert runtime.step().name == "ADVANCED"
         if path == "request":
@@ -270,7 +270,6 @@ def test_a_public_comparator_enters_as_an_explicit_comparator_component(
         component = runtime.optimizer.comparator
         assert not _is_framework_default_comparator(component)
         assert type(component) is SingleObjectiveComparator
-        assert component.direction.tolist() == [1.0]
     finally:
         runtime.close()
 

@@ -664,7 +664,7 @@ class TestPymooConstraintRulesAndChannels:
         rows.update_array("f", np.array([[3.0], [1.0]]))
         rows.update_array("cv", np.array([0.1, 0.5]))
         comparator = SingleObjectiveComparator(
-            direction=-1.0, constraint_rule=FeasibilityFirst(eps_cv=0.3)
+            constraint_rule=FeasibilityFirst(eps_cv=0.3)
         )
         engine = _EngineRows(2)
         _assign_objectives(engine, rows, problem, comparator)
@@ -680,9 +680,7 @@ class TestPymooConstraintRulesAndChannels:
         )
         rows.update_array("f", np.array([[1.0], [4.0]]))
         rows.update_array("cv", np.array([0.5, 0.0]))
-        comparator = SingleObjectiveComparator(
-            direction=-1.0, constraint_rule=Penalty(10.0)
-        )
+        comparator = SingleObjectiveComparator(constraint_rule=Penalty(10.0))
         engine = _EngineRows(2)
         _assign_objectives(engine, rows, problem, comparator)
         np.testing.assert_allclose(engine.get("F"), [[6.0], [4.0]])
@@ -695,7 +693,6 @@ class TestPymooConstraintRulesAndChannels:
             problem,
             strategy=DirectStrategy(n_offspring=4, algorithm=component),
             comparator=SingleObjectiveComparator(
-                direction=-1.0,
                 constraint_rule=StochasticRanking(pf=0.5),
             ),
             initializer=LHSInitializer(4, 4),
@@ -717,9 +714,7 @@ class TestPymooConstraintRulesAndChannels:
         accepted = Optimizer(
             problem,
             strategy=DirectStrategy(n_offspring=4, algorithm=component),
-            comparator=SingleObjectiveComparator(
-                direction=-1.0, constraint_rule=Penalty(5.0)
-            ),
+            comparator=SingleObjectiveComparator(constraint_rule=Penalty(5.0)),
             initializer=LHSInitializer(4, 4),
             termination=max_fe(4),
         )

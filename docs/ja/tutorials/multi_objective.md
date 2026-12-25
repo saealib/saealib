@@ -129,10 +129,7 @@ from saealib.comparators import FeasibilityFirst, ParetoComparator
 
 front_x, front_f = result.front()
 relaxed_x, relaxed_f = result.front(
-    ParetoComparator(
-        direction=problem.direction,
-        constraint_rule=FeasibilityFirst(eps_cv=1e-3),
-    )
+    ParetoComparator(constraint_rule=FeasibilityFirst(eps_cv=1e-3))
 )
 ```
 

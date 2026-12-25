@@ -12,6 +12,7 @@ from saealib.acquisition.base import (
     _require_comparable,
     direction_to_minimize_sign,
 )
+from saealib.component._direction import _refuse_direction
 from saealib.population.population import _in_bounds_objectives
 from saealib.surrogate.prediction import SurrogatePrediction
 
@@ -55,12 +56,6 @@ class ParEGOAcquisition(PointwiseAcquisition):
         that passes no ``rng``, inside a run as well. ``prepare`` and
         ``evaluate`` never use it: without an ``rng`` argument they use the
         generator the run bound to the component.
-    direction : np.ndarray or None
-        Per-objective optimization direction (+1 = maximize, -1 = minimize).
-        shape: (n_obj,). ``archive.f`` and the predicted mean are converted
-        to minimize-space via ``direction_to_minimize_sign`` before the
-        (minimize-only) scalarisation above runs. ``None`` (default) uses the
-        direction of the problem being solved.
 
     References
     ----------
@@ -78,11 +73,11 @@ class ParEGOAcquisition(PointwiseAcquisition):
     requires_uncertainty: bool = True
     _compares_with_objectives: bool = True
 
+    @_refuse_direction(2)
     def __init__(
         self,
         alpha: float = 0.05,
         rng: np.random.Generator | None = None,
-        direction: np.ndarray | None = None,
     ) -> None:
         self.alpha = alpha
         if rng is None:
@@ -90,7 +85,6 @@ class ParEGOAcquisition(PointwiseAcquisition):
 
             rng = _standalone_generator()
         self._rng = rng
-        self.direction = direction
 
     def _scalarize(
         self,

@@ -115,7 +115,7 @@ def test_qei_direction_none_and_minimize_direction_are_equivalent():
     none = BatchExpectedImprovement(n_draws=32).evaluate(
         np.zeros((2, 1)), prediction, archive, **acquisition_call_arguments()
     )
-    minimum = BatchExpectedImprovement(n_draws=32, direction=np.array([-1.0])).evaluate(
+    minimum = BatchExpectedImprovement(n_draws=32).evaluate(
         np.zeros((2, 1)), prediction, archive, **acquisition_call_arguments()
     )
     assert np.array_equal(none.scores, minimum.scores)
@@ -159,7 +159,7 @@ def test_qei_optimizer_path_preserves_joint_covariance():
             super().__init__(n_draws=64)
             self.covariances = []
 
-        def evaluate(
+        def evaluate(  # ty: ignore[incompatible-method-override]
             self,
             candidates_x,
             prediction,
@@ -302,7 +302,7 @@ def test_public_runtime_invokes_ehvi_acquisition(
     checked_runtime,
 ):
     class RecordingEHVI(EHVIAcquisition):
-        def evaluate(
+        def evaluate(  # ty: ignore[incompatible-method-override]
             self,
             candidates_x,
             prediction,
@@ -344,7 +344,7 @@ def test_public_runtime_invokes_ehvi_acquisition(
         ),
         initializer=LHSInitializer(6, 4, seed=5),
         termination=max_fe(8),
-        comparator=ParetoComparator(direction=problem.direction),
+        comparator=ParetoComparator(),
     )
     with checked_runtime(optimizer, seed=5) as runtime:
         runtime.run()

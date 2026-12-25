@@ -336,7 +336,7 @@ class TestResolvedConfiguration:
                     "surrogate_manager": pairwise,
                     "acquisition": {
                         "type": "WinRateAcquisition",
-                        "direction": None,
+                        "direction": (-1.0,),
                     },
                     "strategy": {
                         "type": "IndividualBasedStrategy",
@@ -384,9 +384,8 @@ class TestResolvedConfiguration:
 
             @register("GA")
             class _DimensionAwareAlgorithm(Algorithm):
-                def __init__(self, dim: int, direction: np.ndarray) -> None:
+                def __init__(self, dim: int) -> None:
                     self.dim = dim
-                    self.direction = direction
 
                 def ask(self, population, archive, *, n_offspring, comparator):
                     raise NotImplementedError
@@ -396,10 +395,9 @@ class TestResolvedConfiguration:
 
             @register("GenerationBasedStrategy")
             class _DimensionAwareStrategy(GenerationBasedStrategy):
-                def __init__(self, dim: int, direction: np.ndarray) -> None:
+                def __init__(self, dim: int) -> None:
                     super().__init__(gen_ctrl=1)
                     self.dim = dim
-                    self.direction = direction
 
             bundled_preset = {
                 "algorithm": {"type": "GA", "params": {}},
@@ -428,8 +426,6 @@ class TestResolvedConfiguration:
             assert isinstance(algorithm, _DimensionAwareAlgorithm)
             assert strategy.dim == 3
             assert algorithm.dim == 3
-            np.testing.assert_array_equal(strategy.direction, np.array([-1.0]))
-            np.testing.assert_array_equal(algorithm.direction, np.array([-1.0]))
         finally:
             registry._REGISTRY.update(previous)
 
@@ -535,7 +531,7 @@ class TestMaximizePreset:
 
 class TestMinimizeOptionalComponents:
     def test_forwarded_to_optimizer(self, monkeypatch):
-        comparator = SingleObjectiveComparator(direction=-1.0)
+        comparator = SingleObjectiveComparator()
         repair = BoundReflect()
         aggregator = ViolationAggregator()
         captured = _prepared_optimizer(
@@ -562,7 +558,7 @@ class TestMinimizeOptionalComponents:
         [
             ("repair", BoundReflect()),
             ("violation_aggregator", ViolationAggregator()),
-            ("comparator", SingleObjectiveComparator(direction=-1.0)),
+            ("comparator", SingleObjectiveComparator()),
         ],
     )
     def test_preset_and_explicit_component_are_refused(self, key, value):
@@ -657,7 +653,6 @@ class TestSurrogateResolution:
                     },
                 },
                 2,
-                np.array([-1.0]),
             )
 
             assert isinstance(manager, CustomPairwiseManager)
@@ -680,11 +675,9 @@ class TestSurrogateResolution:
             def factory_made_manager(**kw):
                 return LocalSurrogateManager(**kw)
 
-            direction = np.array([-1.0])
-            spec = api._default_acquisition_spec("FactoryMadeManager", direction)
+            spec = api._default_acquisition_spec("FactoryMadeManager")
 
-            assert spec["type"] == "MeanPrediction"
-            np.testing.assert_array_equal(spec["params"]["direction"], direction)
+            assert spec == {"type": "MeanPrediction", "params": {}}
         finally:
             if previous is missing:
                 registry._REGISTRY.pop("FactoryMadeManager", None)
@@ -719,8 +712,8 @@ class TestSurrogateResolution:
         spec = copy.deepcopy(default_spec)
         spec.setdefault("params", {})["surrogate"] = RBFSurrogate(GaussianKernel())
 
-        manager1, _ = api._build_components_from_spec_static(spec, 2, np.array([-1.0]))
-        manager2, _ = api._build_components_from_spec_static(spec, 2, np.array([-1.0]))
+        manager1, _ = api._build_components_from_spec_static(spec, 2)
+        manager2, _ = api._build_components_from_spec_static(spec, 2)
 
         assert isinstance(manager1, LocalSurrogateManager)
         assert isinstance(manager2, LocalSurrogateManager)

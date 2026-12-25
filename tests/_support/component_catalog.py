@@ -706,18 +706,16 @@ def build_feedback(name: str) -> Any:
 
 def build_comparator(name: str, problem: Problem) -> Any:
     if name == "single":
-        return SingleObjectiveComparator(direction=float(problem.direction[0]))
+        return SingleObjectiveComparator()
     if name == "weighted":
-        return WeightedSumComparator(direction=problem.direction)
+        return WeightedSumComparator()
     if name == "pareto":
-        return ParetoComparator(direction=problem.direction)
+        return ParetoComparator()
     if name == "nsga2":
-        return NSGA2Comparator(direction=problem.direction)
+        return NSGA2Comparator()
     if name == "nsga3":
-        return NSGA3Comparator(_refs(problem), direction=problem.direction)
-    return DecompositionComparator(
-        TchebycheffDecomposition(), _weights(problem), direction=problem.direction
-    )
+        return NSGA3Comparator(_refs(problem))
+    return DecompositionComparator(TchebycheffDecomposition(), _weights(problem))
 
 
 def build_initializer(name: str, size: int = 3) -> Any:

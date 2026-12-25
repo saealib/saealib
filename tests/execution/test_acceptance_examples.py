@@ -210,11 +210,11 @@ class _RecordingTrainingSet(ArchiveObjectiveSet):
 
 
 class _WatchingAcquisition(MeanPrediction):
-    def __init__(self, direction: Any) -> None:
-        super().__init__(direction=direction)
+    def __init__(self) -> None:
+        super().__init__()
         self.preparations: list[tuple[Any, Any]] = []
 
-    def prepare(self, archive, rng=None, *, progress):
+    def prepare(self, archive, rng=None, *, progress):  # ty: ignore[incompatible-method-override]
         self.preparations.append((progress, rng))
         return super().prepare(archive, rng=rng, progress=progress)
 
@@ -431,7 +431,7 @@ def test_a_bo_run_lends_the_root_comparator_to_selection_prediction_and_feedback
     survivor_selection = WatchingSurvivorSelection()
     training_set = _RecordingTrainingSet()
     builder = _WatchingFeedback()
-    acquisition = _WatchingAcquisition(problem.direction)
+    acquisition = _WatchingAcquisition()
     algorithm = GA(
         crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4),
         mutation=MutationUniform(prob_var=0.5),

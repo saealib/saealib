@@ -151,7 +151,7 @@ def test_observation_tree_copies_like_a_plain_object() -> None:
 
 def test_island_observation_reports_its_subtree_problem_and_comparator() -> None:
     base = _island_problem()
-    explicit = SingleObjectiveComparator(direction=-1.0)
+    explicit = SingleObjectiveComparator()
     island = island_optimizer(
         base.derive(), [[0.0, 0.0]], generations=1, comparator=explicit
     )
@@ -183,7 +183,7 @@ def test_island_observation_reports_its_subtree_problem_and_comparator() -> None
 
 def test_branch_observation_reports_its_subtree_problem_and_comparator() -> None:
     _Reporting.reset()
-    explicit = SingleObjectiveComparator(direction=-1.0)
+    explicit = SingleObjectiveComparator()
     inner = Optimizer(
         strategy=_Reporting(n=1),
         initializer=RandomInitializer(1, 1),
@@ -231,7 +231,7 @@ def test_branch_observation_reports_its_subtree_problem_and_comparator() -> None
         assert seen["tree_strategy"] == seen["position"].child_attribute("strategy")
         assert seen["comparator_type"] is SingleObjectiveComparator
         assert seen["comparator_inner"] is True
-        assert seen["comparator_direction"] == [-1.0]
+        assert seen["comparator_direction"] == [1.0]
         assert seen["position"] == Position.parse("strategy.inner")
     finally:
         runtime.close()
@@ -239,7 +239,7 @@ def test_branch_observation_reports_its_subtree_problem_and_comparator() -> None
 
 def test_solve_observation_reports_its_subtree_problem_and_comparator() -> None:
     _Reporting.reset()
-    explicit = SingleObjectiveComparator(direction=-1.0)
+    explicit = SingleObjectiveComparator()
     inner = Optimizer(
         strategy=_Reporting(n=1),
         initializer=RandomInitializer(1, 1),
@@ -277,6 +277,6 @@ def test_solve_observation_reports_its_subtree_problem_and_comparator() -> None:
         assert isinstance(result.comparator, SingleObjectiveComparator)
         assert result.comparator is _Reporting.seen_comparator[-1]
         assert result.comparator is not explicit
-        assert result.comparator.direction.tolist() == [-1.0]
+        assert result.comparator.direction.tolist() == [1.0]
     finally:
         runtime.close()

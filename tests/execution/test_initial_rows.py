@@ -366,7 +366,7 @@ def test_the_front_of_two_objectives_holds_no_row_outside_the_bounds(
         assert np.all(np.abs(everything.pareto_archive.get_array("x")) <= 1.0)
         x, _ = result.front(criterion=NSGA2Comparator())
         assert np.all(np.abs(x) <= 1.0)
-        x, _ = result.best(criterion=WeightedSumComparator(np.array([1.0, 1.0])))
+        x, _ = result.best(criterion=WeightedSumComparator())
         assert np.all(np.abs(x) <= 1.0)
 
 
@@ -466,7 +466,6 @@ def _split(archive: Any) -> tuple[Any, Any]:
 def test_an_incumbent_comes_from_the_rows_inside_the_bounds(
     acquisition, func, direction
 ) -> None:
-    acquisition.direction = np.asarray(direction)
     inside, everything = _split(_archive_with_outside_rows(func, direction))
     assert len(inside) < len(everything)
     x = np.array([[0.2, 0.1], [0.8, 0.7], [0.4, -0.4]])
@@ -477,7 +476,9 @@ def test_an_incumbent_comes_from_the_rows_inside_the_bounds(
     def scores(archive: Any) -> Any:
         progress: Any = SimpleNamespace(step=1, fe=0, decision_count=0, gen=0)
         rng = np.random.default_rng(3)
-        score = acquisition.evaluate(x, prediction, archive, rng=rng, progress=progress)
+        score = acquisition.evaluate(
+            x, prediction, archive, rng=rng, progress=progress, direction=direction
+        )
         return score.scores
 
     expected, found = scores(inside), scores(everything)
@@ -924,7 +925,7 @@ def test_only_stored_rows_outside_the_bounds_are_refused_before_evaluation() -> 
 class _NeverEmpty(SingleObjectiveComparator):
     """Refuse to rank nothing."""
 
-    def rank_population(self, population):
+    def rank_population(self, population):  # ty: ignore[incompatible-method-override]
         assert len(population), "asked to rank no row"
         return super().rank_population(population)
 
@@ -935,7 +936,7 @@ def test_a_run_without_an_initial_population_accepts_only_outside_rows() -> None
         strategy=_direct(),
         initializer=Rows(OUTSIDE_X, _values(_distance, OUTSIDE_X), size=0),
         termination=max_gen(0),
-        comparator=_NeverEmpty(direction=np.array([-1.0])),
+        comparator=_NeverEmpty(),
     )
     with (
         optimizer.create_runtime(seed=0) as runtime,

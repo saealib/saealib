@@ -189,9 +189,9 @@ The default is `max(0, g - threshold)`.
 A comparator delegates the treatment of constraints to its `constraint_rule`
 child component. A rule returns `(tier, values)` from `apply(population)`:
 smaller tiers always win, and rows of one tier are compared by `values`. The
-first `n_obj` columns of `values` follow the problem's direction; extra columns
-are smaller-better. A one-objective problem with an extra violation column runs
-as a two-objective Pareto ranking when paired with `NSGA2Comparator`.
+first `n_obj` columns of `values` follow `self.direction`, the read-only
+direction the comparator ranks in; extra columns are smaller-better. A
+one-objective problem with an extra violation column runs as a two-objective Pareto ranking when paired with `NSGA2Comparator`.
 
 ```python
 import numpy as np
@@ -230,7 +230,6 @@ optimizer = Optimizer(
     problem,
     strategy=DirectStrategy(),
     comparator=NSGA2Comparator(
-        direction=problem.direction,
         constraint_rule=ViolationAsObjective(),
     ),
     initializer=LHSInitializer(12, 8),
@@ -290,7 +289,7 @@ class AugmentedLagrangian(ConstraintRule):
         c = g - thresholds
         term = (np.maximum(0.0, self.lam + self.mu * c) ** 2 - self.lam**2)
         penalty = term.sum(axis=1) / (2.0 * self.mu)
-        return np.zeros(len(c)), f - penalty[:, None] * self.problem.direction
+        return np.zeros(len(c)), f - penalty[:, None] * self.direction
 
 
 class UpdateMultipliers(Controller):
@@ -313,7 +312,6 @@ optimizer = Optimizer(
     problem,
     strategy=DirectStrategy(),
     comparator=SingleObjectiveComparator(
-        direction=-1.0,
         constraint_rule=AugmentedLagrangian([0.0]),
     ),
     initializer=LHSInitializer(20, 20),

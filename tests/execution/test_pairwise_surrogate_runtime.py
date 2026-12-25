@@ -29,7 +29,7 @@ from saealib.termination import max_gen
 
 class _CountingComparator(SingleObjectiveComparator):
     def __init__(self, calls: list[int]) -> None:
-        super().__init__(direction=-1.0)
+        super().__init__()
         self.calls = calls
 
     def compare(self, group, idx_a, idx_b) -> int:
@@ -66,11 +66,11 @@ def test_pairwise_manager_automatically_selects_win_rate_acquisition() -> None:
 
 def test_explicit_acquisition_precedes_pairwise_manager_default() -> None:
     manager = PairwiseSurrogateManager(RecordingComparison(), n_ref=2)
-    explicit = MeanPrediction(direction=np.array([-1.0]))
+    explicit = MeanPrediction()
     root = _filled_optimizer(manager, acquisition=explicit)
     acquisition = root.strategy.acquisition
     assert isinstance(acquisition, MeanPrediction)
-    np.testing.assert_array_equal(acquisition.direction, [-1.0])
+    assert acquisition is explicit
 
 
 def test_pairwise_comparator_training_set_and_surrogate_run_on_driven_runtime() -> None:

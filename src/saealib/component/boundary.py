@@ -55,6 +55,11 @@ from saealib.component._bindings import (
     _binding_of,
     _TrialJournal,
 )
+from saealib.component._direction import (
+    _DIRECTED_METHODS,
+    _checked_direction,
+    _passing,
+)
 from saealib.component.base import (
     _ACTIVE_ROLE,
     _RoleFrame,
@@ -221,6 +226,7 @@ class _Contract(NamedTuple):
     variadic_receiver: bool
     keyword_variadic: str | None
     absorbed: frozenset[str]
+    directed: bool
 
 
 def _make_contract(
@@ -260,6 +266,7 @@ def _make_contract(
         variadic_receiver=first.kind is inspect.Parameter.VAR_POSITIONAL,
         keyword_variadic=keyword_variadic,
         absorbed=absorbed,
+        directed=method in _DIRECTED_METHODS.get(role, ()),
     )
 
 
@@ -272,12 +279,43 @@ def _make_wrapper(contract: _Contract) -> Any:
 
     @wraps(contract.function)
     def wrapper(self: Any, /, *args: Any, **kwargs: Any) -> Any:
-        binding = _binding_of(self)
-        if binding is None:
-            return contract.function(self, *args, **kwargs)
-        return _invoke(contract, binding, self, args, kwargs)
+        if contract.directed and "direction" in kwargs:
+            return _call_directed(contract, self, args, kwargs)
+        return _call(contract, self, args, kwargs)
 
     return wrapper
+
+
+def _call(
+    contract: _Contract, component: Any, args: tuple[Any, ...], kwargs: dict[str, Any]
+) -> Any:
+    binding = _binding_of(component)
+    if binding is None:
+        return contract.function(component, *args, **kwargs)
+    return _invoke(contract, binding, component, args, kwargs)
+
+
+def _call_directed(
+    contract: _Contract, component: Any, args: tuple[Any, ...], kwargs: dict[str, Any]
+) -> Any:
+    """Run a call that names ``direction``, also for a method that does not take it."""
+    value = kwargs["direction"]
+    if "direction" not in contract.signature.parameters:
+        kwargs = {name: v for name, v in kwargs.items() if name != "direction"}
+    if value is None:
+        return _call(contract, component, args, kwargs)
+    try:
+        arguments = _bound_arguments(contract, component, args, kwargs)
+    except TypeError:
+        return _call(contract, component, args, kwargs)
+    columns = component._direction_columns(
+        contract.method, {**arguments, "direction": value}
+    )
+    direction = _checked_direction(value, columns)
+    if "direction" in kwargs:
+        kwargs = {**kwargs, "direction": direction}
+    with _passing(component, direction):
+        return _call(contract, component, args, kwargs)
 
 
 _WRAPPER_CODE: Final = getattr(

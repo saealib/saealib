@@ -92,12 +92,12 @@ def _make_pop(f_values: np.ndarray, cv_values: np.ndarray | None = None) -> Popu
     return pop
 
 
-def _compare_pair(comp, fa, fb, cv_a=0.0, cv_b=0.0):
+def _compare_pair(comp, fa, fb, cv_a=0.0, cv_b=0.0, direction=None):
     pop = _make_pop(
         np.stack([np.asarray(fa, dtype=float), np.asarray(fb, dtype=float)]),
         np.array([cv_a, cv_b], dtype=float),
     )
-    return comp.compare_population(pop, 0, 1)
+    return comp.compare_population(pop, 0, 1, direction=direction)
 
 
 def _selection_state(pool: Population, comp: SPEA2Comparator):
@@ -434,7 +434,7 @@ class TestWeightedSumComparator:
         # weights = [-1, -1] → score = -(f1+f2); lower sum → higher score
         f = np.array([[1.0, 1.0], [0.5, 0.5], [2.0, 2.0]])
         pop = _make_pop(f)
-        comp = WeightedSumComparator(direction=np.array([-1.0, -1.0]))
+        comp = WeightedSumComparator()
         order = comp.sort_population(pop)
         # sorted by weighted sum descending: idx=1 (sum=1), idx=0 (sum=2), idx=2 (sum=4)
         assert order[0] == 1
@@ -445,7 +445,7 @@ class TestWeightedSumComparator:
         f = np.array([[1.0, 1.0], [0.1, 0.1], [0.5, 0.5]])
         cv = np.array([0.0, 0.5, 0.0])  # idx=1 is infeasible
         pop = _make_pop(f, cv)
-        comp = WeightedSumComparator(direction=np.array([-1.0, -1.0]))
+        comp = WeightedSumComparator()
         order = comp.sort_population(pop)
         # idx=1 (infeasible) should appear last
         assert order[-1] == 1
@@ -453,21 +453,21 @@ class TestWeightedSumComparator:
     def test_compare_population_a_better(self) -> None:
         f = np.array([[0.5, 0.5], [1.0, 1.0]])
         pop = _make_pop(f)
-        comp = WeightedSumComparator(direction=np.array([-1.0, -1.0]))
+        comp = WeightedSumComparator()
         result = comp.compare_population(pop, 0, 1)
         assert result == -1  # a has lower sum → better
 
     def test_compare_population_b_better(self) -> None:
         f = np.array([[2.0, 2.0], [1.0, 1.0]])
         pop = _make_pop(f)
-        comp = WeightedSumComparator(direction=np.array([-1.0, -1.0]))
+        comp = WeightedSumComparator()
         result = comp.compare_population(pop, 0, 1)
         assert result == 1  # b has lower sum → better
 
     def test_compare_population_equal(self) -> None:
         f = np.array([[1.0, 1.0], [1.0, 1.0]])
         pop = _make_pop(f)
-        comp = WeightedSumComparator(direction=np.array([-1.0, -1.0]))
+        comp = WeightedSumComparator()
         result = comp.compare_population(pop, 0, 1)
         assert result == 0
 
@@ -476,7 +476,7 @@ class TestWeightedSumComparator:
         f = np.array([[100.0, 100.0], [0.0, 0.0]])
         cv = np.array([0.5, 0.0])  # idx=0 infeasible, idx=1 feasible
         pop = _make_pop(f, cv)
-        comp = WeightedSumComparator(direction=np.array([-1.0, -1.0]))
+        comp = WeightedSumComparator()
         result = comp.compare_population(pop, 0, 1)
         assert result == 1  # b (feasible) is better
 
@@ -484,7 +484,7 @@ class TestWeightedSumComparator:
         """WeightedSumComparator with n_obj=1 behaves like SingleObjectiveComparator."""
         f = np.array([[2.0], [1.0], [3.0]])
         pop = _make_pop(f)
-        comp = WeightedSumComparator(direction=np.array([-1.0]))
+        comp = WeightedSumComparator()
         order = comp.sort_population(pop)
         # ascending order of f: idx=1(1.0), idx=0(2.0), idx=2(3.0)
         assert order[0] == 1
@@ -501,17 +501,21 @@ class TestSingleObjectiveComparator:
         """Comparison and sorting agree when maximizing."""
         f = np.array([[1.0], [3.0], [2.0]])
         pop = _make_pop(f)
-        comp = SingleObjectiveComparator(direction=1.0)
-        order = comp.sort_population(pop)
+        comp = SingleObjectiveComparator()
+        order = comp.sort_population(pop, direction=[1.0])
         assert order.tolist() == [1, 2, 0]  # descending: 3, 2, 1
-        assert _compare_pair(comp, f[1], f[0]) == -1  # 3.0 better than 1.0
-        assert _compare_pair(comp, f[0], f[1]) == 1
-        assert _compare_pair(comp, f[1], f[2]) == -1  # 3.0 better than 2.0
+        assert (
+            _compare_pair(comp, f[1], f[0], direction=[1.0]) == -1
+        )  # 3.0 better than 1.0
+        assert _compare_pair(comp, f[0], f[1], direction=[1.0]) == 1
+        assert (
+            _compare_pair(comp, f[1], f[2], direction=[1.0]) == -1
+        )  # 3.0 better than 2.0
         assert _compare_pair(comp, f[0], f[0]) == 0
 
     def test_minimize_regression(self) -> None:
         """direction=-1 behavior is unchanged: lower fitness is better."""
-        comp = SingleObjectiveComparator(direction=-1.0)
+        comp = SingleObjectiveComparator()
         assert _compare_pair(comp, [1.0], [2.0]) == -1
         assert _compare_pair(comp, [2.0], [1.0]) == 1
         assert _compare_pair(comp, [1.0], [1.0]) == 0
@@ -576,7 +580,7 @@ class TestParetoComparator:
         pop = _make_pop(f)
         comp = ParetoComparator()
         comp.sort_population(pop)
-        assert pop.get_cache(("comparator_sort", comp._cache_identity())) is not None
+        assert pop.get_cache(comp._ranking_key()) is not None
 
     def test_sort_population_nan_last_among_feasible(self) -> None:
         """NaN objective rows are placed last within the feasible block."""
@@ -631,16 +635,9 @@ class TestParetoComparator:
         """direction sign determines optimization direction."""
         f = np.array([[3.0, 3.0], [1.0, 1.0]])
         pop = _make_pop(f)
-        comp_min = ParetoComparator(direction=np.array([-1.0, -1.0]))
-        comp_max = ParetoComparator(direction=np.array([1.0, 1.0]))
-        assert comp_min.sort_population(pop)[0] == 1  # [1,1] wins under minimization
-        assert comp_max.sort_population(pop)[0] == 0  # [3,3] wins under maximization
-
-    def test_direction_interface_stored_as_attribute(self) -> None:
-        """direction= kwarg is stored as comparator.direction attribute."""
-        d = np.array([-1.0, 1.0])
-        comp = ParetoComparator(direction=d)
-        np.testing.assert_array_equal(comp.direction, d)
+        comp = ParetoComparator()
+        assert comp.sort_population(pop)[0] == 1  # [1,1] wins under minimization
+        assert comp.sort_population(pop, direction=[1.0, 1.0])[0] == 0
 
     def test_no_direction_defaults_to_none(self) -> None:
         """Without direction, comparator.direction is None (all-minimize)."""
@@ -709,11 +706,11 @@ class TestNSGA2Comparator:
         """Changing direction mid-run causes ranks to be recomputed."""
         f = np.array([[0.0, 1.0], [1.0, 0.0], [0.5, 0.5]])
         pop = _make_pop(f)
-        comp = NSGA2Comparator(direction=np.array([1.0, 1.0]))
-        order1 = comp.sort_population(pop)
-        comp.direction = np.array([-1.0, -1.0])
-        order2 = comp.sort_population(pop)
+        comp = NSGA2Comparator()
+        order1 = comp.sort_population(pop, direction=[1.0, 1.0])
+        order2 = comp.sort_population(pop, direction=[1.0, -1.0])
         assert order1 is not order2
+        assert order2.tolist() == [1, 2, 0]
 
     def test_compare_population_a_dominates_b(self) -> None:
         f = np.array([[0.0, 0.0], [1.0, 1.0]])
@@ -754,14 +751,10 @@ class TestNSGA2Comparator:
     def test_weights_direction_affects_sorting(self) -> None:
         """direction sign determines optimization direction."""
         f = np.array([[3.0, 3.0], [1.0, 1.0]])
-        comp_min = NSGA2Comparator(direction=np.array([-1.0, -1.0]))
-        comp_max = NSGA2Comparator(direction=np.array([1.0, 1.0]))
-        assert (
-            comp_min.sort_population(_make_pop(f))[0] == 1
-        )  # [1,1] wins under minimization
-        assert (
-            comp_max.sort_population(_make_pop(f))[0] == 0
-        )  # [3,3] wins under maximization
+        comp = NSGA2Comparator()
+        # [1,1] wins under minimization, [3,3] under maximization.
+        assert comp.sort_population(_make_pop(f))[0] == 1
+        assert comp.sort_population(_make_pop(f), direction=[1.0, 1.0])[0] == 0
 
     def test_compare_population_same_front_higher_cd_wins(self) -> None:
         # 3 points on the same front; boundary points (idx 0, 1) get cd=inf,
@@ -802,7 +795,7 @@ class TestComparatorDefaultRankingHooks:
                 id="single-objective",
             ),
             pytest.param(
-                lambda: WeightedSumComparator(direction=np.array([-1.0, -1.0])),
+                lambda: WeightedSumComparator(),
                 lambda: _make_pop(np.array([[0.0, 1.0], [1.0, 0.0], [0.5, 0.5]])),
                 id="weighted-sum",
             ),
@@ -891,7 +884,7 @@ class TestComparatorDefaultRankingHooks:
         from saealib.comparators import FeasibilityFirst
 
         rule = FeasibilityFirst(eps_cv=0.0)
-        comp = SingleObjectiveComparator(direction=-1.0, constraint_rule=rule)
+        comp = SingleObjectiveComparator(constraint_rule=rule)
         pop = _make_pop(np.array([[0.1], [1.0]]), np.array([0.4, 0.0]))
         assert comp.sort_population(pop).tolist() == [1, 0]
         rule.set_params(eps_cv=0.5)
@@ -907,13 +900,8 @@ class TestComparatorRuleBase:
 
     def test_order_only_comparator_works_through_the_base(self) -> None:
         class FirstValue(Comparator):
-            def __init__(self, direction=None, *, constraint_rule=None):
-                super().__init__(
-                    np.empty(0),
-                    1e-6,
-                    direction=direction,
-                    constraint_rule=constraint_rule,
-                )
+            def __init__(self, *, constraint_rule=None):
+                super().__init__(np.empty(0), 1e-6, constraint_rule=constraint_rule)
 
             def order(self, group):
                 values = np.asarray(group.get_array("f"), dtype=float)
@@ -941,7 +929,7 @@ class TestComparatorRuleBase:
                 cv = population.get_array("cv")
                 return np.where(cv > 0, cv, 0.0), population.get_array("f")
 
-        comp = SingleObjectiveComparator(direction=-1.0, constraint_rule=CountingRule())
+        comp = SingleObjectiveComparator(constraint_rule=CountingRule())
         pop = _make_pop(np.array([[1.0], [2.0], [3.0]]), np.array([0.0, 0.0, 1.0]))
         order = comp.sort_population(pop)
         assert calls == [3]
@@ -1011,7 +999,7 @@ class TestProblemComparatorAutoSelection:
             assert isinstance(runtime.optimizer.comparator, NSGA2Comparator)
 
     def test_custom_comparator_overrides_auto_selection(self) -> None:
-        custom = WeightedSumComparator(direction=np.array([-1.0, -1.0]))
+        custom = WeightedSumComparator()
         p = Problem(
             func=lambda x: np.array([np.sum(x**2), np.sum((x - 1) ** 2)]),
             dim=2,
@@ -1024,8 +1012,8 @@ class TestProblemComparatorAutoSelection:
             assert isinstance(runtime.optimizer.comparator, WeightedSumComparator)
             assert runtime.optimizer.comparator is not custom
 
-    def test_custom_comparator_with_none_direction_gets_injected(self) -> None:
-        """A comparator constructed with direction=None inherits Problem's direction."""
+    def test_custom_comparator_reads_the_direction_of_the_problem(self) -> None:
+        """In a run, a comparator reads the direction of the Problem."""
         comp = SingleObjectiveComparator()
         assert comp.direction is None
         p = Problem(
@@ -1093,34 +1081,31 @@ class TestNonDominatedSorterInjection:
     def test_pareto_comparator_calls_injected_sorter(self) -> None:
         """ParetoComparator.sort_population invokes the injected sorter."""
         call_log, spy = self._make_spy_sorter()
-        weights = np.array([-1.0, -1.0])
-        comp = ParetoComparator(direction=weights, sorter=spy)
+        comp = ParetoComparator(sorter=spy)
 
         f = np.array([[0.0, 1.0], [1.0, 0.0], [0.5, 0.5]])
         pop = _make_pop(f)
-        comp.sort_population(pop)
+        comp.sort_population(pop, direction=[1.0, -1.0])
 
         assert len(call_log) == 1
         f_passed, dir_passed = call_log[0]
         # The comparator passes the feasible-subset objective matrix.
         assert f_passed.shape == (3, 2)
-        # direction is passed directly as given
-        np.testing.assert_array_equal(dir_passed, weights)
+        np.testing.assert_array_equal(dir_passed, [1.0, -1.0])
 
     def test_nsga2_comparator_calls_injected_sorter(self) -> None:
         """NSGA2Comparator.sort_population invokes the injected sorter."""
         call_log, spy = self._make_spy_sorter()
-        weights = np.array([-1.0, -1.0])
-        comp = NSGA2Comparator(direction=weights, sorter=spy)
+        comp = NSGA2Comparator(sorter=spy)
 
         f = np.array([[0.0, 1.0], [1.0, 0.0], [0.5, 0.5]])
         pop = _make_pop(f)
-        comp.sort_population(pop)
+        comp.sort_population(pop, direction=[1.0, -1.0])
 
         assert len(call_log) == 1
         f_passed, dir_passed = call_log[0]
         assert f_passed.shape == (3, 2)
-        np.testing.assert_array_equal(dir_passed, weights)
+        np.testing.assert_array_equal(dir_passed, [1.0, -1.0])
 
     def test_spy_receives_feasible_subset_only(self) -> None:
         """The sorter only receives the feasible-individual rows."""
@@ -2014,9 +1999,9 @@ class TestSPEA2Comparator:
 
         attrs = comp.get_required_attrs(problem)
 
-        assert len(attrs) == 1
+        assert [attr.name for attr in attrs] == ["spea2_fitness", "spea2_direction"]
+        assert attrs[1].shape == (2,)
         attr = attrs[0]
-        assert attr.name == "spea2_fitness"
         assert np.dtype(attr.dtype) == np.dtype(np.float64)
         assert attr.shape == ()
         assert np.isnan(attr.default)
@@ -2072,7 +2057,7 @@ class TestSPEA2Comparator:
         np.testing.assert_allclose(population.get_array("spea2_fitness"), expected)
 
     def test_truncation_selection_recomputes_stale_pool_fitness(self) -> None:
-        comp = SPEA2Comparator(direction=np.array([-1.0, -1.0]))
+        comp = SPEA2Comparator()
         problem = Problem(
             func=lambda x: np.array([np.sum(x), np.sum(x)]),
             dim=2,
@@ -2107,7 +2092,7 @@ class TestSPEA2Comparator:
         np.testing.assert_allclose(pool.get_array("spea2_fitness"), expected_fitness)
 
     def test_truncation_selection_works_on_schema_less_population(self) -> None:
-        comp = SPEA2Comparator(direction=np.array([-1.0, -1.0]))
+        comp = SPEA2Comparator()
         f = np.array([[0.6, 0.3], [0.3, 0.7], [0.0, 1.0], [0.1, 0.9], [0.2, 0.8]])
         pool = _make_pop(f)
         assert "spea2_fitness" not in pool.schema
@@ -2128,11 +2113,10 @@ class TestSPEA2Comparator:
     ) -> None:
         f = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0], [3.0, 3.0], [4.0, 4.0]])
         pool = _make_pop(f)
-        comp = SPEA2Comparator(direction=np.array([-1.0, -1.0]))
+        comp = SPEA2Comparator()
 
         order1 = comp.rank_population(pool)
-        comp.direction = np.array([1.0, 1.0])
-        order2 = comp.rank_population(pool)
+        order2 = comp.rank_population(pool, direction=[1.0, 1.0])
 
         np.testing.assert_array_equal(order1, order2[::-1])
 
@@ -2160,7 +2144,6 @@ class TestSPEA2Comparator:
         f = np.array([[0.6, 0.3], [0.3, 0.7], [0.0, 1.0], [0.1, 0.9], [0.2, 0.8]])
         pool = _make_pop(f)
         comp = SPEA2Comparator(
-            direction=np.array([-1.0, -1.0]),
             dominator=_UnhashableDominator(epsilon=0.1),
         )
 
@@ -2321,17 +2304,8 @@ class TestSPEA2Comparator:
         # f[0]=[3,3] is best under maximization; f[1]=[1,1] is dominated
         f = np.array([[3.0, 3.0], [1.0, 1.0]])
         pop = _make_pop(f)
-        comp = SPEA2Comparator(direction=np.array([1.0, 1.0]))
-        order = comp.sort_population(pop)
+        order = SPEA2Comparator().sort_population(pop, direction=[1.0, 1.0])
         assert order[0] == 0  # [3,3] should be first under maximize
-
-    def test_direction_attribute_stored(self) -> None:
-        """direction= kwarg is accessible as comparator.direction."""
-        from saealib.comparators import SPEA2Comparator
-
-        d = np.array([1.0, -1.0])
-        comp = SPEA2Comparator(direction=d)
-        np.testing.assert_array_equal(comp.direction, d)
 
     def test_is_subclass_of_comparator(self) -> None:
         """SPEA2Comparator is a direct subclass of Comparator (not ParetoComparator)."""
@@ -2890,8 +2864,8 @@ class TestNSGA3Comparator:
         ref = np.array([[0.5, 0.5]])
         f = np.array([[3.0, 3.0], [1.0, 1.0]])
         pop = _make_pop(f)
-        comp = NSGA3Comparator(ref, direction=np.array([1.0, 1.0]), seed=0)
-        order = comp.sort_population(pop)
+        comp = NSGA3Comparator(ref, seed=0)
+        order = comp.sort_population(pop, direction=[1.0, 1.0])
         assert order[0] == 0  # [3,3] dominates under maximization
 
     def test_direction_maximize_matches_negated_minimize(self) -> None:
@@ -2906,11 +2880,11 @@ class TestNSGA3Comparator:
         f = np.array([[1.0, 4.0], [4.0, 1.0], [2.0, 2.0], [3.0, 3.0]])
 
         pop_max = _make_pop(f)
-        comp_max = NSGA3Comparator(ref, direction=np.array([1.0, 1.0]), seed=0)
-        order_max = comp_max.sort_population(pop_max)
+        comp_max = NSGA3Comparator(ref, seed=0)
+        order_max = comp_max.sort_population(pop_max, direction=[1.0, 1.0])
 
         pop_min = _make_pop(-f)
-        comp_min = NSGA3Comparator(ref, direction=np.array([-1.0, -1.0]), seed=0)
+        comp_min = NSGA3Comparator(ref, seed=0)
         order_min = comp_min.sort_population(pop_min)
 
         np.testing.assert_array_equal(order_max, order_min)
@@ -3188,8 +3162,8 @@ class TestRNSGA2Comparator:
         ref = np.array([[0.5, 0.5]])
         f = np.array([[3.0, 3.0], [1.0, 1.0]])
         pop = _make_pop(f)
-        comp = RNSGA2Comparator(ref, direction=np.array([1.0, 1.0]))
-        order = comp.sort_population(pop)
+        comp = RNSGA2Comparator(ref)
+        order = comp.sort_population(pop, direction=[1.0, 1.0])
         assert order[0] == 0  # [3,3] dominates under maximization
 
     def test_direction_minimize_ref_association(self) -> None:
@@ -3202,7 +3176,7 @@ class TestRNSGA2Comparator:
         ref = np.array([[0.1, 0.9]])
         f = np.array([[0.1, 0.9], [0.9, 0.1]])
         pop = _make_pop(f)
-        comp = RNSGA2Comparator(ref, direction=np.array([-1.0, -1.0]))
+        comp = RNSGA2Comparator(ref)
         order = comp.sort_population(pop)
         assert order[0] == 0  # [0.1, 0.9] is closer to ref [0.1, 0.9]
 
@@ -3631,7 +3605,7 @@ class TestComparatorCacheCriterionKeys:
     def test_user_comparator_non_numeric_weights_computes(self) -> None:
         class _UserComparator(NSGA2Comparator):
             def __init__(self, weights):
-                super().__init__(direction=np.array([-1.0, -1.0]))
+                super().__init__()
                 self.weights = weights
 
         f = np.array([[0.0, 3.0], [3.0, 0.0], [1.0, 1.5]])

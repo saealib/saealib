@@ -26,8 +26,11 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from saealib._weights import _validate_weights
 from saealib.comparators import Comparator
 from saealib.comparators.rules import ConstraintRule
+from saealib.component._direction import _refuse_direction
+from saealib.exceptions import ValidationError
 
 if TYPE_CHECKING:
     from saealib.population import Population
@@ -298,13 +301,11 @@ class DecompositionComparator(Comparator):
     decomposition : Decomposition
         Scalarization function (e.g. :class:`TchebycheffDecomposition`).
     weights : np.ndarray
-        Non-negative weight vector, shape ``(n_obj,)``.
+        Importance of each objective, shape ``(n_obj,)``. Values are finite and
+        not negative, and at least one is positive.
     ideal_point : np.ndarray or None
         Reference minimum per objective, shape ``(n_obj,)``.  ``None`` (the
         default) computes it from the rows being ranked.
-    direction : np.ndarray or None
-        Per-objective optimization direction: ``+1`` = maximize,
-        ``-1`` = minimize.  ``None`` means minimize all objectives.
     eps_obj : float
         Score tolerance: differences smaller than this are treated as equal.
     constraint_rule : ConstraintRule or None
@@ -317,25 +318,18 @@ class DecompositionComparator(Comparator):
     Transactions on Evolutionary Computation*, 11(6), 712-731.
     """
 
+    @_refuse_direction(3)
     def __init__(
         self,
         decomposition: Decomposition,
         weights: np.ndarray,
         ideal_point: np.ndarray | None = None,
-        direction: np.ndarray | None = None,
         *,
         eps_obj: float = 1e-6,
         constraint_rule: ConstraintRule | None = None,
     ) -> None:
-        weights_arr = np.asarray(weights, dtype=float)
-        direction_arr = (
-            np.asarray(direction, dtype=float) if direction is not None else None
-        )
         super().__init__(
-            weights_arr,
-            eps_obj,
-            direction=direction_arr,
-            constraint_rule=constraint_rule,
+            _validate_weights(self, weights), eps_obj, constraint_rule=constraint_rule
         )
         self._decomposition = decomposition
         self._ideal_point: np.ndarray | None = (
@@ -361,10 +355,13 @@ class DecompositionComparator(Comparator):
         """Return per-row aggregate scores for one tier."""
 
         def compute() -> np.ndarray:
+            weights = _validate_weights(self, self.weights)
+            if weights is None:
+                raise ValidationError(f"{type(self).__name__} requires weights")
             f_arr = np.asarray(group.get_array("f"), dtype=float)
-            if f_arr.ndim != 2 or f_arr.shape[1] != len(self.weights):
+            if f_arr.ndim != 2 or f_arr.shape[1] != len(weights):
                 raise ValueError(
-                    f"DecompositionComparator expects {len(self.weights)} value "
+                    f"DecompositionComparator expects {len(weights)} value "
                     f"column(s), got {f_arr.shape[1] if f_arr.ndim == 2 else 0}"
                 )
             f_min = self._to_min_frame(f_arr)
@@ -373,7 +370,7 @@ class DecompositionComparator(Comparator):
                 if self._ideal_point is not None
                 else f_min.min(axis=0)
             )
-            return self._decomposition.aggregate(f_min, self.weights, z)
+            return self._decomposition.aggregate(f_min, weights, z)
 
         return self._group_value(group, "decomp_scores", compute)
 

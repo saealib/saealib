@@ -890,7 +890,7 @@ def test_repair_aggregator_and_comparator_round_trip(tmp_path: Path) -> None:
     optimizer = driving.Optimizer(
         problem,
         strategy=DirectStrategy(algorithm=_ga()),
-        comparator=SingleObjectiveComparator(direction=-1.0, eps_obj=1e-5),
+        comparator=SingleObjectiveComparator(eps_obj=1e-5),
         repair=[BoundReflect(), GradientRepair(max_iter=3)],
         violation_aggregator=ViolationAggregator(),
     )
@@ -899,7 +899,7 @@ def test_repair_aggregator_and_comparator_round_trip(tmp_path: Path) -> None:
     saved = yaml.safe_load(path.read_text("utf-8"))
     assert saved["repair"][1]["type"] == "GradientRepair"
     assert saved["violation_aggregator"]["type"] == "ViolationAggregator"
-    assert saved["comparator"]["params"]["direction"] == [-1.0]
+    assert "direction" not in saved["comparator"]["params"]
     reloaded = driving.Optimizer(problem, **load_preset(path))
     assert to_spec(reloaded) == to_spec(optimizer)
     assert isinstance(reloaded.repair, tuple)
@@ -907,7 +907,7 @@ def test_repair_aggregator_and_comparator_round_trip(tmp_path: Path) -> None:
     assert isinstance(reloaded.repair[1], GradientRepair)
     assert reloaded.repair[1].max_iter == 3
     assert isinstance(reloaded.violation_aggregator, ViolationAggregator)
-    assert reloaded.comparator.direction.tolist() == [-1.0]
+    assert reloaded.comparator.eps_obj == 1e-5
 
 
 def test_termination_with_multiple_conditions_round_trips(tmp_path: Path) -> None:
@@ -1221,15 +1221,37 @@ def test_save_preset_round_trips_a_custom_strategy_with_algorithm(
         runtime.close()
 
 
-def test_islands_preset_keeps_comparator_direction(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("place", "component"),
+    (
+        ("comparator", "SingleObjectiveComparator"),
+        ("strategy", "MeanPrediction"),
+    ),
+)
+def test_a_preset_with_a_component_direction_explains_what_to_do(
+    tmp_path: Path, place: str, component: str
+) -> None:
     problem = _problem()
-    island = driving.Optimizer(
+    optimizer = driving.Optimizer(
         problem,
-        strategy=DirectStrategy(),
-        comparator=SingleObjectiveComparator(direction=1.0),
-        termination=max_gen(3),
+        strategy=IndividualBasedStrategy(0.1, acquisition=MeanPrediction()),
+        comparator=SingleObjectiveComparator(),
     )
-    root = Islands([island], problem=problem, migration_interval=0)
-    path = save_preset(root, tmp_path / "islands.yaml")
-    reloaded = load_preset(path)
-    assert reloaded["optimizer"].islands[0].comparator.direction.tolist() == [1.0]
+    path = save_preset(optimizer, tmp_path / "preset.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    assert "direction" not in path.read_text("utf-8")
+    target = saved[place]
+    if place == "strategy":
+        target = saved["strategy"]["params"]["acquisition"]
+    assert target["type"].endswith(component)
+
+    target.setdefault("params", {})["direction"] = None
+    path.write_text(yaml.safe_dump(saved), "utf-8")
+    driving.Optimizer(problem, **load_preset(path))
+
+    target["params"]["direction"] = [-1.0]
+    path.write_text(yaml.safe_dump(saved), "utf-8")
+    with pytest.raises(
+        ValidationError, match=f"{component} does not take a direction.*Problem"
+    ):
+        driving.Optimizer(problem, **load_preset(path)).create_runtime(seed=0)

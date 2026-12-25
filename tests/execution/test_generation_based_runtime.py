@@ -127,7 +127,7 @@ class _RecordingAcquisition(AcquisitionFunction):
     def __init__(self) -> None:
         self.calls: list[tuple[int, int, int, int, int]] = []
 
-    def evaluate(
+    def evaluate(  # ty: ignore[incompatible-method-override]
         self, candidates_x, prediction, archive, rng=None, *, prepared=_UNSET, progress
     ) -> AcquisitionResult:
         del archive, rng, prepared
@@ -1576,7 +1576,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
         assert run.ledger.charged == 13
         replacement_algorithm = baseline_ga(problem, cls=RecordingGA)
         replacement_manager = rbf_surrogate_manager(recording=True)
-        replacement_acquisition = MeanPrediction(direction=problem.direction)
+        replacement_acquisition = MeanPrediction()
         replacement_planner = EvaluateAll()
         replacement_feedback = RecordingFeedback()
         for original, replacement in (
@@ -1858,18 +1858,6 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         assert mean.direction.tolist() == [-1.0]
-    kept = MeanPrediction(direction=np.array([1.0]))
-    kept_strategy = generation_strategy(problem, acquisition=kept)
-    assert kept_strategy.acquisition is kept
-    with strategy_runtime_context(
-        problem,
-        kept_strategy,
-        initializer=RandomInitializer(8, 5),
-        termination=max_gen(1),
-        seed=91,
-    ) as run:
-        assert run.step() is StepStatus.ADVANCED
-        assert kept.direction.tolist() == [1.0]
     insensitive = WinRateAcquisition()
     assert (
         generation_strategy(problem, acquisition=insensitive).acquisition is insensitive
@@ -1902,7 +1890,7 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
             assert composite.acquisitions[name].direction.tolist() == [-1.0]
     unchanged = CompositeAcquisition(
         {
-            "a": MeanPrediction(direction=problem.direction),
+            "a": MeanPrediction(),
             "b": WinRateAcquisition(),
         },
         combine_fn=product_combine,
@@ -1958,7 +1946,7 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
                 run.request(
                     ReplaceComponent(
                         run.tree.position_of(strategy.acquisition),
-                        LowerConfidenceBound(direction=max_problem.direction),
+                        LowerConfidenceBound(),
                     )
                 )
             assert run.step() is StepStatus.ADVANCED

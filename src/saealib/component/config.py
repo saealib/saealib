@@ -76,6 +76,7 @@ import numpy as np
 # imports the diagnostics module before this package.
 import saealib.diagnostics as _diagnostics
 from saealib.component._bindings import _binding_of
+from saealib.component._direction import _DIRECTION
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 
@@ -687,6 +688,8 @@ def _live_public_argument(component: Any, name: str) -> tuple[bool, Any]:
         entry = _namespace_entry(_class_namespace(declared_in), name)
         if entry is _MISSING:
             continue
+        if entry is _DIRECTION:
+            return False, None
         if type(entry) is property:
             if entry.fget is None:
                 return False, None

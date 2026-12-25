@@ -13,6 +13,7 @@ from saealib.acquisition.base import (
     _require_comparable,
     direction_to_minimize_sign,
 )
+from saealib.component._direction import _refuse_direction
 from saealib.exceptions import ValidationError
 from saealib.population.population import _in_bounds_objectives
 from saealib.registry import register
@@ -74,11 +75,11 @@ class BatchExpectedImprovement(AcquisitionFunction):
     requires_uncertainty = True
     _compares_with_objectives = True
 
-    def __init__(self, n_draws: int = 4096, direction: np.ndarray | None = None):
+    @_refuse_direction(1)
+    def __init__(self, n_draws: int = 4096):
         if n_draws < 1:
             raise ValidationError("n_draws must be positive")
         self.n_draws = n_draws
-        self.direction = direction
 
     def evaluate(
         self,
@@ -89,17 +90,18 @@ class BatchExpectedImprovement(AcquisitionFunction):
         *,
         prepared=None,
         progress: Progress,
+        direction: np.ndarray | None = None,
     ):
         """Return greedy qEI marginal scores from joint normal draws."""
         if prediction is None:
             raise ValidationError("qEI requires a prediction")
         _require_comparable(self, prediction)
         draws = _normal_draws(prediction, _operator_rng(self, rng), self.n_draws)
-        direction = float(
+        sign = float(
             np.asarray(direction_to_minimize_sign(self.direction)).reshape(-1)[0]
         )
-        best = float(np.min(_in_bounds_objectives(archive)[:, 0] * direction))
-        order, marginal = _qei_order(draws * direction, best)
+        best = float(np.min(_in_bounds_objectives(archive)[:, 0] * sign))
+        order, marginal = _qei_order(draws * sign, best)
         scores = np.full(len(order), -np.inf, dtype=np.float64)
         scores[order] = np.arange(len(order), 0, -1, dtype=np.float64)
         return AcquisitionResult(

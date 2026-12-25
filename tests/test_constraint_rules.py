@@ -113,21 +113,21 @@ class _ViolationColumn(ConstraintRule):
 
 class TestPenalty:
     def test_minimization_penalizes_infeasible_rows(self) -> None:
-        comp = SingleObjectiveComparator(direction=-1.0, constraint_rule=Penalty(10.0))
+        comp = SingleObjectiveComparator(constraint_rule=Penalty(10.0))
         pop = _population([1.0, 2.0], [5.0, 0.0])
         assert comp.sort_population(pop).tolist() == [1, 0]
         assert comp.compare_population(pop, 0, 1) == 1
         assert comp.compare_population(pop, 0, 0) == 0
 
     def test_maximization_penalizes_infeasible_rows(self) -> None:
-        comp = SingleObjectiveComparator(direction=1.0, constraint_rule=Penalty(10.0))
+        comp = SingleObjectiveComparator(constraint_rule=Penalty(10.0))
         pop = _population([5.0, 2.0], [1.0, 0.0])
         # Maximize 5 - 10 = -5 versus 2; the feasible row wins.
-        assert comp.sort_population(pop).tolist() == [1, 0]
+        assert comp.sort_population(pop, direction=[1.0]).tolist() == [1, 0]
 
     def test_weight_change_reorders_an_unchanged_population(self) -> None:
         rule = Penalty(1.0)
-        comp = SingleObjectiveComparator(direction=-1.0, constraint_rule=rule)
+        comp = SingleObjectiveComparator(constraint_rule=rule)
         pop = _population([0.0, 4.0], [1.0, 0.5])
         assert comp.sort_population(pop).tolist() == [0, 1]
         rule.set_params(weight=10.0)
@@ -135,10 +135,10 @@ class TestPenalty:
 
     def test_values_are_compared_in_the_problem_direction(self) -> None:
         rule = Penalty(4.0)
-        comp = SingleObjectiveComparator(direction=1.0, constraint_rule=rule)
+        comp = SingleObjectiveComparator(constraint_rule=rule)
         pop = _population([3.0, 0.0], [1.0, 0.0])
         # Values are 3 - 4 = -1 for row 0 and 0 for row 1 under maximize.
-        assert comp.sort_population(pop).tolist() == [1, 0]
+        assert comp.sort_population(pop, direction=[1.0]).tolist() == [1, 0]
 
     def test_zero_weight_keeps_infinite_violation_from_making_nan(self) -> None:
         rule = Penalty(0.0)
@@ -151,9 +151,7 @@ class TestPenalty:
 class TestStochasticRanking:
     def test_pf_one_orders_by_objective_only(self) -> None:
         problem = _problem()
-        comp = SingleObjectiveComparator(
-            direction=-1.0, constraint_rule=StochasticRanking(pf=1.0)
-        )
+        comp = SingleObjectiveComparator(constraint_rule=StochasticRanking(pf=1.0))
         pop = _population([0.0, 1.0, 2.0], [10.0, 10.0, 0.0])
         with _standalone(comp, problem, seed=0):
             assert comp.sort_population(pop).tolist() == [0, 1, 2]
@@ -162,9 +160,7 @@ class TestStochasticRanking:
 
     def test_pf_zero_orders_by_violation_for_infeasible_pairs(self) -> None:
         problem = _problem()
-        comp = SingleObjectiveComparator(
-            direction=-1.0, constraint_rule=StochasticRanking(pf=0.0)
-        )
+        comp = SingleObjectiveComparator(constraint_rule=StochasticRanking(pf=0.0))
         pop = _population([0.0, 1.0, 2.0], [10.0, 5.0, 0.0])
         with _standalone(comp, problem, seed=0):
             assert comp.sort_population(pop).tolist() == [2, 1, 0]
@@ -173,9 +169,8 @@ class TestStochasticRanking:
         problem = _problem(n_obj=2)
         f = np.array([[0.0, 1.0], [1.0, 0.0], [0.5, 0.5], [2.0, 2.0]])
         cv = np.zeros(4)
-        nsga = NSGA2Comparator(direction=problem.direction)
+        nsga = NSGA2Comparator()
         stoch = NSGA2Comparator(
-            direction=problem.direction,
             constraint_rule=StochasticRanking(pf=1.0),
         )
         expected = nsga.sort_population(_population(f, cv, n_obj=2)).tolist()
@@ -185,9 +180,7 @@ class TestStochasticRanking:
 
     def test_maximization_uses_problem_direction(self) -> None:
         problem = _problem(direction=1.0)
-        comp = SingleObjectiveComparator(
-            direction=1.0, constraint_rule=StochasticRanking(pf=1.0)
-        )
+        comp = SingleObjectiveComparator(constraint_rule=StochasticRanking(pf=1.0))
         pop = _population([1.0, 3.0, 2.0], [0.0, 0.0, 0.0])
         with _standalone(comp, problem, seed=0):
             assert comp.sort_population(pop).tolist() == [1, 2, 0]
@@ -198,9 +191,7 @@ class TestStochasticRanking:
         cv = np.array([3.0, 0.0, 2.0, 0.0, 1.0, 0.0])
 
         def order(seed: int) -> list[int]:
-            comp = SingleObjectiveComparator(
-                direction=-1.0, constraint_rule=StochasticRanking(pf=0.45)
-            )
+            comp = SingleObjectiveComparator(constraint_rule=StochasticRanking(pf=0.45))
             pop = _population(f, cv)
             with _standalone(comp, problem, seed=seed):
                 first = comp.sort_population(pop).tolist()
@@ -214,7 +205,7 @@ class TestStochasticRanking:
     def test_pf_change_invalidates_the_cached_rank(self) -> None:
         problem = _problem()
         rule = StochasticRanking(pf=0.0)
-        comp = SingleObjectiveComparator(direction=-1.0, constraint_rule=rule)
+        comp = SingleObjectiveComparator(constraint_rule=rule)
         pop = _population([0.0, 1.0], [10.0, 0.0])
         with _standalone(comp, problem, seed=0):
             assert comp.sort_population(pop).tolist() == [1, 0]
@@ -230,9 +221,7 @@ class TestStochasticRanking:
 
 class TestExtraValueColumns:
     def test_extra_violation_column_ranks_with_pareto_comparison(self) -> None:
-        comp = NSGA2Comparator(
-            direction=np.array([-1.0]), constraint_rule=_ViolationColumn()
-        )
+        comp = NSGA2Comparator(constraint_rule=_ViolationColumn())
         pop = _population([0.0, 2.0, 1.0], [5.0, 0.0, 0.0])
         order = comp.sort_population(pop).tolist()
         assert order[-1] == 1
@@ -240,28 +229,22 @@ class TestExtraValueColumns:
         assert comp.compare_population(pop, 2, 1) == -1
 
     def test_extra_column_is_smaller_better_with_maximization(self) -> None:
-        comp = ParetoComparator(
-            direction=np.array([1.0]), constraint_rule=_ViolationColumn()
-        )
+        comp = ParetoComparator(constraint_rule=_ViolationColumn())
         pop = _population([5.0, 5.0], [10.0, 0.0])
-        assert comp.sort_population(pop).tolist() == [1, 0]
-        assert comp.compare_population(pop, 1, 0) == -1
+        assert comp.sort_population(pop, direction=[1.0]).tolist() == [1, 0]
+        assert comp.compare_population(pop, 1, 0, direction=[1.0]) == -1
         pop2 = _population([5.0, 4.0], [0.0, 0.0])
-        assert comp.sort_population(pop2).tolist() == [0, 1]
+        assert comp.sort_population(pop2, direction=[1.0]).tolist() == [0, 1]
 
     @pytest.mark.parametrize(
         ("comparator", "name"),
         [
             (
-                lambda: SingleObjectiveComparator(
-                    direction=-1.0, constraint_rule=_ViolationColumn()
-                ),
+                lambda: SingleObjectiveComparator(constraint_rule=_ViolationColumn()),
                 "SingleObjectiveComparator",
             ),
             (
-                lambda: WeightedSumComparator(
-                    direction=np.array([-1.0]), constraint_rule=_ViolationColumn()
-                ),
+                lambda: WeightedSumComparator(constraint_rule=_ViolationColumn()),
                 "WeightedSumComparator",
             ),
             (
@@ -273,15 +256,12 @@ class TestExtraValueColumns:
                 "DecompositionComparator",
             ),
             (
-                lambda: HypervolumeComparator(
-                    direction=np.array([-1.0]), constraint_rule=_ViolationColumn()
-                ),
+                lambda: HypervolumeComparator(constraint_rule=_ViolationColumn()),
                 "HypervolumeComparator",
             ),
             (
                 lambda: NSGA3Comparator(
                     np.array([[1.0]]),
-                    direction=np.array([-1.0]),
                     constraint_rule=_ViolationColumn(),
                 ),
                 "NSGA3Comparator",
@@ -289,7 +269,6 @@ class TestExtraValueColumns:
             (
                 lambda: RNSGA2Comparator(
                     np.array([[0.5]]),
-                    direction=np.array([-1.0]),
                     constraint_rule=_ViolationColumn(),
                 ),
                 "RNSGA2Comparator",
@@ -309,21 +288,14 @@ class TestExtraValueColumns:
         class SecondColumn(Comparator):
             accepts_extra_values = True
 
-            def __init__(self, direction=None, *, constraint_rule=None):
-                super().__init__(
-                    np.empty(0),
-                    1e-6,
-                    direction=direction,
-                    constraint_rule=constraint_rule,
-                )
+            def __init__(self, *, constraint_rule=None):
+                super().__init__(np.empty(0), 1e-6, constraint_rule=constraint_rule)
 
             def order(self, group):
                 values = np.asarray(group.get_array("f"), dtype=float)
                 return np.argsort(values[:, 1], kind="stable")
 
-        comp = SecondColumn(
-            direction=np.array([-1.0]), constraint_rule=_ViolationColumn()
-        )
+        comp = SecondColumn(constraint_rule=_ViolationColumn())
         pop = _population([0.0, 1.0, 2.0], [5.0, 2.0, 0.0])
         assert comp.sort_population(pop).tolist() == [2, 1, 0]
 
@@ -347,7 +319,7 @@ class TestRuleIntegration:
             },
             preserve_ids=True,
         )
-        comp = SPEA2Comparator(direction=np.array([-1.0, -1.0]))
+        comp = SPEA2Comparator()
         comp.rank_population(pop)
         expected = comp._compute_fitness(_population(f[:3], [0.0, 0.0, 0.0], n_obj=2))
         np.testing.assert_allclose(pop.get_array("spea2_fitness")[:3], expected)
@@ -357,19 +329,17 @@ class TestRuleIntegration:
 
     def test_equal_rows_compare_equal_and_empty_population_sorts_empty(self) -> None:
         problem = _problem()
-        comp = SingleObjectiveComparator(direction=-1.0, constraint_rule=Penalty(1.0))
+        comp = SingleObjectiveComparator(constraint_rule=Penalty(1.0))
         pop = _population([1.0, 1.0], [0.5, 0.5])
         assert comp.compare_population(pop, 0, 1) == 0
         for comparator in (
-            SingleObjectiveComparator(direction=-1.0),
-            NSGA2Comparator(direction=np.array([-1.0])),
-            SingleObjectiveComparator(direction=-1.0, constraint_rule=Penalty(1.0)),
+            SingleObjectiveComparator(),
+            NSGA2Comparator(),
+            SingleObjectiveComparator(constraint_rule=Penalty(1.0)),
         ):
             empty = _population([], [])
             assert comparator.sort_population(empty).tolist() == []
-        stoch = SingleObjectiveComparator(
-            direction=-1.0, constraint_rule=StochasticRanking()
-        )
+        stoch = SingleObjectiveComparator(constraint_rule=StochasticRanking())
         empty = _population([], [])
         with _standalone(stoch, problem, seed=0):
             assert stoch.sort_population(empty).tolist() == []
@@ -387,9 +357,7 @@ class TestRuleIntegration:
         optimizer = Optimizer(
             problem,
             strategy=DirectStrategy(),
-            comparator=SingleObjectiveComparator(
-                direction=-1.0, constraint_rule=Penalty(1.0)
-            ),
+            comparator=SingleObjectiveComparator(constraint_rule=Penalty(1.0)),
             initializer=LHSInitializer(8, 4, 3),
             termination=max_gen(2),
         )
@@ -433,7 +401,6 @@ class TestRuleIntegration:
             arc.add(x=x, f=np.array([f]), g=np.zeros(0), cv=cv)
         problem = _problem()
         comparator = SingleObjectiveComparator(
-            direction=-1.0,
             constraint_rule=Penalty(10.0),
         )
         training_set = PairwiseComparisonSet(source="archive")
@@ -448,13 +415,8 @@ class TestRuleIntegration:
 class TestOrderOnlyComparator:
     def test_order_only_comparator_works_with_every_rule(self) -> None:
         class FirstObjective(Comparator):
-            def __init__(self, direction=None, *, constraint_rule=None):
-                super().__init__(
-                    np.empty(0),
-                    1e-6,
-                    direction=direction,
-                    constraint_rule=constraint_rule,
-                )
+            def __init__(self, *, constraint_rule=None):
+                super().__init__(np.empty(0), 1e-6, constraint_rule=constraint_rule)
 
             def order(self, group):
                 values = np.asarray(group.get_array("f"), dtype=float)
@@ -471,9 +433,7 @@ class TestOrderOnlyComparator:
             Penalty(2.0),
             StochasticRanking(pf=0.5),
         ):
-            comparator = FirstObjective(
-                direction=np.array([-1.0]), constraint_rule=rule
-            )
+            comparator = FirstObjective(constraint_rule=rule)
             pop = _population([3.0, 1.0, 2.0], [1.0, 0.0, 0.2])
             with _standalone(comparator, problem, seed=5):
                 order = comparator.sort_population(pop).tolist()
@@ -507,14 +467,12 @@ class TestRuleSpecs:
             != StochasticRanking(pf=0.2)._criterion_key()
         )
         comparator = NSGA2Comparator(
-            direction=np.array([-1.0, -1.0]),
             constraint_rule=Penalty(7.0),
         )
         rebuilt = build(to_spec(comparator))
         assert isinstance(rebuilt, NSGA2Comparator)
         assert isinstance(rebuilt.constraint_rule, Penalty)
         assert rebuilt.constraint_rule.weight == pytest.approx(7.0)
-        assert rebuilt.direction.tolist() == [-1.0, -1.0]
 
     def test_rule_validation_errors_name_the_rule(self) -> None:
         class BadTier(ConstraintRule):
@@ -538,15 +496,13 @@ class TestRuleSpecs:
             (NotPair(), "NotPair"),
         ):
             with pytest.raises(ValidationError, match=name):
-                SingleObjectiveComparator(
-                    direction=-1.0, constraint_rule=rule
-                ).sort_population(pop)
+                SingleObjectiveComparator(constraint_rule=rule).sort_population(pop)
 
 
 class TestFeasibilityFirstRule:
     def test_rule_result_cache_is_invalidated_by_parameter(self) -> None:
         rule = FeasibilityFirst(eps_cv=0.0)
-        comp = SingleObjectiveComparator(direction=-1.0, constraint_rule=rule)
+        comp = SingleObjectiveComparator(constraint_rule=rule)
         pop = _population([1.0, 2.0], [0.4, 0.0])
         assert comp.sort_population(pop).tolist() == [1, 0]
         rule.set_params(eps_cv=0.5)
@@ -624,7 +580,7 @@ class TestFixedReviewRegressions:
 
     def test_equal_violation_compares_by_objective_not_tie(self) -> None:
         rule = FeasibilityFirst()
-        comp = SingleObjectiveComparator(direction=-1.0, constraint_rule=rule)
+        comp = SingleObjectiveComparator(constraint_rule=rule)
         pop = _population([3.0, 1.0], [1.0, 1.0])
         assert comp.sort_population(pop).tolist() == [1, 0]
         assert comp.compare_population(pop, 0, 1) == 1
@@ -634,13 +590,9 @@ class TestFixedReviewRegressions:
         from saealib.execution._component_streams import _standalone
 
         pop = _population([0.0, 1.0, 2.0], [10.0, 10.0, 0.0])
-        direct = SingleObjectiveComparator(
-            direction=-1.0, constraint_rule=StochasticRanking(seed=3)
-        )
+        direct = SingleObjectiveComparator(constraint_rule=StochasticRanking(seed=3))
         first = direct.sort_population(pop).tolist()
-        again = SingleObjectiveComparator(
-            direction=-1.0, constraint_rule=StochasticRanking(seed=3)
-        )
+        again = SingleObjectiveComparator(constraint_rule=StochasticRanking(seed=3))
         assert again.sort_population(pop).tolist() == first
         assert direct.sort_population(pop).tolist() == first
 
@@ -654,7 +606,7 @@ class TestFixedReviewRegressions:
             constraints=[InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
         )
         comparator = SingleObjectiveComparator(
-            direction=-1.0, constraint_rule=StochasticRanking(seed=5)
+            constraint_rule=StochasticRanking(seed=5)
         )
         optimizer = Optimizer(
             problem,
@@ -717,7 +669,7 @@ class TestFixedReviewRegressions:
             def order(self, group):
                 return np.argsort(group.get_array("g")[:, 0], kind="stable")
 
-        comp = ReadsG(direction=-1.0, constraint_rule=StochasticRanking(seed=0))
+        comp = ReadsG(constraint_rule=StochasticRanking(seed=0))
         with pytest.raises(ValidationError, match=r"f.*cv|available"):
             comp.sort_population(_population([0.0, 1.0], [1.0, 0.0]))
 
@@ -746,9 +698,7 @@ class TestFixedReviewRegressions:
             },
             preserve_ids=True,
         )
-        comp = SPEA2Comparator(
-            direction=np.array([-1.0, -1.0]), constraint_rule=Penalty(10.0)
-        )
+        comp = SPEA2Comparator(constraint_rule=Penalty(10.0))
         order = comp.rank_population(pop)
         assert order.tolist() == [1, 2, 0]
         assert comp.compare_population(pop, order[0], order[-1]) == -1
@@ -813,7 +763,7 @@ class TestPSOAndPairwiseBatchedRules:
         optimizer = Optimizer(
             problem,
             strategy=DirectStrategy(algorithm=PSO()),
-            comparator=SingleObjectiveComparator(direction=-1.0, constraint_rule=rule),
+            comparator=SingleObjectiveComparator(constraint_rule=rule),
             initializer=LHSInitializer(8, 4, 3),
             termination=max_gen(2),
         )
@@ -867,7 +817,7 @@ class TestPSOAndPairwiseBatchedRules:
                 arc,
                 None,
                 comparator=SingleObjectiveComparator(
-                    direction=-1.0, constraint_rule=PairwiseCountingRule()
+                    constraint_rule=PairwiseCountingRule()
                 ),
             )
         assert pairwise_sizes == [4]
@@ -878,10 +828,7 @@ class TestPSOAndPairwiseBatchedRules:
             pair = _population([rows[i][1], rows[j][1]], [rows[i][2], rows[j][2]])
             expected.append(
                 1.0
-                if SingleObjectiveComparator(direction=-1.0).compare_population(
-                    pair, 0, 1
-                )
-                <= 0
+                if SingleObjectiveComparator().compare_population(pair, 0, 1) <= 0
                 else 0.0
             )
         assert pairwise_data.train_y.tolist() == expected
@@ -899,7 +846,7 @@ class TestPSOAndPairwiseBatchedRules:
                 arc,
                 None,
                 comparator=SingleObjectiveComparator(
-                    direction=-1.0, constraint_rule=ReferenceCountingRule()
+                    constraint_rule=ReferenceCountingRule()
                 ),
             )
         assert reference_sizes == [4]
@@ -952,13 +899,13 @@ def test_rule_keys_distinguish_same_named_classes_and_child_parameters() -> None
         return SameName()
 
     pop = _population([1.0, 2.0, 3.0], [0.0, 0.0, 0.0])
-    assert SingleObjectiveComparator(
-        -1.0, constraint_rule=make_rule(1.0)
-    ).sort_population(pop).tolist() == [0, 1, 2]
-    assert SingleObjectiveComparator(
-        -1.0, constraint_rule=make_rule(-1.0)
-    ).sort_population(pop).tolist() == [2, 1, 0]
-    scaled = SingleObjectiveComparator(-1.0, constraint_rule=Scaled(child))
+    assert SingleObjectiveComparator(constraint_rule=make_rule(1.0)).sort_population(
+        pop
+    ).tolist() == [0, 1, 2]
+    assert SingleObjectiveComparator(constraint_rule=make_rule(-1.0)).sort_population(
+        pop
+    ).tolist() == [2, 1, 0]
+    scaled = SingleObjectiveComparator(constraint_rule=Scaled(child))
     assert scaled.sort_population(pop).tolist() == [0, 1, 2]
     child.k = -1.0
     assert scaled.sort_population(pop).tolist() == [2, 1, 0]
@@ -970,9 +917,7 @@ def test_pf_parameter_write_validates_before_publication() -> None:
     problem = _problem()
     root = Optimizer(
         problem,
-        comparator=SingleObjectiveComparator(
-            direction=-1.0, constraint_rule=StochasticRanking(pf=0.5)
-        ),
+        comparator=SingleObjectiveComparator(constraint_rule=StochasticRanking(pf=0.5)),
         termination=max_gen(2),
     )
     with root.create_runtime(seed=1, on_rejection="stop") as runtime:
@@ -983,9 +928,9 @@ def test_pf_parameter_write_validates_before_publication() -> None:
         assert runtime.optimizer.comparator.constraint_rule.pf == pytest.approx(0.5)
 
 
-def test_penalty_uses_only_the_direction_sign() -> None:
+def test_penalty_does_not_depend_on_the_weights() -> None:
     pop = _population([[1.0, 1.0], [1.5, 1.5]], [1.0, 0.0])
-    for weights in ([-1.0, -1.0], [-0.5, -0.5], [-0.1, -0.1]):
+    for weights in ([1.0, 1.0], [0.5, 0.5], [0.1, 0.1]):
         comparator = WeightedSumComparator(
             np.asarray(weights), constraint_rule=Penalty(1.0)
         )
@@ -1004,20 +949,20 @@ def test_direct_rule_without_a_run_refuses_constraint_access() -> None:
 
     pop = _population([1.0, 2.0], [0.0, 1.0])
     with pytest.raises(ConfigurationError, match="not bound to a run"):
-        SingleObjectiveComparator(
-            -1.0, constraint_rule=ReadsConstraints()
-        ).sort_population(pop)
-    assert SingleObjectiveComparator(-1.0).sort_population(pop).tolist() == [0, 1]
+        SingleObjectiveComparator(constraint_rule=ReadsConstraints()).sort_population(
+            pop
+        )
+    assert SingleObjectiveComparator().sort_population(pop).tolist() == [0, 1]
 
 
 def test_sort_result_is_read_only_and_independent_of_another_comparator() -> None:
     pop = _population([1.0, 2.0, 3.0], [0.0, 0.0, 0.0])
-    first = SingleObjectiveComparator(-1.0)
+    first = SingleObjectiveComparator()
     order = first.sort_population(pop)
     with pytest.raises(ValueError, match="read-only"):
         order[0] = 2
-    second = SingleObjectiveComparator(-1.0)
-    first.direction = np.array([1.0])
+    second = SingleObjectiveComparator()
+    assert first.sort_population(pop, direction=[1.0]).tolist() == [2, 1, 0]
     assert second.sort_population(pop).tolist() == [0, 1, 2]
 
 
@@ -1043,7 +988,7 @@ def test_pairwise_labels_compare_same_tier_rows_as_a_pair() -> None:
         lb=[0.0],
         ub=[1.0],
     )
-    comparator = NSGA2Comparator(direction=problem.direction)
+    comparator = NSGA2Comparator()
     training_set = PairwiseComparisonSet(source="archive")
     with _standalone(training_set, problem, seed=0):
         data = training_set.build(arc, None, comparator=comparator)
@@ -1087,7 +1032,7 @@ def test_reference_row_comes_from_ref_source_best() -> None:
         data = training_set.build(
             archive,
             population,
-            comparator=NSGA2Comparator(direction=problem.direction),
+            comparator=NSGA2Comparator(),
         )
     assert data.train_y.tolist() == [1.0, 0.0]
 
@@ -1113,22 +1058,19 @@ def test_vectorized_pairwise_labels_match_the_pair_loop(n_obj: int) -> None:
     cv = np.where(rng.random(n) < 0.3, rng.random(n), 0.0)
     population = _population(f, cv, n_obj=n_obj)
     pairs = np.array([(i, j) for i in range(n) for j in range(i + 1, n)])
-    direction = -np.ones(n_obj)
     comparators = [
-        WeightedSumComparator(direction),
-        ParetoComparator(direction),
-        NSGA2Comparator(direction),
-        SPEA2Comparator(direction),
-        HypervolumeComparator(direction),
-        EpsilonDominanceComparator(0.2, direction=direction),
+        WeightedSumComparator(),
+        ParetoComparator(),
+        NSGA2Comparator(),
+        SPEA2Comparator(),
+        HypervolumeComparator(),
+        EpsilonDominanceComparator(0.2),
         NSGA3Comparator(
             np.vstack([np.eye(n_obj), np.full(n_obj, 1.0 / n_obj)]),
-            direction=direction,
             seed=1,
         ),
         RNSGA2Comparator(
             np.eye(n_obj),
-            direction=direction,
         ),
     ]
     for comparator in comparators:
@@ -1137,7 +1079,7 @@ def test_vectorized_pairwise_labels_match_the_pair_loop(n_obj: int) -> None:
             _labels_by_pair_loop(comparator, population, pairs),
         ), type(comparator).__name__
     single = _population(rng.random((n, 1)), cv, n_obj=1)
-    comparator = SingleObjectiveComparator(-1.0)
+    comparator = SingleObjectiveComparator()
     assert np.array_equal(
         comparator._pairwise_labels(single, pairs),
         _labels_by_pair_loop(comparator, single, pairs),
@@ -1147,9 +1089,7 @@ def test_vectorized_pairwise_labels_match_the_pair_loop(n_obj: int) -> None:
 def test_epsilon_dominance_refuses_extra_columns() -> None:
     from saealib.comparators import EpsilonDominanceComparator
 
-    comparator = EpsilonDominanceComparator(
-        0.1, direction=np.array([-1.0]), constraint_rule=_ViolationColumn()
-    )
+    comparator = EpsilonDominanceComparator(0.1, constraint_rule=_ViolationColumn())
     pop = _population([1.0, 2.0], [0.0, 1.0])
     with pytest.raises(ValidationError, match="EpsilonDominanceComparator"):
         comparator.sort_population(pop)
@@ -1167,20 +1107,19 @@ def test_pairwise_fast_path_requires_builtin_public_methods(
             return super().compare(group, idx_a, idx_b)
 
     class CustomPopulation(ParetoComparator):
-        def compare_population(self, population, idx_a, idx_b):
+        def compare_population(self, population, idx_a, idx_b):  # ty: ignore[incompatible-method-override]
             return super().compare_population(population, idx_a, idx_b)
 
-    direction = np.array([-1.0, -1.0])
     pairs = np.array([[0, 1], [1, 2], [0, 2]])
     cases = [
-        (SingleObjectiveComparator(-1.0), _population([1.0, 2.0, 3.0], [0, 0, 0])),
-        (CustomOrder(-1.0), _population([1.0, 2.0, 3.0], [0, 0, 0])),
+        (SingleObjectiveComparator(), _population([1.0, 2.0, 3.0], [0, 0, 0])),
+        (CustomOrder(), _population([1.0, 2.0, 3.0], [0, 0, 0])),
         (
-            CustomCompare(direction),
+            CustomCompare(),
             _population([[1.0, 1.0], [2.0, 2.0], [0.0, 3.0]], [0, 0, 0]),
         ),
         (
-            CustomPopulation(direction),
+            CustomPopulation(),
             _population([[1.0, 1.0], [2.0, 2.0], [0.0, 3.0]], [0, 0, 0]),
         ),
     ]
@@ -1200,7 +1139,7 @@ def test_pairwise_fast_path_requires_builtin_public_methods(
 def test_pairwise_fast_path_falls_back_when_values_are_not_finite(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    comparator = SingleObjectiveComparator(-1.0)
+    comparator = SingleObjectiveComparator()
     calls: list[int] = []
     original = comparator._pairwise_same_tier_loop
 
@@ -1221,7 +1160,7 @@ def test_pairwise_fast_path_falls_back_when_values_are_not_finite(
 
 @pytest.mark.parametrize("extra", [[], [[np.inf, np.inf], [np.inf, 5.0]]])
 def test_spea2_sorts_infinite_values_by_dominance(extra) -> None:
-    comparator = SPEA2Comparator(np.array([-1.0, -1.0]))
+    comparator = SPEA2Comparator()
     values = [[2.0, 2.0], [3.0, 3.0], [-np.inf, 0.0], *extra]
     pop = _population(values, [0.0] * len(values))
     order = comparator.sort_population(pop).tolist()
@@ -1230,8 +1169,7 @@ def test_spea2_sorts_infinite_values_by_dominance(extra) -> None:
 
 
 def test_spea2_compare_agrees_with_dominance_for_infinite_values() -> None:
-    direction = np.array([-1.0, -1.0])
-    comparator = SPEA2Comparator(direction)
+    comparator = SPEA2Comparator()
     pop = _population([[1.0, 1.0], [np.inf, 2.0], [3.0, -np.inf]], [0, 0, 0])
     pairs = np.array([[0, 1], [0, 2], [1, 2]])
     labels = comparator._pairwise_labels(pop, pairs)
@@ -1268,7 +1206,7 @@ class _Fixed(ConstraintRule):
     ],
 )
 def test_malformed_rule_results_name_the_rule(tier, values, message) -> None:
-    comparator = SingleObjectiveComparator(-1.0, constraint_rule=_Fixed(tier, values))
+    comparator = SingleObjectiveComparator(constraint_rule=_Fixed(tier, values))
     with pytest.raises(ValidationError, match=rf"_Fixed\.apply\(\).*{message}"):
         comparator.sort_population(_population([1.0, 2.0], [0.0, 0.0]))
 
@@ -1277,7 +1215,7 @@ def test_malformed_rule_results_name_the_rule(tier, values, message) -> None:
 def test_an_order_that_is_not_a_permutation_names_the_comparator(order) -> None:
     class BadOrder(Comparator):
         def __init__(self) -> None:
-            super().__init__(np.empty(0), 1e-6, direction=np.array([-1.0]))
+            super().__init__(np.empty(0), 1e-6)
 
         def order(self, group):
             del group
@@ -1291,7 +1229,7 @@ def test_an_order_that_is_not_a_permutation_names_the_comparator(order) -> None:
 def test_order_only_comparator_compares_a_group_by_its_order() -> None:
     class Descending(Comparator):
         def __init__(self) -> None:
-            super().__init__(np.empty(0), 1e-6, direction=np.array([-1.0]))
+            super().__init__(np.empty(0), 1e-6)
 
         def order(self, group):
             return np.argsort(-group.get_array("f")[:, 0], kind="stable")
@@ -1327,7 +1265,7 @@ def test_changing_a_nested_value_of_a_rule_reorders_the_same_population() -> Non
             return np.zeros(len(f)), f * self.factor.k * self.scale * sign
 
     rule = Holder()
-    comparator = SingleObjectiveComparator(-1.0, constraint_rule=rule)
+    comparator = SingleObjectiveComparator(constraint_rule=rule)
     pop = _population([1.0, 2.0, 3.0], [0.0, 0.0, 0.0])
     assert comparator.sort_population(pop).tolist() == [0, 1, 2]
     rule.factor.k = -1.0

@@ -128,7 +128,7 @@ def test_fallback_paths_keep_prior_codes_and_unknown_maps_to_255(
     prediction = SurrogatePrediction(
         {"objective": PredictionChannel(np.array([[1.0], [np.nan]]))}
     )
-    comparator = SingleObjectiveComparator(direction=-1.0)
+    comparator = SingleObjectiveComparator()
     np.testing.assert_array_equal(
         FallbackPolicy(source=source).initialize(2, 1)[1], [expected, expected]
     )
@@ -174,7 +174,7 @@ def test_materialized_unknown_observation_keeps_unknown_source() -> None:
         np.array([10], dtype=np.int64),
         problem=sphere_problem_bounded_by_five(),
         population=population,
-        comparator=SingleObjectiveComparator(direction=-1.0),
+        comparator=SingleObjectiveComparator(),
     )
     assert result.source.tolist() == [255, 1]
     assert result.f[0, 0] == pytest.approx(4.0)
@@ -206,7 +206,7 @@ def test_feedback_constraint_channels_use_nan_for_missing_rows() -> None:
         np.array([10, 11], dtype=np.int64),
         problem=sphere_problem_bounded_by_five(),
         population=population,
-        comparator=SingleObjectiveComparator(direction=-1.0),
+        comparator=SingleObjectiveComparator(),
     )
     np.testing.assert_array_equal(result.f, [[4.0], [6.0]])
     assert result.g is not None

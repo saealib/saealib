@@ -5,10 +5,12 @@ from __future__ import annotations
 import contextlib
 import operator
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._weights import _validate_weights
 from saealib.comparators.dominance import (
     Dominator,
     EpsilonDominator,
@@ -33,6 +35,12 @@ from saealib.comparators.rules import (
 )
 from saealib.comparators.rules import (
     _IdentityKey as _IdentityKey,
+)
+from saealib.component._direction import (
+    _Directed,
+    _direction_key,
+    _passed_to,
+    _refuse_direction,
 )
 from saealib.component.base import Component
 from saealib.component.parameters import updates
@@ -321,7 +329,7 @@ class _Ranking:
         return int(comparator.compare(group, local_a, local_b))
 
 
-class Comparator(Component, ABC):
+class Comparator(_Directed, Component, ABC):
     """Base class for comparators.
 
     A comparator applies its ``constraint_rule`` to the whole population once
@@ -331,12 +339,14 @@ class Comparator(Component, ABC):
     Attributes
     ----------
     weights : np.ndarray
-        Weights or direction values for objectives. shape = (n_obj, )
+        Importance of each objective, for a comparator that weighs them.
+        shape = (n_obj, )
     eps_obj : float
         Epsilon for objective value equality comparison.
     direction : np.ndarray or None
-        Per-objective optimization directions (+1 = maximize, -1 = minimize).
-        None means all objectives are minimized.
+        Per-objective direction (+1 = maximize, -1 = minimize), read-only: the
+        ``direction`` passed to the current call, else the direction of the
+        problem being solved. None, outside a run, minimizes every objective.
     constraint_rule : ConstraintRule
         Rule that maps rows to a tier and comparison values.
     accepts_extra_values : bool
@@ -367,24 +377,27 @@ class Comparator(Component, ABC):
         self.eps_obj = float(eps_obj)
 
     @abstractmethod
+    @_refuse_direction(2)
     def __init__(
         self,
-        weights: np.ndarray,
+        weights: np.ndarray | None,
         eps_obj: float,
-        direction: np.ndarray | None = None,
         *,
         constraint_rule: ConstraintRule | None = None,
     ):
-        self.weights = weights
+        self.weights: Any = weights
         self.eps_obj = eps_obj
-        self.direction = direction
         self.constraint_rule = (
             FeasibilityFirst() if constraint_rule is None else constraint_rule
         )
 
     def _criterion_key(self) -> tuple:
         """Return a hashable key of everything affecting this comparator's order."""
-        excluded = {"_written_parameters", *self._volatile_key_attributes}
+        excluded = {
+            "_written_parameters",
+            "_last_direction",
+            *self._volatile_key_attributes,
+        }
         attributes = []
         for name, value in sorted(self.__dict__.items()):
             if name.startswith("__") or name in excluded:
@@ -397,7 +410,18 @@ class Comparator(Component, ABC):
         return self._criterion_key()
 
     def _ranking_key(self) -> tuple:
-        return ("comparator_sort", self._cache_identity())
+        return (
+            "comparator_sort",
+            self._cache_identity(),
+            _direction_key(self.direction),
+        )
+
+    def _direction_columns(
+        self, method: str, arguments: Mapping[str, Any]
+    ) -> int | None:
+        del method
+        f = np.asarray(arguments["population"].get_array("f"))
+        return f.shape[1] if f.ndim == 2 else None
 
     def _evaluate_rule(
         self, population: Population, problem: Any = None
@@ -515,7 +539,12 @@ class Comparator(Component, ABC):
 
     def _group_value(self, group: Population, name: str, compute: Any) -> Any:
         """Compute and cache one value on the group population."""
-        key = ("comparator_group_value", self._cache_identity(), name)
+        key = (
+            "comparator_group_value",
+            self._cache_identity(),
+            _direction_key(self.direction),
+            name,
+        )
         try:
             cached = group.get_cache(key)
         except AttributeError:
@@ -666,13 +695,19 @@ class Comparator(Component, ABC):
             )
         return result.astype(np.intp, copy=False)
 
-    def sort_population(self, population: Population) -> np.ndarray:
+    def sort_population(
+        self, population: Population, *, direction: np.ndarray | None = None
+    ) -> np.ndarray:
         """Apply the constraint rule, then order each tier.
 
         Parameters
         ----------
         population : Population
             The population to sort.
+        direction : np.ndarray or None, optional
+            Per-objective direction (+1 = maximize, -1 = minimize) for this
+            call. ``None`` uses the direction of the problem being solved, and
+            minimizes outside a run.
 
         Returns
         -------
@@ -681,7 +716,14 @@ class Comparator(Component, ABC):
         """
         return self._ranking(population).sort(self)
 
-    def compare_population(self, population: Population, idx_a: int, idx_b: int) -> int:
+    def compare_population(
+        self,
+        population: Population,
+        idx_a: int,
+        idx_b: int,
+        *,
+        direction: np.ndarray | None = None,
+    ) -> int:
         """Compare rows a and b using the cached ranking of the population.
 
         Parameters
@@ -692,6 +734,10 @@ class Comparator(Component, ABC):
             Index of the first individual.
         idx_b : int
             Index of the second individual.
+        direction : np.ndarray or None, optional
+            Per-objective direction (+1 = maximize, -1 = minimize) for this
+            call. ``None`` uses the direction of the problem being solved, and
+            minimizes outside a run.
 
         Returns
         -------
@@ -750,13 +796,19 @@ class Comparator(Component, ABC):
         """
         return None
 
-    def rank_population(self, population: Population) -> np.ndarray:
+    def rank_population(
+        self, population: Population, *, direction: np.ndarray | None = None
+    ) -> np.ndarray:
         """Prepare population-relative ranking state, then sort.
 
         Parameters
         ----------
         population : Population
             The population to rank.
+        direction : np.ndarray or None, optional
+            Per-objective direction (+1 = maximize, -1 = minimize) for this
+            call. ``None`` uses the direction of the problem being solved, and
+            minimizes outside a run.
 
         Returns
         -------
@@ -856,9 +908,6 @@ class SingleObjectiveComparator(Comparator):
 
     Parameters
     ----------
-    direction : float or None
-        Optimization direction: ``-1`` minimizes and ``+1`` maximizes.
-        ``None`` minimizes.
     eps_obj : float
         Epsilon for objective-value equality comparison.
     constraint_rule : ConstraintRule or None
@@ -866,33 +915,18 @@ class SingleObjectiveComparator(Comparator):
         :class:`FeasibilityFirst`.
     """
 
+    @_refuse_direction(0)
     def __init__(
         self,
-        direction: float | None = None,
         *,
         eps_obj: float = 1e-6,
         constraint_rule: ConstraintRule | None = None,
     ):
-        direction_arr = (
-            np.atleast_1d(np.asarray(direction, dtype=float)).ravel()
-            if direction is not None
-            else None
-        )
-        weights = direction_arr if direction_arr is not None else np.empty(0)
-        super().__init__(
-            weights,
-            eps_obj,
-            direction=direction_arr,
-            constraint_rule=constraint_rule,
-        )
+        super().__init__(np.empty(0), eps_obj, constraint_rule=constraint_rule)
 
     def _direction_value(self) -> float:
         direction = self.direction
-        if direction is None:
-            return -1.0
-        if isinstance(direction, np.ndarray):
-            return float(direction.flat[0])
-        return float(direction[0])
+        return -1.0 if direction is None else float(np.asarray(direction).flat[0])
 
     def _single_f(self, group: Population) -> np.ndarray:
         f = group.get_array("f")
@@ -961,49 +995,65 @@ class SingleObjectiveComparator(Comparator):
 class WeightedSumComparator(Comparator):
     """Comparator for multi-objective optimization via weighted scalarization.
 
-    Aggregates multiple objectives into a single scalar using a weighted
-    dot product: score = f @ direction. Use negative entries for
-    minimization (e.g., direction=np.array([-1.0, -1.0])).
+    The score of a row is the sum over the objectives of direction x weight x
+    value, and a higher score is better.
 
     Also supports single-objective problems (n_obj == 1).
 
     Parameters
     ----------
+    weights : np.ndarray or None
+        Importance of each objective, shape: (n_obj,). Values are finite and not
+        negative; an objective with weight 0 is ignored, and at least one weight
+        is positive. ``None`` weighs all objectives equally.
+    eps_obj : float
+        Scores that differ by at most this are equal in a pairwise comparison.
     constraint_rule : ConstraintRule or None
         Rule mapping rows to tiers and values. ``None`` creates
         :class:`FeasibilityFirst`.
-    direction : np.ndarray
-        Per-objective optimization directions (±1). shape = (n_obj,)
     """
 
+    @_refuse_direction()
     def __init__(
         self,
-        direction: np.ndarray | None = None,
+        weights: np.ndarray | None = None,
         *,
         eps_obj: float = 1e-6,
         constraint_rule: ConstraintRule | None = None,
     ):
-        if direction is None:
-            raise TypeError(
-                "WeightedSumComparator() missing required argument: 'direction'"
-            )
-        _dir = np.asarray(direction, dtype=float)
         super().__init__(
-            _dir,
-            eps_obj,
-            direction=_dir,
-            constraint_rule=constraint_rule,
+            _validate_weights(self, weights), eps_obj, constraint_rule=constraint_rule
         )
 
-    def _scalar(self, group: Population) -> np.ndarray:
-        assert self.direction is not None
-        f = np.asarray(group.get_array("f"), dtype=float)
-        if f.ndim != 2 or f.shape[1] != len(self.direction):
+    def _weighted_sum(self, values: np.ndarray) -> np.ndarray:
+        """Return one score per row of ``values``."""
+        weights = _validate_weights(self, self.weights)
+        direction = self.direction
+        expected = weights if direction is None else direction
+        if values.ndim != 2 or (
+            expected is not None and values.shape[1] != len(expected)
+        ):
             raise ValidationError(
-                f"WeightedSumComparator expects {len(self.direction)} value "
-                f"column(s), got {f.shape[1] if f.ndim == 2 else 0}"
+                f"{type(self).__name__} expects "
+                f"{'some' if expected is None else len(expected)} value "
+                f"column(s), got {values.shape[1] if values.ndim == 2 else 0}"
             )
-        return f @ self.direction
+        if direction is None:
+            direction = np.full(values.shape[1], -1.0)
+        if weights is None:
+            return values @ direction
+        if len(weights) != values.shape[1]:
+            raise ValidationError(
+                f"{type(self).__name__}.weights has {len(weights)} entries, but "
+                f"there are {values.shape[1]} objectives"
+            )
+        if weights.all():
+            return values @ (direction * weights)
+        used = weights > 0
+        return values[:, used] @ (direction[used] * weights[used])
+
+    def _scalar(self, group: Population) -> np.ndarray:
+        return self._weighted_sum(np.asarray(group.get_array("f"), dtype=float))
 
     def order(self, group: Population) -> np.ndarray:
         """Order rows by descending weighted sum."""
@@ -1024,7 +1074,7 @@ class WeightedSumComparator(Comparator):
         self, first: np.ndarray, second: np.ndarray
     ) -> np.ndarray | None:
         return _scalar_signs(
-            first @ self.direction, second @ self.direction, self.eps_obj
+            self._weighted_sum(first), self._weighted_sum(second), self.eps_obj
         )
 
 
@@ -1052,31 +1102,20 @@ class ParetoComparator(Comparator):
     constraint_rule : ConstraintRule or None
         Rule mapping rows to tiers and values. ``None`` creates
         :class:`FeasibilityFirst`.
-    direction : np.ndarray or None
-        Per-objective optimization directions (+1 = maximize, -1 = minimize).
-        None means all objectives are minimized (standard Pareto dominance).
     """
 
     accepts_extra_values = True
 
+    @_refuse_direction(0)
     def __init__(
         self,
-        direction: np.ndarray | None = None,
         *,
         eps_obj: float = 1e-6,
         sorter: NonDominatedSorter = non_dominated_sort,
         dominator: Dominator | None = None,
         constraint_rule: ConstraintRule | None = None,
     ):
-        direction_arr = (
-            np.asarray(direction, dtype=float) if direction is not None else None
-        )
-        super().__init__(
-            np.empty(0),
-            eps_obj,
-            direction=direction_arr,
-            constraint_rule=constraint_rule,
-        )
+        super().__init__(np.empty(0), eps_obj, constraint_rule=constraint_rule)
         self._sorter = sorter
         self._dominator: Dominator = (
             dominator if dominator is not None else ParetoDominator()
@@ -1144,14 +1183,11 @@ class NSGA2Comparator(ParetoComparator):
     constraint_rule : ConstraintRule or None
         Rule mapping rows to tiers and values. ``None`` creates
         :class:`FeasibilityFirst`.
-    direction : np.ndarray or None
-        Per-objective optimization directions (+1 = maximize, -1 = minimize).
-        None means all objectives are minimized.
     """
 
+    @_refuse_direction(0)
     def __init__(
         self,
-        direction: np.ndarray | None = None,
         *,
         eps_obj: float = 1e-6,
         sorter: NonDominatedSorter = non_dominated_sort,
@@ -1159,7 +1195,6 @@ class NSGA2Comparator(ParetoComparator):
         constraint_rule: ConstraintRule | None = None,
     ):
         super().__init__(
-            direction,
             eps_obj=eps_obj,
             sorter=sorter,
             dominator=dominator,
@@ -1265,9 +1300,6 @@ class SPEA2Comparator(Comparator):
 
     Parameters
     ----------
-    direction : np.ndarray or None
-        Per-objective optimization directions (+1 = maximize, -1 = minimize).
-        None defaults to minimization for all objectives.
     eps_obj : float
         Epsilon for objective-value equality (stored for interface compatibility).
     dominator : Dominator or None
@@ -1286,23 +1318,15 @@ class SPEA2Comparator(Comparator):
 
     accepts_extra_values = True
 
+    @_refuse_direction(0)
     def __init__(
         self,
-        direction: np.ndarray | None = None,
         *,
         eps_obj: float = 1e-6,
         dominator: Dominator | None = None,
         constraint_rule: ConstraintRule | None = None,
     ):
-        direction_arr = (
-            np.asarray(direction, dtype=float) if direction is not None else None
-        )
-        super().__init__(
-            np.empty(0),
-            eps_obj,
-            direction=direction_arr,
-            constraint_rule=constraint_rule,
-        )
+        super().__init__(np.empty(0), eps_obj, constraint_rule=constraint_rule)
         self._dominator: Dominator = (
             dominator if dominator is not None else ParetoDominator()
         )
@@ -1313,8 +1337,13 @@ class SPEA2Comparator(Comparator):
         return self._dominator
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
-        """Declare persistent SPEA2 fitness storage."""
-        return [PopulationAttribute("spea2_fitness", np.float64, (), default=np.nan)]
+        """Declare storage for the fitness and the direction it was computed in."""
+        return [
+            PopulationAttribute("spea2_fitness", np.float64, (), default=np.nan),
+            PopulationAttribute(
+                "spea2_direction", np.float64, (problem.n_obj,), default=np.nan
+            ),
+        ]
 
     def _compute_fitness_f(self, f_arr: np.ndarray) -> np.ndarray:
         direction = _extended_direction(self.direction, f_arr.shape[1])
@@ -1326,13 +1355,22 @@ class SPEA2Comparator(Comparator):
         return self._compute_fitness_f(f_arr)
 
     def prepare_population(self, population: Population) -> None:
-        """Compute fitness from each tier's values and write the column.
+        """Compute fitness from each tier's values and write the columns.
+
+        A call that was passed a direction leaves rows with the fitness of
+        another direction as they are.
 
         Parameters
         ----------
         population : Population
             The population whose ranking state is prepared.
         """
+        recorded = self._recorded_direction(population)
+        counting = self._fitness_direction(recorded.shape[1])
+        if _passed_to(self) is not None and np.any(
+            (recorded != counting) & ~np.isnan(recorded)
+        ):
+            return
         ranking = self._ranking(population)
         fitness_all = np.full(len(population), np.inf, dtype=float)
         for entry in ranking._entries:
@@ -1342,11 +1380,52 @@ class SPEA2Comparator(Comparator):
             )
         if "spea2_fitness" in population.schema:
             population.update_array("spea2_fitness", fitness_all)
+            if "spea2_direction" in population.schema:
+                population.update_array(
+                    "spea2_direction", np.tile(counting, (len(population), 1))
+                )
             ranking.reset_derived()
             population.set_cache(self._ranking_key(), ranking)
 
+    def _fitness_direction(self, columns: int) -> np.ndarray:
+        """Return the direction that counts now, one entry per column."""
+        direction = _extended_direction(self.direction, columns)
+        return np.full(columns, -1.0) if direction is None else direction
+
+    def _recorded_direction(self, population: Population) -> np.ndarray:
+        """Return the direction the stored fitness of each row was computed in."""
+        if "spea2_direction" not in population.schema:
+            return np.full(
+                (len(population), population.get_array("f").shape[1]), np.nan
+            )
+        return np.asarray(population.get_array("spea2_direction"), dtype=float)
+
+    def _has_other_fitness(self, population: Population) -> bool:
+        """Return whether a row lacks fitness of the direction that counts now."""
+        recorded = self._recorded_direction(population)
+        return bool(np.any(recorded != self._fitness_direction(recorded.shape[1])))
+
+    def _make_group(
+        self,
+        population: Population,
+        rows: np.ndarray,
+        values: np.ndarray,
+        values_are_f: bool,
+    ) -> Population:
+        group = super()._make_group(population, rows, values, values_are_f)
+        if (
+            group is not population
+            and "spea2_fitness" in group.schema
+            and self._has_other_fitness(population)
+        ):
+            # One tier must not use stored fitness while another computes its own.
+            group.update_array("spea2_fitness", np.full(len(group), np.nan))
+        return group
+
     def _assigned_fitness(self, population: Population) -> np.ndarray | None:
-        if "spea2_fitness" not in population.schema:
+        if "spea2_fitness" not in population.schema or self._has_other_fitness(
+            population
+        ):
             return None
         values = population.get_array("spea2_fitness")
         if np.isnan(values).any():
@@ -1500,9 +1579,6 @@ class HypervolumeComparator(ParetoComparator):
 
     Parameters
     ----------
-    direction : np.ndarray or None
-        Per-objective optimization directions (+1 = maximize, -1 = minimize).
-        None defaults to minimization for all objectives.
     eps_obj : float
         Epsilon for objective-value equality (stored for interface
         compatibility).
@@ -1543,9 +1619,9 @@ class HypervolumeComparator(ParetoComparator):
 
     accepts_extra_values = False
 
+    @_refuse_direction(0)
     def __init__(
         self,
-        direction: np.ndarray | None = None,
         *,
         eps_obj: float = 1e-6,
         reference_point: np.ndarray | None = None,
@@ -1556,7 +1632,6 @@ class HypervolumeComparator(ParetoComparator):
         constraint_rule: ConstraintRule | None = None,
     ):
         super().__init__(
-            direction,
             eps_obj=eps_obj,
             sorter=sorter,
             dominator=dominator,
@@ -1750,8 +1825,6 @@ class EpsilonDominanceComparator(ParetoComparator):
         ``"additive"`` (default): box index = ``floor(f_i / eps_i)``.
         ``"multiplicative"``: box index = ``floor(log f_i / log(1 + eps_i))``;
         requires strictly positive objective values.
-    direction : np.ndarray or None
-        See :class:`ParetoComparator`.
     eps_obj : float
         See :class:`ParetoComparator`.
     sorter : NonDominatedSorter
@@ -1760,18 +1833,17 @@ class EpsilonDominanceComparator(ParetoComparator):
 
     accepts_extra_values = False
 
+    @_refuse_direction(2)
     def __init__(
         self,
         eps: float | np.ndarray,
         mode: str = "additive",
-        direction: np.ndarray | None = None,
         *,
         eps_obj: float = 1e-6,
         sorter: NonDominatedSorter = non_dominated_sort,
         constraint_rule: ConstraintRule | None = None,
     ):
         super().__init__(
-            direction,
             eps_obj=eps_obj,
             sorter=sorter,
             dominator=EpsilonDominator(eps, mode),
@@ -1961,9 +2033,6 @@ class NSGA3Comparator(ParetoComparator):
         Shape ``(n_ref, n_obj)``. Reference points on the unit simplex.
         Typically generated by
         :func:`~saealib.indicators.weight_vectors.uniform_weight_vectors`.
-    direction : np.ndarray or None
-        Per-objective optimization directions (``+1`` maximize, ``-1`` minimize).
-        ``None`` means all objectives are minimized.
     eps_obj : float
         Objective tolerance (passed to base class).
     sorter : NonDominatedSorter
@@ -1985,10 +2054,10 @@ class NSGA3Comparator(ParetoComparator):
     accepts_extra_values = False
     _volatile_key_attributes = frozenset({"_rng"})
 
+    @_refuse_direction(1)
     def __init__(
         self,
         reference_points: np.ndarray,
-        direction: np.ndarray | None = None,
         *,
         eps_obj: float = 1e-6,
         sorter: NonDominatedSorter = non_dominated_sort,
@@ -1997,7 +2066,6 @@ class NSGA3Comparator(ParetoComparator):
         constraint_rule: ConstraintRule | None = None,
     ) -> None:
         super().__init__(
-            direction,
             eps_obj=eps_obj,
             sorter=sorter,
             dominator=dominator,
@@ -2107,9 +2175,6 @@ class RNSGA2Comparator(ParetoComparator):
         ε-clearing radius in normalized objective space. Solutions within
         ``epsilon`` of a better-ranked solution sharing the same reference
         point are deprioritized.
-    direction : np.ndarray or None
-        Per-objective optimization directions (``+1`` maximize, ``-1`` minimize).
-        ``None`` means all objectives are minimized.
     eps_obj : float
         Objective tolerance (passed to base class).
     sorter : NonDominatedSorter
@@ -2126,11 +2191,11 @@ class RNSGA2Comparator(ParetoComparator):
 
     accepts_extra_values = False
 
+    @_refuse_direction(2)
     def __init__(
         self,
         reference_points: np.ndarray,
         epsilon: float = 0.001,
-        direction: np.ndarray | None = None,
         *,
         eps_obj: float = 1e-6,
         sorter: NonDominatedSorter = non_dominated_sort,
@@ -2138,7 +2203,6 @@ class RNSGA2Comparator(ParetoComparator):
         constraint_rule: ConstraintRule | None = None,
     ) -> None:
         super().__init__(
-            direction,
             eps_obj=eps_obj,
             sorter=sorter,
             dominator=dominator,
@@ -2264,9 +2328,9 @@ class RNSGA2Comparator(ParetoComparator):
         return signs
 
 
+@_refuse_direction(1)
 def default_comparator(
     n_obj: int,
-    direction: np.ndarray | None,
     *,
     eps_obj: float = 1e-6,
     constraint_rule: ConstraintRule | None = None,
@@ -2277,8 +2341,6 @@ def default_comparator(
     ----------
     n_obj : int
         Number of objectives of the problem.
-    direction : np.ndarray or None
-        Per-objective optimization directions. shape = (n_obj, )
     eps_obj : float, optional
         Objective-value tolerance of the returned comparator.
 
@@ -2290,12 +2352,10 @@ def default_comparator(
     """
     if n_obj == 1:
         return SingleObjectiveComparator(
-            direction=None if direction is None else direction[0],
             eps_obj=eps_obj,
             constraint_rule=constraint_rule,
         )
     return NSGA2Comparator(
-        direction=direction,
         eps_obj=eps_obj,
         constraint_rule=constraint_rule,
     )

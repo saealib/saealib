@@ -288,7 +288,7 @@ class _Backed(SlotComponent):
     (
         (_Backed(1), "_limit", 5),
         (RBFSurrogate(GaussianKernel(), alpha=1e-6), "_alpha", 1e-2),
-        (NSGA2Comparator(np.array([-1.0])), "_dominator", EpsilonDominator(eps=0.5)),
+        (NSGA2Comparator(), "_dominator", EpsilonDominator(eps=0.5)),
     ),
     ids=("custom", "surrogate", "comparator"),
 )

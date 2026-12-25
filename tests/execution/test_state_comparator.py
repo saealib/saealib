@@ -49,7 +49,7 @@ def _runtime(problem: Problem, comparator: Any = None) -> _Runtime:
 
 def test_an_explicit_comparator_is_reported_by_the_state() -> None:
     problem = _problem()
-    explicit = ParetoComparator(direction=np.array([-1.0, -1.0]))
+    explicit = ParetoComparator()
     runtime = _runtime(problem, explicit)
     with closing(runtime):
         runtime.step()
@@ -87,7 +87,7 @@ def _single_objective_problem() -> Problem:
 def test_an_explicit_optimizer_comparator_is_copied_and_reported(
     checked_runtime,
 ) -> None:
-    explicit = SingleObjectiveComparator(direction=1.0, eps_obj=0.123)
+    explicit = SingleObjectiveComparator(eps_obj=0.123)
     problem = _single_objective_problem()
     with checked_runtime(
         Optimizer(
@@ -100,7 +100,7 @@ def test_an_explicit_optimizer_comparator_is_copied_and_reported(
         runtime.run()
         state = runtime.optimizer.observation
     assert state.comparator is runtime.optimizer.comparator
-    np.testing.assert_array_equal(state.comparator.direction, [1.0])
+    np.testing.assert_array_equal(state.comparator.direction, [-1.0])
     assert state.comparator.eps_obj == pytest.approx(0.123)
     assert state.comparator is not explicit
 
@@ -108,7 +108,7 @@ def test_an_explicit_optimizer_comparator_is_copied_and_reported(
 def test_runtime_changes_to_an_explicit_comparator_are_kept(
     checked_runtime,
 ) -> None:
-    marker = SingleObjectiveComparator(direction=1.0, eps_obj=0.123)
+    marker = SingleObjectiveComparator(eps_obj=0.123)
     problem = _single_objective_problem()
     with checked_runtime(
         Optimizer(problem, comparator=marker, termination=max_fe(30)), seed=0
@@ -120,5 +120,5 @@ def test_runtime_changes_to_an_explicit_comparator_are_kept(
         comparator = runtime.optimizer.comparator
 
     assert state.comparator is comparator
-    np.testing.assert_array_equal(comparator.direction, [1.0])
+    np.testing.assert_array_equal(comparator.direction, [-1.0])
     assert comparator.eps_obj == pytest.approx(0.7)

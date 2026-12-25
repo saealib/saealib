@@ -39,12 +39,7 @@ class StandaloneState:
         self.pareto_archive = pareto_archive
         self.rng = rng if rng is not None else np.random.default_rng()
         self.comparator = (
-            comparator
-            if comparator is not None
-            else default_comparator(
-                problem.n_obj,
-                getattr(problem, "direction", None),
-            )
+            comparator if comparator is not None else default_comparator(problem.n_obj)
         )
         self.offspring = offspring
         self.history = history

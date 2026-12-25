@@ -473,6 +473,10 @@ class _BindingStore:
             component, _component_collected(key, self._ref)
         )
         _BOUND_BY[key] = self._ref
+        if position is not None:
+            from saealib.component._direction import _remember_direction
+
+            _remember_direction(component, self._bindings[key].problem)
 
     def unbind(self, component: Component) -> None:
         """Remove the binding of ``component``."""

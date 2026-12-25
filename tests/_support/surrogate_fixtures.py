@@ -44,6 +44,25 @@ def acquisition_call_arguments():
     }
 
 
+def score_in_direction(acquisition, prediction, direction, archive=None):
+    """Prepare and score ``prediction`` with a passed direction, outside a run."""
+    arguments = {
+        "direction": direction,
+        "progress": Progress(step=0, fe=0, decision_count=0, gen=0),
+    }
+    prepared = None
+    if archive is not None:
+        prepared = acquisition.prepare(archive, np.random.default_rng(0), **arguments)
+    return acquisition.evaluate(
+        np.zeros((len(prediction.value), 1)),
+        prediction,
+        archive,
+        np.random.default_rng(1),
+        prepared=prepared,
+        **arguments,
+    ).scores
+
+
 def objective_prediction(value, std=None):
     """Build a SurrogatePrediction from plain arrays."""
     m = np.asarray(value, dtype=float)

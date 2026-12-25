@@ -35,7 +35,7 @@ from saealib import (
     max_gen,
 )
 from saealib.algorithms.pso import PSO
-from saealib.comparators import SingleObjectiveComparator
+from saealib.comparators import ConstraintRule, SingleObjectiveComparator
 from saealib.component import (
     Component,
     Role,
@@ -501,9 +501,14 @@ def test_migration_reads_all_edges_before_writing_any() -> None:
         runtime.close()
 
 
+class _NegatedValues(ConstraintRule):
+    def apply(self, population):
+        return np.zeros(len(population)), -population.get_array("f")
+
+
 def test_migration_uses_each_islands_own_comparator() -> None:
     base = islands_sphere_problem(func=lambda x: np.asarray([float(x[0])]))
-    maximizing = SingleObjectiveComparator(direction=1.0)
+    reversed_order = SingleObjectiveComparator(constraint_rule=_NegatedValues())
     source = island_optimizer(
         base.derive(),
         [[0.0, 0.0], [1.0, 0.0]],
@@ -513,7 +518,7 @@ def test_migration_uses_each_islands_own_comparator() -> None:
         base.derive(),
         [[10.0, 0.0], [20.0, 0.0]],
         generations=1,
-        comparator=maximizing,
+        comparator=reversed_order,
     )
     root = Islands(
         [source, target],

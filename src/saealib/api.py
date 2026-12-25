@@ -116,9 +116,7 @@ def _resolve_algorithm(
             )
         spec = preset.get("algorithm")
         if isinstance(spec, dict) and spec.get("type") == name:
-            return build(
-                _inject_params(spec, dim=problem.dim, direction=problem.direction)
-            )
+            return build(_inject_params(spec, dim=problem.dim))
         return get(name)()
     return algorithm
 
@@ -136,14 +134,12 @@ def _resolve_surrogate(
     if isinstance(surrogate, SurrogateManager):
         from saealib.registry import build
 
-        acquisition = build(
-            _default_acquisition_spec(type(surrogate), problem.direction)
-        )
+        acquisition = build(_default_acquisition_spec(type(surrogate)))
         return surrogate, acquisition
     if isinstance(surrogate, str):
         if surrogate.lower() == "rbf":
             return _build_components_from_spec_static(
-                preset["surrogate_manager"], problem.dim, problem.direction
+                preset["surrogate_manager"], problem.dim
             )
         raise ValidationError(
             f"Unknown surrogate: {surrogate!r}. "
@@ -152,7 +148,6 @@ def _resolve_surrogate(
     return _build_components_from_spec_static(
         preset["surrogate_manager"],
         problem.dim,
-        problem.direction,
         surrogate=surrogate,
     )
 
@@ -176,7 +171,7 @@ def _resolve_strategy(
     if isinstance(spec, dict) and spec.get("type") == type_name:
         from saealib.registry import _inject_params, build
 
-        return build(_inject_params(spec, dim=problem.dim, direction=problem.direction))
+        return build(_inject_params(spec, dim=problem.dim))
     if name == "ib":
         return IndividualBasedStrategy()
     if name == "gb":
@@ -212,7 +207,7 @@ def _default_strategy(bundled_preset: dict, problem: Problem) -> Any:
 
     spec = bundled_preset.get("strategy")
     if isinstance(spec, dict):
-        return build(_inject_params(spec, dim=problem.dim, direction=problem.direction))
+        return build(_inject_params(spec, dim=problem.dim))
     return IndividualBasedStrategy()
 
 

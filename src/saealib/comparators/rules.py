@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib.component._direction import _Directed, _unpassed_direction
 from saealib.component.base import Component
 from saealib.component.parameters import runtime_parameters, updates
 from saealib.exceptions import ConfigurationError
@@ -130,6 +131,7 @@ def _value_key(
                     "_written_parameters",
                     "_standalone_rng_state",
                     "_framework_default_comparator",
+                    "_last_direction",
                 }:
                     continue
                 attributes.append((name, _value_key(attribute, _seen, _objects)))
@@ -163,8 +165,16 @@ def _value_key(
     return (type(value), value)
 
 
-class ConstraintRule(Component):
-    """Decide which rows come first and by which values they are compared."""
+class ConstraintRule(_Directed, Component):
+    """Decide which rows come first and by which values they are compared.
+
+    Attributes
+    ----------
+    direction : np.ndarray or None
+        Per-objective direction (+1 = maximize, -1 = minimize) the comparator
+        that applies this rule ranks in.  Read-only.  Inside :meth:`apply` it is
+        always an array.
+    """
 
     _always_apply_parameter_writes: bool = True
 
@@ -188,6 +198,11 @@ class ConstraintRule(Component):
         values : np.ndarray
             Shape ``(n, n_cols)`` values for ordering rows of one tier.
         """
+
+    def _current_direction(self) -> Any:
+        comparator = _active_comparator()
+        direction = getattr(comparator, "direction", None)
+        return _unpassed_direction(self) if direction is None else direction
 
     def rank_objectives(self, values: np.ndarray) -> np.ndarray:
         """Return each row's rank under the comparator, ignoring constraints.
@@ -228,6 +243,7 @@ class ConstraintRule(Component):
             if name.startswith("__") or name in {
                 "_written_parameters",
                 "_standalone_rng_state",
+                "_last_direction",
             }:
                 continue
             parameters.append((name, _value_key(value, _objects=True)))
@@ -320,11 +336,8 @@ class FeasibilityFirst(ConstraintRule):
 
 
 def _rule_direction(rule: ConstraintRule, columns: int) -> np.ndarray:
-    """Return the problem direction for ``columns`` objective values."""
-    comparator = _active_comparator()
-    direction = (
-        getattr(comparator, "direction", None) if comparator is not None else None
-    )
+    """Return the direction for ``columns`` objective values."""
+    direction = rule.direction
     if direction is None:
         direction = rule.problem.direction
     if direction is None:

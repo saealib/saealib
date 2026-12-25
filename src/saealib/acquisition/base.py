@@ -8,7 +8,7 @@ functions used in surrogate-assisted optimization.
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -17,9 +17,11 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib._rng import _operator_rng
-from saealib.component._bindings import (
-    _APPLYING,
-    _binding_of,
+from saealib.component._direction import (
+    _Directed,
+    _passed_to,
+    _running_calls,
+    _unpassed_direction,
 )
 from saealib.component.base import Component
 from saealib.component.roles import (
@@ -187,34 +189,12 @@ def _reading(
         yield
 
 
-class _Direction:
-    """Store an explicit direction and resolve an unset one from the bound problem.
-
-    While the component evaluates a score, the direction is +1 per output.
-    """
-
-    def __get__(self, obj: Any, owner: type | None = None) -> Any:
-        if obj is None:
-            return self
-        value = vars(obj).get("direction")
-        frame = _APPLYING.get()
-        if frame is not None and frame.suppresses(obj):
-            return value
-        scoring = _SCORING.get()
-        for reader, kind, n_output in () if scoring is None else scoring[1]:
-            if reader is obj and kind == _SCORE_TARGET:
-                return np.ones(n_output)
-        if value is not None:
-            return value
-        if _binding_of(obj) is None:
-            return None
-        return getattr(obj.problem, "direction", None)
-
-    def __set__(self, obj: Any, value: Any) -> None:
-        vars(obj)["direction"] = value
+def _objective_columns(archive: Any) -> int | None:
+    f = np.asarray(archive.get_array("f"))
+    return f.shape[1] if f.ndim == 2 else None
 
 
-class AcquisitionFunction(Component):
+class AcquisitionFunction(_Directed, Component):
     """
     Abstract base class for acquisition functions (infill criteria).
 
@@ -223,13 +203,22 @@ class AcquisitionFunction(Component):
     candidates for true evaluation. It is completely decoupled from
     Surrogate/SurrogateManager: it knows nothing about how predictions are
     generated.
+
+    Attributes
+    ----------
+    direction : np.ndarray or None
+        Per-objective direction (+1 = maximize, -1 = minimize), read-only: the
+        ``direction`` passed to the current call, else +1 per output while labels
+        or ranks are scored, else the direction of the problem being solved.
+        None, outside a run, minimizes every objective.
+    direction_sensitive : bool
+        Whether scoring reads ``direction``. Only then is the length of a
+        direction passed to a call checked.
     """
 
     # Validation reports declared mismatches as errors per prediction channel.
     requires_uncertainty: bool = False
 
-    # Whether the acquisition's scoring uses problem.direction; specification
-    # parameter injection supplies it to functions that opt in via this flag.
     direction_sensitive: bool = True
 
     # Whether scoring compares the prediction with the objectives in the archive.
@@ -241,7 +230,35 @@ class AcquisitionFunction(Component):
     # Whether ``weights`` holds the importance of each objective.
     _weighs_objectives: bool = False
 
-    direction: Any = _Direction()
+    def _current_direction(self) -> Any:
+        passed = _passed_to(self)
+        if passed is not None:
+            return passed
+        scoring = _SCORING.get()
+        for reader, kind, n_output in () if scoring is None else scoring[1]:
+            if reader is self and kind == _SCORE_TARGET:
+                return np.ones(n_output)
+        return _unpassed_direction(self)
+
+    def _direction_columns(
+        self, method: str, arguments: Mapping[str, Any]
+    ) -> int | None:
+        if not self.direction_sensitive:
+            return None
+        if method == "prepare":
+            # A direction that a running acquisition hands on was checked there.
+            if any(
+                call.direction is arguments["direction"]
+                and isinstance(call.component, AcquisitionFunction)
+                for call in _running_calls()
+            ):
+                return None
+            return _objective_columns(arguments["archive"])
+        prediction = arguments["prediction"]
+        if prediction is None:
+            return _objective_columns(arguments["archive"])
+        channel = getattr(prediction, "channels", {}).get("objective")
+        return None if channel is None else channel.value.shape[1]
 
     def prepare(
         self,
@@ -249,6 +266,7 @@ class AcquisitionFunction(Component):
         rng: np.random.Generator | None = None,
         *,
         progress: Progress,
+        direction: np.ndarray | None = None,
     ) -> Any:
         """
         Compute a generation-scoped reference value shared across ``evaluate()`` calls.
@@ -266,6 +284,10 @@ class AcquisitionFunction(Component):
             run bound to the component.
         progress : Progress
             Counters of the decision being made.
+        direction : np.ndarray or None, optional
+            Per-objective direction (+1 = maximize, -1 = minimize) for this
+            call, also for labels and ranks. ``None`` uses ``self.direction``.
+            Pass the same one to ``prepare()`` and ``evaluate()``.
 
         Returns
         -------
@@ -284,6 +306,7 @@ class AcquisitionFunction(Component):
         *,
         prepared: Any = _UNSET,
         progress: Progress,
+        direction: np.ndarray | None = None,
     ) -> AcquisitionResult:
         """
         Compute acquisition scores for a set of candidates.
@@ -308,6 +331,10 @@ class AcquisitionFunction(Component):
             skips ``prepare()``.
         progress : Progress
             Counters of the decision being made.
+        direction : np.ndarray or None, optional
+            Per-objective direction (+1 = maximize, -1 = minimize) for this
+            call, also for labels and ranks. ``None`` uses ``self.direction``.
+            Pass the same one to ``prepare()`` and ``evaluate()``.
 
         Returns
         -------
@@ -430,6 +457,7 @@ class PointwiseAcquisition(AcquisitionFunction):
         rng: np.random.Generator | None = None,
         *,
         progress: Progress,
+        direction: np.ndarray | None = None,
     ) -> Any:
         """
         Delegate to ``compute_reference()`` with a resolved generator.
@@ -449,6 +477,7 @@ class PointwiseAcquisition(AcquisitionFunction):
         *,
         prepared: Any = _UNSET,
         progress: Progress,
+        direction: np.ndarray | None = None,
     ) -> AcquisitionResult:
         """
         Reject ``prediction is None``, resolve the reference, then ``score()``.
@@ -522,16 +551,35 @@ class CompositeAcquisition(AcquisitionFunction):
         self.acquisitions = acquisitions
         self.combine_fn = combine_fn
 
+    def _direction_columns(
+        self, method: str, arguments: Mapping[str, Any]
+    ) -> int | None:
+        if method == "prepare":
+            return super()._direction_columns(method, arguments)
+        # Each part checks the length against its own channel.
+        return None
+
+    def _passed_on(self) -> dict[str, Any]:
+        """Return the direction this call was given, as an argument for the parts.
+
+        An override without ``direction`` does not hand it to ``super()``, so the
+        running call counts and not the parameter.
+        """
+        direction = _passed_to(self)
+        return {} if direction is None else {"direction": direction}
+
     def prepare(
         self,
         archive: Archive,
         rng: np.random.Generator | None = None,
         *,
         progress: Progress,
+        direction: np.ndarray | None = None,
     ) -> Any:
         """Prepare every child acquisition; returns ``{name: child_prepared}``."""
+        passed = self._passed_on()
         return {
-            name: acq.prepare(archive, rng=rng, progress=progress)
+            name: acq.prepare(archive, rng=rng, progress=progress, **passed)
             for name, acq in self.acquisitions.items()
         }
 
@@ -544,6 +592,7 @@ class CompositeAcquisition(AcquisitionFunction):
         *,
         prepared: Any = _UNSET,
         progress: Progress,
+        direction: np.ndarray | None = None,
     ) -> AcquisitionResult:
         """
         Evaluate every configured child acquisition, then ``combine_fn`` the scores.
@@ -572,6 +621,7 @@ class CompositeAcquisition(AcquisitionFunction):
                     f"CompositeAcquisition: missing configured channel {name!r}"
                 )
             projections[name] = prediction.select_channel(name)
+        passed = self._passed_on()
         prepared_map = prepared
         if prepared is _UNSET:
             readers: tuple[_Reader, ...] = ()
@@ -579,7 +629,9 @@ class CompositeAcquisition(AcquisitionFunction):
                 _require_readable(acq, projections[name])
                 readers += _readers_of(acq, projections[name])
             with _scoring(None, readers):
-                prepared_map = self.prepare(archive, rng=rng, progress=progress)
+                prepared_map = self.prepare(
+                    archive, rng=rng, progress=progress, **passed
+                )
         score_list: list[np.ndarray] = []
         for name, acq in self.acquisitions.items():
             projected = projections[name]
@@ -594,6 +646,7 @@ class CompositeAcquisition(AcquisitionFunction):
                     rng=rng,
                     prepared=child_prepared,
                     progress=progress,
+                    **passed,
                 )
             if result.scores is None:
                 raise ValidationError(

@@ -260,7 +260,7 @@ def test_local_and_constrained_composite_managers_complete() -> None:
         {
             "objective": MeanPrediction(),
             "constraint": ProductOfFeasibility(),
-            "feasibility": MeanPrediction(direction=np.array([1.0])),
+            "feasibility": MeanPrediction(),
         },
         combine_fn=product_combine,
     )
@@ -500,11 +500,9 @@ def test_assembly_roles_fresh_defaults_and_subclass_refusal() -> None:
     assert not hasattr(first, "contract")
 
 
-def test_acquisition_direction_reads_bound_problem_and_respects_existing_settings() -> (
-    None
-):
+def test_acquisition_direction_reads_bound_problem() -> None:
     problem = optional_constraint_sphere_problem()
-    mean, kept = MeanPrediction(), MeanPrediction(direction=np.array([1.0]))
+    mean = MeanPrediction()
     insensitive = WinRateAcquisition()
     child_a, child_b = MeanPrediction(), MeanPrediction()
     composite = CompositeAcquisition(
@@ -541,13 +539,6 @@ def test_acquisition_direction_reads_bound_problem_and_respects_existing_setting
     ) as run:
         assert drive_limited(run)[-1] is StepStatus.FINISHED
         assert mean.direction.tolist() == problem.direction.tolist()
-    kept_strategy = individual_strategy(problem, acquisition=kept)
-    assert kept_strategy.acquisition is kept
-    with strategy_runtime_context(
-        problem, kept_strategy, termination=max_gen(1), seed=13
-    ) as run:
-        assert drive_limited(run)[-1] is StepStatus.FINISHED
-        assert kept.direction.tolist() == [1.0]
     assert (
         individual_strategy(problem, acquisition=insensitive).acquisition is insensitive
     )
@@ -1084,7 +1075,7 @@ def test_parameter_updates_fixed_attributes_and_replacements() -> None:
         assert run.step() is StepStatus.ADVANCED and crossover.prob == 0.5
         replacement_algorithm = baseline_ga(problem, cls=RecordingGA)
         replacement_manager = rbf_surrogate_manager(recording=True)
-        replacement_acquisition = MeanPrediction(direction=problem.direction)
+        replacement_acquisition = MeanPrediction()
         replacement_feedback = RecordingFeedback()
         for old, new in (
             (strategy.algorithm, replacement_algorithm),
@@ -1176,7 +1167,7 @@ def test_pso_parameter_and_runtime_acquisition_replacement() -> None:
                 run.request(
                     ReplaceComponent(
                         run.tree.position_of(strategy.acquisition),
-                        LowerConfidenceBound(direction=max_problem.direction),
+                        LowerConfidenceBound(),
                     )
                 )
             assert run.step() is StepStatus.ADVANCED
@@ -1243,7 +1234,7 @@ def test_maximization_lcb_direction_reads_bound_problem_without_copy() -> None:
             assert composite.acquisitions[name].direction.tolist() == [1.0]
     unchanged = CompositeAcquisition(
         {
-            "a": MeanPrediction(direction=problem.direction),
+            "a": MeanPrediction(),
             "b": WinRateAcquisition(),
         },
         combine_fn=product_combine,

@@ -77,7 +77,7 @@ Problem(
 
 `direction`は、符号だけを表すsaealib全体で統一された`±1`配列です。
 `DecompositionComparator`が受け取る`weights`は、複数の目的をスカラー値へ集約する非負の重みであり、方向とは独立しています。
-`WeightedSumComparator`は`weights`パラメータを持たず、符号付き重みベクトルとして`direction`を使います。
+`WeightedSumComparator`と、`weights`を取る獲得関数も同様に、`weights`を負でない重要度として読みます。独自の方向を保持するcomparatorや獲得関数はありません（[Comparator](comparators.md)を参照）。
 
 `DecompositionComparator`では`weights`が集約時の配分を表します。
 目的関数値のスケールを調整したい場合は`func`の内部でスケーリングします。

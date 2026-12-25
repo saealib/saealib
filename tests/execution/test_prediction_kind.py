@@ -650,18 +650,17 @@ def test_an_incumbent_acquisition_is_checked_per_channel() -> None:
 DIRECTED = (MeanPrediction, CORSDistance, LowerConfidenceBound)
 
 
-@pytest.mark.parametrize("direction", (None, [-1.0]), ids=("problem", "explicit"))
 @pytest.mark.parametrize("strategy", ("ib", "ps", "gb"))
 @pytest.mark.parametrize("acquisition", DIRECTED)
 def test_constraint_values_are_not_read_in_the_direction_of_the_objectives(
-    acquisition: Any, strategy: str, direction: Any
+    acquisition: Any, strategy: str
 ) -> None:
     build = {**STRATEGIES, "gb": lambda **kw: GenerationBasedStrategy(0, **kw)}
     _assert_refused(
         _optimizer(
             build[strategy](
                 surrogate_manager=_gpr(ConstraintObjectiveSet()),
-                acquisition=acquisition(direction=direction),
+                acquisition=acquisition(),
             )
         ),
         f"{acquisition.__name__} reads predictions in the direction",
@@ -883,7 +882,8 @@ class _Directed(PointwiseAcquisition):
         self.seen.append((self.name, np.array(self.direction).tolist()))
         if self.fail:
             raise RuntimeError("scoring failed")
-        return prediction.value @ self.direction
+        direction = [-1.0] if self.direction is None else self.direction
+        return prediction.value @ direction
 
 
 @pytest.fixture(autouse=True)
@@ -894,7 +894,7 @@ def _no_directions_seen():
 class _DirectedEvaluate(AcquisitionFunction):
     """The same criterion written on the general base class."""
 
-    def evaluate(
+    def evaluate(  # ty: ignore[incompatible-method-override]
         self, candidates_x, prediction, archive, rng=None, *, prepared=None, progress
     ):
         return AcquisitionResult(scores=prediction.value @ self.direction)
@@ -1020,9 +1020,8 @@ def test_the_direction_is_the_problems_again_after_scoring_fails() -> None:
 
 def test_an_acquisition_outside_the_scoring_one_keeps_its_direction() -> None:
     _ReadsAnother.other = _Directed()
-    _ReadsAnother.other.direction = np.array([-1.0])
     _drive(_ReadsAnother(), LABEL_MANAGERS["level"]())
-    assert _Directed.seen == [("other", [-1.0]), ("", [1.0])]
+    assert _Directed.seen == [("other", None), ("", [1.0])]
 
 
 @pytest.mark.parametrize("mode", ("runtime", "solve", "branch"))
@@ -1091,7 +1090,6 @@ def test_one_acquisition_on_two_channels_follows_each_channel() -> None:
         channels={"label": label, "value": PredictionChannel(np.array([[1.0], [2.0]]))}
     )
     shared = _Directed()
-    shared.direction = np.array([-1.0])
     result = CompositeAcquisition({"label": shared, "value": shared}, sum).evaluate(
         np.zeros((2, DIM)),
         prediction,
@@ -1099,7 +1097,7 @@ def test_one_acquisition_on_two_channels_follows_each_channel() -> None:
         prepared={"label": None, "value": None},
         **acquisition_call_arguments(),
     )
-    assert _Directed.seen == [("", [1.0]), ("", [-1.0])]
+    assert _Directed.seen == [("", [1.0]), ("", None)]
     np.testing.assert_array_equal(result.scores, [-1.0, -1.0])
 
 
@@ -1714,7 +1712,7 @@ class _DirectedReference(_Directed):
 
 
 class _OwnPrepare(CompositeAcquisition):
-    def prepare(self, archive, rng=None, *, progress):
+    def prepare(self, archive, rng=None, *, progress):  # ty: ignore[incompatible-method-override]
         return super().prepare(archive, rng, progress=progress)
 
 
@@ -1858,7 +1856,7 @@ class _Holder(AcquisitionFunction):
     def __init__(self, inner: Any) -> None:
         self.inner = inner
 
-    def evaluate(
+    def evaluate(  # ty: ignore[incompatible-method-override]
         self, candidates_x, prediction, archive, rng=None, *, prepared=None, progress
     ):
         return self.inner.evaluate(candidates_x, prediction, archive, progress=progress)
@@ -2026,7 +2024,7 @@ def test_entering_the_bundled_comparison_through_super_is_refused(
 
 def test_a_subclass_of_joint_improvement_calling_it_is_refused() -> None:
     class Joint(BatchExpectedImprovement):
-        def evaluate(
+        def evaluate(  # ty: ignore[incompatible-method-override]
             self,
             candidates_x,
             prediction,

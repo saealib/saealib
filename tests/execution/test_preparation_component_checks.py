@@ -15,15 +15,13 @@ from _support.strategy_builders import (
     baseline_ga,
     diagnostics_for_code,
     diagnostics_root,
-    individual_strategy,
     strategy_of_kind,
 )
 
 from saealib import Problem, max_gen
-from saealib.acquisition import CompositeAcquisition, MeanPrediction
+from saealib.acquisition import MeanPrediction
 from saealib.comparators import (
     NSGA3Comparator,
-    ParetoComparator,
     SingleObjectiveComparator,
 )
 from saealib.component.position import Position
@@ -38,7 +36,6 @@ from saealib.execution.preparation import (
 )
 from saealib.initializers import RandomInitializer as DrivenRandom
 from saealib.strategies import OptimizationStrategy
-from saealib.surrogate.manager import product_combine
 
 
 class _PartialEvaluator(Evaluator):
@@ -57,34 +54,9 @@ class _CompleteEvaluator(_PartialEvaluator):
         super().acknowledge(handle, sequence)
 
 
-class _UnmeasurableDirection:
-    def __len__(self) -> int:
-        raise TypeError("length unavailable")
-
-
-class _UnmeasurableComparator(SingleObjectiveComparator):
-    def __init__(self) -> None:
-        super().__init__(direction=-1.0)
-        self.direction = _UnmeasurableDirection()
-
-
-class _RaisingDirectionAcquisition(MeanPrediction):
-    def __init__(self, error: Exception) -> None:
-        super().__init__()
-        self.error = error
-
-    @property
-    def direction(self):
-        raise self.error
-
-    @direction.setter
-    def direction(self, value) -> None:
-        pass
-
-
 class _BadWeightsComparator(SingleObjectiveComparator):
     def __init__(self) -> None:
-        super().__init__(direction=-1.0)
+        super().__init__()
         self.weights = np.array([-1.0, -1.0])
 
 
@@ -248,150 +220,6 @@ def test_component_protocol_mismatch_is_reported_for_wrong_role_slot(
     assert validate_preparation(root, problem) == [str(diagnostic)]
 
 
-def test_direction_length_mismatch_is_reported_for_comparator() -> None:
-    problem = optional_constraint_sphere_problem()
-    root = _root_with_comparator(
-        strategy_of_kind("direct", problem),
-        problem,
-        ParetoComparator(direction=np.array([-1.0, -1.0])),
-    )
-
-    mismatches = diagnostics_for_code(root, problem, "direction_length_mismatch")
-    assert len(mismatches) == 1
-    diagnostic = mismatches[0]
-    assert diagnostic.severity is Severity.ERROR
-    assert diagnostic.path == Position.parse("comparator")
-    assert "direction length (2)" in diagnostic.message
-    assert "problem.n_obj (1)" in diagnostic.message
-    assert validate_preparation(root, problem) == [str(diagnostic)]
-    valid_root = _root_with_comparator(
-        strategy_of_kind("direct", problem),
-        problem,
-        ParetoComparator(direction=np.array([-1.0])),
-    )
-    _assert_valid(valid_root, problem, "direction_length_mismatch")
-
-
-def test_direction_length_mismatch_is_reported_for_acquisition() -> None:
-    problem = optional_constraint_sphere_problem()
-    root = diagnostics_root(
-        individual_strategy(
-            problem, acquisition=MeanPrediction(direction=np.array([1.0, 1.0]))
-        )
-    )
-
-    mismatches = diagnostics_for_code(root, problem, "direction_length_mismatch")
-    assert len(mismatches) == 1
-    diagnostic = mismatches[0]
-    assert diagnostic.severity is Severity.ERROR
-    assert diagnostic.path == Position.parse("strategy.acquisition")
-    assert "MeanPrediction direction length (2)" in diagnostic.message
-    assert validate_preparation(root, problem) == [str(diagnostic)]
-    valid_problem = optional_constraint_sphere_problem()
-    valid_root = diagnostics_root(
-        individual_strategy(
-            valid_problem, acquisition=MeanPrediction(direction=np.array([1.0]))
-        )
-    )
-    _assert_valid(valid_root, valid_problem, "direction_length_mismatch")
-
-
-def test_composite_acquisition_children_are_checked_at_their_positions() -> None:
-    problem = optional_constraint_sphere_problem()
-    composite = CompositeAcquisition(
-        {
-            "good": MeanPrediction(direction=np.array([-1.0])),
-            "bad": MeanPrediction(direction=np.array([-1.0, -1.0])),
-        },
-        combine_fn=product_combine,
-    )
-    root = diagnostics_root(individual_strategy(problem, acquisition=composite))
-
-    diagnostics = diagnostics_for_code(root, problem, "direction_length_mismatch")
-    assert len(diagnostics) == 1
-    diagnostic = diagnostics[0]
-    assert diagnostic.severity is Severity.ERROR
-    assert diagnostic.path == Position.parse('strategy.acquisition.acquisitions["bad"]')
-    assert "direction length (2)" in diagnostic.message
-    valid_problem = optional_constraint_sphere_problem()
-    valid_composite = CompositeAcquisition(
-        {
-            "good": MeanPrediction(direction=np.array([-1.0])),
-            "other": MeanPrediction(direction=np.array([-1.0])),
-        },
-        combine_fn=product_combine,
-    )
-    valid_root = diagnostics_root(
-        individual_strategy(valid_problem, acquisition=valid_composite)
-    )
-    _assert_valid(valid_root, valid_problem, "direction_length_mismatch")
-
-
-def test_cannot_verify_direction_length_is_a_warning() -> None:
-    for direction in (_UnmeasurableDirection(), object()):
-        problem = optional_constraint_sphere_problem()
-        root = diagnostics_root(
-            individual_strategy(
-                problem, acquisition=MeanPrediction(direction=direction)
-            )
-        )
-
-        diagnostics = diagnostics_for_code(
-            root, problem, "cannot_verify_direction_length"
-        )
-        assert len(diagnostics) == 1
-        diagnostic = diagnostics[0]
-        assert diagnostic.severity is Severity.WARNING
-        assert diagnostic.path == Position.parse("strategy.acquisition")
-        assert "cannot be determined" in diagnostic.message
-        assert validate_preparation(root, problem) == []
-
-    problem = optional_constraint_sphere_problem()
-    root = _root_with_comparator(
-        strategy_of_kind("direct", problem),
-        problem,
-        _UnmeasurableComparator(),
-    )
-    diagnostics = diagnostics_for_code(root, problem, "cannot_verify_direction_length")
-    assert len(diagnostics) == 1
-    diagnostic = diagnostics[0]
-    assert diagnostic.severity is Severity.WARNING
-    assert diagnostic.path == Position.parse("comparator")
-    assert "cannot be determined" in diagnostic.message
-    assert validate_preparation(root, problem) == []
-    valid_root = _root_with_comparator(
-        strategy_of_kind("direct", problem),
-        problem,
-        SingleObjectiveComparator(direction=-1.0),
-    )
-    _assert_valid(valid_root, problem, "cannot_verify_direction_length")
-
-
-@pytest.mark.parametrize(
-    "error",
-    (
-        RuntimeError("direction lookup failed"),
-        AttributeError("direction lookup failed"),
-    ),
-    ids=("runtime-error", "attribute-error"),
-)
-def test_cannot_verify_direction_length_when_direction_raises(
-    error: Exception,
-) -> None:
-    problem = optional_constraint_sphere_problem()
-    strategy = individual_strategy(problem)
-    strategy.acquisition = _RaisingDirectionAcquisition(error)
-    root = diagnostics_root(strategy)
-
-    diagnostics = diagnostics_for_code(root, problem, "cannot_verify_direction_length")
-    assert len(diagnostics) == 1
-    diagnostic = diagnostics[0]
-    assert diagnostic.severity is Severity.WARNING
-    assert diagnostic.path == Position.parse("strategy.acquisition")
-    assert "cannot be determined" in diagnostic.message
-    assert validate_preparation(root, problem) == []
-
-
 def test_objective_count_mismatch_is_reported_for_comparator_weights() -> None:
     problem = optional_constraint_sphere_problem()
     root = _root_with_comparator(
@@ -411,7 +239,7 @@ def test_objective_count_mismatch_is_reported_for_comparator_weights() -> None:
     valid_root = _root_with_comparator(
         strategy_of_kind("direct", problem),
         problem,
-        SingleObjectiveComparator(direction=-1.0),
+        SingleObjectiveComparator(),
     )
     _assert_valid(valid_root, problem, "objective_count_mismatch")
 

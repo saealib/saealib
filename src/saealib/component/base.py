@@ -75,6 +75,7 @@ from saealib.component._bindings import (
     _ExternalWrite,
 )
 from saealib.component._declared import _check_class_declarations
+from saealib.component._direction import _drop_unset_direction
 from saealib.component._pending import _PendingView
 from saealib.component.config import (
     _CONSTRUCTION_KEY,
@@ -360,8 +361,9 @@ class ComponentMeta(ABCMeta):
     def __call__(*args: Any, **kwargs: Any) -> Any:
         """Construct a component and record the arguments of its construction."""
         cls = args[0]
-        arguments = _snapshot_arguments(cls, args[1:], kwargs, Component)
-        instance = ABCMeta.__call__(cls, *args[1:], **kwargs)
+        given, kwargs = _drop_unset_direction(cls.__init__, args[1:], kwargs)
+        arguments = _snapshot_arguments(cls, given, kwargs, Component)
+        instance = ABCMeta.__call__(cls, *given, **kwargs)
         _record_construction(instance, cls, arguments)
         return instance
 

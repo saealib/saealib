@@ -415,3 +415,104 @@ def test_a_full_row_objective_set_encodes_the_archive_once_per_fit(
     assert encoder.calls == 1
     assert [len(rows) for rows in encoder.inputs] == [len(archive)]
     assert fitted[0][0].shape == (2, 2)
+
+
+class _BuildsTwice(GlobalSurrogateManager):
+    predicts = "objective"
+    provides_uncertainty = True
+
+    def predict(
+        self,
+        candidates_x,
+        archive,
+        *,
+        refit=True,
+        population=None,
+        comparator=None,
+        feature_encoder=None,
+        progress=None,
+        **options,
+    ):
+        candidate = np.asarray(candidates_x, dtype=float)[0]
+        first = self.training_set.build(
+            archive,
+            None,
+            candidate_x=candidate,
+            feature_encoder=feature_encoder,
+        )
+        before = (first.train_x.copy(), first.train_y.copy())
+        shares = (
+            np.shares_memory(first.train_x, archive.get_array("x")),
+            np.shares_memory(first.train_y, archive.get_array("f")),
+        )
+        writes = []
+        for values in (first.train_x, first.train_y):
+            try:
+                values[...] = -5.0
+            except ValueError:
+                writes.append(False)
+            else:
+                writes.append(True)
+        second = self.training_set.build(
+            archive,
+            None,
+            candidate_x=candidate,
+            feature_encoder=feature_encoder,
+        )
+        self.builds = (
+            before,
+            (second.train_x.copy(), second.train_y.copy()),
+            shares,
+            tuple(writes),
+        )
+        if isinstance(self.training_set, KNNObjectiveSet):
+            return SurrogatePrediction.objective(np.full((len(candidates_x), 1), 0.5))
+        return super().predict(
+            candidates_x,
+            archive,
+            refit=refit,
+            population=population,
+            comparator=comparator,
+            feature_encoder=feature_encoder,
+            progress=progress,
+            **options,
+        )
+
+
+@pytest.mark.parametrize("encoded", [False, True], ids=["plain", "encoded"])
+@pytest.mark.parametrize(
+    "training_set",
+    [ArchiveObjectiveSet(), KNNObjectiveSet(2)],
+    ids=["full", "nearest"],
+)
+def test_two_builds_in_one_manager_call_do_not_share_writable_rows(
+    training_set: Any, encoded: bool, checked_runtime: Any
+) -> None:
+    encoder = ScalingEncoder(SCALE) if encoded else None
+    raw_x = np.array([[10.0, 0.0], [14.0, 0.0], [18.0, 0.0]])
+    raw_f = np.array([[0.0], [1.0], [2.0]])
+    archive = archive_from_rows(raw_x, f=raw_f)
+    manager = _BuildsTwice(ProbeSurrogate(), training_set)
+    optimizer = probe_optimizer(manager=manager)
+    optimizer.with_transform(x=None, f=None)
+    with checked_runtime(optimizer, seed=0) as run:
+        held = run.optimizer.strategy.surrogate_manager
+        held.predict(np.array([[13.0, 0.0]]), archive, feature_encoder=encoder)
+        before, second, shares, writes = held.builds
+        fitted = (
+            held.surrogate.fitted[-1]
+            if isinstance(training_set, ArchiveObjectiveSet)
+            else None
+        )
+    np.testing.assert_array_equal(second[0], before[0])
+    np.testing.assert_array_equal(second[1], before[1])
+    np.testing.assert_array_equal(archive.x, raw_x)
+    np.testing.assert_array_equal(archive.f, raw_f)
+    assert not shares[0]
+    if isinstance(training_set, ArchiveObjectiveSet):
+        assert fitted is not None
+        assert writes[0] is True and writes[1] is False
+        np.testing.assert_array_equal(fitted[0], before[0])
+    else:
+        assert not shares[1]
+        assert writes == ((True, True) if encoded else (False, False))

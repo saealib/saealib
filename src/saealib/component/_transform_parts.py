@@ -165,6 +165,21 @@ def _read_bounds(
             "the bounds of the variables must be two one-dimensional vectors "
             "of equal length"
         )
+    try:
+        dim = getattr(problem, "dim", None)
+        if dim is None:
+            dim = getattr(getattr(problem, "space", None), "dim", None)
+        mismatch = dim is not None and lower.size != dim
+    except Exception as error:
+        return None, (
+            "the bounds of the variables could not be read: "
+            f"{type(error).__name__}: {error}"
+        )
+    if mismatch:
+        return None, (
+            "the bounds of the variables must have one entry per variable: "
+            f"lb and ub have length {lower.size}, but the problem has {dim} variables"
+        )
     return (lower, upper), None
 
 

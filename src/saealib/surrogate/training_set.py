@@ -171,7 +171,7 @@ def _collection_features(
 def _usable_features(
     collection: Any, space: Any, feature_encoder: Any, mask: Any = None
 ) -> np.ndarray:
-    """Return feature rows, reusing the running call's encoded archive rows."""
+    """Return writable feature rows, reusing encoded rows of the running call."""
     effective = _effective_feature_encoder(space, feature_encoder)
     source = _running_source()
     if (
@@ -180,7 +180,7 @@ def _usable_features(
         and source.encoder is effective
     ):
         features = source.features
-        return features if mask is None else features[mask]
+        return features.copy() if mask is None else features[mask]
     if mask is not None:
         collection = collection.extract(np.flatnonzero(mask))
     return _collection_features(collection, space, feature_encoder)

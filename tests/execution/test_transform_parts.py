@@ -17,6 +17,7 @@ from saealib import (
     ConfigurationError,
     KNNObjectiveSet,
     Optimizer,
+    Problem,
     SklearnGPRSurrogate,
 )
 from saealib.acquisition import MeanPrediction
@@ -183,6 +184,73 @@ def test_a_positional_override_reads_arguments_at_its_own_places(
     np.testing.assert_array_equal(asked[0], candidates)
 
 
+class _EncodedFit(GlobalSurrogateManager):
+    predicts = "objective"
+    provides_uncertainty = True
+
+    def _fit_encoded(self, candidates_x, archive, encoder):
+        features = np.asarray(encoder.encode(archive.genomes), dtype=float)
+        self.surrogate.fit(features, archive.f)
+        return self.surrogate.predict(candidates_x)
+
+
+class _ProgressByPosition(_EncodedFit):
+    predicts = "objective"
+    provides_uncertainty = True
+
+    def predict(
+        self,
+        candidates_x: Any,
+        archive: Any,
+        refit: bool = True,
+        population: Any = None,
+        comparator: Any = None,
+        progress: Any = None,
+        **kw: Any,
+    ) -> SurrogatePrediction:
+        return self._fit_encoded(candidates_x, archive, kw["feature_encoder"])
+
+
+class _ExtraByPosition(_EncodedFit):
+    predicts = "objective"
+    provides_uncertainty = True
+
+    def predict(
+        self, candidates_x: Any, archive: Any, *extra: Any, **kw: Any
+    ) -> SurrogatePrediction:
+        return self._fit_encoded(candidates_x, archive, kw["feature_encoder"])
+
+
+@pytest.mark.parametrize(
+    "manager", [_ProgressByPosition, _ExtraByPosition], ids=["progress", "extra"]
+)
+def test_an_encoder_after_positional_arguments_is_read_from_its_keyword(
+    manager: Any, checked_runtime: Any
+) -> None:
+    encoder = ScalingEncoder([3.0, 1.0])
+    archive = archive_from_rows(
+        np.array([[10.0, 0.0], [14.0, 0.0]]),
+        f=np.array([[0.0], [1.0]]),
+    )
+    candidates = np.array([[30.0, 0.0]])
+    optimizer = probe_optimizer(
+        manager=manager(ProbeSurrogate(), ArchiveObjectiveSet())
+    )
+    with checked_runtime(optimizer, seed=0) as run:
+        held = run.optimizer.strategy.surrogate_manager
+        held.predict(
+            candidates,
+            archive,
+            True,
+            None,
+            None,
+            None,
+            feature_encoder=encoder,
+        )
+        fitted = held.surrogate.fitted[0][0]
+    np.testing.assert_array_equal(fitted, archive.x * np.array([3.0, 1.0]))
+
+
 @pytest.mark.parametrize("lb_mode", ["raises", "none"])
 @pytest.mark.parametrize("factory", ["default", "probe"])
 def test_unreadable_bounds_do_not_break_diagnosis(lb_mode: str, factory: str) -> None:
@@ -217,3 +285,54 @@ def test_unreadable_bounds_do_not_break_diagnosis(lb_mode: str, factory: str) ->
         assert not [
             d for d in checked.diagnose() if d.code == "transform_not_applicable"
         ]
+
+
+def test_bounds_shorter_than_the_problem_dimension_are_not_used(
+    checked_runtime: Any,
+) -> None:
+    problem = probe_problem()
+    problem.__class__ = type(
+        "NarrowBoundsProblem",
+        (type(problem),),
+        {
+            "lb": property(lambda self: np.array([10.0])),
+            "ub": property(lambda self: np.array([14.0])),
+        },
+    )
+    optimizer = probe_optimizer(problem=problem)
+    assert not [d for d in optimizer.diagnose() if d.code == "transform_not_applicable"]
+    archive = archive_from_rows(
+        np.array([[10.0, 0.0], [14.0, 0.0]]),
+        f=np.array([[0.0], [1.0]]),
+    )
+    with checked_runtime(optimizer, seed=0) as run:
+        held = run.optimizer.strategy.surrogate_manager
+        held.fit(archive)
+        fitted = held.surrogate.fitted[0][0]
+    np.testing.assert_array_equal(fitted, archive.x)
+
+    checked = probe_optimizer(problem=problem)
+    checked.strategy.surrogate_manager.surrogate.with_transform(x=BoundsScaling())
+    errors = [d for d in checked.diagnose() if d.code == "transform_not_applicable"]
+    assert errors and "bounds" in errors[0].message
+
+
+def test_a_scalar_bound_is_used_for_every_variable(checked_runtime: Any) -> None:
+    problem = Problem(
+        func=lambda x: np.array([0.0]),
+        dim=2,
+        n_obj=1,
+        direction=-np.ones(1),
+        lb=10.0,
+        ub=20.0,
+    )
+    archive = archive_from_rows(
+        np.array([[10.0, 10.0], [20.0, 20.0]]),
+        f=np.array([[0.0], [1.0]]),
+    )
+    optimizer = probe_optimizer(problem=problem)
+    with checked_runtime(optimizer, seed=0) as run:
+        held = run.optimizer.strategy.surrogate_manager
+        held.fit(archive)
+        fitted = held.surrogate.fitted[0][0]
+    np.testing.assert_array_equal(fitted, [[0.0, 0.0], [1.0, 1.0]])

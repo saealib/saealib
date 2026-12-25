@@ -72,6 +72,7 @@ from saealib.component.base import (
 )
 from saealib.component.position import Position
 from saealib.component.roles import (
+    ParameterKind,
     ParameterSpec,
     Role,
     RoleMethod,
@@ -246,8 +247,10 @@ def _make_contract(
 
     ``parameters`` are the role parameters the role checker accepted for this
     function, which takes the positional ones in the same places. A name absent
-    from the signature is one the boundary reports under its role name once the
-    call passes it by keyword.
+    from the signature keeps its role place only when the role takes it by
+    position, ``*args`` receives it and no named positional parameter holds that
+    place; otherwise the boundary reports the value under its role name from the
+    keywords.
     """
     signature = inspect.signature(function, follow_wrapped=False)
     first = next(iter(signature.parameters.values()))
@@ -274,8 +277,22 @@ def _make_contract(
             inspect.Parameter.POSITIONAL_OR_KEYWORD,
         ):
             places[parameter.name] = index - 1
+    named_places = set(places.values())
+    has_positional_variadic = any(
+        parameter.kind is inspect.Parameter.VAR_POSITIONAL
+        for parameter in signature.parameters.values()
+    )
+    positional_role_kinds = (
+        ParameterKind.POSITIONAL_ONLY,
+        ParameterKind.POSITIONAL_OR_KEYWORD,
+    )
     for place, parameter in enumerate(parameters):
-        if parameter.name not in signature.parameters:
+        if (
+            parameter.name not in signature.parameters
+            and parameter.kind in positional_role_kinds
+            and has_positional_variadic
+            and place not in named_places
+        ):
             places[parameter.name] = place
     return _Contract(
         role=role,

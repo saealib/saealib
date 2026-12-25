@@ -6,11 +6,14 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.invariants import assert_same_publication
+from _support.scripted_evaluators import ScriptedEvaluator
 from _support.surrogate_fixtures import FixedAccuracyEvaluator
 
 from saealib import (
     GA,
     ComparatorWorstFallback,
+    Controller,
     CrossoverBLXAlpha,
     DirectStrategy,
     EpsilonSchedule,
@@ -41,6 +44,8 @@ from saealib import (
 )
 from saealib.callback import GenerationStartEvent
 from saealib.controllers import SmoothedController
+from saealib.exceptions import ConfigurationError
+from saealib.execution.driving import StepStatus
 from saealib.surrogate import ArchiveObjectiveSet
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
@@ -288,3 +293,284 @@ def test_smoothed_controller_writes_to_a_replacement_strategy_in_one_commit() ->
         assert after.gen_ctrl == 2
     finally:
         runtime.close()
+
+
+class _DrawingController(Controller):
+    """A controller that draws one number per decision."""
+
+    def __init__(self) -> None:
+        self.draws: list[float] = []
+
+    def decide(self, state: Any) -> tuple[Any, ...]:
+        del state
+        self.draws.append(float(self.rng.random()))
+        return ()
+
+
+class _YieldingDrawingController(Controller):
+    """A controller that draws before and after yielding a command."""
+
+    def __init__(self) -> None:
+        self.draws: list[float] = []
+
+    def decide(self, state: Any) -> Any:
+        del state
+        self.draws.append(float(self.rng.random()))
+        yield SetParameter("comparator.constraint_rule", "eps_cv", 0.0)
+        self.draws.append(float(self.rng.random()))
+        yield SetParameter("comparator.constraint_rule", "eps_cv", 0.0)
+
+
+class _ThreeDrawingController(Controller):
+    """A controller that draws three numbers per decision."""
+
+    def __init__(self) -> None:
+        self.draws: list[float] = []
+
+    def decide(self, state: Any) -> tuple[Any, ...]:
+        del state
+        self.draws.extend(float(self.rng.random()) for _ in range(3))
+        return ()
+
+
+class _WrappingController(Controller):
+    """A controller that calls a wrapped controller from its decision."""
+
+    def __init__(self, inner: Controller) -> None:
+        self.inner = inner
+        self.draws: list[float] = []
+
+    def decide(self, state: Any) -> tuple[Any, ...]:
+        self.draws.append(float(self.rng.random()))
+        self.inner.decide(state)
+        self.draws.append(float(self.rng.random()))
+        return ()
+
+
+def test_controllers_draw_the_same_sequence_for_the_same_seed(
+    checked_runtime: Any,
+) -> None:
+    first = _DrawingController()
+    with checked_runtime(_direct_optimizer(), seed=5) as runtime:
+        runtime.add_controller(first)
+        runtime.run()
+    second = _DrawingController()
+    with checked_runtime(_direct_optimizer(), seed=5) as runtime:
+        runtime.add_controller(second)
+        runtime.run()
+
+    assert first.draws == second.draws
+    assert len(first.draws) > 1
+    assert len(set(first.draws)) == len(first.draws)
+
+
+def test_controllers_draw_a_different_sequence_for_a_different_seed(
+    checked_runtime: Any,
+) -> None:
+    first = _DrawingController()
+    with checked_runtime(_direct_optimizer(), seed=5) as runtime:
+        runtime.add_controller(first)
+        runtime.run()
+    second = _DrawingController()
+    with checked_runtime(_direct_optimizer(), seed=6) as runtime:
+        runtime.add_controller(second)
+        runtime.run()
+
+    assert first.draws != second.draws
+
+
+def test_adding_a_drawing_controller_keeps_the_evaluated_points(
+    checked_runtime: Any,
+) -> None:
+    with checked_runtime(_direct_optimizer(), seed=7) as baseline:
+        baseline.run()
+        expected = baseline.optimizer.observation
+    controller = _DrawingController()
+    with checked_runtime(_direct_optimizer(), seed=7) as runtime:
+        runtime.add_controller(controller)
+        runtime.run()
+        actual = runtime.optimizer.observation
+
+    assert controller.draws
+    assert_same_publication(expected, actual)
+
+
+def test_controllers_have_separate_streams_for_their_registration_positions(
+    checked_runtime: Any,
+) -> None:
+    solo = _DrawingController()
+    with checked_runtime(_direct_optimizer(), seed=8) as runtime:
+        runtime.add_controller(solo)
+        runtime.run()
+    first, second = _DrawingController(), _DrawingController()
+    with checked_runtime(_direct_optimizer(), seed=8) as runtime:
+        runtime.add_controller(first)
+        runtime.add_controller(second)
+        runtime.run()
+
+    assert first.draws == solo.draws
+    assert second.draws != first.draws
+
+
+def test_a_controller_instance_reads_the_stream_of_each_run(
+    checked_runtime: Any,
+) -> None:
+    controller = _DrawingController()
+    with checked_runtime(_direct_optimizer(), seed=4) as runtime:
+        runtime.add_controller(controller)
+        runtime.run()
+    first = list(controller.draws)
+    controller.draws.clear()
+    with checked_runtime(_direct_optimizer(), seed=4) as runtime:
+        runtime.add_controller(controller)
+        runtime.run()
+    second = list(controller.draws)
+
+    assert second == first
+
+
+def test_a_run_stores_no_random_state_on_the_controller(
+    checked_runtime: Any,
+) -> None:
+    controller = _DrawingController()
+    attributes = set(vars(controller))
+    with checked_runtime(_direct_optimizer(), seed=4) as runtime:
+        runtime.add_controller(controller)
+        runtime.run()
+
+    assert set(vars(controller)) == attributes
+
+
+def test_a_generating_controller_reads_rng_while_its_commands_are_consumed(
+    checked_runtime: Any,
+) -> None:
+    controller = _YieldingDrawingController()
+    with checked_runtime(_direct_optimizer(), seed=4) as runtime:
+        runtime.add_controller(controller)
+        runtime.run()
+
+    assert len(controller.draws) >= 2
+    assert len(controller.draws) % 2 == 0
+    assert len(set(controller.draws)) == len(controller.draws)
+
+
+def test_controller_stream_continues_after_a_failed_step(
+    checked_runtime: Any,
+) -> None:
+    evaluator = ScriptedEvaluator()
+    controller = _DrawingController()
+    with checked_runtime(_direct_optimizer(), seed=7, evaluator=evaluator) as runtime:
+        runtime.add_controller(controller)
+        assert runtime.step() is StepStatus.ADVANCED
+        evaluator.fail_submit = RuntimeError("the backend refused")
+        with pytest.raises(RuntimeError, match="the backend refused"):
+            runtime.step()
+        runtime.run()
+        observed = list(controller.draws)
+    baseline = _DrawingController()
+    with checked_runtime(_direct_optimizer(), seed=7) as runtime:
+        runtime.add_controller(baseline)
+        runtime.run()
+        expected = list(baseline.draws)
+
+    assert observed == expected
+    assert len(observed) > 1
+    assert len(set(observed)) == len(observed)
+
+
+def test_a_controller_called_from_decide_draws_from_the_callers_stream(
+    checked_runtime: Any,
+) -> None:
+    reference = _ThreeDrawingController()
+    with checked_runtime(_direct_optimizer(), seed=5) as runtime:
+        runtime.add_controller(reference)
+        runtime.run()
+    first_inner = _DrawingController()
+    first_outer = _WrappingController(first_inner)
+    with checked_runtime(_direct_optimizer(), seed=5) as runtime:
+        runtime.add_controller(first_outer)
+        runtime.run()
+    second_inner = _DrawingController()
+    second_outer = _WrappingController(second_inner)
+    with checked_runtime(_direct_optimizer(), seed=5) as runtime:
+        runtime.add_controller(second_outer)
+        runtime.run()
+
+    assert first_outer.draws == second_outer.draws
+    assert first_inner.draws == second_inner.draws
+    expected: list[float] = []
+    for before, inner, after in zip(
+        first_outer.draws[::2],
+        first_inner.draws,
+        first_outer.draws[1::2],
+        strict=True,
+    ):
+        expected.extend((before, inner, after))
+    assert expected == reference.draws
+
+
+def test_controller_rng_is_unavailable_outside_decide(checked_runtime: Any) -> None:
+    controller = _DrawingController()
+    with pytest.raises(ConfigurationError) as outside_before:
+        _ = controller.rng
+    with checked_runtime(_direct_optimizer(), seed=4) as runtime:
+        runtime.add_controller(controller)
+        runtime.run()
+    with pytest.raises(ConfigurationError) as outside_after:
+        _ = controller.rng
+
+    assert outside_before.value.code == "component_unbound"
+    assert outside_after.value.code == "component_unbound"
+
+
+def test_assigning_controller_rng_is_refused() -> None:
+    controller = _DrawingController()
+
+    with pytest.raises(ConfigurationError) as raised:
+        controller.rng = object()
+
+    assert raised.value.code == "reserved_attribute"
+
+
+def test_defining_rng_on_a_controller_class_is_refused() -> None:
+    with pytest.raises(ConfigurationError) as raised:
+
+        class _Defining(Controller):
+            rng = object()
+
+    assert raised.value.code == "reserved_attribute"
+
+
+def test_a_controller_class_that_gets_rng_from_a_mixin_is_refused() -> None:
+    class _RngMixin:
+        rng = object()
+
+    with pytest.raises(ConfigurationError) as raised:
+
+        class _Mixed(_RngMixin, Controller):
+            def decide(self, state: Any) -> tuple[Any, ...]:
+                del state
+                return ()
+
+    assert raised.value.code == "reserved_attribute"
+
+
+def test_a_plain_controller_without_the_base_class_keeps_working(
+    checked_runtime: Any,
+) -> None:
+    class _Plain:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def decide(self, state: Any) -> tuple[Any, ...]:
+            del state
+            self.calls += 1
+            return ()
+
+    controller = _Plain()
+    with checked_runtime(_direct_optimizer(), seed=4) as runtime:
+        runtime.add_controller(controller)
+        runtime.run()
+
+    assert "rng" not in vars(controller)
+    assert controller.calls > 0

@@ -138,3 +138,67 @@ def test_the_archive_itself_is_read_without_an_encoder(
     with checked_runtime(_optimizer(strategy, None, read), seed=0) as run:
         run.run()
     assert kinds and all(kinds)
+
+
+def test_an_encoded_archive_keeps_the_other_columns_and_row_count(
+    checked_runtime: Any,
+) -> None:
+    seen: list[tuple[Any, ...]] = []
+    missing = object()
+
+    def read(archive: Any) -> None:
+        columns = archive.columns
+        with pytest.raises(TypeError):
+            columns["f"] = np.zeros_like(columns["f"])
+        seen.append(
+            (
+                np.array(columns["f"]),
+                np.array(archive.f),
+                np.array(archive.get("f")),
+                np.array(archive.get_array("f")),
+                archive.get("missing", missing) is missing,
+                len(archive),
+                len(archive.x),
+                len(archive.get_array("id")),
+            )
+        )
+
+    optimizer = _optimizer(IndividualBasedStrategy, ScalingEncoder(SCALE), read)
+    with checked_runtime(optimizer, seed=0) as run:
+        run.step()
+        run.step()
+    assert seen
+    for columns_f, f, got, array, unknown, length, x_length, id_length in seen:
+        np.testing.assert_array_equal(columns_f, f)
+        np.testing.assert_array_equal(got, f)
+        np.testing.assert_array_equal(array, f)
+        assert unknown
+        assert length == x_length == id_length > 0
+
+
+def test_an_encoded_archive_answers_nearest_neighbours_at_the_boundaries(
+    checked_runtime: Any,
+) -> None:
+    seen: list[tuple[Any, ...]] = []
+
+    def read(archive: Any) -> None:
+        x = np.array(archive.x)
+        point = x[0] + 0.25
+        empty_rows, empty_distances = archive.get_knn(point, 0)
+        rows, distances = archive.get_knn(point, len(archive) + 5)
+        seen.append(
+            (x, point, empty_rows, empty_distances, rows, distances, len(archive))
+        )
+
+    optimizer = _optimizer(IndividualBasedStrategy, ScalingEncoder(SCALE), read)
+    with checked_runtime(optimizer, seed=0) as run:
+        run.step()
+        run.step()
+    assert seen
+    for x, point, empty_rows, empty_distances, rows, distances, count in seen:
+        assert isinstance(empty_rows, np.ndarray) and empty_rows.shape == (0,)
+        assert isinstance(empty_distances, np.ndarray) and empty_distances.shape == (0,)
+        direct = np.linalg.norm(x - point, axis=1)
+        np.testing.assert_array_equal(rows, np.argsort(direct, kind="stable"))
+        np.testing.assert_allclose(distances, np.sort(direct))
+        assert len(rows) == len(distances) == count > 0

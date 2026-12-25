@@ -92,6 +92,37 @@ class AverageCrossover(Crossover):
 
 `n_parents`/`n_children`を2以外にする場合や、`bounds`を使う独自の丸め処理が必要な場合は、クラス属性を上書きして`crossover_batch()`内で`bounds`を使います。継承した`crossover()`が1つの親グループを自動的に処理します。`crossover()`だけの上書きが有効なのは、実装済みの具体的な交叉を`variation_execution="sequential"`専用に拡張する場合です。
 
+### Genomeネイティブの交叉
+
+`GenomeGA`は密な配列ではなく`GenomeBatch`の値を変化させます。
+`crossover_genomes(parents, *, n_pair, n_parents, rng=None)`を定義する交叉は`apply()`の代わりに呼ばれます。`parents`は`n_parents`行の連続するグループを`n_pair`個持つ`GenomeBatch`で、メソッドは各グループの子を1行ずつ持つ`GenomeBatch`（通常は`n_pair * n_children`行）を返します。
+`crossover_genomes`がなければ、`GenomeGA`は`apply(parents, rng=rng)`へフォールバックします。
+例は`PermutationBatch`の行を使います。
+
+```python
+import numpy as np
+from saealib import Crossover
+from saealib.population.genome import PermutationBatch
+
+
+class ReverseParentsCrossover(Crossover):
+    """Swap the two parent rows of every group."""
+
+    def crossover_batch(self, parents_batch, bounds=None, rng=None):
+        return parents_batch[:, ::-1, :]
+
+    def crossover_genomes(self, parents, *, n_pair, n_parents, rng=None):
+        rows = parents.array.reshape(n_pair, n_parents, -1)[:, ::-1, :]
+        return PermutationBatch(rows.reshape(-1, rows.shape[-1]), length=parents.length)
+
+
+parents = PermutationBatch([[0, 1, 2], [2, 1, 0]], length=3)
+children = ReverseParentsCrossover().crossover_genomes(
+    parents, n_pair=1, n_parents=2, rng=None
+)
+print(children.array.tolist())
+```
+
 ## 関連コンポーネント
 
 - [Algorithm](algorithm.md)：`GA`が`Crossover`をどう組み合わせるか

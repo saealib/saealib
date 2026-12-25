@@ -23,6 +23,7 @@ Events observe execution boundaries; changing an Event field does not change the
 
 An Event's `ctx` is a read-only observation protocol exposing values such as `archive`, `comparator`, `n_obj`, `gen`, `fe`, `problem`, and `population`.
 Its concrete value is an `OptimizationState` for runtime events.
+Published collections are read-only views: `ctx.population`, `ctx.archive`, and `ctx.pareto_archive` refuse item assignment and iteration, and arrays returned by `get_array()` are read-only.
 Treat `ctx` as read-only; use `with_post`, a controller, `pending`, or `runtime.request` to change behavior.
 
 ## List of available events
@@ -49,6 +50,16 @@ Treat `ctx` as read-only; use `with_post`, a controller, `pending`, or `runtime.
 `PostEvaluationRequestEvent` reports each confirmed evaluation request with its request ID, candidate IDs, size, status, and `origin_kind` (`0` for a request of the flow, `1` for a transition request).
 `ConfigurationCommittedEvent.changes` holds `ConfigurationChange(slot, previous, current, source, position)` entries for the replaced positions.
 A commit point that leaves the configuration unchanged publishes nothing and fires no configuration event.
+
+`RunStartEvent` and `RunEndEvent` fire once per run.
+`InitialEvaluationStartEvent` and `InitialEvaluationEndEvent` fire once around the initial evaluation when initial candidates need evaluation.
+Each later step around a strategy fires `GenerationStartEvent` before proposing and `GenerationEndEvent` after publishing: `DirectStrategy`, `SteadyStateStrategy`, `IndividualBasedStrategy`, and `PreSelectionStrategy` advance one counted generation per step, while `GenerationBasedStrategy(gen_ctrl)` advances `gen_ctrl + 1` counted generations per step and still fires both events once per step.
+`DirectStrategy` and `SteadyStateStrategy` fire no surrogate or acquisition events.
+`IndividualBasedStrategy` and `PreSelectionStrategy` fire `PostSurrogateFitEvent` once per step and `SurrogateStartEvent` and `SurrogateEndEvent` once per surrogate prediction and `AcquisitionStartEvent` and `AcquisitionEndEvent` once per acquisition evaluation.
+`GenerationBasedStrategy(gen_ctrl)` with `gen_ctrl > 0` fits once per step, predicts and evaluates the acquisition once for each of its `gen_ctrl` inner generations, and does so once more for the last generation when it predicts or scores it; with `gen_ctrl = 0` it fits, predicts, or scores only when its planner, feedback builder, or accuracy measurement needs it. `PostSurrogateFitEvent` also fires after a prediction that refits.
+`PostAskEvent` fires once per `Algorithm.ask()` call that returns dense `x` candidates, so `GenerationBasedStrategy(gen_ctrl)` fires it `gen_ctrl + 1` times per step; `PostCrossoverEvent` and `PostMutationEvent` fire once per crossover or mutation call, so `GA` fires them with `PostAskEvent`, while `PSO` fires only `PostAskEvent`.
+`PostEvaluationEvent` fires once per published evaluation plan and not for evaluations a transition requests; `PostEvaluationRequestEvent` fires once for every counted evaluation request, including the initial request and transition requests.
+`ConfigurationCommittedEvent` fires only on a publication that changes the configuration, and `RoleCallEvent` fires before and after each observed role-method call.
 
 ## Handler failures and closing
 
@@ -167,9 +178,8 @@ with optimizer.create_runtime(seed=0) as runtime:
 
 ## The candidates field is for observation only
 
-The `candidates` field on `PostCrossoverEvent`/`PostMutationEvent`/`PostAskEvent` is for observation; reassigning it inside a handler (`event.candidates = new_array`) has no effect on the algorithm's output.
-`GA` keeps using its own local array reference after the event fires, so an in-place change (`event.candidates[:] = ...`) does reach `GA`.
-`PSO`, on the other hand, fires this event after `Population.extend()` has already finished copying the candidates, so even an in-place change is too late and has no effect at all.
+The `candidates` field on `PostCrossoverEvent`/`PostMutationEvent`/`PostAskEvent` is a read-only array view of the candidates at that boundary.
+Reassigning it inside a handler (`event.candidates = new_array`) has no effect on the algorithm's output, and changing it in place (`event.candidates[:] = ...`) raises `ValueError` because the array is read-only.
 
 If you want to actually swap out the candidate array, use `with_post(fn)` on [Crossover](../search_algorithms/crossover.md)/[Mutation](../search_algorithms/mutation.md) instead of `CallbackManager`.
 Think of `CallbackManager` as a mechanism for observation (logging, recording, conditional branching decisions) by design, not a means of rewriting algorithm data.

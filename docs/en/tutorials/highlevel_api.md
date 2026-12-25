@@ -61,8 +61,7 @@ See [Multi-objective optimization](multi_objective.md) for multiple objectives a
 
 ## Control the run
 
-`max_fe` is the upper bound on true objective evaluations.
-When omitted, the default is `200 * dim`.
+`max_fe` is a loose upper limit on true objective evaluations checked between steps: a step that has begun finishes and can exceed `max_fe`, and all initial candidates are evaluated even when there are more of them than `max_fe`. When omitted, the default is `200 * dim`. `Problem.hard_max_fe` is never exceeded; evaluations that would go over the remaining hard budget are not run.
 `pop_size` sets the population size, `seed` sets the initialization seed, and `verbose=False` suppresses generation logs.
 
 To choose built-in Algorithm, Surrogate, and Strategy components, pass strings or instances to `algorithm`, `surrogate`, and `strategy`.

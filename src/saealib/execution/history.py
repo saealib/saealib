@@ -77,7 +77,11 @@ class History:
         names = tuple(channels)
         unknown = sorted(set(names) - SUPPORTED_HISTORY_CHANNELS)
         if unknown:
-            raise ValidationError(f"Unknown history channel(s): {', '.join(unknown)}")
+            accepted = ", ".join(sorted(SUPPORTED_HISTORY_CHANNELS))
+            raise ValidationError(
+                f"Unknown history channel(s): {', '.join(unknown)}. "
+                f"Accepted history channels: {accepted}."
+            )
         self._enabled = frozenset(names)
         self._region_ids: tuple[str, ...] = ()
         self._rows: dict[str, int] = {name: 0 for name in self._enabled}

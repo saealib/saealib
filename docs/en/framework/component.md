@@ -77,7 +77,7 @@ Components are bound when `Optimizer.create_runtime()` prepares the run's copy. 
 
 ## Invariants and diagnostics
 
-Reserved names cannot be declared by a subclass or assigned on an instance; violations raise `ConfigurationError` with code `reserved_attribute`. Reading `rng` or `problem` while a column declaration runs raises `declaration_reads_bound_name`. A write to an undeclared setting is refused with `parameter_not_settable`.
+Reserved names cannot be declared by a subclass or assigned on an instance; violations raise `ConfigurationError` with code `reserved_attribute`. Reading `rng` or `problem` while a column declaration runs raises `declaration_reads_bound_name`. A setting with no `@runtime_parameters` or `@updates` declaration is still changed by `SetParameter` or `pending`: the run rebuilds the component from its constructor arguments, so state the constructor does not restore is lost. Calling `component.set_params(name=...)` with an undeclared name raises `ConfigurationError` with code `parameter_not_settable`, and assigning a bound component's attribute directly is refused with `component_write_needs_pending`.
 
 A component that changes a setting inside its own role method changes its ordinary attribute; a caller that wants a rollback-safe change uses `pending` or a runtime command so it is validated and recorded at the commit point.
 

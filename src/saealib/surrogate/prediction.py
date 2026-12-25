@@ -106,9 +106,10 @@ class SurrogatePrediction:
         strings.
     x : np.ndarray or None
         The query points passed to ``predict()``. shape: (n_samples,
-        n_features). None unless the surrogate populates it. Needed by
+        n_features). None unless the surrogate populates it. Used by
         acquisition functions that have no other channel to the points
-        being scored (e.g. :class:`~saealib.acquisition.mean.CORSDistance`).
+        being scored (e.g. :class:`~saealib.acquisition.mean.CORSDistance`,
+        which otherwise takes the candidate vectors passed to ``evaluate()``).
     label : np.ndarray or None
         Predicted class labels. shape: (n_samples,).
         None unless the surrogate is a classification model.

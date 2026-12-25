@@ -59,7 +59,7 @@ print(result.fe)  # true function evaluations
 print(result.gen)  # completed generations
 ```
 
-最大評価回数`max_fe`を省略すると、`200 * dim`が既定値として使われます。
+最大評価回数`max_fe`を省略すると、`200 * dim`が既定値として使われます。`max_fe`はステップの合間に確認する緩い上限で、始まったステップは最後まで実行されて超えることがあり、初期候補が`max_fe`より多い場合もすべての初期候補を評価します。一方、`Problem.hard_max_fe`は決して超えません。
 
 評価回数を明示的に制限するには、次のように指定します。
 

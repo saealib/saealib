@@ -52,6 +52,8 @@ print(result.fe, len(seen) > 0)
 | `runtime.result()` | 最も外側の最適化、または引数で渡した長時間存続する最適化の現在の`Result`を返します。 |
 | `runtime.close()` | 実行のリソースと結び付けを解放します。コンテキストマネージャーが呼びます。`create_runtime(evaluator=...)`に渡したEvaluatorは閉じません。`AsyncEvaluator`は、使う実行がなくなったら自身の`close()`で閉じてください。 |
 
+`on_failure="raise"`での評価失敗は`step()`または`run()`から送出されます。もう一度`step()`または`run()`を呼ぶと、最後に公開された観測から続行します。すでに計算済みの行は候補IDと値を保ち、失敗した行と未評価の行だけが再試行されて再課金されます。後の呼び出しが成功するまで、`runtime.result()`と観測は最後の公開状態を表します。
+
 `runtime.optimizer`は実行用に準備されたオプティマイザーのコピーです。`runtime.callbacks`は実行の`CallbackManager`です。`runtime.histories`は実行の記録済み履歴を返します。
 
 ## 構築時と利用時

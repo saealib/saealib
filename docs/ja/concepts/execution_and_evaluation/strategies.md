@@ -165,6 +165,8 @@ with optimizer.create_runtime(seed=0) as runtime:
 print(result.fe)
 ```
 
+`Proposal.candidates`は`id`列を持つ`Population`でなければなりません。例は`self.algorithm.ask()`から候補を返しており、そのロール境界がすべての行に新しい候補IDを割り当てるため、`propose()`はそのIDを`EvaluationPlan`に書けます。独自の`propose()`が未割り当ての目印`-1`の行を自ら組み立てた場合、IDは`propose()`が返った後にだけ割り当てられます。そのため評価を要求する計画には、`Algorithm.ask()`が返す行のように、候補行がすでに持つIDを書く必要があります。
+
 ## 関連コンポーネント
 
 - [Algorithm](../search_algorithms/algorithm.md)：候補を生成し、作業用Populationを更新します

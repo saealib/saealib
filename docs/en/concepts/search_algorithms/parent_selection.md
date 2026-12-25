@@ -65,7 +65,7 @@ class RandomPairSelection(ParentSelection):
 ```{note}
 `rng` defaults to the generator the run bound to the selection, so a standalone call passes its own generator.
 `comparator` is a trailing, keyword-only, required argument the selection borrows; it never stores or copies it.
-Both selections take it, and the context-dependent hooks (`EvaluationPlanner`, `TrainingSet`, `SurrogateManager`) keep their trailing, keyword-only, required `ctx`.
+Both selections take it. The context-dependent hooks take their own named arguments: `EvaluationPlanner.plan(candidates, acquisition)`, `TrainingSet.build(archive, population, candidate_x=None, *, comparator=None, feature_encoder=None)`, and `SurrogateManager.fit`/`predict` take `population`, `comparator`, `feature_encoder`, and `progress` as documented on their role pages.
 ```
 
 A custom scheme that compares candidates through `comparator` builds selection pressure, like `TournamentSelection`.

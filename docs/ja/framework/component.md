@@ -77,7 +77,7 @@ class ScaledCrossover(CrossoverBLXAlpha):
 
 ## 不変条件と診断
 
-予約名はサブクラスで宣言できず、インスタンスにも代入できません。違反は`reserved_attribute`コードの`ConfigurationError`になります。列宣言の実行中に`rng`または`problem`を読むと`declaration_reads_bound_name`になります。宣言されていない設定への書き込みは`parameter_not_settable`で拒否されます。
+予約名はサブクラスで宣言できず、インスタンスにも代入できません。違反は`reserved_attribute`コードの`ConfigurationError`になります。列宣言の実行中に`rng`または`problem`を読むと`declaration_reads_bound_name`になります。`@runtime_parameters`にも`@updates`にも宣言されていない設定でも、`SetParameter`または`pending`では変更できます。実行は構築子の引数からコンポーネントを作り直すため、構築子が復元しない状態は失われます。宣言のない名前で`component.set_params(name=...)`を呼ぶと`parameter_not_settable`コードの`ConfigurationError`になり、結び付け済みコンポーネントの属性への直接代入は`component_write_needs_pending`で拒否されます。
 
 コンポーネントがロールメソッドの中で設定を変えると通常の属性が変わります。ロールバック可能な変更を求める呼び出し側は、`pending`またはランタイムコマンドを使い、検証とコミットポイントでの記録を行います。
 

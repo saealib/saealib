@@ -43,12 +43,15 @@ related_layers: [layer3]
 ## CORSDistance
 
 `CORSDistance` applies the CORS distance constraint to predicted-mean scores.
-`prepare(archive, *, ctx)` selects the beta value from `ctx.decision_count` and
-returns a `CORSReference` carrying it alongside the evaluated points, so the
-first decision uses the first search-pattern entry and later decisions repeat
-the pattern cyclically. The canonical source-faithful configuration sends one
-candidate to true evaluation per decision, for example with
-`PreSelectionStrategy(..., n_select=1)` or `TopKEvaluation(1)`.
+`prepare(archive, rng=None, *, progress)` selects the beta value from
+`progress.decision_count` and returns a `CORSReference` carrying it alongside
+the evaluated points, so the first decision uses the first search-pattern entry
+and later decisions repeat the pattern cyclically. `evaluate()` uses
+`prediction.x` when present and otherwise the candidate coordinates passed to
+`evaluate()`; a direct `score()` call requires `prediction.x`. The canonical
+source-faithful configuration sends one candidate to true evaluation per
+decision, for example with `PreSelectionStrategy(..., n_select=1)` or
+`TopKEvaluation(1)`.
 
 With `delta=None`, the distance scale is approximated from the current
 candidate pool as the maximum minimum distance to the evaluated archive. A

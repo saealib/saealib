@@ -141,8 +141,11 @@ class Result:
     x : np.ndarray or None
         Best design variables. Shape ``(dim,)`` for single-objective,
         ``(n_pareto, dim)`` for multi-objective. ``None`` for non-dense
-        spaces; use ``problem.space.services`` to convert
-        ``result.ctx.archive.genomes`` when dense design variables are needed.
+        spaces; read the evaluated genomes by extracting rows from
+        ``result.archive``, for example
+        ``result.archive.extract(np.arange(len(result.archive))).genomes``.
+        Use ``result.problem.space.services`` when dense numeric values are
+        needed.
     f : np.ndarray
         Best objective values under the default criterion. Shape ``(n_obj,)``
         for single-objective, ``(n_pareto, n_obj)`` for multi-objective. Use

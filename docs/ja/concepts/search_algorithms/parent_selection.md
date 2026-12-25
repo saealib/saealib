@@ -56,7 +56,7 @@ class RandomPairSelection(ParentSelection):
 ```
 
 ```{note}
-`rng`の既定値は`None`で、runがその選択に束縛した生成器を使います。 そのため実行の外から単独で呼ぶときは自前の生成器を渡します。 `comparator`は末尾のキーワード専用・必須引数で、選択はそれを借用するだけで、保持も複製もしません。 両方の選択がこれを受け取り、文脈依存のフック（`EvaluationPlanner`、`TrainingSet`、`SurrogateManager`）は従来どおり末尾のキーワード専用・必須引数`ctx`を持ちます。
+`rng`の既定値は`None`で、runがその選択に束縛した生成器を使います。 そのため実行の外から単独で呼ぶときは自前の生成器を渡します。 `comparator`は末尾のキーワード専用・必須引数で、選択はそれを借用するだけで、保持も複製もしません。 両方の選択がこれを受け取ります。文脈依存のフックはそれぞれ名前付き引数を取り、`EvaluationPlanner.plan(candidates, acquisition)`、`TrainingSet.build(archive, population, candidate_x=None, *, comparator=None, feature_encoder=None)`、`SurrogateManager.fit`/`predict`はロールのページに記すとおり`population`、`comparator`、`feature_encoder`、`progress`を受け取ります。
 ```
 
 `comparator`で候補を比較する実装にすれば、`TournamentSelection`のように選択圧を持つ独自方式にもできます。

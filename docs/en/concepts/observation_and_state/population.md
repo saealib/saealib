@@ -49,6 +49,8 @@ On the Genome-native path, the GenomeBatch and SearchSpace contracts own the rep
 | `pop[i]` / `pop[a:b]` | Returns an `Individual` for a single int, or a `Population` subset for a slice |
 | `len(pop)` | The number of individuals |
 
+`objective_source` is a `uint8` column on populations and archives. Its values say where a row's objective values came from: `0` a true evaluation, `1` a surrogate prediction, `2` an imputed value used when no usable observation was available (also used for feedback sources without their own code), and `255` an unknown or unrecorded source. `Result.population` exposes the published read-only population, so `result.population.get_array("objective_source")` reads these codes for its rows.
+
 The cache from `set_cache`/`get_cache` is automatically invalidated whenever an operation that changes the population — `append`/`delete`/`update_array`/`add_columns`/`drop_columns`, etc. — is called.
 `drop_columns` keeps the design-variable, objective, constraint, constraint-value, candidate-identity, objective-source, and `in_bounds` columns, and an archive also keeps its `key_attr` column and the observation columns of an `append` archive; asking to drop any of them raises `ValidationError`. Dropping a column that a component in use requires makes the next `ask` or `tell` that reads it fail with `KeyError`. Like `append` and `truncate`, both operations invalidate live `Individual` views, and concurrent mutation of the same population is not supported.
 When `extend()` receives a column mapping with `genome` or `genomes`, the row count comes from those genomes, and a column of another length raises `ValidationError`.

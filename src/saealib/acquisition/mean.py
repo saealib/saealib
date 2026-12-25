@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -11,7 +12,7 @@ from scipy.spatial import distance
 
 from saealib._weights import _validate_weights
 from saealib.acquisition._weights import _directed_mean
-from saealib.acquisition.base import PointwiseAcquisition
+from saealib.acquisition.base import _UNSET, PointwiseAcquisition
 from saealib.component._direction import _refuse_direction
 from saealib.exceptions import ValidationError
 from saealib.registry import register
@@ -136,8 +137,9 @@ class CORSDistance(PointwiseAcquisition):
 
     Because neither ``prediction.value`` nor the archive-derived
     ``reference`` carries candidate coordinates, this class reads the
-    candidate design vectors from ``prediction.x``; the surrogate's
-    ``predict()`` must populate that field.
+    candidate design vectors from ``prediction.x`` when it is present, and
+    otherwise from the ``candidates_x`` argument of ``evaluate()``. A direct
+    ``score()`` call needs ``prediction.x``.
 
     Parameters
     ----------
@@ -237,6 +239,37 @@ class CORSDistance(PointwiseAcquisition):
         beta = self.search_pattern[progress.decision_count % len(self.search_pattern)]
         return CORSReference(evaluated_x=archive.x, beta=beta)
 
+    def evaluate(
+        self,
+        candidates_x: np.ndarray,
+        prediction: SurrogatePrediction | None,
+        archive: Archive,
+        rng: np.random.Generator | None = None,
+        *,
+        prepared: Any = _UNSET,
+        progress: Any,
+        direction: np.ndarray | None = None,
+    ) -> Any:
+        """Score candidates, taking missing coordinates from ``candidates_x``.
+
+        When ``prediction`` carries ``x``, scoring is unchanged. Otherwise a
+        shallow copy of the prediction receives a copy of ``candidates_x`` as
+        ``x`` for this call; the prediction held by the surrogate manager is
+        not changed.
+        """
+        if prediction is not None and prediction.x is None:
+            prediction = copy.copy(prediction)
+            prediction.x = np.array(candidates_x, dtype=float, copy=True)
+        return super().evaluate(
+            candidates_x,
+            prediction,
+            archive,
+            rng=rng,
+            prepared=prepared,
+            progress=progress,
+            direction=direction,
+        )
+
     def score(
         self,
         prediction: SurrogatePrediction,
@@ -250,9 +283,11 @@ class CORSDistance(PointwiseAcquisition):
         ----------
         prediction : SurrogatePrediction
             Surrogate predictions. prediction.value shape: (n_samples, n_obj).
-            prediction.x must hold the candidate design vectors,
+            prediction.x holds the candidate design vectors when present,
             shape: (n_samples, n_features), aligned row-for-row with
-            prediction.value.
+            prediction.value. ``evaluate()`` supplies the candidate vectors
+            when prediction.x is missing; a direct ``score()`` call requires
+            prediction.x.
         reference : CORSReference
             The reference returned by :meth:`prepare` or
             :meth:`compute_reference`, including the current beta constraint.

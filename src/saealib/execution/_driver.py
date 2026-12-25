@@ -671,7 +671,11 @@ def _checked_history_channels(channels: Any) -> tuple[str, ...]:
         }
     )
     if unknown:
-        raise ValidationError(f"Unknown history channel(s): {', '.join(unknown)}")
+        accepted = ", ".join(sorted(SUPPORTED_HISTORY_CHANNELS))
+        raise ValidationError(
+            f"Unknown history channel(s): {', '.join(unknown)}. "
+            f"Accepted history channels: {accepted}."
+        )
     return names
 
 

@@ -113,6 +113,23 @@ for _name, _description in (
         "feature_encoder_default_selected",
         "A default FeatureEncoder was selected during execution preparation.",
     ),
+    (
+        "transform_not_applicable",
+        "A step of with_transform() cannot be applied to what the component reads.",
+    ),
+    (
+        "transform_selected",
+        "Values are transformed right before components read them.",
+    ),
+    (
+        "transform_default_switched_off",
+        "A setting above a component switches off the transform it uses by default.",
+    ),
+    (
+        "transform_without_effect",
+        "No component uses a setting of with_transform().",
+    ),
+    ("transform_during_run", "with_transform() was called on a component of a run."),
     ("uninitialized_state_write", "A state write has no initialized predecessor."),
     ("concurrent_state_write", "Two state writes are not ordered."),
     ("unreachable_state_read", "A state read has no reachable initialized writer."),

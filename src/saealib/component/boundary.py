@@ -60,6 +60,11 @@ from saealib.component._direction import (
     _checked_direction,
     _passing,
 )
+from saealib.component._transformed_calls import (
+    _ADAPTERS,
+    _Arguments,
+    _warn_unbound,
+)
 from saealib.component.base import (
     _ACTIVE_ROLE,
     _RoleFrame,
@@ -67,6 +72,8 @@ from saealib.component.base import (
 )
 from saealib.component.position import Position
 from saealib.component.roles import (
+    ParameterKind,
+    ParameterSpec,
     Role,
     RoleMethod,
     _class_dict,
@@ -227,19 +234,23 @@ class _Contract(NamedTuple):
     keyword_variadic: str | None
     absorbed: frozenset[str]
     directed: bool
+    places: Mapping[str, int]
 
 
 def _make_contract(
     role: str,
     method: str,
     function: Callable[..., Any],
-    parameters: tuple[str, ...],
+    parameters: tuple[ParameterSpec, ...],
 ) -> _Contract:
     """Prepare the wrapper data of one role method.
 
-    ``parameters`` are the role parameter names the role checker accepted for
-    this function, so a name absent from the signature is one the boundary
-    reports under its role name once the call passes it by keyword.
+    ``parameters`` are the role parameters the role checker accepted for this
+    function, which takes the positional ones in the same places. A name absent
+    from the signature keeps its role place only when the role takes it by
+    position, ``*args`` receives it and no named positional parameter holds that
+    place; otherwise the boundary reports the value under its role name from the
+    keywords.
     """
     signature = inspect.signature(function, follow_wrapped=False)
     first = next(iter(signature.parameters.values()))
@@ -253,10 +264,36 @@ def _make_contract(
     )
     absorbed = frozenset(
         name
-        for name in parameters
+        for name in (parameter.name for parameter in parameters)
         if name not in signature.parameters
         or (name == first.name and first.kind is inspect.Parameter.POSITIONAL_ONLY)
     )
+    places: dict[str, int] = {}
+    for index, parameter in enumerate(signature.parameters.values()):
+        if index == 0:
+            continue
+        if parameter.kind in (
+            inspect.Parameter.POSITIONAL_ONLY,
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        ):
+            places[parameter.name] = index - 1
+    named_places = set(places.values())
+    has_positional_variadic = any(
+        parameter.kind is inspect.Parameter.VAR_POSITIONAL
+        for parameter in signature.parameters.values()
+    )
+    positional_role_kinds = (
+        ParameterKind.POSITIONAL_ONLY,
+        ParameterKind.POSITIONAL_OR_KEYWORD,
+    )
+    for place, parameter in enumerate(parameters):
+        if (
+            parameter.name not in signature.parameters
+            and parameter.kind in positional_role_kinds
+            and has_positional_variadic
+            and place not in named_places
+        ):
+            places[parameter.name] = place
     return _Contract(
         role=role,
         method=method,
@@ -267,6 +304,7 @@ def _make_contract(
         keyword_variadic=keyword_variadic,
         absorbed=absorbed,
         directed=method in _DIRECTED_METHODS.get(role, ()),
+        places=places,
     )
 
 
@@ -291,6 +329,7 @@ def _call(
 ) -> Any:
     binding = _binding_of(component)
     if binding is None:
+        _warn_unbound(component, contract.role, contract.method)
         return contract.function(component, *args, **kwargs)
     return _invoke(contract, binding, component, args, kwargs)
 
@@ -344,7 +383,7 @@ def _prepare_wrapper(
         cls,
         method.name,
         _make_wrapper(
-            _make_contract(role.name, method.name, function, method.parameter_names)
+            _make_contract(role.name, method.name, function, method.parameters)
         ),
     )
 
@@ -427,6 +466,22 @@ _ACTIVE_INVOCATION: Final[ContextVar[_Invocation | None]] = ContextVar(
 )
 
 
+def _same_manager_call(
+    frame: Any,
+    contract: _Contract,
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+) -> bool:
+    """Return whether ``args`` name the archive and encoder of ``frame``."""
+    current = _Arguments(contract.places, args, kwargs)
+    running = frame.arguments
+    for name in ("archive", "feature_encoder"):
+        held = running.get(name) if running is not None else None
+        if held is not current.get(name):
+            return False
+    return True
+
+
 def _invoke(
     contract: _Contract,
     binding: _Binding,
@@ -437,13 +492,37 @@ def _invoke(
     """Run one role-method call of a bound component through the boundary."""
     frame = _ACTIVE_ROLE.get()
     if frame is not None and frame.owns(component) and frame.method == contract.method:
+        if contract.role == "surrogate_manager" and not _same_manager_call(
+            frame, contract, args, kwargs
+        ):
+            return _run_body(contract, component, binding, args, kwargs)
         return contract.function(component, *args, **kwargs)
     hooks = binding.hooks
     if hooks is None:
-        with _RoleFrame(component, contract.method, contract.role):
-            result = contract.function(component, *args, **kwargs)
+        result = _run_body(contract, component, binding, args, kwargs)
         return component._finished_call(contract.method, result)
     return _invoke_with_hooks(hooks, contract, component, binding, args, kwargs)
+
+
+def _run_body(
+    contract: _Contract,
+    component: Component,
+    binding: _Binding,
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+) -> Any:
+    """Run the role method on the values its transform setting asks for."""
+    outer = _ACTIVE_ROLE.get()
+    call = _Arguments(contract.places, args, kwargs)
+    with _RoleFrame(component, contract.method, contract.role, call):
+        adapter = _ADAPTERS.get((contract.role, contract.method))
+        if adapter is None or (outer is not None and outer.owns(component)):
+            return contract.function(component, *args, **kwargs)
+
+        def run() -> Any:
+            return contract.function(component, *call.args, **call.kwargs)
+
+        return adapter(run, component, binding, call, outer)
 
 
 def _role_nesting(
@@ -545,8 +624,7 @@ def _invoke_with_hooks(
         if invocation is not None:
             token = _ACTIVE_INVOCATION.set(invocation)
         try:
-            with _RoleFrame(component, contract.method, contract.role):
-                result = contract.function(component, *args, **kwargs)
+            result = _run_body(contract, component, binding, args, kwargs)
         finally:
             if invocation is not None:
                 _ACTIVE_INVOCATION.reset(token)

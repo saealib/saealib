@@ -32,6 +32,8 @@ class PerObjectiveSurrogate(RegressionSurrogate):
         ``train_y`` does not match ``len(surrogates)`` at fit time.
     """
 
+    _one_child_per_objective = "surrogates"
+
     def __init__(self, surrogates: list[Surrogate]) -> None:
         if not surrogates:
             raise ValidationError(

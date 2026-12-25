@@ -43,6 +43,7 @@ SCANNED_SUBPACKAGES = [
     "saealib.space",
     "saealib.strategies",
     "saealib.surrogate",
+    "saealib.transforms",
     "saealib.variables",
 ]
 
@@ -126,6 +127,7 @@ def test_root_subpackages_are_explicit_and_resolvable():
         "space",
         "strategies",
         "surrogate",
+        "transforms",
         "variables",
         "viz",
     }

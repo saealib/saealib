@@ -36,9 +36,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
-from scipy.spatial import cKDTree  # type: ignore  # cKDTree has no bundled type stubs
 
 from saealib.component._declared import Declared, _stating_class
+from saealib.component._transformed_calls import (
+    _running_source,
+    _search_transform,
+    _Source,
+)
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterKind,
@@ -48,7 +52,7 @@ from saealib.component.roles import (
     register_role,
 )
 from saealib.exceptions import ValidationError
-from saealib.population._replaced import _ReplacedColumns
+from saealib.population._replaced import _nearest_rows, _ReplacedColumns
 from saealib.population.archive import Archive
 from saealib.population.genome import DenseVectorBatch
 from saealib.population.population import _in_bounds_rows, _rows_with_value
@@ -164,6 +168,24 @@ def _collection_features(
     return _encode_features(space, collection.genomes, effective)
 
 
+def _usable_features(
+    collection: Any, space: Any, feature_encoder: Any, mask: Any = None
+) -> np.ndarray:
+    """Return writable feature rows, reusing encoded rows of the running call."""
+    effective = _effective_feature_encoder(space, feature_encoder)
+    source = _running_source()
+    if (
+        source is not None
+        and source.archive is collection
+        and source.encoder is effective
+    ):
+        features = source.features
+        return features.copy() if mask is None else features[mask]
+    if mask is not None:
+        collection = collection.extract(np.flatnonzero(mask))
+    return _collection_features(collection, space, feature_encoder)
+
+
 def _archive_like_candidates(archive: Any, space: Any, feature_encoder: Any) -> Any:
     """Return ``archive`` with ``x`` in the coordinates of encoded candidates."""
     if _dense_feature_path(space, _effective_feature_encoder(space, feature_encoder)):
@@ -195,6 +217,16 @@ def _finite_target_mask(values: Any) -> np.ndarray:
     return np.asarray(
         ~np.isinf(array).any(axis=tuple(range(1, array.ndim))), dtype=bool
     )
+
+
+def _usable_target_mask(values: Any) -> np.ndarray | None:
+    """Return the rows with finite targets, warning for dropped infinite ones."""
+    mask = _finite_target_mask(values)
+    if mask.all():
+        return None
+    if mask.any():
+        _warn_excluded_training_rows(len(mask) - int(np.count_nonzero(mask)))
+    return mask
 
 
 def _warn_excluded_training_rows(count: int) -> None:
@@ -250,35 +282,56 @@ def _knn_data(
     candidate_x: np.ndarray | None,
     n_neighbors: int,
     *,
-    space: Any,
+    component: Any,
     feature_encoder: Any,
-    owner: str,
     exclude_nonfinite: bool = True,
 ) -> TrainingData:
     """Return k nearest-neighbour rows in raw or encoded feature space."""
+    owner = type(component).__name__
+    space = component.problem.space
     if candidate_x is None:
         raise ValidationError(f"{owner} requires candidate_x.")
     if target == "g":
         _constraint_values(collection, owner)
+    mask: np.ndarray | None = None
     if exclude_nonfinite:
-        collection = _exclude_nonfinite_target(collection, target)
+        mask = _finite_target_mask(collection.get_array(target))
+        if not mask.all() and mask.any():
+            _warn_excluded_training_rows(len(mask) - int(np.count_nonzero(mask)))
+        usable = np.flatnonzero(mask)
+    else:
+        usable = np.arange(len(collection), dtype=np.intp)
     effective = _effective_feature_encoder(space, feature_encoder)
-    if _dense_feature_path(space, effective):
-        idx = np.empty(0, dtype=np.intp)
-        if len(collection):
-            idx, _ = collection.get_knn(candidate_x, n_neighbors)
+    dense = _dense_feature_path(space, effective)
+    if not len(collection):
+        features = _collection_features(collection, space, effective)
+        return TrainingData(train_x=features, train_y=collection.get_array(target))
+    rows = _Source(collection, component.problem, effective)
+    source, search = _search_transform(component, np.shape(candidate_x)[-1], rows)
+    if (
+        source is not None
+        and source.archive is collection
+        and source.encoder is effective
+    ):
+        rows = source
+    if dense and search is None and (mask is None or mask.all()):
+        idx, _ = collection.get_knn(candidate_x, n_neighbors)
         return _rows_for_indices(collection, idx, target)
-    features = _encode_features(space, collection.genomes, effective)
-    target_values = collection.get_array(target)
-    if len(features) == 0 or n_neighbors < 1:
-        return TrainingData(train_x=features[:0], train_y=target_values[:0])
-    k = min(n_neighbors, len(features))
-    query = np.asarray(candidate_x, dtype=float)
-    if query.ndim == 2 and query.shape[0] == 1:
-        query = query[0]
-    _, idx = cKDTree(features).query(query, k=k)
-    idx = np.atleast_1d(idx).astype(np.intp)
-    return TrainingData(train_x=features[idx], train_y=target_values[idx])
+    if not len(usable):
+        return TrainingData(
+            train_x=rows.features[usable], train_y=collection.get_array(target)[usable]
+        )
+    if search is not None:
+        coordinates = rows.searched(search)[usable]
+        point = search.forward(candidate_x)
+    else:
+        coordinates = rows.features[usable]
+        point = np.asarray(candidate_x, dtype=float).reshape(-1)
+    local, _ = _nearest_rows(coordinates, point, n_neighbors)
+    idx = usable[local]
+    return TrainingData(
+        train_x=rows.features[idx], train_y=collection.get_array(target)[idx]
+    )
 
 
 def _require_archive_rows(archive: Any, owner: str) -> None:
@@ -564,7 +617,7 @@ class TrainingSet(Component):
 
     def _source_features(self, archive, population, feature_encoder):
         src = _source_collection(archive, population, self.source, owner=self._label)
-        return src, _collection_features(src, self.problem.space, feature_encoder)
+        return src, _usable_features(src, self.problem.space, feature_encoder)
 
 
 _KW = ParameterKind.KEYWORD_ONLY
@@ -596,10 +649,15 @@ class ArchiveObjectiveSet(TrainingSet):
     target_kind = _OBJECTIVE_TARGET
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
-        if _target_kind_of(self) in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET):
-            archive = _exclude_nonfinite_target(archive, "f")
-        train_x = _collection_features(archive, self.problem.space, feature_encoder)
-        return TrainingData(train_x=train_x, train_y=archive.f)
+        values = archive.get_array("f")
+        mask = (
+            _usable_target_mask(values)
+            if _target_kind_of(self) in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET)
+            else None
+        )
+        train_x = _usable_features(archive, self.problem.space, feature_encoder, mask)
+        train_y = values if mask is None else values[mask]
+        return TrainingData(train_x=train_x, train_y=train_y)
 
 
 @register()
@@ -617,9 +675,8 @@ class KNNObjectiveSet(TrainingSet):
             "f",
             candidate_x,
             self.n_neighbors,
-            space=self.problem.space,
+            component=self,
             feature_encoder=feature_encoder,
-            owner="KNNObjectiveSet",
             exclude_nonfinite=_target_kind_of(self)
             in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET),
         )
@@ -632,11 +689,14 @@ class ConstraintObjectiveSet(TrainingSet):
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
         g = _constraint_values(archive, "ConstraintObjectiveSet")
-        if _target_kind_of(self) in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET):
-            archive = _exclude_nonfinite_target(archive, "g")
-            g = archive.g
-        train_x = _collection_features(archive, self.problem.space, feature_encoder)
-        return TrainingData(train_x=train_x, train_y=g)
+        mask = (
+            _usable_target_mask(g)
+            if _target_kind_of(self) in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET)
+            else None
+        )
+        train_x = _usable_features(archive, self.problem.space, feature_encoder, mask)
+        train_y = g if mask is None else g[mask]
+        return TrainingData(train_x=train_x, train_y=train_y)
 
 
 class KNNConstraintObjectiveSet(TrainingSet):
@@ -653,9 +713,8 @@ class KNNConstraintObjectiveSet(TrainingSet):
             "g",
             candidate_x,
             self.n_neighbors,
-            space=self.problem.space,
+            component=self,
             feature_encoder=feature_encoder,
-            owner="KNNConstraintObjectiveSet",
             exclude_nonfinite=_target_kind_of(self)
             in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET),
         )
@@ -734,7 +793,7 @@ class ReferencePointComparisonSet(TrainingSet):
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
         comparator = _require_comparator(comparator, "ReferencePointComparisonSet")
         _require_archive_rows(archive, "ReferencePointComparisonSet")
-        train_x = _collection_features(archive, self.problem.space, feature_encoder)
+        train_x = _usable_features(archive, self.problem.space, feature_encoder)
         return _reference_point_data(
             archive, train_x, population, self.ref_source, comparator
         )

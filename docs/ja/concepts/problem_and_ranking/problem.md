@@ -80,7 +80,7 @@ Problem(
 `WeightedSumComparator`と、`weights`を取る獲得関数も同様に、`weights`を負でない重要度として読みます。独自の方向を保持するcomparatorや獲得関数はありません（[Comparator](comparators.md)を参照）。
 
 `DecompositionComparator`では`weights`が集約時の配分を表します。
-目的関数値のスケールを調整したい場合は`func`の内部でスケーリングします。
+比較器が使う目的関数値のスケールを調整したい場合は、`func`の内部でスケーリングします。サロゲートと獲得関数では、[部品ごとに変換](../surrogate_modeling/transforms.md)できます。
 `direction`は符号を、`DecompositionComparator`の`weights`は集約配分を表します。
 
 ## 読み取り専用のProblemビュー

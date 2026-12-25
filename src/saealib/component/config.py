@@ -77,6 +77,7 @@ import numpy as np
 import saealib.diagnostics as _diagnostics
 from saealib.component._bindings import _binding_of
 from saealib.component._direction import _DIRECTION
+from saealib.component._transforms import _given_steps, _own_setting, _store_setting
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 
@@ -96,6 +97,8 @@ __all__ = [
 
 
 _CONSTRUCTION_KEY: Final = "__saealib_construction__"
+# Not an identifier, so no constructor parameter has this name.
+_TRANSFORM_NAME: Final = "with_transform()"
 _REQUIRED_IMPORTABLE_ATTRIBUTE: Final = "_required_importable_parameters"
 _EXTERNAL_CONFIGURATION: Final = "_external_configuration"
 _NOT_CAPTURED: Final = "configuration_not_captured"
@@ -797,7 +800,9 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
                     f"{_type_name(cls)} takes {parameter_name!r} as a dictionary"
                 )
             keywords.update(supplied)
-    return cls(*arguments, **keywords)
+    rebuilt = cls(*arguments, **keywords)
+    _store_setting(rebuilt, _own_setting(component))
+    return rebuilt
 
 
 def _snapshot_construction(
@@ -839,6 +844,19 @@ def _snapshot_construction(
     if not updates:
         return None
     return updates
+
+
+def _setting_value(setting: Any, places: Any) -> _Value:
+    """Return a transform setting in the canonical form of a configuration."""
+    from saealib.registry import to_spec
+
+    try:
+        plain = {
+            name: to_spec(list(steps)) for name, steps in _given_steps(setting).items()
+        }
+    except ValidationError:
+        return _Value("opaque", (_type_name(type(setting)), _MISSING))
+    return _canonical_value(plain, places, set())
 
 
 def _publish_construction(
@@ -1636,6 +1654,9 @@ def capture_configuration(tree: ComponentTree) -> Configuration:
             values.append((argument.name, canonical))
             if not argument.copied:
                 uncopied.append(argument.name)
+        setting = _own_setting(component)
+        if setting is not None:
+            values.append((_TRANSFORM_NAME, _setting_value(setting, places)))
         entries.append(
             ConfigurationEntry(
                 position=position,
@@ -1848,7 +1869,10 @@ class Configuration:
                 )
             else:
                 parameters[name] = self._spec_value(value, referenced, nested)
-        return {"type": entry.class_name, "params": parameters}
+        spec = {"type": entry.class_name, "params": parameters}
+        if _TRANSFORM_NAME in parameters:
+            spec["transform"] = parameters.pop(_TRANSFORM_NAME)
+        return spec
 
     def _external_spec(
         self,
@@ -1991,7 +2015,7 @@ def _component_spec(spec: Any) -> bool:
     """Return whether ``spec`` has the shape of a component spec."""
     return (
         type(spec) is dict
-        and frozenset(spec) == {"type", "params"}
+        and frozenset(spec) - {"transform"} == {"type", "params"}
         and type(spec["type"]) is str
         and type(spec["params"]) is dict
     )
@@ -2181,9 +2205,14 @@ def _build_component(spec: Any) -> Any:
         raise ValidationError(f"{spec['type']!r} does not name a component class")
     args, kwargs = _call_arguments(cls, spec["params"])
     try:
-        return cls(*args, **kwargs)
+        built = cls(*args, **kwargs)
     except TypeError as error:
         raise ValidationError(f"Cannot build {spec['type']!r}: {error}") from error
+    if "transform" in spec:
+        from saealib.registry import build
+
+        built.with_transform(**build(_build_value(spec["transform"])))
+    return built
 
 
 def build_from_spec(spec: Any) -> Component:

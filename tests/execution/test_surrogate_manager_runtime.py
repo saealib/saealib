@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 from collections import OrderedDict
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -197,7 +198,7 @@ def _local_manager(neighbors=3, metrics=None):
     evaluator = KFoldAccuracyEvaluator(metrics=metrics or [RMSE()], n_splits=2)
     return LocalSurrogateManager(
         RBFSurrogate(GaussianKernel()), KNNObjectiveSet(neighbors), evaluator
-    )
+    ).with_transform(x=None)
 
 
 def _step(
@@ -212,6 +213,8 @@ def _step(
 
 
 class RecordingRBF(RBFSurrogate):
+    default_transform: ClassVar = {"x": None}
+
     def __init__(self, events=None, *, fail_fit: bool = False) -> None:
         super().__init__(GaussianKernel())
         self.events = events
@@ -350,7 +353,7 @@ def test_local_manager_holdout_loo_refit_false_and_post_fit_order() -> None:
         RecordingRBF(events),
         KNNObjectiveSet(3),
         KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=2),
-    )
+    ).with_transform(x=None)
     archive = archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES)
     candidates = np.array([[0.2, 0.2], [0.8, 0.1], [0.1, 0.8]])
 
@@ -390,7 +393,7 @@ def test_local_manager_holdout_loo_refit_false_and_post_fit_order() -> None:
         RBFSurrogate(GaussianKernel()),
         KNNObjectiveSet(4),
         KFoldAccuracyEvaluator(metrics=[SpearmanCorrelation(), RMSE()], n_splits=2),
-    )
+    ).with_transform(x=None)
 
     def neighbors(probe, progress, comparator):
         del probe, comparator
@@ -1104,7 +1107,7 @@ def test_registered_vector_encoder_is_used_and_invalid_encoder_refused() -> None
     archive = archive_from_rows(
         np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 5.0]]), f=FOUR_POINT_VALUES[:3]
     )
-    component = KNNObjectiveSet(1)
+    component = KNNObjectiveSet(1).with_transform(x=None)
     candidate = np.array([6.0, 4.0])
     explicit = _Scale(np.array([1.0, 1.0]))
 

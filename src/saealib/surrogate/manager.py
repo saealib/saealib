@@ -35,6 +35,7 @@ import numpy as np
 
 from saealib.algorithms.base import _require_role
 from saealib.component._declared import _MISSING_CODE, _UNKNOWN_CODE, Declared
+from saealib.component._transformed_calls import _search_transform
 from saealib.component.base import Component, _role_context
 from saealib.component.roles import (
     ParameterKind,
@@ -146,8 +147,12 @@ def _loo_accuracy(
     rows_y: np.ndarray,
     n_neighbors: int,
     accuracy_evaluator: AccuracyEvaluator,
+    search_x: np.ndarray,
 ) -> SurrogateAccuracy:
-    """Compute leave-one-out accuracy with self-exclusion."""
+    """Compute leave-one-out accuracy with self-exclusion.
+
+    ``search_x`` holds the rows in the coordinates neighbours are searched in.
+    """
     rows_y = np.atleast_2d(rows_y.T).T
     n = len(rows_x)
     if n < 2:
@@ -159,7 +164,7 @@ def _loo_accuracy(
         mask[i] = False
         loo_x = rows_x[mask]
         loo_y = rows_y[mask]
-        dists = np.sum((loo_x - rows_x[i]) ** 2, axis=1)
+        dists = np.sum((search_x[mask] - search_x[i]) ** 2, axis=1)
         idx = np.argsort(dists)[:k]
         with _accuracy_copy(surrogate, i) as surrogate_copy:
             surrogate_copy.fit(loo_x[idx], loo_y[idx])
@@ -659,8 +664,14 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
             rows_x, rows_y, n_neighbors = self._accuracy_rows(
                 archive, population, comparator, feature_encoder
             )
+            _, search = _search_transform(self.training_set, np.shape(rows_x)[-1])
             self.last_accuracy = _loo_accuracy(
-                self.surrogate, rows_x, rows_y, n_neighbors, self.accuracy_evaluator
+                self.surrogate,
+                rows_x,
+                rows_y,
+                n_neighbors,
+                self.accuracy_evaluator,
+                rows_x if search is None else search.forward(rows_x),
             )
 
     def _accuracy_rows(self, archive, population, comparator, feature_encoder):
@@ -687,12 +698,20 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
         def build_data(x):
             return self._training_data(archive, population, x, comparator, encoder)
 
+        def held_out_row(train_x, x):
+            search = None
+            if train_x.shape[1:] == np.shape(x):
+                _, search = _search_transform(self.training_set, len(x))
+            if search is not None:
+                train_x, x = search.forward(train_x), search.forward(x)
+            return _held_out_row(self._prediction_kind(), train_x, x)
+
         prediction, accuracy = _local_predict(
             self.surrogate,
             xs,
             build_data,
             lambda tx, ty: _call_post_fit(self.surrogate, tx, ty, progress),
-            lambda tx, x: _held_out_row(self._prediction_kind(), tx, x),
+            held_out_row,
             self.accuracy_evaluator if refit else None,
         )
         if accuracy is not None:

@@ -56,7 +56,7 @@ Archive-based criteria such as `NoveltyAcquisition` instead receive candidate an
 `kernel` and `polynomial_degree` are the values as configured; `resolved_kernel` and `resolved_polynomial_degree` expose what a `fit()` call actually resolves and uses, keeping the configured `RBFKernel` instance itself immutable.
 Reassigning `kernel`/`polynomial_degree`/`solver`/`alpha` invalidates any fitted state; `predict()` then raises `RuntimeError` until the next `fit()`.
 
-Kernels carrying a `length_scale` field (in the same distance units as the input data) resolve it automatically to the median pairwise training-point distance when left `None`.
+Kernels carrying a `length_scale` field (in the units of the [transformed variables](transforms.md): by default 1 is the width of the bounds) resolve it automatically to the median pairwise training-point distance when left `None`.
 
 Each kernel declares two independent degrees. `min_polynomial_degree` is the lowest degree the kernel accepts — passing anything below it, `None` included, raises `ValidationError`. `auto_polynomial_degree` is what `polynomial_degree="auto"` resolves to, which may be higher than the minimum.
 

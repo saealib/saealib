@@ -43,6 +43,12 @@ Converts predictions into scalar scores for candidate selection.
 Evaluates Surrogate accuracy and switches the configuration used during a run.
 :::
 
+:::{grid-item-card} {fa}`ruler;sd-mr-1` Transforming values
+:link: surrogate_modeling/transforms
+:link-type: doc
+Scales variables and objectives right before a component reads them.
+:::
+
 ::::
 
 ```{toctree}
@@ -53,4 +59,5 @@ surrogate_modeling/surrogate_manager
 surrogate_modeling/training_set
 surrogate_modeling/acquisition_functions
 surrogate_modeling/surrogate_switching
+surrogate_modeling/transforms
 ```

@@ -7,6 +7,7 @@ from typing import Any, Final, cast
 
 import numpy as np
 
+from saealib.component._transforms import _setting_above_copy
 from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
@@ -283,7 +284,10 @@ def _create_branch(
         trace=run.hooks.trace,
         journal=created,
     )
-    store = _driver._BindingStore(hooks=hooks)
+    store = _driver._BindingStore(
+        hooks=hooks,
+        settings=_setting_above_copy(tables.store.settings, template_position),
+    )
     copied, tree, problems = _copy_template(
         template,
         outer_problems,

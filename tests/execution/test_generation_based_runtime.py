@@ -629,7 +629,7 @@ def test_the_evaluated_generation_is_predicted_and_scored_when_a_part_needs_it(
             manager = rbf_surrogate_manager()
             manager.surrogate.fit(archive.get_array("x"), archive.get_array("f"))
             expected = manager.surrogate.predict(candidates.get_array("x")).value
-            np.testing.assert_allclose(proposal.predictions.value, expected)
+            np.testing.assert_allclose(proposal.predictions.value, expected, rtol=1e-5)
             planned = [
                 int(value)
                 for request in proposal.plan.requests

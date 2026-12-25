@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 
@@ -12,6 +12,7 @@ from saealib.component._bindings import _binding_of
 from saealib.component.config import _ExternalRebuild
 from saealib.surrogate.base import ComparisonSurrogate, RegressionSurrogate
 from saealib.surrogate.prediction import SurrogatePrediction
+from saealib.transforms import StandardScaling
 
 
 def _estimator_params(value: Any, *, deep: bool) -> Mapping[str, Any] | None:
@@ -328,6 +329,7 @@ class SklearnGPRSurrogate(SklearnSurrogate):
     """
 
     provides_uncertainty: bool = True
+    default_transform: ClassVar = {"f": StandardScaling()}
 
     def __init__(self, **kwargs: object) -> None:
         from sklearn.gaussian_process import GaussianProcessRegressor

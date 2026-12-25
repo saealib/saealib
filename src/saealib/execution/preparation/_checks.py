@@ -31,6 +31,10 @@ from saealib.execution.preparation._provenance import (
 from saealib.execution.preparation._report import _check_predictions
 from saealib.execution.preparation._representation import _check_representation
 from saealib.execution.preparation._requirements import _requirement_checks
+from saealib.execution.preparation._transforms import (
+    _check_transforms,
+    _unused_settings,
+)
 
 _Check = Callable[[_OptimizationPart], Iterable[Diagnostic]]
 _ProblemCheck = Callable[[_OptimizationPart, Any], Iterable[Diagnostic]]
@@ -46,4 +50,6 @@ _CHECKS: tuple[_Check, ...] = (
 _PROBLEM_CHECKS: tuple[_ProblemCheck, ...] = (
     _problem_component_checks,
     _check_representation,
+    _check_transforms,
+    _unused_settings,
 )

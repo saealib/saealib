@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 
@@ -127,6 +127,8 @@ class TwoCandidatesAlgorithm(Algorithm):
 
 
 class RecordingComparison(ComparisonSurrogate):
+    default_transform: ClassVar = {"x": None}
+
     def __init__(self, events=None) -> None:
         self.events = events
         self.fit_calls = self.post_fit_calls = 0

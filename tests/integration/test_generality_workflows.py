@@ -352,6 +352,7 @@ def test_public_runtime_invokes_ehvi_acquisition(
         termination=max_fe(8),
         comparator=ParetoComparator(),
     )
+    optimizer.with_transform(x=None)
     with checked_runtime(optimizer, seed=5) as runtime:
         runtime.run()
         result = runtime.result()

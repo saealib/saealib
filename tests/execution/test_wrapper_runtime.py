@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from contextlib import closing
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import pytest
@@ -242,6 +242,7 @@ def test_wrapper_parts_apply_several_hooks_in_order_and_change_driven_values() -
 
 
 class _ComparisonModel(ComparisonSurrogate):
+    default_transform: ClassVar = {"x": None}
     provides_uncertainty = True
 
     def __init__(self) -> None:

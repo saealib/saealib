@@ -39,7 +39,7 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 | `get(key, default=None)` | 存在しない属性なら`default`を返す、安全な取得 |
 | `append(element=None, **kwargs)` | 個体を1件追加する |
 | `extend(other)` | 別の`Population`またはdictから個体群をまとめて追加する |
-| `extract(indices)` | インデックス配列/スライスで部分集合を新しい`Population`として取り出す |
+| `extract(indices)` | インデックス配列、boolマスク、スライスで部分集合を新しい`Population`として取り出す。boolマスクは有効な行ごとに1要素必要 |
 | `truncate(new_size)` / `delete(index)` / `clear()` | サイズ変更と削除 |
 | `reorder(order)` / `argsort(name, reverse=False)` | 並べ替え |
 | `empty_like(capacity=None)` | 同じスキーマの空`Population`を作る |
@@ -51,6 +51,8 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 
 `set_cache`/`get_cache`によるキャッシュは、`append`/`delete`/`update_array`/`add_columns`/`drop_columns`など個体群を変更する操作を呼ぶたびに自動的に無効化されます。
 `drop_columns`は、設計変数・目的関数・制約・制約違反・候補ID・目的値の出所・`in_bounds`の各列を残し、アーカイブでは`key_attr`列と`append`ポリシーのアーカイブの観測列も残します。これらを削除しようとすると`ValidationError`を送出します。使用中の部品が要求する列を削除すると、その列を読む次の`ask`または`tell`が`KeyError`で失敗します。`append`や`truncate`と同じく、どちらの操作も有効な`Individual`ビューを無効化し、同じ個体群の並行変更は未対応です。
+`extend()`に`genome`または`genomes`を含む列マッピングを渡すと、行数はそのゲノムから数え、長さの異なる列は`ValidationError`になります。
+
 [NSGA2Comparator](../problem_and_ranking/comparators.md)がフロント分割と混雑度距離の計算結果を世代内で使い回す際に、この仕組みを利用しています。
 
 ```python
@@ -87,7 +89,7 @@ pop[0:1]  # a Population containing only the first individual
 
 `Archive`は、`ArchiveMixin`を`Population`にミックスインした具象クラスで、評価済み解を重複なく蓄積する目的で使います。
 
-`add(element, **kwargs)`は`append`とほぼ同じ引数を取りますが、重複解を無視する点が異なります。
+`add(element, **kwargs)`は`append`とほぼ同じ引数を取りますが、重複解を無視する点が異なります。実行がすでにアーカイブにある点の真の評価を追加し、その`f`または`g`が保存値と異なる場合、実行ごとに1回`RuntimeWarning`を送出します。アーカイブと`result()`は最初の値を保持し、後の値はPopulationまたはParetoアーカイブに残ることがあります。
 重複判定に使う属性は`key_attr`引数（既定`"x"`）で指定し、`atol`/`rtol`で許容誤差を調整します。
 `get_knn(x, k)`はkd-tree（初回呼び出し時に遅延構築される）による近傍検索を提供し、[LocalSurrogateManager](../surrogate_modeling/surrogate_manager.md)の既定`training_set`が候補ごとの局所学習データを集める際に使います。
 
@@ -121,13 +123,13 @@ idx, dist = arc.get_knn(np.array([0.1, 0.2]), k=1)
 
 `ArchiveMixin`/`ParetoMixin`は、`Population`のサブクラスに多重継承でミックスインするという前提で設計されています。
 独自の個体群管理ロジックが必要な場合、これらのMixinを組み合わせた新しいクラス（`class MyArchive(ArchiveMixin, Population): ...`）を定義できます。
-また[Algorithm](../search_algorithms/algorithm.md)の`population_class`/`archive_class`をオーバーライドすれば、`Initializer`が生成するPopulation/Archiveを独自サブクラスに差し替えられます。 どちらも標準の`Population`/`Archive`が既定のため、オーバーライドは任意です。
+
 
 ## 関連コンポーネント
 
 - [Initializer](../execution_and_evaluation/initialization.md)：`Population`/`Archive`/`ParetoArchive`を実行開始時に構築する
 - [OptimizationState](optimization_state.md)：構築後の`Population`/`Archive`/`ParetoArchive`を保持する状態オブジェクト
-- [Algorithm](../search_algorithms/algorithm.md)：`population_class`/`archive_class`で具象クラスを差し替える
+- [Algorithm](../search_algorithms/algorithm.md)：作業用Populationと`FeedbackResult`を消費する
 - [Comparator](../problem_and_ranking/comparators.md)：`set_cache`/`get_cache`によるソート結果の使い回し
 - [Dominance](../problem_and_ranking/dominance.md)：`ParetoArchive`が非優越解判定に使う`Dominator`
 - [SurrogateManager](../surrogate_modeling/surrogate_manager.md)：`Archive.get_knn`を使う局所学習データの収集

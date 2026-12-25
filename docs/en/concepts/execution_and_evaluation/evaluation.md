@@ -13,7 +13,7 @@ page_type: concept
 An Evaluator receives an `EvaluationRequest` and returns an `EvaluationResult`.
 The request carries a request ID, candidate IDs, a payload (`GenomeBatch` or dense array), requested outputs, and metadata. The Runtime matches returned rows by candidate ID; `EvaluationResult.f` and `g` must have matching row counts, and `candidate_ids` must be unique and match the result row count when present.
 
-When `Problem.evaluation_adapter` is set, `SerialEvaluator` calls `EvaluationAdapter.transform(genomes, request)` and passes that return value to `Problem.evaluate_batch()`. When it is unset and the payload is a `DenseVectorBatch`, `SerialEvaluator` passes `DenseVectorBatch.array` as the payload.
+When `Problem.evaluation_adapter` is set, `SerialEvaluator` and `JoblibEvaluator` call `EvaluationAdapter.transform(genomes, request)` once per request in the calling process. `SerialEvaluator` passes that return value to `Problem.evaluate_batch()`; `JoblibEvaluator` evaluates its rows in the workers. When it is unset and the payload is a `DenseVectorBatch`, `SerialEvaluator` passes `DenseVectorBatch.array` as the payload.
 
 `EvaluationResult` is a dataclass holding:
 

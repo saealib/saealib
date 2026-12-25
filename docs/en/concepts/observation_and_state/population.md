@@ -39,7 +39,7 @@ On the Genome-native path, the GenomeBatch and SearchSpace contracts own the rep
 | `get(key, default=None)` | A safe getter that returns `default` if the attribute doesn't exist |
 | `append(element=None, **kwargs)` | Adds a single individual |
 | `extend(other)` | Adds a batch of individuals from another `Population` or a dict |
-| `extract(indices)` | Extracts a subset as a new `Population`, via an index array or slice |
+| `extract(indices)` | Extracts a subset as a new `Population`, via an index array, boolean mask, or slice; a boolean mask must have one entry per active row |
 | `truncate(new_size)` / `delete(index)` / `clear()` | Resizing and deletion |
 | `reorder(order)` / `argsort(name, reverse=False)` | Reordering |
 | `empty_like(capacity=None)` | Creates an empty `Population` with the same schema |
@@ -51,6 +51,8 @@ On the Genome-native path, the GenomeBatch and SearchSpace contracts own the rep
 
 The cache from `set_cache`/`get_cache` is automatically invalidated whenever an operation that changes the population — `append`/`delete`/`update_array`/`add_columns`/`drop_columns`, etc. — is called.
 `drop_columns` keeps the design-variable, objective, constraint, constraint-value, candidate-identity, objective-source, and `in_bounds` columns, and an archive also keeps its `key_attr` column and the observation columns of an `append` archive; asking to drop any of them raises `ValidationError`. Dropping a column that a component in use requires makes the next `ask` or `tell` that reads it fail with `KeyError`. Like `append` and `truncate`, both operations invalidate live `Individual` views, and concurrent mutation of the same population is not supported.
+When `extend()` receives a column mapping with `genome` or `genomes`, the row count comes from those genomes, and a column of another length raises `ValidationError`.
+
 [NSGA2Comparator](../problem_and_ranking/comparators.md) uses this mechanism when reusing its front-splitting and crowding-distance computation results within a generation.
 
 ```python
@@ -87,7 +89,7 @@ Individual-attribute arrays share the same individual count and schema, and muta
 
 `Archive` is a concrete class mixing `ArchiveMixin` into `Population`, used to accumulate evaluated solutions without duplicates.
 
-`add(element, **kwargs)` takes almost the same arguments as `append`, but differs in that it ignores duplicate solutions.
+`add(element, **kwargs)` takes almost the same arguments as `append`, but differs in that it ignores duplicate solutions. When a run adds a true evaluation of a point the archive already holds and its `f` or `g` differs from the stored values, the run emits one `RuntimeWarning`; the archive and `result()` keep the first value, and a later value may remain in the population or the Pareto archive.
 The attribute used for duplicate detection is specified via the `key_attr` argument (default `"x"`), with `atol`/`rtol` adjusting the tolerance.
 `get_knn(x, k)` provides nearest-neighbor search via a kd-tree (lazily built on first call), used by [LocalSurrogateManager](../surrogate_modeling/surrogate_manager.md)'s default `training_set` when gathering per-candidate local training data.
 
@@ -121,13 +123,13 @@ A search-time ε relaxation stays on the comparator and is not written to the ar
 
 `ArchiveMixin`/`ParetoMixin` are designed on the assumption that they're mixed into a subclass of `Population` via multiple inheritance.
 If you need custom population-management logic, you can define a new class combining these mixins (`class MyArchive(ArchiveMixin, Population): ...`).
-You can also override [Algorithm](../search_algorithms/algorithm.md)'s `population_class`/`archive_class` to swap the Population/Archive that `Initializer` generates for your own custom subclass. Both default to the standard `Population`/`Archive`, so the override is optional.
+
 
 ## Related components
 
 - [Initializer](../execution_and_evaluation/initialization.md): Constructs `Population`/`Archive`/`ParetoArchive` at the start of a run
 - [OptimizationState](optimization_state.md): The state object holding the constructed `Population`/`Archive`/`ParetoArchive`
-- [Algorithm](../search_algorithms/algorithm.md): Swaps the concrete classes via `population_class`/`archive_class`
+- [Algorithm](../search_algorithms/algorithm.md): Consumes the working population and `FeedbackResult`
 - [Comparator](../problem_and_ranking/comparators.md): Reuses sort results via `set_cache`/`get_cache`
 - [Dominance](../problem_and_ranking/dominance.md): The `Dominator` `ParetoArchive` uses to judge non-dominated solutions
 - [SurrogateManager](../surrogate_modeling/surrogate_manager.md): Gathering local training data via `Archive.get_knn`

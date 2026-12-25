@@ -2156,3 +2156,36 @@ def test_rollback_restores_local_manager_loo_accuracy() -> None:
         assert run.ledger.charged == 13
         assert manager.last_accuracy is not None
         assert manager.last_accuracy.n_samples == 8
+
+
+def test_predicted_feedback_inner_generation_marks_rows_unevaluated(
+    checked_runtime,
+) -> None:
+    from _support.strategy_builders import generation_strategy
+
+    from saealib import Optimizer
+
+    class MaskRecordingGA(RecordingGA):
+        def __init__(self, **options: Any) -> None:
+            super().__init__(**options)
+            self.masks: list[np.ndarray] = []
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            self.masks.append(np.array(feedback.evaluated_mask, copy=True))
+            super().tell(population, offspring, feedback, comparator=comparator)
+
+    problem = optional_constraint_sphere_problem()
+    algorithm = baseline_ga(problem, cls=MaskRecordingGA)
+    optimizer = Optimizer(
+        problem,
+        strategy=generation_strategy(problem, algorithm=algorithm, gen_ctrl=1),
+        initializer=RandomInitializer(8, 4, seed=0),
+        termination=max_gen(1),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.run()
+        bound = runtime.optimizer.strategy.algorithm
+        masks = list(bound.masks)
+    assert masks
+    assert any(not mask.any() for mask in masks)
+    assert any(mask.any() for mask in masks)

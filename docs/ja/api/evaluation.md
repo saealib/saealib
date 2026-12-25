@@ -9,7 +9,7 @@ page_type: reference
 ## Evaluatorと評価リクエスト
 
 Evaluatorは、payloadが`GenomeBatch`（または密な配列）の`EvaluationRequest`を受け取り、`EvaluationResult`を返します。
-`Problem.evaluation_adapter`が設定されている場合、`Problem.evaluate_batch()`は`EvaluationAdapter.transform(genomes, request)`の戻り値を受け取ります。未設定でpayloadが`DenseVectorBatch`の場合、`SerialEvaluator`は`DenseVectorBatch.array`をpayloadとして使います。
+`Problem.evaluation_adapter`が設定されている場合、`SerialEvaluator`は呼び出し元プロセスでリクエストごとに1回`EvaluationAdapter.transform(genomes, request)`を呼んで戻り値を`Problem.evaluate_batch()`に渡し、`JoblibEvaluator`も同じ呼び方で変換した行をワーカー内で評価します。未設定でpayloadが`DenseVectorBatch`の場合、`SerialEvaluator`は`DenseVectorBatch.array`をpayloadとして使います。
 `EvaluationResult`が持つのは生の`f`と`g`（`cv`なし）で、その形状と行数が一致している必要があります。`candidate_ids`を指定した場合は一意で、結果の行数と一致しなければなりません。`Evaluator.submit`が`candidate_ids`を返す場合は、リクエストの候補IDと完全に一致しなければなりません。
 
 ```{eval-rst}

@@ -165,18 +165,22 @@ def test_a_step_publishes_once_and_advances() -> None:
         runtime.close()
 
 
-def test_an_empty_proposal_finishes_the_run() -> None:
+def test_an_unstarted_empty_proposal_is_refused() -> None:
     node = ScriptedStrategy(
         n=0, plan_factory=lambda strategy, offspring: EvaluationPlan()
     )
     runtime = scripted_runtime(node)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.step() is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "empty_proposal"
+        with pytest.raises(
+            ConfigurationError,
+            match=r"ScriptedStrategy.*population is empty.*no candidates were "
+            r"proposed.*use an initializer, or a strategy that proposes candidates "
+            r"from an empty population",
+        ):
+            runtime.step()
         assert runtime.ledger.charged == 0
-        assert runtime.optimization.step_index == 2
-        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimization.step_index == 1
     finally:
         runtime.close()
 
@@ -590,7 +594,12 @@ def test_a_finished_run_does_no_work() -> None:
     node = ScriptedStrategy(
         n=0, plan_factory=lambda strategy, offspring: EvaluationPlan()
     )
-    runtime = scripted_runtime(node)
+    runtime = _runtime_configured(
+        Optimizer(strategy=node, initializer=DrawingInitializer(1)),
+        sphere_problem_bounded_by_five(),
+        ScriptedEvaluator(),
+        seed=11,
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
@@ -703,9 +712,9 @@ def test_a_component_that_only_declares_the_optimization_role_is_driven() -> Non
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.step() is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "empty_proposal"
-        assert runtime.optimization.observation.finish_reason == "empty_proposal"
+        with pytest.raises(ConfigurationError, match="Independent"):
+            runtime.step()
+        assert runtime.optimization.finish_reason is None
     finally:
         runtime.close()
 
@@ -2519,6 +2528,181 @@ def test_a_reevaluated_candidate_keeps_the_archived_value() -> None:
         runtime.close()
 
 
+def _reevaluated_point_run(checked_runtime, mode: str):
+    from saealib import Algorithm, RandomInitializer
+    from saealib.problem import InequalityConstraint
+    from saealib.strategies import DirectStrategy
+
+    class Again(Algorithm):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            candidates = population.empty_like(capacity=len(population))
+            if len(population):
+                candidates.extend({"x": population.x})
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del population, offspring, feedback, comparator
+
+    if mode == "f":
+        calls = [0]
+
+        def objective(x):
+            calls[0] += 1
+            return np.array([float(x[0]) + (10.0 if calls[0] <= 3 else 0.0)])
+
+        constraints = []
+        problem = Problem(
+            func=objective,
+            dim=1,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[0.0],
+            ub=[1.0],
+        )
+    else:
+        calls = [0]
+
+        def objective(x):
+            return np.array([float(x[0])])
+
+        def constraint(x):
+            calls[0] += 1
+            return float(x[0]) + (10.0 if calls[0] <= 3 else 0.0)
+
+        constraints = [InequalityConstraint(constraint)]
+        problem = Problem(
+            func=objective,
+            dim=1,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[0.0],
+            ub=[1.0],
+            constraints=constraints,
+        )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(3, algorithm=Again()),
+        initializer=RandomInitializer(3, 3, seed=0),
+        termination=max_fe(6),
+    )
+    with (
+        pytest.warns(
+            RuntimeWarning,
+            match=r"archive and result\(\) keep the first value, and a later "
+            r"value may remain in the population or the Pareto archive",
+        ) as recorded,
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        state = runtime.run()
+        result = runtime.result()
+    assert len(recorded) == 1
+    assert len(state.archive) == 3
+    assert len(result.f) == 1
+    if mode == "f":
+        assert np.all(np.asarray(state.archive.get_array("f")) >= 10.0)
+        assert np.all(np.asarray(result.f) >= 10.0)
+    else:
+        assert np.all(np.asarray(state.archive.get_array("g")).reshape(-1) >= 10.0)
+
+
+@pytest.mark.parametrize("mode", ["f", "g"])
+def test_a_reevaluated_point_with_different_values_warns_once(
+    checked_runtime, mode: str
+) -> None:
+    _reevaluated_point_run(checked_runtime, mode)
+
+
+def test_a_reevaluated_point_with_equal_values_does_not_warn(
+    checked_runtime,
+) -> None:
+    from saealib import Algorithm, RandomInitializer
+    from saealib.strategies import DirectStrategy
+
+    class Again(Algorithm):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            candidates = population.empty_like(capacity=len(population))
+            if len(population):
+                candidates.extend({"x": population.x})
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del population, offspring, feedback, comparator
+
+    def objective(x):
+        return np.array([float(x[0])])
+
+    problem = Problem(
+        func=objective,
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0],
+        ub=[1.0],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(3, algorithm=Again()),
+        initializer=RandomInitializer(3, 3, seed=0),
+        termination=max_fe(6),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        state = runtime.run()
+    assert len(state.archive) == 3
+
+
+def test_a_reevaluated_point_with_a_tiny_value_difference_warns(
+    checked_runtime,
+) -> None:
+    from saealib import Algorithm, RandomInitializer
+    from saealib.strategies import DirectStrategy
+
+    class Again(Algorithm):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            candidates = population.empty_like(capacity=len(population))
+            if len(population):
+                candidates.extend({"x": population.x})
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del population, offspring, feedback, comparator
+
+    calls = [0]
+
+    def objective(x):
+        del x
+        calls[0] += 1
+        return np.array([1e-13 if calls[0] <= 3 else 5e-13])
+
+    problem = Problem(
+        func=objective,
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0],
+        ub=[1.0],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(3, algorithm=Again()),
+        initializer=RandomInitializer(3, 3, seed=0),
+        termination=max_fe(6),
+    )
+    with (
+        pytest.warns(
+            RuntimeWarning,
+            match=r"archive and result\(\) keep the first value, and a later "
+            r"value may remain in the population or the Pareto archive",
+        ) as recorded,
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        state = runtime.run()
+    assert len(recorded) == 1
+    np.testing.assert_array_equal(state.archive.get_array("f"), np.full((3, 1), 1e-13))
+
+
 def test_a_retry_adopts_the_earliest_matching_record() -> None:
     node = ScriptedStrategy(n=2)
     runtime = scripted_runtime(node, seed=179)
@@ -3076,7 +3260,12 @@ def test_the_fatal_ledger_is_checked_before_the_finished_return() -> None:
     node = ScriptedStrategy(
         n=0, plan_factory=lambda strategy, offspring: EvaluationPlan()
     )
-    runtime = scripted_runtime(node)
+    runtime = _runtime_configured(
+        Optimizer(strategy=node, initializer=DrawingInitializer(1)),
+        sphere_problem_bounded_by_five(),
+        ScriptedEvaluator(),
+        seed=11,
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
@@ -5019,16 +5208,16 @@ def test_the_stop_condition_is_not_consulted_while_a_trial_is_open() -> None:
         runtime.close()
 
 
-def test_an_empty_proposal_reports_empty_proposal() -> None:
+def test_an_empty_proposal_without_evaluation_names_the_strategy() -> None:
     node = ScriptedStrategy(
         n=0, plan_factory=lambda strategy, offspring: EvaluationPlan()
     )
     runtime = scripted_runtime(node)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.step() is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "empty_proposal"
-        assert runtime.optimization.observation.finish_reason == "empty_proposal"
+        with pytest.raises(ConfigurationError, match="ScriptedStrategy"):
+            runtime.step()
+        assert runtime.optimization.finish_reason is None
     finally:
         runtime.close()
 
@@ -5688,7 +5877,12 @@ def test_the_intake_records_a_carried_step_zero_row_and_no_later_unplanned_row()
 def test_a_duplicate_genome_leaves_the_first_intake_row_in_the_archive() -> None:
     runtime = _builtin(DuplicateGenome(99.0))
     try:
-        assert runtime.step() is StepStatus.ADVANCED
+        with pytest.warns(
+            RuntimeWarning,
+            match=r"archive and result\(\) keep the first value, and a later "
+            r"value may remain in the population or the Pareto archive",
+        ):
+            assert runtime.step() is StepStatus.ADVANCED
         assert runtime.ledger.charged == 1
         archived = collection_rows(runtime.optimization.published.archive)
         assert len(archived["id"]) == 1

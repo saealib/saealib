@@ -316,6 +316,21 @@ class TestPopulationExtract:
         assert sub is not populated_pop
         assert isinstance(sub, Population)
 
+    def test_extract_boolean_mask_selects_true_rows_and_checks_length(
+        self, populated_pop: Population
+    ) -> None:
+        mask = np.array([True, False, True, False, False])
+        selected = populated_pop.extract(mask)
+        assert len(selected) == 2
+        np.testing.assert_array_equal(selected.x, populated_pop.x[mask])
+        np.testing.assert_array_equal(
+            populated_pop.extract(mask.tolist()).x, populated_pop.x[mask]
+        )
+        assert len(populated_pop.extract([False] * len(populated_pop))) == 0
+        assert len(populated_pop.extract([])) == 0
+        with pytest.raises(ValidationError, match="boolean mask length"):
+            populated_pop.extract([True, False])
+
 
 # ===========================================================================
 # Population Truncate Tests

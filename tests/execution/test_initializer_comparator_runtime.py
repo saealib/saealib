@@ -462,8 +462,13 @@ def test_a_zero_count_initializer_proposes_nothing(
     _, runtime = recording_initializer_runtime(initializer, target, evaluator=evaluator)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.step() is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "empty_proposal"
+        with pytest.raises(
+            ConfigurationError,
+            match=r"RecordingStepStrategy.*population is empty.*no candidates "
+            r"were proposed.*use an initializer, or a strategy that proposes "
+            r"candidates from an empty population",
+        ):
+            runtime.step()
         assert runtime.ledger.charged == 0
         assert evaluator.submitted == []
         assert len(runtime.optimization.published.population) == 0

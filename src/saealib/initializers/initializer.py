@@ -15,6 +15,7 @@ from saealib.space import BoundsService
 from saealib.space.representation import (
     RepresentationSpec,
 )
+from saealib.space.vector import _require_finite_bounds
 
 _MAX_QMC_SEED = int(np.iinfo(np.int64).max)
 
@@ -39,6 +40,7 @@ def _lhs_samples(problem: Problem, source: Any, count: int) -> np.ndarray:
 
     bounds_srv = cast(BoundsService, problem.space.services.require("BoundsService"))
     lb, ub = bounds_srv.bounds
+    _require_finite_bounds(lb, ub)
     samples = _qmc_latin_hypercube(problem.dim, source, count)
     return scipy.stats.qmc.scale(samples, lb, ub)
 
@@ -49,6 +51,7 @@ def _uniform_samples(
     """Return ``count`` uniform random samples within the bounds."""
     bounds_srv = cast(BoundsService, problem.space.services.require("BoundsService"))
     lb, ub = bounds_srv.bounds
+    _require_finite_bounds(lb, ub)
     return rng.uniform(lb, ub, size=(count, problem.dim))
 
 
@@ -58,6 +61,7 @@ def _sobol_samples(problem: Problem, source: Any, count: int) -> np.ndarray:
 
     bounds_srv = cast(BoundsService, problem.space.services.require("BoundsService"))
     lb, ub = bounds_srv.bounds
+    _require_finite_bounds(lb, ub)
     samples = _qmc_sobol_samples(problem.dim, source, count)
     return scipy.stats.qmc.scale(samples, lb, ub)
 

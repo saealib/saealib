@@ -1026,3 +1026,79 @@ def test_a_permutation_receiver_breeds_from_a_population_of_odd_size() -> None:
             runtime.step()
         assert child.observation.gen == 2
         assert child.observation.fe == 4 + 1 + 5 + 5
+
+
+def test_receive_warns_when_a_received_row_repeats_an_archived_point(
+    checked_runtime,
+) -> None:
+    from _support.strategy_builders import baseline_ga
+
+    from saealib import DirectStrategy, Problem, max_fe
+    from saealib.initializers import Initializer
+
+    calls = [0]
+
+    def objective(x):
+        calls[0] += 1
+        return np.array([float(x[0]) + (10.0 if calls[0] > 5 else 0.0)])
+
+    problem = Problem(
+        objective,
+        1,
+        1,
+        np.array([-1.0]),
+        lb=[0.0],
+        ub=[1.0],
+    )
+
+    class Fixed(Initializer):
+        def __init__(self, rows):
+            self.rows = np.asarray(rows, dtype=float).reshape(-1, 1)
+
+        def initial_candidates(self, population, archive, *, progress, limit):
+            del archive, progress, limit
+            candidates = population.empty_like(capacity=len(self.rows))
+            candidates.extend({"x": self.rows})
+            return candidates
+
+    inner = Optimizer(
+        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        initializer=Fixed([[0.1], [0.2], [0.3]]),
+        termination=max_gen(5),
+    )
+
+    class Host(DirectStrategy):
+        def __init__(self, algorithm, template, target):
+            super().__init__(2, algorithm=algorithm)
+            self.inner = template
+            self.target = target
+
+        def propose(self, population, archive, *, progress, limit, comparator=None):
+            del progress, limit, comparator
+            branch = self.branch(self.inner, key=0)
+            branch.step_once()
+            branch.receive(np.array([[0.1], [0.2]]), self.target)
+            branch.step_once()
+            return Proposal(candidates=population.empty_like(capacity=0), generations=1)
+
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ) -> None:
+            del results, population, archive, progress, comparator
+
+    optimizer = Optimizer(
+        problem,
+        strategy=Host(baseline_ga(problem), inner, "archive"),
+        initializer=Fixed([[0.7], [0.8]]),
+        termination=max_fe(6),
+    )
+    with (
+        pytest.warns(
+            RuntimeWarning,
+            match=r"archive and result\(\) keep the first value, and a later "
+            r"value may remain in the population or the Pareto archive",
+        ) as recorded,
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+    assert len(recorded) == 1

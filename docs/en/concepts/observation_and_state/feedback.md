@@ -50,7 +50,7 @@ Each row is identified by `candidate_ids`; IDs are unique, and `f`, `g`, `cv`, `
 ## True, predicted, mixed, and empty feedback
 
 `TrueOnlyFeedback` returns only rows completed by true evaluation.
-`PredictedFeedback` returns the objective prediction channel for all candidates and requires an `"objective"` channel in the prediction. A run whose surrogate predicts labels, ranks, or constraint values is refused with it.
+`PredictedFeedback` returns the objective prediction channel for all candidates with `evaluated_mask` false for every row, and requires an `"objective"` channel in the prediction. A run whose surrogate predicts labels, ranks, or constraint values is refused with it.
 `MixedFeedback` gives priority to true evaluation and fills the remaining rows with objective predictions.
 When the surrogate predicts something other than objective values, a builder receives a prediction without the `"objective"` channel. `IndividualBasedStrategy` then passes only the rows that have a value to `Algorithm.tell()`, and calls it for no row if none was evaluated.
 `PSO` receives a row for every particle from every strategy and every builder; a particle the builder gives no value has NaN in `f` and `g` and an infinite `cv` (see [Algorithm](../search_algorithms/algorithm.md)).

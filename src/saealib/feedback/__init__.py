@@ -824,7 +824,7 @@ class TrueOnlyFeedback(FeedbackBuilder):
 
 @register()
 class PredictedFeedback(FeedbackBuilder):
-    """Return the objective prediction channel."""
+    """Return the objective prediction channel with ``evaluated_mask`` false."""
 
     _requires_predictions: bool = True
 
@@ -850,7 +850,7 @@ class PredictedFeedback(FeedbackBuilder):
         values = prediction.value
         if values.shape[0] != n:
             raise ValidationError("prediction rows do not match candidates")
-        mask = np.ones(n, dtype=bool)
+        mask = np.zeros(n, dtype=bool)
         return FeedbackResult(
             ids,
             np.array(values, dtype=np.float64, copy=True),

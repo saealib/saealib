@@ -24,6 +24,7 @@ from __future__ import annotations
 import enum
 import numbers
 import re
+import warnings
 import weakref
 from collections.abc import Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
@@ -1205,6 +1206,36 @@ def _copy_declared_columns(candidates: Population, archive: Any) -> None:
             archive.update_array(name, values)
 
 
+def _warn_reevaluated_point(
+    run: Any, archive: Any, index: int, entry: Mapping[str, Any]
+) -> None:
+    """Warn once per run when the archive keeps an earlier value for a point."""
+    if run is None or getattr(run, "_reevaluated_point_warned", False):
+        return
+
+    def same(left: Any, right: Any) -> bool:
+        left_arr = np.asarray(left, dtype=float)
+        right_arr = np.asarray(right, dtype=float)
+        return left_arr.shape == right_arr.shape and bool(
+            np.allclose(left_arr, right_arr, rtol=1e-12, atol=0.0, equal_nan=True)
+        )
+
+    differs = not same(archive.get_array("f")[index], entry["f"])
+    if not differs and "g" in archive.schema and "g" in entry:
+        differs = not same(archive.get_array("g")[index], entry["g"])
+    if not differs:
+        return
+    run._reevaluated_point_warned = True
+    warnings.warn(
+        "a true evaluation of a point the archive already holds was dropped "
+        "because its objective or constraint values differ from the stored "
+        "values; the archive and result() keep the first value, and a later "
+        "value may remain in the population or the Pareto archive",
+        RuntimeWarning,
+        stacklevel=3,
+    )
+
+
 def _intake(
     owner: Population,
     rows: Any,
@@ -1213,6 +1244,7 @@ def _intake(
     *,
     population: Population | None = None,
     columns: Iterable[str] | None = (),
+    run: Any = None,
 ) -> None:
     """Record evaluated rows of ``owner`` in an optimization node's collections.
 
@@ -1233,6 +1265,11 @@ def _intake(
         Further columns of ``owner`` to copy into an archive entry, read as
         `append_archive_rows` reads them.  The empty iterable copies the
         standard fields only, ``None`` every column the target declares.
+    run : run or None, optional
+        Run whose archive state is being recorded.  When given, a true
+        evaluation the archive drops because it already holds that point with
+        different objective or constraint values emits one ``RuntimeWarning``
+        per run.
 
     Notes
     -----
@@ -1244,7 +1281,18 @@ def _intake(
     the archive's entry.
     """
     chosen = np.asarray(tuple(rows), dtype=np.intp)
-    append_archive_rows(archive, pareto_archive, owner, chosen, columns=columns)
+
+    def kept_existing(target: Any, index: int, entry: Mapping[str, Any]) -> None:
+        _warn_reevaluated_point(run, target, index, entry)
+
+    append_archive_rows(
+        archive,
+        pareto_archive,
+        owner,
+        chosen,
+        columns=columns,
+        on_kept_existing=kept_existing if run is not None else None,
+    )
     if population is not None:
         population._extend_internal(owner.extract(chosen), preserve_ids=True)
 

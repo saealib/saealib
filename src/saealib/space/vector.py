@@ -28,6 +28,22 @@ __all__ = ["VectorSpace"]
 _CANONICAL_NAN = np.uint64(0x7FF8000000000000)
 
 
+def _require_finite_bounds(lb: Any, ub: Any) -> None:
+    """Refuse sampling between bounds with a dimension that has no finite bound."""
+    lb_arr = np.asarray(lb, dtype=float)
+    ub_arr = np.asarray(ub, dtype=float)
+    finite = np.isfinite(lb_arr) & np.isfinite(ub_arr)
+    if finite.all():
+        return
+    bad = np.flatnonzero(~finite)
+    names = ", ".join(str(int(index)) for index in bad)
+    raise ValidationError(
+        f"variables {names} have no finite bounds; the bundled initializers "
+        "need finite bounds, so give finite bounds or use an initializer of "
+        "your own that does not sample between the bounds"
+    )
+
+
 def _canonical_rows(array: np.ndarray) -> np.ndarray:
     bits = np.array(array, dtype=np.float64, copy=True).view(np.uint64)
     bits[bits == np.uint64(0x8000000000000000)] = 0
@@ -402,6 +418,9 @@ class VectorSpace:
         """Sample n random genomes uniformly within bounds."""
         if not isinstance(n, int) or n < 0:
             raise ValidationError(f"n must be a non-negative integer, got {n!r}")
+        if n == 0:
+            return DenseVectorBatch(np.empty((0, self._dim), dtype=np.float64))
+        _require_finite_bounds(self._lb, self._ub)
         generator = _sampling_generator(rng)
         data = generator.uniform(self._lb, self._ub, size=(n, self._dim))
         return DenseVectorBatch(data)

@@ -9,7 +9,13 @@ import pytest
 
 from saealib.exceptions import ValidationError
 from saealib.population import Population, PopulationAttribute
-from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
+from saealib.population.genome import (
+    DenseVectorBatch,
+    GenomeBatch,
+    ObjectBatch,
+    PermutationBatch,
+    VariableLengthBatch,
+)
 from saealib.space.services import DenseNumericView
 
 
@@ -492,3 +498,106 @@ def test_object_batch_rebuilds_after_mutating_object_storage() -> None:
     _assert_object_state(extracted, ("c",))
     extracted.clear()
     _assert_object_state(extracted, ())
+
+
+@pytest.mark.parametrize("key", ["genome", "genomes"])
+def test_extend_with_only_genomes_counts_rows_from_each_batch_type(key: str) -> None:
+    dense_batch = DenseVectorBatch([[1.0, 2.0], [3.0, 4.0]])
+    dense = _dense_population(capacity=1)
+    dense.extend({key: dense_batch})
+    assert len(dense) == 2
+    np.testing.assert_array_equal(
+        cast(DenseVectorBatch, dense.genomes).array, dense_batch.array
+    )
+    np.testing.assert_array_equal(dense.x, dense_batch.array)
+
+    object_batch = ObjectBatch(["c", "d"])
+    objects = Population(
+        [PopulationAttribute("f", np.float64)],
+        init_capacity=1,
+        genomes=ObjectBatch([]),
+    )
+    objects.extend({key: object_batch})
+    assert len(objects) == 2
+    _assert_object_state(objects, ("c", "d"))
+
+    permutation_batch = PermutationBatch(
+        np.array([[0, 1, 2], [2, 0, 1]], dtype=np.int64)
+    )
+    permutations = Population(
+        [PopulationAttribute("f", np.float64)],
+        init_capacity=1,
+        genomes=PermutationBatch(np.empty((0, 3), dtype=np.int64)),
+    )
+    permutations.extend({key: permutation_batch})
+    assert len(permutations) == 2
+    np.testing.assert_array_equal(
+        cast(PermutationBatch, permutations.genomes).array,
+        permutation_batch.array,
+    )
+
+    variable_batch = VariableLengthBatch([[1, 2], [3]])
+    variables = Population(
+        [PopulationAttribute("f", np.float64)],
+        init_capacity=1,
+        genomes=VariableLengthBatch([]),
+    )
+    variables.extend({key: variable_batch})
+    assert len(variables) == 2
+    assert cast(VariableLengthBatch, variables.genomes).sequences == ((1, 2), (3,))
+
+    custom_batch = cast(GenomeBatch, _CustomBatch(("a", "b")))
+    custom = Population(
+        [PopulationAttribute("f", np.float64)],
+        init_capacity=1,
+        genomes=cast(GenomeBatch, _CustomBatch(())),
+    )
+    custom.extend({key: custom_batch})
+    assert len(custom) == 2
+    assert cast(_CustomBatch, custom.genomes).items == ("a", "b")
+
+
+@pytest.mark.parametrize("key", ["genome", "genomes"])
+def test_extend_with_genomes_rejects_columns_of_another_length(key: str) -> None:
+    population = _object_population()
+    with pytest.raises(
+        ValidationError,
+        match=r"column 'f' has 1 rows but the genomes have 2",
+    ):
+        population.extend({key: ObjectBatch(["c", "d"]), "f": np.zeros(1)})
+    assert len(population) == 2
+
+
+@pytest.mark.parametrize("key", ["genome", "genomes"])
+def test_extend_ignores_unknown_columns_with_another_length(key: str) -> None:
+    population = _object_population()
+    population.extend({key: ObjectBatch(["c", "d"]), "note": ["a"]})
+    assert len(population) == 4
+    _assert_object_state(population, ("a", "b", "c", "d"))
+
+
+def test_extend_without_genomes_rejects_a_column_of_another_length() -> None:
+    population = _dense_population(capacity=2)
+    with pytest.raises(
+        ValidationError,
+        match=r"column 'f' has 1 rows but the row count is 2",
+    ):
+        population.extend({"x": np.ones((2, 2)), "f": np.ones(1)})
+    assert len(population) == 0
+
+
+def test_extend_without_genomes_keeps_scalars_and_one_row_columns() -> None:
+    population = _dense_population(capacity=2)
+    population.extend({"f": np.array([1.0, 2.0]), "x": np.array([7.0, 8.0])})
+    np.testing.assert_array_equal(population.x, [[7.0, 8.0], [7.0, 8.0]])
+    np.testing.assert_array_equal(population.f, [1.0, 2.0])
+
+    scalar = _dense_population(capacity=2)
+    scalar.extend({"x": np.ones((2, 2)), "f": 3.5})
+    np.testing.assert_array_equal(scalar.f, [3.5, 3.5])
+
+
+def test_extend_ignores_unknown_columns_without_genomes() -> None:
+    population = _dense_population(capacity=2)
+    population.extend({"x": np.ones((2, 2)), "note": ["a"]})
+    assert len(population) == 2

@@ -13,7 +13,7 @@ page_type: concept
 Evaluatorは`EvaluationRequest`を受け取り、`EvaluationResult`を返します。
 リクエストはリクエストID、候補ID、payload（`GenomeBatch`または密な配列）、要求する出力、メタデータを持ちます。Runtimeは返された行を候補IDで対応付けます。`EvaluationResult`の`f`と`g`は行数が一致する必要があり、`candidate_ids`を指定する場合は一意で結果の行数と一致しなければなりません。
 
-`Problem.evaluation_adapter`が設定されている場合、`SerialEvaluator`は`EvaluationAdapter.transform(genomes, request)`を呼び、その戻り値を`Problem.evaluate_batch()`に渡します。未設定でpayloadが`DenseVectorBatch`の場合は`DenseVectorBatch.array`をpayloadとして渡します。
+`Problem.evaluation_adapter`が設定されている場合、`SerialEvaluator`と`JoblibEvaluator`は呼び出し元プロセスでリクエストごとに1回`EvaluationAdapter.transform(genomes, request)`を呼びます。`SerialEvaluator`はその戻り値を`Problem.evaluate_batch()`に渡し、`JoblibEvaluator`はワーカー内でその行を評価します。未設定でpayloadが`DenseVectorBatch`の場合は`DenseVectorBatch.array`をpayloadとして渡します。
 
 `EvaluationResult`は次の値を保持するデータクラスです。
 

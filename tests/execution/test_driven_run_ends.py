@@ -66,6 +66,220 @@ def _drive(runtime: _Runtime, cap: int = 100) -> list[StepStatus]:
     raise AssertionError("the run did not finish")
 
 
+def test_an_unstarted_empty_proposal_names_the_strategy(checked_runtime) -> None:
+    from _support.strategy_builders import baseline_ga
+
+    from saealib import SteadyStateStrategy
+
+    problem = sphere_problem_bounded_by_five()
+    optimizer = Optimizer(
+        problem,
+        strategy=SteadyStateStrategy(algorithm=baseline_ga(problem)),
+        initializer=None,
+        termination=max_gen(5),
+    )
+    with (
+        pytest.raises(
+            ConfigurationError,
+            match=r"SteadyStateStrategy.*population is empty.*no candidates were "
+            r"proposed.*use an initializer, or a strategy that proposes candidates "
+            r"from an empty population",
+        ),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+
+
+def test_a_strategy_that_proposes_candidates_from_an_empty_population_runs(
+    checked_runtime,
+) -> None:
+    from _support.run_components import Source
+
+    from saealib.planning import EvaluateAll
+    from saealib.strategies import OptimizationStrategy
+
+    class FromNothing(OptimizationStrategy):
+        _required_children = ("algorithm",)
+
+        def __init__(self) -> None:
+            self.algorithm = Source(scale=1.0)
+
+        def propose(self, population, archive, *, progress, limit, comparator=None):
+            del progress, limit
+            candidates = self.algorithm.ask(
+                population, archive, n_offspring=2, comparator=comparator
+            )
+            return Proposal(
+                candidates=candidates,
+                plan=EvaluateAll().plan(candidates, None),
+                generations=1,
+            )
+
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ):
+            del results, population, archive, progress, comparator
+
+    problem = sphere_problem_bounded_by_five()
+    optimizer = Optimizer(
+        problem,
+        strategy=FromNothing(),
+        initializer=None,
+        termination=max_fe(2),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        state = runtime.run()
+    assert state.fe == 2
+    assert len(state.archive) == 2
+
+
+def test_an_unstarted_empty_proposal_with_stored_rows_finishes(
+    checked_runtime,
+) -> None:
+    class Stored(Initializer):
+        def initial_candidates(self, population, archive, *, progress, limit):
+            del archive, progress, limit
+            candidates = population.empty_like(capacity=2)
+            candidates.extend(
+                {
+                    "x": np.array([[0.0, 0.0], [1.0, 1.0]]),
+                    "f": np.array([[0.0], [1.0]]),
+                }
+            )
+            return candidates
+
+    problem = sphere_problem_bounded_by_five()
+    node = ScriptedStrategy(
+        n=0, plan_factory=lambda strategy, offspring: EvaluationPlan()
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=node,
+        initializer=Stored(),
+        termination=max_gen(2),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        state = runtime.run()
+    assert state.fe == 0
+    assert state.finish_reason == "empty_proposal"
+    assert len(state.archive) == 2
+
+
+@pytest.mark.parametrize(
+    "mode", ["empty_inner", "own_problem", "own_problem_with_population"]
+)
+def test_an_idle_inner_optimization_does_not_refuse_the_outer_run(
+    checked_runtime, mode: str
+) -> None:
+    from saealib.algorithms.base import Algorithm
+    from saealib.planning import EvaluateAll
+    from saealib.strategies import DirectStrategy, OptimizationStrategy
+
+    class Idle(Algorithm):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            return population.empty_like(capacity=0)
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del population, offspring, feedback, comparator
+
+    class EmptyInitializer(Initializer):
+        def initial_candidates(self, population, archive, *, progress, limit):
+            del archive, progress, limit
+            return population.empty_like(capacity=0)
+
+    class FixedInitializer(Initializer):
+        def initial_candidates(self, population, archive, *, progress, limit):
+            del archive, progress, limit
+            candidates = population.empty_like(capacity=3)
+            candidates.extend({"x": np.array([[0.1], [0.2], [0.3]])})
+            return candidates
+
+    class Source(Algorithm):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, comparator
+            candidates = population.empty_like(capacity=2)
+            candidates.extend({"x": self.rng.uniform(size=(2, 1))})
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del population, offspring, feedback, comparator
+
+    class Outer(OptimizationStrategy):
+        _required_children = ("algorithm",)
+
+        def __init__(self, template) -> None:
+            self.algorithm = Source()
+            self.template = template
+            self.inner_results: list[tuple[int, str | None, int]] = []
+
+        def propose(self, population, archive, *, progress, limit, comparator=None):
+            del progress, limit
+            kwargs: dict[str, Any] = {}
+            if mode in {"own_problem", "own_problem_with_population"}:
+                kwargs["problem"] = Problem(
+                    lambda x: np.array([float(np.asarray(x)[0] ** 2)]),
+                    dim=1,
+                    n_obj=1,
+                    direction=np.array([-1.0]),
+                    lb=[0.0],
+                    ub=[1.0],
+                )
+                kwargs["evaluator"] = SerialEvaluator()
+            if mode == "own_problem_with_population":
+                kwargs["population"] = population
+            result = self.solve(self.template, key=0, **kwargs)
+            self.inner_results.append(
+                (result.fe, result.finish_reason, len(result.population))
+            )
+            candidates = self.algorithm.ask(
+                population, archive, n_offspring=2, comparator=comparator
+            )
+            return Proposal(
+                candidates=candidates,
+                plan=EvaluateAll().plan(candidates, None),
+                generations=1,
+            )
+
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ) -> None:
+            del results, population, archive, progress, comparator
+
+    problem = Problem(
+        lambda x: np.array([float(np.asarray(x)[0])]),
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0],
+        ub=[1.0],
+    )
+    template = Optimizer(
+        strategy=DirectStrategy(2, algorithm=Idle()),
+        initializer=EmptyInitializer(),
+        termination=max_gen(3),
+    )
+    initializer = None if mode == "empty_inner" else FixedInitializer()
+    termination = max_fe(4) if mode == "empty_inner" else max_fe(7)
+    optimizer = Optimizer(
+        problem,
+        strategy=Outer(template),
+        initializer=initializer,
+        termination=termination,
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        state = runtime.run()
+        inner_results = list(runtime.optimizer.strategy.inner_results)
+    assert state.fe == (4 if mode == "empty_inner" else 7)
+    assert state.finish_reason == "termination"
+    assert inner_results
+    assert inner_results[0][1] == "empty_proposal"
+    if mode == "own_problem_with_population":
+        assert inner_results[0][2] == 3
+    else:
+        assert inner_results[0][2] == 0
+
+
 def test_an_unused_template_does_not_change_an_empty_proposal_finish() -> None:
     def run(with_template: bool) -> tuple[str | None, int, int]:
         problem, calls = _counted_problem(

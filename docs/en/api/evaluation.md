@@ -9,7 +9,7 @@ page_type: reference
 ## Evaluators and evaluation requests
 
 An evaluator receives an `EvaluationRequest` whose payload is a `GenomeBatch` (or a dense array) and returns an `EvaluationResult`.
-When `Problem.evaluation_adapter` is set, `Problem.evaluate_batch()` receives the return value of `EvaluationAdapter.transform(genomes, request)`. When it is unset and the payload is a `DenseVectorBatch`, `SerialEvaluator` uses `DenseVectorBatch.array` as the payload.
+When `Problem.evaluation_adapter` is set, `SerialEvaluator` calls `EvaluationAdapter.transform(genomes, request)` once per request in the calling process and passes the return value to `Problem.evaluate_batch()`, while `JoblibEvaluator` calls it the same way and evaluates its rows in the workers. When it is unset and the payload is a `DenseVectorBatch`, `SerialEvaluator` uses `DenseVectorBatch.array` as the payload.
 `EvaluationResult` carries raw `f` and `g` (no `cv`) and requires their shape and row-count consistency; when `candidate_ids` is provided, it must be unique and match the result row count. When `Evaluator.submit` returns `candidate_ids`, they must exactly match the request's candidate IDs.
 
 ```{eval-rst}

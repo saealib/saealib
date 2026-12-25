@@ -26,7 +26,8 @@ def non_dominated_sort(
     NumPy dominance matrix accumulated one objective at a time (peak memory
     O(N^2), no (N, N, M) tensor), replacing the original Python double loop.
 
-    NaN rows are treated as infinitely bad and placed in the last front.
+    Each NaN row forms its own sentinel front in ``fronts`` after the real
+    fronts, while all NaN rows share the sentinel rank in ``ranks``.
 
     Parameters
     ----------

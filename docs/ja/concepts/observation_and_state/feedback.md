@@ -50,7 +50,7 @@ build(
 ## 真値、予測値、混合、空のフィードバック
 
 `TrueOnlyFeedback`は真の評価で完了した行だけを返します。
-`PredictedFeedback`は候補全体に目的の予測チャンネルを返し、予測に`"objective"`チャンネルが必要です。サロゲートがラベル、順位、制約値を予測する構成では、実行の開始時に拒否されます。
+`PredictedFeedback`は候補全体に目的の予測チャンネルを返し、各行の`evaluated_mask`はfalseです。予測に`"objective"`チャンネルが必要です。サロゲートがラベル、順位、制約値を予測する構成では、実行の開始時に拒否されます。
 `MixedFeedback`は真の評価を優先し、残りの行を目的予測で補います。
 サロゲートが目的値以外を予測する場合、ビルダーが受け取る予測に`"objective"`チャンネルはありません。このとき`IndividualBasedStrategy`は、値を持つ行だけを`Algorithm.tell()`へ渡し、評価した行がなければ呼び出しません。
 `PSO`には、どの戦略とビルダーでも、すべての粒子の行を渡します。ビルダーが値を返さなかった粒子の行は、`f`と`g`がNaN、`cv`が無限大です（[Algorithm](../search_algorithms/algorithm.md)を参照）。

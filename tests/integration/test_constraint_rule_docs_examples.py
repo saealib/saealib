@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 
 _DOCS = Path(__file__).parents[2] / "docs"
@@ -56,3 +57,19 @@ def test_the_custom_comparator_example_runs(language: str) -> None:
     namespace = _run(_example_block(path, "class FirstObjectiveComparator"), str(path))
     state: Any = namespace["state"]
     assert len(state.archive) > 0
+
+
+@pytest.mark.parametrize("language", ["en", "ja"])
+def test_the_custom_dominator_example_runs(language: str) -> None:
+    path = _DOCS / language / "concepts" / "problem_and_ranking" / "dominance.md"
+    namespace = _run(_example_block(path, "class WeightedDominator"), str(path))
+    constructor: Any = namespace["WeightedDominator"]
+    dominator = constructor([2.0, 1.0])
+    f = np.array([[1.0, 2.0], [3.0, 4.0]])
+    np.testing.assert_array_equal(
+        dominator.dominance_matrix(f),
+        [[False, True], [False, False]],
+    )
+    fa_dominates, dominates_fa = dominator.dominates_many(f[0], f[1:])
+    np.testing.assert_array_equal(fa_dominates, [True])
+    np.testing.assert_array_equal(dominates_fa, [False])
